@@ -2,89 +2,95 @@
 
 ## Resumen
 
-rh-face-lora es un adaptador LoRA de generacion de imagenes a partir de texto (text-to-image) publicado en Hugging Face por RunningHubAI y atribuido al usuario de RunningHub @粉色大床. El unico peso incluido en el repositorio es `Z_Image_琳2.0.safetensors`, de 162 MiB, que se carga sobre el modelo base Z-image-turbo, segun declara la propia model card ("Finetuned from: Z-image-turbo"). El repositorio ocupa 0,2 GB y esta etiquetado para ComfyUI, RunningHub y Hugging Face.
+rh-face-lora es un adaptador LoRA de generacion de imagenes (text-to-image) publicado por RunningHubAI en nombre de un autor de su plataforma. No se trata de un modelo de lenguaje ni de un modelo fundacional: es un conjunto de pesos de bajo rango que se aplica sobre el modelo base Flux2-Klein-9B para especializar la generacion de rostros. El repositorio contiene un unico archivo de pesos de 158 MiB, lo que es coherente con un adaptador LoRA y no con un modelo completo.
 
-Por su naturaleza, no es un modelo autonomo sino un ajuste de bajo rango que modifica el comportamiento de un modelo de difusion subyacente: no define por si mismo el espacio latente, el tokenizador de texto ni el scheduler de muestreo, que dependen del modelo base. La model card no documenta el conjunto de datos de entrenamiento, el numero de pasos, el rango del adaptador ni la resolucion objetivo. El autor describe el modelo con la frase "自用测试" (pruebas de uso personal), lo que sugiere un ajuste orientado a un estilo o identidad facial concreta mas que a un uso generalista.
+Su relevancia es practica y acotada: permite incorporar un estilo o una identidad facial concreta en flujos de trabajo de ComfyUI y en la plataforma RunningHub sin necesidad de reentrenar el modelo base. Al depender de Flux2-Klein-9B, hereda las capacidades y limitaciones de ese modelo, y su utilidad real esta condicionada a la disponibilidad del checkpoint base y a la licencia del proyecto original.
 
-La relevancia de la ficha es limitada pero concreta: se trata de un ejemplo tipico de LoRA ligero para ComfyUI, con licencia sin especificar, cero descargas y cero likes en el momento de la consulta, y sin resultados de benchmarks publicados. Cualquier evaluacion en produccion exige validar primero el modelo base Z-image-turbo y su licencia aguas arriba.
+La informacion publicada es muy escasa: no hay model card tecnica detallada, no se documentan datos de entrenamiento, hiperparametros, composicion del dataset ni evaluaciones cuantitativas. No hay descargas ni likes registrados en el momento de la consulta, y la licencia no esta explicitada mas alla de una remision generica a la licencia del proyecto original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre el modelo base Z-image-turbo (text-to-image). Arquitectura interna del adaptador no disponible |
-| Parametros totales | No disponible (el unico peso publicado ocupa 162 MiB) |
-| Parametros activos | No aplicable (no es un modelo MoE) |
-| Longitud de contexto | No aplicable / no disponible (modelo de generacion de imagenes) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible. La model card remite a la licencia del proyecto original o aguas arriba |
-| Formato de pesos | safetensors (`Z_Image_琳2.0.safetensors`) |
-| Tamano del repositorio | 0,2 GB |
-| Plataformas declaradas | ComfyUI, RunningHub, Hugging Face |
-| Fecha de publicacion (metadatos) | 2026-09-23 (creacion) / 2026-09-23 (ultima actualizacion) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Flux2-Klein-9B, pipeline text-to-image |
+| Parametros totales | no disponible (el adaptador pesa 158 MiB; el modelo base Flux2-Klein-9B tiene 9B segun su nombre) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; la ventana relevante es la del text encoder del modelo base) |
+| Tipos de cuantizacion | no disponible (el archivo publicado es safetensors; las cuantizaciones dependen del modelo base y del runtime) |
+| Idiomas soportados | no disponible (los prompts dependen del text encoder de Flux2-Klein-9B) |
+| Licencia | no disponible; la model card remite a la licencia del proyecto original o upstream |
+| Formato de pesos | safetensors (archivo `c4msh0t_.safetensors`, 158 MiB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion tecnica sobre la arquitectura del adaptador ni sobre la del modelo base en la informacion proporcionada. Lo unico verificable es que se trata de un LoRA para text-to-image, que su peso se distribuye en formato safetensors con un tamano de 162 MiB y que se ha ajustado a partir de Z-image-turbo. No se documentan el rango (rank) del adaptador, los modulos objetivo (attention, proyecciones cruzadas, etc.), el learning rate, el numero de pasos ni la tecnica de regularizacion empleada.
+El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base para modificar su comportamiento sin alterar los pesos originales. El modelo base declarado es Flux2-Klein-9B, un modelo de difusion para generacion de imagenes de 9.000 millones de parametros segun la nomenclatura del propio checkpoint. El adaptador esta orientado a la generacion de rostros, a juzgar por su nombre y por la ausencia de cualquier otra indicacion tematica en la documentacion.
 
-Tampoco hay datos sobre el dataset: no se indica el numero de imagenes, su procedencia, la resolucion de entrenamiento, el uso de captioning automatico, ni si hubo etapas de ajuste por preferencias humanas. La model card se limita a indicar que el modelo es de pruebas personales y a enlazar al servicio de entrenamiento de RunningHub, sin publicar hiperparametros ni curvas de entrenamiento.
+No se ha publicado informacion sobre el dataset de entrenamiento: ni numero de imagenes, ni resolucion, ni composicion, ni si se emplearon tecnicas de regularizacion, captions automaticos o aumentacion. Tampoco se documentan hiperparametros (rango del LoRA, alpha, tasa de aprendizaje, pasos, optimizador) ni el procedimiento de validacion. No hay evidencia de tecnicas adicionales como decodificacion especulativa, atencion lineal o destilacion, que por otra parte no aplican de forma directa a un adaptador de difusion.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto mediante el pipeline text-to-image, condicionada al modelo base Z-image-turbo.
-- Modificacion de rasgos faciales o de identidad concreta, segun se deduce del nombre del modelo (rh-face-lora) y del nombre del peso (`琳`, probablemente el nombre de la identidad objetivo). No confirmado en la model card.
-- Carga como adaptador en ComfyUI mediante el nodo de carga de LoRA habitual.
-- Ejecucion en la plataforma en la nube RunningHub y a traves de su API.
-- No hay evidencia de soporte de tool calling, function calling, agentes, razonamiento multi-paso, entrada de audio ni modo de razonamiento explicito: son capacidades no aplicables a un modelo de generacion de imagenes.
-- Capacidades multilingues: no disponibles. No se especifica si los prompts deben escribirse en ingles, chino u otros idiomas.
+- Generacion de imagenes text-to-image mediante el modelo base Flux2-Klein-9B, con especializacion en rostros.
+- Integracion como nodo LoRA en flujos de ComfyUI.
+- Carga y ejecucion en la plataforma RunningHub, tanto en su version internacional como en la china.
+- Aplicacion sobre el checkpoint base Flux2-Klein-9B; no funciona de forma autonoma.
+- No dispone de tool calling ni function calling: no es un modelo de lenguaje.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- Capacidades multilingues: no documentadas; dependen del text encoder del modelo base.
+- No se documentan modos especiales (thinking, vision, audio) mas alla de la generacion de imagen.
 
 ## Casos de uso
 
-- Retratos de personaje consistente: aplicar el LoRA en ComfyUI junto a Z-image-turbo para mantener un mismo rostro a lo largo de varias imagenes, util en ilustracion seriada y webcomics.
-- Avatares para producto digital: generar avatares coherentes para perfiles, videojuegos o aplicaciones, siempre que la licencia del modelo base lo permita.
-- Previsualizacion de casting y storyboard: producir referencias visuales rapidas de un personaje concreto antes de un rodaje o de una produccion de animacion.
-- Creacion de material de marketing: variaciones de un mismo rostro en distintos encuadres, iluminaciones y fondos para campanas graficas.
-- Ampliacion de datasets: generar imagenes sinteticas de una identidad concreta para aumentar la variedad de un conjunto de entrenamiento, con las cautelas eticas y legales sobre derechos de imagen.
-- Prototipado en pipelines de difusion: integrar el LoRA en flujos de ComfyUI gestionados por API para producir lotes de imagenes automaticamente y evaluar su comportamiento.
-- Pruebas comparativas de LoRA: usarlo como referencia ligera (162 MiB) para medir el impacto de un adaptador facial sobre un modelo base concreto.
+- Retrato generativo en estudios de diseno: el adaptador se carga en un grafo de ComfyUI junto a Flux2-Klein-9B para producir retratos consistentes con el estilo aprendido, reduciendo la necesidad de prompts de rostro muy detallados.
+- Creacion de avatares para productos digitales: permite generar variaciones de un mismo rostro para perfiles, ilustraciones o material de marketing, siempre que el uso comercial este permitido por la licencia del modelo base.
+- Prototipado rapido de personajes: en fases de preproduccion de videojuegos o animacion, el LoRA acelera la exploracion de disenos faciales sobre el modelo base sin reentrenar.
+- Pruebas de concepto en RunningHub: el modelo puede ejecutarse directamente en la plataforma del autor mediante su API, lo que facilita evaluar el adaptador sin infraestructura propia.
+- Integracion en pipelines de generacion por lotes: mediante la API de RunningHub se pueden encolar generaciones con el LoRA para producir catalogos de imagenes de rostro a escala moderada.
+- Experimentacion academica sobre LoRA en difusion: sirve como ejemplo de adaptador de bajo rango aplicado a un modelo de 9B, util para estudiar el efecto del rango y del dataset en la fidelidad facial.
+- Personalizacion de asistentes visuales: en combinacion con el modelo base, puede emplearse para generar imagenes de presentacion de un personaje virtual con rasgos coherentes entre iteraciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye FID, CLIP score, similitud facial, ni comparaciones cuantitativas con otros adaptadores. Tampoco se indica el numero de pasos de muestreo recomendado, el CFG ni la resolucion de salida.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El propio adaptador ocupa 162 MiB en disco; su carga anadida en memoria es del orden de cientos de MB, despreciable frente al modelo base.
-- La VRAM necesaria para inferencia viene determinada casi por completo por Z-image-turbo, cuyo tamano y requisitos no se especifican en la informacion disponible.
-- No se dispone de datos sobre GPU recomendadas, compatibilidad con GPU de consumo (RTX 3060, 4090, etc.) ni sobre latencia o throughput.
-- Opciones de despliegue confirmadas: ComfyUI, la plataforma RunningHub (web y API). El uso con otras herramientas de difusion (diffusers, Automatic1111, Forge) no esta confirmado.
-- Si el adaptador se fusiona con los pesos del modelo base, el coste de VRAM adicional es nulo; si se mantiene como LoRA separada, el sobrecoste es marginal.
+- El adaptador en si ocupa 158 MiB en disco y una cantidad de VRAM adicional pequena, pero la inferencia requiere cargar el modelo base Flux2-Klein-9B completo.
+- VRAM estimada: no disponible para el modelo base en la informacion proporcionada; para un modelo de difusion de 9B en precision completa se requiere tipicamente hardware de gama alta, y las cifras concretas dependen de la cuantizacion y del runtime.
+- GPU recomendadas: no disponible. Por el tamano del modelo base, se espera que requiera GPUs de datacenter (A100, H100) o consumer de gama alta con suficiente VRAM; no se confirma en la documentacion.
+- Compatibilidad con GPU consumer: no confirmada; depende del modelo base y de la cuantizacion empleada.
+- Opciones de despliegue: ComfyUI, plataforma RunningHub y su API. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de difusion de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de rendimiento, arquitectura del modelo base ni licencia que permitan una comparacion rigurosa con otros LoRA faciales o con alternativas como adaptadores para Flux, SDXL u otros modelos de difusion. Cualquier tabla comparativa requeriria primero caracterizar Z-image-turbo y ejecutar una evaluacion propia.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rh-face-lora | LoRA sobre Flux2-Klein-9B | Adaptador de 158 MiB; base de 9B | no aplica | no disponible | Hugging Face, RunningHub |
+| Flux2-Klein-9B (base) | Difusion text-to-image | 9B | no aplica | segun proyecto upstream | no disponible en esta ficha |
+| LoRA de rostro genericos para Flux/SDXL | LoRA | variable | no aplica | variable | comunidades de Civitai y Hugging Face |
+
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas. La comparacion se limita a categoria, tamano y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: la model card remite a la licencia del proyecto original, por lo que el uso comercial no puede darse por supuesto y debe verificarse aguas arriba.
-- Sin informacion sobre el dataset de entrenamiento: no puede evaluarse el consentimiento de las personas cuyas imagenes se hayan podido utilizar, ni el riesgo de sesgos de representacion (etnia, edad, genero, tono de piel).
-- Riesgo de artefactos propios de la generacion de imagenes: manos y dedos deformes, texturas de piel irreales, incoherencias en el fondo, ojos asimetricos y deriva de identidad entre generaciones.
-- Riesgo de alucinacion visual: el modelo puede generar atributos faciales no solicitados en el prompt.
-- Dependencia total del modelo base: cambios de version de Z-image-turbo pueden degradar o romper la compatibilidad del adaptador.
-- Idiomas de prompt no documentados: no hay garantia de que los prompts en castellano funcionen igual que en ingles o chino.
-- Repositorio sin traccion (0 descargas, 0 likes) y descrito por el autor como prueba de uso personal: no hay evidencia de validacion por terceros.
-- Uso responsable: la generacion de rostros realistas de personas identificables exige consentimiento explicito y cumple con la normativa aplicable de proteccion de datos y derechos de imagen.
-- Fechas de creacion y actualizacion de los metadatos (2026) resultan anomales y conviene contrastarlas antes de citarlas.
+- Documentacion minima: no hay informacion sobre dataset, hiperparametros ni evaluaciones, lo que impide reproducir el entrenamiento o estimar su calidad de forma objetiva.
+- Dependencia total del modelo base Flux2-Klein-9B; sin el checkpoint correcto el adaptador no es utilizable.
+- Licencia no explicitada: la model card remite a la licencia del proyecto original, por lo que el uso comercial queda condicionado a los terminos de Flux2-Klein-9B y del autor del LoRA.
+- Riesgo de sesgos en la generacion de rostros: al no documentarse la composicion del dataset, no puede descartarse un sesgo demografico, de edad o de estilo.
+- Riesgo de sobreajuste al estilo del dataset de entrenamiento, con posible perdida de diversidad facial y dificultad para generar rostros fuera de la distribucion aprendida.
+- Sin garantias de fidelidad de identidad: no se documenta si el LoRA preserva una identidad concreta ni con que metrica se valido.
+- Sin datos de benchmarks ni de latencia, lo que dificulta planificar su uso en produccion.
+- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
+- Posibles implicaciones eticas y legales en la generacion de rostros realistas, especialmente en lo relativo a derechos de imagen y suplantacion de identidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RunningHubAI/rh-face-lora
-- Proyecto original en RunningHub: https://www.runninghub.cn/model/public/2047174136287469569
-- Pagina del autor en RunningHub: https://www.runninghub.cn/user-center/1967852892927438850
-- RunningHub (internacional): https://www.runninghub.ai
-- RunningHub (China): https://www.runninghub.cn
-- Documentacion de la API (ingles): https://www.runninghub.cn/runninghub-api-doc-en/
-- Documentacion de la API (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
+- Hugging Face: https://huggingface.co/RunningHubAI/rh-face-lora
+- Modelo original en RunningHub: https://www.runninghub.ai/model/public/2094466961039265793
+- Pagina del autor: https://www.runninghub.ai/user-center/1986078446017196033
+- RunningHub internacional: https://www.runninghub.ai
+- RunningHub China: https://www.runninghub.cn
+- Documentacion de la API (EN): https://www.runninghub.cn/runninghub-api-doc-en/
+- Documentacion de la API (CN): https://www.runninghub.cn/runninghub-api-doc-cn/
 - Entrenamiento en RunningHub: https://www.runninghub.ai/page-model
+- Llamada a la API: https://www.runninghub.ai/call-api

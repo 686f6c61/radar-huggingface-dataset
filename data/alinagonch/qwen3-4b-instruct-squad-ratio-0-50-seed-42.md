@@ -2,78 +2,94 @@
 
 ## Resumen
 
-Este modelo es un fine-tuning experimental de Qwen3-4B-Instruct sobre el dataset SQuAD2.0, creado por AlinaGonch como parte de una serie de experimentos para determinar la proporción óptima de muestras no respondibles (unanswerable) en el conjunto de entrenamiento. El nombre del repositorio indica que se utilizó una proporción de 0.50 de preguntas sin respuesta y una semilla de 42. El objetivo es estudiar cómo afecta esta proporción al rendimiento del modelo en tareas de comprensión lectora y respuesta a preguntas, especialmente en la detección de preguntas sin respuesta.
+`AlinaGonch/qwen3-4b-instruct-squad-ratio-0.50-seed-42` es un checkpoint de tipo transformers publicado en Hugging Face por la usuaria AlinaGonch. Por la nomenclatura del identificador, se trata de un ajuste fino (fine-tuning) derivado de un modelo de la familia Qwen3 con aproximadamente 4.000 millones de parametros, en su variante instruct, entrenado sobre el conjunto de datos SQuAD con una configuracion de submuestreo del 50 por ciento y semilla 42. La model card del repositorio es la plantilla autogenerada por Hugging Face y no aporta informacion sobre desarrollo, datos, licencia ni evaluacion.
 
-El modelo se basa en la arquitectura Qwen3, una familia de modelos de lenguaje de gran tamaño desarrollada por Alibaba Cloud. Al ser un fine-tuning de la versión instruct de 4B parámetros, hereda las capacidades generales del modelo base (generación de texto, razonamiento, código, etc.) pero está especializado en el dominio de QA extractiva sobre SQuAD. El repositorio tiene un tamaño de 0.1 GB, lo que sugiere que podría tratarse de un adaptador o de una versión cuantizada, aunque no se especifica en la información disponible.
+El modelo resuelve, en principio, tareas de comprension lectora y respuesta a preguntas extractivas sobre pasajes de texto, dado el uso de SQuAD como corpus de entrenamiento. Su relevancia actual es limitada: se trata de un experimento de ajuste fino de escala pequena, con cero descargas y cero likes en el momento de la consulta, sin documentacion tecnica publicada y sin resultados de evaluacion. Resulta util como referencia para reproducir experimentos de fine-tuning sobre Qwen3-4B con proporciones controladas del dataset y semillas fijas, pero no como modelo listo para produccion.
 
-La relevancia de este modelo radica en su contribución a la investigación sobre el equilibrio entre preguntas respondibles y no respondibles en datasets de entrenamiento, un factor crítico para sistemas de QA robustos que deben saber cuándo abstenerse de responder. Sin embargo, al ser un experimento de investigación con 0 descargas y 0 likes, su utilidad práctica inmediata es limitada.
+El tamano del repositorio (0,3 GB) es coherente con pesos en precision reducida (probablemente bf16 o fp16) de un modelo de 4.000 millones de parametros, aunque el dato exacto de cuantizacion no esta disponible. La etiqueta `endpoints_compatible` indica que el checkpoint puede desplegarse mediante los Inference Endpoints de Hugging Face, y la referencia `arxiv:1910.09700` corresponde a la calculadora de impacto medioambiental citada en la plantilla, no a un paper del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3, basado en el nombre del modelo) |
-| Parametros totales | 4B (según el nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base Qwen3-4B-Instruct soporta 32k, pero no se confirma para este fine-tuning) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base Qwen3 soporta múltiples idiomas, pero no se especifica) |
+| Arquitectura | Transformer decoder-only (por el identificador, familia Qwen3); detalles no disponibles |
+| Parametros totales | Aproximadamente 4.000 millones (inferido del identificador `qwen3-4b`); no confirmado en la model card |
+| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible; el repositorio contiene safetensors (0,3 GB) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (según tags) |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Pipeline declarado | no disponible |
+| Etiquetas | transformers, safetensors, arxiv:1910.09700, endpoints_compatible, region:us |
+| Tamano del repositorio | 0,3 GB |
+| Fecha de creacion | 2026-09-02 |
+| Ultima actualizacion | 2026-10-17 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen3-4B-Instruct, un transformer denso con 4 mil millones de parámetros. La arquitectura base de Qwen3 incluye atención multi-cabeza estándar, normalización RMSNorm, y una ventana de contexto de 32k tokens en su versión original. El fine-tuning se realizó sobre el dataset SQuAD2.0, que combina preguntas respondibles y no respondibles, con una proporción de 0.50 de muestras no respondibles y semilla 42. El tag `arxiv:1910.09700` hace referencia al paper de SQuAD2.0, lo que confirma el uso de este dataset.
+La model card no documenta la arquitectura. Por el identificador del repositorio, el modelo base es presumiblemente Qwen3-4B en su variante instruct, un transformer decoder-only con atencion causal y mecanismos de razonamiento propios de la familia Qwen3. No obstante, esta inferencia no esta confirmada por el autor y debe tratarse como una hipotesis razonable, no como un dato verificado.
 
-No se dispone de información sobre el procedimiento de entrenamiento específico (hiperparámetros, número de épocas, técnica de fine-tuning como LoRA o full fine-tuning). El tamaño del repositorio (0.1 GB) sugiere que podría tratarse de un adaptador LoRA o de una versión con pesos cuantizados, pero no hay confirmación. Tampoco se indica si se utilizó RLHF, DPO u otras técnicas de alineación posteriores al fine-tuning.
+Respecto al entrenamiento, el nombre del checkpoint indica un ajuste fino supervisado sobre SQuAD con una proporcion del 50 por ciento del dataset (`ratio-0.50`) y semilla aleatoria 42 (`seed-42`). Esto sugiere un experimento controlado para medir el efecto de reducir el corpus de entrenamiento a la mitad manteniendo la reproducibilidad. No hay informacion sobre hiperparametros, numero de epocas, regimen de precision (fp16, bf16, fp32), uso de RLHF/DPO ni innovaciones tecnicas adicionales. La model card incluye secciones vacias con marcadores `[More Information Needed]` en todos los apartados de datos, procedimiento y evaluacion.
 
 ## Capacidades
 
-- Comprensión lectora y respuesta a preguntas extractiva sobre el formato SQuAD2.0, incluyendo la capacidad de identificar preguntas sin respuesta (detección de "unanswerable").
-- Generación de texto y razonamiento general, heredadas del modelo base Qwen3-4B-Instruct.
-- Soporte de tool calling y function calling, si el modelo base lo incluye (Qwen3-Instruct sí lo soporta, pero no se confirma que este fine-tuning lo conserve).
-- Capacidades multilingües del modelo base, aunque no se especifica si el fine-tuning las mantiene.
-- No se dispone de información sobre capacidades especiales como thinking mode, visión o audio.
+- Generacion de texto autoregresiva, heredada del modelo base Qwen3-4B instruct (no verificada en este checkpoint).
+- Respuesta a preguntas extractivas sobre pasajes: es la tarea para la que se entreno con SQuAD.
+- Comprension lectora y localizacion de respuestas dentro de un contexto dado.
+- Soporte de tool calling / function calling: no disponible (no documentado para este checkpoint).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: no disponibles; el entrenamiento con SQuAD sugiere predominio del ingles en la tarea de ajuste.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación académica sobre el equilibrio de muestras no respondibles en datasets de QA: este modelo sirve como punto de comparación en experimentos controlados para determinar la proporción óptima de preguntas sin respuesta en el entrenamiento.
-- Desarrollo de sistemas de QA robustos que deben abstenerse de responder cuando no hay respuesta: el fine-tuning en SQuAD2.0 con 50% de muestras no respondibles entrena al modelo para reconocer preguntas sin respuesta, lo que puede transferirse a dominios similares.
-- Evaluación de técnicas de fine-tuning en modelos pequeños: al ser un modelo de 4B, es adecuado para probar metodologías de entrenamiento con recursos limitados.
-- Benchmarking de modelos de comprensión lectora en español u otros idiomas, si se adapta el dataset (aunque el modelo base es multilingüe, no hay evidencia de que este fine-tuning lo sea).
-- Estudio de la degradación de capacidades generales tras un fine-tuning específico de dominio: comparar el rendimiento en tareas generales antes y después del fine-tuning.
-- Base para fine-tunings posteriores en tareas de QA con requisitos de abstención, como sistemas de atención al cliente o extracción de información en dominios cerrados.
+- Extraccion de respuestas en pipelines de documentacion tecnica: dado un manual o una FAQ, el modelo puede localizar el fragmento que responde a una consulta concreta, aprovechando su ajuste sobre SQuAD para tareas extractivas.
+- Prototipado de sistemas de question answering sobre bases documentales: util como primer eslabon en un pipeline RAG donde el recuperador aporta el pasaje y el modelo extrae la respuesta literal.
+- Evaluacion de estrategias de submuestreo de datos: al estar etiquetado con `ratio-0.50` y `seed-42`, sirve como punto de comparacion en estudios sobre cuanto datos de ajuste fino son necesarios para mantener calidad en tareas extractivas.
+- Reproduccion de experimentos academicos: la semilla fija y la proporcion controlada permiten replicar el ajuste y comparar con otras proporciones del mismo autor.
+- Generacion de conjuntos de datos sinteticos de QA extractivo: el modelo puede producir pares pregunta-respuesta sobre pasajes nuevos para aumentar corpus de entrenamiento, con revision humana posterior.
+- Despliegue ligero en Inference Endpoints: la etiqueta `endpoints_compatible` permite probar el modelo en infraestructura gestionada sin montar servidores propios, adecuado para demos internas.
+- Filtrado y anotacion semiautomatica de corpus: clasificacion de si un pasaje contiene la respuesta a una pregunta dada, como paso previo a anotacion manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El modelo base Qwen3-4B-Instruct tiene resultados conocidos en MMLU, HumanEval, GSM8K, etc., pero no se dispone de datos específicos para este fine-tuning. Tampoco se proporcionan métricas de SQuAD2.0 (EM, F1) para este modelo concreto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada ni metricas de Exact Match o F1 sobre SQuAD u otros conjuntos.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de 4B parámetros, la VRAM estimada para inferencia en FP16 es de aproximadamente 8 GB, y en cuantización INT4 alrededor de 2-3 GB.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para FP16 sin cuantizar, o GPUs con 6-8 GB para cuantización INT4/INT8.
-- Es viable en GPUs de consumo (consumer) como la RTX 3060 (12 GB) o superiores.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI, transformers con `device_map="auto"`.
-- Latencia y throughput estimados: no disponibles para este modelo específico. Para un modelo de 4B en una RTX 4090, se puede esperar un throughput de 50-100 tokens/s con cuantización INT4, pero no hay datos confirmados.
+- VRAM estimada para inferencia: alrededor de 8 GB en bf16/fp16 para un modelo de 4.000 millones de parametros; aproximadamente 2,5-3 GB en cuantizacion de 4 bits (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: A100 o H100 para despliegue concurrente con lotes grandes; L4, A10G o RTX 4090 para inferencia individual.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070/4080/4090 y tarjetas con al menos 8 GB en bf16.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM`, vLLM, TGI, llama.cpp u Ollama si se generan pesos GGUF (no incluidos en el repositorio), y Hugging Face Inference Endpoints por la etiqueta `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicos para este fine-tuning. Se podría comparar con otros fine-tunings de Qwen3-4B-Instruct sobre SQuAD2.0 con diferentes proporciones (por ejemplo, el modelo `qwen3-4b-instruct-squad-ratio-0.50-r4` del mismo autor), pero no hay datos públicos de rendimiento. Tampoco se conocen alternativas comerciales o de código abierto con el mismo objetivo experimental.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| AlinaGonch/qwen3-4b-instruct-squad-ratio-0.50-seed-42 | ~4.000 M (inferido) | no disponible | no disponible | Hugging Face, 0 descargas | Ajuste sobre SQuAD, sin documentacion |
+| Qwen3-4B-Instruct (modelo base presumible) | ~4.000 M | no disponible en esta ficha | segun publicacion de Qwen | Hugging Face, ampliamente descargado | Modelo generalista con model card completa |
+| Qwen2.5-3B-Instruct | ~3.000 M | 32.768 tokens (segun documentacion de Qwen) | Apache 2.0 (segun documentacion de Qwen) | Hugging Face | Alternativa de tamano similar con soporte documentado |
+| Phi-3-mini-4k-instruct | ~3.800 M | 4.096 tokens | MIT (segun documentacion de Microsoft) | Hugging Face | Alternativa de tamano similar orientada a instrucciones |
+
+La comparacion con el modelo base y con alternativas de la misma escala es aproximada: no hay datos de rendimiento de este checkpoint que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo es un experimento de investigación con 0 descargas y 0 likes; no ha sido validado en entornos de producción.
-- La model card no proporciona información sobre sesgos, riesgos o limitaciones específicas. Al ser un fine-tuning de Qwen3, hereda los sesgos potenciales del modelo base, que pueden incluir sesgos de género, raza o idioma.
-- Riesgo de alucinación: aunque el fine-tuning en SQuAD2.0 puede mejorar la abstención, no hay garantía de que el modelo no alucine respuestas en otros dominios.
-- Limitaciones de contexto: no se confirma la longitud de contexto efectiva tras el fine-tuning; podría verse reducida si el entrenamiento no preserva la ventana original.
-- Restricciones de licencia: la licencia no está especificada, lo que impide conocer si es de uso comercial. El modelo base Qwen3 tiene licencia Apache 2.0, pero este fine-tuning podría tener restricciones adicionales.
-- El tamaño del repositorio (0.1 GB) sugiere que podría ser un adaptador o una versión cuantizada, lo que afecta a la portabilidad y al rendimiento.
+- Ausencia total de documentacion: la model card es la plantilla autogenerada y no describe datos, entrenamiento ni evaluacion.
+- Licencia no declarada: no puede asumirse uso comercial permitido; es necesario contactar con el autor o consultar la licencia del modelo base Qwen3-4B.
+- Riesgo de sobreajuste a SQuAD: el ajuste sobre un unico corpus extractivo puede degradar capacidades generales del modelo base, como generacion abierta, codigo o matematicas.
+- Sesgos: no documentados; al entrenar sobre SQuAD en ingles, es probable la herencia de sesgos del corpus y una cobertura limitada de otros idiomas.
+- Riesgo de alucinacion: no evaluado; en tareas extractivas el modelo puede generar respuestas no presentes en el pasaje.
+- Contexto maximo no verificado: no se confirma la ventana de contexto efectiva tras el ajuste.
+- Reproducibilidad: la semilla 42 y la proporcion 0.50 estan fijadas, pero sin los hiperparametros completos no es posible replicar el entrenamiento con exactitud.
+- Idoneidad para produccion: baja, dado el estado del repositorio (cero descargas, sin evaluacion, sin licencia).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AlinaGonch/qwen3-4b-instruct-squad-ratio-0.50-seed-42
-- Modelo relacionado (mismo autor, ratio 0.50 r4): https://huggingface.co/AlinaGonch/qwen3-4b-instruct-squad-ratio-0.50-r4
-- Colección de experimentos SQuAD ratio: https://huggingface.co/collections/AlinaGonch/squad-dataset-ratio-experiment-qwen3-instruct
-- Repositorio oficial de Qwen3: https://github.com/QwenLM/Qwen3
-- Guía completa de Qwen3: https://insiderllm.com/guides/qwen3-complete-guide/
-- Paper de SQuAD2.0 (referenciado en el tag arxiv:1910.09700): https://arxiv.org/abs/1910.09700
+- Paper de la calculadora de impacto medioambiental citada en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Dataset SQuAD (referencia del ajuste, inferida del identificador): https://huggingface.co/datasets/rajpurkar/squad
+- Familia Qwen3 (modelo base presumible): https://huggingface.co/Qwen

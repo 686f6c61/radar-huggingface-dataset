@@ -2,86 +2,86 @@
 
 ## Resumen
 
-DeFiScope es un adaptador LoRA de tipo PEFT publicado por el autor RocketRaccoonnn como artefacto asociado al paper "Detecting Various DeFi Price Manipulations with LLM Reasoning" (Zhong et al., ASE 2025). No se trata de un modelo base entrenado desde cero, sino de un conjunto de pesos de ajuste fino que se cargan sobre `microsoft/Phi-3-medium-128k-instruct`, el modelo de 14 000 millones de parámetros de Microsoft con ventana de contexto de 128 000 tokens.
+DeFiScope es un adaptador LoRA (PEFT) publicado por el autor RocketRaccoonnn como artefacto asociado al paper "Detecting Various DeFi Price Manipulations with LLM Reasoning" (Zhong et al., ASE 2025). No se trata de un modelo completo, sino de un conjunto de pesos de ajuste fino que se cargan sobre `microsoft/Phi-3-medium-128k-instruct`, el modelo denso de Microsoft de 14 000 millones de parametros con ventana de contexto de 128 000 tokens.
 
-El objetivo del adaptador es especializar un LLM generalista en la detección de manipulaciones de precio en protocolos de finanzas descentralizadas (DeFi), una tarea que requiere razonamiento sobre transacciones, llamadas a contratos y estados de pools de liquidez. El repositorio tiene un tamaño de 0,0 GB, lo que sugiere que los pesos no están efectivamente subidos o son de tamaño despreciable, y no registra descargas ni interacciones.
+El objetivo declarado es la deteccion de manipulaciones de precio en protocolos DeFi mediante razonamiento con modelos de lenguaje. El adaptador se distribuye con licencia MIT y formato safetensors, y la model card remite al repositorio GitHub del laboratorio AIS2Lab para instrucciones de uso.
 
-La relevancia del artefacto es principalmente académica y de reproducibilidad: permite a investigadores replicar los experimentos del paper DeFiScope sin reentrenar el adaptador. Para uso en producción, la ausencia de documentación técnica detallada, de datos de benchmarks en la model card y de pesos verificables limita seriamente su aplicabilidad directa.
+La relevancia practica es limitada fuera del ambito del paper: el repositorio tiene 0 descargas y 0 likes, no declara pipeline ni idiomas soportados, y no incluye datos de evaluacion propios. Debe considerarse un artefacto de investigacion reproducible, no un modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Phi-3-medium) |
-| Parámetros totales | no disponible (el adaptador LoRA; el modelo base Phi-3-medium tiene 14 000 millones) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 000 tokens (heredada del modelo base Phi-3-medium-128k-instruct) |
-| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; admite las cuantizaciones del modelo base) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer denso decoder-only (Phi-3-medium) |
+| Parametros totales | No disponible (el adaptador LoRA es un subconjunto; el modelo base tiene 14 000 M) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128 000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; admite las cuantizaciones del modelo base) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango inyectadas en las capas del transformer Phi-3-medium. El modelo base es un transformer decoder-only denso de 14 000 millones de parámetros con atención estándar y contexto extendido a 128 000 tokens mediante ajuste posicional. El adaptador no modifica la arquitectura subyacente; solo añade pesos entrenables de bajo rango que se combinan con los pesos congelados del modelo base en tiempo de inferencia.
+El artefacto es un adaptador LoRA que modifica las proyecciones del modelo base `microsoft/Phi-3-medium-128k-instruct` en la revision `fa7d2aa4f5ea69b2e36b20d050cdae79c9bfbb3f`. El modelo base es un transformer denso decoder-only de 14 000 millones de parametros con atencion de contexto largo (128 000 tokens) y tokenizer propio de la familia Phi-3. El adaptador no cambia la arquitectura ni el tokenizer: solo anade matrices de bajo rango entrenadas para una tarea especifica.
 
-La model card no especifica el volumen de datos de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. El nombre del adaptador (`CASUAL_LM_lora_v2`) sugiere un ajuste con objetivo de modelado de lenguaje causal, pero no se aportan detalles sobre hiperparámetros, rango LoRA, alpha o estrategia de enmascaramiento. El paper asociado (Zhong et al., 2025) describe la metodología de detección de manipulaciones de precio mediante razonamiento del LLM, pero los detalles concretos del entrenamiento no están recogidos en la información disponible.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El unico dato de entrenamiento implicito es el dominio: deteccion de manipulaciones de precio en DeFi, segun el paper asociado (Zhong et al., ASE 2025). No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla de las inherentes al modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre transacciones y estados de contratos DeFi, orientado a la detección de manipulaciones de precio.
-- Razonamiento multi-paso (multi-step reasoning) sobre trazas de ejecución y llamadas a contratos, según el enfoque descrito en el paper.
-- Hereda las capacidades generales del modelo base Phi-3-medium-128k-instruct: generación de texto, razonamiento, código y matemáticas.
-- Soporte de tool calling / function calling heredado del modelo base (no verificado específicamente en el adaptador).
-- Capacidades multilingües heredadas del modelo base (no documentadas para el adaptador).
-- No se documentan capacidades de visión, audio ni modo "thinking" explícito.
+- Razonamiento sobre transacciones y eventos de protocolos DeFi orientado a detectar manipulaciones de precio (uso previsto por el paper).
+- Generacion de texto e instrucciones generales, heredadas del modelo base Phi-3-medium-128k-instruct.
+- Contexto largo de hasta 128 000 tokens, util para analizar trazas de transacciones o secuencias de eventos on-chain extensas.
+- Soporte de tool calling / function calling: no documentado en la model card (el modelo base lo soporta parcialmente, pero el adaptador no lo declara).
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (thinking mode, vision, audio): no documentadas; el modelo base no incluye vision ni audio.
 
 ## Casos de uso
 
-- Detección de manipulación de precios en protocolos DeFi: el adaptador se aplica sobre Phi-3-medium para analizar secuencias de transacciones y señalar patrones de manipulación (por ejemplo, oracle manipulation o sandwich attacks), tal como propone el paper DeFiScope.
-- Reproducibilidad de investigación: investigadores pueden cargar el adaptador sobre el modelo base para replicar los experimentos del paper ASE 2025 sin reentrenar.
-- Auditoría de smart contracts asistida por LLM: el modelo puede razonar sobre el código y el estado de un contrato para identificar vectores de manipulación de precio, aprovechando el contexto de 128 000 tokens del modelo base.
-- Análisis forense de transacciones on-chain: dado un historial de operaciones, el adaptador puede generar explicaciones en lenguaje natural sobre por qué una secuencia es sospechosa.
-- Evaluación comparativa de técnicas de detección: sirve como línea base especializada frente a modelos generalistas en tareas de razonamiento financiero descentralizado.
-- Educación y formación: útil en entornos académicos para ilustrar cómo un LLM ajustado con LoRA aborda razonamiento sobre datos financieros complejos.
+- Analisis forense de transacciones DeFi: cargar el adaptador sobre Phi-3-medium y pasarle secuencias de eventos on-chain para que clasifique si hay indicios de manipulacion de precio, tal como propone el paper.
+- Reproduccion de experimentos academicos: sirve para replicar los resultados de Zhong et al. (ASE 2025) sin reentrenar el adaptador.
+- Auditoria de smart contracts asistida: usar el modelo para razonar sobre la logica de un contrato y senalar patrones sospechosos de manipulacion de precios (oraculos, flash loans, sandwich attacks).
+- Generacion de informes tecnicos: a partir de trazas de transacciones, producir explicaciones en lenguaje natural sobre posibles vectores de ataque.
+- Prototipado de pipelines de deteccion: integrar el adaptador en un pipeline de analisis que combine datos on-chain con el razonamiento del LLM para priorizar alertas.
+- Investigacion en seguridad DeFi: emplearlo como baseline en estudios comparativos de deteccion de manipulaciones con LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni métricas específicas de detección de manipulaciones DeFi, y el repositorio no registra descargas ni evaluaciones de la comunidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa un espacio mínimo (el repositorio reporta 0,0 GB), pero requiere cargar el modelo base Phi-3-medium-128k-instruct (14 000 millones de parámetros) para funcionar.
-- VRAM estimada para el modelo base en fp16: aproximadamente 28 GB; en 8 bits: ~14 GB; en 4 bits: ~7-8 GB.
-- GPU recomendadas para fp16: A100 40 GB, H100 80 GB o dos RTX 4090 (24 GB cada una) con paralelismo.
-- Cabe en GPU de consumo (RTX 3090/4090 con 24 GB) solo mediante cuantización a 4 bits (por ejemplo, bitsandbytes o GPTQ).
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador; vLLM y TGI no soportan adaptadores LoRA de forma universal, por lo que se recomienda fusionar el adaptador con el modelo base antes de servir con esos motores. llama.cpp y Ollama requerirían conversión a GGUF tras la fusión.
+- VRAM estimada para inferencia del modelo base en fp16: aproximadamente 28 GB; en 8 bits, unos 14 GB; en 4 bits (GPTQ/AWQ), unos 8-9 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para fp16 con contexto completo; RTX 4090 (24 GB) para fp16 con contexto moderado o cuantizacion de 8 bits.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizacion de 8 o 4 bits; en GPUs de 16 GB solo con cuantizacion agresiva y contexto reducido.
+- Opciones de despliegue: transformers + PEFT (carga del adaptador), vLLM (con soporte LoRA), llama.cpp/Ollama solo si se fusiona el adaptador y se convierte a GGUF, TGI con adaptadores.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeFiScope (este adaptador) | LoRA sobre 14 000 M | 128 000 | Detección de manipulaciones DeFi | MIT | Repositorio HF con 0 descargas, pesos de tamaño 0,0 GB |
-| microsoft/Phi-3-medium-128k-instruct | 14 000 M | 128 000 | Generalista | MIT | Ampliamente disponible en HF |
-| Modelos generalistas de 13-14 000 M (p. ej., Llama-3-8B, Mistral-7B) | 7 000-8 000 M | 8 000-32 000 | Generalista | Licencias variables | Amplia disponibilidad |
+| DeFiScope (este adaptador) | LoRA sobre 14 000 M | 128 000 | Deteccion de manipulaciones DeFi | MIT | Hugging Face, 0 descargas |
+| microsoft/Phi-3-medium-128k-instruct | 14 000 M | 128 000 | Instrucciones generales | MIT | Hugging Face, ampliamente usado |
+| Modelos especializados en seguridad blockchain | No disponible | No disponible | Analisis de smart contracts / DeFi | Variable | No disponible en la informacion |
 
-La comparativa con alternativas especializadas en DeFi no está disponible en la información proporcionada. El adaptador no ofrece métricas que permitan situarlo frente a otros enfoques de detección de manipulaciones.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio reporta un tamaño de 0,0 GB, lo que sugiere que los pesos del adaptador pueden no estar efectivamente disponibles o son de tamaño anómalo; conviene verificar antes de confiar en él.
-- Cero descargas y cero likes: no hay evidencia de uso o validación por parte de la comunidad.
-- No se documentan sesgos conocidos, pero al ser un ajuste sobre un LLM generalista, hereda los sesgos del modelo base.
-- Riesgo de alucinación inherente al modelo base, especialmente crítico en un dominio financiero donde una falsa detección o un falso negativo tienen consecuencias económicas.
-- La licencia MIT del adaptador no exime de cumplir la licencia del modelo base Phi-3-medium, que debe revisarse por separado.
-- No se especifican idiomas soportados ni limitaciones idiomáticas del adaptador.
-- La model card es mínima: no hay instrucciones de uso detalladas, hiperparámetros de inferencia ni ejemplos de prompts.
-- Para producción, se recomienda fusionar el adaptador y validar exhaustivamente antes de cualquier despliegue; no se recomienda su uso directo sin evaluación propia.
+- Artefacto de investigacion: sin descargas ni validacion externa; no hay evidencia de robustez en produccion.
+- Ausencia de benchmarks: no se publican metricas de precision, recall ni F1 para la tarea de deteccion.
+- Sesgos: no documentados; hereda los del modelo base Phi-3-medium, que no se detallan en la model card.
+- Riesgo de alucinacion: alto en tareas de analisis financiero, ya que el modelo puede inventar eventos o interpretaciones no respaldadas por los datos.
+- Limitaciones de idioma: no se declaran idiomas soportados; el modelo base esta optimizado principalmente para ingles.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo base Phi-3-medium tambien es MIT; aun asi, el autor no ofrece garantias.
+- Dependencia de revision: el adaptador esta atado a la revision `fa7d2aa4f5ea69b2e36b20d050cdae79c9bfbb3f` del modelo base; usar otra revision puede romper la compatibilidad.
+- No apto para decisiones financieras automatizadas sin supervision humana.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RocketRaccoonnn/Phi-3-medium-128k-instruct_LoRA_CASUAL_LM_lora_v2
+- Hugging Face: https://huggingface.co/RocketRaccoonnn/Phi-3-medium-128k-instruct_LoRA_CASUAL_LM_lora_v2
 - Modelo base: https://huggingface.co/microsoft/Phi-3-medium-128k-instruct
-- Repositorio del proyecto DeFiScope: https://github.com/AIS2Lab/DeFiScope
-- Paper asociado: Zhong, J., Wu, D., Liu, Y., Xie, M., Liu, Y., Li, Y., Liu, N. "Detecting Various DeFi Price Manipulations with LLM Reasoning", Proc. IEEE/ACM ASE, 2025.
+- Repositorio del paper: https://github.com/AIS2Lab/DeFiScope
+- Paper: Zhong, J., Wu, D., Liu, Y., Xie, M., Liu, Y., Li, Y., Liu, N. "Detecting Various DeFi Price Manipulations with LLM Reasoning", Proc. IEEE/ACM ASE, 2025.

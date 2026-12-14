@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Mistral Small 4 119B 2603 es un modelo de lenguaje de gran tamaño desarrollado por Mistral AI, diseñado como un modelo híbrido que unifica las capacidades de instrucción, razonamiento y generación de código en un único sistema. Con 119 mil millones de parámetros en total y solo 6,5 mil millones activos gracias a su arquitectura de mezcla de expertos (MoE), ofrece un rendimiento elevado con un coste computacional reducido. Además, incorpora capacidades multimodales, permitiendo procesar imágenes junto con texto, y admite una ventana de contexto de hasta 256.000 tokens.
+Mistral-Small-4-119B-2603-Mixed-4bit-MLX es una cuantización de precisión mixta (~4 bits por peso) del modelo base mistralai/Mistral-Small-4-119B-2603, publicada por el usuario exalandru. El objetivo de esta versión no es otro que hacer viable la inferencia del modelo original en hardware Apple Silicon mediante el framework MLX, reduciendo el peso del repositorio hasta los 58,1 GB. Se trata, por tanto, de una conversión de pesos para una plataforma concreta, no de un modelo entrenado desde cero.
 
-La versión aquí descrita, publicada por el usuario exalandru, es una cuantización de precisión mixta de aproximadamente 4 bits por peso, generada con la librería MLX y optimizada para ejecutarse en hardware Apple Silicon. Esto la convierte en una opción práctica para desarrolladores que trabajan en entornos macOS con chips de la serie M, ya que reduce el tamaño del modelo a 58,1 GB y permite su ejecución local con requisitos de memoria moderados. La licencia Apache 2.0 facilita su uso tanto en investigación como en aplicaciones comerciales.
+El modelo base pertenece a la familia Mistral Small y, según la información disponible, es un transformer multimodal (etiqueta mistral3, librería mlx_vlm) con capacidad de lectura de imágenes, tool calling y un prompt de sistema orientado a un asistente conversacional (Le Chat). La model card del autor no detalla la arquitectura interna ni los datos de entrenamiento, por lo que muchos parámetros técnicos deben considerarse no disponibles.
 
-## Especificaciones tecnicas
+La relevancia de esta ficha radica en su carácter práctico: permite ejecutar un modelo de gran tamaño en Macs con memoria unificada, algo imposible con los pesos originales en bf16. La licencia Apache 2.0 facilita su uso comercial, y la cuantización mixta busca preservar la calidad en capas sensibles mientras reduce el consumo de memoria.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE (Mixture of Experts) con módulo de visión |
-| Parametros totales | 119B (modelo base) |
-| Parametros activos | 6,5B |
-| Longitud de contexto | 256.000 tokens |
-| Tipos de cuantizacion | 4-bit mixto (mixed precision ~4bpw) para MLX |
+| Arquitectura | Transformer multimodal (familia mistral3, según etiquetas); detalles internos no disponibles |
+| Parámetros totales | 119B (según el nombre del modelo; recuento no verificado) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 4 bits de precisión mixta (~4 bpw), formato MLX |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), cuantización 4-bit mixta |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Mistral Small 4 119B 2603 emplea una arquitectura de transformer con mezcla de expertos (MoE) en la que solo 6,5 mil millones de parámetros se activan por token, lo que permite un equilibrio entre capacidad y eficiencia computacional. Es un modelo híbrido que integra tres familias de modelos de Mistral: instruct (seguimiento de instrucciones), reasoning (razonamiento) y Devstral (especializado en código), unificando sus capacidades en un único conjunto de pesos. Además, incorpora un codificador de visión que le permite procesar imágenes como entrada, aunque no puede generarlas.
+La información proporcionada no incluye detalles sobre la arquitectura interna del modelo base (número de capas, dimensiones ocultas, tipo de atención, mecanismo de visión) ni sobre su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Las etiquetas indican que se trata de un modelo de la familia mistral3 con capacidades multimodales (lectura de imágenes) y que la librería de referencia es mlx_vlm, lo que confirma la integración de un codificador visual junto al decoder de lenguaje.
 
-No se han publicado detalles específicos sobre el volumen de datos de entrenamiento, la composición del dataset o el uso de técnicas como RLHF o DPO en la información disponible. Sin embargo, el modelo está diseñado para funcionar tanto como asistente conversacional general como para tareas de razonamiento complejo y programación, con soporte para tool calling y navegación web (aunque el system prompt indica que no puede acceder a internet directamente). La cuantización aplicada en esta versión MLX reduce la precisión de los pesos a aproximadamente 4 bits, lo que disminuye el tamaño del archivo y los requisitos de memoria a costa de una posible pérdida mínima de calidad.
+La innovación técnica de esta publicación concreta es la cuantización de precisión mixta a ~4 bits por peso realizada con mlx-vlm 0.6.13. Este enfoque asigna distintos niveles de precisión a distintas capas o tensores, buscando un equilibrio entre la reducción de memoria y la preservación de la calidad, en lugar de aplicar una cuantización uniforme. El resultado se distribuye en safetensors compatibles con MLX y se ejecuta mediante oMLX o la propia CLI de mlx-vlm.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en 24 idiomas.
-- Razonamiento y resolución de problemas complejos, con capacidad de cambiar entre modos de instrucción y razonamiento según la tarea.
-- Generación y comprensión de código, incluyendo soporte para tool calling (llamada a funciones) y uso de herramientas externas.
-- Procesamiento multimodal: puede leer y comprender imágenes, aunque no genera imágenes ni procesa audio o vídeo.
-- Soporte para agentes y razonamiento multi-paso, con instrucciones explícitas para usar herramientas cuando la información requiere actualización o datos específicos.
-- Ventana de contexto extensa de 256.000 tokens, adecuada para documentos largos y conversaciones prolongadas.
-- Capacidad de seguir instrucciones detalladas y adaptarse al idioma del usuario.
+- Generación de texto y conversación multi-turno en 24 idiomas, incluyendo español, inglés, francés, alemán, chino, árabe, hindi y bengalí.
+- Lectura y comprensión de imágenes (multimodal de entrada); no genera imágenes ni procesa audio o vídeo, según el prompt de sistema.
+- Tool calling / function calling: el prompt de sistema instruye al modelo a usar herramientas cuando la petición requiera datos actualizados o acciones externas.
+- Razonamiento multi-paso y uso de agentes, derivado de las instrucciones de tool calling y de la resolución de fechas y ambigüedades.
+- Capacidad de pedir aclaraciones ante peticiones ambiguas, tal como se describe en el prompt de sistema.
+- Ejecución local en Apple Silicon mediante MLX, con integración en oMLX y mlx-vlm.
 
 ## Casos de uso
 
-- Asistencia técnica y atención al cliente: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 256.000 tokens de ventana, resolviendo dudas sobre productos o servicios en múltiples idiomas.
-- Generación de código en entornos de desarrollo: gracias a su especialización en código y soporte de tool calling, puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar fragmentos de código, así como para automatizar tareas de programación.
-- Análisis de documentos extensos: su gran contexto permite procesar informes, contratos o artículos científicos completos, extrayendo información relevante o resumiendo contenido.
-- Razonamiento y resolución de problemas: el modo de razonamiento integrado lo hace útil para tareas de lógica, matemáticas o planificación, como la elaboración de estrategias o la depuración de algoritmos.
-- Procesamiento de imágenes con texto: puede analizar capturas de pantalla, diagramas o fotografías y responder preguntas sobre su contenido, combinando visión y lenguaje.
-- Desarrollo de agentes autónomos: con su capacidad de tool calling y razonamiento multi-paso, puede actuar como núcleo de agentes que consultan APIs, bases de datos o servicios externos para completar tareas complejas.
-- Traducción y localización: al soportar 24 idiomas, puede traducir contenido manteniendo el contexto y el tono, útil para equipos internacionales.
+- Asistente conversacional local en Mac: el modelo puede gestionar diálogos multi-turno y responder en el idioma del usuario, aprovechando la cuantización 4-bit para caber en memoria unificada de equipos Apple de gama alta.
+- Análisis de documentos con imágenes: al aceptar entradas visuales, puede extraer información de capturas, diagramas o formularios y combinarla con texto en una misma conversación.
+- Automatización con tool calling: integrado en un orquestador, puede decidir cuándo invocar APIs externas para obtener datos actualizados (clima, cotizaciones, estado de pedidos) y componer la respuesta final.
+- Atención al cliente multilingüe: su cobertura de 24 idiomas permite desplegar un único modelo para soporte en español, inglés, francés, alemán y otros mercados sin cambiar de checkpoint.
+- Prototipado de agentes en local: investigadores pueden iterar sobre flujos multi-paso sin depender de APIs en la nube, con la ventaja de privacidad que supone ejecutar el modelo en el propio equipo.
+- Generación asistida de código y explicaciones técnicas: aunque no se documentan benchmarks de código, el modelo puede usarse para autocompletar, explicar fragmentos y redactar documentación dentro de un IDE o pipeline local.
+- Resumen y extracción de información en flujos documentales: con contexto suficiente (longitud no confirmada), puede procesar informes largos y devolver resúmenes estructurados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para esta cuantización específica. El modelo base de Mistral AI ha sido evaluado en tareas estándar como MMLU, HumanEval o GSM8K, pero no se proporcionan cifras concretas en la documentación consultada. Se recomienda consultar la página del modelo base en Hugging Face o la documentación oficial de Mistral para obtener datos comparativos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Diseñado exclusivamente para Apple Silicon (chips M1, M2, M3, M4 y superiores) mediante la librería MLX.
-- El tamaño del archivo cuantizado es de 58,1 GB, por lo que se recomienda un Mac con al menos 64 GB de memoria unificada para cargar el modelo completo en RAM y ejecutar inferencias sin swapping.
-- Con 128 GB de memoria unificada se puede operar con mayor comodidad, dejando espacio para el sistema operativo y otras aplicaciones.
-- Para tareas de generación de texto, la velocidad dependerá del número de núcleos de la GPU integrada; los chips M2 Ultra o M3 Max ofrecen el mejor rendimiento.
-- Opciones de despliegue: se puede utilizar directamente con `mlx-vlm` mediante la interfaz de línea de comandos, o integrarse en aplicaciones propias usando la API de MLX. También es compatible con oMLX, una interfaz gráfica para ejecutar modelos MLX.
-- No es posible ejecutar este modelo en GPUs NVIDIA o AMD sin convertir los pesos a otro formato (por ejemplo, GGUF o safetensors estándar), ya que la cuantización está optimizada para MLX.
+- El repositorio ocupa 58,1 GB, por lo que se necesita al menos esa cantidad de memoria unificada libre, más el overhead de ejecución (KV cache, activaciones). En la práctica, se recomienda un Mac con 64 GB o más de memoria unificada.
+- Hardware objetivo: Apple Silicon (M1/M2/M3/M4, especialmente variantes Pro, Max y Ultra). No es compatible con GPUs NVIDIA ni con llama.cpp estándar, al estar en formato MLX.
+- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en Macs de 16 o 32 GB.
+- Despliegue mediante oMLX (https://omlx.ai) o la CLI de mlx-vlm (`uv tool install mlx-vlm`).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Mistral Small 4 119B 2603 (base) | 119B | 6,5B | 256k | Apache 2.0 | safetensors |
-| Mistral Small 4 119B 2603 (MLX 4-bit) | 119B | 6,5B | 256k | Apache 2.0 | safetensors (MLX) |
-| Qwen3-30B-A3B | 30B | 3B | 128k | Apache 2.0 | safetensors, GGUF |
-| DeepSeek-V3 | 671B | 37B | 128k | MIT | safetensors |
+| Mistral-Small-4-119B-2603-Mixed-4bit-MLX (este) | 119B (no verificado) | no disponible | 4-bit mixta MLX | apache-2.0 | Apple Silicon (MLX) |
+| mistralai/Mistral-Small-4-119B-2603 (base) | 119B (no verificado) | no disponible | bf16 original | apache-2.0 | GPU / cualquier runtime compatible |
+| Otras cuantizaciones GGUF del mismo base | 119B (no verificado) | no disponible | 4-bit / 5-bit GGUF | apache-2.0 | CPU/GPU con llama.cpp |
 
-La comparativa se limita a modelos con arquitectura MoE y licencias permisivas. El modelo de Mistral destaca por su mayor contexto (256k) y su capacidad multimodal, mientras que Qwen3-30B-A3B es más ligero y adecuado para entornos con menos recursos. DeepSeek-V3 ofrece más capacidad pero requiere hardware de gama alta. No se dispone de datos de rendimiento comparativos en la información consultada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización de 4 bits puede introducir una ligera degradación en la calidad de las respuestas en comparación con el modelo en precisión completa, especialmente en tareas de razonamiento complejo o matemáticas.
-- El modelo no puede generar imágenes ni procesar audio o vídeo; solo acepta imágenes como entrada multimodal.
-- El conocimiento del modelo está limitado a noviembre de 2024, por lo que no conoce eventos posteriores a esa fecha. El system prompt recomienda usar herramientas para información actualizada, pero la versión cuantizada no incluye acceso a internet por defecto.
-- Aunque soporta tool calling, la implementación depende del framework de ejecución (MLX) y puede requerir configuración adicional para integrar herramientas externas.
-- El modelo puede presentar sesgos o alucinaciones, como cualquier LLM, especialmente en temas poco representados en sus datos de entrenamiento. Se recomienda verificar información crítica.
-- La licencia Apache 2.0 permite uso comercial sin restricciones, pero se debe mantener la atribución correspondiente.
-- El tamaño del archivo (58,1 GB) y los requisitos de memoria (mínimo 64 GB) limitan su uso a equipos Mac de gama alta; no es viable en portátiles con menos de 32 GB de RAM.
+- El recuento de parámetros (119B) procede del nombre del modelo y no está verificado; no debe usarse para inferir el tamaño exacto de los pesos ni la VRAM necesaria.
+- La model card no documenta sesgos conocidos, tasa de alucinación ni evaluación de calidad tras la cuantización; la pérdida de precisión respecto al modelo base es posible y no está medida.
+- El modelo base tiene una fecha de corte de conocimiento del 1 de noviembre de 2024 según su prompt de sistema; no dispone de acceso a internet por sí mismo.
+- No procesa audio ni vídeo, y no genera imágenes.
+- La longitud de contexto no está confirmada en la información disponible; no debe asumirse un valor concreto para producción.
+- Requiere hardware Apple Silicon con memoria unificada abundante; no es portable a ecosistemas CUDA sin reconversión.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base original antes de un despliegue comercial a gran escala.
+- El autor del repositorio es un tercero (exalandru), no Mistral AI; no hay garantías de soporte ni mantenimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantización: https://huggingface.co/exalandru/Mistral-Small-4-119B-2603-Mixed-4bit-MLX
-- Modelo base en Hugging Face: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603
-- Documentación oficial de Mistral Small 4: https://docs.mistral.ai/models/mistral-small-4-0-26-03
-- Página de NVIDIA NIM para el modelo: https://build.nvidia.com/mistralai/mistral-small-4-119b-2603
-- Referencia de API de NVIDIA NIM: https://docs.api.nvidia.com/nim/reference/mistralai-mistral-small-4-119b-2603
+- Repositorio Hugging Face: https://huggingface.co/exalandru/Mistral-Small-4-119B-2603-Mixed-4bit-MLX
+- Modelo base: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603
+- oMLX: https://omlx.ai
+- mlx-vlm (CLI y librería): no disponible como enlace directo en la información proporcionada

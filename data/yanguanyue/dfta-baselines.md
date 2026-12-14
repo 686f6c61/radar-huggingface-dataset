@@ -2,100 +2,89 @@
 
 ## Resumen
 
-`yanguanyue/DFTA-baselines` no es un modelo único, sino un repositorio de artefactos de investigación publicado por el autor del proyecto DFTA (Dual Flow Transformation Architecture). Contiene los checkpoints completos y las copias de configuración de los métodos de comparación (baselines) empleados en los experimentos de DFTA, un trabajo sobre generación de imágenes de lesiones cutáneas en dermatoscopia. El repositorio pesa 12,7 GB y se organiza por corpus y por método: `ham10000/<metodo>/` para las ejecuciones originales sobre HAM10000 y `cross-dataset/<dataset>/<experimento>/<metodo>/` para los experimentos cruzados con ISIC2017 y Dermofit.
+DFTA-baselines es un repositorio de artefactos de investigación publicado por el usuario yanguanyue en Hugging Face, no un modelo generativo único. Contiene los checkpoints completos y las copias de configuración de los métodos de comparación empleados en los experimentos del proyecto DFTA, centrado en generación de imágenes médicas dermatológicas. El repositorio agrupa ejecuciones sobre HAM10000 y sobre los conjuntos cruzados ISIC2017 y Dermofit, con métodos como ArSDM, ControlNet, Derm-T2IM, DFMGAN, DreamBooth, LesionGen, LF-VAR, Siamese, skin-disease-diffusion y T2I-Adapter.
 
-Los métodos incluidos son ArSDM, ControlNet, Derm-T2IM, DFMGAN, DreamBooth, LesionGen, LF-VAR, Siamese, skin-disease-diffusion y T2I-Adapter. Buena parte de ellos pertenece a la familia de modelos de difusión texto-a-imagen (ControlNet, DreamBooth y T2I-Adapter son adaptadores o variantes de Stable Diffusion), aunque el repositorio no documenta la arquitectura concreta de cada checkpoint. El propósito declarado es la preservación de artefactos experimentales para permitir la reproducibilidad de las comparaciones, no la distribución de un sistema listo para producción.
+El propósito declarado es la preservación de artefactos experimentales: pesos completos, estados de entrenamiento y respaldos de configuración, excluyendo explícitamente puntuaciones de evaluación, tablas de métricas, registros, previsualizaciones de entrenamiento y conjuntos de datos en bruto. No se trata de un sistema clínicamente validado ni de un paquete listo para producción, sino de material de reproducibilidad para investigación.
 
-Su relevancia es, por tanto, metodológica: sirve para replicar resultados, auditar configuraciones y reutilizar pesos base en nuevos estudios de generación de imágenes médicas. El propio autor advierte que son artefactos de investigación y no sistemas clínicamente validados. No hay pipeline declarado, no hay métricas de evaluación publicadas en este repositorio (se excluyen explícitamente tablas de métricas, logs y datasets crudos) y la licencia no está definida de forma global.
+La relevancia actual es acotada: sirve a quienes quieran reproducir o auditar las líneas base del trabajo DFTA. Al no existir una model card con arquitectura, parámetros o contexto definidos, y al tratarse de un agregado heterogéneo de pesos de terceros, la ficha solo puede documentar su estructura, su tamaño (148,4 GB) y sus condiciones de licencia, que son las de cada método original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es una arquitectura unica: coleccion de checkpoints de 10 metodos generativos distintos (ArSDM, ControlNet, Derm-T2IM, DFMGAN, DreamBooth, LesionGen, LF-VAR, Siamese, skin-disease-diffusion, T2I-Adapter) |
-| Parametros totales | No disponible (varia por metodo y por checkpoint; no se documenta el conteo) |
-| Parametros activos | No aplica (no se declara ningun modelo MoE en la informacion disponible) |
-| Longitud de contexto | No aplica / no disponible (modelos de generacion de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible (no se documentan variantes fp16, fp32, int8 ni GGUF) |
-| Idiomas soportados | Ingles (`en` como etiqueta del repositorio; los prompts de los metodos texto-a-imagen se asumen en ingles) |
-| Licencia | No disponible como licencia unica. El autor indica que no existe una licencia CC global para pesos de terceros: cada metodo, modelo base y dependencia conserva su licencia original. La declaracion CC BY-NC 4.0 de DFTA se aplica solo al contenido propio del autor |
-| Formato de pesos | No disponible. El repositorio contiene checkpoints completos, ficheros de estado de entrenamiento y copias de configuracion, con un manifiesto SHA-256 (`backup_manifest.json`) para restauracion |
-| Tamano del repositorio | 12,7 GB |
-| Datasets de referencia | HAM10000 (principal), ISIC2017 y Dermofit (experimentos cross-dataset) |
-| Pipeline de Hugging Face | No declarado |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion (metadatos) | 2026-10-22 |
+| Arquitectura | no disponible (agregado de múltiples métodos de difusión y generación de imagen; no se especifica una arquitectura única) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | no disponible como licencia única; cada método, modelo base y dependencia conserva su licencia original. La declaración CC BY-NC 4.0 de DFTA se aplica solo al contenido propiedad del autor de DFTA |
+| Formato de pesos | safetensors, junto con archivos de estado de entrenamiento y configuraciones (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe una arquitectura propia, sino que agrupa los checkpoints de los metodos de comparacion usados en los experimentos de DFTA. Por los nombres recogidos, la coleccion mezcla al menos tres familias: metodos de difusion texto-a-imagen y sus adaptadores (ControlNet, DreamBooth, T2I-Adapter, Derm-T2IM, skin-disease-diffusion), modelos generativos tipo GAN para dermatoscopia (DFMGAN, ArSDM, presumiblemente LesionGen) y variantes especificas del trabajo (LF-VAR, Siamese). Esta clasificacion se deduce de la nomenclatura de los metodos; el repositorio no incluye fichas tecnicas por checkpoint ni especifica el numero de parametros, la resolucion nativa de entrenamiento ni el schedule de difusion de cada uno.
+No se documenta una arquitectura propia. El repositorio es una colección de checkpoints de métodos de comparación, la mayoría basados en modelos de difusión para generación de imágenes (ControlNet, DreamBooth, T2I-Adapter, entre otros), aplicados a la síntesis de imágenes dermatológicas. La organización interna distingue `ham10000/<method>/` para las ejecuciones originales sobre HAM10000 y `cross-dataset/<dataset>/<experiment>/<method>/` para ISIC2017 y Dermofit.
 
-En cuanto a datos, el autor indica que los datasets crudos, las vistas previas de entrenamiento, los logs y las tablas de metricas se han excluido deliberadamente de este repositorio. Solo se conservan los pesos, las configuraciones asociadas y los avisos de licencia encontrados en el checkout local (`licenses/`), que el propio autor califica de inventario no exhaustivo. No se documentan el numero de tokens o imagenes de entrenamiento, la composicion exacta de los datasets, ni si hubo etapas de ajuste fino con preferencias humanas (no aplicable en generacion de imagen en la mayoria de los casos). Los experimentos se organizan en dos bloques: entrenamiento y evaluacion sobre HAM10000, y transferencia cruzada a ISIC2017 y Dermofit.
+No se aportan datos sobre número de tokens, composición del dataset de entrenamiento, ni sobre uso de RLHF o DPO, que además no aplican de forma estándar a este tipo de modelos de difusión. El autor indica que se preservan estados completos de entrenamiento y variantes de modelo cuando están presentes, de modo que varios archivos no son necesariamente redundantes. Incluye un `backup_manifest.json` con inventario de rutas originales y hashes SHA-256 para restauración, y una carpeta `restore/` con un ayudante de descarga que verifica checksums.
 
 ## Capacidades
 
-- Generacion de imagenes dermatoscopicas de lesiones cutaneas, condicionada por el metodo concreto (texto, mascara de lesion o ambas, segun el baseline).
-- Generacion condicionada por mascara en los metodos marcados con (M) en la comparativa cualitativa del proyecto DFTA (ControlNet y T2I-Adapter son los candidatos habituales para control espacial).
-- Ajuste personalizado sobre un concepto o dominio concreto en el caso de DreamBooth (fine-tuning sobre unas pocas imagenes de referencia).
-- Reproduccion de experimentos: los checkpoints permiten regenerar las comparaciones cualitativas y cuantitativas del paper de DFTA.
-- Transferencia entre dominios: los experimentos cross-dataset sobre ISIC2017 y Dermofit permiten evaluar la generalizacion de cada metodo.
-- Restauracion verificable de artefactos: `backup_manifest.json` y la etiqueta `backup-2026-10-23` permiten comprobar la integridad de cada fichero mediante SHA-256.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision multimodal de entrada, audio ni modo "thinking": son modelos de generacion de imagen, no asistentes de lenguaje.
+- Generación de imágenes médicas sintéticas en el dominio dermatológico, heredada de los métodos de difusión incluidos.
+- Reproducción de líneas base experimentales para comparación de métodos de aumento o síntesis de datos.
+- Restauración verificable de artefactos mediante manifiesto de checksums SHA-256.
+- Conservación de estados de entrenamiento completos para reanudar o auditar ejecuciones.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (idioma declarado: inglés).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Reproduccion de resultados academicos: descargar los checkpoints de cada baseline y reejecutar la evaluacion sobre HAM10000 para verificar las cifras del paper de DFTA, usando las configuraciones incluidas en el repositorio.
-- Estudios de ablation comparativa: enfrentar DFTA contra ArSDM, DFMGAN, Derm-T2IM o LesionGen manteniendo el mismo pipeline de evaluacion, lo que permite aislar el efecto de la arquitectura sin reentrenar los baselines desde cero.
-- Aumento de datos sinteticos para desequilibrio de clases: generar imagenes de clases poco representadas de HAM10000 (por ejemplo, dermatofibroma o queratosis actínica) para equilibrar el entrenamiento de un clasificador aguas abajo, validando siempre con datos reales separados.
-- Investigacion en privacidad de datos medicos: emplear las imagenes sinteticas como sustituto de imagenes de pacientes en prototipos y demos internas, reduciendo la exposicion de datos identificables.
-- Benchmarking de nuevos metodos generativos: usar esta coleccion como linea base fija contra la que medir un modelo nuevo (FID, IS, LPIPS o metricas de consistencia morfologica), aprovechando que los pesos ya estan entrenados y en un formato reproducible.
-- Docencia y formacion tecnica: comparar cualitativamente como distintas familias (GAN frente a difusion, condicionado por texto frente a condicionado por mascara) abordan la misma tarea de sintesis de lesiones, con artefactos reales en lugar de ejemplos de blog.
-- Auditoria de licencias de terceros: el directorio `licenses/` y el manifiesto sirven como punto de partida (no exhaustivo) para revisar las obligaciones de cada modelo base antes de reutilizar pesos en un proyecto derivado.
+- Reproducción de experimentos DFTA: descargar los checkpoints de cada método y reejecutar las comparaciones sobre HAM10000 con las mismas configuraciones respaldadas, lo que permite verificar resultados publicados.
+- Auditoría de líneas base: comparar los pesos de ArSDM, ControlNet, Derm-T2IM, DFMGAN, DreamBooth, LesionGen, LF-VAR, Siamese, skin-disease-diffusion y T2I-Adapter en igualdad de condiciones experimentales.
+- Validación de integridad de artefactos: usar `backup_manifest.json` y el ayudante de `restore/` para comprobar que una copia local coincide bit a bit con la publicada.
+- Estudio de transferencia entre conjuntos: emplear las ejecuciones de `cross-dataset/` sobre ISIC2017 y Dermofit para analizar el comportamiento de cada método fuera de su dominio de entrenamiento.
+- Investigación en aumento de datos dermatológicos: generar imágenes sintéticas con los métodos incluidos para estudiar su efecto en el entrenamiento de clasificadores de lesiones cutáneas.
+- Docencia y formación: disponer de un conjunto de checkpoints heterogéneos para explicar diferencias entre familias de modelos generativos aplicados a imagen médica.
+- Reanudación de entrenamientos: aprovechar los estados completos de entrenamiento preservados para continuar ajustes sin partir de cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio excluye explicitamente puntuaciones de evaluacion, tablas de metricas y logs; solo se conservan pesos y configuraciones. La model card remite al repositorio de codigo y al paper del proyecto DFTA para los resultados, sin incluirlos aqui.
+No se han publicado resultados de benchmarks en la información disponible. El autor excluye explícitamente las puntuaciones de evaluación y las tablas de métricas del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en el repositorio. Depende del metodo concreto; los checkpoints de difusion a resolucion 512x512 en fp16 suelen requerir del orden de 8-12 GB, pero esta cifra es una orientacion general y no esta verificada para estos pesos.
-- GPU recomendadas: no documentadas. Para los metodos basados en difusion, una GPU con 16-24 GB (RTX 4090, A5000, A100) cubre la mayoria de escenarios; los metodos GAN suelen ser mas ligeros.
-- Ajuste en GPU de consumo: probable en el caso de los metodos GAN y de los adaptadores de difusion en fp16 sobre RTX 3060/4060 Ti (12-16 GB); no confirmado por el autor.
-- Opciones de despliegue: no documentadas. Para los metodos derivados de Stable Diffusion (ControlNet, DreamBooth, T2I-Adapter, Derm-T2IM) el camino habitual es `diffusers`; para el resto habria que consultar el repositorio de codigo del proyecto DFTA.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo ocupa 12,7 GB; conviene descargar solo las carpetas del metodo de interes en lugar del snapshot completo.
+- VRAM estimada para inferencia: no disponible; depende del método concreto y del tamaño de cada checkpoint, no documentado.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible; el tamaño total del repositorio (148,4 GB) no implica que un único método lo requiera, pero no se detalla la huella por checkpoint.
+- Opciones de despliegue: la librería declarada es diffusers, por lo que el uso previsto es mediante pipelines de Hugging Face Diffusers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no son aplicables a modelos de difusión de imagen.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo / repositorio | Contenido | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `yanguanyue/DFTA-baselines` (este repo) | Checkpoints de 10 metodos de comparacion (HAM10000, ISIC2017, Dermofit) | No disponible | No aplica | Mixta por metodo; sin licencia global | Publico en Hugging Face, 12,7 GB |
-| `yanguanyue/DFTA-10000-steps` | Checkpoints del modelo DFTA y de sus ablaciones | No disponible | No aplica | CC BY-NC 4.0 para contenido propio del autor | Publico en Hugging Face |
-| `yanguanyue/DFTA-generated-results` | Imagenes generadas por los experimentos | No aplica | No aplica | No disponible | Privado, requiere acceso autorizado |
-| Repositorio GitHub `yanguanyue/DFTA-` | Codigo del metodo DFTA y comparativas cualitativas | No aplica | No aplica | No disponible | Publico |
+| DFTA-baselines (este repo) | Agregado de checkpoints de difusión para imagen médica | no disponible | no disponible | Mixta, por método | Hugging Face, 148,4 GB |
+| DFTA-10000-steps | Checkpoints DFTA y de ablación | no disponible | no disponible | CC BY-NC 4.0 (contenido del autor DFTA) | Hugging Face |
+| DFTA-generated-results | Conjunto de imágenes generadas (acceso privado autorizado) | no aplica | no aplica | no disponible | Hugging Face Datasets |
 
-No se dispone de comparaciones cuantitativas con modelos externos a la coleccion (por ejemplo, otros generadores de dermatoscopia publicados por terceros) dentro de la informacion proporcionada.
+No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo único: es un archivo de artefactos de investigacion. No existe una unica API, tokenizer, pipeline ni firma de entrada/salida comun a todos los checkpoints.
-- Sin validacion clinica. El autor lo declara explicitamente: son artefactos de investigacion, no sistemas validados para diagnostico ni para uso asistencial.
-- Licencia ambigua. No hay licencia global; cada metodo y cada modelo base conserva la suya. La ausencia de un aviso en `licenses/` no implica permiso para relicenciar. Revisar los terminos de cada proyecto antes de cualquier uso comercial o redistribucion.
-- Uso comercial restringido en la practica: la declaracion CC BY-NC 4.0 del autor es no comercial y solo cubre su propio contenido; los pesos de terceros pueden tener condiciones adicionales.
-- Riesgo de alucinacion visual: los generadores pueden producir texturas patologicas plausibles pero inexistentes, artefactos morfologicos y lesiones sinteticas que no corresponden a ninguna categoria clinica real.
-- Sesgo de dominio: los datos derivan de HAM10000, ISIC2017 y Dermofit, con una distribucion demografica y de fototipos de piel limitada; el rendimiento fuera de esa distribucion no esta caracterizado.
-- Idiomas: el repositorio se etiqueta solo en ingles; los prompts de los metodos texto-a-imagen estan presumiblemente en ingles y no se documenta soporte multilingue.
-- Ausencia de metricas: no se incluyen FID, IS, LPIPS ni tablas comparativas, por lo que no es posible evaluar la calidad de cada checkpoint sin reejecutar la evaluacion.
-- Entorno de ejecucion incompleto: el repositorio no incluye el entorno completo, los datasets crudos ni los logs; es necesario combinarlo con el codigo del proyecto en GitHub.
-- Trazabilidad: conviene verificar la integridad con `backup_manifest.json` y la etiqueta `backup-2026-10-23`; las subidas parciales anteriores a esa etiqueta estan incompletas por diseno.
-- Fechas de metadatos incoherentes (creacion en 2026), lo que sugiere un posible error de sellado temporal; no afecta al contenido pero conviene tenerlo en cuenta al citar el repositorio.
+- No es un modelo único ni un sistema listo para producción: es un archivo de artefactos de investigación.
+- No está validado clínicamente; el propio autor lo advierte y excluye cualquier uso clínico.
+- Licencias heterogéneas: no existe una licencia CC única que cubra los pesos de terceros; es obligatorio revisar los términos de cada método y modelo base antes de usar o redistribuir.
+- Las notas en `licenses/` no constituyen un inventario exhaustivo de todas las licencias incorporadas; la ausencia de un aviso no autoriza a relicensear un método.
+- La declaración CC BY-NC 4.0 de DFTA cubre solo el contenido propiedad del autor de DFTA, lo que restringe usos comerciales de ese contenido.
+- Riesgo de sesgo y de alucinación visual: los datos subyacentes (HAM10000, ISIC2017, Dermofit) tienen distribuciones demográficas y de adquisición limitadas, lo que puede sesgar las imágenes sintéticas.
+- Idiomas soportados limitados al inglés en la metadata.
+- El repositorio no incluye el entorno de ejecución completo; la reproducibilidad depende de reconstruir dependencias externas.
+- Las subidas parciales anteriores a la etiqueta `backup-2026-10-23` pueden estar incompletas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yanguanyue/DFTA-baselines
-- Perfil del autor en Hugging Face: https://huggingface.co/yanguanyue
-- Checkpoints de DFTA y ablaciones: https://huggingface.co/yanguanyue/DFTA-10000-steps
-- Imagenes generadas (privado, requiere acceso autorizado): https://huggingface.co/datasets/yanguanyue/DFTA-generated-results
-- Codigo del proyecto DFTA: https://github.com/yanguanyue/DFTA-
-- Rama principal del repositorio de codigo: https://github.com/yanguanyue/DFTA-/tree/main/master
-- Documentacion del metodo DFTA (Dual Flow Transformation Architecture): https://github.com/yanguanyue/DFTA/tree/master/main
+- Repositorio Hugging Face: https://huggingface.co/yanguanyue/DFTA-baselines
+- Código: https://github.com/yanguanyue/DFTA-
+- Checkpoints DFTA y de ablación: https://huggingface.co/yanguanyue/DFTA-10000-steps
+- Imágenes generadas (privado, acceso autorizado): https://huggingface.co/datasets/yanguanyue/DFTA-generated-results

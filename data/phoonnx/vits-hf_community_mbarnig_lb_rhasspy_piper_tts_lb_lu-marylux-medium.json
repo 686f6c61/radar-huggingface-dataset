@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-lb_lu-marylux-espeak",
-  "renamed_at": "2026-11-17T04:04:03.016Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-lb_lu-marylux-espeak",
+  "renamed_at": "2026-12-14T06:28:41.957Z",
   "benchmarks": [],
   "sources": []
 }

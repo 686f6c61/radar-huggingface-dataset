@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Remek/basal-cortex-1.0-max-compact",
+  "slug": "remek-basal-cortex-1-0-max-compact",
+  "author": "Remek",
+  "url": "https://huggingface.co/Remek/basal-cortex-1.0-max-compact",
+  "created_at": "2026-12-12T21:29:12.000Z",
+  "updated_at": "2026-12-14T08:02:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "basal",
+  "languages": [
+    "en",
+    "pl"
+  ],
+  "tags": [
+    "basal",
+    "safetensors",
+    "gemma4_unified_text",
+    "typed-decisions",
+    "decision-making",
+    "looped-transformer",
+    "recurrent-depth",
+    "quantized",
+    "compact",
+    "int4",
+    "gemma4",
+    "conformal-prediction",
+    "text-classification",
+    "en",
+    "pl",
+    "base_model:Remek/basal-cortex-1.0-max",
+    "base_model:quantized:Remek/basal-cortex-1.0-max",
+    "license:apache-2.0",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6544559920,
+  "parameters_human": "6.54B",
+  "storage_bytes": 8047053756,
+  "storage_human": "8.0 GB",
+  "context_length": null,
+  "base_model": "Remek/basal-cortex-1.0-max",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kosmonavtika - par Nicolas Pillet",
+      "url": "https://www.kosmonavtika.com/cosmoperso/cosmonautes/etrangers/remek/remek.html",
+      "snippet": "Vladimír REMEK entre à l'école de České Budějovice en 1954, et il réalise sa dernière année à l'école de Brno. De 1964 à 1966 il …Read more"
+    },
+    {
+      "title": "remek — Wiktionnaire, le dictionnaire libre",
+      "url": "https://fr.m.wiktionary.org/wiki/remek",
+      "snippet": "remek \\rɛˈmɛk\\ ou \\reˈmek\\ ou \\reˈmɛk\\ ou \\rɛˈmek\\ Zone radiale entre R et M (roue matricielle), la zone qui s’étend de R à M dans le …Read more"
+    },
+    {
+      "title": "Vladimír Remek - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Vladim%C3%ADr_Remek",
+      "snippet": "The European Space Agency considers him the \"first European in space\". Remek is considered to be the first astronaut from the …Read more"
+    },
+    {
+      "title": "Vladimír Remek – Wikipedie",
+      "url": "https://cs.m.wikipedia.org/wiki/Vladim%C3%ADr_Remek",
+      "snippet": "Dětství a rodina Otec Jozef Remek byl Slovák, vojenský pilot, později v hodnosti generálporučíka dlouholetý velitel letectva …Read more"
+    }
+  ]
+}

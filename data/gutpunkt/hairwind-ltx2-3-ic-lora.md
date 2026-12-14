@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Hairwind es un IC-LoRA (in-context LoRA) para el modelo de vídeo LTX 2.3 de Lightricks, desarrollado por el usuario gutpunkt (Maxim, LieberLaut). Su función es convertir un vídeo de referencia en el que una persona aparece con el pelo quieto en el mismo plano con el pelo movido por un viento fuerte, sin necesidad de simulación física ni composición VFX manual. Se trata de un adaptador de tipo "VFX in a box": se introduce el clip original como vídeo de referencia y el modelo genera la versión con viento aplicada sobre el cabello.
+Hairwind es un IC-LoRA (in-context LoRA) desarrollado por el usuario independiente gutpunkt sobre el modelo de generacion de video LTX 2.3 de Lightricks. Su funcion es convertir un video de referencia de una persona con el pelo quieto en el mismo plano con el cabello agitado por rafagas de viento, sin necesidad de simulacion fisica ni composicion en postproduccion. Se presenta como un adaptador de "VFX en una caja" para insertar viento en metraje de accion real.
 
-El adaptador se apoya en el modelo base LTX 2.3 en su variante de 22B parámetros (ltx-2.3-22b-dev) y se entrena con la librería ltx-trainer del propio proyecto LTX-2. Los pesos se distribuyen como un único archivo safetensors de rango 32 sobre las proyecciones de atención y feed-forward. Es la primera entrega de una serie planificada de IC-LoRAs de elementos (aire, fuego, tierra) y se encuentra en estado experimental (v01, work in progress).
+Tecnicamente se trata de un adaptador LoRA de rango 32 y alpha 32 aplicado sobre las proyecciones de atencion y feed-forward del modelo base LTX 2.3 (variante 22B dev), entrenado con el trainer oficial `ltx-trainer` de Lightricks con estrategia flexible y condicionamiento por referencia. El entrenamiento se realizo exclusivamente con datos sinteticos generados en Blender 5.2 (Cycles): 96 pares calmado/viento de 121 frames a 960x544 y 24 fps.
 
-La relevancia actual del proyecto es doble: por un lado demuestra el flujo de trabajo de entrenamiento de IC-LoRAs sobre LTX 2.3 con datos completamente sintéticos generados en Blender; por otro, explora la sustitución de pipelines de simulación y composición por un adaptador generativo ligero. El autor advierte que la versión actual funciona en su conjunto de validación sintético pero presenta limitaciones conocidas sobre metraje real.
+Esta es la version v01, marcada explicitamente como work in progress por el autor. Funciona en el conjunto de validacion sintetico, pero sobre metraje real el efecto es sutil e inconsistente. Es relevante como ejemplo temprano de la familia de "element IC-LoRAs" (aire, fuego, tierra) que el autor planea desarrollar, y por documentar con detalle un flujo completo de generacion de datos sinteticos para entrenamiento de adaptadores de video.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | IC-LoRA (adaptador de bajo rango con condicionamiento por referencia) sobre el modelo de vídeo LTX 2.3 (22B) |
-| Parametros totales | No disponible (el LoRA se aplica sobre un modelo base de 22B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vídeo; ventana temporal expresada en frames: recomendado 8n+1, p. ej. 121 frames) |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en bf16 durante el entrenamiento) |
-| Idiomas soportados | No disponible |
-| Licencia | LTX-2 Community License (derivado de LTX 2.3) |
+| Arquitectura | LoRA (IC-LoRA) sobre el transformer de difusion de video LTX 2.3 |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base es de 22B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo base opera sobre clips de 121 frames, 8n+1) |
+| Tipos de cuantizacion | No disponible; pesos en bf16 durante el entrenamiento |
+| Idiomas soportados | No disponible (modelo de video; los prompts de validacion estan en ingles) |
+| Licencia | LTX-2 Community License |
 | Formato de pesos | safetensors (`hairwind_v01_ltx23_ic_lora.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 aplicado sobre las proyecciones de atención y feed-forward del modelo base LTX 2.3 (variante dev de 22B). El entrenamiento emplea la estrategia flexible de `ltx-trainer` con condicionamiento por referencia, añadiendo un 20 % de condicionamiento por primer frame. Se ejecutaron 3000 pasos con batch size 1, optimizador AdamW, learning rate 2e-4 con decaimiento lineal y precisión bf16, durante aproximadamente 6,6 horas en una única GPU H100 SXM. La configuración completa está publicada en `training_config.yaml` dentro del repositorio.
+El adaptador se aplica sobre LTX 2.3, un modelo de difusion de video de 22B parametros en su variante dev. El LoRA tiene rango 32, alpha 32 y afecta a las proyecciones de atencion y feed-forward. El entrenamiento se ejecuto con el `ltx-trainer` oficial de Lightricks, con estrategia flexible y condicionamiento por referencia, incluyendo un 20 por ciento de condicionamiento sobre el primer frame. Se realizaron 3000 pasos con batch size 1, optimizador AdamW, learning rate 2e-4 con decaimiento lineal y precision bf16, en una unica GPU H100 SXM durante aproximadamente 6,6 horas.
 
-Los datos de entrenamiento son íntegramente sintéticos y se generaron en Blender 5.2 con Cycles. Se construyó una cabeza 3D con pelo simulado mediante Geometry Nodes y dinámica de pelo horneada, renderizada dos veces por plano con idéntica cámara, iluminación, muestreo y gestión de color: una versión "calma" (guías sin simular) y otra "con viento" (simulada), de modo que la única diferencia entre ambos clips es la acción del viento sobre el pelo. El diseño factorial completo combina 4 entornos HDRI × 2 tonos de piel × 2 colores de pelo × 2 peinados (corto y bob a la mandíbula) = 32 combinaciones, con 3 segmentos cada una, lo que arroja 96 pares calma/viento. Cada clip tiene 121 frames a 960×544 y 24 fps, con cámara orbitando lentamente. Las descripciones del clip objetivo comienzan con la palabra disparadora `WINDSTORM`.
+Los datos de entrenamiento son completamente sinteticos y se generaron en Blender 5.2 con Cycles. Se construyo una cabeza 3D con pelo simulado mediante Geometry Nodes y dinamica de pelo horneada, y cada plano se renderizo dos veces con camara, iluminacion, muestras y gestion de color identicas: una version calmada (guias sin simular) y otra con viento (simuladas). El diseno es factorial completo: 4 entornos HDRI x 2 tonos de piel x 2 colores de pelo x 2 peinados (corto y bob a la mandibula) = 32 combinaciones, con 3 segmentos cada una, totalizando 96 pares calmado/viento. Cada clip tiene 121 frames, 960x544, 24 fps y camara en orbita lenta. Las captions describen el clip objetivo (con viento) y comienzan con la palabra disparadora `WINDSTORM`.
 
 ## Capacidades
 
-- Generación de vídeo a vídeo con condicionamiento por referencia: transforma un clip de entrada con el pelo quieto en la misma escena con el pelo en movimiento por viento.
-- Aplicación de efecto de viento sobre cabello en planos de personas, incluyendo movimiento de mechones y agitación de la melena.
-- Control mediante prompt de texto con palabra disparadora (`WINDSTORM`) para describir la escena y el viento deseado.
-- Mantenimiento de la identidad visual de la escena de referencia (cámara, iluminación, encuadre) al generar la variante con viento.
-- Soporte de resolución configurable divisible por 32 (recomendado 960×544) y recuento de frames de la forma 8n+1 (recomendado 121).
-- Integración con los nodos IC-LoRA oficiales de LTX 2.3 en ComfyUI y con el pipeline de inferencia/validación de `ltx-trainer`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un adaptador de generación de vídeo, no un modelo de lenguaje.
-- No soporta visión, audio ni otros idiomas en el sentido de un LLM; el prompt de texto se usa únicamente como condicionamiento de generación.
+- Conversion de video a video: toma un clip de referencia con el pelo quieto y genera el mismo plano con el cabello agitado por el viento.
+- Transferencia de efecto sobre metraje real: el efecto se transfiere a pelo real, aunque de forma sutil segun las pruebas del autor.
+- Condicionamiento por referencia de video (in-context), no solo por prompt de texto.
+- Uso de palabra disparadora (`WINDSTORM`) en el prompt para activar el efecto.
+- Generacion de datos sinteticos de entrenamiento mediante pipeline reproducible en Blender.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un adaptador de generacion de video.
+- No dispone de control de intensidad ni direccion del viento mediante el prompt en esta version.
+- El efecto se limita al pelo; no afecta a ropa, follaje ni entorno.
 
 ## Casos de uso
 
-- Postproducción VFX de bajo coste: sustituir la simulación de pelo y la composición manual en planos de personajes por una pasada del IC-LoRA sobre el clip original, reduciendo tiempo de artista y necesidad de software de simulación.
-- Generación de datos sintéticos de viento para entrenamiento: producir pares calma/viento etiquetados de forma automática para entrenar modelos de dinámica de pelo, segmentación de mechones o estimación de flujo óptico en cabello.
-- Previsualización rápida en preproducción: generar versiones con viento de planos de prueba para evaluar la dirección artística antes de comprometer recursos de VFX en la secuencia final.
-- Creación de contenido para redes y publicidad: añadir viento dramático a clips de personas en planos de producto, moda o retrato sin rodar con ventiladores ni recurrir a simulación.
-- Investigación en adaptadores de vídeo: usar el repositorio y la configuración de entrenamiento como referencia reproducible para entrenar IC-LoRAs de otros elementos (fuego, tierra) sobre LTX 2.3.
-- Prototipado de herramientas "VFX in a box": integrar el adaptador en un pipeline interno que reciba clips de usuario y devuelva una variante con viento, siempre con revisión humana dado el estado experimental.
-- Docencia y demostraciones de generación de vídeo condicionada por referencia: ilustrar el funcionamiento de un IC-LoRA con un caso visual claro y un conjunto de validación sintético publicado.
+- Postproduccion VFX de plano corto: insertar viento en el pelo de un actor en un plano ya rodado sin recurrir a simulacion de pelo ni composicion, usando el clip original como referencia y el prompt con `WINDSTORM`.
+- Pruebas de concepto en previsualizacion: generar variantes con viento de un plano para decidir en direccion si merece la pena un efecto de simulacion completo en produccion.
+- Generacion de datos sinteticos para otros modelos: el pipeline en Blender documentado por el autor (pares calmado/viento con camara, luz y color identicos) sirve como plantilla para crear datasets de pares video-video para entrenar otros adaptadores.
+- Investigacion en adaptadores de video: caso de estudio de IC-LoRA de bajo rango (32) entrenado con 96 pares sinteticos en una sola H100 durante 6,6 horas, util para calibrar expectativas de coste y volumen de datos.
+- Experimentacion en ComfyUI: integracion con los nodos LTX IC-LoRA para flujos de video-to-video en local, con ajustes recomendados de 960x544, 121 frames, 30 pasos y CFG 3.0.
+- Demostracion tecnica y docencia: ejemplo de transferencia de efecto fisico (viento) condicionada por referencia, con limitaciones documentadas y hoja de ruta publica hacia v02 y v03.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta validación cualitativa mediante GIFs y clips en `samples/` (pares calma/viento del conjunto sintético y dos pruebas sobre metraje real de Pexels con IDs 14562268 y 16442065), sin métricas cuantitativas (FVD, PSNR, LPIPS u otras).
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta pruebas cualitativas sobre tres clips reales (dos de Pexels y un extracto de la rueda de prensa del FOMC del 28 de octubre de 2026), en las que el efecto se transfiere pero de forma sutil, y sobre el conjunto de validacion sintetico, donde funciona.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,4 GB (tamaño del repositorio), pero requiere cargar el modelo base LTX 2.3 de 22B para la inferencia.
-- Entrenamiento validado en 1× H100 SXM durante ~6,6 horas para 3000 pasos con batch size 1 y bf16.
-- Para inferencia se recomienda GPU de datacenter (A100, H100) por el tamaño del modelo base de 22B; no se especifica en la información disponible si cabe en GPU de consumo.
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- Opciones de despliegue: nodos IC-LoRA de LTX 2.3 en ComfyUI y pipeline de inferencia/validación de `ltx-trainer`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vídeo).
-- Latencia y throughput estimados: no disponibles.
-- Ajustes recomendados de validación: 960×544 (u otra resolución divisible por 32), 121 frames (8n+1), 30 pasos, CFG 3.0.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base LTX 2.3 (22B dev) y de su cuantizacion, no del adaptador, que ocupa 0,4 GB en el repositorio.
+- GPU recomendadas: el entrenamiento se realizo en 1x H100 SXM (80 GB) durante unas 6,6 horas; para inferencia se requiere capacidad suficiente para el modelo base de 22B.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el modelo base de 22B condiciona fuertemente este punto.
+- Opciones de despliegue: ComfyUI con los nodos LTX IC-LoRA, o el pipeline de inferencia y validacion de `ltx-trainer`.
+- Latencia y throughput: no disponibles.
+- Ajustes de inferencia recomendados por el autor: resolucion 960x544 o multiplo de 32, numero de frames `8n+1` (por ejemplo 121), 30 pasos, CFG 3.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / frames | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hairwind-LTX2.3-IC-LoRA | IC-LoRA de viento sobre LTX 2.3 | No disponible (base 22B) | 121 frames recomendados | LTX-2 Community License | Hugging Face (gutpunkt) |
-| LTX 2.3 base (Lightricks) | Modelo de vídeo texto/vídeo a vídeo | 22B | No disponible | LTX-2 Community License | Hugging Face (Lightricks) |
-| IC-LoRAs oficiales de LTX-2 | Adaptadores in-context oficiales | No disponible | No disponible | LTX-2 Community License | Hugging Face / repo LTX-2 |
-
-No se dispone de datos cuantitativos de rendimiento para establecer una comparación numérica con alternativas; la comparación anterior es únicamente estructural y de licencia.
+No disponible. No se han proporcionado en la informacion modelos comparables de la misma categoria (IC-LoRAs de efectos sobre video). Como referencia contextual, el unico pariente directo documentado es el propio modelo base Lightricks/LTX-2.3 y los IC-LoRAs oficiales de LTX-2 mencionados por el autor, para los que no se aportan especificaciones comparativas.
 
 ## Limitaciones y advertencias
 
-- Estado work in progress (v01): el autor advierte de artefactos y recomienda probar siempre sobre metraje propio antes de cualquier uso.
-- Dirección del viento ligada a la cara: en todos los pares de entrenamiento la cabeza está quieta y el viento sopla desde el frente, por lo que el modelo aprende que "el viento sopla hacia donde mira la cara"; si la cabeza gira, el viento gira con ella. La v02 planea desacoplar esto con viento fijo en el mundo y cuatro direcciones.
-- Solo pelo: la ropa, la vegetación y el entorno no se ven afectados. El tejido está planificado para v02/v03.
-- Brecha de dominio: entrenado solo con una cabeza CG sintética y dos peinados; sobre metraje real el efecto suele ser más débil o inconsistente, especialmente con peinados muy distintos a los del conjunto de entrenamiento.
-- Sin control de intensidad ni dirección del viento mediante el prompt en esta versión.
-- Riesgo de alucinación visual: al ser un modelo generativo de vídeo, puede introducir artefactos, deformaciones del cabello o inconsistencias temporales no presentes en la referencia.
-- Sesgos: el conjunto de entrenamiento cubre solo 2 tonos de piel y 2 colores de pelo, lo que puede limitar la fidelidad en otros fenotipos y peinados.
-- Licencia: los pesos son un derivado de LTX 2.3 y se publican bajo la LTX-2 Community License; es obligatorio revisar sus términos antes de cualquier uso comercial.
-- Idiomas y contexto: no se documentan capacidades multilingües ni ventanas de contexto en el sentido de un LLM; el condicionamiento es visual y textual para vídeo.
+- Version v01 explicitamente marcada como work in progress; el autor advierte de artefactos y recomienda probar sobre metraje propio antes de cualquier uso serio.
+- La direccion del viento esta ligada a la cara: en todos los pares de entrenamiento el viento sopla desde el frente del personaje, por lo que si la cabeza gira, el viento gira con ella. La v02 planea desacoplar esto con viento fijo al mundo y cuatro direcciones.
+- El efecto solo afecta al pelo; ropa, follaje y entorno no se modifican. El movimiento de tela esta previsto para v02/v03.
+- Brecha de dominio: entrenado con una unica cabeza CG sintetica y dos peinados; sobre metraje real el efecto suele ser mas debil o inconsistente, especialmente con peinados muy distintos a los del conjunto de entrenamiento.
+- Sin control de intensidad ni direccion del viento mediante el prompt en esta version.
+- Riesgo de alucinacion y artefactos de video: al ser un modelo generativo, puede introducir deformaciones en el pelo, la cara o el fondo del clip de referencia.
+- Licencia: los pesos son derivados de LTX 2.3 y se publican bajo la LTX-2 Community License; es imprescindible revisar los terminos de dicha licencia antes de cualquier uso comercial.
+- Idioma: los prompts de validacion estan en ingles y no se documenta soporte multilingue.
+- El ejemplo del FOMC se presenta como demo tecnica de un render modificado por IA y no representa un evento real; conviene ser transparente si se usa material similar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gutpunkt/Hairwind-LTX2.3-IC-LoRA
 - Modelo base LTX 2.3: https://huggingface.co/Lightricks/LTX-2.3
 - Licencia LTX-2 Community License: https://huggingface.co/Lightricks/LTX-2.3/blob/main/LICENSE
-- Repositorio y trainer LTX-2: https://github.com/Lightricks/LTX-2
-- Metraje de prueba en Pexels (ID 14562268): https://www.pexels.com/video/14562268
-- Metraje de prueba en Pexels (ID 16442065): https://www.pexels.com/video/16442065
+- Repositorio del trainer LTX-2: https://github.com/Lightricks/LTX-2
+- Muestras del modelo: carpeta `samples/` del repositorio (incluye `samples/real/` con pruebas sobre metraje real)
+- Configuracion de entrenamiento: `training_config.yaml` en el repositorio
+- Clips de stock de Pexels usados en las pruebas: IDs 14562268 y 16442065 en https://www.pexels.com
+- Video publico de la rueda de prensa del FOMC del 28 de octubre de 2026: https://www.federalreserve.gov

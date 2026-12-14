@@ -1,83 +1,102 @@
 # Sujay-1631/VyronOS
 
 ## Resumen
-VyronOS es un proyecto publicado en Hugging Face bajo el identificador `Sujay-1631/VyronOS` que, pese a su alojamiento en un repositorio de modelos, no contiene un modelo de inteligencia artificial. Segun su model card, se trata de una imagen de sistema operativo (una maquina virtual en formato VDI) construida sobre Debian 12 Bookworm ARM64 con kernel Linux 6.1.0-56-arm64, disenada para ejecutarse en Oracle VM VirtualBox 7.2 o superior sobre hosts Apple Silicon (macOS Darwin ARM64). Incluye un entorno de escritorio completo denominado Vyron UI V2 basado en XFCE 4.18, con resolucion 1920x1080 y un HUD de telemetria en tiempo real implementado con Conky.
 
-El proyecto se presenta en dos pistas: una "Track A" de produccion Linux (VDI de 25 GB) y una "Track B" de microkernel UEFI escrito en Rust `no_std` (VDI de 64 MB), con telemetria de red POSIX real (ping ICMP, benchmark DNS, contadores RX/TX) y una bateria de 41 puertas de verificacion automatizadas que el autor declara superadas al 100%. La relevancia en un contexto de IA open source es nula: no hay pesos, no hay arquitectura de red neuronal, no hay tokenizador ni pipeline de inferencia.
+VyronOS no es un modelo de inteligencia artificial, sino un sistema operativo de 64 bits publicado en Hugging Face bajo el identificador `Sujay-1631/VyronOS`. Lo desarrolla el usuario Sujay-1631 y se distribuye como una imagen ISO híbrida arrancable por UEFI de 35,2 MB, con un microkernel escrito en Rust `no_std` y un bootloader de doble arquitectura (x86-64 y ARM64). El repositorio incluye el código fuente completo del kernel, el payload UEFI y scripts de análisis de trazas.
 
-Por tanto, esta ficha documenta lo que el repositorio contiene realmente y marca como "no disponible" toda la informacion propia de un modelo de lenguaje (parametros, contexto, cuantizacion, benchmarks, licencia). Cualquier evaluacion como modelo de IA debe descartarse: el artefacto es un sistema operativo empaquetado como disco virtual.
+El proyecto resuelve el problema de disponer de un núcleo de sistema operativo mínimo, verificable y portable entre arquitecturas, con componentes de IPC por capacidades, planificador apropiativo y sistema de ficheros virtual basado en objetos-capacidad. Es relevante en el contexto de la enseñanza de sistemas operativos, la investigación en microkernels y la experimentación con Rust en entornos `no_std` sin dependencias de runtime.
+
+Al tratarse de un artefacto de sistema y no de un modelo lingüístico, no dispone de parámetros, ventana de contexto, tokenizador ni pesos en formato safetensors o GGUF. Las secciones siguientes adaptan la ficha técnica a la naturaleza real del artefacto y marcan como "no disponible" todo aquello que no aplica o no se documenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (no es un modelo de IA); sistema operativo Debian 12 Bookworm ARM64 sobre kernel Linux 6.1.0-56-arm64 |
-| Parametros totales | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Microkernel en Rust `no_std`; bootloader UEFI de doble arquitectura (x86-64 y ARM64) |
+| Parametros totales | no disponible (no es un modelo de IA) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene imagenes de disco VDI y una ISO, no pesos) |
-| Tamano del repositorio | 0.0 GB segun Hugging Face |
-| Hipervisor objetivo | Oracle VM VirtualBox 7.2+ |
-| Host de referencia | macOS Apple Silicon (Darwin ARM64) |
-| Entorno de escritorio | Vyron UI V2 (XFCE 4.18, XFWM4, LightDM 1.26, Conky 1.18+) |
-| Resolucion de pantalla | 1920x1080 (EFI GOP + Xorg modesetting) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-11-21 |
+| Licencia | MIT |
+| Formato de pesos | no disponible; se distribuye como ISO híbrida UEFI (`Vyron-Micro-OS.iso`, 35,2 MB) y código fuente Rust |
+| Tamano del repositorio | 0,1 GB |
+| Arquitecturas de arranque | x86-64 (`BOOTX64.EFI`) y ARM64 (`BOOTAA64.EFI`) |
+| Verificacion declarada | 41/41 puertas de verificación superadas (100 %) según la model card |
+| Entorno de prueba recomendado | VirtualBox 7.2+, QEMU (x86_64 y aarch64), VMware o hardware real con UEFI |
 
 ## Arquitectura y entrenamiento
-No existe entrenamiento ni arquitectura de red neuronal. La "arquitectura" descrita es la de un sistema operativo con dos pistas. La Track A es una distribucion Debian 12 Bookworm ARM64 con kernel Linux 6.1.0-56-arm64, systemd 252 en `graphical.target`, GRUB 2.06 configurado con `GRUB_GFXMODE=1920x1080`, firmware EFI de 64 bits y un escritorio XFCE 4.18 personalizado con temas GTK `Vyron-V2-Dark` y `Vyron-V2-Light` (acento `#6366f1`), iconos propios y un HUD Conky siempre visible que muestra uso de CPU, RAM, capacidad de disco, throughput RX/TX sobre la interfaz `enx080027c17b86` y procesos activos.
 
-La Track B es un microkernel de firmware escrito en Rust `no_std`, compilado en modo release para los targets `aarch64-unknown-uefi` y `x86_64-unknown-uefi`, que se distribuye como disco EFI de 64 MB y como `Vyron-Micro-OS.iso`. El autor insiste en que se han eliminado todos los mocks (SSID de Wi-Fi falsos, cadenas de ping prefabricadas, tiendas Snap simuladas) y que la introspeccion de hardware reporta con transparencia el puente NAT de VirtualBox. La validacion se reparte entre dos suites de pruebas (`scripts/test_realtime_network_and_desktop.py` y una segunda suite de firmware) que suman 41 puertas, de las cuales el autor declara 41 superadas; entre las citadas estan RN-01 (kernel ARM64 nativo activo), RN-02 (usuario de escritorio no root `vyron`, UID 1000) y RN-03 (interfaz primaria con concesion DHCP).
+El núcleo está escrito en Rust `no_std` sin dependencias de runtime externas y se organiza en módulos especializados. El subsistema de IPC implementa un rendezvous síncrono basado en capacidades con transferencia de mensajes sin copia. El planificador es apropiativo, con colas multinivel de prioridad estricta, reparto de tiempo round-robin y mecanismos de prevención de inanición. El VFS sigue un modelo de objetos-capacidad en el que el acceso a ficheros, dispositivos y canales IPC exige manejadores de capacidad no falsificables.
+
+Los controladores de hardware incluyen un enumerador de bus PCI con acceso al espacio de configuración, un driver de red VirtIO moderno y un driver para el adaptador Realtek RTL8139 con buffers en anillo de recepción y transmisión. La gestión de memoria cubre un asignador de marcos físicos, manipulación recursiva de tablas de páginas y mapeo de memoria virtual de grano fino. No existe fase de entrenamiento: el proyecto no emplea datasets, RLHF ni DPO, y su validación se apoya en pruebas unitarias, de integración y benchmarks de planificador incluidos en el repositorio.
 
 ## Capacidades
-- Arranque como maquina virtual en VirtualBox 7.2+ sobre hosts Apple Silicon, con firmware EFI de 64 bits y salida grafica a 1920x1080.
-- Escritorio completo XFCE 4.18 con gestor de sesion LightDM, compositor XFWM4, temas GTK propios e iconografia `Vyron-V2-Icons`.
-- Suite de red `vyron-network` en `/usr/local/bin`: telemetria de interfaz via `psutil` y `/sys/class/net/`, ping ICMP real a `10.0.2.2`, `1.1.1.1` y `8.8.8.8` con latencia RTT y perdida de paquetes, benchmark DNS contra `1.1.1.1` para dominios como `debian.org`, `wikipedia.org` y `google.com`, medidores de throughput RX/TX con delta cada 1000 ms e inspector de sockets en escucha (`TCP :22`, `UDP :53`).
-- HUD de rendimiento en escritorio con Conky 1.18+ mostrando graficas por nucleo, memoria, disco y red.
-- Microkernel UEFI en Rust `no_std` con introspeccion de hardware y telemetria de firmware sin datos simulados.
-- Navegacion web dentro de la VM mediante Mozilla Firefox ESR.
-- Multitarea verificada con ejecucion simultanea de la suite de red, `sysmon` y `htop`.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, capacidades de agente ni soporte multilingue, al no ser un modelo de IA.
+
+- Arranque UEFI en dos arquitecturas: genera binarios `BOOTX64.EFI` y `BOOTAA64.EFI` a partir de una única ISO híbrida.
+- Interfaz gráfica mediante el protocolo GOP (Graphics Output Protocol) del firmware UEFI.
+- Comunicación entre procesos mediante IPC síncrono por rendezvous con transferencia sin copia.
+- Planificación apropiativa con prioridades estrictas, round-robin y prevención de inanición.
+- Sistema de ficheros virtual con control de acceso por capacidades no falsificables.
+- Gestión de memoria física y virtual con paginación y mapeo de grano fino.
+- Soporte de red mediante drivers VirtIO Net y RTL8139.
+- Ejecución en máquinas virtuales (VirtualBox, QEMU, VMware) y en hardware real con UEFI.
+- Inspección del código fuente sin arrancar el sistema: la ISO incluye `rust_source/kernel/` y `rust_source/uefi-payload/` en su sistema de ficheros raíz.
 
 ## Casos de uso
-- Laboratorio de sistemas operativos: desplegar la VDI de 25 GB en VirtualBox sobre un Mac con Apple Silicon para estudiar una distribucion Debian 12 ARM64 completa sin tocar el host, gracias al aislamiento del hipervisor.
-- Docencia de administracion Linux: el usuario no root `vyron` (UID 1000) y la configuracion systemd 252 permiten practicar gestion de servicios, red y escritorio en un entorno reproducible.
-- Formacion en redes: la suite `vyron-network` ofrece ping ICMP real, benchmark DNS y contadores RX/TX sobre la interfaz NAT `enx080027c17b86` (MAC `08:00:27:C1:7B:86`, IP `10.0.2.15/24`), util para explicar topologias NAT y diagnostico de conectividad.
-- Demostracion de HUD y monitorizacion: el HUD Conky siempre activo sirve para mostrar en directo el consumo de CPU, RAM y disco durante charlas o clases de rendimiento.
-- Desarrollo de firmware UEFI: la Track B (Rust `no_std`, targets `aarch64-unknown-uefi` y `x86_64-unknown-uefi`) permite experimentar con payloads EFI y arranque en un disco de 64 MB, sin necesidad de hardware fisico.
-- Validacion de pipelines de pruebas: las 41 puertas automatizadas descritas (`scripts/test_realtime_network_and_desktop.py` y la suite de firmware) sirven como ejemplo de integracion continua aplicada a imagenes de sistema.
-- Entorno de navegacion aislado: Firefox ESR dentro de la VM permite navegar en un entorno separado del host, con la salvedad de que la red es NAT de VirtualBox.
+
+- Docencia de sistemas operativos: el código fuente completo del microkernel y los informes técnicos permiten estudiar IPC, planificación y gestión de memoria en un código base pequeño y legible.
+- Investigación en microkernels: sirve como banco de pruebas para experimentar con modelos de capacidades, rendezvous síncrono y planificadores de prioridad estricta sin partir de un kernel monolítico.
+- Desarrollo y depuración de drivers en Rust: los drivers PCI, VirtIO Net y RTL8139 actúan como referencia para escribir controladores `no_std` con buffers en anillo.
+- Validación de cadenas de arranque UEFI: la ISO híbrida y los binarios de doble arquitectura permiten probar firmware, hipervisores y configuraciones de arranque GPT/UEFI.
+- Formación en Rust de bajo nivel: el proyecto ejemplifica el uso de `no_std`, spinlocks, context switching y manipulación de tablas de páginas sin runtime.
+- Análisis de rendimiento de planificadores: los benchmarks y scripts de análisis de trazas incluidos en `kernel/results/` y `kernel/scripts/` permiten reproducir mediciones de fairness y latencia.
+- Evaluación de hipervisores: al arrancar en VirtualBox 7.2+, QEMU o VMware, se puede comparar el comportamiento del mismo kernel bajo distintos hipervisores y arquitecturas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta 41/41 puertas de verificacion superadas (100%) en sus dos suites de pruebas, sin cifras de rendimiento, latencia ni throughput mas alla de la descripcion cualitativa de la telemetria en vivo.
+
+La model card menciona benchmarks de planificador y gráficas de fairness en `kernel/results/`, así como 41/41 puertas de verificación superadas, pero no publica cifras concretas de latencia, throughput ni comparaciones numéricas. No se han publicado resultados de benchmarks detallados en la información disponible.
 
 ## Requisitos de hardware
-- VRAM: no aplica; no es un modelo de IA. El consumo grafico corresponde a un escritorio XFCE a 1920x1080 dentro de una VM.
-- GPU: no se especifica ninguna GPU recomendada; la salida grafica se realiza por framebuffer EFI GOP y el driver modesetting de Xorg.
-- Host de referencia: macOS sobre Apple Silicon (Darwin ARM64) con Oracle VM VirtualBox 7.2 o superior.
-- Almacenamiento: la VDI de produccion ocupa 25 GB (dinamica) y la VDI de firmware 64 MB; el repositorio de Hugging Face figura como 0.0 GB, lo que sugiere que los artefactos no estan realmente alojados alli.
-- Memoria y CPU de la VM: no disponibles en la informacion proporcionada.
-- Opciones de despliegue: Oracle VM VirtualBox 7.2+; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no son aplicables.
-- Latencia y throughput: no disponibles; la suite de red mide latencias ICMP y DNS reales en tiempo de ejecucion, pero no se publican valores.
+
+- Memoria: la invocación de QEMU documentada en la model card reserva 512 MB (`-m 512M`), suficiente para el arranque del sistema en máquina virtual.
+- Almacenamiento: la ISO ocupa 35,2 MB; el repositorio completo, 0,1 GB.
+- Firmware: requiere UEFI. En VirtualBox es necesario activar la opción "Enable EFI (special OSes only)".
+- GPU: no requiere GPU dedicada; utiliza el protocolo GOP del firmware UEFI para la salida gráfica.
+- Virtualización: VirtualBox 7.2 o superior, QEMU con OVMF (`/usr/share/ovmf/OVMF.fd`) para x86_64 o `QEMU_EFI.fd` con `-M virt -cpu cortex-a72` para ARM64, o VMware.
+- Hardware real: cualquier equipo moderno con arranque UEFI; la ISO se escribe en USB con Rufus (esquema GPT, destino UEFI) o BalenaEtcher.
+- Opciones de despliegue: arranque directo desde ISO en hipervisor o USB; no aplica despliegue con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. No existen modelos de IA comparables porque el artefacto no es un modelo. Como referencias del mismo dominio (sistemas operativos ligeros para virtualizacion) podrian citarse Debian 12 Bookworm ARM64 oficial o Alpine Linux, pero la informacion proporcionada no incluye datos de rendimiento que permitan una comparacion cuantitativa.
+
+| Proyecto | Tipo | Lenguaje | Arquitecturas | Licencia | Distribucion |
+|---|---|---|---|---|---|
+| VyronOS | Microkernel con bootloader UEFI | Rust `no_std` | x86-64 y ARM64 | MIT | ISO híbrida y código fuente |
+| Redox OS | Sistema operativo tipo Unix con kernel en Rust | Rust | x86-64 (soporte ARM en desarrollo) | MIT | Imágenes y código fuente |
+| SerenityOS | Sistema operativo tipo Unix con kernel propio | C++ | x86-64 | BSD-2-Clause | Imágenes y código fuente |
+| Hubris | RTOS para sistemas embebidos | Rust `no_std` | ARM Cortex-M | MPL-2.0 | Código fuente |
+
+La comparación se limita a proyectos de sistemas operativos o kernels, ya que no existen modelos de IA comparables. Los datos de los proyectos alternativos provienen de conocimiento general y no de la información proporcionada; conviene verificarlos en sus repositorios oficiales.
 
 ## Limitaciones y advertencias
-- No es un modelo de IA: no genera texto, no razona, no escribe codigo y no admite inferencia; cualquier uso como modelo de lenguaje es inviable.
-- El repositorio figura con 0.0 GB y 0 descargas, por lo que es posible que las imagenes VDI e ISO no esten efectivamente publicadas en Hugging Face; conviene verificar la disponibilidad real de los artefactos.
-- La licencia no esta declarada, lo que impide determinar si el uso comercial, la redistribucion o la modificacion estan permitidos; tratar como no autorizado hasta confirmacion del autor.
-- El proyecto se presenta como orientado a VirtualBox 7.2+ sobre Apple Silicon; no hay evidencia de soporte para otros hipervisores, hosts x86 o hardware fisico, pese a compilar tambien para `x86_64-unknown-uefi`.
-- Las afirmaciones de "100% genuine telemetry" y "41/41 gates passed" son declaraciones del autor en la model card y no han sido verificadas de forma independiente.
-- La fecha de creacion indicada (2026-11-21) es futura respecto a la mayoria de referencias actuales, lo que anade incertidumbre sobre la madurez y el mantenimiento del proyecto.
-- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto o idioma porque no aplican a un sistema operativo, pero tampoco se documentan vulnerabilidades, politica de actualizaciones de seguridad ni superficie de ataque de la VM.
-- El uso de una imagen de disco de origen no verificado en un hipervisor conlleva riesgos de seguridad; se recomienda auditar la VDI antes de arrancarla en un host de produccion.
+
+- No es un modelo de inteligencia artificial: no genera texto, no razona, no soporta tool calling ni dispone de capacidades lingüísticas. Cualquier uso en ese sentido es inviable.
+- Madurez temprana: el repositorio registra 0 descargas y 0 likes, y la fecha de creación indicada (2026-11-21) resulta anómala, lo que sugiere que el artefacto no ha sido validado por terceros.
+- Cobertura de hardware limitada: los drivers documentados se reducen a PCI, VirtIO Net y RTL8139; no se detallan soporte de almacenamiento, USB, audio ni gráficos acelerados.
+- Entorno de ejecución restringido: el arranque exige firmware UEFI; no se documenta soporte de BIOS legacy ni de plataformas sin GOP.
+- Verificación no reproducible de forma independiente: la cifra de 41/41 puertas superadas procede de la propia model card y no se acompaña de resultados detallados en la información disponible.
+- Licencia MIT: permite uso comercial y modificación con atribución, pero el software se entrega sin garantías; para producción exige auditoría propia de seguridad y estabilidad.
+- Idiomas soportados y sesgos: no aplica al no existir componente de lenguaje natural; los campos correspondientes figuran como no disponibles.
+- Riesgo de seguridad: un microkernel con IPC por capacidades reduce la superficie de ataque, pero la ausencia de auditorías publicadas impide asumir garantías de aislamiento en entornos no controlados.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/Sujay-1631/VyronOS
-- Oracle VM VirtualBox: https://www.virtualbox.org/
-- Debian 12 Bookworm: https://www.debian.org/
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo, demos ni documentacion adicional del proyecto.
+- Descarga directa de la ISO: https://huggingface.co/Sujay-1631/VyronOS/resolve/main/Vyron-Micro-OS.iso
+- Árbol de ficheros del repositorio: https://huggingface.co/Sujay-1631/VyronOS/tree/main
+- Código fuente del kernel Rust: https://huggingface.co/Sujay-1631/VyronOS/tree/main/kernel
+- Código fuente del payload UEFI: https://huggingface.co/Sujay-1631/VyronOS/tree/main/uefi-payload
+- VirtualBox: https://www.virtualbox.org/
+- Rufus: https://rufus.ie/
+- BalenaEtcher: https://etcher.balena.io/

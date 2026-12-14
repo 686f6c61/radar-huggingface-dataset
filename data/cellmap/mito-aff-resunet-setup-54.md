@@ -2,114 +2,80 @@
 
 ## Resumen
 
-mito_aff_resunet_setup_54 es un modelo de segmentacion de mitocondrias en volumenes de microscopia electronica FIB-SEM, desarrollado por Marwan Zouinkhi dentro del proyecto CellMap del Janelia Research Campus (HHMI). No es un modelo de lenguaje: se trata de una red neuronal convolucional 3D que predice afinidades direccionales entre voxeles, que despues se agrupan mediante post-proceso para obtener instancias de mitocondrias individuales.
+mito_aff_resunet_setup_54 es un modelo de segmentación 3D de mitocondrias en imágenes de microscopía electrónica de barrido por haz de iones focalizado (FIB-SEM) con resolución de vóxel de 16 nm. Lo desarrolla el proyecto CellMap del Janelia Research Campus (autor: Marwan Zouinkhi) y se distribuye bajo licencia BSD-3-Clause. El modelo no genera texto ni realiza tareas de lenguaje: es un segmentador denso que produce tres canales de afinidad (mito_aff_z, mito_aff_y, mito_aff_x) que posteriormente se utilizan para separar instancias mitocondriales mediante algoritmos de watershed o agrupamiento.
 
-El modelo sigue la arquitectura ResUNet3DValid, una U-Net residual tridimensional con normalizacion InstanceNorm y convoluciones validas (sin padding), lo que implica que cada inferencia descarta 88 voxeles de contexto por eje: una entrada de 300x300x300 voxeles produce una salida de 212x212x212. Trabaja sobre imagenes FIB-SEM con tamano de voxel isotropico de 16 nm y genera tres canales de afinidad (mito_aff_z, mito_aff_y, mito_aff_x) como logits crudos.
+La arquitectura es una ResUNet3DValid (U-Net residual 3D con convoluciones válidas y normalización InstanceNorm), entrenada durante 260 000 iteraciones sobre el setup experimental `exp_mito` / `setup_54`. La entrada es un volumen de un solo canal y la salida son tres volúmenes de logits crudos a los que debe aplicarse una sigmoide. Las convoluciones válidas implican un contexto de 88 vóxeles por eje: una entrada de 300×300×300 produce una salida de 212×212×212, lo que condiciona el diseño de los pipelines de inferencia por teselas.
 
-Su relevancia actual es practica para la comunidad de connectomics y biologia celular cuantitativa: se distribuye en formatos PyTorch, TorchScript y ONNX, con licencia permisiva BSD-3-Clause, y existe una version ejecutable en navegador. El checkpoint corresponde al setup_54 del experimento exp_mito, entrenado durante 260000 iteraciones. No se han publicado resultados de benchmarks ni detalles sobre la composicion del dataset de entrenamiento.
+El modelo es relevante para la comunidad de biología celular y connectómica porque automatiza la anotación de mitocondrias en volúmenes de EM, una tarea que de otro modo requiere horas de trabajo manual. Se distribuye en múltiples formatos (PyTorch exportado, TorchScript, ONNX y state_dict) y está integrado en la librería `cellmap-models`, lo que facilita su uso tanto en investigación como en despliegues web de visualización.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ResUNet3DValid (U-Net residual 3D con InstanceNorm y convoluciones validas) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision 3D; ventana espacial de inferencia de 300x300x300 voxeles) |
-| Tipos de cuantizacion | no disponible (se distribuye en precision FP32; no se documenta cuantizacion) |
-| Idiomas soportados | no aplica (no procesa lenguaje natural) |
+| Arquitectura | ResUNet3DValid (U-Net residual 3D, convoluciones válidas, InstanceNorm) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión 3D; contexto espacial de 88 vóxeles por eje) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen, no lingüístico) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | torch.export (model.pt2), TorchScript (model.ts), ONNX (model.onnx + model.onnx.data), metadata.json |
-| Dimensiones espaciales | 3 |
-| Canales de entrada | 1 |
-| Canales de salida | 3 (mito_aff_z, mito_aff_y, mito_aff_x) |
-| Tamano de voxel de entrada | 16, 16, 16 nm |
-| Tamano de voxel de salida | 16, 16, 16 nm |
-| Forma de entrada en inferencia | 300, 300, 300 |
-| Forma de salida en inferencia | 212, 212, 212 |
-| Normalizacion de entrada | min_max con min = -1.0 y max = 1.0 |
-| Activacion de salida | sigmoide aplicada despues del modelo (el modelo emite logits crudos) |
-| Iteraciones de entrenamiento | 260000 |
-| Framework | torch |
-| Biblioteca | cellmap-models |
-| Tamano del repositorio | 0.1 GB |
-| Fecha de publicacion (metadatos HF) | 2026-10-15 |
+| Formato de pesos | torch.export (`model.pt2`), TorchScript (`model.ts`), ONNX (`model.onnx` + `model.onnx.data`), state_dict PyTorch (`model_state_dict.pt` + `model_def.py`) |
 
 ## Arquitectura y entrenamiento
 
-La red es una U-Net residual tridimensional clasica con dos decisiones de diseno relevantes. La primera es el uso de convoluciones validas en lugar de convoluciones con padding: al no rellenar bordes, cada capa reduce las dimensiones espaciales, de modo que la salida completa (212^3) ocupa una region central del volumen de entrada (300^3) y deja fuera 88 voxeles de contexto por eje. Esto obliga a procesar los volumenes grandes por teselas solapadas y a descartar o ponderar las zonas de borde de cada tesela. La segunda es el uso de InstanceNorm, habitual en segmentacion de imagenes de microscopia electronica por su estabilidad ante variaciones de intensidad entre muestras, y la presencia de conexiones residuales, que facilitan el entrenamiento de una red profunda sobre volumenes 3D.
+El modelo es una U-Net residual 3D con convoluciones válidas (sin padding), lo que significa que cada capa reduce las dimensiones espaciales y acumula contexto: 88 vóxeles de contexto por eje en total. La entrada tiene un canal (intensidad de FIB-SEM normalizada por min-max al rango [-1, 1]) y la salida tiene tres canales correspondientes a las afinidades en los ejes z, y y x. La normalización interna es InstanceNorm, adecuada para volúmenes con estadísticas de intensidad variables entre muestras. La activación final no está incluida en el grafo: el modelo devuelve logits crudos y el consumidor debe aplicar una sigmoide tras la inferencia.
 
-El modelo predice tres mapas de afinidad, uno por eje (z, y, x), que codifican la probabilidad de que dos voxeles contiguos pertenezcan a la misma mitocondria. La salida son logits crudos y la sigmoide se aplica fuera del modelo, tal como se indica en la model card. El checkpoint corresponde al setup_54 del experimento exp_mito y se entreno durante 260000 iteraciones, aunque no se especifican la composicion del dataset, el numero de volumenes de entrenamiento, la funcion de perdida, el esquema de aumento de datos ni si hubo ajuste fino posterior. Tampoco se documenta ningun proceso de alineacion con preferencias humanas, algo que no aplica a un modelo discriminativo de segmentacion.
+El entrenamiento se realizó sobre el setup `exp_mito` / `setup_54` durante 260 000 iteraciones, con vóxeles isotrópicos de 16 nm. No se especifican en la información disponible el número de volúmenes de entrenamiento, la composición del dataset ni si hubo aumento de datos o estrategias de regularización adicionales. Tampoco se documentan técnicas como decodificación especulativa o atención lineal, que no aplican a este tipo de arquitectura convolucional. La forma de inferencia recomendada es 300×300×300 de entrada, que produce 212×212×212 de salida, lo que obliga a solapar teselas para cubrir volúmenes completos.
 
 ## Capacidades
 
-- Segmentacion 3D de mitocondrias en imagenes de microscopia electronica de bloque serializado por haz focalizado (FIB-SEM) con resolucion de 16 nm.
-- Prediccion de afinidades direccionales en los tres ejes espaciales, base para la aglomeracion de instancias mediante watershed u otros algoritmos de post-proceso.
-- Procesamiento de volumenes de entrada de 300x300x300 voxeles con un canal, con salida de 212x212x212 voxeles y tres canales.
-- Ejecucion en CPU y GPU mediante ONNX Runtime, y en PyTorch mediante torch.export o TorchScript.
-- Fine-tuning sobre datos propios: la model card documenta explicitamente el paso a modelo entrenable con `CellmapModel.train()`.
-- Despliegue en navegador: existe una exportacion ONNX web publicada en `cellmap/onnx-web-models/setup_54`.
-- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: no es un modelo de lenguaje.
-- No tiene capacidades multilingues, de generacion de texto, codigo, matematicas ni audio.
-- No se documenta soporte explicito de volumenes con anisotropia distinta de 16 nm isotropico.
+- Segmentación densa 3D de mitocondrias en imágenes de microscopía electrónica FIB-SEM a 16 nm.
+- Predicción de afinidades multi-eje (z, y, x) para separación de instancias mediante watershed o agrupamiento.
+- Procesamiento de volúmenes de un solo canal con normalización min-max en el rango [-1, 1].
+- Exportación a múltiples formatos: torch.export, TorchScript, ONNX y state_dict para reentrenamiento.
+- Fine-tuning posible a partir del state_dict y del código del módulo (`model_def.py` + `torch_source.json`).
+- Integración con la librería `cellmap-models` para carga, inferencia y entrenamiento.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual y 3D.
 
 ## Casos de uso
 
-- Segmentacion de mitocondrias en pipelines de connectomics: el modelo genera los mapas de afinidad que alimentan un post-proceso de aglomeracion, permitiendo reconstruir mitocondrias instancia a instancia en volumenes de tejido neuronal adquiridos por FIB-SEM. Es adecuado porque su entrenamiento esta especificamente orientado a esta modalidad y resolucion.
-- Analisis morfometrico cuantitativo: una vez segmentadas las instancias, se puede medir volumen, superficie, elongacion y numero de mitocondrias por celula o por region de tejido, lo que resulta util en estudios de metabolismo energetico y neurodegeneracion.
-- Pre-anotacion para anotacion humana: el modelo puede generar una segmentacion inicial sobre la que un experto corrige, reduciendo el coste de producir nuevos conjuntos de datos de referencia para reentrenar el propio modelo o variantes posteriores.
-- Fine-tuning para nuevos tejidos o preparaciones: partiendo de `model.pt2` y del metodo `CellmapModel.train()`, un laboratorio puede adaptar el checkpoint a un tipo de muestra distinto, aprovechando el conocimiento ya aprendido sobre morfologia mitocondrial.
-- Inferencia en el navegador o en aplicaciones de escritorio: la exportacion ONNX y el reducido tamano del repositorio (0.1 GB) permiten ejecutar la segmentacion de una tesela en el cliente, sin necesidad de infraestructura de servidor, para demos interactivas o herramientas de inspeccion rapida.
-- Control de calidad durante la adquisicion: procesar teselas de 300x300x300 en paralelo con la microscopia permitiria detectar degradacion de la imagen (desenfoque, deriva, baja relacion senal-ruido) a partir de la coherencia de las afinidades predichas.
-- Analisis de poblaciones en cribados de alto rendimiento: al ser un modelo de 0.1 GB exportable a ONNX, se puede desplegar en multiples nodos con GPU modestas para procesar grandes lotes de volumenes y comparar la morfologia mitocondrial entre condiciones experimentales.
-- Segmentacion auxiliar en estudios de enfermedad mitocondrial: la comparacion de las instancias obtenidas entre muestras control y mutantes permite caracterizar alteraciones morfologicas de la red mitocondrial, siempre que las imagenes compartan la misma modalidad y resolucion de entrenamiento.
+- Segmentación automatizada de mitocondrias en datasets de FIB-SEM: el modelo procesa teselas de 300³ vóxeles y genera afinidades que, tras aplicar sigmoide y un algoritmo de watershed, producen máscaras de instancia listas para análisis morfométrico.
+- Análisis morfológico a gran escala: conteo, volumen y distribución espacial de mitocondrias en volúmenes de tejido, útil en estudios de biología celular y metabolismo.
+- Generación de anotaciones preliminares para revisión humana: las predicciones sirven como punto de partida para que anotadores corrijan en herramientas como Neuroglancer, reduciendo el coste de etiquetado manual.
+- Control de calidad en pipelines de adquisición de EM: detectar regiones con mitocondrias mal segmentadas puede señalar problemas de alineación o de intensidad en el volumen adquirido.
+- Integración en flujos de connectómica: las máscaras mitocondriales se combinan con segmentaciones de membranas y sinapsis para caracterizar el contenido metabólico de circuitos neuronales.
+- Despliegue web interactivo: la versión ONNX (`cellmap/onnx-web-models/setup_54`) permite inferencia en navegador o en servidores ligeros para visualización y exploración de volúmenes sin infraestructura GPU pesada.
+- Fine-tuning sobre nuevos preparados: el state_dict y el código del módulo permiten adaptar el modelo a muestras con distinta tinción o resolución, reutilizando el entrenamiento previo como inicialización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (por ejemplo, IoU, Dice o variacion de informacion) ni comparaciones con otros modelos, y tampoco se han encontrado articulos o informes tecnicos asociados en la busqueda realizada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la documentacion del autor. Como referencia de calculo, un tensor de activacion a resolucion completa de 300x300x300 en FP32 ocupa 108 MB por canal, de modo que la memoria pico depende del numero de canales del primer nivel del encoder. Con decenas de canales, la inferencia de una tesela completa requiere varios gigabytes de VRAM. Esta estimacion es propia y no esta confirmada por el autor.
-- Pesos del modelo: el repositorio completo ocupa 0.1 GB, por lo que los pesos en si son pequenos (del orden de decenas de MB) y residen sin problema en memoria de CPU.
-- GPU recomendadas: no hay recomendacion oficial. Cualquier GPU con 8 GB o mas de VRAM deberia poder ejecutar una tesela de 300^3 en FP32; tarjetas como A100, H100 o RTX 4090 reducen el tiempo por volumen en procesamiento por lotes. No se dispone de datos medidos.
-- Cabe en GPU de consumo: probablemente si en modelos con 12 GB o mas (por ejemplo, RTX 3060 12 GB, RTX 4070 Ti, RTX 4090), aunque no esta verificado por el autor. Si la memoria es ajustada, se puede reducir el tamano de tesela, teniendo en cuenta que la salida se reduce en 88 voxeles por eje respecto a la entrada.
-- Opciones de despliegue: PyTorch con `torch.export.load("model.pt2")`, TorchScript con `torch.jit.load("model.ts")`, ONNX Runtime con `onnxruntime.InferenceSession("model.onnx")` (CPU o CUDA) y la biblioteca `cellmap-models`. Entornos como vLLM, llama.cpp, Ollama o TGI no aplican, ya que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponible. No se publican tiempos de inferencia por tesela ni voxeles por segundo.
-- Detalles de integracion a tener en cuenta: la entrada debe normalizarse con min_max en el rango [-1, 1] y la sigmoide debe aplicarse despues del modelo, ya que la salida son logits crudos.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño de tesela. Con entradas de 300³ vóxeles y una ResUNet3D, se espera un consumo moderado, pero no se aportan cifras.
+- GPU recomendadas: no especificadas. Por el tamaño del repositorio (0,2 GB) y la naturaleza convolucional 3D, una GPU consumer con suficiente memoria para el volumen de activaciones debería ser viable; no se confirma en la documentación.
+- ¿Cabe en GPU consumer? No confirmado; el repositorio es pequeño, pero el requisito real depende de la tesela y del framework de ejecución.
+- Opciones de despliegue: `cellmap-models` (carga nativa), TorchScript (`torch.jit.load`), ONNX Runtime (`onnxruntime.InferenceSession`), torch.export (`torch.export.load`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos publicados para este checkpoint ni para alternativas directas, por lo que la comparacion es necesariamente cualitativa y con numerosos campos no disponibles.
-
-| Modelo | Tipo | Entrada | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| cellmap/mito-aff-resunet-setup-54 | ResUNet3DValid, afinidades de mitocondria | 1 canal, 300x300x300 voxeles a 16 nm | BSD-3-Clause | Hugging Face (PyTorch, TorchScript, ONNX) | Checkpoint exp_mito setup_54, 260000 iteraciones |
-| cellmap/onnx-web-models (setup_54) | Misma red exportada a ONNX | Igual que el anterior | no disponible en la informacion consultada | Hugging Face | Version orientada a ejecucion web del mismo experimento |
-| nnU-Net (framework) | Framework de segmentacion 3D auto-configurado | Depende del dataset | Apache-2.0 | Codigo abierto, sin pesos preentrenados de mitocondria | Requiere reentrenar sobre datos propios; no comparable en pesos |
-| Cellpose 3.0 | Segmentacion de celulas generalista | 2D y volumenes apilados | BSD-3-Clause (segun su repositorio) | Codigo abierto y pesos publicos | Orientado a microscopia optica y de fluorescencia; su aplicacion a FIB-SEM no esta garantizada |
-
-La comparacion con alternativas genericas debe tomarse con cautela: sin metricas publicadas por el autor, no es posible afirmar que este checkpoint sea mejor o peor que una red entrenada a medida con nnU-Net sobre el mismo conjunto de datos.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de segmentación mitocondrial ni con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Dominio de aplicacion restringido: el modelo esta entrenado sobre FIB-SEM a 16 nm isotropicos. Aplicarlo a otra modalidad (por ejemplo, TEM, SEM de superficie o microscopia de fluorescencia) u otra resolucion probablemente degrade gravemente los resultados.
-- Especificidad de clase: predice unicamente afinidades de mitocondrias. No segmenta otras organelas, membranas, sinapsis ni nucleos.
-- Salida no instanciada: el resultado son mapas de afinidad, no etiquetas de instancia. Es obligatorio un post-proceso de aglomeracion o watershed, y la calidad final depende tanto del modelo como de ese paso.
-- Perdida de bordes por convoluciones validas: cada inferencia descarta 88 voxeles por eje. Sin solapamiento entre teselas se producen discontinuidades en las fronteras, lo que puede fragmentar o fusionar mitocondrias en el volumen completo.
-- Riesgo de falsos positivos y negativos: en regiones de bajo contraste, imagenes ruidosas o cortes defectuosos, las afinidades pueden ser erroneas. No existe una medida publicada de calibracion ni de incertidumbre.
-- Sesgo de dataset desconocido: no se documenta la composicion del conjunto de entrenamiento (especie, tejido, numero de volumenes, balance de clases), por lo que no se puede evaluar su generalizacion a preparaciones distintas de las usadas en exp_mito.
-- Modelo sin validacion externa publica: registra 0 descargas y 0 likes en Hugging Face en el momento de la consulta, y no se han encontrado articulos, informes tecnicos ni evaluaciones independientes.
-- Restricciones de licencia: BSD-3-Clause permite uso comercial y modificacion siempre que se conserve el aviso de copyright y la clausula de exencion de responsabilidad. No incluye concesion de patentes y se distribuye sin garantia alguna.
-- Requisito de preprocesado estricto: la normalizacion debe ser min_max con min = -1.0 y max = 1.0, y la sigmoide debe aplicarse fuera del modelo. Omitir cualquiera de los dos pasos produce salidas incorrectas.
-- Ausencia de datos de cuantizacion: no se documenta ninguna version en FP16, BF16 o INT8, por lo que reducir la precision en produccion queda bajo responsabilidad del integrador y debe validarse empiricamente.
-- Fechas de metadatos anomalas: los campos de creacion y actualizacion del repositorio en Hugging Face indican 2026-10-15, lo que conviene verificar antes de citar el modelo con una fecha concreta.
+- Modelo especializado: no realiza ninguna tarea de lenguaje, razonamiento ni generación de texto; cualquier uso fuera de segmentación 3D de EM no es aplicable.
+- Resolución fija de 16 nm: el rendimiento puede degradarse en volúmenes con vóxeles de distinta resolución o con protocolos de adquisición diferentes al setup de entrenamiento.
+- Convoluciones válidas: la salida es menor que la entrada (212³ desde 300³), lo que exige solapamiento de teselas y un pipeline de reconstrucción cuidadoso para evitar artefactos en los bordes.
+- Logits crudos: es imprescindible aplicar la sigmoide después del modelo; omitirla invalida las afinidades y, por tanto, la separación de instancias.
+- Sin datos de sesgo ni de robustez: no se documentan evaluaciones de generalización entre laboratorios, tipos de tejido o condiciones de imagen.
+- Riesgo de falsos positivos y negativos en regiones con mitocondrias pequeñas, degeneradas o parcialmente cortadas por el borde del volumen; no se cuantifica en la información disponible.
+- Licencia BSD-3-Clause: permite uso comercial y modificación con atribución y sin endorsement; conviene revisar los términos exactos antes de redistribuir.
+- Sin métricas publicadas: no hay benchmarks ni validación cuantitativa en la información proporcionada, por lo que la calidad debe evaluarse empíricamente en el dominio de aplicación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cellmap/mito-aff-resunet-setup-54
-- Exportacion ONNX para web: https://huggingface.co/cellmap/onnx-web-models (subcarpeta setup_54)
-- Repositorio cellmap-models: https://github.com/janelia-cellmap/cellmap-models
-- Proyecto CellMap (Janelia Research Campus): https://www.janelia.org/project-team/cellmap
-- Paper o informe tecnico asociado: no disponible
-- Demo publica independiente: no disponible
+- [Hugging Face: cellmap/mito-aff-resunet-setup-54](https://huggingface.co/cellmap/mito-aff-resunet-setup-54)
+- [Repositorio cellmap-models (GitHub)](https://github.com/janelia-cellmap/cellmap-models)
+- [Proyecto CellMap (Janelia)](https://www.janelia.org/project-team/cellmap)

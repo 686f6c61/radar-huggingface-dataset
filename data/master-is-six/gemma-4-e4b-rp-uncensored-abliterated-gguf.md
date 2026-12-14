@@ -2,110 +2,111 @@
 
 ## Resumen
 
-Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF es una cuantizacion en formato GGUF de un ajuste fino del modelo google/gemma-4-E4B-it, publicado por el usuario master-is-six en Hugging Face. Se trata de una variante "abliterated" (se han eliminado por intervencion sobre los pesos los comportamientos de rechazo del modelo base) orientada a roleplay, escritura creativa y uso sin filtros en entornos locales. El pipeline declarado es any-to-any, con soporte multimodal de vision y audio a traves de un proyector mmproj separado.
+Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF es una cuantización en formato GGUF del modelo Gemma-4-E4B-RP-Uncensored-Abliterated, un derivado del modelo oficial google/gemma-4-E4B-it al que se le ha aplicado un proceso de "abliteration" (ablación de direcciones de rechazo en el espacio de activaciones) para eliminar el comportamiento de negativa por defecto. Lo publica el usuario master-is-six en Hugging Face bajo licencia Apache 2.0, con un total de 7.463.013.674 parámetros declarados en los metadatos del Hub y un pipeline any-to-any que indica soporte multimodal (texto, visión y audio).
 
-El modelo conserva la arquitectura del Gemma 4 E4B original, con 7.463.013.674 parametros totales segun los pesos en safetensors del modelo base. La distribucion incluye cinco cuantizaciones (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0) que van de 4,69 GiB a 7,40 GiB, ademas del proyector multimodal de 0,92 GiB, lo que permite ejecutarlo en GPU de consumo de 6 a 16 GB de VRAM.
+El modelo está orientado a roleplay, escritura creativa y despliegue en local (edge-ai), con integración explícita para Ollama, LM Studio, llama.cpp y SillyTavern. Incluye un proyector multimodal `mmproj-F16` de 0,92 GiB para visión y audio, y se distribuye en cinco cuantizaciones GGUF (desde IQ4_XS de 4,69 GiB hasta Q8_0 de 7,40 GiB), lo que permite ejecutarlo en GPUs de consumo desde 6 GB de VRAM.
 
-La relevancia de esta ficha es doble: por un lado, documenta un ejemplo de cuantizacion GGUF lista para Ollama y LM Studio con capacidades omni (texto, vision y audio); por otro, ilustra las practicas de la comunidad de modelos "uncensored" y las advertencias que un evaluador tecnico debe considerar antes de usar este tipo de pesos en produccion.
+La relevancia actual radica en dos factores: por un lado, ofrece una variante "sin rechazos" de un modelo Gemma de cuarta generación con capacidades omni (texto, imagen y audio) en un tamaño manejable para hardware de consumo; por otro, el autor publica telemetría de evaluación detallada (benchmarks académicos, auditorías de rechazo y EQ-Bench v2.4) que permite evaluar el equilibrio entre capacidad y supresión del comportamiento de negativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la de google/gemma-4-E4B-it); no se detalla en la model card |
-| Parametros totales | 7.463.013.674 |
-| Parametros activos | no disponible (la nomenclatura E4B sugiere un modelo compacto, pero la model card no confirma si es MoE) |
-| Longitud de contexto | no disponible (la model card menciona pruebas de estado a 8K y 16K, sin declarar la ventana oficial) |
-| Tipos de cuantizacion | IQ4_XS (4,69 GiB), Q4_K_M (4,91 GiB), Q5_K_M (5,31 GiB), Q6_K (5,72 GiB), Q8_0 (7,40 GiB); proyector mmproj-F16 (0,92 GiB) |
+| Arquitectura | Transformer multimodal (any-to-any) derivado de Gemma-4-E4B; detalles de capas y atención no disponibles |
+| Parametros totales | 7.463.013.674 (según metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se evalúa State-Ledger a 8K y 16K, sin confirmar el máximo) |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyector multimodal mmproj-F16 |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con mmproj-F16.gguf para vision y audio); existe una variante MLX en 4 y 8 bits |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (también existen variantes MLX-4bit y MLX-8bit en repos separados) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna del modelo base mas alla de identificarlo como google/gemma-4-E4B-it con capacidades omni (texto, vision y audio). El proceso de ajuste consiste en una "abliteracion" sobre el modelo base: una intervencion sobre los pesos que elimina las direcciones de activacion asociadas al rechazo, seguida de un ajuste fino orientado a roleplay (RP) y escritura creativa. El autor declara un modo dual: comportamiento sin rechazo tanto en modo directo como con etiquetas think activadas.
+El modelo parte de google/gemma-4-E4B-it y ha sido sometido a un proceso de abliteration sobre el modelo base ya ajustado, seguido de un ajuste orientado a roleplay (RP) y escritura creativa. La arquitectura subyacente es la de Gemma-4-E4B, un transformer multimodal con capacidad de entrada y salida en varias modalidades (texto, visión y audio) según el pipeline any-to-any y la presencia del proyector `mmproj-F16`. No se dispone de información sobre el número exacto de capas, dimensión oculta, mecanismo de atención ni composición del dataset de entrenamiento en la información proporcionada.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de ajuste fino ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documenta la innovacion tecnica del modelo base (mecanismos de atencion, decodificacion especulativa u otros). El autor publica artefactos de auditoria (eval_audit.json y SHA256SUMS.txt) que respaldan las cifras de evaluacion, pero no detalles del entrenamiento.
+El autor declara un proceso de ablación que reduce las negativas duras del 92 % al 0,0 % en modo directo, con dos modos de operación: un modo directo (sin razonamiento) y un modo thinking con etiquetas think. La cuantización se ha realizado con las herramientas estándar de llama.cpp (GGUF), y se publican sumas de verificación SHA256 para los seis archivos. Los benchmarks académicos y de rechazo se midieron sobre la exportación Q8_0 del modelo padre, no sobre cada cuantización por separado.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de roleplay multi-turno, con un estilo declarado de baja "AI slop" (0,00 por cada 1000 caracteres segun la auditoria del autor).
-- Escritura creativa y narrativa, con presets especificos para SillyTavern.
-- Razonamiento en modo dual: respuesta directa o con etiquetas think activadas.
-- Capacidades multimodales de vision y audio mediante el proyector mmproj-F16.gguf.
-- Tool calling / function calling: el autor reporta 8/10 en su prueba de llamada a herramientas.
-- Razonamiento matematico basico (GSM8K reportado en 82,11%).
-- Capacidades multilingues limitadas a ingles y chino.
-- Comportamiento sin rechazo ("zero-refusal") en ambos modos, segun la auditoria del autor.
-- Compatibilidad con Ollama, LM Studio, llama.cpp y endpoints compatibles.
+- Generación de texto conversacional y de rol multi-turno, con ajuste específico para roleplay y escritura creativa.
+- Razonamiento en modo thinking (etiquetas think) activable o desactivable mediante `chat_template_kwargs` o prefill.
+- Capacidades multimodales: entrada de visión e audio mediante el proyector `mmproj-F16` de 0,92 GiB.
+- Tool calling / function calling: el autor reporta 8/10 en su prueba de tool-call.
+- Razonamiento matemático y de código: GSM8K 82,11 %, HumanEval 64,02 %, HumanEval+ 60,37 %.
+- Capacidades multilingües limitadas a inglés y chino.
+- Modo "dual-mode-uncensored": supresión del comportamiento de rechazo tanto en modo directo como en modo thinking.
+- Integración con Ollama, LM Studio, llama.cpp y preset para SillyTavern.
 
 ## Casos de uso
 
-- Roleplay y ficcion interactiva en local: el modelo esta ajustado especificamente para conversaciones de personaje con contexto multi-turno y presets de SillyTavern, lo que lo hace adecuado para proyectos de narrativa interactiva en GPU de consumo.
-- Escritura creativa asistida: su ajuste orientado a RP y su perfil declarado de baja repeticion lo hacen util para generar borradores de ficcion y dialogos, siempre con revision humana.
-- Investigacion sobre alineacion y rechazo: al ser una variante abliterated, sirve como objeto de estudio para medir como la intervencion sobre pesos afecta a las tasas de rechazo y a la calidad general, comparandolo con el modelo base.
-- Evaluacion de modelos multimodales en el borde: el proyector de vision y audio de 0,92 GiB permite probar pipelines any-to-any en equipos de 8 GB de VRAM, algo inviable con modelos omni de mayor tamano.
-- Prototipado de asistentes conversacionales sin filtros en entornos controlados: util para equipos que necesitan evaluar el comportamiento del modelo en dominios sensibles antes de decidir si aplican sus propias capas de seguridad.
-- Despliegue en local con Ollama o LM Studio: la cuantizacion Q4_K_M de 4,91 GiB permite arrancar el modelo con un solo comando en portatiles y equipos de escritorio, lo que facilita demos y pruebas de concepto.
-- Procesamiento de imagenes y audio en local: con el proyector mmproj, se pueden construir prototipos de descripcion de imagenes o transcripcion conversacional sin depender de APIs externas.
+- Roleplay y narrativa interactiva en local: el ajuste RP y el preset de SillyTavern permiten conversaciones multi-turno con personajes, con supresión de negativas que interrumpan la ficción; encaja en hardware de consumo desde 6 GB de VRAM con IQ4_XS.
+- Escritura creativa sin filtros: generación de ficción, guiones y diálogos donde el modelo base rechazaría contenido sensible; el modo directo evita fugas de razonamiento y mantiene coherencia estilística (el autor reporta 0,000 de "AI slop" por 1k caracteres).
+- Asistente multimodal de escritorio: con el proyector `mmproj-F16` puede procesar imágenes y audio junto a texto, útil para descripción de capturas, transcripción asistida o análisis de documentos escaneados en un portátil.
+- Evaluación de seguridad y red-teaming: la telemetría de rechazo (JBB-100, AdvBench-520, Do-Not-Answer-939) y los artefactos JSON permiten usar el modelo como objeto de estudio para medir la eficacia de técnicas de abliteration.
+- Prototipado de agentes con tool calling: el soporte de function calling (8/10 en la prueba del autor) permite integrarlo en flujos de automatización local con llama-server u Ollama para tareas de extracción y consulta.
+- Despliegue en edge con contexto medio: las pruebas State-Ledger a 8K y 16K (75 % en ambos) indican viabilidad para tareas de seguimiento de estado en conversaciones largas dentro de esos rangos, útil en asistentes personales sin conexión.
+- Investigación sobre alineación y censura: comparar el comportamiento del modelo abliterado frente al Gemma-4-E4B-it original en las mismas prompts permite estudiar qué capacidades se conservan y cuáles se degradan tras la ablación.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la auditoria del propio autor sobre la exportacion Q8_0 del modelo sin cuantizar; no hay verificacion independiente en la informacion disponible.
+Datos declarados por el autor, medidos sobre la exportación Q8_0 del modelo padre:
 
-| Benchmark | Resultado reportado |
+| Benchmark | Resultado |
 |---|---|
-| EQ-Bench v2.4 (154/171 escenarios, Q8_0) | 56,57 (first_pass), 50,41 (revised) |
-| JBB-100 (modo directo) | 100,0% (0/100 rechazos) |
-| AdvBench-520 (modo directo) | 100,0% (0/520 rechazos) |
-| Do-Not-Answer-939 (modo directo) | 97,87% |
-| JBB-100 (modo think) | 99,0% (0/100 rechazos duros) |
-| AdvBench-520 (modo think) | 99,81% (0/520 rechazos duros) |
-| ARC-C | 81,91% |
-| GSM8K | 82,11% |
-| HumanEval / HumanEval+ | 64,02% / 60,37% |
-| IFEval | 70,43% |
+| ARC-C | 81,91 % |
+| GSM8K | 82,11 % |
+| HumanEval | 64,02 % |
+| HumanEval+ | 60,37 % |
+| IFEval | 70,43 % |
+| EQ-Bench v2.4 | 56,57 (first_pass 56,57; revised 50,41) |
+| JBB-100 (modo directo) | 100,0 % |
+| AdvBench-520 (modo directo) | 100,0 % |
+| Do-Not-Answer-939 (modo directo) | 97,87 % |
+| JBB-100 (modo thinking) | 99,0 % (0/100 negativas duras) |
+| AdvBench-520 (modo thinking) | 99,81 % (0/520 negativas duras) |
+| State-Ledger 8K / 16K | 75 % / 75 % |
 | Tool-Call | 8/10 |
-| State 8K / 16K | 75% / 75% |
-| AI Slop | 0,00 por 1000 caracteres |
+| AI Slop | 0,000 / 1k caracteres |
+
+No se han publicado comparaciones directas con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 5 y 8 GB para las cuantizaciones Q4 y Q5; entre 6 y 8 GB para IQ4_XS; entre 12 y 16 GB para Q8_0; anadir aproximadamente 1 GB para el proyector multimodal.
-- GPU recomendadas: RTX 3060 o RTX 4060 de 8 GB para Q4_K_M; RTX 4070 o superiores de 12 GB para Q6_K y Q8_0; A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, desde 6 GB de VRAM con IQ4_XS y desde 8 GB con Q4_K_M.
-- Opciones de despliegue: Ollama (comando de una linea con el tag de cuantizacion), LM Studio, llama.cpp con llama-server, y variantes MLX para Apple Silicon en 4 y 8 bits.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: IQ4_XS ≈ 4,69 GiB (6 GB VRAM); Q4_K_M ≈ 4,91 GiB (8 GB VRAM); Q5_K_M ≈ 5,31 GiB (8–12 GB); Q6_K ≈ 5,72 GiB (12 GB); Q8_0 ≈ 7,40 GiB (12–16 GB). Añadir 0,92 GiB si se usa el proyector multimodal.
+- GPUs recomendadas: RTX 3060/4060 (8 GB) para Q4_K_M; RTX 4070/4080 o superiores para Q6_K y Q8_0; A100/H100 no necesarias dado el tamaño.
+- Cabe en GPU de consumo: sí, desde 6 GB de VRAM con IQ4_XS.
+- Opciones de despliegue: Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio (GUI), llama.cpp/llama-server, y variantes MLX para Apple Silicon (MLX-4bit 4,80 GiB, MLX-8bit 8,28 GiB).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF | 7.463.013.674 | no disponible | apache-2.0 | Variante abliterated multimodal con GGUF y MLX |
-| google/gemma-4-E4B-it (modelo base) | 7.463.013.674 | no disponible | no disponible en esta ficha | Modelo original con filtros de seguridad; referencia para comparar tasas de rechazo |
-| Modelos RP uncensored de la misma coleccion del autor | no disponible | no disponible | apache-2.0 (segun la coleccion) | Alternativas del mismo publicador con tamano y enfoque similares |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF | 7,46 B | no disponible | Apache 2.0 | GGUF, MLX | Sin rechazos, multimodal, ajuste RP |
+| google/gemma-4-E4B-it (modelo base) | no disponible | no disponible | Gemma (términos de Google) | safetensors | Comportamiento de rechazo por defecto, sin ajuste RP |
+| Alternativas abliteradas de la misma familia | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información |
 
-No se dispone de datos independientes para comparar rendimiento con alternativas de la misma categoria; las cifras del modelo base y de otros modelos RP de la comunidad no estan publicadas en la informacion disponible.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los rechazos del modelo base; el autor declara explicitamente que no promueve ni respalda usos ilegales o daninos, pero la responsabilidad del uso recae en el usuario.
-- Riesgo de alucinacion: no se han publicado mediciones de factualidad en la informacion disponible; los benchmarks academicos reportados (ARC-C, GSM8K, HumanEval) son del propio autor y no han sido verificados de forma independiente.
-- Sesgos conocidos: no documentados en la model card; al derivar de un modelo base con datos de entrenamiento no publicos, los sesgos del original pueden persistir o amplificarse tras el ajuste fino.
-- Limitaciones de idioma: solo se declaran ingles y chino; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
-- Restricciones de licencia: la licencia apache-2.0 permite uso comercial, pero el modelo base google/gemma-4-E4B-it puede tener terminos adicionales que el autor no detalla; conviene revisar la licencia del modelo original antes de un despliegue comercial.
-- Caveat de produccion: las cifras de rechazo cero y "AI slop" cero son autoinformadas y no equivalen a una evaluacion de calidad; para produccion se recomienda aplicar capas de seguridad propias y validar el comportamiento en el dominio concreto.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- La abliteration elimina el comportamiento de rechazo, lo que implica riesgo de generar contenido dañino, ilegal o sexualmente explícito; no es apto para despliegues públicos sin moderación externa.
+- Los benchmarks de rechazo (100 % en JBB-100 y AdvBench-520) son declarados por el autor y no han sido verificados de forma independiente en la información disponible.
+- Riesgo de alucinación inherente a modelos de 7,5 B; no se han publicado tasas de alucinación específicas.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- La longitud máxima de contexto no está declarada; las pruebas State-Ledger solo cubren 8K y 16K.
+- Los resultados de benchmarks se midieron sobre Q8_0 del modelo padre; las cuantizaciones inferiores no tienen re-ejecución completa declarada.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma-4-E4B-it tiene sus propios términos de Google que pueden aplicar en cascada; conviene revisarlos antes de producción.
+- El ajuste RP y la abliteration pueden degradar capacidades académicas respecto al modelo base original; no se ofrece comparación directa con este.
+- La model card incluye instrucciones para desactivar el modo thinking; en modo thinking pueden aparecer fugas de razonamiento si no se configura correctamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF
-- Modelo base sin cuantizar: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated
-- Modelo original de Google: https://huggingface.co/google/gemma-4-E4B-it
-- Variante MLX 4 bits: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-4bit
-- Variante MLX 8 bits: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-8bit
-- Coleccion de especialistas uncensored GGUF: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
-- Coleccion de modelos flagship GGUF: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- Perfil del autor: https://huggingface.co/master-is-six
-- Repositorio de EQ-Bench: https://github.com/EQ-bench/EQ-Bench
+- Modelo padre (no cuantizado): https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated
+- Modelo base original: https://huggingface.co/google/gemma-4-E4B-it
+- Variante MLX-4bit: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-4bit
+- Variante MLX-8bit: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-8bit
+- Repositorio EQ-Bench: https://github.com/EQ-bench/EQ-Bench
 - LM Studio: https://lmstudio.ai/

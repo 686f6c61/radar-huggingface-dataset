@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Andyx1976 (Andy M.) - Hugging Face",
-      "url": "https://huggingface.co/Andyx1976",
-      "snippet": "AI & ML interests ... Recent Activity new activity about 9 hours ago ... new activity 2 days ago"
-    },
-    {
-      "title": "andyx1976 Creator Profile | Civitai",
-      "url": "https://civitai.com/user/andyx1976/models",
-      "snippet": "Models Uploaded: 0, Followers: 10, Total Likes Received: 30, Total Downloads Received: 334."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=Custom_nodes",
-      "snippet": "Andyx1976/A5comfyuinodes-PromptDatabase_and_LMStudioPromptenhance Updated 4 days ago• 2"
-    },
-    {
-      "title": "Andyx1976 · GitHub",
-      "url": "https://github.com/Andyx1976",
-      "snippet": "Prevent this user from interacting with your repositories and sending you notifications. Learn more about blocking users."
-    },
-    {
-      "title": "petite AI Models | Civitai",
-      "url": "https://civitai.com/tag/petite",
-      "snippet": "Browse 252 Stable Diffusion & Flux models, LoRAs, checkpoints, and embeddings tagged with petite."
-    }
-  ]
+  "sources": []
 }

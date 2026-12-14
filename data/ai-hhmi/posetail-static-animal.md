@@ -2,73 +2,81 @@
 
 ## Resumen
 
-Posetail static-animal es un checkpoint de inferencia del modelo Posetail, desarrollado por el equipo AI@HHMI (Janelia Research Campus) dentro de su iniciativa de inteligencia artificial aplicada a la biología. El modelo está diseñado para el seguimiento de la pose animal en 2D o 3D a lo largo del tiempo, utilizando vídeo multi-vista calibrado. Resuelve el problema de rastrear puntos anatómicos o marcadores en animales en movimiento, una tarea crítica en neurociencia y etología.
+Tracktail static-animal es un checkpoint de inferencia para el seguimiento de puntos 3D en animales a partir de vídeo multi-vista calibrado, desarrollado por el grupo AI-HHMI. A diferencia de los modelos de lenguaje, se trata de un modelo de visión por computador especializado en estimación de pose y tracking de puntos sobre secuencias de vídeo, sin necesidad de entrada de profundidad. El modelo se construye sobre la clase `TrackerEncoder` del paquete Python Tracktail (anteriormente `posetail`) y se distribuye como pesos PyTorch en un artefacto `model.pth` de 2,8 GB.
 
-El checkpoint empaqueta pesos de inferencia promediados con schedule-free y la configuración completa del `TrackerEncoder`, la arquitectura subyacente. El repositorio tiene un tamaño de 1,4 GB y se distribuye bajo licencia BSD-3-Clause. No se proporcionan detalles sobre el número de parámetros, la longitud de contexto ni los datos de entrenamiento en la información disponible.
+La relevancia del modelo radica en su enfoque: resolver el tracking 3D multi-vista sin mapas de profundidad, lo que simplifica el hardware de captura y amplía su aplicabilidad en estudios de comportamiento animal. El checkpoint publicado corresponde a la iteración 4270083 de un entrenamiento con schedule-free averaging, con release fechado el 12 de octubre de 2026 (versión anterior del 24 de agosto de 2026).
+
+La información pública disponible es limitada: no se detallan parámetros totales, longitud de contexto (en el sentido de ventana temporal), composición del dataset ni resultados de benchmarks. Esta ficha recoge únicamente lo verificable en la model card y los metadatos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TrackerEncoder (no se especifican detalles internos) |
+| Arquitectura | TrackerEncoder (modelo de tracking de puntos multi-vista; detalles internos no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana temporal de vídeo no especificada) |
+| Tipos de cuantizacion | no disponible (pesos en `model.pth`, sin variantes GGUF/INT8 publicadas) |
+| Idiomas soportados | no aplica (modelo de visión, no lingüístico) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | PyTorch (model.pth) |
+| Formato de pesos | PyTorch (`model.pth`), pesos promediados schedule-free para inferencia |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo se construye mediante la clase `TrackerEncoder` del paquete Posetail. No se detallan los componentes internos (si es un transformer, una red convolucional o una arquitectura híbrida). El checkpoint contiene pesos de inferencia promediados con schedule-free, una técnica que suele mejorar la estabilidad y la generalización respecto a los pesos finales estándar. El entrenamiento se realizó hasta la iteración 1034442, según la referencia al run de W&B, pero no se especifican el dataset, el número de tokens (al ser un modelo de visión, no aplica) ni el procedimiento de optimización (RLHF, DPO, etc.). Tampoco se mencionan innovaciones técnicas como decodificación especulativa o atención lineal.
+El modelo se implementa mediante la clase `TrackerEncoder` del paquete Tracktail, orientada al tracking de puntos 3D en vídeo multi-vista calibrado sin entrada de profundidad. El checkpoint empaquetado contiene únicamente los pesos de inferencia promediados con schedule-free averaging y la configuración completa de la sección `[model]` necesaria para instanciar `TrackerEncoder`; el estado del optimizador y la configuración exclusiva de entrenamiento se han omitido deliberadamente.
+
+No se dispone de información pública sobre el número de tokens o fotogramas de entrenamiento, la composición del dataset, el uso de RLHF/DPO (no aplicable en este dominio) ni innovaciones técnicas concretas más allá del enfoque general de tracking multi-vista sin profundidad descrito en el paper. La fuente del checkpoint es la ejecución de W&B `run-20260925_065656-tu1eob6k`, iteración 4270083.
 
 ## Capacidades
 
-- Seguimiento de pose animal en 2D o 3D a lo largo del tiempo, según la descripción del paquete Posetail en PyPI.
-- Rastreo de puntos (point tracking) en vídeo multi-vista calibrado, lo que permite reconstrucción tridimensional.
-- Inferencia sobre secuencias de vídeo, no sobre imágenes estáticas.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni funciones multimodales adicionales.
+- Tracking de puntos 3D sobre vídeo multi-vista calibrado.
+- Estimación de pose animal a partir de secuencias de vídeo.
+- Funcionamiento sin entrada de mapa de profundidad.
+- Integración con el ecosistema Tracktail mediante `TrackerEncoder.from_pretrained(...)`.
+- Fijación de revisión por fecha (`revision="2026-10-12"`) para reproducibilidad.
+- No se documentan capacidades de generación de texto, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en neurociencia: seguimiento de la postura de roedores o moscas en experimentos de comportamiento, utilizando múltiples cámaras sincronizadas para obtener coordenadas 3D precisas.
-- Estudios etológicos: análisis de movimientos de animales en entornos controlados, donde el modelo puede rastrear marcadores o puntos anatómicos a lo largo de cientos de fotogramas.
-- Validación de hipótesis biomecánicas: reconstrucción de la cinemática articular a partir de vídeo multi-vista, útil para estudiar la locomoción.
-- Automatización de anotaciones: el modelo puede sustituir la anotación manual de keypoints en vídeos de animales, reduciendo el tiempo de preparación de datasets.
-- Integración en pipelines de análisis de comportamiento: combinado con herramientas de clasificación de comportamientos, permite correlacionar posturas con eventos conductuales.
-- Aplicaciones en robótica bioinspirada: extracción de patrones de movimiento animal para inspirar controladores robóticos, aunque requeriría adaptación del modelo a nuevos dominios.
+- Estudio de comportamiento animal en laboratorio: el modelo permite reconstruir trayectorias 3D de puntos anatómicos a partir de grabaciones multi-cámara calibradas, facilitando el análisis cinemático sin necesidad de escáneres de profundidad.
+- Análisis de marcha y locomoción: el tracking de puntos a lo largo del tiempo permite medir ángulos articulares y patrones de movimiento en roedores u otros animales de experimentación.
+- Monitorización de animales en entornos controlados: con un sistema multi-vista calibrado, se pueden seguir puntos de interés para detectar cambios posturales o cojeras.
+- Reproducción de experimentos de neurociencia: al fijar la revisión `2026-10-12` y usar los pesos promediados, se garantiza la reproducibilidad de los resultados de tracking en estudios publicados.
+- Etiquetado automatizado de datasets de pose: el modelo puede pre-anotar secuencias de vídeo para su posterior revisión manual, reduciendo el coste de anotación.
+- Integración en pipelines de análisis de vídeo científico: mediante el paquete `tracktail` y sus utilidades de inferencia, se puede incorporar el tracking en flujos de procesamiento por lotes sobre vídeos calibrados.
+- Desarrollo de herramientas de fenotipado: combinado con análisis posteriores, sirve para extraer métricas cuantitativas de movimiento en estudios de genética o farmacología.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de métricas como MMLU, HumanEval o GSM8K, ya que el modelo no es de lenguaje. Tampoco se ofrecen comparativas con otros sistemas de seguimiento de pose animal.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del checkpoint es de 1,4 GB, lo que sugiere que podría ejecutarse en GPUs de consumo con al menos 4-6 GB de VRAM, pero no hay confirmación oficial.
-- GPU recomendadas: no disponible. Dado el origen académico (HHMI), es probable que se haya entrenado con GPUs de gama alta (A100, H100), pero no se especifica.
-- Compatibilidad con GPU de consumo: incierta. El modelo requiere el paquete Posetail y sus dependencias, que no detallan requisitos mínimos.
-- Opciones de despliegue: el modelo se carga mediante `TrackerEncoder.from_pretrained` desde Python. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que son específicas para modelos de lenguaje.
+- VRAM estimada: no disponible; el artefacto `model.pth` ocupa 2,8 GB, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos, más el overhead del runtime.
+- GPU recomendadas: no especificadas en la información disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del checkpoint (2,8 GB) sugiere que podría caber en GPUs de consumo con suficiente VRAM, pero no hay datos oficiales.
+- Opciones de despliegue: paquete Python `tracktail` (instalable con `pip install tracktail`) y sus utilidades de inferencia; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este dominio).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la información proporcionada. Existen otros sistemas de seguimiento de pose animal (por ejemplo, DeepLabCut, SLEAP), pero no se dispone de datos objetivos para una comparación rigurosa con Posetail.
+No disponible. La información proporcionada no incluye modelos comparables de tracking multi-vista sin profundidad ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El modelo es específico para seguimiento de pose animal y no es adecuado para tareas de lenguaje, visión general u otras aplicaciones fuera de su dominio.
-- Requiere vídeo multi-vista calibrado; no funciona con una sola cámara sin calibración previa.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado con datos probablemente de laboratorio, podría tener limitaciones en especies o entornos no representados en el entrenamiento.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero podría producir errores de seguimiento en condiciones de oclusión o iluminación adversa.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda verificar los términos exactos y las atribuciones requeridas.
-- El modelo depende del paquete Posetail, que debe instalarse por separado; no es un modelo autocontenido.
-- No hay información sobre la calidad del seguimiento en especies distintas a las utilizadas durante el entrenamiento.
+- Requiere vídeo multi-vista calibrado; no está pensado para imágenes únicas ni para vídeo mono-cámara sin calibración.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso en el sentido de los LLM.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado con datos de animales, su generalización a especies no representadas en el entrenamiento es incierta.
+- Riesgo de alucinación no aplicable en el sentido lingüístico; sin embargo, el tracking puede producir puntos erróneos en oclusiones o movimientos rápidos, sin que se hayan publicado métricas de error.
+- La licencia BSD-3-Clause permite uso comercial con atribución, pero se recomienda revisar los términos del paper y del repositorio de código para obligaciones adicionales.
+- El repositorio cambió de nombre (`posetail-static-animal` → `tracktail-static-animal`); las referencias antiguas redirigen, pero conviene actualizar las rutas en producción.
+- No se especifican requisitos de versión del paquete `tracktail` ni de PyTorch, lo que puede provocar incompatibilidades en entornos no controlados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ai-hhmi/posetail-static-animal
-- PyPI (paquete Posetail): https://pypi.org/project/posetail/
-- GitHub de AI-HHMI: https://github.com/AI-HHMI
-- Iniciativa AI@HHMI: https://www.hhmi.org/shaping-science/ai-hhmi
-- Página de AI@HHMI en Janelia: https://www.hhmi.org/research/janelia/AI
+- [Hugging Face: ai-hhmi/posetail-static-animal](https://huggingface.co/ai-hhmi/posetail-static-animal)
+- [Paper en arXiv](https://arxiv.org/abs/2611.26779)
+- [HF Paper](https://huggingface.co/papers/2611.26779)
+- [Página del proyecto](https://ai-hhmi.github.io/tracktail/)
+- [Código en GitHub](https://github.com/AI-HHMI/tracktail)
+- [Colección de datos en Hugging Face](https://huggingface.co/collections/ai-hhmi/tracktail-6b05c0eb57a787697c103faf)

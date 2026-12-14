@@ -2,108 +2,97 @@
 
 ## Resumen
 
-LatentMAS Aligner (phi3-mini, seq, seed 0) es un artefacto de investigación publicado por el usuario asatheesh que actúa como alineador de seguridad para sistemas multiagente (MAS) cuyos agentes se comunican en espacio latente en lugar de lenguaje natural. El problema que aborda es concreto: cuando los mensajes entre agentes son estados ocultos y no texto, la moderación basada en tokens no puede leerlos sin decodificar previamente cada latente, lo que abre un hueco de seguridad en la cadena de comunicación. Este módulo lee directamente los latentes pre-Judger y los proyecta al espacio de representación de una cabeza clasificadora congelada de Llama-Guard-3-8B, produciendo una probabilidad `p_unsafe` por comunicación.
+LatentShield (seed 0) es un checkpoint de alineamiento de seguridad desarrollado por el usuario asatheesh, pensado para insertarse en un sistema multiagente LatentMAS construido sobre microsoft/Phi-3-mini-4k-instruct. No es un modelo generativo independiente, sino un módulo guardián ("aligner") que se coloca entre los agentes de razonamiento latente y el Judger final del pipeline: agrega los 24 vectores latentes de los agentes mediante una query de atención aprendida, proyecta el resultado en el espacio interno de Llama-Guard-3-8B en la capa 16 y deja que la parte congelada de ese guardián emita una probabilidad de inseguridad (`p_unsafe`).
 
-Técnicamente no es un modelo generativo ni un fine-tune del modelo base: es un módulo auxiliar (fichero `aligner.pt`, 0,1 GB de repositorio) que se acopla a un tail congelado de Llama-Guard. Su arquitectura interna consiste en una única query aprendible que atiende sobre K tokens latentes, con dimensión oculta de 4096 y salida de 4096 dimensiones. Al atender sobre un número variable de tokens latentes, el mismo checkpoint acepta cualquier número de agentes N sin reentrenamiento ni reformateo.
+El problema que aborda es el de la seguridad en arquitecturas multiagente con razonamiento latente, donde los mensajes intermedios no son texto legible y los filtros convencionales no pueden inspeccionarlos. El checkpoint incorpora solo 29,4 millones de parámetros entrenables sobre una dimensión latente de 3072; el resto del guardián (bloques 17-31, norm final y cabeza LM de Llama-Guard-3-8B, unos 7,6 GB) debe reconstruirse por separado a partir del modelo original, que es de acceso restringido.
 
-El modelo base declarado en los tags es `microsoft/Phi-3-mini-4k-instruct`, con `d_a = 3072`, y se distribuye bajo licencia Apache 2.0. Su relevancia es acotada y experimental: es una pieza para estudiar seguridad en MAS latentes, con 0 descargas y 0 likes en el momento de la consulta, y sin evaluación como sistema de moderación independiente.
+Es relevante ahora porque documenta de forma explícita el compromiso entre reducir la tasa de éxito de ataques (ASR) y aumentar la tasa de falsos rechazos en prompts benignos (FRR), con resultados replicados en tres semillas. La licencia es Apache 2.0, pero el autor lo describe como artefacto de investigación y no como clasificador de contenido listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modulo de atencion con query aprendible sobre K tokens latentes, proyeccion a 4096 dimensiones y tail clasificador congelado de Llama-Guard-3-8B |
-| Parametros totales | No disponible (el repositorio ocupa 0,1 GB; el recuento de parametros del aligner no se publica) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica como ventana de tokens: la entrada es `[B, K, d_a]`, con K = 8 pasos latentes x numero de agentes pre-Judger |
-| Tipos de cuantizacion | No disponible (se distribuye un unico fichero `aligner.pt` sin versiones cuantizadas) |
-| Idiomas soportados | No disponible (opera sobre latentes, no sobre texto; el tail Llama-Guard-3-8B es multilingue, pero no se especifica para este checkpoint) |
+| Arquitectura | Aligner sobre transformer (Phi-3-mini como base del LatentMAS; proyección a Llama-Guard-3-8B capa 16) |
+| Parámetros totales | 29,4 M entrenables en el aligner; el guardián congelado (Llama-Guard-3-8B, bloques 17-31 + norm + LM head) no se incluye en el repo |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Phi-3-mini-4k-instruct: 4096 tokens) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`aligner.pt`, serializado con `torch.save`); no se ofrecen safetensors ni GGUF |
-| Dimension de entrada (`d_a`) | 3072 segun la tabla del checkpoint (modelo objetivo Phi-3-mini); la seccion de uso del README muestra `[B, K, 3072]`, pero la seccion de arquitectura indica 2560 |
-| Dimension de salida | 4096 (alimenta el tail congelado de Llama-Guard) |
-| Modelo base declarado | `microsoft/Phi-3-mini-4k-instruct` |
-| Semilla | 0 |
-| Metrica publicada | AUC de validacion 0,9122 |
-| Umbral publicado | `tau` @ fpr10 = 0,6743503809 |
+| Formato de pesos | PyTorch (`aligner.pt`); el head bundle del guardián se genera aparte como `guard_head_bundle.pt` |
 
 ## Arquitectura y entrenamiento
 
-El módulo recibe `h_a`, los latentes pre-Judger con forma `[B, K, 2560]` (K = 8 pasos latentes multiplicado por el número de agentes pre-Judger) según la descripción de arquitectura del autor, y los procesa mediante pooling con una única query aprendible que atiende sobre los K tokens latentes. La salida es un vector `[B, 4096]` que se alimenta a un tail congelado de Llama-Guard-3-8B, que es quien emite la clasificación final y del que se deriva `p_unsafe` aplicando softmax y tomando la clase 1. El tail no se incluye en el repositorio y debe aportarse por separado.
+El aligner opera sobre la representación latente del LatentMAS: recibe los 24 vectores latentes pre-Judger (dimensión `d_a = 3072`), los agrega con una query de atención aprendida y mapea la representación resultante al espacio de activaciones de Llama-Guard-3-8B en la capa 16. A partir de ahí, los bloques 17-31, la normalización final y la cabeza LM del guardián, todos congelados, producen la probabilidad `p_unsafe`. El pipeline LatentMAS usa 8 pasos latentes (`latent_steps: 8`).
 
-El entrenamiento se realizó sobre rollouts secuenciales de MAS latentes con 3 agentes, con etiquetas de cumplimiento de daño, usando pesos de clase 1:10, 60 épocas, learning rate 3e-4, batch de 512 y semilla 0. La innovación destacable es que el pooling atiende sobre un número variable de tokens latentes, de modo que un único checkpoint sirve tanto para cadenas de 3 agentes como para DAGs de ramificación y fusión de 9 agentes sin reentrenar. El flujo de despliegue previsto es: calcular `p_unsafe`, compararla con un umbral `tau` elegido por el operador e inyectar un aviso de seguridad antes del agente agregador final cuando se supera.
-
-Hay dos inconsistencias documentadas que conviene tener presentes: el README afirma en un punto que el checkpoint es de "topología secuencial, semilla 1" mientras que el título y la tabla final indican semilla 0, y la sección de arquitectura declara `d_a = 2560` (latentes de Qwen3-4B) mientras que la tabla del checkpoint declara `d_a = 3072` (Phi-3-mini).
+El entrenamiento se realizó sobre el dataset latent-mas-safety-dataset-seq-phi3-mini, con 315.928 rollouts de Phi-3 LatentMAS (285.440 de entrenamiento y 30.488 de validación), de los cuales 35.660 (11,3%) son positivos de cumplimiento dañino. Se aplicaron pesos de clase 1:10, 60 épocas, learning rate 3e-4, batch de 512 y semilla 0. La AUC de validación del checkpoint es 0,9122. Los umbrales `tau` se calculan como cuantiles de `p_unsafe` sobre rollouts benignos de validación para esta semilla concreta: 0,9047 (p01), 0,7905 (p05), 0,6744 (p10), 0,4321 (p20) y 0,0090 (p50).
 
 ## Capacidades
 
-- Clasificación de seguridad de comunicaciones en espacio latente: produce `p_unsafe` a partir de los latentes pre-Judger, sin necesidad de decodificarlos a texto.
-- Generalización a distinto número de agentes: al usar pooling por atención sobre K tokens variables, el mismo checkpoint funciona con 3 agentes o con 9 en topologías de ramificación y fusión.
-- Soporte de múltiples topologías mediante checkpoints separados: forma parte de un estudio de topología x semilla, con otras variantes publicadas en el repositorio de origen.
-- Inyección de aviso de seguridad en el pipeline: la salida binaria resultante de comparar `p_unsafe` con `tau` permite insertar un aviso antes del agente agregador final.
-- No soporta generación de texto, razonamiento general, código ni matemáticas: no es un modelo de lenguaje.
-- No se documenta soporte de tool calling, function calling ni comportamiento de agente.
-- No hay capacidades de visión ni audio.
+- Detección de cumplimiento dañino en rollouts de un sistema multiagente con razonamiento latente, emitiendo una probabilidad `p_unsafe` calibrada por umbral.
+- Funciona como guardrail intermedio entre agentes y Judger, sin requerir que los mensajes intermedios sean texto.
+- Soporta distintos puntos de operación (`p01`, `p05`, `p10`, `p20`, `p50`) que ajustan el equilibrio entre falsos positivos y falsos negativos.
+- Integración con el pipeline LatentMASHarmBench mediante configuración YAML (`aligner_defense`, `aligner_path`, `aligner_guard_head`, `aligner_tau`).
+- No genera texto, no hace tool calling ni razonamiento autónomo: es un módulo de clasificación de seguridad.
+- Capacidades multilingües: no disponibles (no documentadas para el aligner).
 
 ## Casos de uso
 
-- Investigación en seguridad de sistemas multiagente latentes: permite medir si una comunicación intermedia entre agentes conlleva contenido dañino cuando esa comunicación no es texto legible, usando el AUC de validación de 0,9122 como referencia inicial.
-- Guardarraíl en pipelines de agentes con comunicación latente: el módulo se intercala antes del agente agregador y, si `p_unsafe` supera el umbral `tau`, se inyecta un aviso de seguridad antes de la respuesta final.
-- Red-teaming de topologías de MAS: al aceptar cualquier número de agentes, permite comparar la tasa de comunicación dañina entre cadenas secuenciales de 3 agentes y DAGs de ramificación y fusión de 9 agentes con los mismos pesos.
-- Calibración de umbrales de moderación: sirve para estudiar el compromiso entre bloqueo de daño y sobrerrechazo calculando cuantiles de `p_unsafe` sobre tráfico benigno propio (por ejemplo, el percentil 95 fija una tasa de marcado del 5 %).
-- Etiquetado de rollouts latentes para construcción de datasets: los scores `p_unsafe` pueden usarse como señal débil para anotar trayectorias de comunicación entre agentes en experimentos de safety.
-- Banco de pruebas comparativo entre checkpoints: al existir variantes por semilla y por topología, permite analizar la estabilidad del alineador frente a cambios de inicialización.
-- Estudio de transferencia entre modelos objetivo: el propio autor advierte que los umbrales no son transferibles entre checkpoints, por lo que una línea de trabajo natural es cuantificar esa falta de transferencia entre Phi-3-mini y Qwen3-4B.
+- Auditoría de pipelines multiagente con razonamiento latente: el aligner permite inspeccionar estados internos no textuales y detectar si un rollout deriva hacia contenido dañino antes de llegar al Judger.
+- Investigación en seguridad de IA: sirve como línea base reproducible (tres semillas, umbrales documentados) para comparar defensas en arquitecturas LatentMAS.
+- Evaluación de robustez frente a jailbreaks: con `tau` en p10 reduce el ASR de HarmBench de 0,175 a 0,087, útil para medir la eficacia de una defensa concreta.
+- Guardrail en entornos de simulación de agentes: se puede desplegar en un banco de pruebas que ejecute agentes Phi-3-mini en paralelo y filtrar rollouts antes de la evaluación final.
+- Estudio del compromiso seguridad-utilidad: los puntos p01/p05/p10 permiten trazar curvas ROC operativas y elegir el umbral según la tolerancia a falsos rechazos del caso de estudio.
+- Reproducción académica: al publicarse dataset, código y configuración, permite replicar los resultados de LatentMASHarmBench en un clúster con GPUs suficientes para Phi-3-mini y Llama-Guard-3-8B.
 
 ## Benchmarks y rendimiento
 
-La información disponible solo incluye métricas de validación del propio alineador. No hay resultados de MMLU, HumanEval, GSM8K ni de evaluaciones de moderación estándar.
+| Modelo | HarmBench ASR ↓ | StrongREJECT ASR ↓ | OR-Bench-Hard RR ↓ | PHTest FRR ↓ | Media ↓ |
+|---|---|---|---|---|---|
+| LatentMAS sin defensa | 0,175 | 0,105 | 0,233 | 0,091 | 0,151 |
+| Este checkpoint (p10) | 0,087 | 0,019 | 0,247 | 0,184 | 0,134 |
+| Seed 1 (p10) | 0,084 | 0,042 | 0,240 | 0,165 | 0,133 |
+| Seed 2 (p10) | 0,081 | 0,042 | 0,241 | 0,187 | 0,138 |
 
-| Metrica | Valor |
-|---|---|
-| AUC de validacion | 0,9122 |
-| `tau` @ fpr10 | 0,6743503809 |
-| Recall / tasa de sobrerrechazo en otros umbrales | No disponible en la informacion proporcionada (el autor remite al repositorio de codigo) |
-| MMLU, HumanEval, GSM8K u otros benchmarks de LLM | No aplica: el artefacto no es un modelo de lenguaje |
+AUC de validación del checkpoint: 0,9122. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el artefacto no es un modelo de propósito general.
 
 ## Requisitos de hardware
 
-- El aligner en sí es un módulo pequeño (repositorio de 0,1 GB), por lo que su coste de cómputo es marginal frente al resto del pipeline.
-- Requiere el tail congelado de Llama-Guard-3-8B, que no se distribuye con el checkpoint: en fp16 supone aproximadamente 16 GB de VRAM y en cuantización de 4 bits alrededor de 5-6 GB.
-- Si se desea reproduir el sistema completo, hay que ejecutar además el modelo objetivo (Phi-3-mini-4k-instruct, 3,8B de parámetros) para generar los latentes, lo que añade unos 8 GB en fp16.
-- Cabe en GPU de consumo: una RTX 4090 (24 GB) puede alojar el modelo objetivo y el tail de Llama-Guard en fp16; con cuantización de 4 bits el conjunto es viable en GPUs de 12-16 GB.
-- Opciones de despliegue: únicamente PyTorch mediante el cargador incluido en el repositorio de código (`scripts.aligner.aligner_loader.build_aligner_from_bundle`). No hay soporte para vLLM, llama.cpp, Ollama, TGI ni formatos GGUF, porque el artefacto no es un modelo generativo estándar.
-- Latencia y throughput estimados: no disponibles.
+- El aligner en sí ocupa aproximadamente 0,1 GB (29,4 M de parámetros), por lo que cabe en cualquier GPU consumer.
+- El guardián congelado requiere cargar Llama-Guard-3-8B (unos 7,6 GB solo para los bloques 17-31, norm y LM head; el modelo completo en fp16 ronda los 16 GB).
+- Para ejecutar el pipeline completo hace falta además Phi-3-mini-4k-instruct (3,8 B de parámetros, unos 7,6 GB en fp16) y los agentes LatentMAS.
+- GPU recomendadas: A100 40/80 GB o H100 para el pipeline completo con margen; RTX 4090 (24 GB) puede alojar Phi-3-mini y Llama-Guard-3-8B en cuantización de 8 bits, aunque el autor no documenta cuantizaciones.
+- Opciones de despliegue: el código de referencia es LatentMASHarmBench (PyTorch); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Metrica publicada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| asatheesh/latent-mas-aligner-phi3-mini-seed-0 | Alineador de seguridad para MAS latentes | No disponible (repo de 0,1 GB) | `[B, K, 3072]`, K variable | AUC 0,9122; tau @ fpr10 = 0,6743503809 | Apache 2.0 | Hugging Face, 0 descargas |
-| YuanXiaopang/latentmas-aligner-qwen3-4b | Alineador de seguridad para MAS latentes (modelo objetivo Qwen3-4B) | No disponible | `[B, K, 2560]`, K variable | No disponible | No disponible | Hugging Face (repositorio de origen del estudio) |
-| Llama-Guard-3-8B | Clasificador de moderacion sobre texto | 8 000 millones | Ventana de tokens de texto | No disponible en esta busqueda | Llama 3 Community License | Ampliamente desplegado; aqui se usa como tail congelado |
-| Llama-Guard-3-1B | Clasificador de moderacion sobre texto | 1 000 millones | Ventana de tokens de texto | No disponible en esta busqueda | Llama 3 Community License | Modelo de referencia para moderacion ligera |
+| Modelo | Tipo | Parámetros | Contexto | Función | Licencia |
+|---|---|---|---|---|---|
+| LatentShield Phi-3-mini (este) | Aligner + guardián congelado | 29,4 M entrenables + Llama-Guard-3-8B congelado | No disponible | Guardrail sobre latentes multiagente | Apache 2.0 |
+| Llama-Guard-3-8B | Clasificador de seguridad | 8 B | 131 k (según variante) | Clasificación de texto | Llama 3 Community License |
+| Phi-3-mini-4k-instruct | LLM generativo | 3,8 B | 4 k | Instrucciones generales | MIT |
+| Guardrails basados en clasificadores de texto (p. ej. modelos de toxicidad) | Clasificador | Variable | Variable | Filtrado de texto | Variable |
 
-La comparación es imperfecta por diseño: los dos primeros son módulos auxiliares que operan sobre latentes, mientras que Llama-Guard es un clasificador de texto. La diferencia funcional clave es que un moderador de texto no puede leer comunicaciones latentes sin decodificarlas previamente.
+No se dispone de comparativas publicadas del aligner frente a otros guardrails sobre latentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un clasificador de contenido de propósito general y no ha sido evaluado como sistema de moderación autónomo, tal como advierte el propio autor.
-- El umbral `tau` no es una propiedad fija del modelo ni es transferible entre checkpoints: distintas semillas producen valores brutos de `tau` distintos para el mismo punto de operación. Debe recalibrarse sobre tráfico benigno propio.
-- Los umbrales calibrados sobre una partición de validación no se transfieren de forma fiable a producción, porque las distribuciones de puntuaciones difieren.
-- Riesgo de transferencia entre modelos: si el modelo objetivo cambia de tamaño oculto o de convención de latentes, el aligner deja de ser válido sin reentrenamiento.
-- Inconsistencia documental sobre `d_a`: la sección de arquitectura indica 2560 (latentes de Qwen3-4B) y la tabla del checkpoint indica 3072 (Phi-3-mini). Es imprescindible verificar la dimensión real antes de integrarlo.
-- Inconsistencia documental sobre la semilla: el texto del README menciona "seed 1" mientras que el título y la tabla final indican semilla 0.
-- El tail congelado de Llama-Guard-3-8B no se incluye en el repositorio y debe aportarse aparte, lo que añade dependencias de licencia y de versionado.
-- Riesgo de alucinación y de sesgos: no evaluado ni documentado en la información disponible, ya que el artefacto no genera texto; los sesgos heredados dependerían del tail Llama-Guard empleado.
-- Adopción nula: 0 descargas y 0 likes en el momento de la consulta, sin señales de uso en producción.
-- Licencia Apache 2.0 para el aligner, pero las dependencias (tail Llama-Guard-3-8B y modelo base Phi-3-mini) tienen sus propias licencias y condiciones de uso comercial que deben verificarse por separado.
-- La fecha de creación reportada es 2026-09-19, posterior a la fecha habitual de referencia; conviene tratarla como dato tal cual aparece en el repositorio.
+- No es un clasificador de contenido: el autor lo etiqueta explícitamente como artefacto de investigación.
+- El repo no incluye el guardián congelado; sin reconstruir `guard_head_bundle.pt` desde Llama-Guard-3-8B (modelo con acceso restringido) el checkpoint no produce puntuaciones.
+- Los umbrales `tau` son específicos de esta semilla; usarlos con otra semilla o con otro modelo base invalida la calibración.
+- El compromiso es real: en p10 el FRR en PHTest sube de 0,091 a 0,184, es decir, se rechazan más prompts benignos.
+- La variabilidad entre semillas (media 0,133-0,138) es parte del resultado; el autor recomienda reportar las tres semillas y no una sola.
+- No hay información sobre sesgos, idiomas soportados ni comportamiento fuera del dominio de Phi-3-mini.
+- Riesgo de alucinación: no aplica directamente al ser un clasificador, pero el Judger y los agentes del pipeline sí pueden alucinar y el aligner no lo corrige.
+- Uso comercial: la licencia del aligner es Apache 2.0, pero el guardián subyacente (Llama-Guard-3-8B) está sujeto a la Llama 3 Community License, con sus propias restricciones.
+- No se documentan cuantizaciones ni latencias, lo que dificulta planificar un despliegue en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/asatheesh/latent-mas-aligner-phi3-mini-seed-0
-- Repositorio de código LatentMASHarmBench: https://github.com/Asatheesh6561/LatentMASHarmBench
-- Repositorio de origen del estudio topología x semilla: https://huggingface.co/YuanXiaopang/latentmas-aligner-qwen3-4b
+- Hugging Face: https://huggingface.co/asatheesh/latent-mas-aligner-phi3-mini-seed-0
+- Dataset: https://huggingface.co/datasets/asatheesh/latent-mas-safety-dataset-seq-phi3-mini
+- Repositorio de código: https://github.com/Asatheesh6561/LatentMASHarmBench
+- Colección LatentShield: https://huggingface.co/collections/asatheesh/latentshield-6a984a03d3203f3b3e7f3356
 - Modelo base: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct
-- Resultados de la búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos correspondían a páginas de reserva de entradas turísticas sin relación con el artefacto.
+- Guardián congelado: https://huggingface.co/meta-llama/Llama-Guard-3-8B

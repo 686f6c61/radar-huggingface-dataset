@@ -2,103 +2,101 @@
 
 ## Resumen
 
-ETA0-preview-27B-1204-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo multimodal OpenMOSS-Team/ETA0-preview-27B-1204, publicada por Xylolabs para su ejecución en Apple Silicon. El modelo base parte de Qwen3.8-27B y ha pasado por un entrenamiento de continuación de 1.575 pasos adicionales sobre datos de entrenamiento de tool calling en XML, partiendo del checkpoint step6000 de ETA0-preview-27B. La arquitectura declarada es Qwen3_5ForConditionalGeneration con un límite de contexto configurado de 262.144 tokens y una torre de visión de 27 capas.
+ETA0-preview-27B-1204-MLX-6bit es una cuantizacion de 6 bits en formato MLX del modelo multimodal OpenMOSS-Team/ETA0-preview-27B-1204, publicada por Xylolabs. El modelo base es un derivado de Qwen3.8-27B entrenado por OpenMOSS-Team mediante un proceso de entrenamiento continuado: parte del checkpoint step6000 del modelo ETA0-preview-27B original y anade 1.575 pasos adicionales de entrenamiento con datos de tool calling en formato XML. El checkpoint publicado corresponde a `hf-step-0001575` de esa continuacion.
 
-El interés de esta variante concreta reside en el método de cuantización: Xylolabs aplica Full-Hessian OBS con refit de escalas y sesgos mediante Gauss-Seidel, y preserva las 333 tensores de la torre de visión `qwen3_5_vision` en BF16 sin pérdida. Según la model card, el resultado mantiene una divergencia KL de 0,001779 en WikiText-2 y un 97,98% de acuerdo top-1 respecto a la referencia BF16 en GPU, con un tamaño de 23,419 GB.
+La arquitectura declarada en la configuracion es `Qwen3_5ForConditionalGeneration`, con un limite de contexto de 262.144 tokens y capacidad image-text-to-text, es decir, procesa tanto imagenes como texto. El export original en BF16 consta de 18 shards de safetensors con configuracion, tokenizer, processor y chat template incluidos.
 
-La relevancia práctica es doble: permite ejecutar un modelo de 27.356 millones de parámetros con capacidades de imagen-texto en equipos con memoria unificada de Apple, y ofrece una alternativa cuantizada que conserva la precisión de la torre visual, algo que no siempre ocurre en cuantizaciones agresivas. La licencia es Apache 2.0, heredada del modelo base.
+Esta version concreta aplica cuantizacion OBS/GPTQ a 6 bits sobre los pesos del transformer, preservando la torre de vision `qwen3_5_vision` (333 tensores en 27 capas) en BF16 sin perdida. El resultado es un paquete de 23,419 GB optimizado para ejecucion en Apple Silicon mediante `mlx-lm` 0.32.2 o superior, lo que permite desplegar un modelo multimodal de 27B en equipos con memoria unificada relativamente contenida manteniendo una fidelidad alta respecto a la referencia BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, vision-language) |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (límite configurado) |
-| Tipos de cuantizacion | 6 bits (esta variante); existen variantes 3, 4 y 8 bits del mismo autor |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, image-text-to-text) |
+| Parametros totales | 27B (segun denominacion del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | 6 bits (OBS/GPTQ); torre de vision en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 23,4 GB en el repositorio |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX, 6-bit cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de tipo vision-language construido sobre Qwen3_5ForConditionalGeneration, con una torre de visión de 27 capas identificada como `qwen3_5_vision` que suma 333 tensores. El export original en BF16 se distribuye en 18 shards de safetensors junto con configuración, tokenizer, processor y chat template, y registra la versión de Transformers 5.12.1. El límite de contexto configurado es de 262.144 tokens, aunque la propia model card advierte que ese límite no constituye una evaluación del comportamiento en todas las longitudes y que la capacidad real depende del runtime y de la memoria disponible.
+El modelo base emplea la arquitectura `Qwen3_5ForConditionalGeneration`, un transformer multimodal que combina un backbone de lenguaje con una torre de vision (`qwen3_5_vision`, 27 capas, 333 tensores) para tareas image-text-to-text. El export original se genero con Transformers 5.12.1 y se distribuye en 18 shards de safetensors en BF16.
 
-El entrenamiento del modelo base consistió en una continuación de 1.575 pasos sobre el checkpoint step6000 de ETA0-preview-27B, utilizando datos de tool calling en formato XML. El checkpoint liberado es `hf-step-0001575`. La model card subraya que se trata de una release de entrenamiento continuado y que las puntuaciones del modelo step6000 original no deben atribuirse a este checkpoint sin una evaluación separada. La cuantización de Xylolabs aplica Full-Hessian OBS con refit de escalas y sesgos por bloques (Gauss-Seidel) y mantiene la torre de visión en BF16 íntegra, sin cuantizar.
+El entrenamiento del modelo base parte de Qwen3.8-27B y pasa por ETA0-preview-27B; el checkpoint aqui cuantizado anade 1.575 pasos de entrenamiento continuado sobre el step6000 original, utilizando datos de tool calling en formato XML. No se dispone de informacion sobre el volumen total de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion de esta version concreta usa OBS/GPTQ a 6 bits manteniendo la torre de vision intacta en BF16, lo que preserva la calidad de las capacidades visuales mientras reduce el peso del backbone de lenguaje.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat propia.
-- Comprensión de imagen y texto combinados (pipeline image-text-to-text).
-- Tool calling y function calling, con entrenamiento específico sobre datos XML y verificación de tool-call en formato XML según la model card.
-- Razonamiento multi-paso y uso como agente, derivado del entrenamiento de continuación en tool calling.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking u otras capacidades especiales: no disponible en la información proporcionada.
-- Procesamiento de contexto largo hasta 262.144 tokens configurados, sujeto a limitaciones de memoria del runtime.
+- Generacion de texto y conversacion multi-turno, con pipeline declarado `conversational`.
+- Procesamiento de imagenes junto con texto (image-text-to-text), gracias a la torre de vision preservada en BF16.
+- Tool calling y function calling, reforzado por los 1.575 pasos adicionales de entrenamiento con datos XML de llamadas a herramientas.
+- Formato de tool calls en XML, verificado en la model card (resultado "XML tool-call OK").
+- Ventana de contexto de 262.144 tokens, adecuada para documentos largos y conversaciones extensas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal en local para macOS: el modelo puede recibir capturas de pantalla o imágenes junto a texto y responder en un equipo Apple Silicon con memoria unificada suficiente, gracias a la torre de visión preservada en BF16 y al formato MLX.
-- Automatización de agentes con tool calling: el entrenamiento adicional sobre datos XML permite integrar el modelo en flujos donde deba emitir llamadas a herramientas estructuradas, con verificación de tool-call XML reportada como correcta en la model card.
-- Análisis de documentos con imágenes: extracción y razonamiento sobre capturas, diagramas o páginas escaneadas combinadas con instrucciones textuales, aprovechando el contexto de 262.144 tokens para documentos extensos.
-- Prototipado de asistentes conversacionales de contexto largo: la ventana configurada permite mantener conversaciones o expedientes largos, siempre que el despliegue en MLX disponga de memoria suficiente.
-- Evaluación de cuantizaciones en investigación: la model card publica métricas de KL y acuerdo top-1 frente a la referencia BF16, lo que permite usar esta variante como objeto de estudio reproducible en experimentos de compresión.
-- Despliegue en estaciones de trabajo Apple para demos internas: al requerir `mlx-lm` 0.32.2 o superior, encaja en entornos de desarrollo macOS sin GPU dedicada, con un peso de 23,4 GB que condiciona el hardware.
-- Fine-tuning o experimentación sobre el modelo base: la licencia Apache 2.0 y la disponibilidad del export BF16 original permiten derivar variantes, usando esta cuantización como referencia de precisión.
+- Asistentes conversacionales con imagenes: el modelo puede recibir capturas, diagramas o fotografias junto con texto y responder en el mismo hilo, aprovechando la torre de vision en BF16 y el contexto de 262.144 tokens para mantener historiales largos.
+- Automatizacion de tool calling en produccion: el entrenamiento adicional con datos XML permite integrar el modelo en pipelines donde debe emitir llamadas a funciones estructuradas (APIs, bases de datos, servicios internos) de forma fiable.
+- Analisis de documentos extensos con elementos visuales: informes, contratos o papers con figuras y tablas pueden procesarse en una sola pasada gracias a la ventana de contexto y a la entrada multimodal.
+- Desarrollo local en Apple Silicon: al estar cuantizado en MLX 6-bit con 23,419 GB, permite ejecutar un modelo de 27B en Macs con memoria unificada suficiente usando `mlx-lm`, sin depender de GPUs dedicadas.
+- Agentes multi-paso: la combinacion de contexto largo y tool calling en XML facilita bucles de razonamiento con multiples llamadas a herramientas dentro de una misma sesion.
+- Prototipado e investigacion multimodal: investigadores pueden evaluar el comportamiento del modelo base ETA0-preview-27B-1204 en tareas vision-lenguaje con un coste de memoria reducido respecto al BF16 (que ocupa 23,4 GB solo en esta version de 6 bits; el original es mayor).
+- Soporte tecnico asistido por imagenes: atencion al cliente que recibe capturas de pantalla de errores y necesita diagnosticos contextualizados con acceso a herramientas internas.
 
 ## Benchmarks y rendimiento
 
-La model card de la variante 6 bits publica métricas de fidelidad frente a la referencia BF16 en GPU completa, con un control de auto-KL de 0,000000. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card publica metricas de fidelidad de la cuantizacion frente a la referencia BF16 (no benchmarks de tareas como MMLU o HumanEval):
 
-| Metrica | MLX 6-bit | MLX 8-bit | MLX 4-bit | MLX 3-bit |
-|---|---:|---:|---:|---:|
-| Tamano | 23,419 GB | 29,704 GB | 17,382 GB | 14,573 GB |
-| WikiText-2 KL | 0,001779 | 0,000521 | 0,016096 | 0,060999 |
-| WikiText-2 top-1 | 97,98% | 98,47% | 94,54% | 89,34% |
-| Chat KL | 0,057379 | 0,033274 | 0,216285 | 0,409673 |
-| Chat top-1 | 96,24% | 97,48% | 91,34% | 85,56% |
-| Held-out KL | 0,002524 | 0,000532 | 0,027406 | 0,093208 |
-| Held-out top-1 | 98,19% | 98,68% | 93,90% | 88,63% |
-| Answer check | 33/33, 6/7 | 33/33, 6/7 | 32/33, 7/7 | 32/33, 7/7 |
-| Notas | XML tool-call OK | - | - | por debajo de 4,5 bits por peso |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Xylolabs MLX 6-bit | 23,419 GB | 0,001779 | 97,98% | 0,057379 | 96,24% | 0,002524 | 98,19% | 33/33, 6/7 | XML tool-call OK |
+| Xylolabs MLX 3-bit | 14,573 GB | 0,060999 | 89,34% | 0,409673 | 85,56% | 0,093208 | 88,63% | 32/33, 7/7 | por debajo de 4,5 bits por peso: para uso con memoria limitada |
+| Xylolabs MLX 4-bit | 17,382 GB | 0,016096 | 94,54% | 0,216285 | 91,34% | 0,027406 | 93,90% | 32/33, 7/7 | - |
+| Xylolabs MLX 8-bit | 29,704 GB | 0,000521 | 98,47% | 0,033274 | 97,48% | 0,000532 | 98,68% | 33/33, 6/7 | - |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 23,4 GB solo para los pesos en 6 bits; hay que sumar overhead de contexto KV y del runtime MLX, por lo que en la práctica se recomienda bastante más memoria que el tamaño del repositorio.
-- Hardware objetivo: Apple Silicon con `mlx-lm` 0.32.2 o superior; no se indica soporte para GPU NVIDIA en esta variante.
-- GPU consumer: no aplica directamente, al ser un formato MLX para memoria unificada de Apple; encaja en equipos con 32 GB o más de memoria unificada, aunque el margen para contexto largo será limitado.
-- Opciones de despliegue: `mlx-lm` como runtime principal; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI para estos pesos.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM/memoria unificada: el paquete de pesos ocupa 23,419 GB; se necesita memoria adicional para el contexto KV y el runtime. Para contexto largo, la memoria requerida crece de forma significativa.
+- Plataforma objetivo: Apple Silicon con `mlx-lm` 0.32.2 o superior. No es un formato para GPU CUDA; para esas plataformas habria que usar el modelo base en BF16 o generar cuantizaciones GGUF/AWQ propias.
+- Cabe en consumer hardware Apple: Macs con memoria unificada de 32 GB o superior son el objetivo razonable para esta cuantizacion de 6 bits; con 24 GB el margen para contexto es muy limitado.
+- Opciones de despliegue: `mlx-lm` (libreria declarada). No se indican soportes para vLLM, TGI, llama.cpp u Ollama en esta version.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/ETA0-preview-27B-1204-MLX-6bit | 27,36 B | 262.144 | 6 bits MLX | apache-2.0 | Hugging Face, MLX |
-| Xylolabs/ETA0-preview-27B-1204-MLX-4bit | 27,36 B (base) | 262.144 | 4 bits MLX | apache-2.0 | Hugging Face, MLX |
-| Xylolabs/ETA0-preview-27B-1204-MLX-8bit | 27,36 B (base) | 262.144 | 8 bits MLX | apache-2.0 | Hugging Face, MLX |
-| OpenMOSS-Team/ETA0-preview-27B-1204 | 27,36 B | 262.144 | BF16 | apache-2.0 | Hugging Face |
+| Xylolabs ETA0-preview-27B-1204 MLX 6-bit | 27B | 262.144 | safetensors MLX 6-bit | Apache 2.0 | Esta ficha; fidelidad top-1 97,98% (WikiText-2) |
+| Xylolabs ETA0-preview-27B-1204 MLX 8-bit | 27B | 262.144 | safetensors MLX 8-bit | Apache 2.0 | 29,704 GB; top-1 98,47% |
+| Xylolabs ETA0-preview-27B-1204 MLX 4-bit | 27B | 262.144 | safetensors MLX 4-bit | Apache 2.0 | 17,382 GB; top-1 94,54% |
+| OpenMOSS-Team ETA0-preview-27B-1204 (BF16) | 27B | 262.144 | safetensors BF16 | Apache 2.0 | Referencia sin cuantizar; 18 shards |
 
-La comparación con modelos de otros autores no está disponible en la información proporcionada. Dentro de la familia, la variante 6 bits ofrece un equilibrio entre tamaño (23,4 GB) y fidelidad (KL 0,001779 en WikiText-2), mientras que la 8 bits mejora ligeramente la precisión a costa de 6,3 GB adicionales y la 4 bits reduce el tamaño a 17,4 GB con un aumento notable de la divergencia en chat (KL 0,216285).
+No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo generativo de 27 B, es esperable, pero no hay datos publicados.
-- La model card advierte explícitamente de que las evaluaciones del checkpoint step6000 original no deben atribuirse a este checkpoint sin una evaluación separada.
-- El límite de contexto de 262.144 tokens es una configuración, no una garantía de comportamiento correcto en todas las longitudes; la capacidad real depende del runtime y de la memoria.
-- Idiomas soportados no especificados, lo que impide garantizar calidad multilingüe.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones heredadas del modelo base y del linaje Qwen3.8-27B.
-- Dependencia de `mlx-lm` 0.32.2 o superior y de hardware Apple Silicon; no hay soporte declarado para otros runtimes ni GPUs.
-- No se han publicado resultados de benchmarks de tareas estándar, solo métricas de fidelidad de cuantización.
+- El modelo base es un checkpoint de entrenamiento continuado: las puntuaciones de evaluacion del step6000 original no deben atribuirse a este checkpoint sin una evaluacion separada, segun advierte la propia model card.
+- El limite de contexto configurado (262.144 tokens) no constituye una evaluacion del comportamiento real a todas las longitudes; la capacidad efectiva depende del runtime, la memoria disponible y la configuracion de despliegue.
+- Alucinacion: no se han publicado evaluaciones especificas de tasa de alucinacion en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue mas alla de lo que herede de Qwen3.8-27B.
+- La cuantizacion a 6 bits introduce una degradacion medible frente a BF16 (KL de 0,001779 en WikiText-2 y 0,057379 en chat); en tareas sensibles a la fidelidad exacta conviene validar contra la referencia BF16.
+- El answer check reporta 6/7 en lugar de 7/7, lo que sugiere algun fallo puntual en la comprobacion de respuestas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo es un derivado modificado de Qwen3.8-27B via ETA0-preview-27B; conviene revisar las obligaciones de atribucion del linaje.
+- Formato exclusivo para Apple Silicon (MLX); no es directamente desplegable en infraestructura CUDA sin conversion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/ETA0-preview-27B-1204-MLX-6bit
 - Modelo base: https://huggingface.co/OpenMOSS-Team/ETA0-preview-27B-1204
-- Checkpoint previo de la familia: https://huggingface.co/OpenMOSS-Team/ETA0-preview-27B
-- Variante 3 bits: https://huggingface.co/Xylolabs/ETA0-preview-27B-1204-MLX-3bit
-- Variante 4 bits: https://huggingface.co/Xylolabs/ETA0-preview-27B-1204-MLX-4bit
-- Variante 8 bits: https://huggingface.co/Xylolabs/ETA0-preview-27B-1204-MLX-8bit
-- Repositorio del método de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo predecesor: https://huggingface.co/OpenMOSS-Team/ETA0-preview-27B
+- Cuantizacion MLX 3-bit: https://huggingface.co/Xylolabs/ETA0-preview-27B-1204-MLX-3bit
+- Cuantizacion MLX 4-bit: https://huggingface.co/Xylolabs/ETA0-preview-27B-1204-MLX-4bit
+- Cuantizacion MLX 8-bit: https://huggingface.co/Xylolabs/ETA0-preview-27B-1204-MLX-8bit
+- Benchmarks completos: https://huggingface.co/Xylolabs/ETA0-preview-27B-1204-MLX-6bit/blob/main/BENCHMARKS.md
+- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

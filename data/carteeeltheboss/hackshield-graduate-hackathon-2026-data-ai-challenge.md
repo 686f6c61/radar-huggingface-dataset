@@ -2,100 +2,97 @@
 
 ## Resumen
 
-VeriClaim es un checkpoint de segmentación de instancias basado en YOLO11n-seg (Ultralytics) especializado en la detección y segmentación de daños en carrocerías de vehículos. Lo desarrollan HANFAOUI Karim y KAFIF Imane en el marco del HackShield Graduate Hackathon 2026 (Data & AI Challenge), con el objetivo de servir como motor de visión dentro de una aplicación de tramitación de siniestros (VeriClaim) que combina verificación documental, búsqueda contractual y triaje de fraude.
+VeriClaim es un checkpoint de segmentación de instancias basado en YOLO11n-seg (Ultralytics) especializado en la detección y segmentación de daños en vehículos. Lo desarrollan HANFAOUI Karim y KAFIF Imane (equipo `teamctb`) en el marco del HackShield Graduate Hackathon 2026, dentro del Data & AI Challenge. El modelo resuelve un problema concreto: identificar y delimitar siete tipos de daño sobre fotografías de vehículos (faros rotos, piezas faltantes, abolladuras, desgarros, perforaciones, arañazos de pintura y cristales rotos), devolviendo predicciones trazables a una región visible de la imagen para que un revisor humano pueda inspeccionarlas.
 
-El modelo predice siete clases de daño con taxonomía heredada del dataset VehiDE (lámpara rota, pieza faltante, abolladura, desgarro, perforación, arañazo de pintura y cristal roto). Se trata de un checkpoint compacto derivado de YOLO11n-seg, reentrenado sobre 1.250 imágenes a 608 píxeles y exportado también a TorchScript a 416 × 416 para inferencia verificada.
+Se trata de un modelo de visión por computador, no de un modelo de lenguaje: no procesa texto ni mantiene conversaciones. Su relevancia práctica está en el contexto de peritaje automatizado de siniestros: un sistema como VeriClaim puede prefiltrar evidencias fotográficas y derivar los casos dudosos a revisión humana, reduciendo el trabajo manual en la tramitación de partes. El checkpoint es compacto (el repositorio ocupa 0,0 GB y se entrenó en una RTX 4070 Laptop con 8.188 MiB de VRAM), lo que lo hace desplegable en hardware de consumo.
 
-Su relevancia es acotada pero concreta: demuestra un flujo completo de fine-tuning de un modelo de segmentación pequeño en hardware de consumo (una RTX 4070 Laptop con 8.188 MiB de VRAM) y publica resultados de transferencia cruzada a CarDD, además de artefactos de auditoría (selección de checkpoint, evaluación por clase, sumas SHA256). No es un modelo de propósito general ni un VLM, sino un componente de visión para un pipeline de peritaje asistido.
+La arquitectura es YOLO11n-seg, un detector-segmentador de una etapa con cabeza de instancia; el entrenamiento se hizo sobre el dataset VehiDE y se evaluó también con transferencia al dataset CarDD. La licencia es AGPL-3.0, un punto crítico para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n-seg (Ultralytics), segmentación de instancias |
-| Parametros totales | no disponible (variante nano de YOLO11-seg) |
+| Arquitectura | YOLO11n-seg (Ultralytics), deteccion y segmentacion de instancias en una etapa |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible (se distribuye `deployed.pt` y `deployed.torchscript`) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen a 416 x 416 en TorchScript y 608 px en entrenamiento) |
+| Tipos de cuantizacion | no disponible (export TorchScript verificado; no se documentan cuantizaciones INT8/FP16) |
+| Idiomas soportados | no aplica (modelo de vision; las etiquetas de clase estan en vietnamita e ingles) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`.pt`) y TorchScript (`.torchscript`) |
+| Formato de pesos | `deployed.pt` (PyTorch/Ultralytics) y `deployed.torchscript` (TorchScript a 416 x 416) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un YOLO11n-seg, la variante nano de la familia de segmentación de instancias de Ultralytics: un backbone convolucional con cuello de agregación multiescala y cabezas paralelas de detección (cajas) y predicción de máscaras por instancia. El checkpoint parte de un run previo de transferencia YOLO11n-seg y se reentrena sobre imágenes de VehiDE.
+El modelo es un YOLO11n-seg de Ultralytics, es decir, una red convolucional de deteccion en una sola etapa con rama de segmentacion de instancias que produce simultaneamente cajas y mascaras por objeto. La variante `n` (nano) es la mas pequena de la familia, lo que explica su reducido coste computacional y su capacidad de ejecutarse en GPU de portatil. El entrenamiento partio de una ejecucion previa de transferencia YOLO11n-seg y se reanudo con una pasada final de seis epocas cronometradas sobre 1.250 imagenes a 608 px, con AMP, batch 8, optimizador AdamW a 0,00045, paciencia 2 y ratio de mascara 2. La mitad del subconjunto de entrenamiento se reservo para imagenes con abolladuras o arañazos pequenos, una decision de muestreo dirigida a las clases mas dificiles.
 
-El ajuste final empleó seis épocas cronometradas, 1.250 imágenes, resolución de entrenamiento de 608 píxeles, precisión mixta automática (AMP), batch 8, optimizador AdamW con tasa de aprendizaje 0,00045, paciencia 2 y mask ratio 2. Se reservó la mitad del subconjunto de entrenamiento para imágenes con abolladuras o arañazos pequeños, una decisión de muestreo orientada a las clases más difíciles. El entrenamiento se ejecutó en una GeForce RTX 4070 Laptop GPU con 8.188 MiB de VRAM. No se documenta el número de tokens ni un pipeline de RLHF/DPO, por tratarse de un modelo de visión supervisado.
+Todos los datos de ajuste fino provienen de VehiDE (siete clases). La evaluacion de transferencia se hizo sobre CarDD, con cuatro clases mapeadas (arañazo, abolladura, cristal roto y faro roto). El autor documenta un audit de duplicados exactos y excluye una imagen de smoke-test de CarDD previamente inspeccionada de la comparacion held-out. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa, por tratarse de un modelo discriminativo de vision.
 
 ## Capacidades
 
-- Segmentación de instancias de daños en vehículos en siete clases: lámpara rota, pieza faltante, abolladura, desgarro, perforación, arañazo de pintura y cristal roto.
-- Detección de cajas delimitadoras junto a las máscaras por instancia.
-- Exportación a TorchScript a 416 × 416 para inferencia verificada fuera de Ultralytics.
-- Integración directa con la API de Ultralytics (`YOLO(...).predict(...)`) con umbral de confianza configurable (la aplicación usa 0,45).
-- Trazabilidad de predicciones: cada resultado se puede mapear a una región de la imagen subida para inspección humana.
-- Capacidad de transferencia a taxonomías parcialmente solapadas (cuatro clases mapeadas de CarDD).
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje; esas funciones del sistema VeriClaim se cubren con otros componentes (Tesseract, búsqueda contractual local).
+- Deteccion de objetos (cajas) y segmentacion de instancias (mascaras) sobre imagenes de vehiculos.
+- Clasificacion en siete clases de daño: faro roto (`be_den`), pieza faltante (`mat_bo_phan`), abolladura (`mop_lom`), desgarro (`rach`), perforacion (`thung`), arañazo de pintura (`tray_son`) y cristal roto (`vo_kinh`).
+- Predicciones trazables a una region concreta de la imagen, aptas para inspeccion por un revisor.
+- Export a TorchScript verificado a 416 x 416 para despliegue sin dependencia del runtime de Ultralytics.
+- Inferencia por lotes mediante la API de Ultralytics (`predict`), con umbral de confianza configurable.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto, audio ni modo thinking: es exclusivamente un modelo de vision.
 
 ## Casos de uso
 
-- Peritaje asistido de siniestros: el modelo segmenta daños visibles en la foto del vehículo y devuelve máscaras y cajas que un revisor humano valida antes de aprobar la reclamación; encaja con el umbral de 0,45 y la exigencia de coincidencia con el tipo de daño declarado al 0,70.
-- Triaje automático de expedientes: las predicciones alimentan la lógica de consistencia de VeriClaim para decidir si un caso puede pasar por vía automática o requiere revisión, reduciendo el volumen de inspección manual.
-- Detección de inconsistencias entre declaración y evidencia visual: si el cliente declara una abolladura pero el modelo solo detecta arañazos, el sistema marca el caso para revisión.
-- Preprocesado para estimación de costes: las máscaras por instancia permiten acotar regiones dañadas y alimentar módulos de valoración de reparación con áreas delimitadas.
-- Control de calidad en flotas y renting: procesar lotes de fotografías de vehículos devueltos para clasificar daños por clase y priorizar inspecciones presenciales.
-- Prototipado rápido en hackathons y pruebas de concepto: al ser un checkpoint nano con inferencia en GPU de consumo, permite iterar sobre pipelines de visión sin infraestructura dedicada.
-- Investigación sobre transferencia entre datasets de daños: los artefactos de evaluación (VehiDE y CarDD) sirven como referencia reproducible para comparar taxonomías y medir degradación por cambio de dominio.
+- Preperitaje de siniestros de automocion: el modelo segmenta los daños visibles en la foto subida por el asegurado y devuelve mascaras y cajas que un gestor puede revisar; VeriClaim exige coincidencia visual con el tipo de daño declarado a 0,70 o superior antes de que la evidencia apoye una aprobacion automatica.
+- Triaje de partes con revision humana como respaldo: las predicciones por debajo del umbral de visualizacion de 0,45 o sin acuerdo con el tipo declarado se derivan a revision manual, reduciendo la carga de casos claros.
+- Verificacion de coherencia entre declaracion y evidencia fotografica: el sistema compara la clase detectada con la dañada declarada en el contrato y marca inconsistencias para inspeccion.
+- Procesamiento por lotes de imagenes de flotas o talleres: al ser un checkpoint nano, permite clasificar y segmentar grandes volumenes de fotos en GPU de consumo (RTX 4070 Laptop, 8.188 MiB).
+- Integracion en pipelines de tramitacion documental: el modelo se combina con OCR (Tesseract con sus paquetes de idioma) y busqueda contractual local, sin pesos adicionales, para automatizar la revision de expedientes.
+- Despliegue en aplicaciones web o moviles de captura de daños: el export TorchScript a 416 x 416 permite inferencia ligera en entornos con recursos limitados.
+- Investigacion y prototipado en segmentacion de daños: el checkpoint sirve como punto de partida para ajuste fino sobre otros datasets de daños vehiculares.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluación | Box AP50 | Mask AP50 | Mask AP50–95 |
+| Conjunto de evaluacion | Box AP50 | Mask AP50 | Mask AP50-95 |
 |---|---:|---:|---:|
-| VehiDE validación (2.322 imágenes limpias, 7 clases) | 0,242 | 0,206 | 0,100 |
-| CarDD test reservado (373 imágenes, 4 clases mapeadas) | 0,429 | 0,410 | 0,244 |
+| VehiDE validacion (2.322 imagenes limpias, siete clases) | 0,242 | 0,206 | 0,100 |
+| CarDD test held-out (373 imagenes, cuatro clases mapeadas) | 0,429 | 0,410 | 0,244 |
 
-Notas del autor: el solapamiento con CarDD cubre arañazo, abolladura, cristal roto y lámpara rota; todas las imágenes de fine-tuning provienen de VehiDE; la evaluación de VehiDE incluye el slice de selección de checkpoint; se excluyó una imagen de smoke-test de CarDD previamente inspeccionada. Al usar dos taxonomías distintas, las filas miden tareas diferentes y no son directamente comparables entre sí.
+Notas del autor: la superposicion con CarDD cubre arañazo, abolladura, cristal roto y faro roto; VehiDE aporto todas las imagenes de ajuste fino; la evaluacion de VehiDE incluye el slice de seleccion de checkpoint; se excluyo una imagen de smoke-test de CarDD previamente inspeccionada; las dos filas miden tareas distintas por usar taxonomias diferentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por tratarse de una variante nano; el entrenamiento completo cupo en 8.188 MiB, por lo que la inferencia a 416 × 416 debería caber holgadamente en GPUs de 4-6 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4070) es suficiente; para servidores, T4, L4, A10 o superiores.
-- Cabe en GPU de consumo: sí, incluidas portátiles con 8 GB.
-- Opciones de despliegue: Ultralytics (`ultralytics==8.4.233`), TorchScript para entornos sin la librería, y exportaciones adicionales propias de Ultralytics (ONNX, TensorRT) no documentadas en la model card.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Entrenamiento realizado en una GeForce RTX 4070 Laptop GPU con 8.188 MiB de VRAM (batch 8, AMP, 608 px), lo que da una referencia directa del consumo en entrenamiento.
+- Inferencia muy ligera por tratarse de la variante nano: cabe con holgura en cualquier GPU de consumo moderna (RTX 3060 en adelante) e incluso en CPU para volumenes moderados.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del checkpoint y la resolucion de entrada (416-608 px), el consumo es bajo y apto para GPUs de 4-8 GB.
+- Opciones de despliegue: Ultralytics (`ultralytics==8.4.233`), TorchScript (`deployed.torchscript`), y exportaciones adicionales soportadas por Ultralytics (ONNX, TensorRT, OpenVINO) no verificadas en el repositorio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Clases | Licencia | Disponibilidad | Rendimiento publicado |
+| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VeriClaim (este) | YOLO11n-seg fine-tuned | 7 daños VehiDE | AGPL-3.0 | Hugging Face | Mask AP50 0,206 (VehiDE) / 0,410 (CarDD) |
-| YOLO11n-seg base (Ultralytics) | YOLO11n-seg COCO | 80 clases COCO | AGPL-3.0 | Ultralytics | no disponible en esta ficha; no detecta clases de daño |
-| YOLOv8n-seg base (Ultralytics) | YOLOv8n-seg COCO | 80 clases COCO | AGPL-3.0 | Ultralytics | no disponible en esta ficha |
-| Otros detectores de daños VehiDE/CarDD | no disponible | variable | variable | no disponible | no disponible |
+| VeriClaim (este modelo) | YOLO11n-seg especializado en daños | no disponible (nano) | imagen 416-608 px | AGPL-3.0 | Hugging Face |
+| YOLO11n-seg generico (Ultralytics) | Segmentacion de instancias COCO | no disponible (nano) | imagen configurable | AGPL-3.0 | Ultralytics |
+| YOLOv8n-seg (Ultralytics) | Segmentacion de instancias COCO | no disponible (nano) | imagen configurable | AGPL-3.0 | Ultralytics |
 
-La comparación relevante es con el modelo base sin fine-tuning: el valor de este checkpoint está en la taxonomía específica de daños y en el ajuste a VehiDE, no en superar al YOLO11n-seg genérico en tareas COCO.
+No se dispone de datos de benchmarks comparativos con otros modelos especializados en daños vehiculares en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los arañazos finos y las abolladuras sutiles se detectan con frecuencia de forma incompleta, según reconoce el propio autor.
-- Los reflejos, el recorte, la iluminación y los nuevos puntos de vista de cámara degradan las predicciones.
-- El rendimiento absoluto es modesto (Mask AP50 de 0,206 en VehiDE), adecuado para asistencia con revisión humana pero no para aprobación automática sin salvaguardas.
-- El sistema exige coincidencia visual con el tipo de daño declarado al 0,70 o superior antes de que la evidencia del modelo apoye una aprobación automática; la revisión humana es el mecanismo de respaldo.
-- Riesgo de alucinación: como todo detector, puede producir falsos positivos con alta confianza en imágenes ambiguas; no se documenta calibración específica.
-- Sesgos conocidos: no documentados; el entrenamiento se limita a VehiDE, con posible sesgo de dominio (vehículos, condiciones e iluminación del dataset).
-- Licencia AGPL-3.0: el uso en servicios en red obliga a liberar el código fuente del servicio; para uso comercial cerrado habría que valorar la licencia comercial de Ultralytics.
-- El repositorio no incluye los artefactos de investigación del VLM, benchmarks externos ni experimentos tabulares de fraude; solo los pesos de inferencia de daños.
-- No procesa texto ni documentos; el resto del pipeline VeriClaim depende de Tesseract y módulos locales.
+- Los arañazos finos y las abolladuras sutiles se pierden con frecuencia; el autor lo declara explicitamente como limitacion conocida.
+- Los reflejos, el recorte, la iluminacion y los nuevos puntos de vista de camara pueden alterar las predicciones.
+- El modelo se entreno solo con imagenes de VehiDE; la generalizacion a otros dominios (otras camaras, otros paises, otros tipos de vehiculo) no esta validada.
+- Las metricas absolutas son modestas (Mask AP50 de 0,206 en VehiDE y 0,410 en CarDD), por lo que no es apto para aprobacion automatica sin revision humana.
+- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso comercial en servicios en red requiere liberar el codigo derivado o adquirir una licencia comercial de Ultralytics; revisar antes de produccion.
+- Las etiquetas de clase estan en vietnamita, lo que exige un mapeo a la taxonomia propia en cada integracion.
+- Riesgo de alucinacion en el sentido de falsos positivos y falsos negativos en la segmentacion; el sistema VeriClaim mitiga con umbral 0,45 de visualizacion y 0,70 de acuerdo con el tipo declarado, mas revision humana como respaldo.
+- El repositorio no documenta sesgos demograficos ni de otro tipo; al ser un modelo de vision de daños, el sesgo relevante es de dominio (tipos de vehiculo y condiciones de captura del dataset de entrenamiento).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge
-- Checkpoint: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/deployed.pt
-- TorchScript: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/deployed.torchscript
-- Selección de checkpoint: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/model-selection.json
-- Evaluación de visión: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/vision-evaluation.json
-- Sumas SHA256: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/SHA256SUMS.txt
-- Repositorio del proyecto (rama team-vericlaim): https://github.com/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/tree/team-vericlaim
-- Licencia Ultralytics: https://www.ultralytics.com/license
-- Dataset VehiDE: https://www.kaggle.com/datasets/hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection
+- Codigo fuente y evaluacion (rama `teamctb`): https://github.com/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/tree/teamctb
+- Licencia de Ultralytics: https://www.ultralytics.com/license
+- Dataset VehiDE (Kaggle): https://www.kaggle.com/datasets/hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection
 - Dataset CarDD: https://cardd-ustc.github.io/
+- Pesos `deployed.pt`: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/deployed.pt
+- Export TorchScript `deployed.torchscript`: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/deployed.torchscript
+- Seleccion de checkpoint `model-selection.json`: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/model-selection.json
+- Evaluacion de vision `vision-evaluation.json`: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/vision-evaluation.json
+- Sumas de verificacion `SHA256SUMS.txt`: https://huggingface.co/carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/resolve/main/SHA256SUMS.txt

@@ -2,78 +2,87 @@
 
 ## Resumen
 
-bio-semantics es un pipeline de modelado semántico de datos de expresión génica desarrollado por Snapkitty (autores Ahmad Ali Parr y Jessica L. Williams). No se trata de un modelo de lenguaje ni de un modelo de IA generativa, sino de una herramienta de bioinformática que combina inferencia bayesiana mediante Stan, razonamiento por restricciones con MiniZinc, validación de datos con reglas explícitas y una visualización en HTML con ocho paneles. El objetivo es proporcionar un flujo de trabajo reproducible y auditable para analizar datos de expresión génica (cDNA), verificar modificaciones postraduccionales (PTM) y mantener trazabilidad de cada valor desde su origen hasta el resultado computacional. Es relevante para laboratorios y entornos corporativos que necesitan integridad de datos y comunicación con sistemas IBM i (RPG) y JCL.
+`Snapkitty/bio-semantics` es un repositorio alojado en Hugging Face que, a pesar de su identificador y de las etiquetas propias de un modelo, no contiene pesos de un modelo de lenguaje. Se trata de una canalización de software para el modelado semántico de la expresión génica, desarrollada por Ahmad Ali Parr y Jessica L. Williams bajo el paraguas de SNAPKITTYWEST. El artefacto combina un validador de datos en Python, un modelo bayesiano escrito en Stan, un modelo de razonamiento con restricciones en MiniZinc y un visor HTML de ocho paneles para informes semánticos.
 
-## Especificaciones técnicas
+El objetivo declarado es transformar observaciones biológicas en cDNA en un resultado computacional trazable, preservando la procedencia inmutable de cada artefacto. La canalización define siete tipos de cantidades (observado, inferido, derivado, predicho, restringido, codificado y ejecutado) y diez reglas de validación que impiden, por ejemplo, etiquetar un valor inferido como observado o reclamar una ingesta verificada sin los bytes de origen.
 
-| Parámetro | Valor |
+La relevancia de esta ficha es fundamentalmente aclaratoria: el repositorio no debe evaluarse como un modelo generativo. No hay arquitectura transformer, ni parámetros, ni ventana de contexto, ni benchmarks de lenguaje. Lo que sí aporta es una especificación de contratos, pruebas unitarias y plantillas de integración para sistemas IBM i (RPG y JCL), lo que lo sitúa en el terreno de la ingeniería de datos científicos y la trazabilidad reproducible.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelado semántico en etapas: validación (semantics.py), inferencia bayesiana (Stan), razonamiento por restricciones (MiniZinc) y visualizador (dashboard.html) |
-| Parámetros totales | no disponible (no es un modelo con parámetros entrenados) |
-| Parámetros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; la documentación está en inglés con anotaciones en chino y árabe) |
-| Licencia | Triliencia: BSL-1.1 / AGPL-3.0 / MPL-2.0 (a elegir una) |
-| Formato de pesos | no disponible (no hay pesos; contiene código Python, TypeScript, plantillas RPG/JCL y HTML) |
-| Esquema de tipos | bio-semantics/1.0.0 (types.ts) |
-| Reglas de validación | 10 reglas implementadas en semantics.py |
-| Estado de fases | Gate 1 listo para revisión; Gate 2 y Gate 3 no iniciados |
+| Arquitectura | No es un modelo neuronal; canalización Python + Stan + MiniZinc + visor HTML |
+| Parametros totales | No aplica (no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponibles (la documentación mezcla inglés, chino, árabe y japonés) |
+| Licencia | Tri-licencia: BSL-1.1, AGPL-3.0 o MPL-2.0, a elección del usuario |
+| Formato de pesos | No disponible; el repositorio contiene código fuente Python, TypeScript, RPG y JCL |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del pipeline se organiza en etapas: los datos de observaciones biológicas se validan mediante un módulo `semantics.py` que implementa diez reglas de validación, entre ellas rechazo de versiones no soportadas, identificadores duplicados, valores NaN o infinito y unidades ausentes. Los datos validados alimentan un modelo bayesiano en Stan que calcula distribuciones posteriores, y después un modelo de restricciones en MiniZinc que aplica relaciones y optimización. El resultado se envía a un visualizador HTML de ocho paneles. No se ha proporcionado información sobre entrenamiento, ya que no hay pesos entrenados ni datos de entrenamiento, RLHF o DPO. El proyecto incluye una máquina de estados para verificación de paridad PTM (`ptm-bit-parity/1`) que define transiciones de lectura y escritura para mantener un estado de paridad constante.
+La canalización sigue un flujo lineal de cinco etapas: datos de expresión de cDNA, validación con `semantics.py` (diez reglas), inferencia bayesiana en Stan (priors, verosimilitud y posterior), razonamiento con restricciones en MiniZinc (restricciones y optimización) y renderizado en un visor HTML de ocho paneles. La estructura del repositorio incluye `src/semantics.py`, `src/test_semantics.py` con seis clases de prueba, `src/dashboard.html`, definiciones de tipos TypeScript bajo la versión de esquema `bio-semantics/1.0.0`, un contrato de integración de la puerta 1, una especificación de prompt de sistema para agentes y dos plantillas de integración empresarial: `workflow.rpgle` para IBM i y `vault.jcl` para archivado en JCL.
+
+No existe entrenamiento de un modelo en el sentido habitual: no se documentan tokens, composición de dataset ni fases de RLHF o DPO. La innovación técnica destacable es el protocolo `ptm-bit-parity/1`, una máquina de Turing que cuenta la paridad de bits de la entrada con exactamente n+1 transiciones y almacenamiento auxiliar constante, con estados `q_even`, `q_odd` y `q_accept`. El proyecto se organiza en tres puertas: contrato (lista para revisión), motor (Stan, MiniZinc y Quipper, no iniciada) e integración (paneles renderizados y WORM cargado, no iniciada).
 
 ## Capacidades
 
-- Validación de datos de expresión génica con diez reglas implementadas en `semantics.py`.
-- Inferencia bayesiana con Stan, incluyendo priors, likelihood y posterior.
-- Razonamiento por restricciones y optimización con MiniZinc.
-- Visualización interactiva en un dashboard HTML con ocho paneles.
-- Trazabilidad de procedencia mediante siete tipos de cantidad: observed, inferred, derived, predicted, constrained, encoded y executed.
-- Verificación de modificaciones postraduccionales (PTM) mediante máquina de paridad de bits con transiciones de estado.
-- Soporte de integración con sistemas IBM i mediante plantillas RPG (`workflow.rpgle`) y JCL (`vault.jcl`).
-- No soporta generación de texto, razonamiento general, código, visión ni tool calling, al no ser un modelo de lenguaje.
+- Validación semántica de datos de expresión génica mediante diez reglas explícitas, incluyendo rechazo de versiones no soportadas, discriminantes desconocidos e identificadores duplicados.
+- Distinción formal entre siete tipos de cantidades (observado, inferido, derivado, predicho, restringido, codificado y ejecutado) con referencias de procedencia asociadas.
+- Inferencia bayesiana mediante Stan para obtener estados posteriores con incertidumbre.
+- Razonamiento con restricciones y optimización mediante MiniZinc.
+- Verificación de paridad de bits con la especificación de máquina de Turing `ptm-bit-parity/1`.
+- Visualización de informes semánticos en un panel HTML de ocho secciones.
+- Plantillas de coordinación de flujos de trabajo en RPG para IBM i y de archivado en JCL.
+- Definición de contratos de integración y de prompt de sistema para agentes.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni razonamiento multi-paso en el sentido de un LLM.
 
 ## Casos de uso
 
-- Análisis de expresión génica con inferencia bayesiana: los investigadores pueden modelar niveles de expresión de genes a partir de cDNA usando Stan para obtener distribuciones posteriores con incertidumbre.
-- Validación de datos en laboratorios de secuenciación: antes de cualquier análisis, se aplican las diez reglas de validación para detectar valores duplicados, unidades incorrectas o muestras no resueltas.
-- Verificación de integridad de modificaciones postraduccionales: la máquina de paridad PTM permite comprobar que las lecturas y escrituras de datos mantienen la paridad esperada, útil en controles de calidad.
-- Auditoría de procedencia en estudios genómicos: gracias a los quantity kinds, se puede trazar el origen y destino de cada valor (observado, inferido, derivado, etc.) en publicaciones y auditorías.
-- Integración en entornos corporativos con IBM i: las plantillas RPG y JCL facilitan el despliegue en sistemas centrales de grandes organizaciones.
-- Visualización de resultados para equipos multidisciplinares: el dashboard HTML con ocho paneles permite que biólogos y analistas revisen el modelo y sus resultados sin necesidad de conocimientos de Stan o MiniZinc.
-- Cumplimiento de licencias en servicios en la nube: para empresas que quieran ofrecer funcionalidades basadas en este pipeline como SaaS, es imprescindible conocer la trilicencia y divulgar el código fuente si aplica.
+- Trazabilidad de experimentos de expresión génica: la canalización registra la procedencia de cada cantidad observada, inferida o derivada, lo que permite auditar un análisis completo desde los datos de cDNA hasta el resultado computacional.
+- Validación previa a la ingesta de datos de secuenciación: las diez reglas de `semantics.py` rechazan recuentos en formato no canónico, cantidades decimales con NaN o infinito, referencias a muestras o genes inexistentes y filas excluidas sin mapa de inclusión explícito.
+- Modelado bayesiano de expresión diferencial: los bloques de priors, verosimilitud y posterior en Stan permiten estimar estados posteriores con intervalos de incertidumbre sobre datos de cDNA.
+- Planificación con restricciones en biología de sistemas: MiniZinc se emplea para declarar relaciones entre genes o muestras y resolver problemas de optimización sujetos a esas restricciones.
+- Integración en entornos IBM i: las plantillas `workflow.rpgle` y `vault.jcl` permiten coordinar el flujo y archivar artefactos en instalaciones que ya operan sobre esta plataforma.
+- Generación de informes reproducibles: el visor `dashboard.html` de ocho paneles presenta el estado semántico del análisis para revisión humana, con propagación de origen sintético en todos los descendientes.
+- Docencia y revisión metodológica: las pruebas unitarias de seis clases y el contrato de la puerta 1 sirven como material de referencia sobre validación estricta y procedencia inmutable en pipelines científicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no reporta métricas de precisión, latencia ni throughput, y al no tratarse de un modelo de lenguaje no existen resultados comparables de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- No se ha publicado información sobre VRAM ni requisitos de GPU.
-- El pipeline se ejecuta como un conjunto de scripts de Python y modelos Stan/MiniZinc, por lo que no requiere aceleración por GPU.
-- Para la inferencia bayesiana se recomienda una CPU con varios núcleos, pero no hay datos concretos de rendimiento.
-- No se han documentado opciones de despliegue específicas como vLLM, llama.cpp, Ollama o TGI, porque no es un modelo de lenguaje.
-- No hay datos de latencia ni throughput disponibles.
+- No se requiere VRAM: no hay pesos de modelo que cargar en GPU.
+- El cómputo depende de Stan y MiniZinc, que se ejecutan en CPU; no se documentan requisitos mínimos de CPU ni de memoria.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090 u otras) porque la carga de trabajo no es de inferencia neuronal.
+- El entorno declarado es Python 3.10 o superior, con Stan y MiniZinc como dependencias externas.
+- Opciones de despliegue: ejecución local del código Python y del visor HTML; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en Hugging Face, ya que bio-semantics no es un modelo de IA generativa sino un pipeline de software para bioinformática con integración en mainframe. En el ecosistema Hugging Face no existe una categoría equivalente.
+No disponible. El artefacto no es un modelo de lenguaje y no se han identificado en la información proporcionada alternativas equivalentes de canalización semántica para expresión génica con las que establecer una comparación de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo de IA generativa; no puede responder preguntas, generar texto ni ejecutar tareas de razonamiento lingüístico.
-- No se han publicado benchmarks ni métricas de rendimiento, por lo que no se puede evaluar su calidad frente a otras herramientas.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido probado por la comunidad.
-- La puerta 2 (motor) y la puerta 3 (integración) están marcadas como "Not started", lo que significa que partes del pipeline no están completas o no han sido verificadas.
-- La licencia trilicencia impone restricciones de redistribución: el README indica que la redistribución como SaaS en la nube sin divulgación del código fuente está prohibida bajo las tres licencias.
-- El proyecto depende de Stan y MiniZinc, lo que añade complejidad de instalación y mantenimiento.
-- La documentación incluye términos en chino y árabe sin traducción al inglés, lo que puede limitar su accesibilidad.
-- No se han descrito sesgos conocidos, pero al no estar validado externamente, el riesgo de errores en las reglas de validación no puede descartarse.
+- El repositorio no contiene un modelo de lenguaje: no debe citarse como modelo generativo ni evaluarse con métricas de NLP.
+- Las puertas 2 (motor) y 3 (integración) figuran como no iniciadas, por lo que la canalización completa no está operativa según la propia documentación.
+- La licencia es tri-licencia (BSL-1.1, AGPL-3.0 o MPL-2.0); las tres prohíben la redistribución como SaaS en la nube sin divulgación del código fuente, lo que condiciona el uso comercial en servicios gestionados.
+- La model card mezcla varios idiomas (inglés, chino, árabe y japonés) sin declarar idiomas soportados de forma oficial, lo que puede dificultar la localización.
+- No se documentan sesgos, tasas de alucinación ni evaluaciones de calidad científica del pipeline; la validez de los resultados bayesianos dependerá de los priors y del modelo Stan concretos que se implementen.
+- El uso en producción biológica o clínica exigiría validación independiente: el propio diseño insiste en no reclamar ingesta verificada sin los bytes de origen y en no crear resultados de modelo solo porque un proceso se haya programado.
+- No hay descargas registradas ni pipeline declarado en Hugging Face, lo que sugiere un proyecto en fase temprana y sin adopción verificable.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Snapkitty/bio-semantics
-- Búsqueda de modelos de Snapkitty en Hugging Face: https://huggingface.co/models?other=snapkitty
-- No se han encontrado papers, blogs, repositorios adicionales o demos en la información disponible.
+- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/bio-semantics
+- Código fuente en GitHub: https://github.com/SNAPKITTYWEST/bio-semantics
+- Licencia BSL-1.1: https://opensource.org/licenses/BSL-1.0
+- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0
+- Licencia MPL-2.0: https://www.mozilla.org/en-US/MPL/2.0/
+- Stan: https://mc-stan.org
+- MiniZinc: https://www.minizinc.org
+- Python: https://python.org

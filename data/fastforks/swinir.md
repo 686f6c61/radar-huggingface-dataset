@@ -2,98 +2,109 @@
 
 ## Resumen
 
-SwinIR (fastforks) es un paquete de inferencia para el modelo SwinIR de restauración de imágenes, publicado por el usuario fastforks en Hugging Face. SwinIR, propuesto por Liang et al. en ICCVW 2021, aplica grupos residuales de capas Swin Transformer con atención de ventana de 8x8 (desplazada cada dos capas) entre un tallo convolucional y un módulo de upsampling. Resuelve tareas de superresolución y restauración de imagen: elimina ruido, artefactos de compresión y desenfoque, y amplía la resolución por factores x2 o x4.
+SwinIR (fastforks) es una implementación del modelo SwinIR de restauración de imágenes (Liang et al., ICCVW 2021) empaquetada para la librería fastforks. SwinIR combina grupos residuales de capas Swin Transformer (atención por ventanas de 8 x 8, desplazadas en capas alternas) entre un stem convolucional y un upsampler, y resuelve tareas de superresolución y restauración de imagen. El repositorio es únicamente una model card: no aloja pesos, sino que descarga los pesos originales de los autores y los verifica mediante SHA-256.
 
-El repositorio no aloja pesos: es únicamente una model card que describe cómo fastforks descarga los pesos originales de los autores desde GitHub Releases y los verifica mediante SHA-256. Ofrece cuatro variantes: dos modelos clásicos entrenados con degradación bicúbica sobre DF2K (`swinir-m-x2`, `swinir-m-x4`) y dos modelos "real-world" entrenados con degradaciones BSRGAN (`swinir-m-x4-real`, `swinir-l-x4-real`). La variante L emplea 9 grupos residuales y 240 canales frente a los 6 grupos y 180 canales de la M.
+El paquete expone cuatro variantes: `swinir-m-x2` y `swinir-m-x4` (modelos clásicos entrenados con degradación bicúbica y objetivo PSNR sobre DF2K) y `swinir-m-x4-real` y `swinir-l-x4-real` (modelos GAN de superresolución x4 en condiciones reales, con degradaciones BSRGAN; la variante L tiene 9 grupos y 240 canales). La tarea declarada es restauración, el pipeline es image-to-image y el estado es experimental.
 
-Su relevancia actual reside en la integración con el runtime fastforks, que incluye kernels CUDA propios y un backend portable, con mejoras de velocidad de hasta 6,1x frente al código original y reducciones notables de memoria pico. Es una opción práctica para pipelines de restauración de imagen en producción cuando se necesita una licencia permisiva (Apache-2.0) y control de integridad de pesos.
+Su relevancia práctica está en el rendimiento de inferencia: sobre una RTX 5060 Ti de 16 GB, la implementación con kernels propios reduce el tiempo de restauración de 512x512 de 3709 ms (código original) a 896 ms en `swinir-l-x4-real`, es decir, una aceleración de 4,1x, y de 3497 ms a 576 ms en `swinir-m-x4` (6,1x). El modelo acepta entradas de cualquier tamaño H x W >= 32 (padded a múltiplo de 32) y soporta procesado por teselas para imágenes grandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SwinIR: grupos residuales de Swin Transformer con atención de ventana 8x8 desplazada, tallo convolucional y upsampler |
-| Parametros totales | no disponible (no se especifica el recuento exacto; variante L con 9 grupos y 240 canales, variante M con 6 grupos y 180 canales) |
+| Arquitectura | SwinIR: grupos residuales de capas Swin Transformer (atención por ventanas 8x8, desplazadas cada dos capas) entre stem convolucional y upsampler |
+| Parametros totales | no disponible (variante M y variante L; la L usa 9 grupos y 240 canales) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; entrada H x W >= 32, múltiplo de 32) |
-| Tipos de cuantizacion | no disponible (inferencia en fp16 y fp32; no se documentan cuantizaciones int8/int4) |
-| Idiomas soportados | no disponible (modelo de imagen, no lingüístico) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | `.pth` (PyTorch state dict, descargados desde GitHub Releases de los autores) |
+| Longitud de contexto | no aplica (modelo de imagen); entrada de cualquier H x W >= 32, padded a múltiplo de 32 |
+| Tipos de cuantizacion | fp16 (portable y kernels); fp32 en el código original; TensorRT en fp16 |
+| Idiomas soportados | no aplica (modelo de imagen) |
+| Licencia | Apache-2.0 (código y pesos de las cuatro variantes; uso comercial permitido) |
+| Formato de pesos | `.pth` (PyTorch), descargados desde los enlaces de los autores y verificados por SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-SwinIR combina un extractor de características convolucional superficial con una serie de grupos residuales compuestos por bloques Swin Transformer. Cada bloque aplica atención por ventanas locales de 8x8 y desplaza la partición de ventanas en capas alternas para permitir interacción entre ventanas vecinas, manteniendo un coste computacional lineal con la resolución. La salida pasa por un módulo de reconstrucción y upsampling que escala la imagen por el factor configurado (x2 o x4). La variante L incrementa la profundidad a 9 grupos residuales y el ancho a 240 canales; la M usa 6 grupos y 180 canales.
+SwinIR es un transformer de imagen con atención local por ventanas: cada bloque aplica self-attention dentro de ventanas de 8 x 8 píxeles y, en capas alternas, desplaza la ventana para permitir interacción entre regiones vecinas. Los bloques se agrupan en grupos residuales con conexiones skip, situados entre un stem convolucional y un módulo de upsampling. Las variantes M y L se diferencian en profundidad y anchura (la L usa 9 grupos y 240 canales).
 
-El entrenamiento de los modelos clásicos se realizó sobre imágenes de alta resolución de DF2K (DIV2K, 1000 imágenes 2K del desafío NTIRE 2017, más Flickr2K, 2650 imágenes 2K de Flickr procedentes de EDSR), con degradación bicúbica y optimización de PSNR. Los modelos "real-world" se entrenaron con degradaciones sintéticas de BSRGAN (desenfoque, ruido, compresión JPEG y downsampling variados) y un objetivo GAN, lo que mejora la percepción visual en imágenes reales degradadas. No se documentan detalles sobre RLHF/DPO (no aplica) ni sobre el número exacto de iteraciones o tokens de entrenamiento.
-
-La innovación práctica del paquete fastforks es el backend `kernels`, con kernels CUDA optimizados que reducen el tiempo de inferencia hasta 6,1x frente a la implementación original y 2,1x frente al backend portable, además de recortar la memoria pico. También se documenta soporte para `torch.compile` y TensorRT fp16, con tiempos de preparación de 60-68 s (compile) y 102-193 s (ONNX + engine).
+Los modelos clásicos (`swinir-m-x2`, `swinir-m-x4`) se entrenaron sobre imágenes de alta resolución de DF2K (DIV2K, 1000 imágenes 2K del NTIRE 2017, más Flickr2K, 2650 imágenes 2K de Flickr) con degradación bicúbica y objetivo PSNR. Las variantes reales (`swinir-m-x4-real`, `swinir-l-x4-real`) se entrenaron con degradaciones BSRGAN y objetivo GAN para superresolución x4 en condiciones reales. No se detalla en la información disponible el número de tokens ni la composición exacta del dataset más allá de DF2K.
 
 ## Capacidades
 
-- Superresolución de imagen x2 y x4 con dos modos: clásico (bicúbico, orientado a PSNR) y real-world (degradaciones BSRGAN, orientado a percepción).
-- Restauración de imágenes degradadas: reducción de ruido, artefactos de compresión JPEG y desenfoque.
-- Procesamiento de imágenes grandes mediante tiles solapados (`tile=`), similar a ComfyUI, para limitar el uso de memoria.
-- Entrada RGB única; salida RGB en [0, 1] escalada por el factor del modelo.
-- Backends `portable` (PyTorch) y `kernels` (CUDA optimizado), con verificación de integridad de pesos por SHA-256.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de imagen puro.
-- No dispone de modo thinking, visión de alto nivel ni audio.
+- Superresolución de imagen x2 y x4 según la variante.
+- Restauración de imagen en condiciones reales (variantes `-real`, entrenadas con degradaciones BSRGAN).
+- Entrada de una imagen RGB y salida de la imagen restaurada a `model.scale` veces el tamaño de entrada, en RGB [0, 1].
+- Procesado por teselas solapadas (`tile=`) para imágenes grandes, con el mismo enfoque que ComfyUI.
+- Entrada de cualquier tamaño H x W >= 32, con padding a múltiplo de 32.
+- Backends `portable` y `kernels` (kernels propios publicados en `fastforks/kernels`).
+- Compatibilidad con `torch.compile`, exportación ONNX y TensorRT (fp16).
+- No soporta texto, tool calling, agentes ni capacidades multilingües: es un modelo puramente image-to-image.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o escaneadas: `swinir-m-x4-real` corrige ruido, desenfoque y artefactos de compresión de escaneos y amplía x4, adecuado por su entrenamiento con degradaciones realistas BSRGAN.
-- Mejora de imágenes de baja resolución en catálogos de e-commerce: `swinir-m-x2` duplica la resolución de miniaturas o imágenes de producto con degradación bicúbica controlada, manteniendo fidelidad PSNR.
-- Pipeline de upscaling por lotes en servidores con GPU consumer: el backend `kernels` procesa 512x512 en 553-1036 ms con 1,3-1,8 GiB de memoria pico, lo que permite lotes grandes en una RTX 5060 Ti de 16 GB.
-- Restauración de fotogramas de vídeo de baja calidad: con `tile=` se pueden procesar fotogramas de alta resolución sin exceder la VRAM; el modelo x4 real mejora capturas de cámaras de vigilancia o móviles antiguos.
-- Preprocesado para modelos de visión por computador: ampliar y limpiar imágenes antes de pasarlas a detectores o clasificadores, usando `swinir-m-x4` para preservar detalle en dominios con degradación bicúbica.
-- Integración en aplicaciones de escritorio o móviles con backend portable: el backend `portable` en fp16 funciona en cualquier GPU con PyTorch, con tiempos de 739-2099 ms para 512x512, adecuado para herramientas de retoque fotográfico.
-- Archivística y digitalización patrimonial: restaurar documentos y fotografías históricas con licencia Apache-2.0, sin restricciones de uso comercial, verificando los pesos por SHA-256 antes de procesar.
+- Restauración de fotografías antiguas o de baja calidad: las variantes `-real` están entrenadas con degradaciones BSRGAN, por lo que son adecuadas para imágenes con ruido, desenfoque y compresión reales, no solo para degradación bicúbica.
+- Superresolución de material de archivo x2 o x4: `swinir-m-x2` y `swinir-m-x4` ofrecen el modo clásico PSNR, útil cuando la degradación es conocida y bicúbica.
+- Mejora de miniaturas y assets web: el procesado por teselas permite escalar imágenes grandes con memoria acotada, y la inferencia en 512x512 en 553-896 ms con kernels hace viable el procesado por lotes.
+- Preprocesado en pipelines de visión por computador: restaurar imágenes antes de tareas de detección o segmentación para mejorar la calidad de entrada.
+- Integración en aplicaciones de escritorio o servidores con GPU de consumo: los picos de memoria medidos (1,3-2,4 GiB asignados en 512x512 con kernels) caben en GPUs de 8 GB o más.
+- Despliegue con aceleración TensorRT: la ruta ONNX + engine permite reducir el tiempo de 512x512 a 719-1118 ms según variante, a costa de 5-9 GiB de memoria pico durante la preparación.
+- Restauración por lotes en producción con `torch.compile`: útil cuando se prioriza simplicidad de despliegue sobre latencia mínima.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (PSNR/SSIM) en la información disponible; la model card menciona una sección de accuracy sobre DIV2K pero el contenido está truncado. Se presentan a continuación los datos de rendimiento medidos en una RTX 5060 Ti 16 GB (sm_120) para entrada 512x512:
+No se han publicado resultados de benchmarks de calidad (PSNR, SSIM) en la información disponible. Sí se incluyen mediciones de velocidad y memoria sobre RTX 5060 Ti 16 GB (sm_120), restauración sintética 512x512:
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico kernels (MiB alloc/reserved) |
+| Modelo | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico kernels (MiB, asignada/reservada) |
 |---|---|---|---|---|---|
-| `swinir-l-x4-real` | 3709 | 2099 | 1036 | 3,6x | 1806 / 1934 |
+| `swinir-l-x4-real` | 3709 | 1218 | 896 | 4,1x | 1600 / 1794 |
 | `swinir-m-x2` | 3252 | 739 | 553 | 5,9x | 1353 / 1454 |
 | `swinir-m-x4` | 3497 | 767 | 576 | 6,1x | 1354 / 1456 |
 | `swinir-m-x4-real` | 2462 | 1242 | 584 | 4,2x | 1353 / 1814 |
 
-Tamaños máximos probados (portable, fp16, RTX 5060 Ti 16 GB): `swinir-l-x4-real` 512x512 (4,0 GiB pico asignado, 5,8 reservado); `swinir-m-x2` y `swinir-m-x4` 1024x1024 (11,0 GiB pico asignado); `swinir-m-x4-real` 512x512 (3,1 GiB pico asignado).
+Tiempos de carga y primera llamada (segundos):
+
+| Modelo | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable | Primera llamada kernels |
+|---|---|---|---|---|---|---|
+| `swinir-l-x4-real` | 2,15 | 0,70 | 1,46 | 5,95 | 2,19 | 1,10 |
+| `swinir-m-x2` | 2,95 | 0,67 | 0,43 | 4,49 | 0,85 | 0,63 |
+| `swinir-m-x4` | 2,07 | 0,44 | 1,28 | 3,27 | 1,36 | 0,65 |
+| `swinir-m-x4-real` | 2,06 | 0,40 | 1,31 | 3,33 | 1,39 | 0,70 |
+
+Con `torch.compile` y TensorRT (512x512): portable 739-1242 ms, compile 781-1426 ms, TensorRT fp16 719-1118 ms, kernels 553-896 ms. La preparación de TensorRT (ONNX + build del engine) tarda 102-193 s y consume 5,1-9,3 GiB de memoria pico.
+
+## Requisitos de hardware
+
+- VRAM estimada: 1,3-2,4 GiB asignados en 512x512 con kernels según variante; hasta 11,0 GiB asignados y 14,4 GiB reservados en 1024x1024 con `swinir-m-x4` en modo portable.
+- GPUs probadas: RTX 5060 Ti 16 GB (sm_120). No se documentan otras GPU en la información disponible.
+- Cabe en GPU de consumo: sí, con 8 GB o más para 512x512; se recomienda 16 GB para entradas de 1024x1024.
+- Despliegue: backend portable (PyTorch), backend kernels, `torch.compile`, ONNX Runtime y TensorRT fp16.
+- Latencia: 553-896 ms por imagen 512x512 con kernels; throughput no documentado.
+- Memoria en TensorRT: el engine más torch ocupa 5,1-9,3 GiB pico, muy superior al backend nativo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Escala | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SwinIR (fastforks) | no disponible (M: 6 grupos/180 canales; L: 9 grupos/240 canales) | H x W >= 32, múltiplo de 32; hasta 1024x1024 probado | Apache-2.0 | Hugging Face (card) + pesos en GitHub Releases | Backend kernels CUDA propio, verificación SHA-256 |
-| Real-ESRGAN | no disponible | imagen arbitraria con tiles | BSD-3-Clause (código) / licencia de pesos no verificada | GitHub, pesos públicos | Orientado a percepción, muy extendido en upscaling real-world |
-| ESRGAN | no disponible | imagen arbitraria | Apache-2.0 (código) | GitHub, pesos públicos | Base GAN para restauración; sin atención transformer |
-| Swin2SR | no disponible | imagen arbitraria | Apache-2.0 | GitHub, Hugging Face | Evolución de SwinIR con Swin Transformer V2 |
-
-No se dispone de datos comparativos de calidad (PSNR/SSIM) entre estos modelos en la información proporcionada.
+| SwinIR (fastforks) | Swin Transformer | x2, x4 | Apache-2.0 | Pesos en enlaces de los autores, verificados por SHA-256 | Backends portable y kernels, TensorRT, teselas |
+| SwinIR original (JingyunLiang) | Swin Transformer | x2, x4 | Apache-2.0 (según evidencia de licencia) | GitHub releases | Código de referencia sin optimizaciones de inferencia |
+| Otros modelos de restauración | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: depende de la descarga desde GitHub Releases de los autores y de la verificación SHA-256; si esos enlaces cambian o desaparecen, el paquete deja de ser funcional.
-- La model card califica el paquete como "experimental" (tier: experimental); no se garantiza estabilidad de API ni de resultados en producción.
-- Los modelos clásicos (`swinir-m-x2`, `swinir-m-x4`) asumen degradación bicúbica; aplicarlos a imágenes reales con ruido o compresión puede producir resultados pobres o artefactos.
-- Los modelos real-world pueden generar detalles inventados (alucinación visual) al priorizar la percepción sobre la fidelidad PSNR; no son adecuados para aplicaciones forenses o médicas que requieran exactitud.
-- No se documentan sesgos específicos ni limitaciones idiomáticas (no es un modelo lingüístico), pero los sesgos de los datasets de entrenamiento (DIV2K, Flickr2K) pueden afectar a la representación de ciertos contenidos.
-- La licencia Apache-2.0 se aplica al código y a los pesos según la model card; no obstante, esta indica "research-use package" y recomienda revisar las cadenas de licencia originales antes de otros usos.
-- El rendimiento medido corresponde a una RTX 5060 Ti 16 GB; en GPUs con menos VRAM puede ser necesario usar tiles o reducir la resolución de entrada.
-- La información sobre calidad (PSNR/SSIM) está truncada en la model card; no se pueden verificar métricas de accuracy sin consultar la fuente original.
+- El repositorio no aloja pesos: la descarga depende de los enlaces de los autores y de la verificación SHA-256; si esos enlaces cambian, el flujo se rompe.
+- El estado es experimental y la librería fastforks es específica del ecosistema; no hay integración documentada con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de imagen).
+- No hay datos de calidad (PSNR/SSIM) publicados en la información disponible; no se puede evaluar la fidelidad de la restauración sin ejecutar el modelo.
+- Las variantes `-real` están entrenadas con degradaciones BSRGAN y pueden introducir artefactos o texturas sintéticas en imágenes con degradaciones distintas.
+- La superresolución x4 amplifica artefactos de la entrada; no recupera información inexistente y puede alucinar detalles finos.
+- La licencia Apache-2.0 cubre código y pesos según la model card, pero esta advierte de que el paquete original es de uso de investigación y recomienda revisar las cadenas de licencia antes de otros usos.
+- Los benchmarks de velocidad se midieron únicamente en una RTX 5060 Ti 16 GB; el rendimiento en otras GPU puede diferir.
+- No soporta texto, idiomas ni razonamiento: cualquier caso de uso lingüístico está fuera de su alcance.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/swinir
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels fastforks: https://huggingface.co/fastforks/kernels
-- Código original SwinIR: https://github.com/JingyunLiang/SwinIR (commit `6545850fbf8d`)
-- Pesos `swinir-l-x4-real`: https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/003_realSR_BSRGAN_DFOWMFC_s64w8_SwinIR-L_x4_GAN.pth
-- Pesos `swinir-m-x2`: https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/001_classicalSR_DF2K_s64w8_SwinIR-M_x2.pth
-- Pesos `swinir-m-x4`: https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/001_classicalSR_DF2K_s64w8_SwinIR-M_x4.pth
-- Pesos `swinir-m-x4-real`: https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/003_realSR_BSRGAN_DFO_s64w8_SwinIR-M_x4_GAN.pth
-- Benchmarks fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/restoration/models/swinir/card.toml
-- Paper SwinIR (ICCVW 2021): no disponible en la información proporcionada
+- Model card en Hugging Face: https://huggingface.co/fastforks/swinir
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Código original de SwinIR: https://github.com/JingyunLiang/SwinIR
+- Licencia del código original: https://github.com/JingyunLiang/SwinIR/blob/6545850fbf8df298df73d81f3e8cba638787c8bd/LICENSE
+- Releases de pesos originales: https://github.com/JingyunLiang/SwinIR/releases/tag/v0.0
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/restoration/models/swinir/card.toml

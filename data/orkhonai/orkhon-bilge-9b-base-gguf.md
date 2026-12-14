@@ -2,93 +2,120 @@
 
 ## Resumen
 
-Orkhon-Bilge-9B-base-GGUF es la cuantización en formato GGUF del modelo base Bilge-9B-base, desarrollado originalmente por TÜBİTAK BİLGEM (el centro de investigación en informática y ciberseguridad del consejo científico y tecnológico de Turquía). OrkhonAI se limita a convertir los pesos sin modificarlos, ofreciendo versiones Q4_K_M y Q8_0 listas para llama.cpp. El modelo cuenta con 9.031.693.312 parámetros y está pensado para completado de texto plano, no para diálogo ni respuesta a preguntas.
+Orkhon-Bilge-9B-base-GGUF es la conversión a formato GGUF de los pesos del modelo base Bilge-9B-base, desarrollado originalmente por TÜBİTAK BİLGEM (el centro de investigación en informática de Turquía). El modelo cuenta con aproximadamente 9.031 millones de parámetros y está orientado a la generación de texto en turco e inglés, con especial énfasis en el idioma turco. Esta versión GGUF la publica OrkhonAI para su uso con llama.cpp y runtimes compatibles.
 
-Se trata de un modelo base, no ajustado para instrucciones ni alineado con RLHF: la propia model card advierte que puede repetirse e inventar hechos, y que resulta inadecuado para tareas de question answering. Su relevancia radica en ser una de las primeras distribuciones en formato GGUF de un modelo turco de tamaño medio, con soporte de tokenizador específico (pre-tokenizer `bilge`) que requiere un parche en llama.cpp (PR #34397) para funcionar correctamente.
+Se trata de un modelo base, no ajustado para seguir instrucciones ni para conversación: su función es la compleción de texto plano. La model card advierte explícitamente de que puede repetirse y de que no es adecuado para responder preguntas. Para uso conversacional, el autor remite a su variante Tigin-9B-Instruct-GGUF.
 
-La ficha cubre únicamente lo que la información disponible permite afirmar; los datos no presentes se marcan explícitamente como no disponibles.
+La relevancia técnica de esta publicación radica en que el modelo emplea un pre-tokenizador propio (`bilge`), cuyo soporte se integró en llama.cpp mediante el commit `5303dd9c7bf2ce61248dff810d091d7b5a5b9f89`. Hasta que los runtimes incorporen ese soporte, herramientas como LM Studio fallan al cargar los ficheros con el error `unknown pre-tokenizer type: 'bilge'`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer base; detalles no publicados en la información disponible) |
-| Parámetros totales | 9.031.693.312 |
-| Parámetros activos | no aplica (no es MoE según la información disponible) |
+| Arquitectura | no disponible (modelo base de tipo transformer, segun pesos de 9B) |
+| Parametros totales | 9.031.693.312 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M, Q8_0 (GGUF); también existe una build MLX 4-bit del mismo autor |
-| Idiomas soportados | turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (licencia "other" con nombre propio) |
-| Formato de pesos | GGUF (llama.cpp); MLX 4-bit en repositorio separado |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 (ficheros publicados); MLX 4-bit en repo separado |
+| Idiomas soportados | turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 (licencia "other", ver LICENSE) |
+| Formato de pesos | GGUF (llama.cpp); MLX 4-bit en repo aparte |
+| Modelo base | BILGEM-AI/Bilge-9B-base (revision 80a1afcddd45b33cebad7924d3233316d33dde88) |
+| Tamano del repo | 15.1 GB |
+| Pre-tokenizador | `bilge` (requiere soporte en el runtime) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base (tipo de atención, número de capas, dimensiones ocultas ni estrategia de entrenamiento). Lo que sí se conoce es que se trata de un modelo base de 9.031 millones de parámetros, derivado de BILGEM-AI/Bilge-9B-base en la revisión `80a1afcddd45b33cebad7924d3233316d33dde88`, y que no ha pasado por ajuste de instrucciones ni alineación conversacional: la model card lo describe como modelo para completado de texto plano.
+La model card no detalla la arquitectura interna del modelo más allá de su condición de modelo base de 9B parámetros. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Los pesos originales son de TÜBİTAK BİLGEM y OrkhonAI se limita a convertirlos sin modificar a GGUF, preservando el formato de compleción de texto plano del modelo original.
 
-La innovación técnica destacable en esta distribución no está en los pesos, sino en el tokenizador: el GGUF declara `tokenizer.ggml.pre=bilge`, una definición propuesta en el PR #34397 de llama.cpp. Hasta que ese cambio se integre en una release estable, es necesario compilar llama.cpp con el parche incluido o con dicha PR. Forzar el pre-tokenizer por defecto de llama.cpp produce un 7,75 % más de tokens en muestras en turco y altera la continuación greedy, lo que evidencia que el tokenizador está adaptado específicamente a la morfología del turco.
+La innovación técnica destacable de esta publicación no está en el modelo en sí, sino en el soporte del tokenizador `bilge` dentro de llama.cpp. El autor documenta que el tokenizador sin modificar coincide con Hugging Face en los 20.580 IDs de token de su conjunto de 247 textos de prueba, para cada uno de los cuatro ficheros GGUF públicos. Forzar el tokenizador por defecto de builds antiguos incrementó un 7,75% el recuento de tokens en la muestra turca y alteró la continuación greedy, lo que subraya la importancia de usar una build con soporte nativo.
 
 ## Capacidades
 
-- Completado de texto plano: genera continuaciones de un prompt dado, sin formato de chat ni plantillas de instrucciones.
-- Generación en turco e inglés, con tokenizador optimizado para turco.
-- Inferencia en CPU y GPU mediante llama.cpp, con soporte de Metal en Apple Silicon.
-- Compatible con endpoints de tipo `/completion` en llama-server.
-- No soporta tool calling ni function calling de forma nativa (no se menciona en la información disponible).
-- No soporta agentes ni razonamiento multi-paso estructurado (es un modelo base).
+- Generación de texto plano (compleción), no conversación ni instrucciones.
+- Continuación de secuencias en turco e inglés.
+- Manejo del tokenizador específico `bilge`, con coincidencia exacta de IDs frente a Hugging Face.
+- No soporta tool calling ni function calling de forma nativa (es un modelo base).
+- No está diseñado para razonamiento multi-paso ni para uso como agente.
+- Capacidades multilingües limitadas a turco e inglés.
 - No dispone de modo thinking, visión ni audio.
-- No es adecuado para question answering según la propia model card.
 
 ## Casos de uso
 
-- Completado de texto en turco para herramientas de escritura: el modelo puede continuar fragmentos de texto en turco aprovechando un tokenizador adaptado a la morfología aglutinante de ese idioma, lo que reduce el número de tokens y mejora la coherencia en comparación con tokenizadores genéricos.
-- Generación de texto en pipelines de preprocesado o aumentación de datos: al ser un modelo base, sirve para generar continuaciones sintéticas de corpus en turco e inglés dentro de procesos batch, sin necesidad de alineación conversacional.
-- Experimentación académica con modelos turcos: investigadores que necesiten un modelo de 9B en formato GGUF para estudiar el comportamiento de tokenizadores específicos o comparar cuantizaciones pueden usarlo como banco de pruebas reproducible.
-- Inferencia local en Apple Silicon: con la build MLX 4-bit se alcanzan aproximadamente 95–99 tokens/s con 5,1 GB de memoria pico en un Mac Studio M2 Ultra, lo que permite prototipado rápido en equipos de sobremesa de Apple.
-- Despliegue en servidores sin GPU: la cuantización Q4_K_M permite ejecutar el modelo en CPU con velocidades medidas de 76,8 tokens/s generados en un Mac Studio M2 Ultra y 49,7 tokens/s en un MacBook Pro M5 Pro.
-- Base para fine-tuning posterior: al ser un modelo base sin alinear, puede servir como punto de partida para ajustes supervisados o DPO en dominios concretos (legal, sanitario, administración pública turca), siempre respetando la licencia bilge-community-1.0.
-- Evaluación comparativa de cuantizaciones: Q4_K_M y Q8_0 están disponibles en el mismo repositorio, lo que facilita medir la degradación de calidad entre ambas en tareas de completado.
+- Compleción de texto en turco: el modelo continúa secuencias de texto plano, como demuestra el ejemplo de la model card completando los días de la semana ("Pazartesi, salı, çarşamba," → "perşembe, cuma, cumartesi ve pazar"). Adecuado para tareas de autocompletado donde no se requiere instrucción.
+- Generación de borradores y texto libre en turco: útil para producir texto continuo a partir de un prefijo, por ejemplo en herramientas de escritura asistida que no dependan de formato conversacional.
+- Evaluación comparativa de tokenizadores: sirve como banco de pruebas para verificar la fidelidad del pre-tokenizador `bilge` frente a la implementación de Hugging Face en pipelines de validación.
+- Investigación sobre modelos base turcos: apropiado para estudiar el comportamiento de un modelo base de 9B en tareas de compleción en turco dentro de entornos de investigación.
+- Punto de partida para fine-tuning: al ser un modelo base, puede servir como base para ajustes posteriores orientados a tareas específicas, siempre que se respete la licencia.
+- Despliegue local con llama.cpp: gracias a las cuantizaciones Q4_K_M y Q8_0, puede ejecutarse en estaciones de trabajo y GPUs de consumo para pruebas de inferencia de compleción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos numéricos publicados son de velocidad de inferencia con Q4_K_M:
+La model card incluye una reproducción de benchmarks del modelo base en BF16 (media no ponderada del 60,25% frente al 59,29% de la card original), así como un control con Qwen3-8B-Base bajo el mismo arnés.
 
-| Dispositivo | Tokens de prompt/s | Tokens generados/s |
-|---|---:|---:|
-| Mac Studio M2 Ultra, 128 GB | 850,5 | 76,8 |
-| MacBook Pro M5 Pro, 48 GB | 1.047,5 | 49,7 |
+| Dataset | Reproduccion Bilge-9B | Card original | Control Qwen3-8B (mismo arnes) | Control Qwen (card BILGEM) |
+|---|---|---|---|---|
+| ARC-Challenge-TR | 829/1.172 (70,73%) | 54,35% | 938/1.172 (80,03%) | 52,90% |
+| GSM8K-TR | 707/1.319 (53,60%) | 51,48% | 1.005/1.319 (76,19%) | 66,34% |
+| HellaSwag-TR | 780/1.554 (50,19%) | 58,40% | 964/1.554 (62,03%) | 50,51% |
+| PIQA-TR | 1.222/1.838 (66,49%) | 72,91% | 1.327/1.838 (72,20%) | 64,04% |
+| Media macro | no disponible | no disponible | 72,61% | 58,45% |
 
-Mediciones realizadas con `llama-bench -p 512 -n 128 -r 5 -ngl 99 -fa 1` sobre el commit parcheado `3a4d30417d94d6856b60ea3fcf9d4817dd512c58`. En la build MLX 4-bit sobre Mac Studio se alcanzan aproximadamente 95–99 tokens/s con 5,1 GB de memoria pico, 4,5 bits por peso y 4,7 GB de pesos.
+Además, se documenta una comparación de tokenizadores forzados sobre los 1.172 ítems de ARC-Challenge-TR con Q4_K_M:
+
+| Pre-tokenizador GGUF | Correctas | Nuevas correctas | Nuevas incorrectas |
+|---|---|---|---|
+| bilge | 842/1.172 (71,84%) | 0 | 0 |
+| default | 852/1.172 (72,70%) | 33 | 23 |
+| qwen2 | 834/1.172 (71,16%) | 7 | 15 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 15,1 GB e incluye Q4_K_M y Q8_0. La build MLX 4-bit reporta 5,1 GB de memoria pico y 4,7 GB de pesos.
-- GPU recomendadas: no se especifican en la información disponible; las pruebas publicadas se hicieron en Apple Silicon (M2 Ultra y M5 Pro) con Metal.
-- Cabe en GPU de consumo: probablemente sí con Q4_K_M en GPUs con 8–12 GB de VRAM, aunque no se confirma en la información disponible.
-- Opciones de despliegue: llama.cpp (compilado con el PR #34397 o el parche incluido), llama-server con endpoint `/completion`, mlx-lm 0.32.2 o superior para la build MLX. Ollama y LM Studio requerirán releases que incorporen el soporte del tokenizador `bilge`.
-- Latencia y throughput: ver tabla de benchmarks. En CPU sobre Apple Silicon se obtienen entre 49,7 y 76,8 tokens/s generados con Q4_K_M.
-- Nota de compatibilidad: con llama.cpp estándar sin el parche, el tokenizador produce un 7,75 % más de tokens en turco y altera la continuación greedy.
+- VRAM estimada: el repo completo ocupa 15,1 GB; Q4_K_M y Q8_0 son los ficheros publicados (Q8_0 requiere más memoria que Q4_K_M). El build MLX 4-bit reporta 5,1 GB de pesos y 5,1 GB de pico de memoria.
+- GPU recomendadas: RTX 4070 Ti de 12 GB (probada con CUDA en Ubuntu), Apple Silicon (Mac Studio M2 Ultra de 128 GB y MacBook Pro M5 Pro de 48 GB).
+- Cabe en GPU de consumo: sí, con Q4_K_M en GPUs de 12 GB o superiores; el build MLX 4-bit cabe en configuraciones con ~6 GB de memoria.
+- Opciones de despliegue: llama.cpp (build con soporte del commit `5303dd9c7bf2ce61248dff810d091d7b5a5b9f89` o posterior), imagen Docker `ghcr.io/ggml-org/llama.cpp:light-b13209`, mlx-lm 0.32.2 para el build MLX. LM Studio falla con `unknown pre-tokenizer type: 'bilge'` en las versiones probadas.
+- Rendimiento Q4_K_M (llama-bench `-p 512 -n 128 -r 5 -ngl 99 -fa 1`):
+
+| Dispositivo | Tokens/s de prompt | Tokens/s generados |
+|---|---:|---:|
+| Mac Studio M2 Ultra, 128 GB | 850,5 | 76,8 |
+| MacBook Pro M5 Pro, 48 GB | 1.047,5 | 49,7 |
+| NVIDIA RTX 4070 Ti, 12 GB (Ubuntu, CUDA) | 6.013,9 | 84,0 |
+
+- El build MLX 4-bit en Mac Studio genera aproximadamente 95-99 tokens/s.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de la misma categoría (modelos base turcos de ~9B ni alternativas GGUF comparables).
+| Modelo | Parametros | Contexto | Rendimiento (media macro, mismo arnes) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Orkhon-Bilge-9B-base-GGUF | 9,03B | no disponible | 60,25% (media de 4 sets) | bilge-community-1.0 | GGUF y MLX |
+| Qwen3-8B-Base (control) | 8B | no disponible | 72,61% | no disponible | no disponible |
+| Tigin-9B-Instruct-GGUF (OrkhonAI) | 9B | no disponible | no disponible | no disponible | GGUF, mismo tokenizador |
+
+El control con Qwen3-8B-Base bajo el mismo arnés supera a Bilge-9B en las cuatro tareas evaluadas, con una media macro de 72,61% frente a la reproducción de Bilge. La variante Tigin-9B-Instruct es la opción conversacional del mismo autor y requiere el mismo tokenizador `bilge`.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin alineación: puede repetirse e inventar hechos; la model card lo declara inadecuado para question answering.
-- No soporta formato de chat ni instrucciones; usar plantillas conversacionales producirá resultados pobres.
-- Riesgo elevado de alucinación en completados largos por falta de ajuste supervisado.
-- Cobertura lingüística limitada a turco e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Licencia bilge-community-1.0 (etiquetada como "other"): es necesario revisar `LICENSE`, `NOTICE` y `TRADEMARK.md` antes de cualquier uso comercial; las condiciones no se detallan en la información disponible.
-- Requiere llama.cpp parcheado (PR #34397) o una release que lo incluya; las versiones estándar de Ollama y LM Studio pueden no funcionar correctamente hasta entonces.
-- La conversión MLX falló con mlx-lm 0.29.1 sobre Python 3.9 por el parámetro `rope_theta`; se necesita mlx-lm 0.32.2 o superior.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica validación comunitaria muy limitada.
-- No hay información pública sobre sesgos, datos de entrenamiento ni evaluación de seguridad.
+- Es un modelo base: puede repetirse e inventar hechos; la model card lo declara no apto para responder preguntas.
+- No está ajustado para seguir instrucciones ni para conversación; para chat debe usarse Tigin-9B-Instruct.
+- Requiere un runtime con soporte del pre-tokenizador `bilge`; LM Studio (llmster 0.1.5+1, motor 2.86.1) falla al cargar Q4_K_M. Cambiar la etiqueta del tokenizador altera los IDs de token y el comportamiento.
+- Riesgo de alucinación inherente a un modelo base sin alineación.
+- Idiomas limitados a turco e inglés; no se documenta cobertura adicional.
+- La licencia bilge-community-1.0 es de tipo "other"; deben revisarse las condiciones en el fichero LICENSE antes de cualquier uso comercial.
+- La configuración de evaluación original está incompletamente especificada, lo que dificulta reproducir exactamente las cifras de la card de BİLGEM.
+- La longitud de contexto no se documenta en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/OrkhonAI/Orkhon-Bilge-9B-base-GGUF
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base/tree/80a1afcddd45b33cebad7924d3233316d33dde88
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Revision de los pesos fuente: https://huggingface.co/BILGEM-AI/Bilge-9B-base/tree/80a1afcddd45b33cebad7924d3233316d33dde88
+- Variante instruct: https://huggingface.co/OrkhonAI/Tigin-9B-Instruct-GGUF
 - Build MLX 4-bit: https://huggingface.co/OrkhonAI/Orkhon-Bilge-9B-base-MLX-4bit
-- PR de llama.cpp con el tokenizador Bilge: https://github.com/ggml-org/llama.cpp/pull/34397
-- Licencia: https://bilge.gov.tr/license
-- Términos de uso: https://bilge.gov.tr/terms-of-use/
+- Licencia Bilge: https://bilge.gov.tr/license
+- Commit de llama.cpp con soporte del tokenizador: https://github.com/ggml-org/llama.cpp/commit/5303dd9c7bf2ce61248dff810d091d7b5a5b9f89
+- Pull request fusionado: https://github.com/ggml-org/llama.cpp/pull/34408
+- Propuesta original: https://github.com/ggml-org/llama.cpp/pull/34397
+- Documentacion Docker de llama.cpp: https://github.com/ggml-org/llama.cpp/blob/b13209/docs/docker.md
+- Documentacion de runtimes de LM Studio: https://lmstudio.ai/docs/cli/runtime/runtime

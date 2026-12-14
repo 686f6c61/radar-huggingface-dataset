@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-kbd-female-graphemes",
-  "renamed_at": "2026-11-17T04:03:53.185Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-kbd-female-graphemes",
+  "renamed_at": "2026-12-14T06:28:23.672Z",
   "benchmarks": [],
   "sources": []
 }

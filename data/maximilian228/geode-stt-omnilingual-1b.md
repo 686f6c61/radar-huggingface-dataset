@@ -2,66 +2,68 @@
 
 ## Resumen
 
-Geode-STT-omnilingual-1b es un paquete de reconocimiento automatico del habla (ASR) en formato sherpa-onnx, derivado del modelo `facebook/omnilingual-asr` de Meta Platforms. Lo publica el usuario Maximilian228 como componente de la aplicacion Android Geode, una app de transcripcion que funciona en el dispositivo y sin conexion. No se trata de un modelo entrenado desde cero, sino de una conversion al formato ONNX int8 realizada por el propio proyecto sherpa-onnx y empaquetada sin modificaciones, acompanada de los ficheros de tokens necesarios para la inferencia.
+Geode-STT-omnilingual-1b es un paquete de reconocimiento automatico del habla (ASR) en formato sherpa-onnx, derivado del modelo facebook/omnilingual-asr de Meta (variante de 1B parametros con cabeza CTC). Lo publica el desarrollador Maximilian228 como componente de la aplicacion Android Geode, que lo utiliza para transcripcion en el dispositivo y sin conexion. El paquete no anade entrenamiento propio: es la exportacion int8 oficial de sherpa-onnx, sin modificaciones, empaquetada junto con el fichero de tokens.
 
-El modelo resuelve el problema de transcribir voz en diez idiomas de bajos recursos o poco cubiertos por los sistemas comerciales: suajili, hausa, javanes, tagalo, turco, persa, arabe, indonesio, vietnamita y tailandes. Su interes practico radica en que cabe y funciona en un telefono de gama media sin acelerador dedicado, con un tiempo real (RTF) cercano a 1,0 en un Snapdragon 720G, lo que permite transcripcion offline con latencia aceptable.
+El modelo resuelve el problema de la transcripcion multilingue offline en movil para diez idiomas de cobertura limitada en la mayoria de motores comerciales: suajili, hausa, javanes, tagalo, turco, persa, arabe, indonesio, vietnamita y tailandes. Al ejecutarse sobre sherpa-onnx con cuantizacion int8, el paquete ocupa 1,0 GB y funciona en CPU sin GPU, lo que lo hace adecuado para telefonos de gama media.
 
-La arquitectura subyacente es la de Omnilingual ASR de Meta, un sistema de reconocimiento multilingue basado en CTC (la variante empaquetada es `omnilingual_asr_ctc`), con un tamano nominal de 1B de parametros segun el nombre del repositorio. La longitud de contexto, el numero exacto de parametros y los datos de entrenamiento no se detallan en la informacion disponible.
+Su relevancia actual radica en que ofrece una via practica de ASR on-device para idiomas infrarrepresentados, con errores medidos publicamente sobre FLEURS (entre 8,9 % y 20,87 % de WER, y 19,64 % de CER en tailandes). Es, segun el autor, la mejor opcion rapida medida para estos idiomas, aunque la mayoria supera el 10 % de error.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Omnilingual ASR de Meta con cabeza CTC (`omnilingual_asr_ctc`), exportada a ONNX |
-| Parametros totales | 1B (segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer con cabeza CTC (tipo sherpa-onnx `omnilingual_asr_ctc`), derivado de facebook/omnilingual-asr |
+| Parametros totales | 1B (segun nombre del modelo y model card) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | int8 (unico fichero publicado: `model.int8.onnx`) |
-| Idiomas soportados | sw, ha, jv, tl, tr, fa, ar, id, vi, th |
+| Idiomas soportados | suajili (sw), hausa (ha), javanes (jv), tagalo (tl), turco (tr), persa (fa), arabe (ar), indonesio (id), vietnamita (vi), tailandes (th) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX int8 + `tokens.txt` (formato sherpa-onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `facebook/omnilingual-asr`, un sistema ASR multilingue de Meta disenado para cubrir un numero muy amplio de lenguas (la model card cita 1600 idiomas para el modelo original). La variante empaquetada emplea una cabeza de clasificacion CTC, lo que simplifica el pipeline de decodificacion y lo hace adecuado para inferencia en tiempo real sin necesidad de un decodificador autorregresivo. El export a ONNX y la cuantizacion a int8 los realiza el proyecto k2-fsa/sherpa-onnx, no el autor del repositorio.
+El paquete es una exportacion ONNX cuantizada a int8 del modelo facebook/omnilingual-asr de Meta, en su variante de 1B parametros con decodificacion CTC. La model card no detalla la composicion del dataset de entrenamiento original ni el numero de tokens utilizados; esa informacion corresponde al modelo base de Meta y no se reproduce en este repositorio. No se documentan fases de RLHF ni DPO, algo coherente con un modelo puramente ASR.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas mas alla de la propia arquitectura del modelo base. La model card indica que no requiere entrada de identificacion de idioma: el modelo detecta y escribe el idioma que escucha.
+La innovacion practica del paquete no esta en el entrenamiento sino en el empaquetado: la conversion a int8 de sherpa-onnx permite ejecutar un modelo de 1B parametros en CPU de movil con un consumo de memoria contenido. El modelo no requiere entrada de identificacion de idioma: detecta el idioma que escucha y transcribe en consecuencia. El repositorio incluye unicamente `model.int8.onnx` y `tokens.txt`.
 
 ## Capacidades
 
 - Transcripcion de voz a texto en diez idiomas: suajili, hausa, javanes, tagalo, turco, persa, arabe, indonesio, vietnamita y tailandes.
 - Deteccion implicita de idioma: no necesita que se le indique el idioma de entrada.
-- Funcionamiento completamente offline y en el dispositivo, sin envio de audio a servidores externos.
-- Inferencia en CPU mediante sherpa-onnx, con soporte de multihilo (la medicion de referencia usa 4 hilos).
-- Reconocimiento de voz continuo en clips de al menos 10 segundos segun las pruebas publicadas.
-- No se documentan capacidades de tool calling, agentes, vision, audio mas alla de ASR, ni modos de razonamiento extendido.
+- Ejecucion offline y on-device: no requiere conexion a red ni servidores externos.
+- Inferencia en CPU mediante sherpa-onnx, sin GPU.
+- Decodificacion CTC con salida de texto plano.
+- Integracion en aplicaciones Android a traves de la app Geode (entrada de voz en el chat, conversacion manos libres y lectura de respuestas en voz alta).
+- No se documentan capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso; es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripcion offline en Android: la app Geode integra este paquete para convertir voz en texto sin conexion, lo que resulta adecuado para entornos con conectividad limitada o para usuarios que no quieren enviar audio a la nube.
-- Notas de voz y dictado personal: con un RTF de 0,99 en un Snapdragon 720G, la transcripcion se aproxima al tiempo real y permite dictar notas o mensajes en movilidad.
-- Subtitulado de grabaciones en idiomas poco cubiertos: para contenido en suajili, hausa, javanes o tagalo, donde los servicios comerciales tienen cobertura escasa, el modelo ofrece una alternativa libre.
-- Investigacion en ASR multilingue: sirve como referencia reproducible en formato ONNX int8 para comparar el rendimiento de Omnilingual ASR en idiomas de bajos recursos.
-- Prototipado de asistentes de voz locales: al no requerir identificacion de idioma y funcionar en CPU, se puede integrar en prototipos de interfaz por voz para turco, persa o arabe sin infraestructura GPU.
-- Archivado y busqueda de audio: transcripcion por lotes de grabaciones en los diez idiomas soportados para indexar y buscar contenido, aceptando los niveles de error documentados (entre 8,9 % y 20,87 % de WER).
+- Transcripcion offline en aplicaciones Android: integrar el paquete con sherpa-onnx para dictado de voz sin conexion en telefonos de gama media, aprovechando que el modelo int8 corre en CPU con un pico de memoria de unos 1,2 GB.
+- Asistentes conversacionales manos libres: la app Geode lo emplea para entrada de voz en el chat y conversacion manos libres; cualquier asistente movil con requisito de privacidad puede replicar el patron, ya que el audio no sale del dispositivo.
+- Subtitulado y notas de voz en idiomas infrarrepresentados: util para usuarios de suajili, hausa, javanes o tagalo que carecen de motores ASR comerciales fiables, con errores medidos entre el 15 % y el 21 % de WER.
+- Accesibilidad para personas con movilidad reducida: dictado por voz en turco, persa, arabe, indonesio, vietnamita o tailandes en entornos sin conectividad.
+- Investigacion en ASR multilingue de bajo recurso: punto de partida reproducible (int8, CPU) para comparar con otras variantes del modelo base de Meta sobre FLEURS.
+- Procesamiento por lotes en servidores sin GPU: al ser ONNX int8, puede desplegarse en CPU para transcribir audios en los diez idiomas soportados cuando no hay acelerador disponible.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre el conjunto de test de FLEURS (normalizado, sin mayusculas ni puntuacion), con los ficheros int8 del paquete en CPU, sobre 30 enunciados por idioma:
+Errores medidos sobre el conjunto de test FLEURS (texto normalizado, sin mayusculas ni puntuacion), con sherpa-onnx int8 en CPU y 30 enunciados por idioma:
 
-| Idioma | Metrica | Error % | Enunciados |
-|---|---|---|---|
-| id | WER | 8,90 | 30 |
-| ar | WER | 10,21 | 30 |
-| fa | WER | 12,16 | 30 |
-| tl | WER | 12,88 | 30 |
-| tr | WER | 13,15 | 30 |
-| sw | WER | 15,07 | 30 |
-| vi | WER | 18,39 | 30 |
-| th | CER | 19,64 | 30 |
-| ha | WER | 20,87 | 30 |
+| Idioma | Metrica | Error % |
+|---|---|---|
+| indonesio (id) | WER | 8,90 |
+| arabe (ar) | WER | 10,21 |
+| persa (fa) | WER | 12,16 |
+| tagalo (tl) | WER | 12,88 |
+| turco (tr) | WER | 13,15 |
+| suajili (sw) | WER | 15,07 |
+| vietnamita (vi) | WER | 18,39 |
+| javanes (jv) | WER | 18,40 |
+| tailandes (th) | CER | 19,64 |
+| hausa (ha) | WER | 20,87 |
 
-Rendimiento en dispositivo (Redmi Note 9 Pro, Snapdragon 720G, sherpa-onnx v2.0.1 CLI, 4 hilos):
+Rendimiento en dispositivo, medido en un Redmi Note 9 Pro (Snapdragon 720G) con sherpa-onnx v2.0.1 CLI y 4 hilos:
 
 | Metrica | Valor |
 |---|---|
@@ -69,42 +71,43 @@ Rendimiento en dispositivo (Redmi Note 9 Pro, Snapdragon 720G, sherpa-onnx v2.0.
 | RTF (clip de 10 s) | 0,99 |
 | Pico de memoria RSS (VmHWM) | 1206 MB |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, dado que se trata de un modelo ASR.
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: el pico de RSS medido es de 1206 MB en un telefono de gama media, por lo que se recomienda al menos 1,5 GB de RAM libre para la inferencia.
-- CPU: funciona en CPU sin GPU; la medicion de referencia usa 4 hilos en un Snapdragon 720G.
-- GPU: no se documenta soporte GPU ni se proporcionan recomendaciones de A100, H100 o RTX 4090; el paquete esta orientado a CPU.
-- Dispositivos consumer: disenado para telefonos Android de gama media; cabe en moviles con 2 GB o mas de RAM.
-- Despliegue: sherpa-onnx (CLI v2.0.1 probada); el paquete incluye `model.int8.onnx` y `tokens.txt`.
-- Latencia y throughput: RTF de 0,99 en un clip de 10 s, es decir, aproximadamente tiempo real; el tiempo de carga es de 5,8 s.
-- Tamano del repositorio: 1,0 GB.
+- VRAM: no aplica; la inferencia es en CPU. El pico de memoria del proceso medido es de 1206 MB (VmHWM) en un Snapdragon 720G.
+- GPU recomendadas: no disponibles; el paquete esta pensado para CPU. No se documenta soporte de aceleracion por GPU.
+- Cabe en GPU de consumo: no aplica en su formato actual (ONNX int8 para sherpa-onnx).
+- Moviles validados: Redmi Note 9 Pro (Snapdragon 720G) con 4 hilos, RTF 0,99 sobre clips de 10 segundos.
+- Opciones de despliegue: sherpa-onnx (CLI y libreria, v2.0.1 probada); al ser ONNX estandar, podria ejecutarse con runtimes ONNX, aunque solo se ha validado el camino de sherpa-onnx.
+- Latencia y throughput: RTF cercano a 1,0 en el dispositivo de referencia, es decir, aproximadamente tiempo real; el tiempo de carga inicial es de 5,8 s.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada. Como referencia cualitativa, el modelo base `facebook/omnilingual-asr` cubre 1600 idiomas y este paquete se limita a diez; no se han publicado mediciones propias de otros sistemas ASR multilingues en esta ficha.
+| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Geode-STT-omnilingual-1b | 1B | 10 (sw, ha, jv, tl, tr, fa, ar, id, vi, th) | ONNX int8 (sherpa-onnx) | Apache-2.0 | Errores FLEURS medidos entre 8,9 % y 20,87 % |
+| facebook/omnilingual-asr (base) | no disponible | 1600 segun el autor | pesos originales de Meta | Apache-2.0 | Modelo de origen; este paquete es su exportacion int8 |
+| Whisper (variantes de OpenAI) | 39M a 1,55B | ~99 | safetensors, GGUF, ONNX | MIT | Cobertura multilingue amplia, pero sin datos comparativos publicados en este repositorio para los diez idiomas |
 
-| Modelo | Parametros | Idiomas | Formato | Licencia |
-|---|---|---|---|---|
-| Geode-STT-omnilingual-1b | 1B (segun nombre) | 10 | ONNX int8 | Apache-2.0 |
-| facebook/omnilingual-asr | no disponible | 1600 (segun model card) | pesos originales | Apache-2.0 |
-| Otros ASR multilingues | no disponible | no disponible | no disponible | no disponible |
+No se dispone de resultados de benchmarks comparativos con alternativas en la informacion proporcionada; la comparativa se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- Tasas de error elevadas en la mayoria de idiomas: solo el indonesio baja del 10 % de WER; hausa alcanza el 20,87 % y vietnamita el 18,39 %. La propia model card senala que la mayoria supera el 10 % y que existen opciones mas precisas para estos idiomas.
-- Mediciones con muestras pequenas: los resultados de FLEURS se basan en 30 enunciados por idioma, lo que limita la significacion estadistica.
-- Sin identificacion de idioma explicita: el modelo detecta el idioma automaticamente, lo que puede producir errores en audio con cambios de lengua o ruido.
-- Cobertura limitada a diez idiomas: no cubre el castellano ni la mayoria de las lenguas del modelo base.
-- Riesgo de alucinacion en la transcripcion: como todo sistema ASR, puede generar texto plausible en segmentos de silencio o ruido.
-- Sesgos: no se documentan analisis de sesgo por acento, genero o variedad dialectal; el rendimiento puede degradarse con acentos no representados en FLEURS.
-- Licencia Apache-2.0: permite uso comercial, pero se debe conservar la atribucion a Meta Platforms y a k2-fsa/sherpa-onnx.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
-- Solo se publica la variante int8; no hay pesos en otros formatos ni en mayor precision.
+- Precision limitada: solo el indonesio baja del 10 % de WER; hausa supera el 20 % y varios idiomas se situan entre el 15 % y el 19 %, lo que puede ser insuficiente para dictado de produccion sin revision humana.
+- Muestra de evaluacion pequena: 30 enunciados por idioma en FLEURS, por lo que los errores tienen margen de variacion estadistica.
+- Cobertura linguistica restringida a diez idiomas; no cubre el castellano ni la mayoria de lenguas europeas.
+- Sin datos publicados sobre sesgos demograficos, acentos o calidad en audio con ruido; el rendimiento fuera de FLEURS puede degradarse.
+- Riesgo de alucinacion y de transcripciones erroneas en audio de baja calidad, propio de los modelos CTC.
+- Consumo de memoria alto para movil: 1206 MB de pico, que cuenta contra el limite de memoria de la aplicacion anfitriona.
+- Tiempo de carga de 5,8 s en el dispositivo de referencia; poco adecuado para usos efimeros de una sola frase.
+- Licencia Apache-2.0: permite uso comercial, pero exige conservar avisos de atribucion a Meta Platforms y a sherpa-onnx.
+- Solo se ha validado el camino sherpa-onnx; otros runtimes ONNX no estan probados por el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-omnilingual-1b
-- Modelo base (repositorio oficial): https://github.com/facebookresearch/omnilingual-asr
-- Exportador y runtime sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Repositorio Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-omnilingual-1b
+- Modelo base (Meta): https://github.com/facebookresearch/omnilingual-asr
+- Exportador ONNX: https://github.com/k2-fsa/sherpa-onnx
+- Aplicacion Geode: https://geode.tifu.xyz
+- Geode en Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode

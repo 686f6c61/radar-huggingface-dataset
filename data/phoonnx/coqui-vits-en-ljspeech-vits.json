@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-en_us-ljspeech-espeak",
-  "renamed_at": "2026-11-17T03:58:26.230Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-en_us-ljspeech-espeak",
+  "renamed_at": "2026-12-14T06:21:04.666Z",
   "benchmarks": [],
   "sources": []
 }

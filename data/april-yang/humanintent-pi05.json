@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Espace assuré APRIL",
-      "url": "https://www.april.fr/espace-assure",
-      "snippet": "Connectez-vous à votre Espace Assuré APRIL. Accédez à vos contrats et garanties, réalisez vos démarches en quelques clics et …"
-    },
-    {
-      "title": "APRIL, l'assurance en plus facile : nos meilleurs prix et devis en ligne",
-      "url": "https://www.april.fr/",
-      "snippet": "Que vous recherchiez une assurance au tiers ou tous risques, APRIL vous propose plusieurs solutions personnalisables pour …"
-    },
-    {
-      "title": "APRIL",
-      "url": "https://monespace.april.fr/",
-      "snippet": "Access your APRIL account to manage contracts, check guarantees, and perform tasks conveniently online."
-    },
-    {
-      "title": "APRIL Courtage : courtier grossiste en assurances",
-      "url": "https://www.courtage.april-on.fr/s/",
-      "snippet": "APRIL, 1er courtier grossiste met ses 30 ans d’expertise à votre service et vous accompagne en rendant l’assurance plus facile."
-    },
-    {
-      "title": "Assurances APRIL pour les professionnels et les entreprises",
-      "url": "https://pro.april.fr/",
-      "snippet": "Sep 16, 2026 · APRIL propose des solutions conformes aux obligations des employeurs et pensées pour renforcer la protection …"
-    }
-  ]
+  "sources": []
 }

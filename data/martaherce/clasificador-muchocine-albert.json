@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "martaherce/clasificador-muchocine-albert",
+  "slug": "martaherce-clasificador-muchocine-albert",
+  "author": "martaherce",
+  "url": "https://huggingface.co/martaherce/clasificador-muchocine-albert",
+  "created_at": "2026-12-14T11:07:52.000Z",
+  "updated_at": "2026-12-14T11:09:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "albert",
+    "text-classification",
+    "classification",
+    "sentiment-analysis",
+    "generated_from_trainer",
+    "es",
+    "dataset:rubrix/frases_muchocine",
+    "base_model:dccuchile/albert-tiny-spanish",
+    "base_model:finetune:dccuchile/albert-tiny-spanish",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5345701,
+  "parameters_human": "5.3M",
+  "storage_bytes": 21391493,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": "dccuchile/albert-tiny-spanish",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

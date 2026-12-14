@@ -2,103 +2,96 @@
 
 ## Resumen
 
-El modelo `aether-models/zamba2-1.2b-instruct` es un paquete (bundle) del modelo `Zyphra/Zamba2-1.2B-Instruct-v2` convertido al formato Core AI (`.aimodel`) por Aether forge bajo la receta `zamba2-1.2b-instruct@1`, para su uso con el SDK Aether en iOS y macOS 27 o superiores. No es un entrenamiento nuevo: es una redistribucion optimizada del modelo original de Zyphra, con pesos cuantizados a int8 (linear, por bloques de 32) y el tokenizador original del autor. La fuente se fija en la revision `960222dd212c071e2b7e3734573ee5297b1c075d`.
+`aether-models/zamba2-1.2b-instruct` es un paquete de despliegue del modelo `Zyphra/Zamba2-1.2B-Instruct-v2`, convertido al formato Core AI (`.aimodel`) por la herramienta Aether forge y publicado por el colectivo aether-models. No se trata de un modelo entrenado desde cero, sino de una distribución lista para ejecutarse en el SDK Aether sobre iOS y macOS 27+, con pesos cuantizados a int8 (8 bits) y tokenizer heredado del modelo original.
 
-El modelo base, Zamba2-1.2B-Instruct-v2, pertenece a la familia Zamba2 de Zyphra y cuenta con 1.200 millones de parametros y una ventana de contexto de 4.096 tokens. Su proposito es ofrecer generacion de texto e instrucciones con buen rendimiento para su tamano, pensado para entornos con recursos limitados, como dispositivos moviles o edge computing. La relevancia de este bundle concreto radica en que permite ejecutar el modelo de forma nativa sobre el hardware de Apple (GPU unificada) sin necesidad de infraestructura CUDA.
+El modelo subyacente, Zamba2-1.2B-Instruct-v2, es un transformer híbrido de Zyphra que combina capas de atención con capas de espacio de estados (SSM) Mamba2, con aproximadamente 1.200 millones de parámetros. La relevancia de este paquete reside en que permite ejecutar un modelo de ese tamaño en hardware Apple (iPhone y Mac) mediante un formato compilado y especializado en el primer arranque, con verificación reproducible de fidelidad frente al export sin cuantizar.
 
-La licencia declarada es Apache-2.0. El bundle incluye una copia canonica del texto de la licencia (extraida de apache.org), ya que el modelo de origen declara Apache-2.0 en su model card pero no adjunta fichero de licencia. En el momento de la publicacion, el repositorio no registra descargas ni "likes".
+La licencia es Apache-2.0 y el repositorio ocupa 1,3 GB, correspondiente a un artefacto de 1,29 GB por variante. El modelo está orientado a generación de texto conversacional y tareas de instrucción básicas, no a razonamiento avanzado ni a contextos largos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida SSM-transformer (familia Zamba2, con bloques Mamba2 y atencion global compartida) |
-| Parametros totales | 1.200 millones (1,2B) |
-| Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | int8-linear-perblock32 (pesos de 8 bits); referencia sin cuantizar no publicada |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido con capas SSM Mamba2 y atención (Zamba2) |
+| Parametros totales | Aproximadamente 1.200 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | int8-linear-perblock32 (pesos de 8 bits) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core AI (`.aimodel`), procedente de la exportacion PyTorch del modelo base |
-| Modelo base | Zyphra/Zamba2-1.2B-Instruct-v2 (revision 960222dd212c071e2b7e3734573ee5297b1c075d) |
-| Desarrollador del bundle | aether-models (Aether forge) |
-| Variantes | `macos-any-gpu` y `ios-any-gpu` |
-| Tamano del fichero | 1,29 GB (`zamba2_1_2b_instruct.aimodel`); descarga 1,3 GB |
-| Fecha de creacion | 2026-10-01 |
+| Formato de pesos | Core AI (`.aimodel`), derivado de PyTorch; no se publican safetensors ni GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-El bundle conserva la arquitectura del modelo original Zamba2, una propuesta hibrida que combina bloques de space-state model (SSM, en la linea de Mamba2) con bloques de atencion global compartida. Esta mezcla busca reducir el coste computacional y de memoria frente a un transformer denso equivalente, manteniendo la calidad de generacion. El bundle no modifica la arquitectura: unicamente convierte los pesos de PyTorch a Core AI y los cuantiza a int8 (linear, por bloques de 32) para optimizar la inferencia en el hardware de Apple.
+El modelo base Zamba2-1.2B-Instruct-v2 emplea una arquitectura híbrida que intercala bloques de atención con bloques Mamba2 (SSM), un diseño pensado para reducir el coste computacional y de memoria en inferencia respecto a un transformer denso equivalente. El paquete de aether-models no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo original de Zyphra, no incluida en la información disponible.
 
-No se dispone, en la informacion proporcionada, de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo tecnicas de alineacion como RLHF o DPO; estos datos corresponden a la model card de Zyphra y no se reproducen aqui. La innovacion tecnica destacable de este repositorio es de despliegue, no de entrenamiento: la exportacion a `.aimodel` con cuantizacion int8 y su validacion mediante un conjunto de pruebas por niveles (T0 a T3) que comparan los resultados cuantizados con la referencia sin cuantizar sobre fixtures fijos.
+La innovación técnica de esta distribución es el proceso de conversión: Aether forge transforma los pesos PyTorch a Core AI con cuantización int8 por bloque de 32 elementos, y el artefacto resultante se especializa en el primer arranque para la GPU concreta del dispositivo. El repositorio incluye registros de verificación por digest de bundle, con pruebas de fidelidad de copia (`copy-fidelity-v1`, 80,0 % frente a referencia 80,0 % en 50 ítems) y de GSM8K (`gsm8k-test-500`, 40,4 % frente a referencia 40,4 % en 500 ítems) en macOS, lo que indica que la cuantización no degrada mediblemente el comportamiento en esas pruebas.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones (pipeline `text-generation`).
-- Conversacion multi-turno ("chat") con rendimiento destacado para su tamano segun la model card del autor original.
-- Razonamiento de tipo matematico basico (la verificacion T3 ejecuta el conjunto `gsm8k-test-500`).
-- Ejecucion nativa en Apple Silicon mediante el SDK Aether (iOS y macOS 27+).
-- Integracion mediante CLI (`aether run`) y API Swift (`Aether` / `chat.respond(to:)`).
-- No se documenta soporte de tool calling, function calling, capacidades de agente, vision, audio ni modo "thinking" en la informacion disponible.
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional multi-turno con formato de instrucciones.
+- Razonamiento aritmético básico (verificado en GSM8K, 40,4 % en la prueba de 500 ítems).
+- Fidelidad de copia y seguimiento de instrucciones simples (prueba `copy-fidelity-v1`).
+- Ejecución local en iOS y macOS mediante el SDK Aether, con API en Swift.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en aplicaciones iOS: el modelo puede gestionar dialogos multi-turno con una ventana de 4.096 tokens, suficiente para conversaciones de asistencia ligera, aprovechando el formato `.aimodel` para ejecutarse en la GPU del dispositivo.
-- Procesamiento de lenguaje en el propio dispositivo (on-device): clasificacion de texto, resumen de notas o correccion de redaccion sin enviar datos a la nube, con implicaciones de privacidad y latencia.
-- Generacion de texto en macOS: integracion en herramientas de escritorio (editores, terminales, apps de productividad) mediante el SDK Aether y la API Swift.
-- Prototipado rapido de funcionalidades de IA en apps: la llamada `aether run zamba2-1.2b-instruct --prompt "Hello"` permite validar prompts y flujos antes de integrarlos en produccion.
-- Tareas de razonamiento ligero y aritmetica: util para asistentes que resuelven problemas sencillos paso a paso, con la advertencia de las limitaciones de un modelo de 1,2B en GSM8K.
-- Experimentacion e investigacion en modelos hibridos SSM-transformer: sirve como referencia para medir el comportamiento de una arquitectura Zamba2 cuantizada en hardware Apple frente a la version sin cuantizar.
-- Fine-tuning o adaptacion ligera sobre el modelo base PyTorch (no sobre el `.aimodel`), reutilizando la licencia Apache-2.0 para derivados.
+- Asistentes conversacionales embebidos en apps iOS: el modelo se integra vía `aether.chat("zamba2-1.2b-instruct")` y responde en el dispositivo, lo que evita enviar datos del usuario a servidores externos y permite funcionar sin conectividad.
+- Autocompletado y redacción en apps de notas o correo para macOS: el tamaño de 1,2 B y la cuantización int8 permiten mantener el modelo residente en memoria mientras el usuario escribe, con latencia baja en Apple Silicon.
+- Clasificación y resumen de texto local: útil para preprocesar documentos o correos en el propio dispositivo antes de cualquier sincronización, reduciendo exposición de datos sensibles.
+- Prototipado rápido de funciones de IA generativa en Swift: el paquete ofrece una ruta directa desde el modelo de Hugging Face hasta una app con el SDK Aether, sin necesidad de montar infraestructura de inferencia propia.
+- Respuestas de ayuda contextual en apps de productividad: con un modelo de 1,2 B es viable generar sugerencias breves (plantillas, respuestas cortas) dentro de flujos de UI sin bloquear la interfaz.
+- Pruebas de regresión y evaluación de pipelines de cuantización: los registros de verificación T0-T3 del repo sirven como referencia reproducible para equipos que quieran validar sus propias conversiones a Core AI.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la verificacion del bundle y de fuentes secundarias. No se han publicado resultados completos de benchmarks en la informacion proporcionada para el bundle; los siguientes valores deben interpretarse con cautela.
+Los únicos datos publicados en la información disponible son las pruebas de verificación del propio bundle, no benchmarks estándar del modelo base.
 
-| Prueba | Resultado | Contexto |
-|---|---|---|
-| MMLU | 55 | Fuente secundaria (openmodelmap), referida a Zamba2 1.2B Instruct |
-| GSM8K (`gsm8k-test-500`) | 40,4 % (cuantizado) frente a 40,4 % (referencia) | Verificacion T3, 500 items, macOS (Mac17,6) |
-| Copy-fidelity-v1 | 80,0 % (cuantizado) frente a 80,0 % (referencia) | Verificacion T3, 50 items, macOS e iOS |
-| Verificacion estricta T2 | 20/20 estricto | Perfil cuantizado-8bit, fixture `adbdef8a32ca3c1b` |
+| Prueba | Resultado cuantizado | Referencia sin cuantizar | Ítems | Dispositivo |
+|---|---|---|---|---|
+| GSM8K (test-500) | 40,4 % | 40,4 % | 500 | Mac17,6, macOS 26A434 |
+| Copy-fidelity-v1 | 80,0 % | 80,0 % | 50 | Mac17,6, macOS 26A434 |
+| T2 strict (fixture `adbdef8a32ca3c1b`) | 20/20 | 20/20 | 20 | Mac17,6 e iPhone18,2 |
 
-La coincidencia exacta entre los resultados cuantizados y la referencia sin cuantizar (GSM8K y copy-fidelity) sugiere que la cuantizacion int8 no degrada estas tareas en las pruebas realizadas.
+No se han publicado resultados de MMLU, HumanEval u otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,3 GB solo para los pesos en int8, mas el cache de KV para 4.096 tokens; en la practica, margen de 2 GB o mas en memoria unificada.
-- El modelo esta disenado para hardware Apple con GPU unificada (Apple Silicon). La verificacion se realizo en un `iPhone18,2` (iOS 24A446) y un `Mac17,6` (macOS 26A434).
-- No se especifican GPUs NVIDIA (A100, H100, RTX 4090) ni compatibilidad CUDA; el formato `.aimodel` no esta pensado para esos entornos.
-- Opciones de despliegue: SDK Aether (CLI `aether run` y API Swift). No se documenta soporte para vLLM, TGI, llama.cpp u Ollama, que no consumen el formato Core AI.
-- La compilacion del modelo es "specialized on first load", por lo que la primera carga puede implicar una especializacion del grafo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el artefacto pesa 1,29 GB en int8, por lo que la inferencia requiere del orden de 1,3-2 GB de memoria unificada, dependiendo del runtime y del contexto.
+- GPU recomendadas: GPU integradas de Apple Silicon en Mac (verificado en Mac17,6) y en iPhone (verificado en iPhone18,2). No se documenta soporte para GPU NVIDIA o AMD en este paquete.
+- Cabe en hardware de consumo: sí, está diseñado específicamente para iPhone y Mac con GPU Apple.
+- Opciones de despliegue: SDK Aether (comando `aether run` y API Swift `Aether`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio; para esos runtimes habría que usar el modelo base de Zyphra.
+- Latencia y throughput: no disponibles en la información proporcionada. El artefacto se especializa en el primer arranque, lo que añade un coste inicial de compilación no cuantificado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| aether-models/zamba2-1.2b-instruct (este) | 1,2B | 4.096 tokens | Core AI (`.aimodel`), int8 | Apache-2.0 | Bundle optimizado para Apple; MMLU 55 (fuente secundaria) |
-| Zyphra/Zamba2-1.2B-Instruct-v2 (base) | 1,2B | 4.096 tokens | PyTorch / safetensors | Apache-2.0 | Modelo de origen; referencia sin cuantizar (no publicada) |
-| Zyphra/Zamba2-1.2B-instruct (v1) | 1,2B | 4.096 tokens | PyTorch / safetensors | Apache-2.0 | Version anterior en la familia Zamba2 |
-| Otros modelos de ~1B de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| aether-models/zamba2-1.2b-instruct | ~1,2 B | No disponible | Apache-2.0 | Core AI (`.aimodel`), SDK Aether | Paquete para iOS/macOS 27+ |
+| Zyphra/Zamba2-1.2B-Instruct-v2 | ~1,2 B | No disponible | Apache-2.0 | PyTorch (Hugging Face) | Modelo base; requiere runtime propio |
+| Zyphra/Zamba2-1.2B (base) | ~1,2 B | No disponible | Apache-2.0 | PyTorch | Variante sin ajuste de instrucciones |
+
+No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría (por ejemplo, modelos de ~1 B para dispositivo) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; se heredan los del modelo base Zyphra, no documentados aqui.
-- Riesgo de alucinacion: presente, como en cualquier modelo generativo de este tamano; no hay evaluacion especifica de fidelidad factual mas alla de la prueba copy-fidelity.
-- Limitacion de contexto: la ventana de 4.096 tokens es reducida para tareas que requieran documentos largos o historiales extensos.
-- Limitacion de idioma: el soporte multilingue no esta declarado; no hay garantias de calidad fuera del ingles.
-- Restricciones de licencia: Apache-2.0 permite uso comercial; el bundle incluye la copia canonica de la licencia porque el modelo de origen no adjuntaba fichero.
-- Caveat de despliegue: el formato `.aimodel` esta atado a iOS y macOS 27+ y al SDK Aether; no es portable a otros stacks de inferencia.
-- Rendimiento limitado en tareas exigentes: un modelo de 1,2B no es adecuado para razonamiento complejo, generacion de codigo avanzada ni agentes multi-paso.
-- La especializacion "on first load" puede anadir latencia en el primer arranque.
-- Repositorio sin descargas ni validacion de la comunidad en el momento de la publicacion.
+- El paquete solo es utilizable con el SDK Aether y en iOS/macOS 27+; no es portable a otros runtimes sin volver al modelo base.
+- La cuantización int8 puede introducir degradaciones no capturadas por las pruebas publicadas (GSM8K y copy-fidelity), especialmente en tareas de código o contextos largos.
+- No se documentan idiomas soportados; el comportamiento multilingüe es incierto.
+- No se documenta la longitud de contexto, lo que impide planificar casos de uso con ventanas largas.
+- Riesgo de alucinación inherente a un modelo de 1,2 B: no es adecuado para tareas que requieran precisión factual alta sin verificación externa.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base de Zyphra no incluye fichero de licencia en su repositorio; el bundle incorpora el texto canónico de apache.org.
+- El modelo base declara Apache-2.0 en su model card, pero la ausencia de fichero de licencia en origen es un caveat a revisar antes de un despliegue comercial.
+- El repositorio tiene un número muy bajo de descargas (2) y de likes (1), por lo que la validación comunitaria es mínima.
 
 ## Enlaces
 
-- Hugging Face (bundle): https://huggingface.co/aether-models/zamba2-1.2b-instruct
+- Repositorio Hugging Face: https://huggingface.co/aether-models/zamba2-1.2b-instruct
 - Modelo base: https://huggingface.co/Zyphra/Zamba2-1.2B-Instruct-v2
-- Version anterior del base: https://huggingface.co/Zyphra/Zamba2-1.2B-instruct
-- Benchmarks y guia de despliegue (openmodelmap): https://openmodelmap.com/model/Zyphra/Zamba2-1.2B-instruct
-- Inferix: https://inferix.co/models/Zyphra/Zamba2-1.2B-instruct
-- LLM Reference: https://www.llmreference.com/model/zamba2-1.2b-instruct
+- Revisión del modelo base referenciada: `960222dd212c071e2b7e3734573ee5297b1c075d`
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

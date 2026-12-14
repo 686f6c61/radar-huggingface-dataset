@@ -2,102 +2,113 @@
 
 ## Resumen
 
-Krea-2-Turbo-RAM-19GB-MLX es una conversión del modelo de texto a imagen Krea 2 Turbo al formato MLX, realizada por baa-ai (Black Sheep AI) mediante su pipeline de compresión RAM. El modelo original, desarrollado por Krea, es un transformer de difusión de 12 900 millones de parámetros destilado en tiempo (timestep-distilled) que genera imágenes de alta calidad en solo 8 pasos de inferencia. Esta versión concreta aplica cuantización mixta de precisión variable: mantiene 184 de los 256 tensores lineales del transformer en bf16 y cuantiza los 72 restantes a 8 bits, logrando un tamaño de transformer de 18,84 GB frente a los 25,64 GB del original bf16 (una reducción de 1,36×).
+Krea-2-Turbo-RAM-19GB-MLX es una compilación cuantizada en precisión mixta del modelo de difusión texto-a-imagen krea/Krea-2-Turbo, publicada por baa-ai mediante su procedimiento RAM Pipeline. El objetivo no es otro que permitir la inferencia nativa de un transformer de difusión de gran tamano en Apple Silicon a través de la librería mflux, sin depender de PyTorch ni de la ruta de compatibilidad MPS. El resultado es un checkpoint que reduce el transformer de 25,64 GB en bf16 a 18,84 GB, es decir, solo 1,36 veces más pequeno que el original.
 
-El checkpoint está diseñado para ejecutarse de forma nativa en Apple Silicon a través de mflux, sin depender de PyTorch ni de MPS. Incluye un cargador específico (`load_krea2_ram.py`) necesario porque mflux estándar no puede representar la cuantización mixta con un único valor entero. El text encoder Qwen3-VL y la VAE se mantienen deliberadamente en bf16 para no degradar el condicionamiento del prompt. Según la model card, esta build de 19 GB se publica por completitud; los autores recomiendan las versiones de 9 GB u 8 bits para la mayoría de los usuarios.
+La particularidad de esta build es que es deliberadamente conservadora: deja 184 de los 256 tensores lineales en bf16 y solo cuantiza 72 a 8 bits, con un promedio de 11,36 bits por peso. El autor la incluye "por completitud" y recomienda explícitamente las variantes de 9 GB o 8 bits para la mayoría de usuarios. Además, el codificador de texto Qwen3-VL y el VAE se mantienen en precisión completa porque cuantizarlos degrada el condicionamiento por prompt de forma medible.
 
-## Especificaciones técnicas
+El interés técnico reside en el mecanismo de carga: al ser un checkpoint de precisión mixta, mflux estándar lo cargaría mal, por lo que el repositorio incluye un mapa de bits por módulo (`ram_bits.json`) y un loader propio (`load_krea2_ram.py`) que reconstruye cada módulo a su ancho registrado y aborta si detecta una discrepancia. Está pensado para Macs con Apple Silicon y 48 GB o más de memoria unificada.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (texto a imagen), destilado en tiempo |
-| Parametros totales | 7 610 747 468 (solo transformer; el modelo base Krea 2 Turbo declara 12 900 millones según fuentes externas) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no procesa texto de forma autorregresiva) |
-| Tipos de cuantizacion | Mixta: 8-bit × 72 tensores, bf16 × 184 tensores; promedio 11,36 bits; cuantización afín con grupo de tamaño 64 |
-| Idiomas soportados | Inglés (según metadatos de Hugging Face) |
-| Licencia | Krea 2 Community License (licencia personalizada, enlace: https://krea.ai/krea-2-licensing) |
-| Formato de pesos | MLX (safetensors con mapa de bits por módulo en `ram_bits.json`) |
+| Arquitectura | Transformer de difusión (modelo base Krea-2-Turbo, destilado por timesteps); codificador de texto Qwen3-VL |
+| Parametros totales | no disponible (el recuento del repo no está verificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Afín, group size 64; precisión mixta: 8 bits (72 tensores) y bf16 sin cuantizar (184 tensores); media de 11,36 bits |
+| Idiomas soportados | en |
+| Licencia | krea-2-community-license (Krea 2 Community License Agreement) |
+| Formato de pesos | MLX (safetensors) para mflux Krea 2; incluye `ram_bits.json` y `load_krea2_ram.py` |
+| Tamano del transformer | 18,84 GB (desde 25,64 GB en bf16) |
+| Tamano total del repo | 27,40 GB (incluye text encoder bf16 y VAE) |
+| Libreria | mlx (mflux >= 0.18, < 0.19) |
+| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-Krea 2 Turbo es un modelo de difusión de texto a imagen basado en arquitectura transformer, destilado en tiempo para reducir el número de pasos de inferencia a 8 con guidance 1.0. El modelo original fue entrenado por Krea y su arquitectura interna no se detalla en la información disponible; se sabe que emplea un text encoder Qwen3-VL para el condicionamiento del prompt y una VAE para la decodificación de latentes. Esta versión MLX no modifica los pesos del modelo original, sino que aplica únicamente cuantización post-entrenamiento.
+El modelo subyacente es Krea-2-Turbo, un transformer de difusión para generación de imágenes destilado por timesteps, lo que permite generar con solo 8 pasos de inferencia y guidance 1.0. Esta build concreta no reentrena nada: es una cuantización post-entrenamiento de los pesos, por lo que conserva la arquitectura, el codificador de texto Qwen3-VL y el VAE del modelo original.
 
-El proceso de cuantización RAM (de baa-ai) analizó los 256 tensores lineales del transformer, midiendo la relación señal-ruido de cuantización (SQNR) por tensor a 2, 3, 4, 5, 6 y 8 bits, y resolvió un problema de asignación tipo mochila (knapsack) contra un presupuesto de tamaño. El resultado es una curva de bits en forma de U: las capas 0 y 27 reciben aproximadamente 5,4 bits, las capas intermedias alrededor de 4,7 bits, las proyecciones K/V se mantienen a 8 bits, Q/O a 6 bits y el grueso del MLP entre 4 y 4,7 bits. El text encoder y la VAE se dejan íntegramente en bf16 porque cuantizarlos degrada notablemente la calidad del condicionamiento.
+El proceso RAM Pipeline sondeó los 256 tensores lineales del transformer a 2, 3, 4, 5, 6 y 8 bits, midió la relación señal-ruido de cuantización (SQNR) por tensor y resolvió una asignación tipo mochila contra un presupuesto de tamano. La curva resultante es en forma de U: las capas 0 y 27 reciben unos 5,4 bits y la parte media de la pila unos 4,7 bits, sin aplicar priors arquitectónicos. Las proyecciones K/V quedaron a 8 bits, Q/O a 6 bits y el grueso del MLP entre 4 y 4,7 bits. En esta build de 19 GB, sin embargo, la mayoría del transformer permanece en bf16 y solo una fracción se cuantiza a 8 bits, por lo que la innovación del pipeline queda en buena medida desactivada.
+
+Una limitación metodológica declarada por el autor: la sensibilidad se midió solo sobre pesos (SQNR por tensor y ancho de bits), porque un transformer de difusión no tiene una ruta forward de `mlx_lm` para la sonda de activaciones habitual de RAM. Queda pendiente un control uniforme de 5 bits a bytes equivalentes.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts en inglés, con resolución configurable (el ejemplo usa 1024×1024).
-- Inferencia rápida gracias a la destilación temporal: 8 pasos con guidance 1.0, sin beneficio al aumentar el número de pasos.
-- Ejecución nativa en Apple Silicon mediante mflux, sin dependencias de PyTorch ni MPS.
-- Cuantización mixta que reduce el uso de memoria manteniendo la fidelidad perceptual (LPIPS 0,1319 frente al bf16 de referencia en la build de 11,4 GB; esta build de 19 GB no tiene medición propia publicada).
-- Compatibilidad con el ecosistema mflux: interfaz CLI y API Python.
-- El modelo base Krea 2 Turbo está orientado a ilustraciones expresivas y prototipado rápido, según la descripción oficial de Krea.
+- Generación de imágenes texto-a-imagen a 1024×1024 con 8 pasos de inferencia y guidance 1.0.
+- Condicionamiento por prompt en inglés mediante el codificador Qwen3-VL mantenido en bf16.
+- Generación determinista por semilla (parámetro `seed` expuesto en CLI y API Python).
+- Control de resolución y número de pasos en la llamada de generación.
+- Ejecución nativa en Apple Silicon vía mflux, sin PyTorch ni fallback MPS.
+- Carga segura de pesos de precisión mixta mediante loader dedicado con verificación por módulo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo.
 
 ## Casos de uso
 
-- Generación de imágenes para iteración creativa: el modo Turbo permite probar múltiples variaciones de un concepto en pocos segundos por imagen, ideal para diseñadores que necesitan explorar direcciones visuales antes de refinar con un modelo de mayor calidad.
-- Producción de ilustraciones para contenido editorial o marketing: con 8 pasos de inferencia y guidance 1.0, se pueden generar imágenes de estilo expresivo de forma rápida y consistente, integrándose en flujos de trabajo de diseño.
-- Prototipado de assets para videojuegos: los artistas pueden generar fondos, personajes o props conceptuales a partir de descripciones textuales, acelerando la fase de preproducción.
-- Generación de imágenes en entornos con restricciones de hardware: al ejecutarse en Apple Silicon con memoria unificada, permite desplegar generación de imágenes en estaciones de trabajo Mac sin necesidad de GPUs dedicadas, útil para estudios pequeños o equipos remotos.
-- Automatización de contenido visual para blogs o redes sociales: mediante scripts Python que llaman a la API de mflux, se pueden generar imágenes asociadas a artículos o publicaciones de forma programática.
-- Evaluación de calidad de cuantización: esta build concreta sirve como referencia para investigar el impacto de la cuantización mixta en modelos de difusión, comparando métricas perceptuales (LPIPS, PSNR) entre distintas asignaciones de bits.
+- Prototipado visual en Mac: un disenador puede generar imágenes de referencia a 1024×1024 en local con 8 pasos, sin depender de servicios en la nube ni de GPU dedicada, aprovechando la memoria unificada de un Mac con 48 GB o más.
+- Iteración de prompts con semilla fija: al exponer `seed`, permite comparar variaciones de prompt manteniendo la composición, útil para ajustar descripciones de estilo o iluminación.
+- Generación de assets para documentación y blogs: imágenes de ilustración para entradas técnicas o README, generadas en lote desde un script Python con `load_ram_krea2`.
+- Pruebas de concepto de pipelines texto-a-imagen en CI local: integrable en scripts de validación que comprueben que el pipeline de mflux y el loader funcionan tras actualizaciones de dependencias.
+- Evaluación comparativa de políticas de cuantización: el repositorio publica métricas LPIPS, PSNR y CLIP por build, lo que lo convierte en un banco de pruebas para estudiar el impacto de la asignación de bits en modelos de difusión.
+- Investigación sobre cuantización en Apple Silicon: sirve como referencia reproducible de precisión mixta con group size 64 y de las limitaciones de mflux para describir anchos de bits heterogéneos.
+- Generación de material conceptual para videojuegos o narrativa: bocetos de personajes y escenarios en local, con la salvedad de que la licencia comunitaria condiciona el uso comercial.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados de una evaluación con 10 prompts, semillas emparejadas, resolución 1024×1024, 8 pasos y guidance 1.0, medida en un Apple M2 Ultra. La comparación aísla la política de asignación de bits, ya que todas las variantes cuantizan los mismos 256 lineales del transformer. LPIPS es la distancia perceptual respecto a la referencia bf16 (menor es mejor).
+Resultados publicados por el autor: 10 prompts, semillas emparejadas, 1024×1024, 8 pasos, guidance 1.0, medidos en un M2 Ultra. LPIPS es distancia perceptual respecto a la referencia bf16 (menor es mejor).
 
 | Build | Transformer | LPIPS ↓ | PSNR ↑ | CLIP ↑ | s/imagen |
 |---|---|---|---|---|---|
-| Uniform 4-bit | 7,67 GB | 0,2423 | 19,2 | 34,50 | 56 |
-| RAM 9 GB (familia) | 9,19 GB | 0,2076 | 20,6 | 34,41 | 58 |
-| Mixto manual 4/8* | 9,84 GB | 0,2102 | 20,3 | 34,42 | 57 |
-| RAM 11,4 GB | 11,44 GB | 0,1319 | 24,4 | 34,44 | 59 |
-| RAM 8-bit (familia) | 13,92 GB | 0,0630 | 29,2 | 34,22 | 59 |
-| bf16 (referencia) | 25,64 GB | referencia | referencia | 34,35 | 56 |
+| Uniforme 4 bits | 7,67 GB | 0,2423 | 19,2 | 34,50 | 56 s |
+| RAM 9 GB | 9,19 GB | 0,2076 | 20,6 | 34,41 | 58 s |
+| Mixta ajustada a mano 4/8 | 9,84 GB | 0,2102 | 20,3 | 34,42 | 57 s |
+| RAM 11,4 GB | 11,44 GB | 0,1319 | 24,4 | 34,44 | 59 s |
+| RAM 8 bits | 13,92 GB | 0,0630 | 29,2 | 34,22 | 59 s |
+| bf16 (referencia) | 25,64 GB | referencia | referencia | 34,35 | 56 s |
 
-*Reimplementación de la receta comunitaria 4/8 (down_proj a 8 bits, atención en primeras/últimas 2 capas, resto a 4 bits, fusión de texto en bf16).
+Lectura crítica de los datos, según el propio autor: a 9 GB RAM iguala la receta ajustada a mano siendo 0,65 GB más pequena, pero la diferencia no es estadísticamente significativa (p = 0,89, n = 10). En presupuestos agresivos RAM pierde: una build de 7,4 GB obtuvo LPIPS 0,301 frente a 0,242 del uniforme de 4 bits (10/10 prompts, p = 0,001). El 8 bits no es perceptualmente sin pérdida (LPIPS 0,063, PSNR 29,2 dB). CLIP se mantiene plano en todas las builds (34,2–34,9, dentro del ruido). La cuantización no aporta velocidad: todas las variantes tardaron entre 56 y 60 s por imagen, y bf16 fue la más rápida con 55,7 s, porque la generación está limitada por atención y la aritmética de atención no se cuantiza.
 
-La build de 19 GB (la de esta ficha) no aparece en la tabla; los autores indican que se publica por completitud y que la mayoría de usuarios debería usar las versiones de 9 GB u 8 bits. Los datos muestran que la cuantización compra memoria, no velocidad: todas las variantes rondan los 56-60 segundos por imagen, y bf16 fue la más rápida (55,7 s). La puntuación CLIP es plana en todas las variantes (34,2-34,9), lo que sugiere que la cuantización cambia más la imagen resultante que su alineación con el prompt.
+No se han publicado resultados de benchmarks en la información disponible para esta build concreta de 19 GB; la tabla anterior corresponde a la familia RAM del mismo autor.
 
 ## Requisitos de hardware
 
-- Apple Silicon Mac (M1 o posterior) obligatorio; la build está optimizada para el framework MLX.
-- Memoria unificada recomendada: 48 GB o más, según la model card. El transformer ocupa 18,84 GB, y el repositorio completo (incluyendo text encoder bf16 y VAE) suma 27,4 GB.
-- Software: `mflux>=0.18,<0.19` (versiones anteriores no soportan Krea 2) y el cargador incluido `load_krea2_ram.py`.
-- Inferencia: 8 pasos con guidance 1.0; aumentar los pasos no mejora el resultado.
-- Rendimiento medido en M2 Ultra: entre 56 y 60 segundos por imagen a 1024×1024, independientemente del nivel de cuantización.
-- No es compatible con GPUs NVIDIA o AMD; el formato MLX está restringido a Apple Silicon.
+- Mac con Apple Silicon (M1 o posterior); imprescindible, no hay ruta CUDA ni ROCm.
+- 48 GB o más de memoria unificada recomendados para esta build de 19 GB de transformer más text encoder y VAE en bf16.
+- Repositorio completo: 27,40 GB en disco.
+- Dependencia fija: `mflux>=0.18,<0.19`; versiones anteriores no soportan Krea 2.
+- Despliegue exclusivamente mediante mflux con el loader incluido (`load_krea2_ram.py`); no compatible con vLLM, TGI, llama.cpp ni Ollama, al no ser un modelo de lenguaje.
+- Latencia de referencia en M2 Ultra: en torno a 56–60 s por imagen a 1024×1024 y 8 pasos; el autor no reporta throughput agregado.
+- Para Macs con menos memoria, el propio autor recomienda las builds de 9 GB o 8 bits de la misma familia.
 
 ## Comparativa con modelos similares
 
-La comparativa más relevante es entre las distintas variantes de cuantización del mismo modelo base Krea 2 Turbo, ya que no se dispone de datos de otros modelos de texto a imagen en el mismo formato MLX.
-
-| Variante | Tamaño transformer | LPIPS ↓ | PSNR ↑ | Memoria estimada | Uso recomendado |
+| Modelo | Tipo | Tamano transformer | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krea-2-Turbo-RAM-19GB-MLX (esta) | 18,84 GB | no medido | no medido | ~19 GB + overhead | Completitud; no recomendada para uso general |
-| Krea-2-Turbo-RAM-9GB-MLX | 9,19 GB | 0,2076 | 20,6 | ~9 GB + overhead | Equilibrio calidad/memoria |
-| Krea-2-Turbo-RAM-8bit-MLX | 13,92 GB | 0,0630 | 29,2 | ~14 GB + overhead | Máxima fidelidad perceptual |
-| Krea-2-Turbo bf16 (original) | 25,64 GB | referencia | referencia | ~26 GB + overhead | Calidad de referencia, mayor consumo |
+| Krea-2-Turbo-RAM-19GB-MLX (esta ficha) | Difusión texto-a-imagen, MLX precisión mixta | 18,84 GB | no disponible | krea-2-community-license | Hugging Face, requiere loader propio |
+| Krea-2-Turbo (bf16) | Difusión texto-a-imagen, referencia | 25,64 GB | no disponible | krea-2-community-license | Hugging Face |
+| Krea-2-Turbo RAM 9 GB | Difusión texto-a-imagen, MLX precisión mixta | 9,19 GB | no disponible | krea-2-community-license | Hugging Face, misma familia |
+| Krea-2-Turbo RAM 8 bits | Difusión texto-a-imagen, MLX cuantizado uniforme 8 bits | 13,92 GB | no disponible | krea-2-community-license | Hugging Face, misma familia |
 
-Existen otros ports MLX independientes de Krea 2 Turbo, como `SceneWorks/krea-2-turbo-mlx` o el de `avlp12/krea2_alis_mlx`, pero no se dispone de datos de rendimiento comparables en la información proporcionada.
+No se dispone de datos en la información proporcionada para comparar con modelos de difusión de otros autores (por ejemplo, familias SDXL o Flux); esa comparación queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Esta build de 19 GB no es la recomendada por sus propios autores: la model card indica explícitamente que la mayoría de usuarios debería usar las versiones de 9 GB u 8 bits. Su única ventaja es ser 1,36× más pequeña que bf16, con una calidad perceptual presumiblemente intermedia (no medida en la tabla publicada).
-- El checkpoint requiere un cargador especial (`load_krea2_ram.py`) porque mflux estándar no puede interpretar la cuantización mixta. Usar mflux sin este cargador producirá una carga incorrecta de los pesos, y el cargador lanza una excepción en lugar de cargar silenciosamente un modelo corrupto.
-- La licencia Krea 2 Community License impone restricciones de uso comercial; es necesario revisar el acuerdo en https://krea.ai/krea-2-licensing antes de desplegar el modelo en producción.
-- El modelo solo soporta prompts en inglés según los metadatos; no se garantiza un rendimiento adecuado en otros idiomas.
-- La cuantización a 8 bits no es perceptualmente sin pérdidas: incluso la variante de 8 bits muestra LPIPS 0,063 y PSNR 29,2 dB frente a bf16. Esta build de 19 GB, con un promedio de 11,36 bits, tendrá una calidad intermedia pero no se ha medido directamente.
-- La generación es limitada por atención (attention-bound) y la cuantización no acelera la inferencia; en M2 Ultra todas las variantes tardan entre 56 y 60 segundos por imagen.
-- No hay datos sobre sesgos del modelo, alucinaciones visuales o comportamientos problemáticos en la información proporcionada; se recomienda evaluar el modelo en el dominio de uso específico.
+- Esta build concreta apenas cuantiza: 184 de 256 tensores siguen en bf16, por lo que su ventaja de memoria es marginal (1,36×) frente al modelo original.
+- Requiere obligatoriamente el loader incluido; mflux estándar registrará mal los pesos al no poder representar anchos de bits heterogéneos con un único entero.
+- Solo funciona en Apple Silicon con mflux en el rango 0.18.x; no hay soporte para CUDA, ROCm ni otras librerías de inferencia.
+- Modelo destilado por timesteps: usar 8 pasos y guidance 1.0; aumentar los pasos no mejora el resultado.
+- Solo admite prompts en inglés según los metadatos del repositorio.
+- El 8 bits no es perceptualmente sin pérdida: LPIPS 0,063 y PSNR 29,2 dB frente a bf16.
+- La cuantización no reduce latencia: todas las builds medidas rondan 56–60 s por imagen en M2 Ultra.
+- La sonda de sensibilidad se midió solo sobre pesos, no sobre activaciones, por ausencia de ruta forward compatible; los resultados podrían variar con un control uniforme de 5 bits aún pendiente.
+- Riesgo de alucinación visual y de artefactos propios de modelos de difusión; no se documentan sesgos específicos en la información disponible.
+- La licencia Krea 2 Community License Agreement impone condiciones al uso comercial; debe revisarse en el enlace oficial antes de cualquier despliegue productivo.
+- Es una versión modificada del modelo Krea (solo cuantización post-entrenamiento), lo que puede afectar a la interpretación de la licencia original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/baa-ai/Krea-2-Turbo-RAM-19GB-MLX
-- Modelo base original: https://huggingface.co/krea/Krea-2-Turbo
+- Modelo en Hugging Face: https://huggingface.co/baa-ai/Krea-2-Turbo-RAM-19GB-MLX
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
 - Licencia Krea 2: https://krea.ai/krea-2-licensing
-- mflux (framework de ejecución): https://github.com/filipstrand/mflux
-- Página del modelo Krea 2 Turbo en Krea: https://www.krea.ai/models/krea-2-turbo
-- Port MLX independiente (avlp12): https://github.com/avlp12/krea2_alis_mlx
-- Port MLX alternativo (SceneWorks): https://huggingface.co/SceneWorks/krea-2-turbo-mlx
+- mflux (librería de inferencia): https://github.com/filipstrand/mflux
+- baa.ai (autor del pipeline RAM): https://baa.ai

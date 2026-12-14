@@ -2,75 +2,107 @@
 
 ## Resumen
 
-Trackformer 1.1 es un modelo de investigación causal para la predicción de trayectoria e intensidad de ciclones tropicales, desarrollado por euler314 (Euler) y publicado en Hugging Face bajo el identificador `euler314/typhoon-predict`. El modelo genera pronósticos de posición (latitud y longitud), viento máximo sostenido, presión central, radio de viento máximo y radios de viento R34/R50/R64 en cuatro cuadrantes, con plazos de seis horas hasta un horizonte de 120 horas (20 pasos). Está diseñado para uso exclusivamente investigador y no constituye un sistema de alerta operativo.
+TrackFormer 1.3 es un modelo de prediccion meteorologica global de codigo abierto desarrollado por euler314, orientado especificamente a la prediccion de trayectorias y presion central de tifones en el Pacifico Occidental. A diferencia de los grandes modelos de lenguaje, es un sistema de pronostico numerico basado en aprendizaje profundo que, partiendo unicamente de analisis meteorologicos validos en el momento de emision, genera pronosticos globales cada seis horas hasta +120 h: mapas de presion y viento, viento y temperatura en superficie, y para el Pacifico Occidental, rutas de tifones, presion central, temperatura de alta resolucion y precipitacion.
 
-La principal innovación del modelo es su estricto límite causal: solo utiliza datos disponibles en el momento de emisión del pronóstico, como el historial observado de trayectoria (IBTrACS), campos de análisis atmosférico (ERA5) y características geográficas estáticas. No emplea pronósticos de agencias meteorológicas (JMA, JTWC, ECMWF, GFS, etc.) ni campos de pronóstico a plazo positivo, lo que lo diferencia de otros modelos que incorporan información futura. El repositorio incluye módulos Python, estadísticas de calibración y normalización, y checkpoints semilla, con un tamaño total de 0,6 GB.
+El modelo se distribuye como un repositorio PyTorch de 4,6 GB con licencia MIT, lo que permite uso comercial y reproduccion de la investigacion. Su propuesta diferencial es la eficiencia: un pronostico completo se ejecuta en aproximadamente 20 segundos sobre la CPU de un portatil convencional, sin necesidad de GPU ni de infraestructura de computo cientifico. El autor reporta errores medios de ruta a cinco dias de 50 km para el tifon Sinlaku (frente a 216 km de NOAA GFS) y errores de presion central de 10,7 hPa.
 
-## Especificaciones técnicas
+La version 1.3 es la ultima de una coleccion (TrackFormer 1.1, 1.2, 1.3) y esta pensada para investigadores que necesitan pronosticos reproducibles y ligeros de ciclones tropicales sin depender de ensembles costosos. La model card esta redactada en ingles y chino, y el modelo declara soporte para ambos idiomas en su documentacion.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo PyTorch para series temporales) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (entrada de series temporales con ventana fija) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo numerico, sin procesamiento de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio PyTorch, probablemente .pt o safetensors) |
+| Arquitectura | No disponible (sistema de prediccion por aprendizaje profundo; el autor no detalla la arquitectura interna de los seis modulos) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (modelo de series temporales meteorologicas, no de texto); horizonte de pronostico de +120 h en pasos de 6 h |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles y chino (documentacion); el modelo procesa datos meteorologicos, no texto |
+| Licencia | MIT |
+| Formato de pesos | Pesos PyTorch (repositorio de 4,6 GB); no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no está documentada en la información disponible. Se trata de un modelo PyTorch para pronóstico de series temporales, que combina el historial reciente de trayectoria del ciclón con un parche local de reanálisis atmosférico (ERA5) y resúmenes de contexto de cuenca y tormentas cercanas. El modelo produce salidas probabilísticas a múltiples plazos, aunque no se especifica si utiliza una red neuronal recurrente, un transformer o una arquitectura híbrida.
+La model card describe el sistema como un conjunto de seis modulos entrenados de forma secuencial: cada modulo se congela antes de entrenar el siguiente sobre su salida, de modo que las partes posteriores nunca modifican las anteriores. Los modulos cubren mapas globales de presion, temperatura y viento (20 campos desde superficie hasta 200 hPa en rejilla de 2,5°), viento a 10 m y temperatura a 2 m en rejilla de 1°, temperatura fina en rejilla de 0,25° para la region 0-60°N y 100-180°E, ruta y presion central de tifones, y precipitacion (cantidad esperada, probabilidades y ocho mapas muestreados en rejilla de 0,5°).
 
-El entrenamiento se basa en datos observacionales de IBTrACS y campos de reanálisis ERA5, pero no se han publicado detalles sobre el número de muestras, la composición del dataset ni el método de optimización (por ejemplo, si se usó aprendizaje supervisado directo o alguna técnica de calibración). El repositorio incluye estadísticas de normalización y calibración, lo que sugiere un postprocesado para ajustar las predicciones. No se menciona el uso de RLHF, DPO u otras técnicas de alineación, ya que no es un modelo de lenguaje.
+Las entradas son exclusivamente analisis meteorologicos validos en o antes del momento de emision, procedentes de los ficheros GFS de hora cero de NOAA (bucket publico `noaa-gfs-bdp-pds`), disponibles unas 3,5 horas despues de cada ciclo 00/06/12/18 UTC. No se utiliza ningun pronostico de otro modelo como entrada. Para la ruta del tifon se requieren nueve ficheros (hasta T-48 h) con 14 campos, y la posicion de la agencia en `fixes.json` solo sirve para asignar el nombre al minimo detectado mas cercano en un radio de 300 km, sin pasar a ninguna red. La model card no especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque indica que los casos de tifones fuertes mostrados no estaban en los datos de entrenamiento.
 
 ## Capacidades
 
-- Predicción de trayectoria: genera latitud y longitud para 20 plazos de seis horas (hasta +120 h).
-- Predicción de intensidad: estima viento máximo sostenido y presión central en cada plazo.
-- Predicción de estructura: calcula radio de viento máximo y radios R34/R50/R64 en cuatro cuadrantes, con la restricción física R34 ≥ R50 ≥ R64.
-- Salidas probabilísticas: el modelo produce pronósticos con incertidumbre, aunque no se detalla el formato exacto.
-- Causalidad estricta: solo utiliza datos disponibles en el momento de emisión, lo que lo hace adecuado para estudios de predictibilidad.
-- Sin capacidades de lenguaje: no soporta tool calling, agentes ni procesamiento de texto.
+- Pronostico meteorologico global cada seis horas hasta +120 h de presion, temperatura y viento en 20 campos desde superficie hasta 200 hPa.
+- Prediccion de viento a 10 m y temperatura a 2 m en rejilla global de 1°.
+- Temperatura de alta resolucion (0,25°) para la region 0-60°N, 100-180°E.
+- Prediccion de trayectoria y presion central de tifones en el Pacifico Occidental.
+- Prediccion de precipitacion: cantidad esperada, probabilidades y ocho mapas muestreados.
+- Ejecucion en CPU de portatil en aproximadamente 20 segundos por pronostico completo.
+- Capacidad de pronostico determinista de una sola pasada (no ensemble), con muestreo para la precipitacion.
+- Soporte de datos de entrada exclusivamente de analisis GFS de hora cero, sin dependencia de pronosticos de terceros.
 
 ## Casos de uso
 
-- Investigación meteorológica: estudiar la evolución de ciclones tropicales y comparar trayectorias predichas con observaciones reales para analizar la predictibilidad.
-- Desarrollo de sistemas de pronóstico: servir como modelo base o de referencia para evaluar mejoras en modelos operativos, gracias a su estricta causalidad.
-- Educación y formación: simular escenarios de ciclones en cursos de meteorología o ciencia de datos, mostrando cómo un modelo causal genera pronósticos a múltiples plazos.
-- Análisis de riesgo climático: generar trayectorias sintéticas para estudios de exposición y vulnerabilidad en regiones propensas a ciclones, siempre con fines de investigación.
-- Validación de modelos: comparar sus salidas con las de otros modelos de predicción de ciclones para identificar sesgos y limitaciones.
-- Generación de datos de entrenamiento: producir conjuntos de trayectorias e intensidades sintéticas para entrenar otros modelos de aprendizaje automático en tareas relacionadas.
+- Investigacion en prediccion de ciclones tropicales: el modelo permite generar pronosticos reproducibles de rutas y presion central para estudios comparativos con modelos operativos como NOAA GFS, con la ventaja de ejecutarse en hardware domestico y con licencia MIT.
+- Docencia y formacion en meteorologia numerica: al ejecutarse en un portatil en unos 20 segundos, permite a estudiantes experimentar con pronosticos reales de tifones y analizar la sensibilidad a las condiciones iniciales sin acceso a clusters de computo.
+- Evaluacion de riesgos en regiones costeras del Pacifico Occidental: la prediccion de ruta, presion central y precipitacion a cinco dias puede alimentar sistemas de alerta temprana de bajo coste para zonas expuestas a tifones.
+- Prototipado de servicios meteorologicos ligeros: desarrolladores pueden integrar el modelo en pipelines que consuman los ficheros GFS de hora cero y generen mapas de pronostico cada seis horas, con coste de infraestructura minimo.
+- Analisis de casos historicos: el modelo permite reproducir pronosticos de tifones pasados (por ejemplo, Sinlaku 2026, Ragasa 2025, Guchol 2023) para validar metodologias o estudiar errores de prediccion.
+- Generacion de productos de precipitacion probabilistica: los ocho mapas muestreados por pronostico permiten construir estimaciones de incertidumbre en la cantidad de lluvia para la region 0-60°N, 100-180°E.
+- Benchmarking de modelos de pronostico: sirve como referencia ligera y reproducible para comparar con modelos operativos o con otras aproximaciones de aprendizaje profundo en tareas de prediccion de ciclones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre métricas como error de trayectoria, error de intensidad o comparaciones con otros modelos.
+La model card incluye resultados de errores de ruta y presion central para cuatro tifones, comparados con NOAA GFS. No se reportan metricas estandar como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
+
+| Tifon · emision | Presion minima observada | Error de ruta, media 5 dias | Ruta NOAA GFS | Error de presion central |
+|---|---:|---:|---:|---:|
+| Sinlaku · 11 abr 2026 00 UTC | 896 hPa | 50 km | 216 km | 10,7 hPa |
+| Dolphin · 29 jul 2026 00 UTC | 915 hPa | 80 km | 49 km | 8,5 hPa |
+| Ragasa · 18 sep 2025 00 UTC | 905 hPa | 117 km | 205 km | 9,9 hPa |
+| Guchol · 7 jun 2023 00 UTC | 960 hPa | 37 km | 135 km | 5,5 hPa |
+
+El autor advierte que estos son casos seleccionados favorables y no representativos del promedio sobre todos los tifones; la tabla de resultados completa con el promedio esta en el repositorio. En el caso de Sinlaku, la presion mas profunda pronosticada fue de 921 hPa frente a los 896 hPa observados.
 
 ## Requisitos de hardware
 
-- No se dispone de información sobre requisitos de hardware específicos.
-- El tamaño del repositorio es de 0,6 GB, lo que sugiere que los pesos del modelo son relativamente ligeros y podrían caber en GPUs de consumo (por ejemplo, RTX 3060 o superiores), pero no hay confirmación oficial.
-- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.). Al ser un modelo PyTorch, se puede ejecutar con scripts de inferencia incluidos en el repositorio de GitHub.
-- No se conocen datos de latencia ni throughput.
+- Inferencia en CPU: un pronostico completo (mapas, superficie, temperatura fina, lluvia y tifones) tarda aproximadamente 20 segundos en la CPU de un portatil convencional.
+- VRAM estimada para GPU: no disponible; el modelo esta disenado para ejecucion en CPU y no se documentan requisitos de VRAM.
+- GPU recomendadas: no disponible; no se menciona soporte o recomendacion de GPU especificas (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no disponible; el modelo no requiere GPU segun la documentacion.
+- Opciones de despliegue: ejecucion directa con PyTorch mediante el script `predict.py` (con opcion `--maps-only`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: aproximadamente 20 segundos por pronostico completo en CPU de portatil; no se reportan cifras de throughput para GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Existen otros sistemas de predicción de ciclones como WeatherNext 2 de Google DeepMind, pero no se han encontrado datos de comparación directa con Trackformer 1.1.
+| Modelo | Desarrollador | Tipo | Resolucion / cobertura | Error de ruta 5 dias (Sinlaku) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| TrackFormer 1.3 | euler314 | Pronostico ML en CPU | Global 2,5°/1°/0,25°; tifones Pacifico Occidental | 50 km | MIT | Hugging Face / GitHub |
+| NOAA GFS | NOAA | Modelo numerico operativo | Global, rejilla fina | 216 km (Sinlaku) | Publico (datos abiertos) | Operativo |
+| Otros modelos de pronostico ML (por ejemplo, GraphCast, Pangu-Weather) | DeepMind, Huawei, etc. | Pronostico ML en GPU | Global | No disponible en la informacion proporcionada | Varía | Varía |
+
+La comparacion con modelos de aprendizaje profundo como GraphCast o Pangu-Weather no puede establecerse con datos de la model card, que solo compara con NOAA GFS. TrackFormer 1.3 se distingue por su ejecucion en CPU y su enfoque especifico en tifones del Pacifico Occidental, frente a modelos globales que requieren GPU de altas prestaciones.
 
 ## Limitaciones y advertencias
 
-- No es un sistema operativo de alerta: el propio autor advierte que no debe usarse para decisiones de evacuación, aviación, marítimas, gestión de emergencias u otras decisiones críticas de seguridad.
-- Riesgo de predicciones erróneas: como todo modelo de pronóstico, puede producir trayectorias o intensidades incorrectas, especialmente en ciclones con comportamiento atípico.
-- Entradas causales estrictas: si se sustituye un dato faltante por una observación posterior o un pronóstico oficial, el modelo puede generar resultados inválidos. El autor recomienda preservar las máscaras de validez para valores ausentes.
-- Licencia no disponible: no se especifica la licencia, lo que limita el uso comercial y la redistribución sin autorización explícita.
-- Alcance geográfico: el modelo está etiquetado con `region:us`, lo que sugiere que puede estar calibrado principalmente para ciclones del Atlántico o Pacífico oriental, aunque no se detalla.
-- Sin soporte de lenguaje: no es un modelo multimodal ni de procesamiento de texto, por lo que no puede utilizarse para tareas de generación de informes automáticos.
+- Los casos de tifones fuertes mostrados en la model card son seleccionados favorablemente y no representan el rendimiento promedio; el autor lo advierte explicitamente.
+- El modelo es determinista y de una sola pasada (no ensemble); la incertidumbre solo se representa mediante los ocho mapas muestreados de precipitacion.
+- La cobertura de tifones se limita a la region 0-60°N, 100-180°E (Pacifico Occidental); no se documenta soporte para otras cuencas.
+- Requiere como entrada ficheros GFS de hora cero de NOAA y no incluye descargador: el usuario debe construir los arrays de entrada a partir de los ficheros GFS.
+- La posicion de la agencia solo se usa para nombrar el minimo detectado; si la deteccion falla, el tifon puede no recibir nombre o asignarse incorrectamente.
+- No se documentan sesgos conocidos, tasas de alucinacion (no aplica a este tipo de modelo) ni limitaciones de idioma mas alla de la documentacion en ingles y chino.
+- La licencia MIT permite uso comercial, pero el modelo se presenta como herramienta de investigacion; no se garantiza su validez para uso operativo critico.
+- No se especifican la arquitectura interna, el numero de parametros ni los datos de entrenamiento, lo que limita la reproducibilidad completa del entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/euler314/typhoon-predict
-- GitHub: https://github.com/yu314-coder/typhoon-predict
-- Release de Trackformer 1.1: https://github.com/yu314-coder/typhoon-predict/releases/tag/trackformer-1.1
-- Demo interactiva: https://yu314-coder.github.io/typhoon-tracks.html
-- Perfil del autor en Hugging Face: https://huggingface.co/euler314
+- Modelo en Hugging Face: https://huggingface.co/euler314/typhoon-predict
+- Repositorio GitHub: https://github.com/yu314-coder/typhoon-predict
+- Guia del modelo (README de la version 1.3): https://github.com/yu314-coder/typhoon-predict/blob/main/models/trackformer_1_3/README.md
+- Descarga de la release 1.3: https://github.com/yu314-coder/typhoon-predict/releases/tag/trackformer-1.3
+- Pronosticos en vivo: https://trackformer-weather-lab.euler-yu.workers.dev/live
+- TrackFormer 1.2 (release anterior): https://github.com/yu314-coder/typhoon-predict/blob/main/models/trackformer_1_2_field/RELEASE_1_2.md
+- TrackFormer 1.2 en Hugging Face: https://huggingface.co/euler314/trackformer-1.2
+- TrackFormer 1.1 en Hugging Face: https://huggingface.co/euler314/trackformer-1.1
+- Coleccion TrackFormer: https://huggingface.co/collections/euler314/trackformer-6b15798cd5d5a1aeb69dc8c9
+- Video Sinlaku (MP4): https://github.com/yu314-coder/typhoon-predict/blob/main/docs/trackformer_1_3_sinlaku.mp4
+- Video Dolphin (MP4): https://github.com/yu314-coder/typhoon-predict/blob/main/docs/trackformer_1_3_dolphin.mp4
+- Video Ragasa (MP4): https://github.com/yu314-coder/typhoon-predict/blob/main/docs/trackformer_1_3_ragasa.mp4
+- Video Guchol (MP4): https://github.com/yu314-coder/typhoon-predict/blob/main/docs/trackformer_1_3_guchol.mp4

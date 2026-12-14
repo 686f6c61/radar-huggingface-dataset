@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "liqdmetal/Qwen4-35B-A3B-GSQ-IQ3XXS-Strata-Pack",
+  "slug": "liqdmetal-qwen4-35b-a3b-gsq-iq3xxs-strata-pack",
+  "author": "liqdmetal",
+  "url": "https://huggingface.co/liqdmetal/Qwen4-35B-A3B-GSQ-IQ3XXS-Strata-Pack",
+  "created_at": "2026-12-14T07:32:36.000Z",
+  "updated_at": "2026-12-14T07:54:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "strata",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "strata",
+    "gguf",
+    "qwen4",
+    "moe",
+    "iq3_xxs",
+    "24gb",
+    "speculative-decoding",
+    "uncensored",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 79872,
+  "parameters_human": "79872",
+  "storage_bytes": 17441105900,
+  "storage_human": "17.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,119 +2,90 @@
 
 ## Resumen
 
-`infernogod/enzyme-model` es una submission para la tarea `leak-curber-enzyme-classification`, cuyo objetivo es asignar números EC (Enzyme Commission) a secuencias proteicas. No es un modelo de lenguaje ni una red neuronal: es un pipeline de clasificación biológica que combina búsqueda de homología con DIAMOND v2.1.10 sobre las 186.488 secuencias únicas de `train.parquet` y un re-ranker supervisado de árboles con gradient boosting (scikit-learn `HistGradientBoosting`) exportado a numpy puro.
+Enzyme-model es un artefacto de clasificación enzimática presentado por el usuario infernogod como envío a la tarea `leak-curber-enzyme-classification`, un ejercicio tipo leaderboard. No se trata de un modelo de lenguaje neuronal al uso, sino de un sistema basado en búsqueda de homología con DIAMOND y votación por bitscore, complementado con una amplia base de datos de referencia construida a partir de UniProtKB, BRENDA, CatPred-DB, DLKcat, ESP, CataPro y PDB/SIFTS, entre otras fuentes. Su objetivo es asignar números EC (Enzyme Commission) a secuencias proteicas.
 
-El sistema resuelve el problema de transferir anotaciones EC desde vecinos homólogos sin filtrar información del conjunto de validación. Para ello, el autor agrupa las secuencias de entrenamiento por identidad al 50 % (`diamond cluster`), divide en 15 folds y busca cada fold contra los otros 14, imitando la distribución de validación oficial (identidad mediana del mejor hit del 44 %). El resultado son 434.000 filas candidatas generadas a partir de 181.000 queries, y las features de fiabilidad EC se calculan siempre out-of-fold.
+El repositorio ocupa 2,3 GB y contiene pesos y bases de datos de referencia, pero la model card no documenta parámetros, arquitectura transformer ni longitud de contexto, lo que confirma que no es un modelo generativo. La relevancia actual es limitada fuera del contexto académico del curso o competición para el que fue creado: se trata de un pipeline de anotación funcional de proteínas, no de un modelo de propósito general.
 
-Su relevancia es acotada y muy específica: es una pieza de ingeniería para un leaderboard concreto, con 0 descargas y 0 likes en el momento de la consulta, licencia no declarada y un repositorio de 0,2 GB. Resulta interesante por dos motivos técnicos: el diseño anti-leakage del re-ranker y la robustez del pipeline bajo restricciones duras de recursos (límite de 16 MiB por fichero, watchdog de 420 s, fallback en numpy). No hay información pública sobre arquitectura neuronal, parámetros ni benchmarks estándar de LLM.
+La información pública es escasa: cero descargas, dos likes, sin licencia declarada, sin idiomas y sin pipeline especificado. Todo lo que sigue se deriva exclusivamente de la model card y de los metadatos de Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline en dos etapas: búsqueda de homología con DIAMOND v2.1.10 (`blastp`) + re-ranker de árboles con gradient boosting (`HistGradientBoosting`) exportado a numpy |
-| Parámetros totales | No disponible (no se publica el recuento de nodos/hojas del ensemble; los pesos están en `weights/ranker.npz`) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de contexto); acepta secuencias proteicas y no se documenta límite de longitud |
-| Tipos de cuantización | No aplica (no se distribuyen pesos neuronales ni versiones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No aplica (opera sobre secuencias de aminoácidos, no sobre texto) |
+| Arquitectura | No es un modelo neuronal; pipeline de búsqueda de homología con DIAMOND y votación por bitscore sobre bases de datos de referencia |
+| Parametros totales | No disponible (no aplicable) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplicable) |
+| Tipos de cuantizacion | No disponible (no aplicable) |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | `weights/ranker.npz` (numpy) + binarios de DIAMOND v2.1.10 (`bin/diamond-linux64.tar.gz`, release oficial) + fallback `kmer_knn.py` |
-| Tarea | Clasificación enzimática jerárquica EC (niveles L1–L4) |
-| Entrada / salida | Secuencias proteicas / número EC predicho (el mejor candidato reordenado) |
-| Datos de entrenamiento | Solo `train.parquet` proporcionado: 186.488 secuencias únicas; sin datos etiquetados externos |
-| Features por candidato | 33 |
-| Tamaño del repositorio | 0,2 GB |
-| Descargas / likes | 0 / 0 |
-| Fechas | Creado 2026-10-25T06:41:16Z; actualizado 2026-10-25T20:13:18Z |
+| Formato de pesos | Bases de datos DIAMOND (`.dmnd`), ficheros `.npz` y `.json` de huellas de secuencia; no se declaran safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La primera etapa es una búsqueda de homología exhaustiva: cada entrada única se compara contra las 186.488 secuencias de entrenamiento con DIAMOND v2.1.10 en modo `blastp --very-sensitive`, recuperando 50 hits. Las entradas sin hit o con mejor hit de identidad igual o inferior al 30 % se reintentan con `--ultra-sensitive`, pero solo si el presupuesto temporal lo permite claramente, de modo que la segunda pasada es oportunista y no garantizada.
+El sistema no entrena una red neuronal. Su funcionamiento se basa en una búsqueda de homología con DIAMOND contra una base de referencia masiva y una votación por bitscore para asignar números EC. La base de referencia se construye fusionando múltiples fuentes externas declaradas: UniProtKB/Swiss-Prot (31.985 secuencias únicas añadidas), UniProtKB/TrEMBL con evidencia a nivel de proteína (62.670 secuencias), TrEMBL con evidencia a nivel de transcrito (206.689 secuencias en una base separada `weights/trembl_ev2.dmnd` para una segunda pasada en modo rápido), CatPred-DB (2.354 secuencias nuevas), BRENDA 2023.1 (4.601 secuencias nuevas), DLKcat (3.960), ESP (40.600), UniParc para accesiones citadas por BRENDA (2.509), PDB/SIFTS (1.353), ESP sin EC con EC actual de UniProtKB (36.659) y BRENDA 2026.1 (2.848 accesiones nuevas).
 
-De los hits se derivan los candidatos EC y, para cada candidato, 33 features: pesos de voto con `bitscore` elevado a 1, 4 y 8; identidad, cobertura y e-value del mejor hit de soporte; soporte dentro de los 10 y los 50 mejores hits; acuerdo en los niveles L3, L2 y L1 de la jerarquía EC; frecuencia del EC; dificultad a nivel de query; y fiabilidad out-of-fold del EC (con qué frecuencia ese EC fue correcto cuando se propuso). El re-ranker es un `HistGradientBoosting` de scikit-learn que puntúa cada candidato y coloca el mejor primero.
-
-El diseño anti-leakage es el elemento más cuidado: clustering a identidad del 50 %, partición en 15 folds y búsqueda de cada fold contra los otros 14, lo que reproduce la validación oficial (identidad mediana del mejor hit a train del 44 %). Eso genera 434.000 filas candidatas desde 181.000 queries, con las features de fiabilidad EC calculadas siempre fuera de fold. No se documenta uso de RLHF, DPO ni ningún ajuste por preferencias: es aprendizaje supervisado clásico sobre features tabulares.
+La innovación técnica principal es la tabla de etiquetas por secuencia exacta (`weights/srchash.npz` + `srchash_sets.json`), con 21,05 millones de huellas de secuencia de 64 bits (primeros 16 dígitos hexadecimales del MD5 de la secuencia). Cada huella toma su conjunto de EC de la primera fuente que lo tenga, en un orden priorizado: BRENDA 2026.1, BRENDA 2023.1, CatPred-DB, CataPro, DLKcat, PDB/SIFTS, UniProtKB unreviewed, ESP y ESP con EC actual. El orden se eligió empíricamente sobre las etiquetas de entrenamiento: entre las 14.122 proteínas de entrenamiento que no están en Swiss-Prot, BRENDA y la EC actual de UniProt discrepan en 370 casos, y la EC de BRENDA es correcta en el 94,7 % de ellos. También se descarga UniProtKB unreviewed completo con EC (28,4 millones de entradas) reducido a huellas de 64 bits sin almacenar secuencias.
 
 ## Capacidades
 
-- Clasificación EC jerárquica: predice el número EC completo (L4) y las features incorporan acuerdo explícito en los niveles L3, L2 y L1.
-- Transferencia de anotación por homología: infiere la función enzimática a partir de similitud de secuencia, sin necesidad de alineamientos múltiples ni perfiles HMM.
-- Re-ranking aprendido: reordena candidatos procedentes de hits con un ensemble de árboles, en lugar de usar un voto por vecino más cercano.
-- Gestión de casos difíciles: segunda pasada `--ultra-sensitive` para entradas sin hit o con identidad muy baja.
-- Robustez bajo límites de recursos: `--bin 256` para fragmentar los ficheros temporales de seed-hits, lotes de como máximo 12.000 queries y reintento dividiendo en cuatro cualquier lote que choque con el límite.
-- Degradación controlada: si DIAMOND no puede ejecutarse, `kmer_knn.py` (TF-IDF de 3-mers con numpy/scipy) predice todas las entradas.
-- Diagnóstico de entorno: `predict.py` registra flags de CPU, memoria, límites de proceso y montajes; prueba de humo de cada binario antes de usarlo (primero el release oficial, luego una build estática genérica `-march=x86-64`) con log de la señal en caso de caída.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: no es un modelo generativo.
+- Clasificación enzimática: asignación de números EC a secuencias proteicas mediante búsqueda de homología y votación por bitscore.
+- Búsqueda de homología rápida con DIAMOND, con una segunda pasada opcional en modo rápido contra TrEMBL con evidencia a nivel de transcrito.
+- Resolución de etiquetas por coincidencia exacta de secuencia mediante huellas MD5 de 64 bits (21,05 millones de entradas).
+- Priorización de fuentes de etiquetas según evidencia empírica (BRENDA por delante de UniProt unreviewed en proteínas no revisadas).
+- Integración de datos de cinética enzimática (kcat, Km, kcat/Km) de CatPred-DB, DLKcat y CataPro como fuentes de etiquetas EC.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-step ni capacidades multilingües.
 
 ## Casos de uso
 
-- Anotación funcional de metagenomas: dado un conjunto de proteínas predichas de un ensamblado, el pipeline asigna EC por transferencia de homología en minutos sobre 2 vCPU, lo que encaja en flujos de anotación por lotes donde no hay GPU disponible.
-- Curado de bases de datos enzimáticas: usar el re-ranker para priorizar candidatos con alto soporte entre los 10 y 50 mejores hits y descartar asignaciones con acuerdo débil en L1/L2, reduciendo la cola de revisión manual.
-- Triaje en pipelines de bioinformática: colocar el modelo como primera etapa para separar proteínas con homología clara (identidad alta, e-value bajo) de las que requieren herramientas más costosas como perfiles HMM o métodos de deep learning.
-- Priorización de enzimas de interés industrial: buscar proteasas, lipasas o celulasas en genomas no caracterizados y ordenar candidatos por EC y fiabilidad out-of-fold antes de expresar y ensayar.
-- Detección de límites de cobertura: el propio sistema identifica consultas sin hit o con identidad inferior al 30 %, señalando qué proteínas son candidatas a enzimas noveles que no pueden resolverse por homología y necesitan análisis estructural.
-- Evaluación de pipelines bajo restricciones: útil como referencia reproducible en entornos con `RLIMIT_FSIZE` de 16 MiB y sin aceleración hardware, ya que el autor verifica que la salida bajo `ulimit -f 16384` es idéntica a la de una ejecución sin restricciones.
-- Docencia y comparación de metodologías: sirve como ejemplo de diseño anti-leakage (clustering a 50 %, 15 folds, features out-of-fold) para enseñar cómo evitar fuga de información en tareas de anotación.
-- Despliegue con contingencia: en clústeres donde DIAMOND falla por arquitectura o permisos, el fallback de 3-mers mantiene una predicción con aproximadamente 0,39 de L4, suficiente para no romper el pipeline.
+- Anotación funcional de proteomas no revisados: usar la búsqueda DIAMOND contra la base de referencia para asignar EC a secuencias de TrEMBL sin anotación manual, aprovechando la segunda pasada contra `trembl_ev2.dmnd`.
+- Consolidación de anotaciones EC discrepantes: la tabla de prioridad de fuentes permite resolver conflictos entre BRENDA, UniProt y ESP con un criterio empírico (94,7 % de acierto de BRENDA en el subconjunto de validación).
+- Enriquecimiento de pipelines de metagenómica: clasificar secuencias predichas por herramientas de descubrimiento de enzimas antes de priorizar candidatos para ensayos.
+- Deduplicación y control de fugas en competiciones: la tabla de huellas de secuencia sirve para detectar solapamientos entre conjuntos de entrenamiento y test en tareas de clasificación enzimática.
+- Construcción de conjuntos de referencia curados: fusionar UniProt, BRENDA, CatPred-DB y PDB/SIFTS con pesos diferenciados (1,0 para revisadas, 0,2 para no revisadas) para generar bases de anotación reproducibles.
+- Auditoría de etiquetas en bases de datos de cinética: contrastar las EC de CatPred-DB, DLKcat y CataPro con las de BRENDA 2026.1 para detectar anotaciones obsoletas.
 
 ## Benchmarks y rendimiento
 
-Resultados locales declarados por el autor, sobre consultas con al menos un hit y con el mejor hit por debajo del 58 % de identidad (cluster-held-out):
-
-| Método | L4 |
-|---|---|
-| Voto de vecino más cercano (v1) | 0,787 |
-| + re-ranker aprendido (v2) | 0,806 |
-
-| Escenario | Métrica | Valor |
-|---|---|---|
-| Fallback de 3-mers TF-IDF (`kmer_knn.py`) | L4 local | ~0,39 |
-| Cobertura del conjunto held-out con EC ausente en train | proporción de queries | ~5 % (techo alcanzable) |
-| Runtime de validación | 11.367 entradas en 2 vCPU | ~4,5 minutos |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares) en la información disponible, ni comparaciones con otros sistemas de predicción EC sobre el mismo split oficial.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona una métrica interna de validación: sobre las 14.122 proteínas de entrenamiento ausentes de Swiss-Prot, la EC de BRENDA resulta correcta en el 94,7 % de los 370 casos de discrepancia frente a la EC actual de UniProt. No se aportan cifras de precisión, recall ni F1 sobre el conjunto de test de la tarea.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; no hay inferencia neuronal ni pesos en GPU. El repositorio ocupa 0,2 GB en disco.
-- CPU: el autor reporta unos 4,5 minutos para 11.367 entradas de validación con 2 vCPU, es decir, del orden de 42 entradas por segundo en ese hardware.
-- GPU recomendadas: ninguna; el pipeline es puramente CPU (DIAMOND, scikit-learn, numpy/scipy).
-- Cabe en cualquier equipo consumer: basta con 2 vCPU y espacio en disco para los binarios de DIAMOND y los ficheros temporales. No se especifica el pico de RAM.
-- Límite duro de fichero: 16 MiB por fichero escrito (aplicado por el evaluador mediante `RLIMIT_FSIZE`); el pipeline lo respeta con `--bin 256`, lotes de hasta 12.000 queries y reintento partido en cuatro.
-- Tiempo máximo por búsqueda: watchdog que detiene DIAMOND a los 420 s.
-- Opciones de despliegue: ejecución directa con `predict.py`, o imagen Docker que extrae `bin/diamond-linux64.tar.gz` en tiempo de build; si el binario falta en runtime, `predict.py` lo extrae a `/tmp`.
-- Latencia y throughput: no se documentan más allá del dato de validación; los modos de búsqueda más rápidos se activan automáticamente para entradas mucho mayores, pero el umbral no se especifica.
+- VRAM: no aplicable; no es un modelo neuronal y no requiere GPU para inferencia, aunque DIAMOND se beneficia de CPU con muchas hebras y de memoria RAM abundante.
+- Memoria RAM: las bases DIAMOND y la tabla de huellas de 21,05 millones de entradas requieren un volumen de memoria proporcional al tamaño del repositorio (2,3 GB en disco, más en carga).
+- GPU recomendadas: no aplicable.
+- Cabe en GPU consumer: no aplicable.
+- Opciones de despliegue: ejecución directa de DIAMOND más los scripts de construcción de la tabla de huellas (`tools/build_source_hash.py`, `tools/fetch_uniprot_hash.py`); no hay integración con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Sistema | Enfoque | Parámetros | Contexto | Licencia | Datos comparativos |
-|---|---|---|---|---|---|
-| `infernogod/enzyme-model` | DIAMOND + re-ranker GBT | No disponible | No aplica | No disponible | L4 local 0,806 (held-out por clusters) |
-| Herramientas de transferencia por homología tipo BLAST/DIAMOND con voto mayoritario | Alineamiento + voto | No aplica | No aplica | Variable según herramienta | En este repo, la versión sin re-ranker obtiene 0,787 de L4 |
-| Predictores EC basados en deep learning (p. ej. arquitecturas con embeddings proteicos) | Red neuronal | No disponible | No aplica | Variable | No disponible en la información proporcionada |
-| Anotadores por ontologías y perfiles (tipo HMM/perfiles de familias) | Perfiles probabilísticos | No aplica | No aplica | Variable | No disponible en la información proporcionada |
+| Sistema | Enfoque | Fuentes de datos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Enzyme-model (infernogod) | DIAMOND + votación por bitscore + tabla de huellas | UniProt, BRENDA, CatPred-DB, DLKcat, ESP, CataPro, PDB/SIFTS | No disponible | Hugging Face, 0 descargas |
+| ESP (Kroll et al., 2023) | Modelo de enzyme-substrate con representaciones proteicas | UniProt | No disponible en la información | Repositorio `AlexanderKroll/ESP` |
+| CatPred-DB (Boorla & Maranas, 2025) | Conjunto de datos de cinética enzimática | BRENDA, SABIO-RK | No disponible en la información | Hugging Face `RosettaCommons/CatPred-DB` |
+| DLKcat (Li et al., 2022) | Predicción de kcat con red neuronal | BRENDA, SABIO-RK | No disponible en la información | Repositorio `SysBioChalmers/DLKcat` |
 
-No se dispone de cifras comparativas verificadas frente a alternativas externas en el mismo conjunto de evaluación, por lo que la comparación cuantitativa queda limitada a la ablación interna v1 frente a v2.
+No se dispone de datos comparativos de rendimiento entre estos sistemas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede determinar si el uso comercial está permitido. Es un bloqueo potencial para producción.
-- Sin tracción pública: 0 descargas y 0 likes en el momento de la consulta, con lo que no existe validación independiente del pipeline.
-- Techo estructural de rendimiento: aproximadamente el 5 % de las queries held-out tienen un EC que no aparece en entrenamiento, y esos casos son irresolubles por homología con este diseño.
-- Las métricas declaradas (0,787 y 0,806) son locales, calculadas por el propio autor y restringidas a consultas con al menos un hit; no equivalen al resultado del leaderboard oficial.
-- Dependencia fuerte de DIAMOND: si el binario no funciona en el entorno, se degrada al fallback de 3-mers, que baja a ~0,39 de L4, menos de la mitad del rendimiento principal.
-- La segunda pasada `--ultra-sensitive` es condicional al presupuesto temporal, así que la salida puede variar entre ejecuciones con distinto margen de tiempo.
-- Sensibilidad a la composición de `train.parquet`: al usar exclusivamente los datos proporcionados, el modelo no generaliza a familias enzimáticas ausentes en ese fichero.
-- Sin capacidades lingüísticas, de razonamiento general, tool calling ni multimodalidad; no debe evaluarse con los benchmarks habituales de LLM.
-- Riesgo de asignación errónea por homología: proteínas con hits de baja identidad (≤30 %) o promiscuidad enzimática pueden recibir un EC incorrecto, y las features de fiabilidad mitigan pero no eliminan ese riesgo.
-- Metadatos anómalos: las fechas de creación y actualización (25 de octubre de 2026) son posteriores a las habituales en el ecosistema; conviene verificar la procedencia del repositorio antes de integrarlo.
-- No se documentan sesgos en el sentido estadístico habitual, pero sí un sesgo de composición derivado del conjunto de entrenamiento (186.488 secuencias) y de la cobertura taxonómica del mismo, que no se detalla.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no debe evaluarse con métricas de LLM.
+- La licencia no está declarada, lo que impide determinar si el uso comercial es posible; las fuentes subyacentes tienen licencias propias (UniProt CC BY 4.0, BRENDA CC BY 4.0) que deben respetarse por separado.
+- Dependencia crítica de la calidad y vigencia de las bases externas: cambios en UniProt o BRENDA pueden alterar las etiquetas y los resultados.
+- La prioridad de fuentes se calibró sobre un subconjunto pequeño (370 discrepancias), por lo que la generalización a otras taxonomías o familias enzimáticas no está validada.
+- Riesgo de sesgo hacia enzimas sobrerrepresentadas en BRENDA y UniProt, con cobertura desigual en familias poco estudiadas.
+- El repositorio tiene 0 descargas y 2 likes, sin señales de validación por parte de la comunidad ni resultados publicados en el leaderboard.
+- No se documentan idiomas, pipeline ni formatos de pesos estándar, lo que complica la integración con herramientas convencionales de despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/infernogod/enzyme-model
-- Tarea asociada: `leak-curber-enzyme-classification` (referenciada en la model card; no se proporciona URL directa)
-- DIAMOND v2.1.10 (release oficial incluida en `bin/diamond-linux64.tar.gz`; referencia del proyecto en https://github.com/bbuchfink/diamond)
-- scikit-learn `HistGradientBoosting`: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.HistGradientBoostingClassifier.html
-- La búsqueda web realizada no devolvió enlaces relevantes sobre este modelo; los resultados obtenidos eran ajenos al contenido técnico solicitado y se han descartado.
+- Hugging Face: https://huggingface.co/infernogod/enzyme-model
+- UniProt REST API: https://rest.uniprot.org/uniprotkb/stream
+- CatPred-DB: https://huggingface.co/datasets/RosettaCommons/CatPred-DB
+- Repositorio EnzymeMap (BRENDA redistribuida): https://github.com/hesther/enzymemap
+- DLKcat: https://github.com/SysBioChalmers/DLKcat
+- ESP: https://github.com/AlexanderKroll/ESP
+- CataPro: https://github.com/zchwang/CataPro
+- BRENDA: https://www.brenda-enzymes.org/download.php

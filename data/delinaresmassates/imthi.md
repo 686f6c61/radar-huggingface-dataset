@@ -2,14 +2,18 @@
 
 ## Resumen
 
-El repositorio `DelinaresMassates/ImThi` está alojado en Hugging Face bajo el perfil de usuario "Arthur Né do Nascimento". Sin embargo, la información disponible no permite identificar un modelo de inteligencia artificial. La model card únicamente declara la licencia `openrail` y no incluye descripción, arquitectura, parámetros ni ningún otro dato técnico. El contenido del repositorio, según el árbol de archivos, consiste en vídeos (por ejemplo, `A Revolução dos Bichos (1954) {trecho dublado} (1).mp4` y `ep2.mp4`), con un tamaño total de 9.0 GB. No se ha publicado ninguna especificación de modelo, pesos, configuración o documentación técnica. Por tanto, no es posible tratar este repositorio como un modelo de IA utilizable para tareas de generación, razonamiento o procesamiento de lenguaje natural. Se recomienda precaución a quien intente utilizarlo con fines técnicos, ya que no hay evidencia de que contenga un modelo entrenado.
+ImThi es un modelo publicado en Hugging Face por el usuario DelinaresMassates el 8 de noviembre de 2023 y actualizado por ultima vez el 26 de noviembre de 2026. El repositorio tiene un tamano de 12,6 GB, lo que sugiere pesos de un modelo de varios miles de millones de parametros, aunque la model card no especifica arquitectura, numero de parametros ni contexto. La unica informacion declarada por el autor es la licencia openrail y la region de publicacion (US).
+
+La model card no incluye descripcion funcional, datos de entrenamiento, idiomas soportados ni resultados de evaluacion. Tampoco se declara un pipeline de Hugging Face, lo que impide clasificarlo automaticamente como modelo de generacion de texto, vision u otra tarea. El repositorio no registra descargas ni likes en el momento de la consulta, por lo que no hay evidencia publica de uso.
+
+Por tanto, esta ficha se limita a documentar los metadatos disponibles y a marcar explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria inspeccionar los archivos del repositorio y ejecutar pruebas propias, algo que no se ha realizado para esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Parametros totales | no disponible (el tamano del repo es de 12,6 GB, lo que orienta a un orden de magnitud de miles de millones de parametros, sin confirmacion) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
@@ -19,38 +23,48 @@ El repositorio `DelinaresMassates/ImThi` está alojado en Hugging Face bajo el p
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre arquitectura, datos de entrenamiento, número de tokens, metodología de alineación (RLHF, DPO, etc.) ni innovaciones técnicas. El repositorio no contiene archivos de modelo (como `safetensors`, `gguf` o `bin`) según la vista de archivos, sino únicamente vídeos. Por tanto, no es posible describir ningún aspecto de arquitectura o entrenamiento.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card unicamente contiene la declaracion de licencia openrail, sin secciones de descripcion, entrenamiento o uso previsto. No hay datos sobre tipo de transformer, mecanismos de atencion, posible mezcla de expertos, ni sobre si incorpora componentes de vision o audio.
+
+Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El tamano del repositorio (12,6 GB) es el unico indicio material, y por si solo no permite inferir la arquitectura ni el regimen de entrenamiento.
 
 ## Capacidades
 
-No se dispone de información sobre capacidades del supuesto modelo. No hay evidencia de que el repositorio contenga un modelo de lenguaje, visión o multimodal. Las únicas capacidades observables son las de un repositorio de almacenamiento de archivos de vídeo, sin funcionalidad de IA asociada.
+- No se declara ninguna capacidad en la model card: no hay referencia a generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
+- Modos especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso reales para un modelo inexistente. El repositorio parece contener material audiovisual, posiblemente fragmentos de películas o vídeos, pero no ofrece ninguna interfaz de inferencia ni documentación que permita su uso en aplicaciones de IA. Cualquier caso de uso sería especulativo y carente de base técnica.
+No es posible proponer casos de uso concretos y realistas sin conocer la tarea, la arquitectura y el contexto del modelo. La ausencia de pipeline declarado y de cualquier descripcion funcional impide determinar si el modelo esta pensado para generacion de texto, clasificacion, embeddings, vision u otra modalidad. Cualquier escenario de aplicacion seria especulativo y no se ajustaria a la regla de no inventar datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existe ningún dato de rendimiento, evaluación o comparación con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No aplicable. Al no existir un modelo, no se pueden estimar requisitos de VRAM, GPUs recomendadas, opciones de despliegue ni latencia. El repositorio solo contiene archivos de vídeo, cuyo almacenamiento y reproducción no requieren hardware de inferencia.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (12,6 GB) sugiere que los pesos en el formato almacenado ocupan ese orden de magnitud, pero sin conocer el numero de parametros ni la precision no puede estimarse la VRAM necesaria.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al desconocerse el formato de pesos y la arquitectura.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe información que permita comparar este repositorio con modelos de IA de ninguna categoría.
+No disponible. No se conocen modelos comparables porque se desconoce la categoria, el tamano y la tarea del modelo.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de IA identificable; la etiqueta "model" en Hugging Face no garantiza que el contenido sea un modelo.
-- La model card está vacía salvo por la licencia, lo que impide conocer cualquier detalle técnico.
-- Los archivos presentes son vídeos, no pesos de modelo. Cualquier intento de cargarlos como modelo fallará.
-- La licencia `openrail` permite uso comercial, pero al no haber modelo, esta licencia es irrelevante en la práctica.
-- Riesgo de confusión: el nombre "ImThi" podría sugerir un modelo, pero no hay evidencia de ello. Se recomienda verificar el contenido antes de cualquier integración.
+- Ausencia total de documentacion: la model card no describe el modelo, sus datos de entrenamiento ni su uso previsto, lo que impide evaluar sesgos, alucinacion o limitaciones de contexto e idioma.
+- Sin evidencia de uso: cero descargas y cero likes en el momento de la consulta; no hay reportes externos de comportamiento.
+- Licencia openrail: permite uso comercial con condiciones, pero conviene revisar el texto completo de la licencia antes de desplegar el modelo en produccion.
+- Actualizacion reciente sin trazabilidad: la fecha de ultima modificacion (noviembre de 2026) no viene acompanada de changelog, por lo que no puede saberse que cambio respecto a versiones anteriores.
+- Riesgo de seguridad: al no poder inspeccionar el contenido del repositorio en esta ficha, no puede descartarse la presencia de pesos maliciosos o de codigo de carga no auditado; se recomienda auditar los archivos antes de ejecutarlos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DelinaresMassates/ImThi
-- Árbol de archivos: https://huggingface.co/DelinaresMassates/ImThi/tree/main
+- Modelo en Hugging Face: https://huggingface.co/DelinaresMassates/ImThi
 - Perfil del autor: https://huggingface.co/DelinaresMassates
+- Texto de la licencia OpenRAIL: https://www.licenses.ai/ai-licenses

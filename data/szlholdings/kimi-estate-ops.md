@@ -2,86 +2,85 @@
 
 ## Resumen
 
-kimi-estate-ops es un modelo de la línea Kimi publicado por la organización SZLHOLDINGS, distribuido exclusivamente en formato GGUF y orientado a tareas internas de operaciones y gobernanza ("estate governance/ops seat") de dicha organización. Según la model card, cuenta con 16.000 millones de parámetros, cuantización Q4_K_M y una ventana de contexto de 131.072 tokens, y fue publicado el 24 de noviembre de 2026 desde la infraestructura Ollama del autor.
+kimi-estate-ops es un modelo de generación de texto y visión publicado por SZLHOLDINGS como activo interno de su infraestructura de IA gobernada ("estate"). Según la model card, se trata de un modelo de 16B parámetros con arquitectura deepseek2, distribuido en formato GGUF con cuantización Q4_K_M y una ventana de contexto declarada de 131.000 tokens. Su propósito declarado no es la investigación abierta sino operar como motor conversacional dentro de un entorno controlado (una máquina Blackwell accesible solo por tailnet mediante Ollama), con doctrina de procedencia y prompts de sistema propios del estate.
 
-El modelo se presenta como un ajuste específico ("estate-trained") sobre una base de la familia Kimi, empaquetado para su ejecución directa con Ollama mediante el comando `ollama run hf.co/SZLHOLDINGS/kimi-estate-ops`. No se documenta la arquitectura interna, el proceso de entrenamiento ni la composición de datos más allá de la etiqueta "estate-trained".
+El repositorio tiene un interés limitado como modelo de propósito general: no se documentan datos de entrenamiento, composición del dataset, idiomas soportados ni resultados de benchmarks. La model card se centra en la trazabilidad del artefacto (hashes sha256, restauración desde almacenes locales tras la desaparición del repositorio original) y en la verificación de que el GGUF de texto más un proyector de visión separado se ensamblan en un VLM funcional mediante un Modelfile con doble `FROM`.
 
-La relevancia de esta ficha es limitada: el autor declara explícitamente una doctrina de "honest no-deploy-claims", es decir, no formula afirmaciones de seguridad para consumidores ni de rendimiento en benchmarks. El repositorio registra cero descargas y cero likes en el momento de la consulta, y la información pública disponible es mínima, por lo que muchos campos de esta ficha quedan marcados como no disponibles.
+Es relevante ahora principalmente como ejemplo de práctica de preservación y gobernanza de artefactos: el autor documenta la recuperación del blob desde el store de Ollama del dispositivo y de la caja Blackwell, incluye un Modelfile reproducible y adjunta recibos de verificación. Para un desarrollador externo, el valor práctico es acotado: el modelo solo es utilizable vía Ollama con el ensamblaje de visión, y carece de evaluación pública comparable a la de modelos abiertos convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (línea Kimi; detalles no publicados) |
-| Parametros totales | 16B (según model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q4_K_M (única variante publicada) |
+| Arquitectura | deepseek2 (transformer, según model card) |
+| Parametros totales | 15.960.110.208 (aprox. 16B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.000 tokens (131k, según model card) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | other (términos no especificados en la model card) |
-| Formato de pesos | GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (texto) + capa proyectora de visión GGUF separada |
+| Proyector de vision | clip, 447,55M parametros, embedding 1152, dimensiones 2048, 618.098.624 bytes |
+| Tamano del repositorio | 11,2 GB |
+| Libreria | gguf (Ollama) |
+| Descargas / likes | 463 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura interna del modelo. La model card únicamente indica que pertenece a la "línea Kimi" y que ha recibido un entrenamiento específico para el dominio de operaciones y gobernanza del "estate" de SZLHOLDINGS, sin especificar el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos híbridos.
+La model card identifica la arquitectura como "deepseek2" y describe un modelo de texto de aproximadamente 16B parámetros cuantizado a Q4_K_M en GGUF. No se aporta información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Tampoco se detalla la innovación técnica interna del transformer más allá de la etiqueta de arquitectura.
 
-El único dato técnico verificable es el empaquetado: pesos en GGUF con cuantización Q4_K_M y una ventana de contexto declarada de 131.072 tokens, lo que sugiere que la base subyacente soporta contextos largos, aunque no se detalla si el ajuste específico preserva esa capacidad completa en la práctica.
+La particularidad técnica documentada es el ensamblaje multimodal: el modelo de texto se combina con una capa proyectora de visión (clip, 447,55M parámetros, embedding de 1152 y dimensión 2048) mediante un Modelfile con dos directivas `FROM`, una para el GGUF de texto y otra para el blob del proyector. Según el autor, `ollama create` produce un artefacto con capacidades `completion` y `vision`, verificado de extremo a extremo con un prompt de imagen a través de la API del tailnet. El repositorio incluye un Modelfile para reproducción con parámetros, plantilla y prompt de sistema de doctrina del estate.
 
 ## Capacidades
 
-- Generación de texto orientada a tareas de operaciones y gobernanza interna, según la descripción del autor.
-- Ventana de contexto larga declarada (131.072 tokens), adecuada para documentos extensos o conversaciones multi-turno prolongadas.
-- Ejecución local mediante Ollama, con el comando publicado en la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional (pipeline text-generation, tag conversational).
+- Comprensión de imágenes cuando se ensambla con el proyector de visión mediante el Modelfile de doble `FROM`.
+- Capacidad declarada de `completion` y `vision` tras `ollama create`.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades multilingües: no disponible en la información (no se listan idiomas).
+- Modo thinking, audio u otras capacidades especiales: no disponible en la información.
 
 ## Casos de uso
 
-- Gestión documental interna de gran volumen: la ventana de 131.072 tokens permitiría procesar contratos, normativas o expedientes completos en una sola pasada, útil para resúmenes y extracción de cláusulas en el ámbito de gobernanza del estate.
-- Asistencia a flujos de operaciones internas: el ajuste "estate-trained" sugiere familiaridad con terminología y procedimientos propios de SZLHOLDINGS, lo que lo hace adecuado para asistentes internos de consulta sobre procedimientos.
-- Despliegue local con Ollama: al distribuirse en GGUF Q4_K_M, puede ejecutarse en estaciones de trabajo sin infraestructura de servidores GPU dedicada, lo que facilita pilotos internos.
-- Clasificación y enrutado de solicitudes internas: con contexto largo, puede clasificar tickets o peticiones con historial adjunto completo.
-- Borradores de documentación de gobernanza: generación de actas, informes y resúmenes de cumplimiento a partir de material interno.
-- Prototipado de asistentes conversacionales de dominio cerrado: su naturaleza específica lo hace apropiado para entornos controlados donde el vocabulario y los procedimientos son acotados, no para atención al cliente generalista.
+- Operaciones internas del estate SZL: el modelo está diseñado para ejecutarse en la caja Blackwell del estate a través del rail Ollama restringido a tailnet; su caso de uso primario es servir consultas conversacionales internas con contexto largo de hasta 131k tokens.
+- Asistencia con documentos extensos: la ventana de 131k tokens permite introducir contratos, expedientes o informes completos en una sola pasada para resumen y extracción, siempre que se despliegue en hardware con memoria suficiente para Q4_K_M.
+- Inspección de imágenes en flujos operativos: con el proyector de visión ensamblado, puede responder preguntas sobre capturas, planos o fotografías dentro de un pipeline de revisión documental.
+- Despliegue local air-gapped: al distribuirse como GGUF y ejecutarse con Ollama, encaja en entornos sin salida a Internet donde no se permite llamar a APIs externas.
+- Reproducción y auditoría de artefactos: el Modelfile incluido y los hashes sha256 permiten reconstruir el modelo de forma verificable, útil en equipos que necesitan cadena de custodia del binario.
+- Prototipado rápido en Ollama: `ollama pull hf.co/SZLHOLDINGS/kimi-estate-ops` permite probar el modelo en local para validar si el ensamblaje texto+visión cubre una necesidad concreta antes de invertir en infraestructura.
+- Base para experimentos de gobernanza de IA: el patrón de recibos de verificación y doctrina de sistema puede reutilizarse como plantilla en proyectos que exigen procedencia medible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explícitamente que no formula afirmaciones de rendimiento ("no benchmark claims are made").
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 16B parámetros en Q4_K_M (aproximadamente 4,5 bits por peso), el peso del modelo ronda los 9-10 GB; sumando caché KV para contexto largo, se recomienda al menos 12-16 GB de VRAM para uso con contexto moderado y bastante más para explotar los 131.072 tokens completos.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, una RTX 4090 (24 GB) o una A100/H100 permitirían contexto amplio; una GPU consumer de 12-16 GB podría bastar con contexto reducido.
-- Cabe en GPU consumer: probablemente sí en modelos con 12 GB o más en Q4_K_M con contexto corto, aunque no hay confirmación del autor.
-- Opciones de despliegue: Ollama (método oficial documentado); llama.cpp es compatible por el formato GGUF. vLLM y TGI no están confirmados para este artefacto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el repositorio pesa 11,2 GB y el GGUF está en Q4_K_M, por lo que se necesita al menos ese espacio más overhead de contexto; con 131k tokens de ventana la caché KV eleva sustancialmente el consumo y no se dispone de cifra oficial.
+- GPU recomendadas: el autor menciona una "caja Blackwell" como plataforma de producción; no se especifica modelo exacto.
+- Cabe en GPU de consumo: probablemente en GPUs con 16-24 GB para contexto corto en Q4_K_M, aunque no está confirmado por el autor.
+- Opciones de despliegue: Ollama (documentado, con `ollama pull` y `ollama create`); vLLM, llama.cpp, TGI u otros no están documentados para este artefacto.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| kimi-estate-ops (SZLHOLDINGS) | 16B | 131.072 | GGUF Q4_K_M | other | Ajuste interno, sin benchmarks |
-| Kimi base (familia) | no disponible | no disponible | no disponible | no disponible | Base de referencia citada por el autor |
-| Alternativas de 13-16B open source | 13-16B | variable | safetensors/GGUF | variable | No se dispone de comparación verificable con este artefacto |
-
-No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas de la misma categoría; la comparativa queda limitada a parámetros y formato.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos ni datos de rendimiento que permitan establecer una comparativa rigurosa con alternativas de 16B o con VLMs de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: el autor no publica métricas de MMLU, HumanEval, GSM8K ni similares, por lo que el rendimiento real es desconocido.
-- Doctrina "no-deploy-claims": el propio autor declara que no formula afirmaciones de seguridad para consumidores, lo que desaconseja su uso en productos de cara al público.
-- Licencia "other" sin texto de términos publicado: no se puede confirmar si el uso comercial está permitido; es imprescindible contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas no declarados: se desconoce la cobertura multilingüe real.
-- Riesgo de alucinación: no documentado ni evaluado; al ser un ajuste de dominio cerrado, es probable que generalice mal fuera de su ámbito de entrenamiento.
-- Sesgos: no evaluados ni documentados.
-- Contexto declarado de 131.072 tokens sin confirmación de que el ajuste específico lo mantenga efectivo.
-- Repositorio sin tracción (0 descargas, 0 likes) y publicado recientemente: sin validación por parte de la comunidad.
-- Arquitectura y proceso de entrenamiento no documentados, lo que impide auditar su procedencia.
+- Ausencia total de evaluación pública: no hay benchmarks, por lo que no puede validarse su calidad frente a modelos abiertos comparables.
+- Idiomas no declarados: no se especifica qué lenguas cubre, lo que impide asumir un rendimiento correcto en castellano.
+- Origen del artefacto: la model card indica que el repositorio original desapareció (404) y que esta copia se restauró desde almacenes locales de Ollama; conviene verificar los hashes antes de confiar en el binario.
+- Dependencia del ensamblaje: la funcionalidad de visión requiere combinar el GGUF de texto con el blob del proyector mediante un Modelfile específico; usarlo solo como texto pierde la capacidad multimodal.
+- Sesgos y alucinación: no se documentan sesgos conocidos ni tasas de alucinación; al no haber evaluación, el riesgo es indeterminado.
+- Licencia apache-2.0: permite uso comercial, pero el autor lo describe como activo gobernado del estate SZL, sin que se detallen restricciones adicionales de uso.
+- Soporte y mantenimiento: no hay evidencia de mantenimiento continuo ni de comunidad (0 likes, 463 descargas), lo que limita la resolución de incidencias en producción.
+- Contexto de 131k: requiere hardware con memoria suficiente; no se documenta el impacto en latencia ni la degradación de calidad a contextos muy largos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/kimi-estate-ops
-- Ejecución con Ollama: `ollama run hf.co/SZLHOLDINGS/kimi-estate-ops`
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/kimi-estate-ops
+- Recibos de verificación citados (rutas internas del autor, no enlaces públicos verificables): mesh/2026-12-12/ouroboros/lap136y-blackwell-production/ (commit f94fa8bb), mesh/2026-12-12/ouroboros/lap136y-fullproduction/ (commit d1bde239), mesh/2026-12-13/ouroboros/lap136y-vision-assembly/
+- Dataset de wave-logs mencionado: no disponible como enlace público

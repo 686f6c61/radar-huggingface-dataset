@@ -1,0 +1,332 @@
+{
+  "schema": 2,
+  "id": "strangelab/Laya-Multilingual-Q8-mixed-GGUF",
+  "slug": "strangelab-laya-multilingual-q8-mixed-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Laya-Multilingual-Q8-mixed-GGUF",
+  "created_at": "2026-12-14T07:28:46.000Z",
+  "updated_at": "2026-12-14T07:32:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "multilingual",
+    "en",
+    "es",
+    "de",
+    "ja",
+    "ar",
+    "hi",
+    "fr",
+    "pt",
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "intent-classification",
+    "decision-model",
+    "multilingual-routing",
+    "systemone",
+    "text-classification",
+    "multilingual",
+    "en",
+    "es",
+    "de",
+    "ja",
+    "ar",
+    "hi",
+    "fr",
+    "pt",
+    "tr",
+    "base_model:convaiinnovations/laya-multilingual",
+    "base_model:quantized:convaiinnovations/laya-multilingual",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 321710593,
+  "parameters_human": "321.7M",
+  "storage_bytes": 283138496,
+  "storage_human": "283 MB",
+  "context_length": 8192,
+  "base_model": "convaiinnovations/laya-multilingual",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K correct out of 810, one nine-way choice",
+      "value": 412
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K mean summed squared probability error on 810",
+      "value": 0.641787
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K single file in bytes",
+      "value": 283138496
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 correct out of 810, one nine-way choice",
+      "value": 405
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 mean summed squared probability error on 810",
+      "value": 0.642681
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 single file in bytes",
+      "value": 356866496
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated F16 correct out of 810, one nine-way choice",
+      "value": 407
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated F16 mean summed squared probability error on 810",
+      "value": 0.640865
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated F16 single file in bytes",
+      "value": 658414048
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed and Integrated Q8_0 matching choices out of 810",
+      "value": 783
+    },
+    {
+      "task": null,
+      "dataset": "Six initial locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed and Integrated F16 matching choices out of 810",
+      "value": 778
+    },
+    {
+      "task": null,
+      "dataset": "Three confirmation locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K correct out of 405, one nine-way choice",
+      "value": 224
+    },
+    {
+      "task": null,
+      "dataset": "Three confirmation locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K mean summed squared probability error on 405",
+      "value": 0.584504
+    },
+    {
+      "task": null,
+      "dataset": "Three confirmation locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 correct out of 405, one nine-way choice",
+      "value": 223
+    },
+    {
+      "task": null,
+      "dataset": "Three confirmation locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 mean summed squared probability error on 405",
+      "value": 0.582428
+    },
+    {
+      "task": null,
+      "dataset": "Three confirmation locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated F16 correct out of 405, one nine-way choice",
+      "value": 226
+    },
+    {
+      "task": null,
+      "dataset": "Three confirmation locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated F16 mean summed squared probability error on 405",
+      "value": 0.576497
+    },
+    {
+      "task": null,
+      "dataset": "Three confirmation locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed and Integrated Q8_0 matching choices out of 405",
+      "value": 391
+    },
+    {
+      "task": null,
+      "dataset": "Three confirmation locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed and Integrated F16 matching choices out of 405",
+      "value": 388
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K single choice correct out of 1215",
+      "value": 636
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K both choices correct out of 1215",
+      "value": 773
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K feature correct out of 1215",
+      "value": 1030
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K action correct out of 1215",
+      "value": 911
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K single question median milliseconds on 1215",
+      "value": 23.79
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K both questions median milliseconds on 1215",
+      "value": 33.64
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 single choice correct out of 1215",
+      "value": 628
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 both choices correct out of 1215",
+      "value": 776
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 feature correct out of 1215",
+      "value": 1034
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 action correct out of 1215",
+      "value": 909
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 single question median milliseconds on 1215",
+      "value": 23.66
+    },
+    {
+      "task": null,
+      "dataset": "First 135 shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 both questions median milliseconds on 1215",
+      "value": 35.12
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K single choice correct out of 486",
+      "value": 235
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K both choices correct out of 486",
+      "value": 284
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K feature correct out of 486",
+      "value": 416
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K action correct out of 486",
+      "value": 328
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K single question median milliseconds on 486",
+      "value": 25.3
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Mixed Q8_0 / Q5_K both questions median milliseconds on 486",
+      "value": 34.39
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 single choice correct out of 486",
+      "value": 236
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 both choices correct out of 486",
+      "value": 284
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 feature correct out of 486",
+      "value": 413
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 action correct out of 486",
+      "value": 331
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 single question median milliseconds on 486",
+      "value": 25.2
+    },
+    {
+      "task": null,
+      "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
+      "metric": "Integrated Q8_0 both questions median milliseconds on 486",
+      "value": 34.13
+    }
+  ],
+  "sources": []
+}

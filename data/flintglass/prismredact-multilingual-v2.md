@@ -2,56 +2,57 @@
 
 ## Resumen
 
-PrismRedact-Multilingual-v2 es un modelo de clasificación de tokens (token-classification) especializado en la detección y redacción de información personal identificable (PII), información sanitaria protegida (PHI) y secretos (claves, credenciales, identificadores) en entornos empresariales multilingües. Lo desarrolla el autor independiente flintglass y se distribuye con licencia Apache-2.0. Se construye mediante fine-tuning sobre `jhu-clsp/mmBERT-base`, un encoder transformer de tipo ModernBERT multilingüe, y cuenta con 307.549.465 parámetros (aproximadamente 307M).
+PrismRedact-Multilingual-v2 es un modelo de clasificación de tokens (token-classification) especializado en la detección y redacción de información personal identificable (PII), información sanitaria protegida (PHI) y secretos técnicos (claves, credenciales, IBAN, etc.). Lo desarrolla flintglass y se presenta como un modelo de pesos abiertos orientado a despliegues empresariales con licencia Apache-2.0. Es la segunda versión de la familia PrismRedact, endurecida sobre un corpus sintético de casos difíciles.
 
-El modelo resuelve el problema de redactar datos sensibles antes de que el texto llegue a sistemas de terceros (logs, pipelines RAG, LLM externos), con especial énfasis en reducir los falsos positivos sobre distractores que se parecen a PII pero no lo son. La versión v2 se endurece sobre el corpus sintético `PrismRedact-Hard-Corpus` y declara mejoras notables frente a v1: sube el Token Redaction F1 de 88,96% a 98,69% y reduce la tasa de falsos positivos sobre distractores de 9,05% a 0,27% en la suite de evaluación Hard.
+Arquitectura: derivado por fine-tuning de `jhu-clsp/mmBERT-base`, un encoder transformer moderno de tipo ModernBERT multilingüe. El modelo tiene 307.549.465 parámetros (aproximadamente 307M), lo que lo sitúa en la gama media de encoders y permite inferencia en CPU. La ventana de contexto declarada es de 8K tokens, lo que le permite procesar documentos largos en una sola pasada.
 
-Es relevante ahora porque combina ventana de contexto de 8K tokens, soporte declarado para más de 1.800 idiomas (herencia de mmBERT) y una licencia permisiva sin datos no comerciales, lo que lo hace apto para despliegue empresarial. Se publica en formato PyTorch (safetensors) y ONNX en FP32 verificado, con un espacio de demostración en CPU.
+La relevancia actual radica en su enfoque en la reducción de falsos positivos sobre distractores «lookalike» (cadenas que parecen PII pero no lo son) y en su cobertura multilingüe (más de 1.800 idiomas según declara el autor, con soporte explícito de en, de, fr, es, it, nl, pt y sv). Se distribuye con pesos en safetensors y un ONNX FP32 verificado, pensado para pipelines de redacción en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base `jhu-clsp/mmBERT-base`) para token-classification |
+| Arquitectura | Transformer encoder (ModernBERT, base `jhu-clsp/mmBERT-base`) |
 | Parametros totales | 307.549.465 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8K tokens (declarado en la model card) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch y ONNX FP32) |
-| Idiomas soportados | Multilingüe; declarados: en, de, fr, es, it, nl, pt, sv (y herencia de mmBERT con más de 1.800 idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (FP32 verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8K tokens |
+| Tipos de cuantizacion | No disponible (se distribuye safetensors y ONNX FP32 verificado) |
+| Idiomas soportados | Multilingüe; soporte explícito de en, de, fr, es, it, nl, pt, sv; el autor declara cobertura de más de 1.800 idiomas |
+| Licencia | Apache-2.0 (modelo); base MIT (`jhu-clsp/mmBERT-base`) |
+| Formato de pesos | safetensors y ONNX (FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT (mmBERT-base) adaptado a clasificación de tokens, es decir, etiqueta cada token de la secuencia con una categoría de entidad sensible. No es un modelo generativo ni un MoE: la salida es un etiquetado BIO/secuencial por token, lo que lo hace adecuado para tareas de detección y redacción deterministas. La ventana de contexto de 8K permite procesar documentos largos en una sola pasada.
+El modelo es un encoder transformer de la familia ModernBERT, obtenido por fine-tuning supervisado de `jhu-clsp/mmBERT-base` para la tarea de token-classification (etiquetado BIO de entidades PII/PHI/secretos). No es un modelo generativo: produce etiquetas por token, lo que lo hace adecuado para redacción determinista y de baja latencia.
 
-El entrenamiento parte de `jhu-clsp/mmBERT-base` y utiliza varios corpus: `flintglass/PrismRedact-Corpus`, `flintglass/PrismRedact-Hard-Corpus` (sintético, Apache-2.0), `gretelai/synthetic_pii_finance_multilingual` (Apache-2.0) y `nvidia/Nemotron-PII` (NVIDIA, CC BY 4.0). La model card indica explícitamente que no se emplearon datos no comerciales de `ai4privacy`. El autor declara que la evaluación Hard comparte el mismo pipeline generador sintético que el split de entrenamiento (plantillas y dominios disjuntos), por lo que no constituye un benchmark OOD humano independiente; este es un caveat metodológico relevante. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF/DPO (no aplicable a un modelo de clasificación).
+El entrenamiento combina varios conjuntos de datos: `nvidia/Nemotron-PII` (NVIDIA, CC BY 4.0), `gretelai/synthetic_pii_finance_multilingual` (Apache-2.0) y, para la v2, `flintglass/PrismRedact-Hard-Corpus` (sintético, Apache-2.0). El autor declara explícitamente cero uso de datos no comerciales de `ai4privacy`. La innovación principal de la v2 es el endurecimiento frente a distractores «lookalike» mediante el corpus Hard, que reduce drásticamente los falsos positivos sobre cadenas que se parecen a PII sin serlo. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF/DPO (no aplica habitualmente a token-classification).
 
 ## Capacidades
 
-- Detección y redacción de PII: nombres, fechas de nacimiento, direcciones, identificadores, IBAN, números de pedido y similares.
-- Detección de PHI (información sanitaria protegida) en contextos clínicos y administrativos.
-- Detección de secretos y credenciales (secrets-detection) en texto.
-- Clasificación de tokens multilingüe (en, de, fr, es, it, nl, pt, sv, con herencia de más de 1.800 idiomas de mmBERT).
-- Procesamiento de documentos largos hasta 8K tokens (LongDoc-8K).
-- Salida compatible con el pipeline `token-classification` de transformers y con ONNX para inferencia en CPU.
-- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso por sí mismo; se integra como componente de redacción en pipelines mayores.
+- Detección y redacción de PII: nombres, fechas de nacimiento, direcciones, identificadores, IBAN, números de pedido, etc.
+- Detección de PHI (información sanitaria protegida) en documentos clínicos.
+- Detección de secretos técnicos: claves, credenciales y cadenas sensibles en código y logs.
+- Etiquetado a nivel de token con estrategia de agregación (`aggregation_strategy="simple"`) para devolver spans.
+- Procesamiento multilingüe con soporte explícito de en, de, fr, es, it, nl, pt y sv.
+- Manejo de documentos largos hasta 8K tokens en una sola pasada (LongDoc-8K).
+- Robustez frente a distractores «lookalike» (cadenas que imitan PII sin serlo).
+- No soporta tool calling ni razonamiento multi-paso (no es un modelo generativo).
 
 ## Casos de uso
 
-- Redacción de logs de aplicaciones: el modelo etiqueta PII y secretos en líneas de log antes de enviarlas a sistemas de observabilidad, reduciendo el riesgo de fuga de credenciales y datos personales.
-- Preprocesado para pipelines RAG: se redactan los documentos y consultas antes de indexarlos o enviarlos a un LLM externo, gracias a la ventana de 8K y a la baja tasa de falsos positivos sobre distractores.
-- Cumplimiento RGPD en atención al cliente: se detectan y enmascaran nombres, IBAN y fechas de nacimiento en transcripciones y correos multiidioma antes de almacenarlos.
-- Anonimización de datasets para investigación: se etiquetan entidades sensibles en corpus multilingües para publicar versiones redactadas, aprovechando el soporte de varios idiomas europeos.
-- Detección de secretos en repositorios y documentación: identifica claves y credenciales en texto plano, integrándose en pipelines CI/CD como paso de pre-commit o escaneo.
-- Enmascarado en entornos sanitarios: redacción de PHI en notas clínicas y formularios antes de compartirlos con terceros o almacenarlos en la nube.
-- Despliegue en CPU para servicios de borde: la versión ONNX FP32 permite inferencia en CPU sin GPU, adecuada para microservicios de redacción de bajo coste.
+- Redacción de PII en atención al cliente: el modelo etiqueta nombres, IBAN y fechas en transcripciones y tickets antes de almacenarlos o enviarlos a un LLM, gracias a su ventana de 8K tokens y a su baja tasa de falsos positivos sobre distractores.
+- Cumplimiento RGPD en pipelines de datos: se inserta como paso de preprocesado que anonimiza registros antes de ingerirlos en almacenes analíticos, con licencia Apache-2.0 apta para uso comercial.
+- Desidentificación de historiales clínicos: detecta PHI (nombres de pacientes, fechas, identificadores) en documentos sanitarios multilingües, con FPR declarado del 0,0% en LongDoc-8K.
+- Detección de secretos en logs y repositorios: identifica claves y credenciales en texto de logs o código antes de enviarlos a sistemas de observabilidad, reduciendo fugas accidentales.
+- Enmascarado previo a inferencia con LLM: actúa como filtro de entrada que redacta PII antes de enviar prompts a modelos generativos de terceros, mitigando riesgos de privacidad.
+- Procesamiento de documentos financieros multilingües: etiqueta IBAN, números de cuenta y datos de titulares en extractos y contratos en varios idiomas europeos.
+- Despliegue en CPU para entornos con restricciones de hardware: al ser un encoder de 307M con ONNX FP32 verificado, puede ejecutarse en servidores sin GPU para redacción en tiempo real.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (conjuntos held-out sintéticos, 8.519 documentos):
+Resultados declarados por el autor (8.519 documentos held-out):
 
-| Modelo | Token Redaction F1 (Hard) | Precision (Hard) | Recall (Hard) | FPR distractores (Hard) |
+| Modelo | Token Redaction F1 (Hard) | Precision (Hard) | Recall (Hard) | Lookalike Distractor FPR |
 |---|---:|---:|---:|---:|
 | PrismRedact-Multilingual-v2 | 98,69% | 98,94% | 98,43% | 0,27% (9/3.314) |
 | PrismRedact-Multilingual (v1) | 88,96% | 86,50% | 91,56% | 9,05% (300/3.314) |
@@ -61,47 +62,45 @@ Datos publicados en la model card (conjuntos held-out sintéticos, 8.519 documen
 | PrismRedact-Multilingual-v2 | 97,47% | 67,99% | 96,45% (0,0%) | 90,05% (0,0%) | 95,84% |
 | PrismRedact-Multilingual (v1) | 97,57% | 68,18% | 96,45% (0,0%) | 89,99% (0,0%) | 95,84% |
 
-Nota: el autor advierte que la suite Hard comparte pipeline generador sintético con el entrenamiento, por lo que los resultados no equivalen a un benchmark OOD humano independiente.
+Advertencia del autor: el conjunto de test de `PrismRedact-Hard` comparte el mismo pipeline generador sintético que el split de entrenamiento (plantillas y dominios disjuntos, pero no es un benchmark OOD independiente escrito por humanos).
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 307M parámetros, en FP32 ocupa aproximadamente 1,2 GB de pesos; en FP16 aproximadamente 0,6 GB; la inferencia requiere además memoria para activaciones y contexto (8K tokens), típicamente 2-4 GB en total en FP16.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM (RTX 3060, RTX 4090, A10, L4, A100, H100). Para lotes grandes o 8K de contexto, se recomienda L4/A10 o superior.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060/4090 y similares; también en CPU mediante ONNX FP32.
-- Opciones de despliegue: `transformers` (pipeline token-classification), ONNX Runtime (FP32 verificado), y potencialmente TGI o vLLM para token-classification (no confirmado en la información disponible); llama.cpp/Ollama no son el formato habitual para este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada; el espacio de demostración funciona en CPU, lo que sugiere latencias manejables para documentos individuales.
+- VRAM estimada para inferencia: un encoder de 307M en FP32 ocupa aproximadamente 1,2 GB de pesos; en FP16 alrededor de 0,6 GB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para alto throughput, cualquier GPU moderna (RTX 3060 en adelante, A10, L4, A100, H100) es más que suficiente.
+- Cabe en consumer GPU: sí, en todas las GPU consumer actuales e incluso en CPU.
+- Opciones de despliegue: `transformers` (pipeline de token-classification), ONNX Runtime (pesos ONNX FP32 verificados), y servidores de inferencia compatibles con endpoints (el modelo está marcado como `endpoints_compatible`). No se documentan despliegues específicos con vLLM, llama.cpp o Ollama (no aplican a token-classification).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---:|---|---|---|---|
-| PrismRedact-Multilingual-v2 | 307M | 8K | Apache-2.0 | PII/PHI/secretos multilingüe | Hugging Face, ONNX |
-| PrismRedact-Large-v2 (hermano) | 395M | no disponible | Apache-2.0 | PII/PHI/secretos | Hugging Face |
-| PrismRedact-Small-v2 (hermano) | 140M | no disponible | Apache-2.0 | PII/PHI/secretos | Hugging Face |
-| PrismRedact-Multilingual (v1) | no disponible | no disponible | Apache-2.0 | PII/PHI/secretos | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PrismRedact-Multilingual-v2 | 307M | 8K | Token-classification PII/PHI/secretos | Apache-2.0 | Hugging Face |
+| PrismRedact-Large-v2 | 395M | No disponible | Token-classification PII/PHI/secretos | Apache-2.0 (según familia) | Hugging Face |
+| PrismRedact-Small-v2 | 140M | No disponible | Token-classification PII/PHI/secretos | Apache-2.0 (según familia) | Hugging Face |
+| `jhu-clsp/mmBERT-base` (base) | No disponible | No disponible | Encoder multilingüe general | MIT | Hugging Face |
 
-No se dispone en la información proporcionada de comparativas con modelos de terceros (por ejemplo, detectores PII genéricos basados en BERT o Presidio); indicar "no disponible".
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluación Hard se basa en datos sintéticos generados por el mismo pipeline que el entrenamiento (plantillas y dominios disjuntos), por lo que puede sobreestimar el rendimiento en datos reales; no es un benchmark OOD humano independiente.
-- El rendimiento en el benchmark Gretel Multi es bajo (Span F1 67,99%), lo que indica dificultades en ese dominio financiero multilingüe concreto.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos/negativos en la etiquetación; la FPR en distractores es baja (0,27%) pero no nula.
-- Sesgos potenciales derivados de los corpus sintéticos (Nemotron-PII, Gretel) y de la distribución de plantillas; puede no cubrir formatos de PII específicos de países o sectores no representados.
-- Aunque se declaran más de 1.800 idiomas por herencia de mmBERT, el entrenamiento específico se centra en en, de, fr, es, it, nl, pt, sv; el rendimiento en otros idiomas no está validado.
-- Licencia Apache-2.0 permite uso comercial, pero la atribución a NVIDIA Nemotron-PII (CC BY 4.0) es obligatoria según la model card.
-- No es un modelo generativo: no sustituye a un LLM para tareas de razonamiento o generación; debe integrarse como componente de redacción.
-- El repositorio es pequeño en adopción (33 descargas, 0 likes en el momento de la consulta), lo que implica menor validación comunitaria.
+- El benchmark `PrismRedact-Hard` no es un conjunto OOD independiente: comparte pipeline generador sintético con el entrenamiento, por lo que las métricas pueden sobreestimar el rendimiento en datos reales.
+- El Span F1 en Gretel Multi es notablemente inferior (67,99%) frente al resto de suites, lo que sugiere menor robustez en ese dominio financiero multilingüe.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos/negativos en la etiquetación; el FPR declarado es bajo pero no nulo (0,27% en Hard).
+- Cobertura idiomática: aunque se declaran más de 1.800 idiomas, el soporte explícito y evaluado se limita a en, de, fr, es, it, nl, pt y sv; el rendimiento en otros idiomas no está verificado.
+- Licencia: Apache-2.0 para el modelo y scripts, con atribución obligatoria a NVIDIA Nemotron-PII (CC BY 4.0) y preservación del aviso MIT de `jhu-clsp/mmBERT-base`. Es apta para uso comercial.
+- Es un modelo de etiquetado, no generativo: no debe usarse para generación de texto, razonamiento ni tool calling.
+- El modelo tiene pocas descargas (40) y 0 likes en el momento de la consulta, lo que indica adopción limitada y poca validación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/PrismRedact-Multilingual-v2
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Dataset PrismRedact-Corpus: https://huggingface.co/datasets/flintglass/PrismRedact-Corpus
-- Dataset PrismRedact-Hard-Corpus: https://huggingface.co/datasets/flintglass/PrismRedact-Hard-Corpus
-- Demo en CPU: https://huggingface.co/spaces/flintglass/PrismRedact-Demo
+- Dataset Hard Corpus: https://huggingface.co/datasets/flintglass/PrismRedact-Hard-Corpus
+- Dataset Corpus: https://huggingface.co/datasets/flintglass/PrismRedact-Corpus
 - Modelo hermano Large-v2: https://huggingface.co/flintglass/PrismRedact-Large-v2
 - Modelo hermano Small-v2: https://huggingface.co/flintglass/PrismRedact-Small-v2
-- Colección Prism Open-Source Agent & RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
-- Dataset NVIDIA Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
-- Dataset Gretel PII finance multilingual: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
+- Demo interactiva en CPU: https://huggingface.co/spaces/flintglass/PrismRedact-Demo
+- Colección Prism Open Agent & RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Dataset Nemotron-PII (atribución CC BY 4.0): https://huggingface.co/datasets/nvidia/Nemotron-PII

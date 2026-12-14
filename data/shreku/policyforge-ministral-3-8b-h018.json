@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "id": "shreku/policyforge-ministral-3-8b-h018",
+  "slug": "shreku-policyforge-ministral-3-8b-h018",
+  "author": "shreku",
+  "url": "https://huggingface.co/shreku/policyforge-ministral-3-8b-h018",
+  "created_at": "2026-12-14T07:48:11.000Z",
+  "updated_at": "2026-12-14T07:48:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo-competition",
+    "policyforge",
+    "ft-mistral",
+    "smpo",
+    "lora",
+    "policy-compilation",
+    "code-generation",
+    "execution-verified",
+    "en",
+    "base_model:mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "base_model:adapter:mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 730253392,
+  "storage_human": "730 MB",
+  "context_length": null,
+  "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Execution-Verified Policy Amendment Compilation",
+      "dataset": "Real Federal Statutes (17 eCFR + Catala)",
+      "metric": "Family-Macro B1 (s303, +22.78 pp vs Base 61.86%)",
+      "value": 84.64
+    },
+    {
+      "task": "Complex Policy Amendment Compilation",
+      "dataset": "PolicyForge dev-hard (3-seed mean)",
+      "metric": "3-Seed Mean B1 (s303, +15.04 pp vs Base 10.12%)",
+      "value": 25.16
+    },
+    {
+      "task": "General Capability Retention (B6)",
+      "dataset": "B6 General Retention Suite (IFEval / GSM8K / MMLU-Pro)",
+      "metric": "IFEval (35/42 vs Base 30/42)",
+      "value": 83.3
+    },
+    {
+      "task": "General Capability Retention (B6)",
+      "dataset": "B6 General Retention Suite (IFEval / GSM8K / MMLU-Pro)",
+      "metric": "GSM8K (187/200 vs Base 183/200)",
+      "value": 93.5
+    },
+    {
+      "task": "General Capability Retention (B6)",
+      "dataset": "B6 General Retention Suite (IFEval / GSM8K / MMLU-Pro)",
+      "metric": "MMLU-Pro (118/200 vs Base 115/200)",
+      "value": 59
+    },
+    {
+      "task": "Sealed OOD Policy Compilation (Honest Disclosure)",
+      "dataset": "Sealed 24-AST fresh_blind_v5 (5,760 pairs)",
+      "metric": "Macro B1 (s303, -4.81 pp vs Base 56.06%, +5.97 pp vs Base+H-020 45.28%)",
+      "value": 51.25
+    }
+  ],
+  "sources": []
+}

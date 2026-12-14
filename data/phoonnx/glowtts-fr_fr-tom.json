@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/glowtts-fr_fr-tom-gruut",
-  "renamed_at": "2026-11-17T03:59:40.245Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/glowtts-fr_fr-tom-gruut",
+  "renamed_at": "2026-12-14T06:23:00.014Z",
   "benchmarks": [],
   "sources": []
 }

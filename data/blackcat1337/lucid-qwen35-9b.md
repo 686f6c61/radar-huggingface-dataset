@@ -2,104 +2,99 @@
 
 ## Resumen
 
-LucidQwen-9B es un ajuste fino (post-entrenamiento) del modelo multimodal Qwen3.5-9B de Alibaba, desarrollado por el usuario BlackCat1337 (equipo liderado por @B143KC47) para la competición White Circle Halo en su modalidad `ft-hf`. El objetivo concreto del ajuste es mejorar el anclaje espacial 3D en entornos reales y la capacidad de abstención epistémica cuando existe oclusión física, es decir, que el modelo reconozca cuándo no puede determinar la posición de un objeto porque está tapado, en lugar de alucinar una respuesta.
+LucidQwen-9B es un ajuste fino del modelo multimodal Qwen3.5-9B desarrollado por el usuario BlackCat1337 en el contexto de la competición White Circle Halo (pista ft-hf). El objetivo declarado es mejorar el anclaje espacial en 3D sobre imagenes reales y la abstencion epistémica ante oclusiones fisicas, es decir, que el modelo reconozca cuando un objeto esta parcialmente oculto y no invente su geometria o identidad. El checkpoint se distribuye como safetensors en bf16 de forma autonoma, con licencia Apache-2.0.
 
-El modelo parte de la arquitectura híbrida de Qwen3.5-9B, que combina atención clásica con módulos GatedDeltaNet, y conserva intacto el codificador visual: los 333 tensores de visión y proyector se verificaron bit a bit idénticos al modelo base. El entrenamiento se limita a un LoRA sobre el modelo de lenguaje (r=32, alpha=64) fusionado mediante PEFT con interpolación WiSE-FT a lambda=1.00.
+El modelo parte de la arquitectura hibrida de Qwen3.5-9B (combinacion de atencion clasica y modulos GatedDeltaNet, segun los nombres de modulo citados en la model card) y aplica un LoRA unicamente sobre el modelo de lenguaje, manteniendo congelado el codificador visual. La interpolacion WiSE-FT con lambda=1.00 sobre los pesos originales permite publicar un unico checkpoint sin necesidad de cargar adaptadores por separado. El resultado es un modelo orientado a tareas de vision-lenguaje con enfasis en razonamiento espacial y calibracion de la incertidumbre.
 
-Con 9.653 millones de parámetros y pesos en bf16 (19,3 GB de repositorio), se distribuye bajo licencia Apache-2.0, la misma que el modelo base. Es relevante para quienes trabajan en robótica, percepción visual y razonamiento espacial, porque demuestra una mejora medible en benchmarks de oclusión sin degradar las capacidades generales del modelo original.
+La relevancia actual reside en que aborda un fallo tipico de los VLM en robótica y percepción: la tendencia a alucinar objetos ocluidos. Segun la model card, el ajuste reduce la tasa de alucinacion por oclusion en T-LESS del 100% al 77,42% y mejora la precision macro de escena en 5,50 puntos porcentuales, manteniendo cero abstenciones falsas. El tamano de parametros no esta verificado oficialmente; el nombre del modelo sugiere 9B, pero no se debe inferir de ahi el tamano de pesos ni la VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (atención clásica + GatedDeltaNet) con codificador visual congelado; base Qwen3.5-9B |
-| Parametros totales | 9.653.104.368 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el checkpoint publicado es bf16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer hibrido multimodal (atencion clasica + GatedDeltaNet) sobre Qwen3.5-9B; vision encoder congelado |
+| Parametros totales | no disponible (el nombre sugiere 9B, no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bf16; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16, sin symlinks) |
+| Formato de pesos | safetensors (bf16, standalone, sin symlinks) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura híbrida de Qwen3.5-9B: capas de atención estándar combinadas con módulos GatedDeltaNet (atención lineal con estado recurrente), más un codificador visual y un proyector multimodal. El ajuste no toca ni la visión ni el proyector: los 333 tensores de `model.visual.*` y `mtp.*` se verificaron idénticos bit a bit al checkpoint base `Qwen/Qwen3.5-9B@c20223623576` (SHA-256 67a46fe469185f41cc313544233992dc2c18fb5bd3c6a8abbab08d70f8cb2770).
+El modelo es un fine-tune del checkpoint Qwen/Qwen3.5-9B (revision c202236235762e1c871ad0ccb60c8ee5ba337b9a). La arquitectura subyacente es hibrida: la model card menciona modulos `self_attn` y `linear_attn` con proyecciones `in_proj_qkv`, `in_proj_z` y `out_proj`, lo que corresponde a capas GatedDeltaNet combinadas con atencion clasica. El entrenamiento aplica un LoRA solo sobre el modelo de lenguaje (`r=32`, `alpha=64`, `lr=2.0e-5`, 1 epoca, semilla 43) dirigido mediante regex a 104 modulos de atencion del LM y GatedDeltaNet, generando 208 tensores LoRA. No se modifican las capas MLP, el codificador visual (`model.visual.*`) ni los tensores `mtp.*`.
 
-El entrenamiento consistió en un LoRA exclusivamente sobre el modelo de lenguaje, con `r=32`, `alpha=64`, `lr=2.0e-5`, una época, `seed=43` y `report_to=none`. Los módulos objetivo se seleccionaron por regex estricta sobre las proyecciones de atención (`q/k/v/o_proj`) y los módulos GatedDeltaNet (`in_proj_qkv`, `in_proj_z`, `out_proj`), sumando 104 módulos y 208 tensores LoRA, sin tocar las MLP para evitar memorización. La fusión se hizo con PEFT en streaming y una interpolación WiSE-FT a lambda=1.00 anclada al peso original W_0.
-
-Los datos de entrenamiento provienen del dataset público `BlackCat1337/gemma-trace-v5-train` (revisión 2e6e74e4, 6094 filas), con licencias permisivas verificadas (Apache-2.0, CC-BY-4.0, CC0-1.0, MIT) y sin violaciones del firewall de splits ni duplicados. La selección del lambda se hizo únicamente sobre validación abierta (T-LESS-180 + General-Check-150), sin tocar los splits de test sellados. Se usó una plantilla de mensaje de asistente `<|im_start|>assistant\n`, `pad_token` `<|endoftext|>` y `eos_token` `<|im_end|>`, con `max_image_pixels=589824`.
+La exportacion se realiza mediante un merge PEFT en streaming e interpolacion WiSE-FT con lambda=1.00 anclada a los pesos originales W_0. La model card verifica que los 333 tensores del modulo visual y proyector son bit a bit identicos al modelo base (SHA-256 67a46fe4...). Los datos de entrenamiento publicos suman 5.456 filas unicas (5.136 ejemplos visuales y 320 de replay de texto); usando dos veces cada ejemplo de replay se alcanzan 5.776 filas efectivas. La mezcla historica tenia 6.094 filas; se omiten el replay de DocVQA y 158 ejemplos de LINEMOD. La configuracion fija `max_image_pixels=589824`, plantilla de mensaje de asistente con etiquetas im_start/im_end y `pad_token` igual a endoftext.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre pares imagen-texto (pipeline `image-text-to-text`).
-- Anclaje espacial 3D: localización de objetos en escenas reales, con mejora medida de +5,50 pp en precisión macro de escena T2/T3 sobre T-LESS.
-- Abstención bajo oclusión: el modelo reconoce cuándo un objeto está tapado y evita responder con una posición inventada (reducción de alucinación de oclusión de 100% a 77,42% en la métrica U+).
-- Razonamiento espacial en interiores y escenas de robótica (evaluado en RoboSpatial-Home y ERQA, según la documentación de la competición).
-- Capacidades generales de visión-lenguaje preservadas: 116/150 en General-Check-150 frente a 111/150 del base.
-- Conversacional multi-turno (tag `conversational`).
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multimodal sobre pares imagen-texto.
+- Anclaje espacial en 3D y razonamiento sobre geometria de escenas reales.
+- Abstencion ante oclusion: el modelo puede declarar que un objeto esta oculto en lugar de inventarlo.
+- Respuesta conversacional multi-turno (pipeline image-text-to-text).
+- Capacidad general multimodal y de texto preservada respecto al modelo base, segun la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking, vision adicional, audio: no disponible; solo se confirma vision y texto.
 
 ## Casos de uso
 
-- Robótica de manipulación con oclusión: el modelo puede estimar la posición de objetos parcialmente tapados en un entorno de picking y, cuando la evidencia visual no basta, abstenerse en lugar de dar una coordenada errónea; es adecuado porque su entrenamiento se centró precisamente en reducir la alucinación de oclusión (U+ de 100% a 77,42%).
-- Verificación de inventario en estanterías: dado un par imagen-texto, el modelo localiza productos y señala cuáles están ocultos tras otros; la mejora de +5,50 pp en T-LESS T2/T3 lo hace útil para conteo en almacenes.
-- Asistencia a operarios en realidad aumentada: integrado en un pipeline de captura de cámara, responde a preguntas del tipo "¿dónde está la pieza X?" y admite "no visible" como respuesta válida, lo que evita instrucciones incorrectas.
-- Control de calidad en líneas de montaje: el modelo puede inspeccionar imágenes de piezas y determinar si un componente está presente, ausente o tapado por otro, con abstención explícita en el tercer caso.
-- Evaluación de modelos de percepción: sirve como referencia de comparación para medir cuánto alucina un VLM bajo oclusión, usando sus métricas U+ y F+ como línea base reproducible.
-- Investigación en razonamiento espacial: el checkpoint permite reproducir los experimentos de la competición White Circle Halo (T-LESS, YCB-V, RoboSpatial-Home, ERQA, OCID) sin necesidad de reentrenar, ya que los pesos bf16 son autónomos.
-- Generación de descripciones de escena con incertidumbre calibrada: en aplicaciones de accesibilidad o documentación técnica, el modelo puede describir una imagen e indicar qué partes no son visibles, en lugar de rellenar huecos.
+- Inspeccion robotica de escenas con oclusion: el modelo puede analizar imagenes de un brazo robotico y determinar si un objeto esta parcialmente oculto, absteniendose de predecir su pose cuando la evidencia visual es insuficiente. Es adecuado por su entrenamiento especifico en abstencion ante oclusion (reduccion de alucinacion del 100% al 77,42% en T-LESS).
+- Control de calidad en lineas de montaje: dado que el modelo razona sobre geometria 3D, puede verificar si componentes estan correctamente posicionados y señalar incertidumbre cuando la vista no permite confirmarlo.
+- Asistencia a operarios con gafas de realidad aumentada: el modelo puede describir la posicion relativa de piezas en una escena capturada por camara, usando su capacidad de grounding espacial.
+- Anotacion semiautomatica de datasets de vision: el modelo puede preetiquetar objetos y marcar explicitamente los que estan ocluidos, reduciendo falsos positivos en pipelines de etiquetado.
+- Navegacion asistida en entornos interiores: interpretacion de imagenes de camara para identificar obstaculos parcialmente ocultos y comunicar el nivel de certeza al sistema de planificacion.
+- Evaluacion de modelos VLM en investigacion: sirve como referencia de calibracion epistémica para comparar la tasa de alucinacion bajo oclusion frente a otros VLM de tamano similar.
+- Analisis de imagenes medicas o tecnicas con regiones enmascaradas: la model card indica que algunas imagenes de entrenamiento y evaluacion contienen mascaras de privacidad, por lo que el modelo esta expuesto a ese tipo de entradas; util para entornos con anonimizacion parcial.
 
 ## Benchmarks y rendimiento
 
-Datos de validación abierta publicados en la model card (T-LESS-180 + General-Check-150), comparando el modelo base con el ajuste final a lambda=1.00:
+Resultados de validacion abierta (T-LESS-180 + General-Check-150) reportados en la model card:
 
-| Metrica | Base (Qwen3.5-9B) | LucidQwen-9B (λ=1.00) | Delta |
+| Metrica | Base Qwen3.5-9B | LucidQwen-9B (lambda=1.00) | Delta |
 |---|---:|---:|---:|
 | T-LESS T2/T3 Scene-Macro Accuracy | 55,98% | 61,49% | +5,50 pp |
 | T-LESS Occlusion Hallucination (U+ ↓) | 100,00% | 77,42% | -22,58 pp |
 | T-LESS False Abstention (F+ ↓) | 0,00% | 0,00% | +0,00 pp |
 | General-Check-150 (5 ejes) | 111/150 | 116/150 | +5 items |
 
-La model card indica que los resultados completos de 3 semillas sobre los 7 benchmarks (incluidos YCB-V, cf_synth, ERQA, RoboSpatial-Home y OCID sellados) se reportan en `competition/SUBMISSION.md` y `competition/submission.yaml` de la rama `ft-hf-qwen`, pero esos datos no están incluidos en la información disponible. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar de texto en la información disponible.
+La model card indica que los resultados historicos de 3 semillas sobre los 7 benchmarks (incluyendo YCB-V, cf_synth, ERQA, RoboSpatial-Home y OCID sellados) estan en `competition/SUBMISSION.md` y `competition/submission.yaml` de la rama `ft-hf-qwen`, pero no se incluyen en la informacion disponible. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: alrededor de 19-20 GB solo para pesos, más overhead de activaciones y del codificador visual; se recomienda un mínimo de 24 GB para contexto corto.
-- En cuantización de 8 bits: aproximadamente 10-11 GB de pesos; en 4 bits: aproximadamente 5-6 GB, aunque no se documentan variantes cuantizadas oficiales.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para bf16 con contexto largo; RTX 4090 (24 GB) puede ejecutar bf16 con contexto limitado.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) en bf16 con contexto moderado, y en GPUs de 12-16 GB si se cuantiza a 8 o 4 bits.
-- Opciones de despliegue: transformers (librería declarada), compatible con endpoints de Hugging Face; vLLM, llama.cpp, Ollama y TGI no están confirmados en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repo ocupa 19,3 GB en bf16, pero no se debe inferir de ahi la VRAM exacta sin verificar el numero de parametros.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; depende del tamano real de parametros y de la cuantizacion, que no se documenta.
+- Opciones de despliegue: transformers (libreria declarada). No se confirman vLLM, llama.cpp, Ollama ni TGI; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints gestionados de Hugging Face.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LucidQwen-9B | 9,65 B | No disponible | VLM con anclaje espacial y abstención bajo oclusión | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen3.5-9B (base) | ~9,65 B | No disponible | VLM generalista | Apache-2.0 | Hugging Face (modelo oficial) |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| LucidQwen-9B | no disponible (nombre sugiere 9B) | no disponible | VLM con abstencion ante oclusion | Apache-2.0 | Hugging Face (29 descargas) |
+| Qwen/Qwen3.5-9B (base) | 9B (segun nombre) | no disponible | VLM generalista | Apache-2.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La información disponible solo permite comparar de forma fiable con el modelo base, del que LucidQwen-9B mejora en T-LESS (+5,50 pp) y General-Check-150 (+5 items) a costa de mantener la misma licencia y tamaño. No se dispone de datos de otros modelos comparables de la misma categoría en la documentación consultada.
+La unica comparacion documentada es contra el modelo base, con las metricas de la tabla de benchmarks. No se dispone de datos de otros VLM comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste se limita al modelo de lenguaje: la percepción visual es exactamente la del Qwen3.5-9B original, por lo que los errores del codificador visual no se corrigen.
-- La tasa de alucinación de oclusión sigue siendo del 77,42% en T-LESS: el modelo mejora pero dista mucho de ser fiable para decisiones críticas de seguridad sin verificación humana.
-- La abstención falsa (F+) es del 0,00%, lo que sugiere que el modelo no está sobre-absteniendo en la validación abierta, pero este dato no se ha confirmado en los splits sellados según la información disponible.
-- El lambda=1.00 de WiSE-FT equivale prácticamente a usar los pesos fusionados sin interpolación con el base; no se ha explorado el compromiso entre capacidades generales y especialización.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingüe más allá del que herede del base.
-- No se han publicado resultados en benchmarks estándar de texto (MMLU, HumanEval, GSM8K), por lo que no se puede evaluar la degradación en capacidades generales de lenguaje.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación independiente.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, el modelo se publicó en el contexto de una competición y su mantenimiento futuro no está garantizado.
-- El contexto máximo no está documentado; no se debe asumir el del modelo base sin verificarlo.
+- La tasa de alucinacion por oclusion sigue siendo del 77,42% en T-LESS: el modelo mejora pero no elimina el fallo, por lo que no debe usarse como unica fuente de verdad en tareas criticas de seguridad.
+- El ajuste se limita al modelo de lenguaje; el codificador visual esta congelado, lo que acota la mejora a la interpretacion linguistica y al razonamiento sobre caracteristicas visuales ya existentes.
+- Los datos de entrenamiento publicos omiten el replay de DocVQA y 158 ejemplos de LINEMOD; los resultados pueden no ser reproducibles exactamente con el dataset publicado.
+- Algunas imagenes de entrenamiento (HomebrewedDB) y evaluacion (T-LESS) contienen mascaras de privacidad; el comportamiento sobre imagenes sin enmascarar puede diferir.
+- La evaluacion OCR-30 no se distribuye, por lo que no es posible verificar el rendimiento en tareas OCR.
+- No se documentan idiomas soportados ni sesgos conocidos; se desconoce el comportamiento fuera del ingles o de dominios industriales.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-9B impone sus propios terminos, que deben revisarse.
+- El numero de parametros no esta verificado y el repo de 19,3 GB no debe usarse para estimar VRAM o requisitos de despliegue.
+- Modelo con muy poca traccion (29 descargas, 0 likes) y sin validacion independiente; tratar los benchmarks como resultados autoinformados por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BlackCat1337/lucid-qwen35-9b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Dataset de entrenamiento: https://huggingface.co/datasets/BlackCat1337/gemma-trace-v5-train
-- Repositorio de la competición: https://github.com/whitecircle/halo
-- Documentación de la sumisión (rama `ft-hf-qwen`): `competition/SUBMISSION.md` y `competition/submission.yaml` en el repositorio de la competición (no se proporciona URL directa en la información disponible).
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio de la competicion: https://github.com/whitecircle/halo

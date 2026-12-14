@@ -2,97 +2,78 @@
 
 ## Resumen
 
-FastH3_V2-LoRA-Experimental es un adaptador LoRA publicado por el usuario QrusherZA en Hugging Face, descrito por su propio autor como un "extracto experimental" del modelo FastH3 y con un grado de experimentalidad que el propio autor califica de alto. No se trata de un modelo base completo, sino de un adaptador que se aplica sobre FastH3 mediante un nodo personalizado de ComfyUI, lo que sitúa el artefacto en el ecosistema de generación por difusión y no en el de los modelos de lenguaje.
+FastH3_V2-LoRA-Experimental es un extracto experimental del modelo FastH3, publicado por el usuario QrusherZA en Hugging Face. Se distribuye como un par de archivos: un LoRA de rango 64 en fp16 (`FastH3_8Step_V2_r64_fp16.safetensors`) y un archivo de soporte en bf16 (`FastH3_8Step_V2_support_bf16.safetensors`), que deben colocarse en el directorio `models/loras` de ComfyUI. El autor lo describe explicitamente como "altamente experimental" y no proporciona model card tecnica, licencia ni idiomas.
 
-El repositorio contiene dos ficheros de pesos, `FastH3_8Step_V2_r64_fp16.safetensors` y `FastH3_8Step_V2_support_bf16.safetensors`, que deben colocarse en el directorio `models/loras` de una instalación de ComfyUI. La nomenclatura de los ficheros indica un rango de LoRA de 64 (`r64`), una variante de precisión fp16 para el adaptador principal y un fichero de soporte en bf16, así como un régimen de inferencia en 8 pasos (`8Step`) y la versión 2 de la receta.
+El paquete esta pensado para aplicarse sobre el modelo base FastH3 mediante un nodo personalizado de ComfyUI desarrollado por el mismo autor (ComfyUI-QrusherFastH3), lo que sugiere un enfoque orientado a generacion de imagen o video dentro de flujos de trabajo de ComfyUI mas que a generacion de texto. El nombre "8Step" apunta a un LoRA de destilacion por pasos (step distillation) que permitiria inferencia en 8 pasos, y "VSA" a un componente adicional que el autor menciona haber fusionado experimentalmente en una variante llamada `10Eros_Max_h3_hybrid_beta5`.
 
-La relevancia de esta ficha es limitada y hay que ser honesto al respecto: pese a que el repositorio ocupa 8,4 GB, no se ha publicado información sobre la arquitectura del modelo base, el número de parámetros, la longitud de contexto, los idiomas soportados, la licencia ni resultados de evaluación. La model card se limita a instrucciones de instalación y a una imagen de ejemplo del cableado en ComfyUI. Cualquier uso en producción requiere verificar previamente la licencia del modelo base FastH3, que no se declara en este repositorio.
+La relevancia de esta ficha es limitada y debe interpretarse con cautela: no hay informacion publicada sobre arquitectura, parametros, contexto, benchmarks ni licencia, y el repositorio tiene 0 descargas en el momento de la consulta. Es un artefacto de investigacion temprana, no un modelo listo para produccion, y su evaluacion requiere inspeccion directa de los pesos y del codigo del nodo de ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre el modelo base FastH3; arquitectura del base no especificada) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Arquitectura | no disponible (se distribuye como LoRA + archivo de soporte sobre el modelo base FastH3) |
+| Parametros totales | no disponible (el repositorio ocupa 100,2 GB, pero no se desglosa el tamano de cada componente) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; los ficheros publicados son safetensors en fp16 (adaptador principal) y bf16 (fichero de soporte) |
+| Tipos de cuantizacion | pesos distribuidos en fp16 (LoRA) y bf16 (archivo de soporte); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card no declara licencia; la ficha de Hugging Face solo incluye la etiqueta `region:us`) |
-| Formato de pesos | safetensors (`FastH3_8Step_V2_r64_fp16.safetensors`, `FastH3_8Step_V2_support_bf16.safetensors`) |
-
-Datos adicionales verificables del repositorio: tamano total de 8,4 GB, 0 descargas y 0 likes en el momento de la consulta, creado el 16 de septiembre de 2026 y actualizado el mismo dia. Pipeline declarado: no disponible.
+| Licencia | no disponible |
+| Formato de pesos | safetensors (fp16 y bf16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base FastH3 ni sobre el procedimiento de entrenamiento del adaptador. El unico dato tecnico disponible en la nomenclatura de los ficheros es que se trata de una LoRA de rango 64 (`r64`), distribuida en dos piezas: el adaptador propiamente dicho en fp16 y un fichero de soporte en bf16 que el nodo de ComfyUI necesita para aplicarla. El nombre `8Step` sugiere una receta de inferencia en 8 pasos, habitual en variantes destiladas para muestreo rapido, pero la informacion proporcionada no confirma ni el metodo de destilacion ni el de entrenamiento.
+No se dispone de informacion sobre la arquitectura del modelo base FastH3 ni sobre la del LoRA. El nombre del archivo, `FastH3_8Step_V2_r64_fp16`, indica un LoRA de rango 64 en precision fp16, y el sufijo "8Step" sugiere un entrenamiento orientado a reducir el numero de pasos de muestreo a 8, probablemente mediante destilacion por pasos (step distillation) o un esquema de destilacion de trayectoria. El archivo `FastH3_8Step_V2_support_bf16.safetensors` se presenta como un "support file" que debe cargarse junto al LoRA, sin que el autor detalle su funcion (podria contener embeddings, moduladores o pesos auxiliares del nodo de ComfyUI).
 
-No hay datos sobre el numero de tokens, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como atencion lineal o decodificacion especulativa. Tampoco se documenta el procedimiento exacto que sigue el nodo personalizado `ComfyUI-QrusherFastH3` para fusionar el adaptador con el modelo base.
+El autor menciona una "VSA" (siglas no desglosadas en la model card) y una fusion experimental del LoRA y la VSA en la variante `10Eros_Max_h3_hybrid_beta5`. No se documentan datos de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas adicionales. Toda la informacion disponible es la model card, que es minima y no incluye detalles de entrenamiento.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision en la informacion disponible.
-- Por la naturaleza del artefacto (LoRA aplicada mediante un nodo de ComfyUI) y por la nomenclatura de los ficheros, el uso previsto es la generacion de contenido en un pipeline de difusion, si bien esta afirmacion es una inferencia a partir del contexto de publicacion y no un dato declarado por el autor.
-- No se declara soporte de tool calling ni de function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingues ni un listado de idiomas.
-- No se declaran modos especiales (thinking mode, audio, vision) ni caracteristicas adicionales.
+- Aplicacion de un LoRA de rango 64 sobre el modelo base FastH3 dentro de ComfyUI, mediante el nodo personalizado del autor.
+- Muestreo en 8 pasos segun la nomenclatura del archivo, presumiblemente orientado a acelerar la generacion respecto al modelo base.
+- Carga de un archivo de soporte en bf16 junto al LoRA, requerido por el flujo de trabajo del nodo.
+- Fusion experimental con el componente VSA en la variante `10Eros_Max_h3_hybrid_beta5`.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingues.
+- No se documenta modo thinking ni capacidades multimodales mas alla de lo que pueda implicar el modelo base, que no se especifica.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades funcionales, los casos de uso solo pueden formularse como escenarios plausibles condicionados a la verificacion previa del modelo base FastH3 y de su licencia. Cada uno se marca con su nivel de incertidumbre.
-
-- Pruebas de generacion rapida en ComfyUI: instalar el nodo `ComfyUI-QrusherFastH3`, depositar los dos safetensors en `models/loras` y ejecutar el flujo del ejemplo publicado para evaluar visualmente el resultado de la receta de 8 pasos. Es el unico escenario respaldado directamente por la model card.
-- Experimentacion con destilacion few-step: si la etiqueta `8Step` corresponde efectivamente a una receta destilada, el adaptador permitiria comparar calidad frente a muestreos de 20-50 pasos en el mismo modelo base. Requiere confirmacion del autor.
-- Ajuste de estilo sobre un modelo base ya desplegado: una LoRA de rango 64 puede actuar como capa de personalizacion de bajo coste sin necesidad de reentrenar el modelo completo, siempre que el base lo permita por licencia.
-- Investigacion sobre interoperabilidad de adaptadores: el par de ficheros fp16/bf16 y el nodo de soporte permiten estudiar como se resuelve la carga de un adaptador con fichero auxiliar en ComfyUI.
-- Prototipado artistico interno: uso en un entorno controlado para generar bocetos o variaciones, asumiendo la condicion de "altamente experimental" declarada por el autor.
-- Docencia y divulgacion sobre LoRAs: el repositorio sirve como ejemplo minimo de publicacion de un adaptador con dependencia de nodo externo, util para explicar el flujo de trabajo en ComfyUI.
-
-No se recomienda ningun caso de uso en produccion sin resolver antes la licencia y la procedencia del modelo base.
+- Prototipado de flujos de generacion en ComfyUI: el LoRA se carga en `models/loras` y se conecta mediante el nodo ComfyUI-QrusherFastH3 para experimentar con muestreo en 8 pasos sobre el modelo base FastH3.
+- Investigacion sobre destilacion por pasos: util para estudiar como un LoRA de rango 64 modifica el comportamiento de muestreo de un modelo base y si la reduccion a 8 pasos mantiene calidad aceptable.
+- Evaluacion de la tecnica VSA: la variante fusionada `10Eros_Max_h3_hybrid_beta5` permite comparar el efecto de integrar el LoRA y el componente VSA en un unico artefacto.
+- Pruebas de compatibilidad de nodos personalizados: sirve para validar la integracion del nodo del autor con distintas versiones de ComfyUI y de los archivos de soporte.
+- Reproduccion de experimentos de la comunidad: al ser un artefacto publico y pequeno en numero de descargas, es adecuado para auditar pesos y comparar resultados con otras variantes de FastH3.
+- Formacion y documentacion: puede usarse como ejemplo didactico de como se empaqueta un LoRA experimental con un archivo de soporte y un nodo de ComfyUI asociado.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-No hay datos de MMLU, HumanEval, GSM8K, FID, CLIP score ni de ninguna otra metrica, ni tampoco cifras de latencia o throughput medidas por el autor.
-
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. No se publica el tamano del modelo base ni la huella del adaptador en memoria.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible. El repositorio pesa 8,4 GB, pero ese dato corresponde al conjunto de ficheros descargables y no permite deducir por si solo el consumo de VRAM de la inferencia.
-- Opciones de despliegue: el unico mecanismo documentado es ComfyUI junto con el nodo personalizado `ComfyUI-QrusherFastH3`. No se mencionan vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput estimados: no disponible.
-
-Se recomienda consultar la documentacion del modelo base FastH3 antes de planificar cualquier despliegue.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 100,2 GB, pero no se desglosa cuanto corresponde al LoRA, al archivo de soporte ni a posibles pesos adicionales; el requisito real depende del modelo base FastH3, que no se documenta.
+- GPU recomendadas: no disponible. Sin conocer el tamano del modelo base no puede determinarse si requiere A100, H100, RTX 4090 u otras.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y del modo de carga en ComfyUI.
+- Opciones de despliegue: ComfyUI con el nodo personalizado ComfyUI-QrusherFastH3 (https://github.com/ThirenG187/ComfyUI-QrusherFastH3). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el sufijo "8Step" sugiere un objetivo de 8 pasos de muestreo, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables identificados en la informacion proporcionada. La model card no cita alternativas, no se declara la familia del modelo base y la busqueda web realizada no ha devuelto resultados relacionados con FastH3 ni con adaptadores LoRA: los unicos enlaces recuperados corresponden a sitios de agenda de conciertos en Francia (tousmesconcerts.fr, agendaza.fr, comuslive.com, agenda-des-concerts.com y pulse-map.live) y son irrelevantes para esta ficha.
-
-| Aspecto | FastH3_V2-LoRA-Experimental | Alternativas |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Longitud de contexto | no disponible | no disponible |
-| Rendimiento | sin benchmarks publicados | no disponible |
-| Licencia | no disponible | no disponible |
-| Disponibilidad | Hugging Face, 0 descargas y 0 likes en la consulta | no disponible |
+No disponible. La informacion proporcionada no identifica modelos comparables de la misma categoria, y el autor no ofrece referencias a alternativas. Cualquier comparacion requeriria conocer primero la naturaleza y el tamano del modelo base FastH3.
 
 ## Limitaciones y advertencias
 
-- El propio autor califica el artefacto de "altamente experimental", por lo que no debe considerarse estable.
-- No se declara licencia en el repositorio, ni para el adaptador ni para el modelo base FastH3. Esto impide cualquier uso comercial o redistribution sin aclaracion previa por parte del autor.
-- Dependencia de un nodo externo alojado en un repositorio de GitHub de terceros (`ComfyUI-QrusherFastH3`), lo que anade riesgo de mantenimiento, seguridad de la cadena de suministro y compatibilidad de versiones.
-- El repositorio presenta 0 descargas y 0 likes, y no hay evidencia publica de validacion por parte de la comunidad.
-- No se documentan sesgos, comportamiento frente a alucinacion, limitaciones de contexto ni cobertura idiomatica, por lo que no es posible evaluar estos riesgos.
-- No hay informacion sobre el dataset de entrenamiento ni sobre la procedencia de los datos, lo que impide valorar riesgos de derechos de autor o de contenido inapropiado.
-- No se han publicado resultados de evaluacion de ningun tipo, de modo que la calidad del adaptador es desconocida.
-- Advertencia de seguridad: la model card incluye instrucciones de instalacion y una imagen de cableado; deben tratarse unicamente como material de referencia y no como instrucciones a ejecutar sin revision.
+- El autor califica el artefacto como "altamente experimental"; no debe considerarse estable ni apto para produccion.
+- No se publica licencia, por lo que el uso comercial y la redistribucion son inciertos y requieren contacto con el autor.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma; al no haber model card tecnica, no pueden evaluarse.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- El funcionamiento depende de un nodo personalizado de ComfyUI mantenido por el autor; cambios en ComfyUI o en el nodo pueden romper la integracion.
+- El archivo de soporte en bf16 es obligatorio segun la model card; omitirlo o mezclar versiones puede producir resultados incorrectos.
+- El tamano del repositorio (100,2 GB) implica requisitos de almacenamiento y transferencia considerables antes de cualquier prueba.
+- No se especifica la procedencia de los datos de entrenamiento ni si el LoRA se entreno sobre material con derechos de autor, lo que anade riesgo legal.
 
 ## Enlaces
 
-- Ficha del modelo en Hugging Face: https://huggingface.co/QrusherZA/FastH3_V2-LoRA-Experimental
-- Nodo personalizado para ComfyUI: https://github.com/ThirenG187/ComfyUI-QrusherFastH3
-- Imagen de ejemplo del cableado en ComfyUI: https://cdn-uploads.huggingface.co/production/uploads/66c3d49ca03b764ca94adb74/MBuoLXY85y9u7X-1A9QRP.png
-- Paper, blog tecnico, repositorio del modelo base y demo: no disponibles en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/QrusherZA/FastH3_V2-LoRA-Experimental
+- Nodo de ComfyUI del autor: https://github.com/ThirenG187/ComfyUI-QrusherFastH3
+- Imagen de ejemplo de conexion: https://cdn-uploads.huggingface.co/production/uploads/66c3d49ca03b764ca94adb74/MBuoLXY85y9u7X-1A9QRP.png

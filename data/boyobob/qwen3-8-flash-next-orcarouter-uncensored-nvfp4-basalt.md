@@ -2,103 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next OrcaRouter-Uncensored NVFP4 Basalt es una conversión del checkpoint no censurado de OrcaRouter (derivado a su vez de Qwen3.8-Flash-Next) al formato propietario `.basalt` del motor de inferencia Basalt. Lo publica el usuario boyobob y su propósito es empaquetar en un único fichero autocontenido los pesos, el tokenizer, la plantilla de chat, el drafter MTP, el proyector de visión y el perfil de expertos, de modo que el modelo se pueda ejecutar directamente sin conversión adicional.
+Qwen3.8-Flash-Next OrcaRouter-Uncensored NVFP4 Basalt es una conversión al motor de inferencia Basalt del checkpoint abliterado de OrcaRouter, que a su vez deriva del modelo multimodal Qwen3.8-Flash-Next. El resultado es un único fichero `.basalt` autocontenido de 122,6 GiB que incluye pesos, tokenizador, plantilla de chat, drafter MTP para decodificación especulativa, proyector de visión y perfil de expertos. Lo publica el usuario boyobob, no el equipo de Qwen, y su interés práctico reside en que empaqueta un MoE multimodal de 262.144 tokens de contexto en un formato listo para servir sin conversión adicional.
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales (entrada de imagen y texto) y una ventana de contexto de 262.144 tokens. La cuantización de los expertos enrutados es NVFP4 (formato de 4 bits de NVIDIA), mientras que las proyecciones densas se almacenan en Q8_0; el conjunto pesa 122,6 GiB en disco. La peculiaridad principal es que OrcaRouter ha aplicado abliteration (eliminación del comportamiento de rechazo), por lo que el modelo responde a peticiones que el Qwen3.8-Flash-Next original rechazaría.
+El modelo conserva la arquitectura Mixture-of-Experts del original, con expertos enrutados en NVFP4 (códigos de 4 bits con escalas UE4M3) y proyecciones densas cuantizadas a Q8_0, un formato más cercano al FP8 E4M3 del checkpoint de origen que el Q6_K del pack oficial. La consecuencia medible es una pérdida de velocidad de decodificación de entre el 4 y el 6 % respecto al pack NVFP4 oficial, compensada por una mayor fidelidad numérica en las capas densas.
 
-Es relevante ahora porque demuestra el ecosistema de cuantizaciones alternativas alrededor de modelos frontera: permite ejecutar un MoE multimodal de gran tamaño en una sola GPU Blackwell de 32 GB manteniendo el resto de expertos en RAM, con decodificación especulativa activa y una velocidad de decodificación de alrededor de 288-564 tokens por segundo en una RTX 5090. La ficha se basa exclusivamente en la información publicada en la model card y en los metadatos de Hugging Face; muchos datos técnicos del modelo base no están disponibles en esa información.
+La característica diferencial es la abliteración aplicada por OrcaRouter: se ha eliminado el comportamiento de rechazo, de modo que el modelo responde a peticiones que el Qwen3.8-Flash-Next original declina. Esto lo hace inadecuado para despliegues sin capas propias de moderación y exige revisar la licencia qwen-community-1.0 antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con atención dispersa tipo qwen_sparse_attention, drafter MTP y proyector de visión |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal, con atención dispersa estilo qwen_sparse_attention, hyper-connections e indexer |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (es MoE, pero la model card no indica el número de expertos activos) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Expertos enrutados: NVFP4 (códigos de 4 bits con escalas UE4M3). Proyecciones densas: Q8_0. Router, normas, hyper-connections, indexer, PLE y embeddings: BF16/F32 según el caso. KV cache: int8 |
+| Tipos de cuantizacion | Expertos enrutados en NVFP4 (UE4M3 scales); proyecciones densas, cabeza de salida, embeddings y tabla n-gram en Q8_0; router, norms, hyper-connections, indexer, PLE en BF16/F32 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en los tags) |
-| Formato de pesos | `.basalt` (fichero único autocontenido, 131.656.814.809 bytes / 122,6 GiB) |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | `.basalt` (fichero único, 131.656.814.809 bytes / 122,6 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos con capacidades multimodales. La model card menciona explícitamente componentes como atención dispersa (`qwen_sparse_attention`), hyper-connections, un indexer, una tabla n-gram (PLE) y un drafter MTP para decodificación especulativa, además de un proyector de visión que habilita la entrada de imágenes. Los expertos enrutados conservan los códigos NVFP4 y las escalas UE4M3 del checkpoint de OrcaRouter sin modificar; las proyecciones de atención, GDN y expertos compartidos provienen de pesos FP8 E4M3 con escala BF16 por fila, recomputadas en f32 y cuantizadas una sola vez a Q8_0. Router, normas, hyper-connections, indexer, PLE, embeddings y cabeza de salida se mantienen en BF16 (normas en F32, cabeza y embeddings en Q8_0).
+El modelo subyacente es un transformer MoE con atención dispersa (`qwen_sparse_attention`), hyper-connections, un indexer y una tabla n-gram asociada a PLE (probablemente positional learned embeddings o componente similar). Incluye un proyector de visión que habilita la entrada de imágenes, coherente con el pipeline `image-text-to-text`, y un drafter MTP (multi-token prediction) que actúa como modelo especulativo para acelerar la decodificación. No se dispone de datos sobre el número de parámetros totales o activos, la composición del dataset de entrenamiento ni si hubo fases de RLHF o DPO; esa información no aparece en la model card ni en los metadatos.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. La única intervención conocida sobre el modelo base es la abliteration aplicada por OrcaRouter, que elimina el comportamiento de rechazo. La conversión a Basalt se realizó con un conversor parcheado localmente (no incluido en el repositorio upstream de Basalt) para leer checkpoints de llm-compressor/compressed-tensors, y se verificó la fidelidad de pesos: 16 expertos (tres proyecciones cada uno), 24 proyecciones FP8 y 25 filas n-gram se decodificaron y compararon con el checkpoint original, con una diferencia relativa máxima de 5,8e-8 en los expertos y coincidencia exacta en las filas n-gram. La model card indica que la puerta de calidad PPL/KLD de Basalt no se midió.
+El proceso de conversión, documentado en la model card, es el aspecto técnico más relevante. Los expertos enrutados se copian bit a bit desde el checkpoint NVFP4 de OrcaRouter, reubicando los códigos y escalas en los bloques de Basalt con un tail por experto de `1 / weight_global_scale`. Las proyecciones de atención, GDN y expertos compartidos, que en origen son FP8 E4M3 con escala BF16 por fila, se decodifican a f32 y se recuantizan una sola vez a Q8_0. Router, norms, hyper-connections, indexer, PLE, embeddings y cabeza de salida se mantienen en BF16, con norms en F32 y cabeza/embeddings en Q8_0. El drafter MTP, el proyector de visión y el perfil de expertos se copian byte a byte desde el pack oficial de Basalt con verificación SHA-256.
+
+La verificación reportada compara 16 expertos (tres proyecciones cada uno), 24 proyecciones FP8 y 25 filas n-gram contra el checkpoint original decodificado con la fórmula de compressed-tensors: los expertos coinciden dentro de un redondeo float32 (diferencia relativa máxima 5,8e-8), las proyecciones densas dentro del redondeo Q8_0 y las filas n-gram de forma exacta. El conversor requirió un parche local no incluido en Basalt upstream para leer el layout de llm-compressor, por lo que el comando documentado no funciona sobre un checkout estándar.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno con contexto de hasta 262.144 tokens.
-- Entrada de imagen y texto (pipeline image-text-to-text) mediante proyector de visión copiado del pack oficial de Basalt.
-- Decodificación especulativa con drafter MTP, con tasas de aceptación de borradores del 67-97 % según el tipo de tarea.
-- Generación estructurada: la velocidad de decodificación en modo estructurado (564 t/s) y la aceptación de borradores del 96,8 % sugieren buen rendimiento en salidas con formato (JSON, código).
-- Comportamiento sin rechazo (abliterated/uncensored): responde a peticiones que el Qwen3.8-Flash-Next original rechaza.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multi-turno con ventana de 262.144 tokens.
+- Entrada de imágenes mediante proyector de visión (pipeline image-text-to-text).
+- Decodificación especulativa con drafter MTP, con tasas de aceptación de borradores del 67-72 % en prosa y conversación y del 96-97 % en salida estructurada.
+- Modo de respuesta sin rechazo (abliterated): responde a peticiones que el modelo original declina.
+- Salida estructurada de alta velocidad, adecuada para JSON, SQL y formatos con gramática fija.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Despliegue de un MoE multimodal grande en una sola GPU Blackwell de 32 GB: gracias a la configuración con expertos residentes en RAM y KV en int8, se puede servir el modelo completo desde una única tarjeta, lo que reduce el coste de infraestructura frente a despliegues multi-GPU.
-- Procesamiento de documentos largos con imagen y texto: la ventana de 262.144 tokens y el proyector de visión permiten ingerir informes, contratos o expedientes completos con figuras y tablas en una sola pasada, sin trocear el contexto.
-- Generación de salidas estructuradas en pipelines de datos: la alta tasa de aceptación de borradores en modo estructurado (96,8 %) y la velocidad de 564 t/s lo hacen adecuado para extracción de campos, clasificación con formato fijo o generación de JSON a gran escala.
-- Investigación sobre alineación y seguridad: al ser una variante abliterated, sirve como caso de estudio para medir cómo cambia el comportamiento de rechazo respecto al modelo original y para evaluar la eficacia de capas de moderación externas.
-- Asistencia conversacional de alto rendimiento: con 288 t/s en decodificación de conversación en una RTX 5090, es viable para chat interactivo con baja latencia percibida en entornos de un solo usuario o pocos usuarios concurrentes.
-- Prototipado de aplicaciones multimodales en local: al ser un fichero autocontenido que se descarga y ejecuta sin conversión, permite a equipos de investigación montar demos de visión-lenguaje en hardware de gama alta de consumo/prosumer.
-- Evaluación comparativa de cuantizaciones: la model card ofrece medidas directas entre Q8_0 denso y Q6_K denso del pack oficial, útil para decidir el equilibrio precisión/velocidad en despliegues NVFP4.
+- Procesamiento de documentos largos con imágenes: informes, contratos o expedientes de cientos de páginas que combinan texto y figuras caben en la ventana de 262.144 tokens, evitando troceado y pérdida de contexto entre fragmentos.
+- Extracción estructurada a gran escala: la tasa de aceptación de borradores del 96-97 % en salida estructurada y los 564 t/s de decodificación en ese régimen lo hacen adecuado para generar JSON o registros tabulares en pipelines de ingestión.
+- Análisis de capturas y diagramas técnicos: el proyector de visión permite describir interfaces, leer gráficos o interpretar diagramas de arquitectura junto con texto de contexto extenso.
+- Asistencia conversacional de dominio con contexto acumulado: los 288 t/s en conversación y la ventana larga permiten mantener sesiones prolongadas con historial completo sin resumen intermedio.
+- Investigación sobre alineación y abliteración: sirve como referencia para estudiar qué comportamientos cambian al eliminar el rechazo, comparando respuestas contra el pack oficial de Basalt en prompts fijos.
+- Despliegue en una sola GPU Blackwell de 32 GB: la configuración documentada mantiene los expertos residentes en RAM y el resto en VRAM, lo que permite servir el modelo en estaciones de trabajo con RTX 5090.
+- Generación de código y texto técnico extenso: no hay benchmarks publicados que respalden esta capacidad, por lo que debe validarse empíricamente antes de adoptarla en producción.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.). Sí incluye mediciones de velocidad con `basalt-bench` (`--seed 7`, KV int8, una ejecución) en una RTX 5090 a 600 W, Ryzen Threadripper PRO 7965WX, 62 GB de RAM y build de Basalt `7d516ee073`, comparando este fichero (Q8_0 denso) con el pack NVFP4 oficial de Basalt (Q6_K denso):
+Los únicos datos publicados son mediciones de velocidad de `basalt-bench` con semilla 7 y KV int8, sobre RTX 5090 a 600 W, Ryzen Threadripper PRO 7965WX, 64 GB de RAM y build `7d516ee073`, comparando este fichero con el pack NVFP4 oficial:
 
-| Prueba | NVFP4 oficial (Q6_K denso) | Este fichero (Q8_0 denso) | Borradores aceptados (oficial / este) |
+| Prueba | NVFP4 oficial (denso Q6_K) | Este fichero (denso Q8_0) | Borradores aceptados (oficial / este) |
 |---|---:|---:|---|
-| Lectura de prompt, 16K tokens | 7.250 t/s | 7.130 t/s | |
+| Lectura de prompt, 16K tokens | 7.250 t/s | 7.130 t/s | — |
 | Decodificación, conversación | 299 t/s | 288 t/s | 70,5 % / 71,9 % |
-| Decodificación, estructurado | 593 t/s | 564 t/s | 97,3 % / 96,8 % |
+| Decodificación, estructurada | 593 t/s | 564 t/s | 97,3 % / 96,8 % |
 | Decodificación, prosa | 306 t/s | 288 t/s | 69,5 % / 67,3 % |
 
-El autor atribuye la pérdida de decodificación del 4-6 % al uso de pesos densos de 8 bits frente a los de 6 bits del pack oficial. Se trata de una medición de desarrollo, no de una cifra de referencia.
+El autor califica estas cifras como medición de desarrollo, no como número de titular. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible, y la propia model card indica que la puerta de calidad PPL/KLD de Basalt no se midió.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell obligatoria: el formato NVFP4 y el motor Basalt requieren esta generación.
-- VRAM estimada: la configuración de ejemplo de la model card está pensada para una GPU de 32 GB, con el resto de expertos en RAM del sistema (`resident-experts: true`).
-- Memoria del sistema: la configuración de referencia usa 62 GB de RAM; el fichero completo ocupa 122,6 GiB en disco.
-- GPU recomendadas: RTX 5090 (usada en las mediciones), y por extensión otras Blackwell de 32 GB o más; no se documentan resultados en A100, H100 ni RTX 4090 (estas dos últimas no son Blackwell y no pueden ejecutar NVFP4 nativo).
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB con expertos en RAM.
-- Opciones de despliegue: exclusivamente el motor Basalt (`bin/basalt serve --config basalt_config.json`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 288 t/s en conversación, 564 t/s en estructurado, 288 t/s en prosa y 7.130 t/s de lectura de prompt de 16K tokens, según las mediciones del autor.
+- GPU NVIDIA Blackwell obligatoria: el motor Basalt y el formato NVFP4 requieren esta generación; no funciona en Ampere, Ada ni arquitecturas anteriores.
+- VRAM: la configuración documentada apunta a una GPU de 32 GB con el resto de expertos en RAM del sistema.
+- RAM: 64 GB en la máquina de referencia; el fichero completo ocupa 122,6 GiB en disco.
+- GPU recomendadas: RTX 5090 (32 GB) según la configuración del autor; otras Blackwell de mayor VRAM (B200, RTX PRO 6000) no están documentadas pero serían compatibles en principio.
+- Despliegue: exclusivamente mediante `bin/basalt serve` con un `basalt_config.json`; no hay soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Throughput medido: 288 t/s en conversación y prosa, 564 t/s en salida estructurada, 7.130 t/s de lectura de prompt a 16K tokens.
+- KV cache en int8 según la configuración de ejemplo, con `max-context` a 262144 y `resident-experts` activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / cuantización | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este modelo (boyobob, Basalt Q8_0 denso) | `.basalt`, expertos NVFP4 + densos Q8_0 | 262.144 | qwen-community-1.0 | Hugging Face, requiere Basalt y GPU Blackwell |
-| OrcaRouter/Qwen3.8-Flash-Next-Uncensored-NVFP4 | Checkpoint compressed-tensors (llm-compressor) | no disponible | no disponible | Hugging Face, requiere runtime compatible con compressed-tensors |
-| jesdga/Qwen3.8-Flash-Next-Basalt (pack oficial) | `.basalt`, expertos NVFP4 + densos Q6_K | 262.144 | no disponible | Hugging Face, requiere Basalt y GPU Blackwell |
-| Qwen3.8-Flash-Next original | no disponible | no disponible | qwen-community-1.0 | no disponible en la información proporcionada |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Este fichero (OrcaRouter Uncensored NVFP4 Basalt) | no disponible | 262.144 | `.basalt` | qwen-community-1.0 | Denso Q8_0, abliterado, solo Basalt |
+| jesdga/Qwen3.8-Flash-Next-Basalt (pack oficial NVFP4) | no disponible | 262.144 | `.basalt` | qwen-community-1.0 | Denso Q6_K, sin abliterar, 4-6 % más rápido |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4 | no disponible | no disponible | compressed-tensors | no disponible | Checkpoint de origen, abliterado, requiere conversión |
+| Qwen3.8-Flash-Next original | no disponible | no disponible | no disponible | qwen-community-1.0 | Modelo base con rechazo intacto |
 
-La comparativa se limita a las variantes derivadas del mismo modelo base que aparecen en la información proporcionada; no se dispone de datos de benchmarks ni de parámetros para comparar con modelos de otras familias.
+No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento cognitivo frente a estas alternativas; la comparación se limita a formato, licencia y velocidad.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: se ha eliminado el comportamiento de rechazo, por lo que generará contenido que el modelo original rechazaría. Es imprescindible añadir capas propias de seguridad y moderación antes de cualquier despliegue y cumplir la legislación aplicable.
-- La licencia qwen-community-1.0 puede imponer restricciones al uso comercial; debe revisarse el fichero LICENSE antes de desplegar en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de benchmarks académicos en la información disponible.
-- Idiomas soportados no documentados; no se puede garantizar un rendimiento multilingüe concreto.
-- Dependencia dura de hardware: requiere GPU NVIDIA Blackwell y el motor Basalt; no es portable a otros runtimes ni a GPUs de generaciones anteriores.
-- El conversor utilizado para generar el fichero es un parche local no incluido en el repositorio upstream de Basalt, lo que dificulta reproducir la conversión con un checkout estándar.
-- La puerta de calidad PPL/KLD de Basalt no se midió según la model card; la verificación se limita a comparación de pesos y comportamiento en prompts fijos.
-- El rendimiento reportado proviene de una sola ejecución por prueba en una máquina concreta; no debe tomarse como cifra de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
+- Modelo abliterado: responde a peticiones que el original rechaza. Requiere capas propias de moderación y revisión legal antes de cualquier despliegue público.
+- Licencia qwen-community-1.0: debe revisarse el texto completo para uso comercial; la etiqueta de Hugging Face figura como "other" y el autor no aclara restricciones adicionales.
+- Dependencia total de Basalt y de GPU Blackwell: no hay rutas de despliegue alternativas, lo que limita portabilidad y opciones de escalado.
+- El conversor empleado no está en Basalt upstream: reproducir la conversión exige un parche local no publicado.
+- No se ha medido la puerta de calidad PPL/KLD de Basalt, por lo que se desconoce la degradación de perlingüidad frente al checkpoint original.
+- Riesgo de alucinación no cuantificado: no hay benchmarks de veracidad ni de seguimiento de instrucciones.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe sin evaluación.
+- Soporte de tool calling y razonamiento agéntico no documentado en la información disponible.
+- Solo 1 like y 26.924 descargas en Hugging Face: modelo de nicho con validación comunitaria escasa.
+- Throughput medido en una única máquina y con una sola ejecución por prueba; la variabilidad no está caracterizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/boyobob/Qwen3.8-Flash-Next-OrcaRouter-Uncensored-NVFP4-Basalt
-- Modelo base (OrcaRouter, uncensored NVFP4): https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4
+- Modelo base (checkpoint abliterado): https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4
 - Pack oficial NVFP4 de Basalt: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
-- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
+- Motor de inferencia Basalt: https://github.com/jesdga95/basalt
 - Documentación de precisión de Basalt: https://github.com/jesdga95/basalt/blob/main/docs/precision/features.md

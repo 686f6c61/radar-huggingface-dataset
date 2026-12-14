@@ -2,113 +2,116 @@
 
 ## Resumen
 
-DAVID-Net (Deepfake Audio-Visual Invariant Disentanglement Network) es un modelo de detección de deepfakes audio-visuales desarrollado por MIHMahmudEli. No es un modelo generativo de lenguaje, sino un clasificador multimodal de vídeo cuya tarea es determinar la autenticidad de una secuencia que combina pista de vídeo (25 fps) y pista de audio (16 kHz), localizar temporalmente las manipulaciones y atribuir el tipo de falsificación a cada modalidad. El repositorio publicado en Hugging Face funciona como archivo persistente del proyecto: contiene 81 ejecuciones experimentales (N=3 semillas independientes sobre 27 configuraciones de ablación y benchmark) con checkpoints, curvas de evaluación y manifiestos de partición de datos.
+DAVID-Net (Decoupled Audio-Visual Forensic Network) es una red neuronal multimodal disenada para la deteccion de deepfakes audiovisuales, es decir, para identificar videos manipulados mediante tecnicas de sintesis facial, clonacion de voz o sincronizacion labial artificial. El modelo lo desarrolla MIHMahmudEli y combina ramas independientes de video y audio con mecanismos de sincronizacion y desacoplamiento de subespacios latentes, lo que permite atribuir la deteccion a cada modalidad por separado.
 
-El modelo se apoya en dos backbones preentrenados y congelados —VideoMAE para la rama visual y WavLM para la rama auditiva— sobre los que se insertan adaptadores de bajo rango (LoRA). La innovación central es la factorización desacoplada del espacio latente multimodal en tres subespacios estrictamente ortogonales, que aíslan la autenticidad de vídeo (z_v), la de audio (z_a) y la sincronización entre ambas (z_c). Sobre esa representación se montan cabezas de predicción por modalidad y una cabeza de atribución en cuatro cuadrantes (RVRA, RVFA, FVRA, FVFA).
+El repositorio `MIHMahmudEli/davidnet-experiments` no es un checkpoint unico, sino un archivo experimental persistente: contiene los pesos SafeTensors de 160 ejecuciones de entrenamiento multi-semilla (5 semillas: 7, 42, 123, 456 y 2024), configuraciones JSON y telemetria CSV. La campana cubre pretraining contrastivo, baselines in-domain, un estudio de ablacion de 11 variantes, un estudio leave-one-generator-out (LOGO) y barridos auxiliares de escalado.
 
-Su relevancia actual reside en que aborda dos problemas recurrentes de los detectores de deepfakes: la degradación ante generadores no vistos durante el entrenamiento y las manipulaciones con inconsistencia entre modalidades. Publica resultados tanto en dominio (FakeAVCeleb) como de transferencia zero-shot a seis conjuntos externos, y su licencia Apache 2.0 permite uso comercial. El tamaño total del repositorio es de 764,7 GB, aunque este dato corresponde al conjunto completo de artefactos experimentales, no al peso de un único checkpoint.
+Es relevante ahora porque documenta de forma reproducible el rendimiento de un sistema forense multimodal con particionado estricto por identidad (0,0 % de solapamiento entre sujetos de train y test) sobre FakeAVCeleb, e incluye evaluacion de generalizacion zero-shot frente a generadores no vistos (Wav2Lip, FSGAN, FaceSwap). El tamano del repositorio, 810,2 GB, refleja el caracter de archivo de checkpoints mas que de modelo distribuible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal de dos ramas: backbones congelados VideoMAE (video) y WavLM (audio) con adaptadores LoRA, nucleo de atencion cruzada y cabezas desacopladas (z_v, z_a, z_c) mas cabeza de atribucion en 4 cuadrantes |
-| Parametros totales | no disponible (el repositorio ocupa 764,7 GB, pero corresponde a 81 ejecuciones completas, no a un unico modelo) |
-| Parametros activos | no aplica (no es una arquitectura MoE) |
-| Longitud de contexto | no disponible (modelo de clasificacion de video; procesa clips a 25 fps y audio a 16 kHz) |
-| Tipos de cuantizacion | no disponible (los checkpoints se publican en BF16/FP32 segun la estructura del repositorio) |
+| Arquitectura | Red multimodal audio-visual con ramas desacopladas, sincronizacion cross-modal, cabezas de localizacion y pretraining contrastivo por cuadrantes (QACP) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada por clip de video; longitud de clip no especificada) |
+| Tipos de cuantizacion | no disponible (pesos en SafeTensors sin comprimir) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16/FP32) |
+| Licencia | MIT |
+| Formato de pesos | SafeTensors (`best_model/model.safetensors` por ejecucion), configuraciones JSON y telemetria CSV |
 
 ## Arquitectura y entrenamiento
 
-DAVID-Net es una arquitectura multimodal de dos torres. La rama de vídeo procesa la secuencia a 25 fps mediante un backbone VideoMAE congelado, mientras que la rama de audio procesa la señal a 16 kHz mediante un backbone WavLM tambien congelado. Sobre ambos backbones se aplican adaptadores de bajo rango (LoRA), de forma que el ajuste fino se concentra en un numero reducido de parametros y se preservan las representaciones preentrenadas. Las dos ramas convergen en un nucleo de atencion cruzada con factorizacion desacoplada, que proyecta la representacion fusionada en tres subespacios ortogonales: autenticidad de vídeo (z_v), autenticidad de audio (z_a) y concordancia entre modalidades (z_c). Sobre estos subespacios se situan las cabezas de prediccion P(Vídeo falso), P(Audio falso) y concordancia, ademas de una cabeza de atribucion en cuatro cuadrantes (RVRA, RVFA, FVRA, FVFA).
+DAVID-Net se articula en dos fases. La Fase A es un pretraining autosupervisado denominado Quadrant-Aware Contrastive Pretraining (QACP), que genera medios sinteticos proxy a partir de grabaciones pristinas usando self-blended video y sintesis de voz por copia con vocoder. La Fase B es el entrenamiento end-to-end supervisado, con ramas separadas de video y audio, un modulo de sincronizacion cross-modal, cabezas de localizacion y objetivos de desacoplamiento de subespacios. Las ablaciones confirman que cada componente (sincronizacion, desacoplamiento, localizacion, modality dropout, QACP) se aisla de forma independiente.
 
-El entrenamiento incorpora cuatro componentes tecnicos destacables. Primero, un preentrenamiento contrastivo con conciencia de cuadrante (QACP) sobre cinco pseudo-clases agnosticas al generador, construidas exclusivamente a partir de datos pristinos (RVRA) mediante copy-synthesis con vocoder neuronal, transformaciones de auto-mezcla de vídeo e intercambios de audio entre clips. Segundo, la factorizacion desacoplada, que fuerza la ortogonalidad (z_v perpendicular a z_c y z_a perpendicular a z_c) para aislar cada fuente de evidencia. Tercero, un esquema multitarea que predice simultaneamente probabilidades calibradas por modalidad, atribucion de cuadrante e intervalos temporales de manipulacion (localizacion). Cuarto, una proyeccion de token nulo aprendible que permite ejecutar el modelo con una sola modalidad (solo audio o vídeo silencioso) sin ramificar la arquitectura. No se especifica en la informacion disponible el numero de tokens de entrenamiento ni la composicion detallada del dataset, mas alla de que la evaluacion en dominio usa FakeAVCeleb y que la transferencia se prueba en seis conjuntos externos.
+La campana empirica comprende 160 ejecuciones: 30 de QACP (6 variantes x 5 semillas), 35 de baselines in-domain (7 arquitecturas x 5 semillas), 55 de ablacion (11 variantes x 5 semillas), 15 de LOGO (3 generadores retenidos x 5 semillas) y 25 auxiliares de baseline y escalado. El particionado de FakeAVCeleb es identity-disjoint estricto. No se especifican en la informacion disponible el numero de tokens ni la composicion detallada del dataset, ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de autenticidad de clips de vídeo con audio (deteccion de deepfake binaria de clip).
-- Prediccion por modalidad: probabilidad de falsificacion de la pista de vídeo y de la pista de audio de forma independiente.
-- Atribucion en cuatro cuadrantes (RVRA, RVFA, FVRA, FVFA) para caracterizar que modalidad esta manipulada.
-- Localizacion temporal de las manipulaciones (bounding intervals) dentro del clip.
-- Prediccion de concordancia entre modalidades (Sync Head, z_c) para detectar desincronizacion audio-vídeo.
-- Robustez ante modalidad ausente: ejecucion con solo audio o solo vídeo silencioso gracias al token nulo aprendible.
-- Explicabilidad integrada mediante la separacion en subespacios ortogonales (etiqueta explainable-ai).
-- Transferencia zero-shot a generadores y conjuntos no vistos durante el entrenamiento.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling ni agentes; no es un modelo de lenguaje.
+- Deteccion de deepfakes audiovisuales a nivel de clip, con puntuaciones AUC independientes para video, audio y clip completo.
+- Atribucion desacoplada por modalidad: permite saber si la manipulacion es visual, auditiva o ambas.
+- Localizacion de artefactos mediante cabezas dedicadas (`no_loc` como ablacion de control).
+- Robustez a modality dropout: el modelo mantiene rendimiento cuando falta una de las dos modalidades.
+- Generalizacion zero-shot a generadores no vistos, medida mediante el protocolo leave-one-generator-out.
+- Clasificacion de video (pipeline `video-classification`), no generacion de texto.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo discriminativo forense, no un LLM.
+- Capacidades multilingues: no aplica ni disponible.
 
 ## Casos de uso
 
-- Deteccion de deepfakes en plataformas de vídeo: el modelo clasifica clips completos y ofrece una probabilidad de falsificacion, util como filtro previo a la moderacion manual a escala.
-- Verificacion de autenticidad en medios de comunicacion: dado un vídeo de una declaracion publica, el modelo devuelve atribucion por cuadrante para saber si el fraude afecta al vídeo, al audio o a la sincronizacion.
-- Forense digital y pruebas periciales: la localizacion temporal de manipulaciones permite acotar los segmentos alterados de una grabacion, no solo marcarla como falsa.
-- Deteccion de audio sintetico: con la rama auditiva y el modo de modalidad unica, es aplicable a la verificacion de locuciones o grabaciones solo de voz.
-- Monitorizacion de sincronizacion en pipelines de produccion audiovisual: la Sync Head detecta doblajes o montajes con desajuste entre labios y voz, reutilizable como control de calidad.
-- Analisis de campanas de desinformacion: la transferencia zero-shot permite aplicar el detector a contenido generado con herramientas no vistas en entrenamiento (Celeb-DF v2, DFDC-10, entre otras).
-- Investigacion en deteccion de deepfakes: el repositorio con 81 ejecuciones, manifiestos de particion y auditorias de fuga de identidad sirve como banco reproducible para comparar variantes.
-- Integracion como servicio de inferencia: el autor publica una API FastAPI, por lo que puede desplegarse como endpoint de verificacion en un flujo de subida de contenido.
+- Moderacion de contenido en plataformas de video: el modelo puntua clips completos con AUC de clip de 0,976 y permite filtrar automaticamente material sintetico antes de publicacion.
+- Verificacion periodistica de material audiovisual: la atribucion desacoplada indica si la manipulacion afecta a la cara, a la voz o a la sincronizacion labial, lo que orienta la investigacion forense.
+- Peritaje en entornos judiciales: el particionado identity-disjoint y la documentacion multi-semilla con desviaciones estandar permiten citar intervalos de confianza reproducibles.
+- Deteccion de fraude en videollamadas (KYC, banca): la rama de audio alcanza AUC 0,999, adecuada para detectar clonacion de voz en tiempo casi real si se despliega con latencia controlada.
+- Monitorizacion de campanas de desinformacion: el protocolo LOGO cuantifica la degradacion frente a generadores nuevos (por ejemplo, AUC de video 0,425 con Wav2Lip retenido), lo que informa la frecuencia de reentrenamiento.
+- Investigacion academica en forense digital: el archivo de 160 ejecuciones con telemetria CSV y 5 semillas sirve como referencia reproducible para comparar nuevas arquitecturas.
+- Auditoria de datasets de entrenamiento: la rama de video detecta material sintetico dentro de corpus audiovisuales antes de usarlos para entrenar otros modelos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en dominio sobre FakeAVCeleb (N = 3 semillas independientes):
+Resultados in-domain sobre FakeAVCeleb, media de 5 semillas (desviacion estandar incluida):
 
-| Metrica | Resultado |
-|---|---|
-| AUC de deteccion de clip | 0,976 +/- 0,006 (EER: 5,8 +/- 0,8 %) |
-| AUC de autenticidad de video | 0,978 +/- 0,004 (EER: 6,9 +/- 0,6 %) |
-| AUC de autenticidad de audio | 0,915 +/- 0,012 (EER: 16,1 +/- 1,4 %) |
-| Precision de atribucion en 4 cuadrantes | 82,1 +/- 0,9 % (Macro-F1: 0,814) |
+| Modelo / configuracion | Video AUC | Audio AUC | Clip AUC |
+|---|---|---|---|
+| `davidnet` | 0,979 ± 0,003 | 0,999 ± 0,002 | 0,976 ± 0,006 |
+| `davidnet-legacy` | 0,985 ± 0,004 | 1,000 ± 0,000 | 0,985 ± 0,002 |
+| `davidnet-e2e` | 0,976 ± 0,005 | 1,000 ± 0,000 | 0,978 ± 0,005 |
+| `davidnet-compose_quad` | 0,979 ± 0,004 | 1,000 ± 0,000 | 0,978 ± 0,003 |
+| `avff` | 0,978 ± 0,003 | 1,000 ± 0,000 | 0,981 ± 0,003 |
+| `avoid-df` | 0,922 ± 0,003 | 1,000 ± 0,000 | 0,938 ± 0,004 |
+| `cross-attn` | 0,938 ± 0,007 | 0,999 ± 0,001 | 0,939 ± 0,008 |
+| `effnet-b4` | 0,996 ± 0,001 | no disponible | 0,926 ± 0,002 |
+| `aasist` | no disponible | 1,000 ± 0,000 | 0,748 ± 0,004 |
+| `late-fusion` | 0,914 ± 0,020 | 1,000 ± 0,000 | 0,918 ± 0,015 |
+| `video-probe` | 0,896 ± 0,008 | no disponible | 0,830 ± 0,007 |
+| `audio-probe` | no disponible | 0,999 ± 0,001 | 0,732 ± 0,001 |
 
-Transferencia zero-shot entre conjuntos (AUC %):
+Generalizacion LOGO (generador retenido):
 
-| Conjunto | AUC |
-|---|---|
-| DeepFake-TIMIT (HQ) | 91,2 +/- 0,8 % |
-| Celeb-DF v2 | 83,6 +/- 1,2 % |
-| WaveFake | 79,3 +/- 1,1 % |
-| DFDC-10 | 78,4 +/- 0,9 % |
-| ASVspoof 2019 LA | 76,8 +/- 1,5 % |
-| In-the-Wild (mundo real) | 74,5 +/- 1,4 % |
+| Generador retenido | Video AUC | Audio AUC | Clip AUC |
+|---|---|---|---|
+| `logo_faceswap` | 0,912 ± 0,006 | 1,000 ± 0,000 | 0,903 ± 0,003 |
+| `logo_fsgan` | 0,934 ± 0,004 | 1,000 ± 0,000 | 0,932 ± 0,007 |
+| `logo_wav2lip` | 0,425 ± 0,018 | 0,994 ± 0,010 | 0,919 ± 0,014 |
+
+Ablaciones destacadas: `no_qacp` (0,981 ± 0,002 de Video AUC), `no_sync` (0,973 ± 0,005) y `no_disentangle` (0,979 ± 0,002). El caso Wav2Lip muestra una caida severa de la rama visual (0,425) compensada parcialmente por audio y por la fusion a nivel de clip (0,919).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma explicita. Depende del tamano concreto de los backbones VideoMAE y WavLM empleados (no especificado) y de si se ejecutan ambas ramas o una sola.
-- GPU recomendadas: no disponible. La inferencia de dos backbones congelados con adaptadores LoRA es viable en GPUs de gama media-alta, pero no se aportan cifras de latencia ni de throughput.
-- Compatibilidad con GPU de consumo: probable si el backbone visual y el auditivo son de tamano base; no confirmado en la informacion disponible.
-- Opciones de despliegue: el autor publica una API de inferencia basada en FastAPI (Render) y una demo web (Vercel). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que son motores orientados a modelos de lenguaje y no aplican a este clasificador.
-- Carga de checkpoints: mediante PyTorch y la libreria safetensors, descargando los pesos con huggingface_hub (se muestra un fragmento de codigo de inicio rapido en la model card).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio no publica el numero de parametros ni el tamano de un checkpoint individual; el total de 810,2 GB corresponde al archivo completo de 160 ejecuciones, no a un unico modelo desplegable.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Para un modelo audiovisual con backbone tipo EfficientNet-B4 y rama de audio, una GPU con 16-24 GB seria suficiente en principio, pero es una inferencia no confirmada por el autor.
+- Encaje en GPU de consumo: no confirmado. El checkpoint individual (`best_model/model.safetensors`) deberia ser sustancialmente menor que el repositorio completo, pero no se especifica su tamano.
+- Opciones de despliegue: los pesos estan en SafeTensors y la libreria es PyTorch; el codigo esta en el repositorio GitHub `david-net-av`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo discriminativo de video.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de resultados de benchmarks de modelos comparables, por lo que no es posible una comparacion numerica rigurosa. La categoria de referencia son los detectores de deepfakes audio-visuales que operan sobre pares vídeo-audio, como las lineas de trabajo basadas en AVoiD-DF o en deteccion conjunta de audio y vídeo. Para una comparacion fiable habria que contrastar AUC, EER y capacidad de atribucion por modalidad sobre los mismos conjuntos (FakeAVCeleb, Celeb-DF v2, DFDC), datos que no se incluyen aqui.
+| Modelo | Modalidad | Video AUC | Audio AUC | Clip AUC | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DAVID-Net | Audio-visual | 0,979 | 0,999 | 0,976 | MIT | Pesos publicados (archivo experimental) |
+| AVFF | Audio-visual | 0,978 | 1,000 | 0,981 | no disponible | Baseline comparado en el mismo estudio |
+| AVoiD-DF | Audio-visual | 0,922 | 1,000 | 0,938 | no disponible | Baseline comparado en el mismo estudio |
+| AASIST | Solo audio | no aplica | 1,000 | 0,748 | no disponible | Baseline comparado en el mismo estudio |
+| EfficientNet-B4 | Solo video | 0,996 | no aplica | 0,926 | no disponible | Baseline comparado en el mismo estudio |
 
-| Aspecto | DAVID-Net | Alternativas audio-visuales |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Longitud de contexto / ventana | no disponible | no disponible |
-| Rendimiento (AUC en dominio) | 0,976 (deteccion de clip) | no disponible |
-| Transferencia zero-shot | 74,5-91,2 % segun conjunto | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Disponibilidad | Repositorio Hugging Face, GitHub y API publica | no disponible |
+DAVID-Net no supera a AVFF en AUC de clip (0,976 frente a 0,981) ni a EfficientNet-B4 en AUC de video (0,979 frente a 0,996), pero ofrece atribucion desacoplada por modalidad y un protocolo de evaluacion multi-semilla con particionado identity-disjoint documentado.
 
 ## Limitaciones y advertencias
 
-- Sesgos: pueden aparecer sesgos derivados de los datasets de entrenamiento y evaluacion (FakeAVCeleb, Celeb-DF v2, DFDC, etc.), que no representan por igual a todos los grupos demograficos ni condiciones de grabacion.
-- Alucinacion y falsos positivos: como clasificador, puede producir falsos positivos y falsos negativos. La rama de audio es la mas debil (AUC 0,915 frente a 0,978 del vídeo), por lo que la atribucion basada en audio es menos fiable.
-- Degradacion fuera de dominio: el rendimiento cae de forma notable en transferencia zero-shot (74,5 % en escenarios del mundo real), lo que desaconseja su uso sin recalibracion en dominios alejados del entrenamiento.
-- Limitaciones de contexto e idioma: la model card no declara idiomas soportados ni condiciones de idioma; no se garantiza comportamiento uniforme entre lenguas y acentos.
-- Restricciones de licencia: la licencia es Apache 2.0, que permite uso comercial, pero conviene revisar las condiciones de las fuentes de datos y de los conjuntos de evaluacion utilizados, que pueden tener sus propias restricciones.
-- Caveat de despliegue: el repositorio es un archivo de experimentos de 764,7 GB con 81 ejecuciones; no es un paquete optimizado para produccion. Hay que seleccionar el checkpoint concreto (por ejemplo, el mejor de una configuracion) y verificar su config.json e hiperparametros.
-- Disponibilidad de datos de hardware: la ausencia de cifras de VRAM, latencia y throughput obliga a medir en el entorno de destino antes de dimensionar el despliegue.
-- Estado del proyecto: pocas descargas y me gusta en el momento de la consulta, y metadatos con fechas de 2026; conviene verificar el estado real del repositorio y la vigencia de la API antes de depender de el.
+- El repositorio es un archivo experimental de 810,2 GB con 160 ejecuciones; no es un paquete listo para produccion ni un unico modelo desplegable.
+- La generalizacion a generadores no vistos es fragil en la rama visual: con Wav2Lip retenido, el AUC de video cae a 0,425 ± 0,018, aunque el AUC de clip se mantiene en 0,919 gracias al audio.
+- Las ablaciones muestran diferencias pequenas y dentro del ruido en varios casos (`no_qacp` 0,981 frente a `davidnet` 0,979), lo que sugiere que algunos componentes aportan poco en el regimen in-domain.
+- No hay informacion sobre sesgos demograficos, etnicos o de genero en el dataset FakeAVCeleb ni sobre su impacto en la deteccion.
+- Riesgo de falsos positivos en contenido real con compresion agresiva, reencoding o sincronizacion imperfecta; no se documentan tasas de FPR a umbrales operativos.
+- El rendimiento se reporta exclusivamente en AUC; no se publican precision, recall, F1 ni EER, metricas mas utiles para decidir umbrales en produccion.
+- Licencia MIT permite uso comercial, pero la ausencia de una model card de uso responsable y de limitaciones documentadas traslada al integrador la evaluacion de riesgos.
+- No se especifican requisitos de hardware, latencia ni formato de entrada exacto (resolucion, duracion de clip, frecuencia de muestreo de audio).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MIHMahmudEli/davidnet-experiments
-- Repositorio de codigo (GitHub): https://github.com/MIHMahmudEli/david-net-av-v2
-- Demo web (Vercel): https://david-net-av.vercel.app/
-- API de inferencia (FastAPI en Render): https://davidnet-api.onrender.com/health
-- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Repositorio Hugging Face: https://huggingface.co/MIHMahmudEli/davidnet-experiments
+- Modelo principal: https://huggingface.co/MIHMahmudEli/david-net-av
+- Datasets preprocesados: https://huggingface.co/datasets/MIHMahmudEli/david-net-av
+- Codigo fuente: https://github.com/MIHMahmudEli/david-net-av
+- Demo interactiva: https://david-net-av.vercel.app/

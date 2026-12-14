@@ -5,7 +5,7 @@
   "author": "exalandru",
   "url": "https://huggingface.co/exalandru/Muse-Glimmer-30B-assistant-MLX-6bit",
   "created_at": "2026-12-04T18:12:25.000Z",
-  "updated_at": "2026-12-04T18:13:42.000Z",
+  "updated_at": "2026-12-13T14:08:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 151,
+  "downloads_30d": 153,
   "trending_score": 0,
   "parameters": 2555985152,
   "parameters_human": "2.56B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "exa-quants/Muse-Glimmer-30B-assistant-MLX-6bit",
+  "renamed_at": "2026-12-14T11:49:16.056Z",
   "benchmarks": [],
   "sources": []
 }

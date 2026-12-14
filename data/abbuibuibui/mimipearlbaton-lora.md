@@ -2,105 +2,93 @@
 
 ## Resumen
 
-MimiPearlbaton-Lora es un adaptador LoRA de personaje para modelos de difusión de la familia SDXL, entrenado por el usuario abbuibuibui sobre el checkpoint waiIllustriousSDXL v17. No es un modelo de lenguaje: es un ajuste de bajo rango (dim 32 / alpha 16, aplicado tanto al text encoder como al UNet) que enseña al modelo base a generar de forma consistente a Mimi Pearlbaton, personaje de la serie *Re:Zero − Starting Life in Another World*. El repositorio publica siete épocas formales (E1–E7), con E6 (`mimi_pearlbaton-000006.safetensors`) como versión recomendada a fuerza 0.8.
+MimiPearlbaton-Lora es un LoRA de personaje para el modelo Mimi Pearlbaton de la serie *Re:Zero − Starting Life in Another World*, entrenado sobre la base waiIllustriousSDXL v17. Lo publica el usuario abbuibuibui como derivado no oficial y fan-made, con licencia CreativeML OpenRAIL-M. El repositorio contiene dos linajes distintos de pesos: los archivos de la raíz son el LoRA original para WAI/Illustrious, mientras que la carpeta `moss/` alberga un LoRA entrenado sobre MOSS-Image Base, que no es SDXL y no debe cargarse sobre WAI Illustrious ni reutilizar la misma receta de prompt.
 
-El modelo resuelve un problema muy concreto: la consistencia de identidad en la generación de fan-art. Con un dataset de solo 53 imágenes y una única carpeta de vestuario, el LoRA fija dos tokens de disparo (`mimi_pearlbaton` para identidad y `mimi_white_outfit` para el atuendo blanco) y se apoya en descriptores físicos estables (pelo naranja, orejas animales, ojos verdes, pelo corto). Es relevante para quien trabaje con pipelines de generación de personajes en Illustrious y necesite resultados reproducibles sin reentrenar desde cero.
+El modelo resuelve un problema muy concreto: la generacion consistente del personaje Mimi Pearlbaton (pelo naranja, orejas animales, ojos verdes, pelo corto) en imagenes de estilo anime mediante Stable Diffusion XL. Se distribuyen siete epocas formales etiquetadas E1–E7, con E6 (`mimi_pearlbaton-000006.safetensors`) como opcion recomendada por defecto a fuerza 0.8. El dataset de entrenamiento es publico y consta de 53 imagenes fijas con un unico conjunto de ropa.
 
-El proyecto es de escala muy pequeña (0 descargas y 0 likes en el momento de la consulta) y de carácter aficionado: la propia model card lo declara derivado no oficial, con los derechos del personaje en manos de sus titulares y licencia CreativeML OpenRAIL-M para los pesos. El repositorio ocupa 1,6 GB e incluye pesos en safetensors, dataset enlazado y material de evaluación visual.
+La relevancia actual es la de un recurso de nicho para la comunidad de generacion de imagenes anime: no es un modelo de lenguaje ni un modelo fundacional, sino un adaptador de bajo rango (LoRA) pensado para integrarse en pipelines de diffusers. El repositorio ocupa 3.1 GB e incluye tanto los pesos como material de evaluacion visual y un segundo linaje experimental para MOSS-Image.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL / Illustrious; dimension 32, alpha 16; LoRA aplicado a text encoder y UNet |
-| Parametros totales | no disponible (la model card no indica el numero de parametros del adaptador) |
-| Longitud de contexto | no aplica (modelo de difusion de imagenes); el prompt se codifica con el text encoder del SDXL, limite no especificado |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (segun metadata del repositorio y model card bilingue) |
-| Licencia | CreativeML OpenRAIL-M (pesos); personaje sujeto a derechos de terceros, uso fan no comercial |
+| Arquitectura | LoRA sobre SDXL (linaje WAI/Illustrious); segundo linaje LoRA sobre MOSS-Image Base |
+| Parametros totales | no disponible (adaptador de bajo rango, dim 32 / alpha 16) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de difusion, no de texto) |
+| Tipos de cuantizacion | no disponible; pesos en bf16 durante entrenamiento |
+| Idiomas soportados | en, zh |
+| Licencia | CreativeML OpenRAIL-M |
 | Formato de pesos | safetensors |
-| Modelo base | waiIllustriousSDXL-v17 |
-| Tamano del repositorio | 1,6 GB (7 ficheros de pesos + showcase + evaluacion) |
-| Resolucion de entrenamiento | buckets de 1024 px |
-| Precision de entrenamiento | bf16 |
-| Tokens de disparo | `mimi_pearlbaton` (identidad), `mimi_white_outfit` (atuendo) |
-| Fuerza recomendada | 0,8 sobre la epoca E6 |
+| Modelo base | waiIllustriousSDXL-v17 (raiz); MOSS-Image Base (carpeta `moss/`) |
+| Tamano del repositorio | 3.1 GB |
+| Dimension LoRA / alpha | 32 / 16 |
+| Resolucion de entrenamiento | buckets 1024 |
+| Optimizador | AdamW8bit |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre waiIllustriousSDXL v17, un checkpoint SDXL de la familia Illustrious orientado a ilustracion anime. La configuracion declarada es LoRA de rango 32 con alpha 16, aplicada simultaneamente al text encoder y al UNet, con optimizador AdamW8bit, precision bf16 y buckets de resolucion de 1024 px. El entrenamiento completo son 7 epocas y 1113 pasos, lo que con 53 imagenes y repeats=3 da un numero de pasos muy contenido: el regimen es de ajuste fino corto, pensado para capturar identidad sin arrastrar el estilo del dataset.
+El linaje principal es un LoRA de dimension 32 y alpha 16 aplicado sobre el text encoder y el UNet de waiIllustriousSDXL v17, un modelo SDXL afinado para estilo anime. El entrenamiento uso 53 imagenes fijas con un unico conjunto de ropa, con captions que comienzan por `mimi_pearlbaton, mimi_white_outfit, …`, `keep_tokens=2` y repeticiones 3. Se empleo AdamW8bit, precision bf16 y buckets de 1024, con un total de 7 epocas y 1113 pasos. Se publican siete epocas formales E1–E7, con E6 como recomendada.
 
-El dataset (enlazado como `abbuibuibui/MimiPearlbaton-Dataset`) consta de 53 imagenes fijas en una unica carpeta de vestuario. Las captions empiezan por `mimi_pearlbaton, mimi_white_outfit, …` con `keep_tokens=2`, de modo que los dos primeros tokens quedan protegidos frente a la mezcla aleatoria de tags y actuan como ancla de identidad y de atuendo. No se documenta el uso de RLHF, DPO ni tecnicas de preferencias, algo esperable en un modelo de difusion. Tampoco se especifica la composicion del dataset mas alla del numero de imagenes y la restriccion de un solo outfit.
-
-La innovacion tecnica destacable no esta en la arquitectura, que es LoRA estandar, sino en el protocolo de seleccion de epoca: el autor publica las siete epocas formales y documenta una evaluacion horizontal (9 escenas x pesos 0,4 / 0,6 / 0,8 / 1,0 sobre E5, E6 y E7) para justificar E6 como valor por defecto. Se incluye el SHA-256 de E6 (`6852b02d…298d12`) para verificar integridad del fichero recomendado.
+El segundo linaje, en la carpeta `moss/`, se entrena sobre MOSS-Image Base y se evalua sobre MOSS Cat Tower v2. Sus pesos van de E1 a E9 numerados, mas un archivo sin numerar que corresponde a E10 y que no es el recomendado. La recomendacion para este linaje es E9 a fuerza 1.0. La receta de prompt es distinta: comienza con `mimi_pearlbaton.` seguido de una descripcion en prosa, sin usar `score_9`, `masterpiece` ni la cadena de tags de WAI, y sin apilar un LoRA de estilo. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal, al no tratarse de un modelo autorregresivo.
 
 ## Capacidades
 
-- Generacion de ilustracion anime del personaje Mimi Pearlbaton con identidad consistente a partir del token `mimi_pearlbaton`.
-- Reproduccion del atuendo blanco canonico mediante el token `mimi_white_outfit`, presente en las 53 imagenes del dataset.
-- Retratos de primer plano, planos de tres cuartos, perfil y cuerpo completo, segun los ejemplos de evaluacion publicados.
-- Composicion en escenarios simples y complejos (fondo neutro, exterior, escena nocturna) y en poses como sentada.
-- Control de fuerza de aplicacion del concepto (0,4 a 1,0) para graduar cuanto peso tiene el personaje frente al estilo del checkpoint base.
-- Funcionamiento sin token de disparo (documentado en el ejemplo `11_no_trigger.jpg`), con menor fidelidad esperada.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de un LLM: es un modelo de difusion.
-- Capacidades multilingues limitadas a la metadata (en, zh); el prompt efectivo depende del text encoder del modelo base.
+- Generacion de imagenes de personaje: reproduce la identidad visual de Mimi Pearlbaton (pelo naranja, orejas animales, ojos verdes, pelo corto) mediante el token de activacion `mimi_pearlbaton`.
+- Control de vestuario: el token `mimi_white_outfit` activa el unico conjunto de ropa entrenado (53 de 53 imagenes).
+- Estilo anime: hereda el sesgo estetico de waiIllustriousSDXL v17, orientado a ilustracion anime.
+- Composicion de escena: soporta retratos, cuerpo completo, planos de tres cuartos, perfil, poses sentadas y fondos simples o complejos.
+- Integracion en pipelines de difusion: se carga como LoRA en diffusers y se compone con el modelo base correspondiente.
+- Dos linajes independientes: uno para la familia Illustrious/SDXL y otro para MOSS-Image, con recetas de prompt incompatibles entre si.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Fan-art consistente de personaje: usar E6 a fuerza 0,8 con el prompt de ejemplo de la model card para generar ilustraciones de Mimi Pearlbaton con rasgos estables (pelo naranja, orejas animales, ojos verdes) entre distintas generaciones, algo dificil de lograr solo con prompting sobre el modelo base.
-- Produccion de hojas de personaje para proyectos de fan: generar retrato frontal, tres cuartos, perfil y cuerpo completo con el mismo LoRA para mantener coherencia visual en un documento de referencia.
-- Ilustracion de escenas para doujinshi o comic amateur: combinar el LoRA con descripciones de entorno y pose, y ajustar la fuerza entre 0,6 y 0,8 para integrar al personaje en escenas con iluminacion variada sin que pierda identidad.
-- Integracion en pipelines ComfyUI o Automatic1111: el fichero safetensors se carga como LoRA sobre cualquier checkpoint de la familia Illustrious, lo que permite insertarlo como nodo en un grafo de generacion por lotes.
-- Generacion por lotes con control de consistencia: fijar semilla, prompt de identidad y fuerza 0,8 para producir variaciones controladas del personaje en un mismo estilo, util en pruebas de concepto de videojuego o novela visual.
-- Base para ajustes derivados o merges: al ser un LoRA de rango 32 sobre Illustrious, sirve como punto de partida para entrenar variantes de vestuario o para fusionar con otros adaptadores de la misma familia, teniendo en cuenta la licencia.
-- Verificacion y auditoria de artefactos de entrenamiento: el repositorio incluye siete epocas y registros de evaluacion, lo que permite estudiar como evoluciona el sobreajuste con 53 imagenes y 7 epocas, un caso didactico de ajuste fino con dataset pequeno.
+- Ilustracion de fan art: generar imagenes consistentes del personaje para publicaciones, foros o comunidades de *Re:Zero*, usando E6 a fuerza 0.8 sobre waiIllustriousSDXL v17 con la receta de tags documentada.
+- Creacion de fichas de personaje: producir retratos frontales, de tres cuartos y de perfil con la misma identidad visual para documentacion o wikis, aprovechando la evaluacion horizontal publicada por el autor.
+- Prototipado de escenas narrativas: componer escenas con fondos simples o complejos (por ejemplo, exterior nocturno) para bocetos de comic o storyboards, ajustando la fuerza del LoRA entre 0.4 y 1.0 segun la matriz de evaluacion.
+- Pruebas de integracion en diffusers: validar pipelines de carga de LoRA SDXL en entornos de investigacion, comparando las siete epocas publicadas y sus hashes SHA-256.
+- Experimentacion con MOSS-Image: evaluar el segundo linaje (E9 a fuerza 1.0) en flujos basados en descripciones en prosa, sin tags de estilo, para estudiar diferencias entre recetas de prompt.
+- Docencia y demostracion: ilustrar el funcionamiento de un LoRA de personaje con dataset pequeno (53 imagenes) y su efecto sobre identidad y vestuario en distintos pesos.
+- Generacion de variantes controladas: usar el token de vestuario para mantener coherencia de atuendo en series de imagenes, dado que el entrenamiento cubre un unico conjunto de ropa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (FID, CLIP score, similitud facial u otras metricas) en la informacion disponible. La evaluacion documentada es exclusivamente visual y comparativa: siete epocas cribadas a fuerza 0,8 con retrato frontal y atuendo blanco, y una tercera ronda con matriz de 9 escenas x pesos 0,4 / 0,6 / 0,8 / 1,0 para E5, E6 y E7. El autor concluye que E6 ofrece el mejor equilibrio global a 0,8, sin aportar cifras que respalden la comparacion.
-
-| Aspecto evaluado | Metodologia | Resultado declarado |
-|---|---|---|
-| Seleccion de epoca | Cribado visual de E1–E7 a 0,8 (rostro + atuendo blanco) | E6 recomendada |
-| Robustez a fuerza | 9 escenas x 0,4 / 0,6 / 0,8 / 1,0 sobre E5, E6 y E7 | E6 mejor equilibrio a 0,8 |
-| Metricas cuantitativas | no disponible | no disponible |
-| Comparacion con otros LoRA | no disponible | no disponible |
-
-Ajustes de inferencia documentados en los ejemplos: sampler Euler a, 28 pasos, CFG 4,5, CLIP skip 2, resolucion 832x1216.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor incluye evaluaciones visuales cualitativas (rondas 1 y 3, matriz de 9 escenas por pesos 0.4/0.6/0.8/1.0) y hashes SHA-256 de los archivos recomendados, pero no metricas numericas como FID, CLIP score o similitud de personaje.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no publicada por el autor. Como referencia orientativa de la familia SDXL (no confirmada en la model card), la inferencia en fp16 suele moverse en torno a 8-10 GB de VRAM, y el LoRA anade una sobrecarga pequena al ser un adaptador de rango 32.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por familia de modelo, cabria esperar funcionamiento en RTX 3060 12 GB, RTX 4070/4080, RTX 4090, A100 y H100; el autor no documenta ninguna.
-- Tarjetas consumer: el modelo base es SDXL, por lo que es plausible en GPUs consumer con 8-12 GB, aunque no hay confirmacion del autor ni pruebas publicadas.
-- Almacenamiento: el repositorio completo ocupa 1,6 GB e incluye las siete epocas mas material de evaluacion; el peso de un fichero individual no se detalla.
-- Opciones de despliegue: al ser un safetensors de diffusers, es cargable con la libreria diffusers, y por extension en Automatic1111 / Forge, ComfyUI y otros frontends compatibles con LoRA de SDXL. vLLM, llama.cpp, Ollama y TGI no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; al ser un LoRA sobre SDXL, la inferencia depende del modelo base. En la practica, SDXL en bf16 requiere del orden de 8–10 GB de VRAM para resoluciones de 832×1216, aunque el dato no lo proporciona el autor.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada por el autor; depende enteramente del modelo base waiIllustriousSDXL v17 o de MOSS-Image Base.
+- Opciones de despliegue: diffusers (libreria declarada), con carga del LoRA sobre el modelo base correspondiente. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponible. Los ajustes de muestreo documentados son Euler a, 28 pasos, CFG 4.5, CLIP skip 2 para el linaje WAI, y Euler, 50 pasos, CFG 3, shift 5, SLG skip 22/24/26 para el linaje MOSS.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible otros LoRA de personaje concretos con los que comparar directamente. La tabla contrasta el adaptador con su modelo base y con categorias genericas de adaptadores de la misma familia.
+No se han proporcionado datos de otros LoRA de personaje comparables en la informacion disponible. La comparacion se limita a los dos linajes del propio repositorio:
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MimiPearlbaton-Lora (E6) | no disponible (LoRA rango 32) | buckets de 1024 px en entrenamiento | sin metricas; evaluacion visual propia | CreativeML OpenRAIL-M | Hugging Face y ModelScope |
-| waiIllustriousSDXL-v17 (base sin LoRA) | no disponible | SDXL estandar | no disponible | no disponible en esta ficha | checkpoint de terceros |
-| Otros LoRA de personaje para Illustrious | no disponible | no disponible | no disponible | habitualmente OpenRAIL-M | no identificados |
-| LoRA de personaje para SDXL 1.0 / Pony | no disponible | no disponible | no disponible | variable | no identificados |
-
-Diferencias cualitativas frente al modelo base: el LoRA impone identidad y atuendo mediante dos tokens, a costa de perder flexibilidad de vestuario (una sola carpeta de outfit) y de quedar acoplado al estilo de waiIllustriousSDXL v17.
+| Aspecto | Linaje WAI/Illustrious | Linaje MOSS-Image |
+|---|---|---|
+| Modelo base | waiIllustriousSDXL v17 | MOSS-Image Base |
+| Epocas publicadas | E1–E7 | E1–E10 |
+| Archivo recomendado | E6 (`mimi_pearlbaton-000006.safetensors`) | E9 (`moss/mimi_pearlbaton-000009.safetensors`) |
+| Fuerza recomendada | 0.8 | 1.0 |
+| Receta de prompt | tags estilo anime, `mimi_pearlbaton`, `mimi_white_outfit` | prosa iniciada por `mimi_pearlbaton.` |
+| Muestreo documentado | Euler a, 28 pasos, CFG 4.5, CLIP skip 2 | Euler, 50 pasos, CFG 3, shift 5, SLG skip 22/24/26 |
+| Compatibilidad | familia Illustrious/SDXL | no cargar sobre WAI Illustrious |
 
 ## Limitaciones y advertencias
 
-- Un solo token de atuendo (`mimi_white_outfit`): no hay ropa alternativa en el dataset, por lo que cualquier vestuario distinto dependera del prompting y de la fuerza aplicada, con riesgo de sangrado del outfit blanco.
-- Compatibilidad optima con waiIllustriousSDXL / familia Illustrious; en otros checkpoints SDXL el resultado puede degradarse notablemente segun la propia model card.
-- Dataset de 53 imagenes y 1113 pasos: riesgo de sobreajuste a las poses, encuadres e iluminacion del dataset, con diversidad limitada fuera de los planos documentados.
-- Sesgos: no documentados por el autor. Cabe esperar el sesgo estetico propio del dataset y del checkpoint base (ilustracion anime), no evaluado en la model card.
-- Alucinacion: no aplica en el sentido de un LLM, pero si existe riesgo de artefactos anatomicos y de deriva de identidad a fuerzas bajas o sin token de disparo.
-- Limitaciones de idioma: la metadata declara en y zh; no hay evaluacion de prompts en castellano ni en otras lenguas.
-- Licencia: CreativeML OpenRAIL-M para los pesos, con las restricciones de uso de esa licencia. La model card indica explicitamente uso fan no comercial y recuerda que los derechos del personaje pertenecen a sus titulares; el uso comercial requeriria revisar tanto OpenRAIL-M como los derechos de Re:Zero.
-- Madurez del proyecto: 0 descargas y 0 likes en el momento de la consulta, sin issues ni comunidad; no hay garantia de mantenimiento.
-- Advertencia de procedencia: los ficheros de pesos deben verificarse con el SHA-256 publicado para E6 antes de usarlos en cualquier pipeline.
+- Un unico conjunto de ropa: el token `mimi_white_outfit` cubre solo el atuendo entrenado; no hay ropa alternativa en este set.
+- Dataset muy pequeno: 53 imagenes, lo que limita la diversidad de poses, expresiones y contextos.
+- Dos linajes incompatibles: cargar los pesos de `moss/` sobre WAI Illustrious o reutilizar la receta de tags WAI produce resultados incorrectos.
+- Riesgo de sobreajuste al estilo del modelo base: la estetica depende de waiIllustriousSDXL v17 o de MOSS Cat Tower v2.
+- Licencia: CreativeML OpenRAIL-M para los pesos, con uso fan no comercial; los derechos del personaje pertenecen a sus titulares originales.
+- Sin benchmarks cuantitativos: la seleccion de la epoca recomendada se basa en evaluacion visual subjetiva del autor.
+- Idiomas: solo en y zh en los metadatos; los prompts en otros idiomas no estan documentados.
+- Sin garantias de produccion: no se documentan latencias, throughput ni requisitos de VRAM verificados.
+- Contenido fan-made no oficial: no esta respaldado por los titulares de la franquicia.
 
 ## Enlaces
 
@@ -108,6 +96,5 @@ Diferencias cualitativas frente al modelo base: el LoRA impone identidad y atuen
 - Dataset en Hugging Face: https://huggingface.co/datasets/abbuibuibui/MimiPearlbaton-Dataset
 - Modelo en ModelScope: https://www.modelscope.cn/models/abbuibuibui/MimiPearlbaton-Lora
 - Dataset en ModelScope: https://www.modelscope.cn/datasets/abbuibuibui/MimiPearlbaton-Dataset
-- README en chino: https://huggingface.co/abbuibuibui/MimiPearlbaton-Lora/blob/main/README_zh.md
-- Registro de evaluacion horizontal: https://huggingface.co/abbuibuibui/MimiPearlbaton-Lora/blob/main/evaluation/%E6%A8%AA%E5%90%91%E6%B5%8B%E8%AF%84%E8%AE%B0%E5%BD%95.md
-- Paper, blog o demo adicionales: no disponible. La busqueda web realizada no devolvio resultados relacionados con este modelo; los enlaces obtenidos trataban sobre OpenAI y ChatGPT y se han descartado por no ser pertinentes.
+- Notas de evaluacion (referencia interna del repo): `evaluation/横向测评记录.md`
+- README en chino (referencia interna del repo): `README_zh.md`

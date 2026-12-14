@@ -5,7 +5,7 @@
   "author": "benjuntilla",
   "url": "https://huggingface.co/benjuntilla/Ministral-3-8B-Instruct-2512-name-pronunciation-lora",
   "created_at": "2026-12-09T22:41:15.000Z",
-  "updated_at": "2026-12-09T22:41:31.000Z",
+  "updated_at": "2026-12-14T06:58:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

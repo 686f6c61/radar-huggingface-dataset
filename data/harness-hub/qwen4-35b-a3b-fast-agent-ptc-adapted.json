@@ -30,8 +30,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 49,
+  "likes": 2,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,6 @@
       "snippet": "Harness is a unified AI software delivery platform to manage the SDLC using purpose-built AI agents."
     },
     {
-      "title": "Qu'est-ce qu'un harnais d'agent AI ? | Databricks Blog",
-      "url": "https://www.databricks.com/fr/blog/ai-harness",
-      "snippet": "Un harnais d'agent AI est la structure logicielle entourant un modèle de langage — outils, mémoire, bacs à sable et boucles de …"
-    },
-    {
       "title": "Harness: AI for DevOps, Testing, AppSec & Cost Optimization",
       "url": "https://www.harness.io/products/platform",
       "snippet": "Harness is a unified, end-to-end AI software delivery platform to manage the SDLC using purpose-built AI agents for every team."
@@ -71,6 +66,11 @@
       "title": "What is an AI Agent Harness? | Databricks Blog",
       "url": "https://www.databricks.com/blog/ai-harness",
       "snippet": "The harness is the execution layer that provides tools, memory, guardrails and workflow control. You interact with the agent, but it's …"
+    },
+    {
+      "title": "Agent Harness : définition et les 5 briques d'un harness IA",
+      "url": "https://www.maketime.fr/articles/agent-harness-infrastructure-ia-2026",
+      "snippet": "Mar 14, 2026 · Un Agent Harness est l'infrastructure logicielle qui entoure un modèle IA pour gérer les tâches longues et complexes. …"
     }
   ]
 }

@@ -2,84 +2,97 @@
 
 ## Resumen
 
-Pixel Alpha 7M es un modelo de lenguaje causal autorregresivo de 7,39 millones de parámetros desarrollado por el usuario Znnz50 y publicado en Hugging Face. Se trata de un experimento de eficiencia computacional: el modelo fue entrenado desde cero en un único acelerador Google Cloud TPU v5e-1 durante aproximadamente 40 minutos, lo que lo sitúa en la categoría de modelos de juguete (toy models) orientados a la investigación y al prototipado rápido más que a usos en producción.
+Pixel Alpha 7M es un modelo de lenguaje causal autorregresivo de 7,39 millones de parámetros entrenado desde cero por el desarrollador independiente Znnz50 sobre un único acelerador Google Cloud TPU v5e-1. Se trata de un experimento centrado en la eficiencia computacional, cuyo objetivo declarado es comparar arquitecturas (atención estándar, state-space y convolucionales) bajo presupuestos de cómputo y tiempo controlados, más que ofrecer un modelo listo para producción.
 
-El entrenamiento se configuró con un schedule de learning rate de 100.000 pasos, pero se detuvo en el paso 7.000 al alcanzar una pérdida de validación de 2,3156 y una perplejidad de validación de 10,13. Esto indica que el modelo está muy lejos de converger y que su calidad de generación será limitada. La model card no documenta la arquitectura interna más allá de etiquetarlo como "causal language model" y el tag `hybrid_lexical` sugiere algún componente léxico híbrido, pero no se aportan detalles.
+El entrenamiento se detuvo en el paso 7.000 de un calendario de 100.000, tras aproximadamente 40 minutos de reloj, al alcanzar una pérdida de validación de 2,3156 y una perplejidad de validación de 10,13. El modelo se distribuye en formato safetensors con código personalizado (tag `custom_code`) y una etiqueta `hybrid_lexical` que sugiere una variante arquitectónica híbrida, aunque la model card no detalla su composición interna.
 
-Su relevancia es fundamentalmente metodológica: demuestra que es posible entrenar un modelo de lenguaje desde cero con recursos mínimos (una sola TPU v5e-1, menos de una hora) y sirve como banco de pruebas para experimentos de tokenización, schedules de entrenamiento y arquitecturas ligeras. No es un modelo apto para tareas reales de generación de texto de calidad.
+Por su escala (7,39M de parámetros) y su estado de entrenamiento incompleto, Pixel Alpha 7M debe considerarse una prueba de concepto académica o un banco de experimentación, no un modelo de propósito general. Su relevancia actual reside en la documentación abierta del perfil de entrenamiento y en las gráficas comparativas de eficiencia arquitectónica que acompañan al repositorio.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal autorregresivo (etiquetado como "hybrid_lexical", sin más detalle) |
-| Parámetros totales | 7.391.379 (7,39 M) |
-| Parámetros activos | no disponible (no es MoE según la información) |
+| Arquitectura | Transformer causal autorregresivo (etiqueta `hybrid_lexical`; composición interna no detallada) |
+| Parámetros totales | 7.391.379 (7,39M) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantización a GGUF no documentada) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, con `custom_code` (requiere cargar código propio del repo) |
+| Formato de pesos | safetensors (con `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un "autoregressive causal language model" entrenado desde cero. El tag `hybrid_lexical` y la presencia de `custom_code` en el repositorio indican que la implementación no es un transformer estándar de Hugging Face, sino una arquitectura personalizada que probablemente combina capas transformer con algún mecanismo léxico o de embeddings híbridos. No se especifican el número de capas, dimensiones ocultas, número de cabezas de atención ni el tamaño del vocabulario.
+La model card describe el modelo como un lenguaje causal autorregresivo entrenado desde cero, con 7,39M de parámetros, sobre una única TPU v5e-1. El tag `hybrid_lexical` del Hub apunta a una arquitectura híbrida, y las gráficas de eficiencia incluidas comparan atención estándar, state-space models y baselines convolucionales en modelos de hasta 4M de parámetros entrenables (media de 3 ejecuciones). No se especifica la composición exacta de capas, la dimensión del modelo, el número de cabezas ni la longitud de contexto de entrenamiento.
 
-El entrenamiento se realizó en una sola TPU v5e-1 con un schedule de learning rate de 100.000 pasos, detenido en el paso 7.000 con un learning rate de 1,19e-03. La pérdida de validación final fue de 2,3156 y la perplejidad de 10,13, con una norma de gradiente de 0,43 en el último paso registrado. No se documenta el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o instrucción. Tampoco se mencionan innovaciones técnicas como decodificación especulativa o atención lineal.
+El régimen de entrenamiento se documenta con detalle: calendario de learning rate de 100.000 pasos, parada anticipada en el paso 7.000, learning rate final de 1,19e-03, norma de gradiente de 0,43 en el último paso y evaluaciones de validación cada 250 pasos. La pérdida de validación evolucionó de 2,3233 (paso 6.500) a 2,3191 (paso 6.750) y 2,3156 (paso 7.000), con perplejidades de 10,21, 10,17 y 10,13 respectivamente. No se documenta el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste supervisado.
 
 ## Capacidades
 
-- Generación de texto autoregresiva básica en inglés, limitada por el escaso entrenamiento (7.000 pasos de 100.000).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe: solo inglés según la model card.
-- No se documentan capacidades especiales (thinking mode, visión, audio).
-- El tag `hybrid_lexical` sugiere un posible manejo léxico específico, pero no se detalla su comportamiento.
+- Generación de texto autorregresiva en inglés, condicionada por el estado de entrenamiento (7.000 pasos de 100.000).
+- Modelo base sin ajuste por instrucciones documentado: no se describe soporte de chat, plantillas de diálogo ni modo de razonamiento.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según los metadatos del Hub.
+- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Uso previsto como banco de pruebas para comparativas de eficiencia arquitectónica en la franja de modelos sub-10M.
 
 ## Casos de uso
 
-- Experimentación académica con arquitecturas ligeras: sirve para reproducir el pipeline de entrenamiento en una sola TPU v5e-1 y estudiar el efecto de schedules de learning rate y paradas tempranas.
-- Banco de pruebas de tokenizadores: al ser un modelo pequeño con `custom_code`, permite validar tokenizadores híbridos o léxicos antes de escalar a modelos mayores.
-- Pruebas de integración de `custom_code` en Hugging Face: útil para verificar que el flujo de `trust_remote_code=True` funciona en pipelines de CI.
-- Generación de texto de relleno en demos y prototipos de interfaz: adecuado para maquetar UIs que necesitan texto generado sin requisitos de calidad.
-- Estudio de curvas de pérdida y perplejidad: los datos de evaluación cada 250 pasos permiten analizar dinámicas de convergencia temprana.
-- Docencia sobre entrenamiento de LLM: ejemplo reproducible de un modelo desde cero con recursos mínimos para explicar conceptos de pérdida, perplejidad y schedules.
+- Experimentación académica en eficiencia de arquitecturas: el modelo sirve como punto de referencia reproducible (TPU v5e-1, ~40 minutos, curvas de validación documentadas) para comparar variantes de atención, SSM y convolucionales a escala de millones de parámetros.
+- Prototipado de pipelines de entrenamiento en TPU: su perfil de entrenamiento completo (learning rate, norma de gradiente, cadencia de evaluación cada 250 pasos) permite validar infraestructura y scripts de entrenamiento antes de escalar a modelos mayores.
+- Generación de texto de dominio restringido en inglés: con perplejidad de validación de 10,13, puede producir continuaciones coherentes a nivel de frase en tareas muy acotadas, siempre con revisión humana.
+- Docencia y demostraciones de modelos de lenguaje: su tamaño reducido (7,39M de parámetros) permite ejecutarlo en CPU o GPU de gama baja para ilustrar el funcionamiento de un LM causal.
+- Investigación sobre currículos de entrenamiento cortos: el contraste entre 7.000 pasos ejecutados y 100.000 planificados ofrece un caso de estudio sobre rendimientos decrecientes y parada anticipada.
+- Base para fine-tuning ligero en tareas de clasificación o generación muy específicas: al ser un modelo pequeño en safetensors, es viable ajustarlo con recursos mínimos, aunque la licencia no está declarada y debe aclararse antes de cualquier uso.
+- Evaluación de robustez y calibración en modelos pequeños: útil para estudiar alucinación y sesgos en modelos de baja capacidad antes de extrapolar conclusiones a escalas mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de validación interna (pérdida y perplejidad) durante el entrenamiento, no evaluaciones en tareas estándar como MMLU, HumanEval o GSM8K.
+La model card no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Los únicos datos cuantitativos disponibles son métricas de validación del propio entrenamiento:
+
+| Métrica | Paso 6.500 | Paso 6.750 | Paso 7.000 |
+|---|---|---|---|
+| Pérdida de validación | 2,3233 | 2,3191 | 2,3156 |
+| Perplejidad de validación | 10,21 | 10,17 | 10,13 |
+| Learning rate | 1,19e-03 | 1,19e-03 | 1,19e-03 |
+| Norma de gradiente | — | 0,34 | 0,43 |
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (7,39 M de parámetros × 4 bytes ≈ 30 MB de pesos, más overhead de activaciones y del código custom). Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; una GTX 1050, RTX 3050 o incluso CPU son suficientes.
-- Cabe en GPU consumer: sí, en todas las GPU modernas e incluso en Raspberry Pi y CPU.
-- Opciones de despliegue: al requerir `custom_code`, la carga debe hacerse con `trust_remote_code=True` en la librería `transformers`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y la ausencia de pesos GGUF hace improbable el despliegue en llama.cpp sin conversión manual.
-- Latencia y throughput estimados: no disponibles; por el tamaño, la latencia sería de milisegundos en GPU y de decenas de milisegundos por token en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 7,39M de parámetros (aproximadamente 30 MB de pesos), más el overhead del runtime y del código personalizado.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; el cuello de botella no será la memoria sino la compatibilidad del `custom_code`.
+- Cabe en GPU consumer: sí, en todas las GPU con al menos 2 GB de VRAM; también en CPU.
+- Opciones de despliegue: al requerir `custom_code`, la vía natural es `transformers` con `trust_remote_code=True`; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF impide un despliegue directo en llama.cpp/Ollama.
+- Latencia y throughput estimados: no disponibles; por el tamaño, la latencia sería de milisegundos por token en GPU y de decenas de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Pixel Alpha 7M | 7,39 M | no disponible | no disponible | Hugging Face |
-| SmolLM-135M (HuggingFaceTB) | 135 M | 2.048 tokens | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | Hugging Face |
-| GPT-2 small | 124 M | 1.024 tokens | MIT | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Pixel Alpha 7M | 7,39M | no disponible | no disponible | Hugging Face (safetensors + custom_code) | Entrenamiento parcial (7.000/100.000 pasos), perplejidad de validación 10,13 |
+| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 tokens | Apache 2.0 | Hugging Face, GGUF, transformers | Modelo pequeño de referencia con ajuste por instrucciones |
+| TinyLlama-1.1B | 1,1B | 2.048 tokens | Apache 2.0 | Hugging Face, GGUF, vLLM | Tres órdenes de magnitud mayor; no directamente comparable en escala |
+| Modelos de la comparativa interna del autor (≤4M) | ≤4M | no disponible | no disponible | Solo gráficas en la model card | Baselines de atención, SSM y convolucionales usados en el estudio de eficiencia |
 
-Pixel Alpha 7M es entre 17 y 150 veces más pequeño que las alternativas comparables, lo que lo sitúa en una categoría de juguete sin parangón en calidad de generación. Su interés es exclusivamente experimental.
+La comparación directa con modelos de la misma franja (sub-10M) es limitada porque la mayoría de publicaciones de esa escala no distribuyen pesos ni métricas estandarizadas. La comparativa más honesta es con los propios baselines del autor, cuyos datos solo aparecen en forma de gráficas SVG sin valores numéricos en el texto.
 
 ## Limitaciones y advertencias
 
-- Calidad de generación muy baja: el modelo se detuvo en el paso 7.000 de 100.000, con perplejidad de 10,13, lo que indica que no ha convergido.
-- Riesgo elevado de alucinación y de texto incoherente; no apto para producción.
-- Solo soporta inglés; no se documenta capacidad multilingüe.
-- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
-- Requiere `trust_remote_code=True` por el uso de `custom_code`, lo que implica ejecutar código del autor; auditar antes de usar.
-- No se documentan sesgos, dataset de entrenamiento ni proceso de alineación, por lo que no se pueden evaluar riesgos éticos.
-- Longitud de contexto desconocida: no se puede planificar su uso en conversaciones multi-turno.
-- Sin pesos GGUF ni integración con runtimes de inferencia estándar, lo que limita su despliegue.
+- Entrenamiento incompleto: solo 7.000 de 100.000 pasos planificados, por lo que la calidad del modelo está muy por debajo de su potencial teórico.
+- Idiomas: únicamente inglés; no hay evidencia de competencia en castellano ni en otros idiomas.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
+- `custom_code`: requiere `trust_remote_code=True` en transformers, lo que implica ejecutar código del autor; auditar el código antes de cargarlo en entornos sensibles.
+- Riesgo elevado de alucinación y de texto incoherente más allá de frases cortas, dado el tamaño y el estado de entrenamiento.
+- Longitud de contexto desconocida: no se puede planificar su uso en conversaciones multi-turno ni en documentos largos.
+- Sin ajuste por instrucciones ni plantilla de chat documentada: no es adecuado como asistente conversacional.
+- Las gráficas de eficiencia arquitectónica son comparativas internas del autor y él mismo advierte que no deben tratarse como verdad absoluta.
+- Sin datos de sesgos: no se ha publicado ninguna evaluación de sesgo, toxicidad o seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Znnz50/pixel-alpha-7M
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Znnz50/pixel-alpha-7M
+- Perfil del autor: https://huggingface.co/Znnz50
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.

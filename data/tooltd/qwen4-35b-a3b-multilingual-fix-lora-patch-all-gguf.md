@@ -2,105 +2,94 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo completo, sino un parche de pesos para el modelo Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura del identificador). El autor, tooltd, publica un unico tensor: la cabeza de lenguaje (`output.weight`, de dimensiones 248320 × 2048) con la LoRA Multilingual-Fix de LPFchan ya fusionada. El objetivo es permitir aplicar esa correccion multilingue sobre un GGUF ya descargado sin necesidad de bajar los aproximadamente 33 GiB del modelo completo, fusionar y recuantizar todo el archivo.
+Qwen4-35B-A3B-Multilingual-Fix-LoRA-patch-all-gguf es un repositorio de parches de pesos, no un modelo completo. Lo publica el usuario tooltd y contiene un unico tensor, `output.weight` (la cabeza LM, de dimensiones 248320 × 2048), extraido del modelo base Qwen/Qwen4-35B-A3B tras aplicarle el adaptador LoRA Multilingual-Fix de LPFchan, que actua exclusivamente sobre `lm_head`. Se distribuye en cuatro precisiones (BF16, Q5_K, Q6_K y Q8_0) junto con una herramienta en Python que permite insertar ese tensor en un GGUF ya descargado sin tener que volver a bajar los 33 GiB del modelo ni recomprimir todos los pesos.
 
-La relevancia practica es de ingenieria: la LoRA original solo afecta a `lm_head`, de modo que basta con sustituir un tensor en el GGUF existente. Cuando el tipo de cuantizacion del parche coincide con el del tensor destino, la operacion es un parche in situ que tarda segundos y no consume disco adicional; cuando difiere, la herramienta reescribe el archivo y recalcula todas las offsets. El repositorio incluye los tensores en cuatro precisiones (BF16, Q5_K, Q6_K y Q8_0) con errores medidos frente a la fusion en FP32, junto con el pipeline reproducible y el script de empalme.
+El problema que resuelve es muy concreto: aplicar un LoRA que solo toca la cabeza de salida normalmente obliga a fusionar el adaptador sobre los pesos completos y recuantizar el modelo entero, un proceso caro en tiempo y disco. Este repositorio reduce la operacion a sustituir un unico tensor mediante un script de biblioteca estandar, con verificacion de sha256 y de forma antes de escribir. El resultado es una correccion multilingue aplicable en segundos sobre una cuantizacion existente.
 
-El paquete se distribuye bajo licencia Apache 2.0 y esta pensado para llama.cpp (build b13186, commit d317870). El repositorio ocupa 2,3 GB y, en el momento de la consulta, no registra descargas ni likes, ademas de estar marcado como privado en la propia model card, lo que exige autenticacion previa con `hf auth login` o la variable `HF_TOKEN`.
+El modelo base es un MoE de 35B parametros totales con 3B activos (segun la nomenclatura A3B), si bien el repositorio no incluye la model card completa del base ni sus especificaciones detalladas. La relevancia actual reside en la ergonomia del parcheo: demuestra un flujo de trabajo reproducible para distribuir correcciones de pesos sobre GGUF sin recompresion total.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (modelo base Qwen4-35B-A3B); este repositorio contiene solo el tensor `output.weight` (cabeza LM) parcheado |
-| Parametros totales | 35.000 millones (modelo base, segun nomenclatura); el tensor publicado es 248320 × 2048 |
-| Parametros activos | 3.000 millones (modelo base, segun nomenclatura) |
+| Arquitectura | MoE (segun nomenclatura del modelo base Qwen4-35B-A3B); este repo contiene solo el tensor `output.weight` de la cabeza LM |
+| Parametros totales | no disponible en este repositorio (el nombre indica 35B en el modelo base, dato no verificado) |
+| Parametros activos | no disponible en este repositorio (el nombre indica 3B en el modelo base, dato no verificado) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | BF16, Q5_K, Q6_K, Q8_0 |
-| Idiomas soportados | no disponible (la LoRA se denomina Multilingual-Fix) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tensor crudo `.bin` con sidecar `.json`) |
-| Tamano del repositorio | 2,3 GB |
-| Libreria | llama.cpp |
-| Modelo base | Qwen/Qwen4-35B-A3B + LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA |
+| Idiomas soportados | no disponible (el LoRA aplicado se denomina "Multilingual-Fix") |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (tensor suelto en `.bin` con sidecar `.json`; herramienta de parcheo en Python) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token. La LoRA Multilingual-Fix tiene rango r = 37, `lora_alpha = 37` (escala efectiva 1,0, no rsLoRA) y `target_modules: ["lm_head"]`, con matrices `lora_A` de [37, 2048] y `lora_B` de [248320, 37]. La fusion se realiza segun la definicion de PEFT: `W' = W + (alpha/r) · (B @ A)`, calculada en FP32 sobre las filas BF16. El delta resultante tiene rms de 0,0058 y afecta al 90,1 % de las 248.320 filas del vocabulario, lo que indica una correccion distribuida y no un ajuste puntual de unos pocos tokens.
+El repositorio no entrena ningun modelo: produce un tensor derivado. El proceso documentado parte de `lm_head.weight`, en BF16 con forma [248320, 2048], alojado en el shard 32 de Qwen/Qwen4-35B-A3B. Mediante una peticion HTTP `Range` sobre la cabecera safetensors se descargan solo 1,02 GB en lugar de los 113 GB del checkpoint completo. Despues se descarga el adaptador PEFT (18,5 MB) con `lora_A` [37, 2048] y `lora_B` [248320, 37], r = 37 y lora_alpha = 37, y se fusiona en FP32 con la formula `W' = W + (alpha/r) · (B @ A)`, es decir, escala 1.0. El delta tiene rms 0.0058 y afecta al 90,1% de las 248.320 filas del vocabulario, lo que indica una correccion distribuida y no puntual.
 
-El proceso de construccion evita descargar el modelo completo: se lee la cabecera del safetensors del shard 32 y se solicita por HTTP `Range` unicamente el rango de bytes de `lm_head.weight` (1,02 GB en lugar de 113 GB). Despues se descarga el adaptador (18,5 MB), se fusiona en FP32, se cuantiza con `llama-quantize --pure` y se extraen los bytes crudos del tensor. La verificacion incluye una pasada completa de decodificacion y comparacion, ademas de sha256 sobre el archivo entero. Una comprobacion independiente en float64 sobre un bloque de 16.384 filas confirma que `(merged − base)` coincide con `B @ A` hasta 7,5e-09 absoluto (1,4e-07 relativo, redondeo de float32) y que la diferencia tiene el mismo rango que la parte muestreada de `B`.
+La cuantizacion se realiza con `llama-quantize --pure` de llama.cpp (build b13186, commit d317870) partiendo del tensor FP32, y despues se extraen los bytes crudos del tensor. El repositorio incluye una verificacion independiente de la fusion con una implementacion en float64 sobre un bloque de 16.384 filas: la diferencia entre el tensor fusionado y el base coincide con `B @ A` con error absoluto de 7,5e-09 (redondeo float32) y la relacion de magnitudes es exactamente 1.000000, lo que confirma la escala `alpha/r` frente a la de rsLoRA (`alpha/sqrt(r)`). El pipeline completo (`fetch_st.py`, `merge_lora.py`, `mk_gguf.py`, `extract_local.py`, `dequant.py`, `quality.py`) se ejecuta en aproximadamente 1 minuto de descarga, 11 segundos de fusion y 3 segundos por tipo de cuantizacion en 16 nucleos.
 
 ## Capacidades
 
-- Parcheo selectivo de la cabeza de lenguaje de un GGUF de Qwen4-35B-A3B sin re-descargar ni recuantizar el modelo completo.
-- Aplicacion de la correccion multilingue de la LoRA Multilingual-Fix sobre el tensor `output.weight`.
-- Cuatro precisiones disponibles con error medido: BF16 (rmse 0,0000296, 0,14 % relativo), Q8_0 (0,000106, 0,56 %), Q6_K (0,000348, 1,85 %) y Q5_K (0,000702, 3,74 %).
-- Empalme in situ cuando el tipo de cuantizacion coincide, con backup opcional del tensor original y posibilidad de deshacer.
-- Empalme con cambio de tipo, que reescribe el archivo y recalcula todas las offsets.
-- Soporte automatico de GGUFs divididos en shards (`-00001-of-0000N`).
-- Verificacion previa de sha256 del `.bin` contra su sidecar y comprobacion estricta de dimensiones antes de escribir.
-- Pipeline reproducible completo (`fetch_st.py`, `merge_lora.py`, `mk_gguf.py`, `extract_local.py`, `dequant.py`, `quality.py`, `review_merge.py`) bajo `run_pipeline.sh`.
+- El repositorio no es un modelo ejecutable por si mismo: aporta un tensor de cabeza LM corregido para insertarlo en un GGUF del modelo base.
+- Aplicacion de la correccion multilingue del LoRA Multilingual-Fix sobre la cabeza de salida, sin recompresion del resto del modelo.
+- Parcheo in situ cuando el tipo de cuantizacion del tensor coincide con el del GGUF destino (segundos, sin disco adicional).
+- Parcheo con cambio de tipo (por ejemplo, Q8_0 sobre un modelo Q4_K) reescribiendo el fichero y recalculando todos los offsets.
+- Soporte de GGUF divididos (`-00001-of-0000N`) con parcheo seguro dentro del shard que contiene el tensor.
+- Verificacion previa de sha256 contra el sidecar y de forma (`dims`) antes de escribir; aborta si el vocabulario no coincide.
+- Copia de seguridad opcional del tensor original (`--backup-tensor`) y procedimiento de deshacer documentado.
+- Herramienta sin dependencias: Python 3.8+, solo biblioteca estandar, sin pip, red ni torch.
 
 ## Casos de uso
 
-- Correccion multilingue sobre un GGUF ya desplegado: si se dispone de un Qwen4-35B-A3B en Q6_K y se quiere aplicar la LoRA Multilingual-Fix, se sustituye solo `output.weight` en segundos, sin volver a descargar 33 GiB ni recuantizar el modelo entero.
-- Ahorro de ancho de banda en entornos con red limitada: el pipeline descarga 1,02 GB del shard 32 mediante peticiones HTTP `Range` en lugar de los 113 GB del checkpoint completo, lo que resulta adecuado para maquinas con cuotas de transferencia.
-- Actualizacion controlada de un modelo en produccion: el modo `--backup-tensor` conserva el tensor original y permite revertir el parche con un unico comando, lo que facilita pruebas A/B de la correccion multilingue sobre el mismo archivo.
-- Cambio de precision del tensor de salida: se puede insertar un Q8_0 en un modelo Q4_K para mejorar la calidad de la cabeza LM; la herramienta reescribe el archivo y recalcula offsets, dejando el original intacto.
-- Auditoria de calidad de cuantizacion: los sidecars `.json` con tipo, dimensiones, tamano en bytes y sha256, junto con la tabla de rmse frente a la fusion FP32, permiten documentar y verificar el impacto numerico de cada variante.
-- Integracion en pipelines de CI para artefactos GGUF: los scripts de verificacion (sha256, comprobacion de forma, decodificacion y comparacion) se pueden encadenar para validar que un parche no corrompe el archivo antes de publicarlo.
-- Investigacion sobre LoRAs de cabeza LM: al estar el tensor fusionado disponible en BF16 sin perdida, se puede recuantizar a cualquier tipo o analizar el delta `B @ A` para estudiar como afecta la correccion al vocabulario.
+- Correccion de un GGUF ya descargado: si un usuario tiene una cuantizacion Q6_K del modelo base y detecta problemas de calidad en idiomas distintos del ingles, puede insertar el tensor Q6_K con `--backup-tensor` en segundos sin volver a descargar 33 GiB ni recuantizar.
+- Distribucion de parches en produccion: un equipo que sirve el modelo con llama.cpp puede publicar actualizaciones de la cabeza LM como ficheros de ~400 MiB en lugar de redistribuir el modelo completo, reduciendo ancho de banda y tiempo de despliegue.
+- Experimentacion con precisiones de la cabeza: al ofrecer BF16, Q5_K, Q6_K y Q8_0 con errores medidos, permite evaluar el impacto de la precision de `lm_head` en la perplejidad o en la calidad multilingue manteniendo fijo el resto del modelo.
+- Reconstruccion reproducible del tensor: el directorio `pipeline/` permite regenerar los `.bin` desde los pesos base y el adaptador, util para auditar la fusion o adaptarla a otras revisiones del modelo.
+- Integracion en pipelines de CI/CD de modelos: el script de parcheo, con dry-run, verificacion de hash y de forma, encaja como paso automatizado de validacion antes de promover una version del modelo a un endpoint.
+- Auditoria de adaptadores LoRA: la verificacion independiente de la fusion (rank del delta, escala aplicada, coincidencia con `B @ A`) sirve como plantilla para validar otros adaptadores que solo tocan la cabeza de salida.
+- Actualizacion de despliegues con Ollama o llama.cpp: al trabajar sobre GGUF estandar, el modelo parcheado se carga con las mismas herramientas que el original, sin cambios en la infraestructura de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente proporciona metricas de error de cuantizacion del tensor parcheado frente a la fusion en FP32:
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio unicamente documenta el error de cuantizacion del tensor respecto a la fusion en FP32:
 
-| Variante | Tipo | Tamano | bpw | rmse vs FP32 | Relativo | Max abs |
+| Fichero | Tipo | Tamano | bpw | rmse vs fusion FP32 | Relativo | Max abs |
 |---|---|---|---|---|---|---|
-| `BF16/output.weight.bin` | BF16 | 970,0 MiB | 16,000 | 0,0000296 | 0,14 % | 0,000764 |
-| `Q5_K/output.weight.bin` | Q5_K | 333,4 MiB | 5,500 | 0,000702 | 3,74 % | 0,006778 |
-| `Q6_K/output.weight.bin` | Q6_K | 397,9 MiB | 6,562 | 0,000348 | 1,85 % | 0,005959 |
-| `Q8_0/output.weight.bin` | Q8_0 | 515,3 MiB | 8,500 | 0,000106 | 0,56 % | 0,001480 |
+| `BF16/output.weight.bin` | BF16 | 970,0 MiB | 16,000 | 0,0000296 | 0,14% | 0,000764 |
+| `Q5_K/output.weight.bin` | Q5_K | 333,4 MiB | 5,500 | 0,000702 | 3,74% | 0,006778 |
+| `Q6_K/output.weight.bin` | Q6_K | 397,9 MiB | 6,562 | 0,000348 | 1,85% | 0,005959 |
+| `Q8_0/output.weight.bin` | Q8_0 | 515,3 MiB | 8,500 | 0,000106 | 0,56% | 0,001480 |
 
-El tensor de referencia en FP32 tiene rms = 0,02102; la columna "relativo" es rmse / rms. Tiempos medidos en el pipeline sobre 16 nucleos: aproximadamente 1 minuto de descarga, 11 segundos de fusion y unos 3 segundos por tipo de cuantizacion.
+El tensor de referencia en FP32 tiene rms 0,02102, por lo que la columna relativa es rmse/rms.
 
 ## Requisitos de hardware
 
-- El repositorio en si no requiere GPU: el empalme es una operacion de E/S sobre el archivo GGUF y funciona con Python 3.8+, sin pip, sin red y sin torch.
-- Espacio en disco: el parche in situ no consume espacio adicional; el modo con cambio de tipo necesita espacio libre igual al tamano del archivo GGUF destino.
-- El tensor BF16 anade 970 MiB al GGUF objetivo si se inserta directamente; Q8_0 anade 515,3 MiB, Q6_K 397,9 MiB y Q5_K 333,4 MiB.
-- Para ejecutar el modelo parcheado se necesita el hardware del Qwen4-35B-A3B completo (no disponible en la informacion proporcionada); el parche solo modifica la cabeza LM.
-- Despliegue: llama.cpp (build b13186, commit d317870) es el entorno de referencia; el formato GGUF es compatible con otros runners basados en ggml, aunque no se documentan en la model card.
-- Latencia y throughput del modelo parcheado: no disponibles.
+- Este repositorio no ejecuta inferencia: solo requiere Python 3.8+ y biblioteca estandar para el parcheo, con un consumo de CPU y disco minimo.
+- Disco: entre 333 MiB (Q5_K) y 970 MiB (BF16) para el tensor a insertar; el parcheo in situ no necesita espacio adicional, mientras que el cambio de tipo requiere espacio libre igual al fichero destino.
+- Memoria: el parcheo in situ opera sobre rangos de bytes del GGUF; el cambio de tipo reescribe el fichero completo, por lo que el limite practico es el tamano del modelo destino.
+- VRAM para inferencia: no disponible en este repositorio; depende del modelo base y de la cuantizacion completa, no del tensor aqui distribuido.
+- GPU recomendadas: no disponible (no aplica al parcheo; para la inferencia del modelo parcheado habria que consultar los requisitos del base).
+- Opciones de despliegue del modelo resultante: llama.cpp y cualquier runtime compatible con GGUF (Ollama, servidores basados en llama.cpp); los tags del repositorio incluyen `endpoints_compatible`.
+- Latencia y throughput: no disponibles; el tiempo de parcheo documentado es de segundos en el caso in situ.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este repositorio (parche LM head) | LoRA original (LPFchan) | GGUF completo de Qwen4-35B-A3B |
-|---|---|---|---|
-| Contenido | Tensor `output.weight` fusionado en 4 precisiones | Adaptador PEFT (18,5 MB) | Modelo completo cuantizado |
-| Tamano de descarga | 333-970 MiB por variante | 18,5 MB | aproximadamente 33 GiB |
-| Requiere fusion manual | No (ya fusionado) | Si (merge + recuantizacion) | No |
-| Aplicacion | Empalme sobre GGUF existente | Entrenamiento o merge con PEFT | Uso directo en llama.cpp |
-| Licencia | Apache 2.0 | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+No disponible. No se han encontrado en la informacion proporcionada repositorios comparables de parches de tensor para cabezas LM en formato GGUF, ni datos de rendimiento del modelo base frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el GGUF base de Qwen4-35B-A3B el tensor publicado no es utilizable.
-- El repositorio figura como privado en la model card; es necesario autenticarse (`hf auth login` o `HF_TOKEN`) para descargarlo, y sin ello `hf download` devuelve 401.
-- El parche solo corrige la cabeza de lenguaje; no modifica el resto de pesos del modelo, por lo que cualquier limitacion del modelo base en capas internas persiste.
-- La comprobacion de forma aborta si las dimensiones no coinciden exactamente; un vocabulario distinto indica otro modelo y el tensor no se puede reutilizar.
-- El empalme con cambio de tipo reescribe el archivo completo y requiere espacio libre equivalente al GGUF destino; un fallo a mitad de proceso puede dejar un archivo parcial si no se usa `--out`.
-- Los errores de cuantizacion son medidos sobre el tensor, no sobre la calidad final del modelo; no se aportan evaluaciones de perplexity ni de tareas downstream.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni cobertura idiomatica real de la correccion multilingue.
-- Aunque la licencia del repositorio es Apache 2.0, no se detallan las condiciones de la LoRA original ni del modelo base para uso comercial; conviene verificar ambas antes de desplegar.
-- El proyecto tiene cero descargas y cero likes en el momento de la consulta, y no se documentan pruebas de integracion con runners distintos de llama.cpp.
+- No es un modelo autonomo: sin un GGUF compatible del modelo base Qwen/Qwen4-35B-A3B, los tensores no son utilizables.
+- El parcheo exige coincidencia exacta de `dims`; un vocabulario distinto provoca el aborto del script, lo que impide aplicar el tensor a modelos de otra familia.
+- El cambio de tipo de cuantizacion reescribe el fichero completo y necesita espacio libre equivalente al modelo destino; solo el parcheo del mismo tipo es in situ.
+- El LoRA solo modifica `lm_head`; no corrige sesgos, alucinaciones ni limitaciones del resto del modelo, y el alcance real de la mejora multilingue no esta cuantificado en la informacion disponible.
+- No hay datos publicados sobre idiomas cubiertos, contexto, sesgos ni tasas de alucinacion del modelo resultante.
+- El recuento de parametros del nombre (35B totales, 3B activos) no esta verificado en este repositorio.
+- La licencia apache-2.0 del repositorio no garantiza por si sola los derechos de uso del modelo base; conviene revisar la licencia del modelo Qwen subyacente antes de un uso comercial.
+- El repositorio tiene un volumen de descargas bajo (66) y una sola marca de "me gusta", por lo que la validacion por parte de la comunidad es escasa.
+- El script de parcheo modifica ficheros GGUF; conviene usar siempre `--dry-run` y `--backup-tensor` antes de sobrescribir un modelo en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/tooltd/Qwen4-35B-A3B-Multilingual-Fix-LoRA-patch-all-gguf
-- LoRA original: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de descarga referenciado en la model card: https://huggingface.co/tooltd/Qwen4-35B-A3B-GGUF-output-weight-merged
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Adaptador LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- llama.cpp (runtime y `llama-quantize`): https://github.com/ggml-org/llama.cpp

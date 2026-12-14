@@ -5,7 +5,7 @@
   "author": "aitf-komdigi",
   "url": "https://huggingface.co/aitf-komdigi/KomdigiPNP-ekstraksi-judol-4b",
   "created_at": "2026-12-13T05:53:28.000Z",
-  "updated_at": "2026-12-13T20:52:39.000Z",
+  "updated_at": "2026-12-14T03:35:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aitf-komdigi/KomdigiPNP-PJOentityextraction-4B-SFT",
+  "renamed_at": "2026-12-14T08:58:53.140Z",
   "benchmarks": [],
   "sources": []
 }

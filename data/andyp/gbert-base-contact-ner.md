@@ -2,110 +2,92 @@
 
 ## Resumen
 
-gbert-base-contact-ner es un modelo de clasificación de tokens en alemán especializado en la extracción de datos de contacto de páginas web corporativas. Lo desarrolla el usuario andyP y se construye mediante fine-tuning de deepset/gbert-base, un BERT base entrenado específicamente para alemán. El modelo identifica once campos distintos (calle, código postal, ciudad, país, teléfono, fax, correo electrónico, horario de apertura, etiqueta de ubicación, departamento y persona de contacto) sobre texto de páginas de empresas en formato markdown.
+gbert-base-contact-ner es un modelo de clasificación de tokens (NER) en alemán especializado en extraer datos de contacto de páginas web corporativas: calle, código postal, ciudad, país, teléfono, fax, correo electrónico, horario de apertura, etiqueta de ubicación, departamento y persona de contacto. Lo desarrolla el usuario andyP y se construye mediante fine-tuning de deepset/gbert-base, un BERT base en alemán, sobre páginas etiquetadas automáticamente por agentes LLM (Claude Opus).
 
-La relevancia del modelo reside en su enfoque acotado: en lugar de intentar resolver la extracción de contactos de extremo a extremo, se integra como el componente `gpu` del paquete `company_research.contact`, donde convive con expresiones regulares y un CRF que cubren los campos en los que este transformer rinde peor. Con 109 millones de parámetros y una ventana de 512 tokens, es un modelo compacto que prioriza el rendimiento en un dominio muy concreto (páginas de aviso legal e impresión de sitios alemanes, suizos y austríacos) frente a la generalidad.
+El modelo resuelve un problema muy concreto del scraping estructurado: convertir el texto de páginas de aviso legal, imprint y contacto en campos estructurados sin reescribir ni normalizar los valores, devolviendo únicamente spans de caracteres del texto de entrada. Forma parte del paquete `company_research.contact` como extractor de la variante `gpu`.
 
-El modelo se entrenó sobre páginas etiquetadas por agentes LLM (Claude Opus) siguiendo una guía de etiquetado escrita, sin verificación humana posterior. Esta decisión metodológica condiciona tanto sus métricas como sus limitaciones: los resultados publicados miden la concordancia con esas etiquetas automáticas, no con juicio humano.
+Con 109,4 millones de parámetros y una ventana de 512 tokens por inferencia, es un modelo pequeño y desplegable en hardware modesto, orientado a pipelines de extracción de datos B2B en el mercado alemán, suizo y austríaco. Su relevancia radica en la especialización vertical: frente a un NER genérico, cubre campos propios del dominio (horarios, departamentos, etiquetas de sede) con etiquetado guiado por una guía escrita.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base), cabeza de clasificación de tokens con 23 etiquetas |
-| Parámetros totales | 109.354.775 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana (510 + `[CLS]` y `[SEP]`), con solapamiento de 128 tokens entre ventanas |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | Alemán (de) |
+| Arquitectura | Transformer encoder BERT (gbert-base) con cabeza de clasificación de tokens |
+| Parametros totales | 109.354.775 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens por ventana (510 útiles + [CLS] y [SEP]); solapamiento de 128 tokens entre ventanas |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantización estándar de transformers no documentada) |
+| Idiomas soportados | alemán (de) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de deepset/gbert-base, un BERT base adaptado al alemán, al que se le añade una cabeza de token classification con 23 etiquetas en formato BIO: `O` más `B-` e `I-` para cada uno de los once campos (`street`, `plz`, `city`, `country`, `phone`, `fax`, `email`, `opening_hours`, `location_label`, `department`, `person`). La entrada es el texto de la página en markdown, no HTML crudo, y el modelo devuelve únicamente spans de caracteres del texto original, sin normalizar ni reescribir los valores.
+El modelo parte de deepset/gbert-base, un BERT base preentrenado en alemán, al que se le añade una cabeza de token classification con 23 etiquetas en formato BIO (la etiqueta `O` más `B-`/`I-` para cada uno de los 11 campos). Las páginas se fragmentan en ventanas de 512 tokens con solapamiento de 128; para el entrenamiento se usan las ventanas que contienen algún valor etiquetado más un número igual de ventanas sin etiquetas, muestreadas al azar.
 
-El entrenamiento se realizó sobre páginas de 800 webs de empresas alemanas (399), suizas (346) y austríacas (55), etiquetadas por agentes LLM contra una guía de etiquetado. El split es por dominio: 480 sitios para entrenamiento, 160 para desarrollo y 160 para test; el modelo se entrenó sobre las 565 páginas etiquetadas del split de train y se ajustó con dev. Las 55 webs austríacas se reservaron íntegramente para test, de modo que el modelo no vio datos de AT durante el entrenamiento. Las páginas se cortan en ventanas de 512 tokens (510 más los tokens especiales) con solapamiento de 128; el entrenamiento usa las ventanas que contienen algún valor etiquetado más un número igual de ventanas sin valores, muestreadas al azar. Se optimizó con AdamW (learning rate 3e-5, weight decay 0.01), batch size 4 con 4 pasos de acumulación de gradiente, hasta 8 épocas con early stopping (paciencia 2) sobre el F1 seqeval de dev.
+Los datos de entrenamiento provienen de 3.449 webs corporativas en alemán (1.761 alemanas, 806 suizas y 882 austríacas), etiquetadas por agentes LLM contra una guía de etiquetado escrita, con la garantía de que cada valor aparece literalmente en su página. El split es 70/15/15 por hash de dominio: 2.391 sitios de entrenamiento (2.712 páginas etiquetadas), 528 de desarrollo y 530 de test, con los tres países presentes en cada partición. La entrada es el texto de la página en markdown, no HTML crudo. El ajuste usa AdamW con learning rate 3e-5, weight decay 0.01, batch size 4 con 4 pasos de acumulación de gradiente, hasta 8 épocas con early stopping (paciencia 2) sobre el F1 seqeval de desarrollo. No se documenta RLHF ni DPO; el etiquetado es supervisado a partir de anotaciones LLM.
 
 ## Capacidades
 
 - Extracción de entidades de contacto en alemán: calle, código postal, ciudad, país, teléfono, fax, correo electrónico, horario de apertura, etiqueta de ubicación, departamento y persona de contacto.
-- Clasificación de tokens en formato BIO con 23 etiquetas, devolviendo spans de caracteres sobre el texto de entrada.
-- Procesamiento de páginas largas mediante ventanas de 510 tokens con solapamiento de 128 y promediado de probabilidades en los tokens cubiertos por varias ventanas.
-- Funcionamiento sobre texto de página en markdown, orientado a páginas de aviso legal, impresión y contacto de empresas.
-- No incluye tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
-- No soporta visión, audio ni modo thinking.
+- Salida de spans de caracteres sobre el texto de entrada, sin reescritura ni normalización de valores.
+- Procesamiento de páginas largas mediante ventanas de 512 tokens con solapamiento y promediado de probabilidades en las zonas solapadas.
+- Etiquetado en formato BIO con 23 etiquetas, compatible con el pipeline `token-classification` de transformers.
+- Integración con el paquete `company_research.contact` para extracción completa desde una URL.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un extractor discriminativo, no generativo.
 - Capacidad multilingüe limitada al alemán; otros idiomas no están probados.
 
 ## Casos de uso
 
-- Enriquecimiento de bases de datos B2B: dado un dominio corporativo, extraer teléfono, correo y dirección postal de la página de impresión para completar fichas de empresa. El modelo está diseñado precisamente para este flujo dentro de `company_research.contact`.
-- Verificación de datos de contacto en directorios: comparar los datos almacenados de una empresa con los publicados en su web y marcar discrepancias en teléfono o código postal, campos donde el modelo alcanza F1 de 88,9 y 88,0 respectivamente.
-- Detección de horarios de atención al cliente: localizar el bloque de horarios en la página de contacto para alimentar un chatbot o un sistema de tickets que necesite saber cuándo hay atención telefónica, asumiendo que es el campo más difícil (F1 48,9) y requiere revisión.
-- Extracción de personas de contacto y departamentos: identificar nombres y áreas (ventas, soporte, prensa) en páginas de contacto para dirigir consultas al destinatario correcto, con F1 de 80,5 en persona.
-- Construcción de pipelines de scraping estructurado: usar el modelo como etapa de extracción sobre texto markdown ya limpio, combinándolo con regex para correo y fax y con un CRF para calle y etiqueta de ubicación, tal como hace la pipeline de referencia.
-- Análisis de cobertura geográfica DACH: procesar sitios de Alemania, Suiza y Austria para estudios de mercado, teniendo en cuenta que el rendimiento en AT (sin datos de entrenamiento) es inferior al de DE y CH en la pipeline completa.
-- Auditoría de datos de contacto publicados: revisar de forma masiva webs corporativas para detectar páginas de impresión incompletas o desactualizadas, aprovechando que el modelo solo devuelve spans literales del texto y no inventa valores.
+- Enriquecimiento de CRM B2B: extraer dirección, teléfono y correo de las páginas de imprint de webs corporativas alemanas para completar fichas de empresa de forma automática.
+- Verificación de datos de contacto: comparar los datos estructurados de un directorio con los publicados en la web oficial de la empresa y detectar discrepancias en teléfono, fax o código postal.
+- Construcción de bases de datos de proveedores: procesar lotes de dominios `.de`, `.ch` y `.at` y poblar campos de contacto y sede con spans literales que se pueden auditar contra la fuente.
+- Localización de sedes y departamentos: identificar etiquetas de ubicación y departamentos en páginas de contacto para enrutar consultas al equipo correcto, con la cautela de que estos campos son los más débiles del modelo.
+- Extracción de horarios de atención: alimentar un sistema de atención al cliente con los horarios publicados en la web, usando el campo `opening_hours` como señal previa a una revisión humana.
+- Pipelines de cumplimiento y due diligence: recopilar datos de contacto de personas y departamentos publicados en imprints para procesos de verificación documental, teniendo en cuenta que el modelo puede capturar datos de terceros como agencias web.
+- Preprocesado para sistemas RAG: segmentar páginas corporativas y etiquetar sus entidades de contacto antes de indexarlas, de modo que las consultas sobre "teléfono de la empresa" recuperen spans fiables.
 
 ## Benchmarks y rendimiento
 
-Resultados de extracción sobre las 160 páginas de test reservadas (153 con datos de contacto), comparando los valores predichos con las etiquetas hechas por LLM tras normalización (teléfonos a E.164, correos en minúsculas, PLZ solo dígitos, texto casefolded). F1 por campo, modelo solo:
+Resultados de extracción sobre las 530 webs de test retenidas (522 con datos de contacto), medidos como acuerdo con las etiquetas generadas por LLM y con F1 por conjuntos tras normalización:
 
-| Métrica | Valor |
-|---|---|
-| Micro F1 | 70,2 |
-| street | 64,9 |
-| plz | 88,0 |
-| phone | 88,9 |
-| fax | 80,6 |
-| email | 70,7 |
-| opening_hours | 48,9 |
-| person | 80,5 |
+| Metrica | micro | street | plz | city | country | phone | fax | email | opening hours | location label | department | person |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| F1 | 79.0 | 82.1 | 93.7 | 81.5 | 70.1 | 89.3 | 85.8 | 86.7 | 54.3 | 28.5 | 60.0 | 80.0 |
 
-El informe no publica puntuaciones por campo para city, country, location_label ni department con este modelo en solitario. Las diferencias inferiores a unos 3 puntos entre filas del informe se consideran ruido dado el tamaño del test.
+Desglose por país: micro F1 de 77.8 en Austria y 79.6 en Alemania + Suiza. El informe del proyecto indica que las diferencias inferiores a unos 3 puntos entre filas son ruido dado el tamaño del test.
 
-Resultados de la pipeline completa `company_research.contact` en modo `gpu` (detección de página de contacto, extracción híbrida con este modelo para PLZ, city, phone, hours, department y person, CRF para street y label, regex para fax, email y country, agrupación en ubicaciones y departamentos, parseo de datos estructurados y enlaces sociales):
-
-| Ámbito | Micro F1 |
-|---|---|
-| Global | 73,6 |
-| Alemania (DE) | 71,0 |
-| Suiza (CH) | 80,0 |
-| Austria (AT) | 72,9 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Resultados end-to-end del pipeline completo `company_research.contact` en variante `gpu` (detección de página de contacto, extracción híbrida con este modelo para todos los campos salvo calle, que va a un CRF, y correo, que va a una regex, agrupación en ubicaciones y departamentos, parsing de datos estructurados y enlaces sociales): micro F1 de 72.6 global, 73.8 en Alemania + Suiza y 70.0 en Austria. No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, el modelo de 109 millones de parámetros ocupa aproximadamente 0,44 GB de pesos; con activaciones y ventanas de 512 tokens, el consumo real es de alrededor de 1-2 GB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen de sobra. Para procesar lotes grandes de páginas en paralelo, una A100 o H100 aporta throughput, pero no son necesarias para inferencia individual.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU dedicadas modernas, e incluso en CPU (mucho más lento, según advierte el autor).
-- Opciones de despliegue: `transformers` con `AutoModelForTokenClassification` y `AutoTokenizer`; el paquete `company_research.contact` con `device="gpu"` (requiere el extra `gpu` con torch y transformers, y no está en PyPI). No se documentan integraciones con vLLM, TGI, llama.cpp ni Ollama en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en torno a 0,5-1 GB en fp32 para los 109 millones de parámetros, más el overhead de activaciones de ventanas de 512 tokens; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema. El paquete ejecuta en CUDA cuando está disponible y cae a CPU en caso contrario, con rendimiento mucho menor.
+- Cabe en GPU consumer: sí, en todas las GPU modernas con 2 GB o más; también es viable en CPU para volúmenes bajos.
+- Opciones de despliegue: transformers con `AutoModelForTokenClassification` y `AutoTokenizer`; integración directa con el paquete `company_research.contact` (no publicado en PyPI, requiere el extra `gpu` con torch y transformers). El uso con vLLM, llama.cpp, Ollama o TGI no está documentado para este modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | andyP/gbert-base-contact-ner | 109,4 M | 512 tokens por ventana | NER de contacto en alemán | MIT | Hugging Face |
-| deepset/gbert-base | no disponible | 512 tokens | Modelo base alemán (MLM) | no disponible | Hugging Face |
-| CRF del pipeline `company_research.contact` | no aplica (modelo estadístico) | no aplica | Extracción de street y location_label | no disponible | Incluido en el paquete |
-| Regex del pipeline `company_research.contact` | no aplica | no aplica | Extracción de fax, email y country | no disponible | Incluido en el paquete |
+| deepset/gbert-base | 109,4 M | 512 tokens | Modelo base BERT alemán (MLM) | MIT | Hugging Face |
+| Modelos NER alemanes genéricos (p. ej. variantes de germans-ner) | variable | 512 tokens | NER general (PER, ORG, LOC) | variable | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos alternativos de NER de contacto en alemán en la información proporcionada, por lo que no es posible una comparación cuantitativa directa. El propio informe del proyecto indica que, para street y email, un regex y un CRF superan a este modelo, y que la pipeline enruta esos campos a esos componentes.
+La comparación directa con alternativas especializadas en extracción de contacto no está disponible en la información proporcionada. Frente a gbert-base, este modelo añade la cabeza de 23 etiquetas y el ajuste de dominio; frente a NER genéricos, cubre campos que estos no contemplan (fax, horarios, departamentos, etiquetas de sede) a costa de perder generalidad.
 
 ## Limitaciones y advertencias
 
-- Ámbito restringido a páginas de empresas en alemán (aviso legal, impresión y contacto); otros idiomas y tipos de página no están probados.
-- Las etiquetas de entrenamiento provienen de un LLM y no fueron verificadas por humanos, de modo que las métricas miden concordancia con esas etiquetas, no con juicio humano.
-- Campos débiles: street (64,9) y email (70,7); opening_hours es el más difícil (48,9). Un regex y un CRF superan al modelo en street y email.
-- Errores típicos detectados en la revisión del proyecto: valores omitidos, valores de terceros (por ejemplo, la agencia web mencionada en el aviso legal), spans cortados dentro de palabras y texto de navegación.
-- El modelo no agrupa valores en ubicaciones ni departamentos, y no distingue páginas de contacto de otras páginas; esa lógica reside en la pipeline.
-- La entrada debe ser el texto de la página en markdown, como en los datos de entrenamiento; el HTML crudo empeora el rendimiento.
-- No se han publicado resultados para los campos city, country, location_label y department con este modelo en solitario.
-- Las 55 webs austríacas solo aparecen en test, por lo que el rendimiento en AT refleja una generalización sin datos de entrenamiento de ese país.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre la exactitud de los datos extraídos; conviene validar en producción.
-- Privacidad: las páginas de entrenamiento son webs corporativas públicas que contienen nombres y datos de contacto profesionales.
+- Solo está probado en páginas corporativas alemanas (imprint, contacto y similares); otros idiomas y tipos de página no se han evaluado.
+- Las etiquetas de entrenamiento provienen de un LLM y no fueron verificadas por humanos, por lo que las métricas miden acuerdo con esas etiquetas, no con juicio humano.
+- Campos débiles: etiqueta de ubicación (28.5), horario de apertura (54.3) y departamento (60.0); los errores típicos incluyen valores omitidos, datos de terceros (como la agencia web del imprint), spans cortados dentro de palabras y texto de navegación.
+- El modelo no agrupa valores en ubicaciones o departamentos ni distingue páginas de contacto de otras; esa lógica reside en el pipeline.
+- La entrada debe ser el texto de la página en markdown, como en el entrenamiento; el HTML crudo degrada el rendimiento.
+- Riesgo de alucinación bajo por ser un modelo extractivo, pero puede devolver spans incorrectos o parciales; conviene validar contra la fuente.
+- Sesgos no documentados explícitamente; al entrenar sobre webs corporativas reales puede heredar sesgos de representación geográfica y sectorial.
+- La licencia MIT permite uso comercial, pero los datos de entrenamiento contienen datos personales de personas de contacto publicados en webs públicas; el tratamiento debe cumplir el RGPD.
+- El paquete `company_research.contact` no está en PyPI, lo que complica la reproducibilidad del pipeline completo.
 
 ## Enlaces
 

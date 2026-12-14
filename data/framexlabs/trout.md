@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Trout es un modelo de difusión enmascarada (masked diffusion) de 47,6 millones de parámetros desarrollado por FrameXlabs para la generación de sprites de pixel art de 16×16 píxeles a partir de descripciones textuales. A diferencia de los modelos de difusión latente convencionales, Trout no emplea VAE ni espacio latente: trata cada sprite como una "frase" de 256 tokens sobre una paleta aprendida de 512 colores (donde el token 0 representa transparencia) y desenmascara los 256 píxeles en paralelo en aproximadamente 16 pasos, condicionado por el codificador de texto congelado `openai/clip-vit-base-patch32`.
+Trout es un modelo de difusión discreta enmascarada (masked diffusion) desarrollado por FrameXlabs que genera sprites de pixel art de 16×16 píxeles a partir de descripciones textuales. Se trata de una reimplementación desde cero del mismo tipo de arquitectura que Tessera-small (TheJagStudio), con idéntico recuento de parámetros (47,6 M): un transformer bidireccional conjunto texto+píxel que trata cada sprite como una secuencia de 256 tokens sobre una paleta aprendida de 512 colores, condicionado por el codificador de texto congelado de CLIP ViT-B/32.
 
-El modelo sigue la arquitectura de Tessera-small de Jagrat Patel (TheJagStudio) y fue reimplementado y entrenado desde cero en un entorno de solo 2 vCPU y 4 GB de RAM, en fp32 sobre CPU. Esta restricción de cómputo —aproximadamente cuatro órdenes de magnitud inferior a la del modelo de referencia— se refleja en unas métricas notablemente más débiles que las de Tessera-small, algo que el propio autor documenta de forma explícita.
+El modelo es relevante como ejercicio de reproducibilidad y como ejemplo de pipeline completo de difusión discreta a pequeña escala: paleta reconstruida con k-means en espacio OKLab ponderado por frecuencia, pesos entrenados desde inicialización aleatoria, y un sampler propio que implementa desenmascarado paralelo ordenado por confianza con CFG, elección con Gumbel annealing y NMS espacial. Su tamaño reducido (repo de 0,3 GB, pesos fp16) permite ejecutarlo en CPU.
 
-Su relevancia radica en dos factores: por un lado, demuestra que es posible entrenar un modelo de difusión discreta funcional para una tarea visual acotada con recursos mínimos; por otro, su implementación en un único fichero (`trout.py`) y su licencia Apache-2.0 lo convierten en una referencia didáctica útil para estudiar difusión enmascarada, decodificación paralela y condicionamiento textual sin infraestructura especializada.
+La advertencia principal es que el entrenamiento fue muy corto: 3000 pasos de optimizador sobre 5 de los 15 shards del dataset Pixel Art Atlas 1.4M, en una sandbox de CPU, lo que representa aproximadamente el 0,11 % de las pasadas de sprites de la receta de referencia. El autor lo declara explícitamente como infraentrenado: produce paletas, siluetas y manchas de color plausibles, no objetos nítidos. La licencia CC BY-NC 4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional en reloj de arena (hourglass) conjunto de texto y píxeles; 2 + 8 + 2 bloques, núcleo con patch-merge 2×2, anchura 512, 8 cabezas, QK-RMSNorm, RoPE axial 2D (θ=100), Conv-SwiGLU, adaLN-single, 4 registros, self-conditioning, pos-emb aprendida |
-| Parametros totales | 47.597.568 |
+| Arquitectura | Transformer bidireccional conjunto texto+píxel, difusión enmascarada de estado absorbente; hourglass 2 + 8 + 2 bloques con core patch-merged 2×2, anchura 512, 8 cabezas, QK-RMSNorm, RoPE axial 2D, Conv-SwiGLU, adaLN-single, 4 registros, self-conditioning |
+| Parametros totales | 47.597.568 (47,6 M); no incluye el text tower CLIP congelado |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens de píxel (sprite 16×16) + 24 tokens de texto |
-| Tipos de cuantizacion | Pesos exportados en fp16; entrenamiento en fp32; no se documentan otras cuantizaciones (GGUF, int8, etc.) |
-| Idiomas soportados | No disponible (condicionamiento vía CLIP ViT-B/32, sin lista explícita de idiomas) |
-| Licencia | Apache-2.0 (pesos y código); el codificador CLIP conserva su licencia MIT y no se redistribuye |
-| Formato de pesos | PyTorch (`trout-fp16.pt`), checkpoint único con pesos, configuración, paleta e identificador del codificador de texto |
+| Longitud de contexto | 256 tokens de sprite (16×16 píxeles) + 24 tokens de texto CLIP |
+| Tipos de cuantizacion | Pesos publicados en fp16; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible (condicionamiento vía CLIP ViT-B/32, orientado a prompts en inglés en los ejemplos) |
+| Licencia | CC BY-NC 4.0 (uso educativo, investigación y personal no comercial con atribución; uso comercial requiere licencia aparte) |
+| Formato de pesos | PyTorch `.pt` (fp16) con config, paleta e id del text encoder embebidos; no hay safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Trout es un transformer bidireccional con topología de reloj de arena (hourglass) que procesa conjuntamente las representaciones de texto y de píxeles. El núcleo aplica patch-merge 2×2 para reducir la resolución espacial en las capas intermedias, con 2 bloques de entrada, 8 centrales y 2 de salida, anchura 512 y 8 cabezas de atención. Incorpora QK-RMSNorm, RoPE axial 2D con θ=100, activaciones Conv-SwiGLU, modulación adaLN-single (herencia de DiT y PixArt-α), cuatro tokens de registro (estilo ViT con registros) y self-conditioning al estilo Analog Bits. El condicionamiento textual proviene del torre de texto congelada de `openai/clip-vit-base-patch32`, limitada a 24 tokens.
+Trout es un transformer bidireccional que procesa de forma conjunta la secuencia de texto (24 tokens del text tower de CLIP ViT-B/32, congelado, MIT) y la secuencia de píxeles (256 tokens). La columna vertebral sigue un esquema hourglass con 2 bloques de entrada, 8 bloques centrales con patch merging 2×2 y 2 bloques de salida, anchura 512 y 8 cabezas de atención. Incorpora QK-RMSNorm, RoPE axial 2D para la estructura espacial del sprite, capas Conv-SwiGLU, modulación adaLN-single, 4 tokens de registro y self-conditioning.
 
-El entrenamiento emplea el objetivo de difusión enmascarada con estado absorbente, con un schedule de máscara coseno, muestreo estratificado del instante t, máscaras tipo blob (25%), suavizado de etiquetas perceptual en OKLab (ε=0,1; τ=0,05), dropout de CFG del 10% y aumento por volteo horizontal. El vocabulario de 512 colores se construyó mediante k-means en OKLab ponderado por frecuencia (ΔE medio de 0,0099) y ajustado a los colores del dataset. El optimizador combina Muon (Newton-Schulz por lotes, escalado RMS 0,2·√max(m,n)) para matrices ocultas con AdamW para el resto, con schedule Warmup-Stable-Decay y EMA. El muestreo usa desenmascaramiento paralelo ordenado por confianza con CFG, elección con Gumbel annealing (T=2), NMS espacial 3×3 con umbral 0,9 y realimentación de self-conditioning; admite inpainting.
+El objetivo es difusión enmascarada de estado absorbente con schedule coseno, máscaras tipo blob, label smoothing perceptivo en OKLab, dropout para CFG y self-conditioning. La paleta de 512 colores se obtuvo con k-means en OKLab ponderado por frecuencia sobre el dataset, con un error medio de cuantización ΔE de 0,010 (p95 de 0,025). El sampler implementa desenmascarado paralelo ordenado por confianza con CFG, elección con Gumbel annealing y NMS espacial, y soporta inpainting.
 
-La brecha de cómputo es el dato central del entrenamiento: Tessera-small se entrenó con 82.342 pasos × 512 sprites en una RTX PRO 6000 (≈5,5 h), mientras que Trout se entrenó desde cero con 2.400 pasos × 8 sprites (≈19.000 vistas de sprite de un subconjunto de 60.000 sprites del dataset Pixel Art Atlas 1.4M) en CPU fp32. La receta se siguió fielmente, pero el presupuesto es aproximadamente cuatro órdenes de magnitud menor.
+El entrenamiento se realizó desde cero sobre Pixel Art Atlas 1.4M (5 de 15 shards, lotes de 16 sprites, 3000 pasos de optimizador, unos 48.000 sprites vistos) en una sandbox de CPU compartida. Optimizador AdamW (la referencia usaba Muon+AdamW) con warmup y decaimiento coseno, EMA 0,99. El checkpoint final reporta NLL de validación de 2,108 nats/píxel (perplejidad 8,23 sobre 512) y 56,0 % de precisión sobre píxeles enmascarados, frente a los 0,859 nats/píxel y 78,8 % de Tessera-small tras su receta completa.
 
 ## Capacidades
 
-- Generación de imágenes de pixel art de 16×16 píxeles condicionada por texto, con paleta de 512 colores y transparencia (token 0).
-- Generación paralela: desenmascara los 256 píxeles en aproximadamente 16 pasos, sin autoregresión ni VAE.
-- Inpainting: el muestreador admite la reconstrucción de regiones enmascaradas de un sprite.
-- Condicionamiento textual mediante CLIP ViT-B/32 con ventana de 24 tokens.
-- Control de fidelidad al prompt mediante classifier-free guidance (cfg_scale configurable; el showcase usa 3,0).
-- Generación de múltiples muestras por prompt con semilla controlable (`torch.Generator`).
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento.
-- No se documentan capacidades multilingües explícitas; la cobertura idiomática queda delegada al codificador CLIP.
+- Generación de sprites de pixel art de 16×16 píxeles condicionada por texto, con resolución nativa fija.
+- Generación por lotes: el pipeline admite `num_per_prompt` y composición en rejilla.
+- Inpainting: el sampler soporta relleno de regiones enmascaradas dentro del sprite.
+- Control de generación mediante `steps`, `cfg_scale` y `seed`.
+- Paleta cerrada de 512 colores aprendida del dataset, lo que garantiza coherencia cromática.
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio ni modo thinking.
+- Capacidades multilingües no documentadas; el condicionamiento depende del text tower de CLIP.
 
 ## Casos de uso
 
-- Generación de assets para videojuegos indie: producción de sprites de 16×16 a partir de descripciones textuales para prototipado rápido de personajes, objetos y tilesets, con salida directamente utilizable en motores 2D tras posprocesado.
-- Creación de conjuntos de sprites coherentes: dado que la paleta es fija y compartida (512 colores), las muestras de un mismo proyecto mantienen consistencia cromática, lo que simplifica la integración en un atlas de sprites.
-- Edición e inpainting de sprites existentes: el muestreador permite regenerar regiones concretas de un sprite (por ejemplo, cambiar un casco o un arma) manteniendo el resto intacto.
-- Docencia e investigación en difusión discreta: el código en un único fichero (`trout.py`) y la disponibilidad de `metrics.jsonl` permiten reproducir el entrenamiento y estudiar el efecto del presupuesto de cómputo sobre la calidad.
-- Prototipado de interfaces y mockups: generación de iconos pixelados para maquetas de aplicaciones retro o demos de estilo 8/16 bits.
-- Experimentación con decodificación paralela: el esquema de desenmascaramiento ordenado por confianza con NMS espacial y Gumbel annealing sirve como banco de pruebas para comparar estrategias de muestreo en modelos de difusión enmascarada.
-- Generación de datos sintéticos de pixel art para aumento de datasets: útil para preentrenar clasificadores o detectores de estilo, siempre que se valide la calidad de las muestras (ver limitaciones).
+- Prototipado rápido de assets para videojuegos: generar rejillas de sprites candidatos (por ejemplo, pociones, cofres, enemigos) para iterar sobre direcciones artísticas antes de encargar el arte final.
+- Generación de iconos y objetos de inventario: la paleta cerrada de 512 colores y el formato 16×16 encajan con la convención de iconos de inventario en juegos 2D.
+- Relleno de sprites incompletos: usar el modo inpainting para completar zonas enmascaradas de un sprite existente manteniendo la paleta.
+- Docencia e investigación sobre difusión discreta: el repositorio incluye código de inferencia, sampler, paleta y wrapper de CLIP, lo que lo hace útil para estudiar difusión enmascarada a pequeña escala en CPU.
+- Generación de variaciones controladas por semilla: fijar `seed` y variar `cfg_scale` para explorar el espacio latente discreto en tareas de aumento de datos.
+- Pruebas de pipelines de text-to-image en entornos sin GPU: los pesos fp16 y el tamaño de repo de 0,3 GB permiten ejecutar el modelo en CPU para validar integraciones.
+- No es adecuado para generación de arte final ni para producción comercial sin un reentrenamiento sustancial y una licencia comercial.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Trout (esta ejecucion) | Tessera-small (referencia) |
+| Metrica (checkpoint final) | Trout | Tessera-small (referencia, receta completa) |
 |---|---|---|
-| NLL de validacion | 2,176 nats/pixel (perplejidad 8,81 sobre 512) | 0,859 nats/pixel (perplejidad 2,36) |
-| Precision de validacion | 54,6% de píxeles enmascarados | 78,8% |
-| CLIP score (ViT-B/32) | 0,23 generado vs 0,26 sprites reales | No disponible |
+| NLL de validación | 2,108 nats/píxel | 0,859 nats/píxel |
+| Perplejidad (sobre 512) | 8,23 | No disponible |
+| Precisión en píxeles enmascarados | 56,0 % | 78,8 % |
+| Error de cuantización de paleta (ΔE medio) | 0,010 | No disponible |
+| Error de cuantización de paleta (ΔE p95) | 0,025 | No disponible |
+| Pasos de entrenamiento | 3000 | 82.342 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que la tarea del modelo es la generación de imágenes y no el procesamiento de lenguaje.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es un LLM de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp16 para los 47,6 M de parámetros del modelo; hay que sumar el codificador CLIP ViT-B/32 congelado (≈150 M de parámetros, unos 0,3 GB en fp16).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo se entrenó y se ejecuta en CPU, por lo que una GPU consumer básica es suficiente.
-- Cabe en GPU consumer: sí, en cualquier tarjeta moderna (GTX 1650, RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: el autor proporciona `trout.py` con funciones `load_model_from_checkpoint`, `FrozenTextEncoder`, `sample`, `tokens_to_images` y `make_grid`, pensadas para ejecución directa en PyTorch (CPU o GPU). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje autoregresivo.
-- Latencia y throughput: no disponibles de forma explícita; el muestreo requiere 16 pasos de desenmascaramiento paralelo más la codificación CLIP, lo que en CPU resulta viable para lotes pequeños.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16 para los 47,6 M de parámetros, más el text tower de CLIP ViT-B/32 congelado (aproximadamente 150 M de parámetros adicionales).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo se entrenó y se ejecuta en CPU, por lo que no requiere acelerador.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) y en CPU.
+- Opciones de despliegue: el repositorio incluye su propio pipeline (`trout.pipeline.TroutPipeline`) sobre PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta arquitectura de difusión discreta.
+- Latencia y throughput: no disponibles; el autor indica que aumentar los pasos de muestreo y la escala CFG mejora los resultados, lo que sugiere un coste proporcional a `steps`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Metricas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Trout (FrameXlabs) | 47,6 M | 256 tokens de pixel + 24 de texto | Pixel art 16×16 condicionado por texto | Apache-2.0 | NLL 2,176; precision 54,6%; CLIP 0,23 |
-| Tessera-small (TheJagStudio) | 47,6 M | No disponible | Pixel art condicionado por texto | No disponible en la informacion | NLL 0,859; precision 78,8% |
-| MaskGIT (referencia academica) | No disponible | No disponible | Generacion de imagenes por enmascaramiento | No disponible | No disponible |
+| Trout (FrameXlabs) | 47,6 M | 256 tokens de sprite + 24 de texto | NLL 2,108; 56,0 % precisión | CC BY-NC 4.0 | Hugging Face y Space |
+| Tessera-small (TheJagStudio) | 47,6 M | No disponible | NLL 0,859; 78,8 % precisión | No disponible en la información | Hugging Face |
+| Otros modelos de pixel art | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa más relevante es con Tessera-small, del que Trout reimplementa la arquitectura: misma escala de parámetros, pero con métricas sustancialmente peores por la brecha de cómputo de entrenamiento. No se dispone de datos de otros modelos comparables de pixel art condicionado por texto en la información proporcionada.
+La comparación directa solo es posible con Tessera-small, del que Trout es una reimplementación independiente con el mismo recuento de parámetros. La diferencia de rendimiento refleja la diferencia de presupuesto de entrenamiento (3000 frente a 82.342 pasos), no una diferencia arquitectónica.
 
 ## Limitaciones y advertencias
 
-- Calidad limitada por presupuesto de cómputo: el NLL de validación (2,176 nats/pixel) y la precisión (54,6%) son claramente inferiores a los de Tessera-small, lo que se traduce en sprites menos fieles al prompt y con más artefactos.
-- Riesgo de alucinación visual: el CLIP score de 0,23 frente a 0,26 de sprites reales indica una alineación texto-imagen moderada; es esperable que los prompts complejos o poco representados en el dataset generen resultados divergentes.
-- Sesgos del dataset: entrenado sobre un subconjunto de 60.000 sprites de Pixel Art Atlas 1.4M (CC0), por lo que hereda los sesgos estilísticos y temáticos de dicha colección.
-- Dominio muy restringido: solo genera sprites de 16×16 píxeles con la paleta fija de 512 colores; no es un modelo de propósito general ni escalable a otras resoluciones sin reentrenamiento.
-- Ventana de texto muy corta: 24 tokens de CLIP limitan la complejidad de las descripciones; prompts largos se truncan.
-- Idiomas no documentados: no se especifica cobertura multilingüe; el rendimiento con prompts en castellano no está garantizado.
-- Licencia: Apache-2.0 permite uso comercial de pesos y código, pero el codificador CLIP subyacente conserva su licencia MIT y no se redistribuye con el modelo, por lo que debe obtenerse por separado.
-- No apto para tareas de lenguaje: carece de generación de texto, razonamiento, código, tool calling o capacidades de agente.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo se creó en noviembre de 2026; no hay evidencia de uso en producción.
+- Modelo declarado explícitamente como infraentrenado: genera paletas, siluetas y manchas de color plausibles, no objetos nítidos ni reconocibles.
+- Entrenado solo sobre 5 de los 15 shards del dataset, lo que reduce la cobertura de estilos y categorías de sprites.
+- NLL de validación de 2,108 nats/píxel, muy por encima de la referencia (0,859), lo que se traduce en baja fidelidad semántica al prompt.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin licencia separada; requiere atribución ("Trout by FrameXlabs").
+- El text tower de CLIP (MIT) y el dataset Pixel Art Atlas 1.4M mantienen sus propias licencias.
+- Resolución fija de 16×16 píxeles y paleta cerrada de 512 colores; no admite otros tamaños ni paletas arbitrarias sin reentrenamiento.
+- Idiomas soportados no documentados; el condicionamiento depende de CLIP, con sesgos propios de ese codificador.
+- Riesgo de alucinación visual: al estar infraentrenado, puede producir sprites que no corresponden al prompt.
+- Sin datos de sesgo demográfico ni de seguridad; no se documentan evaluaciones de robustez.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del comportamiento en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FrameXlabs/Trout
-- Tessera-small (referencia arquitectónica): https://huggingface.co/thejagstudio/tessera-small
+- Demo en vivo (Trout Pixel Studio): https://huggingface.co/spaces/FrameXlabs/Trout
 - Dataset Pixel Art Atlas 1.4M: https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m
+- Modelo de referencia Tessera-small: https://huggingface.co/thejagstudio/tessera-small
 - Codificador de texto CLIP ViT-B/32: https://huggingface.co/openai/clip-vit-base-patch32
-- Sahoo et al., *Simple and Effective Masked Diffusion Language Models* (NeurIPS 2024): https://arxiv.org/abs/2406.07524
-- Shi et al., *Simplified and Generalized Masked Diffusion for Discrete Data* (NeurIPS 2024): https://arxiv.org/abs/2406.04329
-- Chang et al., *MaskGIT: Masked Generative Image Transformer* (CVPR 2022): https://arxiv.org/abs/2202.04200
-- Blecher et al., *Nougat* (hourglass transformer): https://arxiv.org/abs/2308.13418
-- Peebles & Xie, *DiT* (adaLN): https://arxiv.org/abs/2212.09748
-- Chen, *Analog Bits* (self-conditioning): https://arxiv.org/abs/2208.04202
-- Jordan et al., *Muon*: https://arxiv.org/abs/2502.16982
-- Moonshot, *Muon is Scalable*: https://arxiv.org/abs/2508.02535
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

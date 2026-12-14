@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-de_de-glados-high-espeak",
-  "renamed_at": "2026-11-17T04:01:13.546Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-de_de-glados-high-espeak",
+  "renamed_at": "2026-12-14T06:25:09.182Z",
   "benchmarks": [],
   "sources": [
     {

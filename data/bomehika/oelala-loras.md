@@ -2,98 +2,83 @@
 
 ## Resumen
 
-`bomehika/oelala-loras` no es un modelo generativo único, sino un repositorio espejo (mirror) de una tienda de adaptadores LoRA denominada OELALA, utilizado como origen de descargas tipo CDN por los *workers* en la nube del propio proyecto. El repositorio declara explícitamente que su función es servir ficheros a infraestructura propia, con Hugging Face como primera opción y una descarga autohospedada firmada como respaldo.
+oelala-loras es un repositorio de pesos LoRA (Low-Rank Adaptation) publicado por el usuario bomehika en Hugging Face. No se trata de un modelo base, sino de una coleccion de adaptadores de bajo rango destinados a modificar el comportamiento de modelos de difusion para generacion de imagen y video a partir de texto. El repositorio se describe como un espejo (mirror) de una tienda de LoRAs denominada OELALA, utilizada como fuente CDN por los procesos en la nube de dicho servicio, con Hugging Face como primera opcion de descarga y un endpoint autohospedado firmado como alternativa.
 
-El contenido son adaptadores LoRA orientados a *text-to-image* y *text-to-video*, con etiquetas que incluyen `safetensors`, `lora`, `text-to-image`, `text-to-video` y `not-for-all-audiences`. El repositorio contiene material para adultos (NSFW) y el autor advierte de que el acceso es responsabilidad del usuario y está sujeto a la legislación de su jurisdicción.
+El contenido esta explicitamente marcado como material para adultos (NSFW) y no apto para menores. Los archivos conservan la estructura del almacen local, con carpetas como `ltx/`, `sounding/` o `wan 2.2/`, lo que sugiere adaptadores para distintos modelos base de generacion de video (LTX, Wan 2.2) y de audio. Los LoRAs provienen tanto de editores terceros como de entrenamientos propios, y los archivos con capacidad de intercambio de caras o con la imagen de personas reales se excluyen deliberadamente del espejo.
 
-La estructura de carpetas (`ltx/`, `sounding/`, `wan 2.2/`, ...) sugiere que los adaptadores están pensados para modelos base de generación de vídeo e imagen como LTX y Wan 2.2, aunque el autor no especifica los modelos base exactos, los rangos ni los hiperparámetros de entrenamiento. El tamaño del repositorio es de 49,0 GB, con 0 descargas y 0 *likes* en el momento de la captura de datos (creado el 1 de octubre de 2026), lo que indica que se trata de un artefacto de uso interno más que de una publicación orientada a la comunidad.
+La relevancia de este repositorio es limitada desde el punto de vista tecnico-cientifico: no incluye model card con detalles de arquitectura, entrenamiento ni evaluacion, y su proposito es servir como infraestructura de distribucion para un servicio concreto. El tamano del repositorio (50,2 GB) indica que agrupa numerosos adaptadores, no un unico modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (low-rank adaptation) sobre modelos base de difusión/DiT no especificados |
-| Parametros totales | no disponible (colección de múltiples ficheros; el autor no publica recuento de parámetros. Tamano del repo: 49,0 GB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (los adaptadores heredan la ventana del modelo base, no declarada) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre modelos base de difusion; modelo base no especificado |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la cobertura linguistica depende del modelo base y del codificador de texto) |
-| Licencia | other (términos no detallados; ficheros individuales pueden conservar la licencia de su editor original) |
+| Idiomas soportados | no disponible |
+| Licencia | other (terminos no detallados; cada archivo puede heredar la licencia de su editor original) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Los ficheros son adaptadores LoRA, es decir, matrices de bajo rango que se acoplan a las capas de atención de un modelo base congelado para modificar su comportamiento (estilo, personaje, concepto o movimiento) sin reentrenar el modelo completo. El repositorio no publica el rango (*rank*), el alfa, los módulos objetivo ni la configuración de entrenamiento de ninguno de los adaptadores. Por la nomenclatura de directorios se deduce compatibilidad con familias de modelos de vídeo e imagen (`ltx`, `wan 2.2`), pero el autor no confirma versiones ni variantes concretas.
+No se proporciona informacion sobre la arquitectura de los adaptadores mas alla de su naturaleza LoRA. Por la estructura de carpetas (`ltx/`, `sounding/`, `wan 2.2/`) se deduce que los adaptadores estan pensados para modelos base de generacion de video (LTX y Wan 2.2) y posiblemente de audio, aunque no se confirma que versiones exactas ni que rango (rank) utilizan. No hay datos sobre el numero de tokens, la composicion del dataset de entrenamiento, el uso de RLHF/DPO ni innovaciones tecnicas asociadas.
 
-Según la model card, las LoRA provienen de dos fuentes: editores terceros y ejecuciones de entrenamiento propias (*in-house training runs*). No hay información sobre conjuntos de datos, número de imágenes o clips, resolución de entrenamiento, uso de *captioning* automático, ni sobre técnicas de alineación como RLHF o DPO, que en el caso de adaptadores de difusión no son de aplicación habitual. Tampoco se documenta ningún mecanismo de innovación técnica (decodificación especulativa, atención lineal, *schedulers* específicos).
-
-Un detalle relevante de diseño: los ficheros con capacidad de *face-swap* o que reproducen el parecido de una persona real se excluyen deliberadamente del espejo y se sirven únicamente a través del *endpoint* autohospedado firmado, lo que constituye una decisión de gestión de riesgo legal por parte del autor.
+La model card indica que los LoRAs proceden de editores terceros y de entrenamientos internos, sin detallar metodos de entrenamiento, hiperparametros ni procesos de validacion.
 
 ## Capacidades
 
-- Generacion de imagen condicionada por texto mediante adaptadores LoRA (`text-to-image`), siempre que se carguen sobre un modelo base compatible no especificado.
-- Generacion de video condicionada por texto (`text-to-video`), presumiblemente sobre modelos de la familia Wan 2.2 y LTX según la estructura de carpetas.
-- Aplicacion de estilos, personajes y conceptos concretos mediante adaptadores independientes, apilables en funcion del *pipeline* que los consuma.
-- Contenido para adultos (NSFW) de forma explicita; el repositorio esta marcado como `not-for-all-audiences`.
-- Exclusión deliberada de adaptadores de intercambio de rostro o de semejanza de personas reales en este espejo.
-- No soporta *tool calling*, *function calling*, agentes, razonamiento multi-paso ni comprensión de documentos.
-- No hay soporte multilingüe declarado: la calidad ante *prompts* en distintos idiomas depende enteramente del codificador de texto del modelo base.
-- No dispone de modo *thinking*, visión, audio ni capacidades de lenguaje natural propias.
+- Modificacion del comportamiento de modelos de difusion para generacion de imagen a partir de texto (pipeline declarado: text-to-image).
+- Generacion de video a partir de texto, segun la etiqueta text-to-video y las carpetas de modelos de video presentes.
+- Adaptadores especificos por modelo base (LTX, Wan 2.2), lo que implica compatibilidad limitada al modelo para el que fue entrenado cada archivo.
+- Posible soporte de audio o generacion sonora (carpeta `sounding/`), sin confirmacion en la documentacion.
+- Contenido orientado a material para adultos (NSFW).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Canal de distribucion interno para workers en la nube: el repositorio actua como CDN para que los procesos de generacion descarguen adaptadores desde Hugging Face y, si falla, desde un endpoint autohospedado firmado. Es el uso declarado por el autor.
-- Pipeline de generacion de video con modelos Wan 2.2: cargar un adaptador desde `wan 2.2/` sobre el modelo base correspondiente para especializar el resultado en un estilo o movimiento concreto, reduciendo el coste frente a un ajuste completo.
-- Estilizacion de imagen en produccion grafica: aplicar adaptadores de estilo sobre un *checkpoint* compatible para generar variaciones consistentes de una misma estetica en lotes.
-- Investigacion sobre composicion de adaptadores: al reunir adaptadores de multiples editores en un mismo repositorio, resulta util para estudiar interacciones, conflictos y perdida de calidad al apilar varias LoRA sobre un mismo modelo base.
-- Catalogo de referencia para entrenamiento propio: comparar la salida de adaptadores de terceros frente a ejecuciones internas del mismo concepto para decidir que configuracion reproducir.
-- Servicio de generacion para adultos con control de acceso: desplegar un *endpoint* propio que valide mayoria de edad y jurisdiccion antes de servir los ficheros, dado el caracter NSFW del contenido.
-- Archivado y replicacion de una tienda de LoRA: mantener una copia con la misma estructura de directorios que el almacen local, lo que facilita la sincronizacion incremental y la trazabilidad de ficheros.
+- Generacion de imagen con estilo personalizado: cargar un LoRA del repositorio sobre el modelo base compatible para aplicar un estilo o concepto concreto en pipelines de difusion texto-a-imagen.
+- Generacion de video texto-a-video con control estilistico: usar los adaptadores de las carpetas de video (por ejemplo, Wan 2.2) para dirigir la estetica o el movimiento de clips generados.
+- Prototipado de servicios de generacion de contenido para adultos: el repositorio actua como fuente CDN para workers en la nube, de modo que un servicio puede descargar adaptadores de forma programatica con Hugging Face como primera opcion y un endpoint firmado como respaldo.
+- Investigacion sobre adaptadores LoRA: comparar el efecto de distintos adaptadores sobre un mismo modelo base para estudiar como el bajo rango modifica la salida.
+- Experimentacion con composicion de LoRAs: combinar varios adaptadores del espejo para explorar mezclas de estilos, siempre que el modelo base y el rango lo permitan.
+- Distribucion interna de adaptadores: replicar el patron de espejo con CDN y descarga firmada para servir adaptadores propios a un equipo o infraestructura.
+- Filtrado y auditoria de contenido: dado que el espejo excluye archivos con intercambio de caras o imagenes de personas reales, sirve como ejemplo de politica de curacion para repositorios con material sensible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no proporciona metricas objetivas (FID, CLIP score, VBench, MMLU ni ninguna otra), ni comparaciones cuantitativas con adaptadores alternativos. Tampoco hay ejemplos de salida ni *prompts* de demostracion en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio en si no requiere GPU para almacenarse: 49,0 GB de disco. Solo se necesita VRAM al cargar los adaptadores sobre su modelo base.
-- No es posible dar cifras de VRAM por adaptador: el autor no publica el rango ni el numero de parametros de cada fichero. Como referencia general, una LoRA de rango bajo suele ocupar entre decenas y unos pocos cientos de MB en `safetensors`, pero esto es una estimacion de categoria, no un dato de este repositorio.
-- Los requisitos reales de VRAM vienen determinados por el modelo base de video o imagen, que no se especifica. Los modelos de video de la familia Wan 2.2 suelen requerir del orden de 12 a 24 GB de VRAM en cuantizacion de 8 bits y mas de 40 GB en precision completa en resoluciones altas; se trata de una estimacion orientativa basada en la categoria del modelo base, no confirmada por el autor.
-- GPU recomendadas: no disponibles. No hay ninguna indicacion del autor sobre A100, H100, RTX 4090 u otras.
-- Viabilidad en GPU de consumo: no confirmada. Dependera del modelo base y de la cuantizacion empleada, no del adaptador.
-- Opciones de despliegue: no documentadas. No se mencionan vLLM, llama.cpp, Ollama, TGI ni plataformas de difusion como ComfyUI o Diffusers, aunque el formato `safetensors` es compatible con los cargadores habituales de adaptadores.
+- VRAM estimada para inferencia: no disponible; depende del modelo base sobre el que se aplique cada LoRA, no del adaptador en si.
+- GPU recomendadas: no disponible; los adaptadores LoRA anaden una sobrecarga minima, por lo que el requisito real lo marca el modelo base de difusion (tipicamente GPU con 8-24 GB para imagen y mas para video).
+- Cabe en GPU de consumo: probablemente si, en la medida en que el modelo base quepa; no hay datos especificos.
+- Opciones de despliegue: no documentadas; al ser safetensors, son compatibles con los cargadores habituales de difusion (Diffusers, ComfyUI, Automatic1111) si el formato coincide con el del modelo base.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento que permitan comparar este repositorio con alternativas a nivel de modelo. La comparacion solo es posible a nivel de canal de distribucion de LoRA, y se presenta a continuacion con la informacion disponible.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| oelala-loras | Coleccion de LoRAs | no disponible | no disponible | other | Hugging Face |
+| Adaptadores LoRA individuales en Hugging Face | LoRA | variable | no aplica | variable | Hugging Face |
+| Modelos base de difusion (LTX, Wan 2.2) | Difusion | no disponible | no disponible | variable | Hugging Face |
 
-| Plataforma | Naturaleza | Catalogo declarado | Contenido NSFW | Licencia |
-|---|---|---|---|---|
-| bomehika/oelala-loras | Espejo CDN de uso interno en Hugging Face | no disponible (49,0 GB, sin recuento de ficheros) | Si, marcado `not-for-all-audiences` | other, por fichero |
-| Civitai | Mercado comunitario de modelos y LoRA | 17.825 modelos etiquetados como LoRA, segun la busqueda | Si, con filtros | Variable por modelo |
-| LoRA AI (loraai.io) | Directorio de LoRA para Flux, Wan y SDXL | Mas de 10.000 modelos, segun la busqueda | no verificado | Variable por modelo |
-| Tensor.Art | Mercado de *checkpoints* y LoRA | no disponible en detalle | Si, con filtros | Variable por modelo |
-| PixAI Model Market | Mercado de modelos de arte | Mas de 1,8 millones de modelos y LoRA, segun la busqueda | Parcial, orientado a anime | Variable por modelo |
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el repositorio incluye material NSFW y esta marcado como no apto para menores. Su distribucion y uso estan sujetos a la legislacion de cada jurisdiccion y pueden ser ilegales en algunos paises.
-- Licencia ambigua: la licencia declarada es `other`, sin texto de licencia en la informacion disponible. Ademas, los ficheros de terceros pueden conservar los terminos de su editor original, lo que hace inviable determinar con caracter general si se permite el uso comercial.
-- Ausencia total de documentacion tecnica: no se especifican modelos base compatibles, rangos, versiones, resoluciones de entrenamiento ni ejemplos de uso, lo que dificulta la reproducibilidad.
-- Riesgo de incompatibilidad silenciosa: cargar un adaptador sobre un modelo base distinto del previsto puede degradar la calidad sin generar error.
-- Riesgo de contenido problematico: aunque el espejo excluye adaptadores de *face-swap* y de semejanza de personas reales, no hay garantia de que el resto de ficheros no reproduzcan personajes protegidos, marcas o estilos con derechos asociados.
-- Sin garantias de disponibilidad: con 0 descargas y 0 *likes*, se trata de un repositorio de uso interno y puede desaparecer, cambiar de contenido o perder ficheros sin aviso.
-- Sin datos de sesgo ni de alucinacion: no aplica el concepto clasico de alucinacion de texto, pero si el riesgo de artefactos visuales y de sesgos de representacion heredados del modelo base y del dataset de la LoRA, ninguno de los cuales se documenta.
-- Trazabilidad limitada: la fecha de creacion indicada es el 1 de octubre de 2026 y la de actualizacion el mismo dia; no hay historial que permita auditar versiones previas de cada adaptador.
-- Requisito de control de acceso: cualquier despliegue publico deberia incorporar verificacion de edad y cumplimiento normativo antes de servir el contenido.
+- Contenido explicito para adultos (NSFW); no apto para menores y sujeto a la legislacion de cada jurisdiccion.
+- Ausencia total de documentacion tecnica: no hay datos de arquitectura, entrenamiento, evaluacion ni uso previsto mas alla de la distribucion.
+- Licencia "other" sin terminos detallados; cada archivo puede heredar la licencia de su editor original, lo que complica el uso comercial.
+- Riesgo de incompatibilidad: cada LoRA esta entrenado para un modelo base concreto; aplicarlo sobre otro puede degradar o romper la generacion.
+- El repositorio excluye deliberadamente archivos con intercambio de caras o imagenes de personas reales, pero no se detalla el criterio de verificacion.
+- Al ser un espejo de terceros, la procedencia y calidad de los adaptadores no estan garantizadas.
+- No hay informacion sobre sesgos, alucinacion (concepto poco aplicable a difusion) ni limitaciones de idioma.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/bomehika/oelala-loras
-- Catalogo de LoRA consultado: https://loraai.io/loras
-- Etiqueta LoRA en Civitai: https://civitai.com/tag/lora
-- LoRA Studio: https://lorastudio.org/
-- Mercado de modelos de PixAI: https://pixai.art/en/market
-- Modelos LoRA en Tensor.Art: https://tensor.art/models/tag/596161861787844639
-- Paper, blog tecnico, repositorio de codigo o demo oficial: no disponibles en la informacion proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

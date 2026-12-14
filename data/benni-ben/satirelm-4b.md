@@ -2,93 +2,100 @@
 
 ## Resumen
 
-SatireLM-4B es un ajuste fino (fine-tune) del modelo base Qwen3.5-4B-Base, desarrollado por el usuario benni-ben y publicado en Hugging Face. Su propósito no es otro que generar respuestas satíricas y absurdas con el formato característico de un modelo de frontera: es decir, imita la estructura, el tono y la presentación de asistentes avanzados, pero el contenido es deliberadamente cómico, sinsentido o incorrecto. El modelo se distribuye principalmente en formato GGUF cuantizado, pensado para motores de inferencia como llama.cpp, Ollama o vLLM.
+SatireLM-4B es un ajuste fino (fine-tune) del modelo base Qwen3.5-4B-Base, desarrollado por el usuario benni-ben y publicado en Hugging Face bajo licencia Apache 2.0. Su propósito declarado es generar respuestas satíricas, absurdas o deliberadamente incorrectas manteniendo el formato de un modelo de frontera (estructura de respuesta, estilo de asistente), de modo que el resultado resulte verosímil en la forma pero disparatado en el fondo. Está pensado exclusivamente para entretenimiento, escritura creativa y sátira, no para uso informativo o de producción.
 
-El modelo cuenta con 4.326.350.848 parámetros (aproximadamente 4,3 mil millones) y una arquitectura Qwen3_5ForConditionalGeneration, con un tamaño oculto de 2560, tamaño intermedio de 9216, 32 capas y un vocabulario de 248.320 tokens. Fue entrenado con Unsloth sobre una GPU AMD MI300 durante aproximadamente 23 horas, usando alrededor de 200.000 ejemplos de instrucción que abarcan desde cocina hasta programación.
+El modelo se entrenó con Unsloth sobre una GPU AMD MI300 durante aproximadamente 23 horas, partiendo de unos 200.000 ejemplos de instrucción que abarcan temas desde cocina hasta programación, con pares instructivos satíricos publicados en el dataset SatireInstruct. La arquitectura corresponde a Qwen3_5ForConditionalGeneration, un transformer causal con 32 capas, tamaño oculto de 2560, tamaño intermedio de 9216 y un vocabulario de 248.320 tokens.
 
-La relevancia de este modelo es acotada y muy específica: no compite en benchmarks de razonamiento ni de código, sino que se posiciona como una herramienta de entretenimiento, escritura creativa y experimentación con estilos de respuesta. Su licencia Apache 2.0 y su base Qwen lo hacen fácil de desplegar, pero su uso previsto es exclusivamente lúdico y satírico, no de producción seria.
+Es relevante ahora como ejemplo de fine-tune especializado en un dominio creativo concreto y como caso de estudio de alineación deliberadamente invertida: el modelo imita el formato de un asistente útil mientras produce contenido no fiable. El repositorio aloja variantes GGUF cuantizadas para motores de inferencia como llama.cpp, Ollama y vLLM; los pesos safetensors en FP16 se publican en un repositorio aparte.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3_5ForConditionalGeneration (transformer causal) |
-| Parámetros totales | 4.326.350.848 (≈4,3 mil millones) |
-| Parámetros activos | no disponible (no es MoE) |
+| Parametros totales | 4B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (variantes cuantizadas en el repo); pesos safetensors FP16 en repo separado |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo principal), safetensors (repo Sarire-FP16) |
+| Tipos de cuantizacion | GGUF cuantizado (variantes en el repositorio); pesos FP16 en repositorio separado |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (este repositorio); safetensors FP16 en repositorio Sarire-FP16 |
+| Capas | 32 |
+| Tamano oculto | 2560 |
+| Tamano intermedio | 9216 |
+| Tamano de vocabulario | 248320 |
+| Hardware de entrenamiento | AMD MI300 |
+| Duracion de entrenamiento | ~23 horas |
+| Framework de entrenamiento | Unsloth |
 
 ## Arquitectura y entrenamiento
 
-SatireLM-4B se basa en Qwen3.5-4B-Base, un transformer causal con 32 capas, tamaño oculto de 2560, tamaño intermedio de 9216 y un vocabulario de 248.320 tokens. El ajuste fino se realizó con el framework Unsloth sobre una GPU AMD MI300, con una duración de entrenamiento de aproximadamente 23 horas. El conjunto de datos de entrenamiento consta de unos 200.000 ejemplos de instrucción, con temas que van desde cocina hasta programación, y los pares de instrucción satíricos están publicados en el dataset SatireInstruct del mismo autor.
+SatireLM-4B es un transformer causal denso derivado de Qwen3.5-4B-Base, con 32 capas, dimensión oculta de 2560 y dimensión intermedia de 9216. La cabeza de generación corresponde a Qwen3_5ForConditionalGeneration, lo que en la model card se asocia a un pipeline image-text-to-text en las etiquetas del repositorio, aunque el uso declarado y el pipeline_tag son text-generation; la información disponible no aclara si conserva capacidades multimodales del base.
 
-Una característica destacable es que el modelo no incluye ejemplos de instrucción con modo "thinking" (razonamiento explícito), por lo que, según el autor, "no piensa": genera respuestas directas sin cadena de pensamiento. El objetivo del entrenamiento es que el modelo produzca salidas absurdas o intencionadamente defectuosas, pero manteniendo el formato de un modelo de frontera (estructura de respuesta, tono de asistente, etc.). No se documentan detalles sobre RLHF, DPO ni composición exacta del dataset más allá de la referencia al repositorio de instrucciones.
+El ajuste fino se realizó con Unsloth sobre unos 200.000 ejemplos de instrucción con temática diversa (cocina, programación, etc.), orientados a producir respuestas satíricas con formato de asistente. La model card indica explícitamente que el modelo no incluye ejemplos instructivos con razonamiento, por lo que no genera etiquetas think ni modo de pensamiento. No se documentan fases de RLHF o DPO, ni el número total de tokens de entrenamiento, ni la composición detallada del dataset más allá de la temática general.
 
 ## Capacidades
 
-- Generación de texto satírico y absurdo con formato de asistente de IA.
-- Imitación de estructuras de respuesta de modelos de frontera (listas, secciones, tono formal).
-- Generación de texto creativo y humorístico.
-- Conversación multi-turno (etiqueta "conversational" e "instruct").
-- Seguimiento de instrucciones básico (instruction-following), aunque orientado a la parodia.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo no tiene modo thinking.
-- Capacidades multilingües: solo inglés.
-- Capacidades especiales: no dispone de visión, audio ni modo de razonamiento; el pipeline declarado es text-generation, aunque los tags incluyen image-text-to-text y qwen3_5, lo que sugiere una base multimodal no explotada en este fine-tune.
+- Generación de texto conversacional e instructivo en inglés, con formato de respuesta propio de un asistente.
+- Producción de respuestas satíricas, absurdas o intencionadamente erróneas manteniendo apariencia de rigor.
+- Escritura creativa: sátira, humor absurdo, parodia de estilos y formatos.
+- Cobertura temática amplia derivada del dataset: desde cocina hasta programación, aunque con salidas no fiables.
+- Sin modo de razonamiento: no emplea etiquetas think ni cadena de pensamiento explícita.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo language.
+- Capacidades especiales (visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Generación de contenido humorístico para blogs y redes: el modelo produce respuestas satíricas con formato de asistente, útil para crear parodias de interacciones con IA o textos de humor absurdo.
-- Escritura creativa y guiones cómicos: sirve para generar diálogos o situaciones absurdas con estructura coherente, gracias a su entrenamiento en formato instruct.
-- Pruebas de robustez y evaluación de sistemas: puede usarse como generador de respuestas deliberadamente incorrectas para probar filtros, detectores de alucinaciones o sistemas de moderación.
-- Demostraciones y prototipos de chatbots con personalidad: su tono satírico y su formato de modelo de frontera lo hacen adecuado para demos lúdicas o experimentos de interacción.
-- Educación sobre IA y alfabetización mediática: ejemplifica cómo un modelo puede sonar convincente sin ser veraz, útil para talleres sobre alucinaciones y escepticismo.
-- Experimentación con fine-tuning y cuantización: al estar disponible en GGUF y basarse en Qwen3.5-4B, sirve como caso de estudio para probar pipelines con llama.cpp, Ollama o vLLM en hardware de consumo.
-- Generación de datos sintéticos satíricos: puede emplearse para crear datasets de respuestas absurdas con formato realista, útiles en investigación sobre detección de contenido generado.
+- Generación de contenido satírico para medios y boletines: el modelo produce textos con formato de artículo o respuesta de asistente pero con contenido absurdo, adecuado para secciones de humor y parodia.
+- Creación de personajes conversacionales cómicos: puede integrarse en un chatbot de entretenimiento donde el objetivo sea responder con seguridad aparente sobre temas disparatados.
+- Pruebas de robustez de sistemas de moderación: sirve para generar entradas adversariales con formato verosímil y contenido falso, útil para evaluar filtros de desinformación.
+- Educación sobre alfabetización mediática: ejemplos controlados de respuestas que parecen rigurosas pero son falsas, para enseñar a detectar contenido no fiable.
+- Escritura creativa y guiones de comedia: generación de borradores de sketches, tuits y diálogos absurdos a partir de premisas temáticas.
+- Investigación sobre alineación y formato: estudio de cómo un fine-tune puede preservar la forma de un asistente mientras invierte la veracidad del contenido.
+- Demostraciones y prototipos lúdicos: despliegue local con llama.cpp u Ollama para talleres o demos donde se requiera un modelo ligero de 4B con comportamiento humorístico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~4,3 mil millones de parámetros, en FP16 requeriría aproximadamente 8,6 GB; en cuantizaciones GGUF de 8 bits, unos 4,5-5 GB; en 4 bits, unos 2,5-3 GB (estimaciones orientativas, no confirmadas por el autor).
-- GPU recomendadas: AMD MI300 fue usada para el entrenamiento; para inferencia se puede usar cualquier GPU con suficiente VRAM, como RTX 3090, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, especialmente en cuantizaciones GGUF de 4 u 8 bits en GPUs con 8 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070).
-- Opciones de despliegue: llama.cpp, Ollama, vLLM (según el autor), y Unsloth Desktop (recomendado por el autor). También es compatible con transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial; el tamaño del repositorio (41,7 GB) incluye varias variantes GGUF y no debe usarse para inferir el tamaño de los pesos, según la advertencia del recuento de parámetros.
+- GPU recomendadas: no disponibles en la información proporcionada. El entrenamiento se realizó en una AMD MI300.
+- GPU de consumo: no confirmado; por el tamaño nominal de 4B y la disponibilidad de variantes GGUF, es plausible su ejecución en GPUs de consumo con cuantización, pero no hay datos oficiales que lo verifiquen.
+- Opciones de despliegue: llama.cpp, Ollama y vLLM (mencionados en la model card); Unsloth Desktop como entorno recomendado por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| SatireLM-4B | ~4,3 mil millones | no disponible | Apache 2.0 | Sátira y humor |
-| Qwen3.5-4B-Base | ~4 mil millones (no confirmado) | no disponible | no disponible | Modelo base generalista |
-| Modelos de 4B generalistas (p. ej., Llama 3.2 3B, Phi-3.5-mini) | 3-4 mil millones | 128k (en algunos casos) | licencias variables | Uso general, razonamiento, código |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SatireLM-4B | 4B (nominal) | no disponible | Sátira y humor absurdo | apache-2.0 | Hugging Face (GGUF y FP16) |
+| Qwen3.5-4B-Base | 4B | no disponible | Modelo base generalista | no disponible en la información | Hugging Face |
+| Alternativas satíricas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con alternativas es limitada porque SatireLM-4B no compite en tareas estándar: su objetivo es la parodia. Frente a modelos generalistas del mismo tamaño, carece de benchmarks publicados y de capacidades de razonamiento verificadas. Su ventaja es la licencia Apache 2.0 y la disponibilidad en GGUF, que facilitan el despliegue local. No se dispone de datos de rendimiento comparativo.
+No se dispone de datos de benchmarks ni de modelos satíricos comparables en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado para generar respuestas falsas, absurdas o intencionadamente incorrectas; no debe usarse como fuente de información veraz.
-- Riesgo alto de alucinación por diseño: el autor advierte explícitamente que no se trate ninguna generación como realidad.
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- No dispone de modo de razonamiento (thinking), lo que limita tareas que requieran lógica compleja.
-- Sesgos conocidos: no documentados, pero al ser un fine-tune satírico puede amplificar estereotipos o producir contenido ofensivo si no se filtra.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso previsto es entretenimiento; el autor no garantiza idoneidad para producción.
-- El repositorio principal contiene solo GGUF; los pesos safetensors están en un repo separado (Sarire-FP16), con posible errata en el nombre.
-- El modelo base Qwen3.5-4B-Base tiene sus propias limitaciones y licencia, que deben verificarse.
-- No hay información sobre longitud de contexto, por lo que no se recomienda para tareas que requieran ventanas largas.
+- El modelo está diseñado para producir contenido falso, absurdo o intencionadamente incorrecto; no debe tratarse ninguna salida como información veraz.
+- Riesgo alto de alucinación por diseño: la verosimilitud del formato no implica exactitud del contenido.
+- Uso previsto exclusivamente lúdico y creativo; no apto para atención al cliente, asistencia médica, legal o financiera ni para producción informativa.
+- Idiomas: solo inglés según la model card; no se garantiza calidad en castellano ni en otros idiomas.
+- Longitud de contexto no documentada; no se recomienda su uso en tareas que dependan de ventanas largas sin verificación previa.
+- Sin modo de razonamiento: no genera cadenas de pensamiento ni etiquetas think, lo que limita tareas analíticas.
+- Licencia Apache 2.0: permite uso comercial, pero el autor restringe el uso previsto a entretenimiento y sátira; el uso comercial en contextos informativos queda fuera de lo recomendado.
+- El recuento de parámetros no está verificado y el tamaño del repositorio no debe usarse para inferir requisitos de memoria.
+- Posible confusión entre las etiquetas del repositorio (image-text-to-text) y el pipeline declarado (text-generation); conviene verificar el comportamiento multimodal antes de integrarlo.
 
 ## Enlaces
 
-- [Hugging Face: benni-ben/SatireLM-4B](https://huggingface.co/benni-ben/SatireLM-4B)
-- [Repositorio de pesos FP16 (Sarire-FP16)](https://huggingface.co/benni-ben/Sarire-FP16/tree/main)
-- [Modelo base Qwen3.5-4B-Base](https://huggingface.co/Qwen/Qwen3.5-4B-Base)
-- [Dataset SatireInstruct](https://huggingface.co/datasets/benni-ben/SatireInstruct)
-- [Dataset SatireInstruct-v2](https://huggingface.co/datasets/benni-ben/SatireInstruct-v2/tree/main)
-- [Vista previa de conversaciones](https://huggingface.co/benni-ben/SatireLM-4B/blob/main/conversation_preview.md)
-- [Unsloth Desktop](https://unsloth.ai/download/)
+- Modelo en Hugging Face: https://huggingface.co/benni-ben/SatireLM-4B
+- Pesos FP16 (safetensors): https://huggingface.co/benni-ben/Sarire-FP16/tree/main
+- Dataset SatireInstruct: https://huggingface.co/datasets/benni-ben/SatireInstruct
+- Dataset SatireInstruct-v2: https://huggingface.co/datasets/benni-ben/SatireInstruct-v2/tree/main
+- Previsualización de conversaciones: https://huggingface.co/benni-ben/SatireLM-4B/blob/main/conversation_preview.md
+- Modelo base Qwen3.5-4B-Base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Unsloth Desktop: https://unsloth.ai/download/

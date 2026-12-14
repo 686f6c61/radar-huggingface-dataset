@@ -2,76 +2,88 @@
 
 ## Resumen
 
-Este modelo es un fine-tune de `unsloth/Qwen2.5-7B-Instruct`, desarrollado por HungryDino, que emplea la arquitectura Qwen2.5 de 7.000 millones de parámetros. El nombre del repositorio sugiere un entrenamiento orientado a tareas de categorización numérica y colapso de secuencias (`cat_numbers`, `collapse`), aunque no se proporciona documentación detallada sobre el dataset ni el método de entrenamiento. Se entrenó con las librerías Unsloth y TRL, lo que indica un proceso de fine-tuning eficiente, pero no se publican métricas ni evaluaciones. Su relevancia radica en ser un modelo de tamaño medio con licencia Apache 2.0, apto para experimentación y despliegue en entornos con recursos moderados, aunque su utilidad práctica queda limitada por la ausencia de información sobre su rendimiento específico.
+Este repositorio contiene un ajuste fino (fine-tuning) del modelo Qwen2.5-7B-Instruct, desarrollado por el usuario HungryDino y publicado bajo licencia Apache 2.0. Se trata de un experimento de entrenamiento realizado con Unsloth y la librería TRL de Hugging Face, cuyo nombre sugiere un entrenamiento orientado a tareas de categorización y conteo de números ("cat_numbers-collapse"), aunque la model card no documenta el objetivo ni el conjunto de datos empleado. El modelo base es la versión Instruct de Qwen2.5 de 7.000 millones de parámetros, un transformer denso con decoder-only desarrollado por Alibaba Cloud.
+
+La relevancia de este artefacto es limitada: no cuenta con descargas ni valoraciones, el repositorio ocupa solo 0,7 GB (lo que indica que no contiene los pesos completos en precisión original, sino probablemente adaptadores LoRA o pesos parciales), y la documentación publicada es prácticamente inexistente más allá de la plantilla automática de Unsloth. Por tanto, debe considerarse un experimento de investigación personal y no un modelo listo para producción.
+
+Para conocer las capacidades reales del modelo subyacente, conviene remitirse a la documentación oficial de Qwen2.5-7B-Instruct, ya que este repositorio no aporta información técnica adicional verificable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5 (transformer decoder-only) |
-| Parametros totales | 7.000 millones (aprox., basado en el modelo base) |
+| Arquitectura | Transformer decoder-only (Qwen2), heredada del modelo base |
+| Parametros totales | 7.000 millones (modelo base; el repositorio no especifica si contiene pesos completos o adaptadores) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (el modelo base Qwen2.5-7B-Instruct soporta 32.768 tokens, pero no se confirma si se mantiene) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors) |
-| Idiomas soportados | Ingles (segun la model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 32.768 tokens, ampliable) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun la model card); el modelo base es multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-7B-Instruct, una arquitectura transformer decoder-only con atención de ventana deslizante y capas de normalización RMSNorm. El fine-tuning se realizó con Unsloth, que optimiza el entrenamiento mediante kernels personalizados y reducción de memoria, y con la librería TRL de Hugging Face para el ajuste por instrucciones. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO. El nombre del repositorio sugiere un entrenamiento con datos de números y colapso, pero no hay confirmación oficial.
+El modelo parte de Qwen2.5-7B-Instruct, un transformer decoder-only con atención por ventanas deslizantes combinada con atención completa, normalización RMSNorm y embeddings rotatorios (RoPE). Según la model card, el ajuste fino se realizó con Unsloth, que implementa kernels optimizados en Triton para acelerar el entrenamiento aproximadamente el doble, junto con la librería TRL de Hugging Face para el bucle de entrenamiento supervisado (SFT).
+
+No se documenta el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación adicionales como DPO o RLHF. El nombre del repositorio ("cat_numbers-collapse_p10_twf-run3-gen4") apunta a un experimento de categorización numérica con posible colapso de rendimiento en la generación 4 de una serie de ejecuciones, pero no hay información pública que lo confirme. El tamaño del repositorio (0,7 GB) es coherente con adaptadores LoRA en lugar de pesos completos en bf16, que rondarían los 15 GB.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen2.5-7B-Instruct, aunque no se ha verificado si el fine-tuning las preserva o modifica.
-- Soporte de tool calling y function calling: no disponible (el modelo base lo soporta, pero no se confirma en este fine-tune).
-- Capacidades multilingües: solo inglés según la model card, aunque el modelo base es multilingüe.
-- No se documentan capacidades especiales como modo de pensamiento, visión o audio.
+- Generación de texto conversacional y razonamiento general, heredadas del modelo base Qwen2.5-7B-Instruct.
+- Generación de código y resolución de problemas matemáticos (capacidad del modelo base, no verificada en este ajuste).
+- Soporte de tool calling y function calling según el formato de plantilla de chat de Qwen2.5.
+- Capacidad multilingüe del modelo base (chino, inglés, español, etc.), aunque la model card declara únicamente inglés.
+- Modo de razonamiento extendido mediante etiquetas think en el modelo base original.
+- Capacidades específicas del ajuste fino: no documentadas; el nombre sugiere tareas de categorización y conteo numérico, sin evidencia publicada.
 
 ## Casos de uso
 
-- Experimentación académica: útil para investigar el efecto de fine-tuning con datos numéricos específicos, aunque sin benchmarks no se puede validar su eficacia.
-- Prototipado rápido: al ser un modelo de 7B con licencia Apache 2.0, puede desplegarse localmente para pruebas de generación de texto en inglés.
-- Tareas de categorización numérica: el nombre sugiere un entrenamiento orientado a este tipo de tareas, pero no hay evidencia pública de su rendimiento.
-- Fine-tuning adicional: al ser un checkpoint intermedio, podría servir como base para otros ajustes, aunque se recomienda usar el modelo original de Qwen.
-- Integración en pipelines de generación de texto: si se confirma que mantiene las capacidades del base, podría usarse en chatbots o asistentes, pero con cautela.
-- No se recomienda su uso en producción sin una evaluación previa exhaustiva.
+- Evaluación de experimentos de ajuste fino: el repositorio sirve como referencia para reproducir entrenamientos con Unsloth y TRL sobre Qwen2.5-7B-Instruct, comparando hiperparámetros y resultados entre generaciones.
+- Investigación sobre colapso de rendimiento en SFT: el nombre del modelo indica un estudio sobre degradación de capacidades tras iteraciones sucesivas de entrenamiento, útil para quienes investigan olvido catastrófico.
+- Clasificación y conteo numérico experimental: si el ajuste funciona según lo sugerido por su nombre, podría emplearse en tareas acotadas de categorización de cifras, siempre con validación previa.
+- Base para nuevos ajustes: al ser un derivado de Qwen2.5-7B-Instruct con licencia Apache 2.0, puede servir como punto de partida para experimentos posteriores.
+- Prototipado de pipelines de generación de texto con transformers y TGI: el repositorio declara compatibilidad con text-generation-inference, lo que permite desplegarlo en entornos de prueba.
+- Docencia y demostraciones: útil para ilustrar el flujo completo de publicación de un modelo ajustado en Hugging Face, incluidos los metadatos y la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni otras evaluaciones para este modelo concreto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para inferencia en FP16, un modelo de 7B requiere aproximadamente 14 GB de VRAM. Con cuantización a 4 bits (no confirmada para este modelo), podría reducirse a unos 4-5 GB.
-- GPU recomendadas: tarjetas con al menos 16 GB de VRAM (RTX 4080, RTX 4090, A100, etc.) para FP16. Para cuantización, una RTX 3060 de 12 GB podría ser suficiente.
-- Compatibilidad con GPU de consumo: sí, si se cuantiza, pero no se ofrecen archivos GGUF ni AWQ en el repositorio.
-- Opciones de despliegue: al ser un modelo de transformers, puede usarse con vLLM, TGI, llama.cpp (si se convierte a GGUF) u Ollama (si se empaqueta). No se proporcionan instrucciones específicas.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible para este repositorio concreto; si contiene únicamente adaptadores LoRA, requiere cargar el modelo base Qwen2.5-7B-Instruct (aproximadamente 15 GB en bf16, 8-9 GB en cuantización de 8 bits y 4-5 GB en 4 bits).
+- GPU recomendadas: no disponibles para este ajuste; para el modelo base, A100 40 GB, H100 80 GB o RTX 4090 24 GB en bf16.
+- GPU de consumo: una RTX 4090 o RTX 3090 puede ejecutar el modelo base en bf16 con contexto moderado; en cuantización de 4 bits cabe en GPUs de 8-12 GB.
+- Opciones de despliegue: transformers, text-generation-inference (declarado en los tags), vLLM y llama.cpp si se generan pesos GGUF a partir del modelo base fusionado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run3-gen4 | 7B | No disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct (original) | 7B | 32.768 | Apache 2.0 | Hugging Face |
-| Llama-3.1-8B-Instruct | 8B | 128.000 | Llama 3.1 | Hugging Face |
+| HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run3-gen4 | 7.000 M (base) | No disponible | Apache 2.0 | Repositorio con 0 descargas |
+| Qwen2.5-7B-Instruct (unsloth) | 7.000 M | 32.768 tokens (ampliable) | Apache 2.0 | Ampliamente utilizado, miles de descargas |
+| Mistral-7B-Instruct-v0.3 | 7.000 M | 32.768 tokens | Apache 2.0 | Muy extendido |
+| Llama-3.1-8B-Instruct | 8.000 M | 128.000 tokens | Licencia comunitaria Llama 3.1 | Muy extendido |
 
-No se dispone de datos de rendimiento para comparar. El modelo original de Qwen2.5-7B-Instruct tiene benchmarks publicados, pero este fine-tune no los reporta.
+El ajuste de HungryDino no aporta datos de rendimiento que permitan una comparación cuantitativa; en la práctica, el modelo base sin modificar es la referencia más fiable para cualquier uso real.
 
 ## Limitaciones y advertencias
 
-- No hay documentación sobre sesgos, alucinación o comportamientos no deseados. Se desconoce si el fine-tuning introduce sesgos adicionales.
-- El modelo solo declara soporte para inglés, aunque el base es multilingüe; el fine-tuning podría haber reducido su capacidad en otros idiomas.
-- No se especifica el método de entrenamiento (RLHF, DPO, etc.), por lo que no se puede evaluar la alineación con instrucciones.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero sin garantías de rendimiento ni soporte.
-- El nombre del modelo sugiere un entrenamiento con datos de "colapso" (collapse), lo que podría implicar una degradación intencionada en ciertas tareas; no se recomienda su uso en producción sin pruebas.
+- Documentación inexistente: la model card es la plantilla automática de Unsloth y no describe el dataset, los hiperparámetros ni los objetivos del entrenamiento.
+- Sin evidencia de calidad: cero descargas y cero valoraciones; no hay resultados de evaluación que respalden su funcionamiento.
+- Riesgo de colapso: el propio nombre del repositorio sugiere un posible deterioro del rendimiento ("collapse") en la cuarta generación de entrenamiento.
+- Posible contenido incompleto: el tamaño de 0,7 GB indica que probablemente no incluye los pesos completos, por lo que su uso directo puede requerir fusionar adaptadores con el modelo base.
+- Sesgos y alucinaciones: heredados del modelo base Qwen2.5, sin mitigaciones documentadas en este ajuste.
+- Idioma: la model card declara únicamente inglés, aunque el modelo base es multilingüe; no hay garantías sobre otros idiomas.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero la falta de documentación y de evaluación hace desaconsejable su uso en producción sin una validación exhaustiva previa.
+- Fecha de creación anómala (2026) en los metadatos de Hugging Face, lo que puede indicar errores en la publicación o en el reloj del sistema del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run3-gen4
+- Repositorio en Hugging Face: https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run3-gen4
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct
-- Repositorio de Qwen2.5 (GitHub): https://github.com/mx4ai/qwen2.5
-- Informe técnico de Qwen2.5 (arXiv): https://arxiv.org/pdf/2412.15115v2
-- Otros modelos del mismo autor: https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run1-gen4 y https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-self_collapse_p10-gen2
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Librería TRL: https://github.com/huggingface/trl
+- Documentación de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
+- Repositorio oficial de Qwen2.5: https://github.com/QwenLM/Qwen2.5

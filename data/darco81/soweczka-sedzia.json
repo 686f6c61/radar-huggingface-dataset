@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "darco81/soweczka-sedzia",
+  "slug": "darco81-soweczka-sedzia",
+  "author": "darco81",
+  "url": "https://huggingface.co/darco81/soweczka-sedzia",
+  "created_at": "2026-12-14T11:09:42.000Z",
+  "updated_at": "2026-12-14T11:12:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "gguf",
+    "polish",
+    "legal",
+    "pseudonymization",
+    "text-generation",
+    "pl",
+    "base_model:speakleash/Bielik-1.5B-v3.0-Instruct",
+    "base_model:quantized:speakleash/Bielik-1.5B-v3.0-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1596507648,
+  "parameters_human": "1.60B",
+  "storage_bytes": 972796992,
+  "storage_human": "973 MB",
+  "context_length": 8192,
+  "base_model": "speakleash/Bielik-1.5B-v3.0-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

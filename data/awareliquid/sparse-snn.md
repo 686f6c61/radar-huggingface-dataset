@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Sparse-SNN es un par de clasificadores de imagenes basados en redes neuronales de impulsos (spiking neural networks, SNN) dispersas, cuyo patron de conectividad estructural se deriva de las leyes estadisticas del conectoma real de *Drosophila melanogaster*. Lo publica el autor AwareLiquid junto con el codigo en el repositorio `AwareLiquid/human-brain-simulation`. El problema que aborda es el coste energetico de la inferencia: al sustituir las multiplicaciones de matriz densas por operaciones evento-disparadas (sumas), el autor estima un ahorro de energia de uno a dos ordenes de magnitud respecto a un MLP denso, manteniendo una precision casi identica.
+Sparse-SNN es un par de clasificadores de imágenes basados en redes neuronales de impulsos (spiking neural networks, SNN) dispersas, desarrollado por AwareLiquid. El modelo resuelve un problema concreto de eficiencia energética: mantener la precisión de un perceptrón multicapa denso convencional reduciendo el coste computacional en aproximadamente dos órdenes de magnitud. La arquitectura es `784 → 800 → 10` con una densidad de conexiones del 5%, neuronas LIF (leaky integrate-and-fire) y entrenamiento mediante gradiente subrogado con estimador straight-through.
 
-La arquitectura es un perceptron multicapa de tres capas (`784 -> 800 -> 10`) con una densidad de conexiones declarada del 5%, neuronas LIF (leaky integrate-and-fire) y entrenamiento por gradiente sustituto (straight-through estimator con gradiente sigmoide). Incluye dos checkpoints entrenados: uno para MNIST (96,83% de exactitud en test, tasa de disparo del 7,9%) y otro para Fashion-MNIST (87,07%, tasa del 8,2%).
+La propuesta técnica del autor no es copiar la topología estática del conectoma de *Drosophila melanogaster*, sino extraer sus leyes estadísticas (dispersión del 0,09%, distribución de grado de cola larga, small-worldness marcada y ratio excitatorio/inhibitorio 60/40) y usarlas para generar máscaras estructurales entrenables. El autor documenta explícitamente que la topología estática del conectoma no aportó ventaja medible frente a grafos aleatorios o dispersos estructurados, y que solo las leyes estadísticas transfirieron ganancia.
 
-Es relevante ahora como evidencia empirica negativa y positiva a la vez: el autor documenta que la topologia estatica del conectoma MaleCNS no aporta ventaja medible frente a grafos aleatorios o estructurados, y que solo sus leyes estadisticas (escasez, distribucion de grado de cola larga, small-worldness, ratio excitatorio/inhibitorio 60/40) se transfieren de forma util. Se trata de un modelo de investigacion, sin descargas ni likes registrados y sin benchmarks publicados mas alla de MNIST y Fashion-MNIST.
+El modelo es relevante como referencia abierta y reproducible de SNN dispersa de pequeño tamaño: incluye checkpoints verificados con recarga bit-exacta, métricas de tasa de disparo y una estimación analítica de ahorro energético. Su alcance es limitado (clasificación de imágenes de 28×28 en escala de grises), por lo que debe evaluarse como artefacto de investigación, no como modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MLP de impulsos (SNN) totalmente conectado y enmascarado: `784 -> 800 -> 10`, neuronas LIF, densidad de conexiones declarada del 5%, matriz de signos excitatorio/inhibitorio (E/I 60/40) |
-| Parametros totales | No disponible de forma explicita. Derivado del diseno publicado: 627.200 conexiones potenciales en la capa oculta y 8.000 en la de salida; al 5% de densidad resultan aproximadamente 31.760 conexiones efectivas (equivalente denso: 635.200) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica. El modelo no es autorregresivo ni procesa secuencias de texto: su entrada es un vector plano de 784 valores (28x28 en escala de grises, rango [0, 1]) y tiene T pasos temporales de dinamica LIF, cuyo valor concreto no se publica en la model card |
-| Tipos de cuantizacion | No disponible. No se documentan variantes cuantizadas, GGUF ni versiones de precision reducida; los checkpoints se distribuyen tal cual |
-| Idiomas soportados | No disponible / no aplica. El modelo produce etiquetas de clase numericas (10 clases), no texto |
-| Licencia | MIT, segun la seccion License de la model card. El metadato de Hugging Face figura como "no disponible". Los datos del conectoma MaleCNS son CC-BY 4.0 (HHMI Janelia / Cambridge / Google Research) y no se redistribuyen en el repositorio |
-| Formato de pesos | Checkpoints de PyTorch (`.pt`) con `state_dict` (pesos mas buffer de mascara), matriz de signos E/I, configuracion completa y metricas. No hay safetensors ni GGUF |
+| Arquitectura | MLP de impulsos (SNN) con neuronas LIF, máscara dispersa al 5% y matriz de signos E/I |
+| Parámetros totales | 784 → 800 → 10 con densidad 5% (aproximadamente 31.800 conexiones de 635.200 posibles; el número exacto de parámetros no está disponible) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (clasificador de imágenes de 28×28 píxeles aplanados) |
+| Tipos de cuantización | no disponible (checkpoints en PyTorch `state_dict`; demo en ONNX Runtime Web) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | MIT (los datos del conectoma MaleCNS son CC-BY 4.0 y no se redistribuyen) |
+| Formato de pesos | `.pt` (PyTorch `state_dict` con pesos, buffer de máscara, matriz de signos y configuración); ONNX para la demo |
 
 ## Arquitectura y entrenamiento
 
-La red es una SNN dispersa de alimentacion directa con dinamica LIF y tres capas. La propagacion se restringe mediante una mascara binaria fija que define que conexiones existen; el entrenamiento usa gradiente sustituto con estimador straight-through y gradiente sigmoide, una tecnica habitual para sortear la no diferenciabilidad del disparo. Cada checkpoint almacena la mascara, la matriz de signos (que fija si una conexion es excitatoria o inhibitoria, con proporcion 60/40) y la configuracion (`in_dim`, `hid_dim`, `out_dim`, `T`, `decay`, `threshold`). La mascara se genera con una semilla fija (`mask_seed=0`), por lo que la estructura es reproducible reejecutando el codigo del repositorio.
+La red es un perceptrón de dos capas con neuronas LIF y conexiones enmascaradas: solo el 5% de las conexiones posibles entre la capa de entrada (784) y la oculta (800) están activas, y la capa de salida tiene 10 neuronas. La máscara estructural se genera a partir de las leyes estadísticas del conectoma MaleCNS de *Drosophila* con semilla fija (`mask_seed=0`), e incluye una matriz de signos que impone el ratio excitatorio/inhibitorio 60/40. El entrenamiento usa gradiente subrogado con estimador straight-through y gradiente sigmoide, y el modelo opera con un número de pasos temporales `T` y decaimiento configurables.
 
-El elemento distintivo es el origen de la estructura. El autor extrajo del conectoma MaleCNS de la mosca de la fruta cuatro propiedades estadisticas: escasez del 0,09%, distribucion de grado de cola larga con caracter scale-free (relacion maximo/media aproximada de 75), fuerte caracter small-world (clustering 6,65 veces el de un grafo aleatorio y longitud de camino 2,39) y ratio E/I de 60/40. Sin embargo, el propio autor documenta que la topologia estatica del conectoma, evaluada en cinco experimentos (clasificacion, tareas temporales, robustez, eficiencia de muestreo y plasticidad), no mostro ventaja medible frente a grafos aleatorios o estructurados. El modelo entrenable se construye a partir de las leyes estadisticas, no de la topologia literal. No se especifican en la model card el numero de tokens o ejemplos vistos, la composicion exacta del dataset mas alla de MNIST y Fashion-MNIST, ni si hubo fases de RLHF o DPO (no aplicables a una tarea de clasificacion).
+Los checkpoints publicados son dos: MNIST (96,83% de precisión de test, tasa de disparo 7,9%) y Fashion-MNIST (87,07%, tasa de disparo 8,2%). El autor verifica que la recarga reproduce la precisión guardada de forma bit-exacta. El repositorio documenta además una serie de experimentos con una SNN tipo ResNet sobre CIFAR-10: la mejor variante (3 bloques residuales, 60 épocas) alcanza 84,76%, y con 200 épocas y Cutout llega a 84,89%; un ResNet-18 completo de 9 capas LIF cae a 67,93% por muerte de impulsos. El autor fija el techo honesto de esta familia de recetas en torno al 85% en CIFAR-10.
 
 ## Capacidades
 
-- Clasificacion de imagenes de 28x28 en escala de grises, con entrada aplanada a 784 valores en el rango [0, 1].
-- Clasificacion de digitos manuscritos (10 clases) mediante el checkpoint `sparse_snn_mnist.pt`, con 96,83% de exactitud en test.
-- Clasificacion de prendas de vestir (10 clases) mediante el checkpoint `sparse_snn_fashion.pt`, con 87,07% de exactitud en test.
-- Computo evento-disparado con tasa de disparo baja (7,9% en MNIST y 8,2% en Fashion-MNIST), lo que habilita estimaciones de ahorro energetico basadas en operaciones de suma en lugar de MAC.
-- Estructura de conectividad dispersa reutilizable: la mascara y la matriz de signos E/I pueden exportarse para experimentos de poda estructural o de topologia en otras redes.
-- Reproducibilidad verificada: el autor indica que la recarga de los checkpoints reproduce la exactitud guardada bit a bit (0,9683 y 0,8707 respectivamente).
-- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas, vision general (solo 28x28 monocroma), tool calling, function calling, capacidades de agente, multi-step reasoning ni capacidades multilingues. Estas funciones no forman parte del diseno del modelo.
+- Clasificación de imágenes en escala de grises de 28×28 píxeles (MNIST y Fashion-MNIST) con entrada aplanada en el rango [0, 1].
+- Inferencia con cómputo disperso y dirigido por eventos: las operaciones de impulso son sumas, no multiplicaciones-acumulaciones.
+- Dos checkpoints independientes, uno por tarea, con métricas de precisión y tasa de disparo documentadas.
+- Recarga reproducible del modelo con precisión verificada bit-exacta.
+- Demo interactiva en navegador mediante ONNX Runtime Web.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, visión general, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Digitalizacion documental y OCR de bajo consumo: el checkpoint de MNIST puede emplearse como clasificador de digitos manuscritos aislados en un pipeline de lectura de formularios, con la ventaja de que la inferencia evento-disparada reduce el coste energetico en dispositivos sin GPU.
-- Inventario y retail automatizado: el checkpoint de Fashion-MNIST sirve como modulo de clasificacion de prendas en prototipos de catalogacion, dado que la tarea de 10 clases coincide con las taxonomias tipicas de producto.
-- Investigacion en computacion neuromorfica: es un banco de pruebas pequeno y reproducible para estudiar gradiente sustituto, dinamica LIF y comportamiento de mascaras dispersas antes de escalar a redes mayores o a hardware neuromorfico.
-- Experimentos de poda estructural: la mascara y la matriz E/I permiten transferir un patron de conectividad disperso a otras arquitecturas y medir el impacto en exactitud, muestreo y robustez, replicando la metodologia de ablacion documentada por el autor.
-- Docencia y formacion tecnica: al ser un modelo de pocas decenas de miles de conexiones y codigo autocontenido, resulta adecuado para explicar en clase como se entrena una SNN con gradiente sustituto y como se calcula el ahorro energetico segun el modelo CMOS de 45 nm de Horowitz.
-- Deteccion de anomalias en inspeccion industrial con imagenes de baja resolucion: usando Fashion-MNIST como aproximacion, el modelo puede actuar como discriminador ligero en sensores de vision embebidos donde el presupuesto de energia es la restriccion principal.
-- Seleccion de estructuras dispersas para despliegue en edge: los ratios de escasez y las leyes de grado extraidas del conectoma pueden emplearse como heuristica para generar mascaras en modelos mayores destinados a microcontroladores.
+- Investigación en eficiencia energética de SNN: usar los checkpoints como línea base reproducible para comparar estimaciones de coste energético con el modelo CMOS de 45 nm del repositorio (MAC = 3,7 pJ, suma = 0,9 pJ).
+- Estudio de máscaras estructurales dispersas: regenerar la máscara con `mask_seed=0` y variar las leyes estadísticas (dispersión, ratio E/I, distribución de grado) para medir su impacto en precisión y tasa de disparo.
+- Docencia sobre gradiente subrogado: el código es autocontenido y permite ilustrar el entrenamiento de redes de impulsos con estimador straight-through en un problema de dos capas.
+- Prototipado de clasificación binaria o de 10 clases en entornos con restricciones de cómputo, siempre que la entrada sea una imagen de 28×28 en escala de grises.
+- Validación de pipelines de despliegue neuromórfico: exportar a ONNX y evaluar la conversión a hardware o runtime de impulsos antes de invertir en modelos mayores.
+- Pruebas de regresión de infraestructura de inferencia: la recarga bit-exacta permite usarlo como caso de test determinista en pipelines de CI para frameworks de PyTorch u ONNX.
 
 ## Benchmarks y rendimiento
 
-| Tarea | MLP denso (documentado por el autor) | Sparse-SNN (este checkpoint) | Diferencia | Ahorro energetico estimado |
+| Tarea | MLP denso (documentado) | Sparse SNN (este checkpoint) | Diferencia | Ahorro energético estimado |
 |---|---|---|---|---|
-| MNIST | 98,32% | 96,83% | 1,5 puntos | ~112x |
-| Fashion-MNIST | 87,56% | 87,07% | 0,5 puntos | ~107x |
+| MNIST | 98,32% | 96,83% | 1,5 puntos | ~112× |
+| Fashion-MNIST | 87,56% | 87,07% | 0,5 puntos | ~107× |
 
-| Metrica adicional | MNIST | Fashion-MNIST |
-|---|---|---|
-| Tasa de disparo medida | 7,9% | 8,2% |
+Serie CIFAR-10 del repositorio (SNN tipo ResNet, no incluida en estos checkpoints):
 
-No se han publicado resultados de benchmarks en la informacion disponible mas alla de estas dos tareas. El ahorro energetico citado procede de un modelo analitico CMOS de 45 nm (Horowitz 2014: MAC = 3,7 pJ, suma = 0,9 pJ) combinado con la tasa de disparo medida; el propio autor advierte que es una estimacion basada en modelo, no una medicion sobre hardware, y que el rango declarado en el proyecto completo es de 105 a 106x. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra prueba.
+| Experimento | CIFAR-10 |
+|---|---|
+| ResNet SNN v1 (3 bloques residuales, 60 épocas) | 84,76% |
+| v1 + 200 épocas + Cutout | 84,89% |
+| ResNet-18 completo (9 capas LIF) | 67,93% (muerte de impulsos) |
+| Canales anchos 96/192/384 | 66,96–75,50% (saturación de umbral fijo) |
+| PLIF con umbral aprendible + Cutout | 83,43% |
+| CNN densa (línea base) | 75,00% |
+| Variante VGG-SNN | 86,22% |
+
+El ahorro energético es una estimación analítica con modelo CMOS de 45 nm, no una medición sobre hardware neuromórfico. El rango declarado por el proyecto entre ejecuciones es de 105–106×.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El repositorio completo se reporta con 0,0 GB, por lo que los checkpoints son muy pequenos; con unas 31.760 conexiones efectivas y entradas de 784 valores, la huella es de kilobytes a pocos megabytes y la inferencia puede ejecutarse integramente en CPU.
-- GPU recomendadas: no se documentan requisitos. Cualquier GPU consumer permite la inferencia con holgura; no se necesita A100, H100 ni VRAM de centro de datos. El entrenamiento desde cero de un modelo de este tamano tambien es viable en una GPU consumer, aunque el autor no publica tiempos.
-- Cabe en GPU consumer: si, en cualquier GPU consumer moderna, e incluso sin GPU. La restriccion real no es la memoria sino disponer del codigo del modelo.
-- Opciones de despliegue: solo PyTorch, cargando el modelo con la clase `SparseSNN` del repositorio `AwareLiquid/human-brain-simulation`. No hay soporte de vLLM, TGI, llama.cpp u Ollama, ni pesos en GGUF, porque no es un modelo de lenguaje. No se documenta exportacion a ONNX, TorchScript ni a runtimes neuromorficos.
-- Latencia y throughput estimados: no disponible. La inferencia es evento-disparada y escalada con T pasos temporales, pero el valor de T no se publica en la model card (esta en el campo `config` de cada checkpoint). Tampoco se publican mediciones sobre hardware neuromorfico real.
+- VRAM estimada para inferencia: inferior a 1 GB; el modelo tiene del orden de decenas de miles de conexiones activas y los checkpoints son de tamaño muy reducido (el repositorio ocupa 0,0 GB según Hugging Face).
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es sobrada, pero no aporta ventaja significativa.
+- Cabe en cualquier GPU consumer y en CPU de portátil; también en navegador mediante ONNX Runtime Web.
+- Opciones de despliegue: PyTorch nativo con el código del repositorio, exportación a ONNX y ONNX Runtime Web para la demo. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. No se han publicado mediciones sobre hardware neuromórfico ni cifras de latencia.
 
 ## Comparativa con modelos similares
 
-No hay informacion disponible sobre modelos comparables en la documentacion proporcionada. La unica referencia de comparacion publicada por el autor es el MLP denso usado como linea base:
+| Modelo | Tipo | Tarea | Precisión | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sparse-SNN (AwareLiquid) | SNN LIF dispersa, 784→800→10 | MNIST / Fashion-MNIST | 96,83% / 87,07% | MIT | Hugging Face + GitHub |
+| MLP denso de referencia del repositorio | MLP denso | MNIST / Fashion-MNIST | 98,32% / 87,56% | no disponible | documentado en el repositorio |
+| VGG-SNN del mismo repositorio | SNN tipo VGG | CIFAR-10 | 86,22% | no disponible | GitHub |
+| ResNet SNN v1 del mismo repositorio | SNN residual | CIFAR-10 | 84,76–84,89% | no disponible | GitHub |
 
-| Modelo | Tarea | Parametros / densidad | Contexto | Exactitud | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Sparse-SNN (MNIST) | Clasificacion de digitos | ~784 -> 800 -> 10 al 5% de densidad | No aplica (entrada 784) | 96,83% | MIT (segun model card) | Hugging Face, requiere codigo externo |
-| Sparse-SNN (Fashion-MNIST) | Clasificacion de prendas | ~784 -> 800 -> 10 al 5% de densidad | No aplica (entrada 784) | 87,07% | MIT (segun model card) | Hugging Face, requiere codigo externo |
-| MLP denso (baseline del autor) | Clasificacion de digitos / prendas | 635.200 conexiones densas | No aplica | 98,32% / 87,56% | No disponible | No disponible |
-
-No se dispone de comparaciones con otras SNN publicas (por ejemplo, variantes convertidas o entrenadas con BPTT) en la informacion facilitada.
+No se dispone de comparación con SNN de terceros (por ejemplo, implementaciones de SpyTorch, snnTorch o Norse) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La brecha de exactitud frente a un MLP denso es pequena pero real: 1,5 puntos en MNIST y 0,5 puntos en Fashion-MNIST. El autor la describe como "casi sin perdida", no como sin perdida.
-- El ahorro energetico de 105-112x es una estimacion analitica con un modelo CMOS de 45 nm, no una medicion sobre hardware neuromorfico. No debe citarse como resultado experimental de consumo.
-- La topologia estatica del conectoma MaleCNS no aporto ventaja medible frente a grafos aleatorios en los cinco experimentos documentados. Atribuir el resultado a "copiar el cerebro de la mosca" seria incorrecto segun el propio autor.
-- Existe una discrepancia declarada entre la escasez del conectoma (0,09%) y la densidad efectiva del modelo (5%); la model card no explica esa diferencia.
-- El entrenamiento de SNN recurrentes sigue siendo un problema abierto en esta linea: el autor indica que sMNIST desde cero alcanza solo en torno al 70%, y que los metodos de conversion mejoran la exactitud pero pierden eficiencia.
-- Entrada restringida a 28x28 en escala de grises, aplanada y normalizada a [0, 1]. No hay soporte para color, resoluciones mayores ni otras modalidades.
-- El modelo no genera texto ni mantiene conversaciones, por lo que el riesgo de alucinacion en el sentido de los LLM no aplica; el riesgo equivalente es la clasificacion erronea, especialmente ante imagenes fuera de distribucion respecto a MNIST o Fashion-MNIST.
-- La mascara depende de una semilla fija (`mask_seed=0`). Cambiarla produce estructuras distintas y, presumiblemente, resultados distintos.
-- El uso requiere cargar codigo Python de un repositorio externo con `weights_only=False`, lo que introduce un riesgo de seguridad al deserializar el checkpoint fuera de entornos de confianza.
-- La licencia figura como MIT en la model card pero como "no disponible" en el metadato de Hugging Face. Conviene verificar la licencia antes de un uso comercial. Los datos del conectoma no se redistribuyen y estan sujetos a CC-BY 4.0.
-- Adopcion nula registrada: 0 descargas y 0 likes. Sin comunidad que valide los resultados ni mantenimiento demostrado. No esta pensado para produccion critica.
+- La brecha de precisión frente al MLP denso es pequeña pero real: 1,5 puntos en MNIST y 0,5 en Fashion-MNIST. El autor la califica de "casi sin pérdida", no sin pérdida.
+- La topología estática del conectoma no aportó ventaja medible frente a grafos aleatorios o dispersos estructurados en cinco experimentos; no debe atribuirse el resultado a "copiar el cerebro de la mosca".
+- Las cifras de ahorro energético son estimaciones analíticas con un modelo CMOS de 45 nm, no mediciones sobre hardware neuromórfico.
+- El entrenamiento de SNN recurrentes sigue siendo un problema abierto en esta línea: sMNIST desde cero alcanza solo en torno al 70%.
+- Las máscaras se generan con semilla fija (`mask_seed=0`); para reproducir la estructura exacta hay que reejecutar el código del repositorio.
+- El modelo solo clasifica imágenes de 28×28 en escala de grises; no procesa texto, audio ni imágenes de mayor resolución.
+- No hay información sobre sesgos, robustez adversarial ni comportamiento fuera de distribución.
+- La licencia del modelo es MIT, pero los datos del conectoma MaleCNS son CC-BY 4.0 y no se redistribuyen; conviene verificar la atribución si se reutilizan.
+- El repositorio de Hugging Face no incluye el código del modelo; es necesario obtener la clase `SparseSNN` del repositorio de GitHub para cargar los checkpoints.
+- No se han publicado resultados de benchmarks estándar de la industria (MMLU, HumanEval, GSM8K) porque el modelo no aborda esas tareas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AwareLiquid/Sparse-SNN
-- Codigo y informe completo de experimentos: https://github.com/AwareLiquid/human-brain-simulation
-- Proyecto relacionado M1 (arquitectura liquida MT-LNN): https://github.com/AwareLiquid/M1
-- Sitio del autor con benchmarks y retractaciones: https://awareliquid.ai
+- Demo interactiva: https://huggingface.co/spaces/AwareLiquid/Sparse-SNN-demo
+- Repositorio de código y experimentos: https://github.com/AwareLiquid/human-brain-simulation
+- Discusiones: https://github.com/AwareLiquid/human-brain-simulation/discussions
+- Issues: https://github.com/AwareLiquid/human-brain-simulation/issues
+- Arquitectura líquida MT-LNN: https://github.com/AwareLiquid/M1
+- Sitio del proyecto: https://awareliquid.ai
 - Datos del conectoma MaleCNS: https://male-cns.janelia.org
-- Referencia del modelo energetico CMOS citado (Horowitz 2014): no disponible como enlace directo en la informacion facilitada.

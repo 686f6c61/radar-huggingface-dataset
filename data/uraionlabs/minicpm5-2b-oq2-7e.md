@@ -2,115 +2,99 @@
 
 ## Resumen
 
-MiniCPM5-2B-oQ2.7e es una cuantización de precisión mixta en formato MLX del modelo OpenBMB/MiniCPM5-2B, publicada por Uraion Labs. El modelo base lo desarrolla OpenBMB y emplea una arquitectura LlamaForCausalLM estándar con Grouped-Query Attention, 42 capas y 2.516.756.480 parámetros totales (1.981.982.720 no pertenecientes a embeddings). Su ventana de contexto nativa es de 131.072 tokens, lo que lo sitúa en la categoría de modelos pequeños con contexto largo.
+MiniCPM5-2B-oQ2.7e es una cuantizacion mixta en precision reducida del modelo OpenBMB/MiniCPM5-2B, publicada por Uraion Labs en formato MLX para inferencia local en Macs con Apple Silicon. El modelo base es un transformer de tipo LlamaForCausalLM de 2.516.756.480 parametros totales (1.981.982.720 sin embeddings), 42 capas y atencion con Grouped-Query Attention de 16 cabezas de consulta y 2 de clave/valor, con una ventana de contexto nativa de 131.072 tokens. Esta variante reduce el peso en disco a 0,98 GB (1.005,44 MB) mediante una asignacion de precision guiada por una matriz de importancia.
 
-El problema que resuelve esta variante concreta es el despliegue local en Apple Silicon con un consumo de almacenamiento mínimo: el checkpoint ocupa 0,98 GB (1.005,44 MB), con un peso efectivo de aproximadamente 3,1 bits por parámetro, gracias a una asignación de precisión guiada por matrices de importancia (flujo oMLX oQe). Frente a la cuantización uniforme de 2 bits, se preservan en 8 bits la proyección de salida (`lm_head`) y se elevan 23 capas a 5 bits y 8 capas a 6 bits, lo que mitiga parcialmente la degradación típica de las cuantizaciones agresivas.
+El problema que resuelve es el despliegue de un modelo de 2B con contexto largo en hardware de consumo Apple: la cuantizacion base de 2 bits se compensa elevando selectivamente 23 capas a 5 bits y 8 capas a 6 bits, y manteniendo la proyeccion de salida (lm_head) a 8 bits, lo que da una media efectiva de aproximadamente 3,1 bits por peso. El resultado es un checkpoint sub-1 GB compatible con oMLX y mlx-lm, pensado para inferencia en dispositivo y en el borde.
 
-Es relevante ahora porque permite ejecutar un modelo de 2,5B con contexto de 131k y capacidades de tool calling en un Mac con memoria unificada modesta, usando únicamente `omlx` o `mlx-lm`. La licencia Apache-2.0 del modelo base facilita su uso comercial, aunque el rendimiento real de esta variante de 2 bits no viene acompañado de benchmarks publicados por el autor.
+Es relevante ahora porque combina tres factores poco frecuentes en la franja de 2B: contexto de 131k tokens, capacidades declaradas de tool calling y flujos agenticos, y un empaquetado que cabe en memoria unificada de cualquier Mac moderno. La licencia Apache-2.0 permite uso comercial sin restricciones adicionales, y el modelo hereda el curriculo de datos UltraData de OpenBMB, orientado a codigo, matematicas y datos de agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (`llama`), transformer denso con Grouped-Query Attention (16 cabezas Q / 2 cabezas KV, head dim 128) |
+| Arquitectura | LlamaForCausalLM (`llama`), transformer con GQA |
 | Parametros totales | 2.516.756.480 (~2,52B) |
-| Parametros activos | No aplica: modelo denso (no MoE). Parametros no pertenecientes a embeddings: 1.981.982.720 (~1,98B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | oQ2.7e: base 2 bits con perfil mixto 2/5/6/8 bits (23 capas a 5 bits, 8 capas a 6 bits, `lm_head` a 8 bits); modo affine con group size 64; tensores no cuantizados en BF16; ~3,1 bits efectivos por peso |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Tipos de cuantizacion | oQ2.7e: mixta 2/5/6/8 bits (23 capas a 5 bits, 8 capas a 6 bits, lm_head a 8 bits), grupo de 64, modo affine |
+| Idiomas soportados | ingles y chino |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (0,98 GB / 1.005,44 MB) |
-| Capas | 42 |
-| Runtime objetivo | Apple Silicon macOS: `omlx` y `mlx-lm` |
-| Dataset de calibracion | `oqe_code_multilingual`, 294 muestras |
+| Formato de pesos | safetensors MLX (BF16 en tensores no cuantizados: LayerNorm, escalas y sesgos de embedding) |
+
+Datos adicionales: 42 capas, atencion con 16 cabezas de consulta y 2 de clave/valor con dimension de cabeza 128, tamano del repositorio de 1,1 GB, tamano del archivo de pesos de 0,98 GB, calibracion con el dataset `oqe_code_multilingual` (294 muestras), runtime objetivo macOS sobre Apple Silicon mediante `omlx` o `mlx-lm`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer denso de tipo LlamaForCausalLM con 42 capas y atención GQA de 16 cabezas de consulta frente a 2 cabezas de clave/valor, con dimensión de cabeza 128. Esta configuración reduce el coste de la caché KV en contextos largos, algo crítico con una ventana de 131.072 tokens. El checkpoint aquí descrito no reentrena ni modifica la arquitectura: es una cuantización de precisión mixta del modelo base.
+La arquitectura del modelo base es un transformer estandar de tipo LLaMA con atencion GQA, sin innovaciones estructurales exoticas: 42 capas, 16 cabezas de consulta y 2 de clave/valor, lo que reduce el coste de KV cache en contextos largos. Esta eleccion de arquitectura convencional es deliberada, ya que permite ejecutar el modelo en runtimes estandar sin kernels personalizados. La ventana de 131.072 tokens es nativa, no extendida por interpolacion posterior, segun la model card.
 
-Sobre el entrenamiento del modelo original, la información disponible indica que OpenBMB utilizó su currículo de datos UltraData, que incluye Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609. La presencia de conjuntos SFT y RL sugiere fases de ajuste supervisado y de refuerzo, y los conjuntos específicos de agente apuntan a un entrenamiento orientado a function calling y flujos agénticos. No se especifican en la información proporcionada el número total de tokens de entrenamiento, la composición porcentual del dataset ni los detalles del algoritmo de RL.
-
-La innovación técnica de esta publicación concreta es el flujo de cuantización oQe de oMLX, que asigna precisión por capa mediante matrices de importancia y calibración sobre un conjunto multilingüe de código, en lugar de aplicar una tasa uniforme. El resultado es un perfil no uniforme (2/5/6/8 bits) con la cabeza de salida intacta en 8 bits.
+El entrenamiento del modelo base corre a cargo de OpenBMB y utiliza su curriculo UltraData, que incluye Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609. La presencia de datasets especificos de SFT y RL de agente indica un ajuste posterior orientado a function calling y razonamiento multi-paso, aunque la model card no detalla el numero de tokens de entrenamiento ni la composicion exacta por etapa. La cuantizacion de Uraion Labs aplica una matriz de importancia para decidir que capas reciben mas bits, priorizando la proyeccion de salida a 8 bits y dejando el grueso del cuerpo en 2 bits con refuerzos puntuales.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino, con soporte multi-turno.
-- Razonamiento y matematicas, segun los conjuntos UltraData-Math y UltraData-RL empleados en el entrenamiento del modelo base.
-- Generacion y asistencia de codigo, con datos de entrenamiento especificos (UltraData-Code) y calibracion de la cuantizacion sobre codigo multilingue.
-- Tool calling y function calling, con etiquetas explicitas de `tool-calling` y `function-calling` y datos SFT/RL orientados a agente.
-- Flujos agénticos y razonamiento multi-paso, con soporte de generacion de salida estructurada.
-- Contexto largo de 131.072 tokens, adecuado para sintesis de documentos y razonamiento sobre repositorios completos.
-- Inferencia local en Apple Silicon mediante MLX, sin dependencia de servicios en la nube.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
+- Generacion de texto conversacional en ingles y chino, con soporte declarado de conversaciones multi-turno.
+- Razonamiento y resolucion de problemas, con enfasis en matematicas segun los datasets de entrenamiento (UltraData-Math).
+- Generacion y asistencia de codigo, incluyendo razonamiento sobre repositorios completos gracias al contexto de 131k tokens (UltraData-Code).
+- Tool calling y function calling, con generacion de salida estructurada para integracion en pipelines.
+- Flujos agenticos y razonamiento multi-paso, respaldados por los datasets UltraData-SFT-Agent-2609 y UltraData-RL-2609.
+- Procesamiento de documentos largos y sintesis de informacion dentro de la ventana de 131.072 tokens.
+- Capacidades multilingues limitadas a ingles y chino; no se declara soporte de otros idiomas.
 
 ## Casos de uso
 
-- Asistente de codigo local en macOS: con 131.072 tokens de contexto puede cargar varios ficheros de un repositorio a la vez y responder preguntas de refactorizacion sin enviar codigo a servidores externos, algo relevante en entornos con requisitos de confidencialidad.
-- Agente con tool calling en el escritorio: el modelo puede emitir llamadas a funciones estructuradas e integrarse en bucles agénticos que consulten APIs locales o ficheros del sistema, apoyandose en los datos de entrenamiento especificos de agente.
-- Sintesis de documentacion larga: informes, contratos o manuales de decenas de miles de tokens que caben completos en la ventana de contexto, evitando estrategias de troceado y recuperacion.
-- Analisis de repositorios completos: con contexto de 131k puede razonar sobre la estructura de un proyecto mediano, localizar definiciones y proponer cambios coherentes entre modulos.
-- Prototipado e investigacion en portatiles: permite experimentar con un modelo de 2,5B en un Mac sin GPU dedicada, con un checkpoint de menos de 1 GB que se carga y descarga rapidamente durante las pruebas.
-- Generacion de salida estructurada para pipelines de datos: extraccion de campos en JSON a partir de texto o codigo, aprovechando el `lm_head` preservado en 8 bits para reducir errores de formato.
-- Traduccion tecnica ingles-chino: unico par de idiomas oficialmente soportado, util en documentacion y codigo con comentarios en ambos idiomas.
-- Ejecucion en runners de CI con hardware Apple: verificacion automatica de documentacion o generacion de resumenes de cambios en un flujo de integracion continua sobre macOS.
+- Asistente de codigo local en Mac: el modelo puede analizar un repositorio mediano completo dentro de su ventana de 131k tokens y responder sobre dependencias cruzadas entre archivos, sin enviar codigo a servicios externos.
+- Automatizacion de atencion al cliente en ingles o chino: gestiona hilos de conversacion largos con contexto persistente y puede invocar herramientas de consulta de pedidos mediante function calling.
+- Agente de escritorio para tareas multi-paso: con tool calling y un footprint de 0,98 GB, se integra en aplicaciones macOS que necesitan razonar sobre archivos locales y ejecutar acciones encadenadas.
+- Procesamiento de documentos largos en el dispositivo: resumen y extraccion de datos de contratos o informes de decenas de miles de tokens en equipos con memoria unificada limitada.
+- Generacion de codigo en pipelines de CI/CD: el modelo puede actuar como revisor automatizado de diffs o generador de tests, con la ventaja de que el checkpoint cabe en runners con Apple Silicon.
+- Prototipado de agentes con presupuesto de memoria ajustado: util para validar arquitecturas agenticas en un MacBook antes de escalar a modelos mayores, gracias a su compatibilidad con mlx-lm.
+- Asistencia matematica y educativa en chino e ingles: resolucion paso a paso de problemas, con la ventaja de ejecucion completamente offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta variante cuantizada. El unico dato numerico aportado por el autor es que el modelo base MiniCPM5-2B alcanza una media de 53,9 en el conjunto de evaluacion propio de OpenBMB, sin desglose por tarea ni comparacion con modelos de referencia. No se dispone de valores de MMLU, HumanEval, GSM8K ni de metricas de perplejidad para el checkpoint oQ2.7e.
-
-| Benchmark | oQ2.7e | MiniCPM5-2B (base) |
-|---|---|---|
-| MMLU | no disponible | no disponible |
-| HumanEval | no disponible | no disponible |
-| GSM8K | no disponible | no disponible |
-| Media del conjunto de evaluacion de OpenBMB | no disponible | 53,9 (dato declarado por el autor, sin desglose) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card cita una media de 53,9 en el conjunto de evaluacion propio de OpenBMB para el modelo base, pero no desglosa resultados por tarea ni ofrece comparaciones numericas con modelos de la misma categoria.
 
 ## Requisitos de hardware
 
-- Peso del checkpoint en disco: 0,98 GB (1.005,44 MB); el repositorio completo ocupa 1,1 GB.
-- VRAM/memoria unificada para pesos: aproximadamente 1 GB en el formato cuantizado. La version BF16 del modelo base requeriria en torno a 5 GB (estimacion a partir de 2,52B parametros a 2 bytes), lo que supone una reduccion de aproximadamente 5x.
-- Memoria para la cache KV: con GQA de 2 cabezas KV, 42 capas y head dim 128, la cache en BF16 ocupa unos 42 KiB por token, es decir, alrededor de 344 MB a 8.192 tokens y unos 5,6 GB a los 131.072 tokens completos (estimacion calculada a partir de las especificaciones).
-- GPU recomendadas: no aplica en el sentido habitual; el runtime objetivo es Apple Silicon. Cualquier Mac con memoria unificada suficiente para pesos mas cache KV puede ejecutarlo. No se documenta soporte para A100, H100 ni RTX 4090 en esta publicacion.
-- Cabe en GPU de consumo: el modelo esta pensado para GPUs integradas de Apple Silicon. Para contextos cortos, el consumo total se mantiene por debajo de 2 GB, por lo que es viable en equipos con 8 GB de memoria unificada; para contextos cercanos a 131k conviene disponer de 16 GB o mas.
-- Opciones de despliegue: `omlx` (https://github.com/jundot/omlx) y `mlx-lm` (https://github.com/ml-explore/mlx-examples/tree/main/llms/mlx_lm). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM o memoria unificada estimada para inferencia: el checkpoint ocupa 0,98 GB; con overhead de runtime y KV cache para contexto largo, se recomienda un minimo de 4 GB de memoria unificada, y 8-16 GB para aprovechar la ventana de 131k tokens.
+- GPU recomendadas: exclusivamente Apple Silicon (series M1, M2, M3, M4 y posteriores). No es compatible con CUDA ni con GPUs de NVIDIA o AMD.
+- Cabe en cualquier Mac con Apple Silicon; los modelos con 8 GB de memoria unificada pueden ejecutarlo con contexto moderado, y los de 16 GB o mas permiten contextos extensos.
+- Opciones de despliegue: oMLX y mlx-lm son los runtimes soportados. No hay versiones GGUF ni soporte declarado para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La comparativa mas directa es con las otras cuantizaciones de la misma familia publicadas por Uraion Labs, cuyos datos si estan disponibles:
-
-| Variante | Bits base | Perfil mixto | `lm_head` | Tamano | Repositorio |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oQ8e | 8 bits | Uniforme 8 bits | 8 bits | 2,49 GB | UraionLabs/MiniCPM5-2B-oQ8e |
-| oQ6e | 6 bits | Mixto 6/8 bits (28 capas a 8 bits) | 6 bits | 1,95 GB | UraionLabs/MiniCPM5-2B-oQ6e |
-| oQ5e | 5 bits | Mixto 5/6/8 bits (19 a 6b, 6 a 8b) | 6 bits | 1,67 GB | UraionLabs/MiniCPM5-2B-oQ5e |
-| oQ4e | 4 bits | Mixto 4/5/6 bits (58 a 5b, 9 a 6b) | 4 bits | 1,38 GB | UraionLabs/MiniCPM5-2B-oQ4e |
-| oQ3.5e | 3 bits | Mixto 3/5/6 bits (29 a 5b, 7 a 6b) | 6 bits | 1,17 GB | UraionLabs/MiniCPM5-2B-oQ3.5e |
-| oQ3e | 3 bits | Mixto 3/5/6 bits (31 a 5b, 7 a 6b) | 3 bits | 1,08 GB | UraionLabs/MiniCPM5-2B-oQ3e |
-| oQ2.7e | 2 bits | Mixto 2/5/6/8 bits (23 a 5b, 8 a 6b) | 8 bits | 0,98 GB | UraionLabs/MiniCPM5-2B-oQ2.7e |
-| oQ2e | 2 bits | Mixto 2/5/6 bits (10 a 5b, 6 a 6b) | 6 bits | 0,88 GB | UraionLabs/MiniCPM5-2B-oQ2e |
+| MiniCPM5-2B-oQ2.7e | ~2,52B | 131.072 | MLX safetensors | Apache-2.0 | Hugging Face, solo Apple Silicon |
+| MiniCPM5-2B (base) | ~2,52B | 131.072 | safetensors | Apache-2.0 | Hugging Face, multiplataforma |
+| MiniCPM5-2B-oQ5e | ~2,52B | 131.072 | MLX safetensors | Apache-2.0 | Hugging Face, 1,67 GB |
+| MiniCPM5-2B-oQ8e | ~2,52B | 131.072 | MLX safetensors | Apache-2.0 | Hugging Face, 2,49 GB |
 
-Todas comparten licencia Apache-2.0, formato MLX safetensors, contexto de 131.072 tokens y los mismos idiomas. La diferencia relevante entre oQ2.7e y oQ2e es que la primera conserva el `lm_head` en 8 bits y aplica mas capas en 5 y 6 bits, con 0,10 GB adicionales. No se dispone de datos de benchmarks que cuantifiquen la perdida de calidad de cada variante ni de comparaciones con modelos de otros desarrolladores en la informacion proporcionada.
+La comparativa mas directa es con las otras variantes de cuantizacion de la misma familia: oQ2.7e ofrece el menor footprint con lm_head a 8 bits, a costa de una precision base de 2 bits en el cuerpo; oQ5e y oQ8e sacrifican tamano por fidelidad. Frente al modelo base sin cuantizar, esta variante reduce el peso aproximadamente a la mitad o menos, pero queda restringida al ecosistema MLX. No se dispone de datos de benchmarks para comparar la perdida de calidad entre variantes.
 
 ## Limitaciones y advertencias
 
-- Precision base de 2 bits: aunque el perfil sea mixto (2/5/6/8), 23 capas operan a 2 bits. Es esperable una degradacion en tareas de razonamiento, matematicas y codigo frente al modelo BF16, pero no se han publicado mediciones que la cuantifiquen.
-- Ausencia de benchmarks: no hay perplejidad, MMLU, HumanEval ni ninguna otra metrica para esta variante. Cualquier decision de produccion deberia ir precedida de una evaluacion propia sobre el caso de uso concreto.
-- Riesgo de alucinacion: inherente a un modelo de 2,5B de parametros, agravado por la cuantizacion agresiva. En tareas factuales o de recuperacion de informacion conviene verificar las salidas.
-- Idiomas: solo ingles y chino estan declarados. El rendimiento en castellano no esta garantizado ni documentado, y la calibracion de la cuantizacion no incluye muestras en espanol.
-- Compatibilidad de runtime restringida: el checkpoint esta en formato MLX y depende de `omlx` o `mlx-lm` sobre Apple Silicon. No es desplegable directamente en vLLM, llama.cpp, Ollama o TGI segun la informacion disponible, lo que limita su uso en servidores Linux con GPU.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion, con obligacion de mantener el aviso de licencia. Conviene revisar los terminos del modelo base OpenBMB/MiniCPM5-2B por si anaden condiciones adicionales.
-- Sesgos: no se documenta ninguna evaluacion de sesgos, toxicidad o alineacion para esta publicacion. El modelo hereda los sesgos de los datos de entrenamiento del modelo base, que no se detallan.
-- Coste de contexto largo: la cache KV crece linealmente y alcanza varios gigabytes a 131.072 tokens, lo que puede agotar la memoria unificada en equipos con 8 o 16 GB si se usa la ventana completa.
-- Metadatos: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no hay historial de validacion por parte de terceros.
+- La cuantizacion base de 2 bits puede degradar tareas sensibles a la precision numerica, como matematicas complejas o generacion de codigo con sintaxis estricta; el refuerzo selectivo a 5, 6 y 8 bits mitiga pero no elimina este riesgo.
+- Riesgo de alucinacion inherente a modelos de 2B: la capacidad de razonamiento y el conocimiento factual son limitados en comparacion con modelos de mayor tamano.
+- Solo soporta ingles y chino; no hay soporte declarado de castellano ni de otros idiomas.
+- Dependencia exclusiva del ecosistema MLX y de hardware Apple Silicon: no es desplegable en servidores con GPU NVIDIA ni en entornos Linux con CUDA.
+- La ventana de 131k tokens es nativa, pero el uso efectivo de contextos muy largos depende de la memoria disponible y puede degradar la calidad en los extremos de la ventana.
+- La licencia Apache-2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre la fidelidad respecto al modelo base.
+- No se han publicado evaluaciones de la perdida de calidad de esta cuantizacion concreta frente al modelo original; conviene validar en el caso de uso propio antes de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ2.7e
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
+- Variante oQ8e: https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ8e
+- Variante oQ6e: https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ6e
+- Variante oQ5e: https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ5e
+- Variante oQ4e: https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ4e
+- Variante oQ3.5e: https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ3.5e
+- Variante oQ3e: https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ3e
+- Variante oQ2e: https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ2e
 - Repositorio oMLX: https://github.com/jundot/omlx
-- mlx-lm: https://github.com/ml-explore/mlx-examples/tree/main/llms/mlx_lm
-- Variantes de la familia: https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ8e , https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ6e , https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ5e , https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ4e , https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ3.5e , https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ3e , https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ2e
-- Datasets de entrenamiento referenciados: https://huggingface.co/datasets/openbmb/Ultra-FineWeb , https://huggingface.co/datasets/openbmb/UltraX-Preview , https://huggingface.co/datasets/openbmb/Ultra-FineWeb-L3 , https://huggingface.co/datasets/openbmb/UltraData-Math , https://huggingface.co/datasets/openbmb/UltraData-Code , https://huggingface.co/datasets/openbmb/UltraData-SFT-2605 , https://huggingface.co/datasets/openbmb/UltraData-SFT-Agent-2609 , https://huggingface.co/datasets/openbmb/UltraData-RL-2609
-- Referencias arXiv incluidas en las etiquetas: https://arxiv.org/abs/2506.07900 , https://arxiv.org/abs/2602.09003
-- Sitio del publicador: https://uraionlabs.com
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-examples/tree/main/llms/mlx_lm
+- Sitio de Uraion Labs: https://www.uraionlabs.com
+- Paper referenciado: https://arxiv.org/abs/2506.07900
+- Paper referenciado: https://arxiv.org/abs/2602.09003

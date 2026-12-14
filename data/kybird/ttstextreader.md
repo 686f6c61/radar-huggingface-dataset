@@ -2,71 +2,80 @@
 
 ## Resumen
 
-kybird/ttstextreader es un modelo de síntesis de voz (text-to-speech, TTS) publicado en Hugging Face por el usuario kybird (peteroh). El repositorio contiene un modelo en formato ONNX de aproximadamente 19,2 GB, orientado a una aplicación de visor de texto con lectura en voz alta offline denominada TTSTextReader, cuyo sitio oficial describe el uso de ONNX Runtime para generar voz natural sin conexión a internet. La información pública es muy limitada: la model card solo declara la licencia MIT y no incluye detalles técnicos sobre arquitectura, parámetros o datos de entrenamiento.
+ttstextreader es un modelo publicado en Hugging Face por el usuario kybird, distribuido en formato ONNX y con licencia MIT. El repositorio, de 22,8 GB, no incluye una model card descriptiva: el README se limita a declarar la licencia, y los metadatos no especifican pipeline, idiomas ni arquitectura. Por el identificador ("tts" + "textreader") cabe inferir un sistema de sintesis de voz orientado a la lectura de texto, pero esta interpretacion no esta confirmada por documentacion oficial.
 
-A pesar de la escasez de especificaciones, el modelo resulta relevante para desarrolladores que buscan soluciones de TTS autocontenidas y desplegables en entornos sin conectividad, especialmente si trabajan con el idioma coreano, ya que la documentación del proyecto menciona un preprocesamiento específico para este idioma. No obstante, cualquier evaluación seria requiere acceso a los archivos del repositorio o a documentación adicional que no está disponible en las fuentes consultadas.
+La ausencia de informacion tecnica publica (parametros, contexto, dataset de entrenamiento, benchmarks) impide evaluar el modelo con rigor. A fecha de la ultima actualizacion del repositorio (diciembre de 2026) no registra descargas ni interacciones, lo que sugiere un proyecto personal o experimental sin validacion por parte de la comunidad.
+
+Esta ficha se limita a documentar lo verificable: formato, licencia, tamano y estado del repositorio, marcando explicitamente como "no disponible" cualquier dato que el autor no haya publicado. Cualquier uso en produccion requeriria una evaluacion directa del artefacto ONNX por parte del integrador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (formato ONNX, red neuronal de síntesis de voz) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | probablemente coreano (según documentación del proyecto), no confirmado |
+| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio se distribuye en ONNX) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo (p. ej., si se basa en Tacotron, FastSpeech, VITS u otra arquitectura de TTS neuronal), ni sobre el proceso de entrenamiento, el conjunto de datos utilizado o el número de tokens de audio. El único dato técnico confirmado es que el modelo se distribuye en formato ONNX, lo que permite su ejecución mediante ONNX Runtime en diversas plataformas sin necesidad de frameworks específicos de deep learning. El repositorio tiene un tamaño de 19,2 GB, lo que sugiere un modelo de gran capacidad, pero no se puede precisar si corresponde a un modelo único o a múltiples variantes.
+No se ha publicado informacion sobre la arquitectura del modelo. El unico dato estructural verificable es el formato de distribucion: pesos en ONNX, lo que indica que el autor ha priorizado la portabilidad en inferencia (ONNX Runtime, posibles exportaciones a otros runtimes) frente a la publicacion de pesos en safetensors o GGUF. El tamano del repositorio, 22,8 GB, es coherente con un modelo de voz o multimodal de gran tamano, pero sin desglose de ficheros no puede determinarse el numero de parametros ni si incluye componentes auxiliares (vocoder, tokenizer acustico, modelos auxiliares de normalizacion de texto).
+
+Tampoco hay informacion sobre el corpus de entrenamiento, el numero de tokens o horas de audio procesadas, la composicion del dataset, ni sobre tecnicas de alineacion como RLHF o DPO. No consta innovacion tecnica documentada (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Conversión de texto a voz (TTS) de alta calidad, según la descripción del proyecto TTSTextReader.
-- Funcionamiento offline: el uso de ONNX Runtime permite la inferencia sin conexión a internet.
-- Integración en una aplicación de visor de texto que permite comparar el motor TTS del sistema con el motor de IA.
-- Preprocesamiento especial para el idioma coreano (números, unidades, números de teléfono, etc.), según la documentación del sitio web.
-- No se dispone de información sobre soporte de otros idiomas, ni sobre capacidades adicionales como tool calling, agentes o razonamiento.
+- Generacion de audio a partir de texto: la unica capacidad inferible del nombre del repositorio es la sintesis de voz para lectura de texto, sin confirmacion documental.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio bidireccional): no disponible.
+- Cualquier otra capacidad funcional no puede confirmarse sin model card ni ejemplos de uso.
 
 ## Casos de uso
 
-- Lectura de textos largos en voz alta: el modelo puede integrarse en aplicaciones de lectura de libros electrónicos o documentos para generar audio de forma local, sin depender de servicios en la nube.
-- Accesibilidad para personas con discapacidad visual: al ejecutarse en el dispositivo, permite convertir cualquier texto seleccionado en voz, mejorando la autonomía del usuario.
-- Aplicaciones educativas de idiomas: dado el enfoque en coreano, puede utilizarse para practicar pronunciación o comprensión auditiva con materiales en ese idioma.
-- Asistentes de lectura en entornos con conectividad limitada: por ejemplo, en zonas rurales o durante viajes, donde no hay acceso estable a internet.
-- Comparación de motores TTS: la aplicación TTSTextReader permite evaluar el modelo frente al TTS del sistema, lo que puede servir para seleccionar el motor más adecuado en cada contexto.
-- Prototipado de soluciones de voz embebidas: al estar en formato ONNX, el modelo puede desplegarse en dispositivos edge (Raspberry Pi, móviles) para experimentar con síntesis de voz local.
+Dado que no hay documentacion funcional, los siguientes escenarios son hipotesis de aplicacion derivadas del nombre del repositorio y deben validarse tecnicamente antes de adoptarse:
+
+- Lectura de articulos y documentacion: integracion del ONNX en un pipeline de conversion texto-a-voz para generar versiones en audio de contenido escrito, previa verificacion de la calidad de sintesis.
+- Accesibilidad web: uso como motor de lectura para personas con discapacidad visual, siempre que se valide el rendimiento en el idioma objetivo y la latencia en el navegador mediante ONNX Runtime Web.
+- Audiolibros y podcasts automatizados: generacion por lotes de narraciones a partir de texto plano, condicionada a que el modelo produzca prosodia natural y consistente en textos largos.
+- Asistentes de voz embebidos: despliegue en dispositivos con recursos limitados gracias al formato ONNX, si el modelo cabe en el presupuesto de memoria del dispositivo.
+- Preprocesado en pipelines de datos: conversion de corpus textuales a audio para entrenamiento de otros sistemas de reconocimiento de voz.
+- Prototipado e investigacion: uso como baseline en experimentos de TTS dentro de proyectos academicos, dado que la licencia MIT facilita la experimentacion sin restricciones de uso comercial.
+
+En todos los casos, la idoneidad practica depende de una evaluacion directa que el autor no ha documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos objetivos sobre calidad de voz, velocidad de inferencia o comparación con otros modelos TTS.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de información sobre requisitos mínimos de VRAM, GPU recomendadas o latencia.
-- Dado el tamaño del repositorio (19,2 GB), es probable que el modelo requiera una cantidad significativa de memoria, pero no se puede precisar sin conocer la arquitectura y la cuantización.
-- Al ser ONNX, puede ejecutarse en CPU mediante ONNX Runtime, aunque el rendimiento dependerá del hardware concreto.
-- No se han documentado opciones de despliegue específicas (vLLM, llama.cpp, Ollama, TGI, etc.). Para TTS, herramientas como ONNX Runtime o librerías especializadas serían las adecuadas.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 22,8 GB, pero se desconoce cuanta memoria requiere la ejecucion del grafo ONNX.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; requiere medicion directa.
+- Opciones de despliegue: ONNX Runtime (CPU y GPU) es la via natural dado el formato; no consta soporte verificado en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa con otros modelos TTS (como VITS, Tacotron2, FastSpeech, etc.). No hay datos de parámetros, calidad subjetiva ni benchmarks. Por tanto, la comparativa no está disponible.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y la falta de especificaciones del modelo impide establecer una comparacion rigurosa con alternativas de sintesis de voz.
 
 ## Limitaciones y advertencias
 
-- Información técnica muy limitada: la model card no incluye arquitectura, parámetros, datos de entrenamiento ni instrucciones de uso.
-- Posible sesgo hacia el coreano: la documentación menciona preprocesamiento específico para ese idioma, por lo que el rendimiento en otros idiomas puede ser deficiente o nulo.
-- Riesgo de alucinación no aplicable (no es un modelo de lenguaje), pero sí existe riesgo de errores de pronunciación en textos complejos (siglas, extranjerismos, etc.).
-- Tamaño del modelo elevado (19,2 GB), lo que puede dificultar su despliegue en dispositivos con almacenamiento o memoria limitados.
-- Licencia MIT permite uso comercial y modificación, pero se debe verificar si los pesos del modelo provienen de fuentes con restricciones adicionales (no se ha indicado).
-- No hay garantías de soporte o mantenimiento por parte del autor.
+- Ausencia total de model card: no hay documentacion sobre arquitectura, entrenamiento, idiomas ni comportamiento esperado.
+- Riesgo de alucinacion y artefactos acusticos: sin evaluacion publica no puede descartarse que el modelo genere pronunciaciones incorrectas, ruido o inestabilidad en textos largos.
+- Sesgos desconocidos: al no publicarse la composicion del dataset, no es posible evaluar sesgos de genero, acento o idioma.
+- Limitaciones de contexto e idioma: no disponibles; el integrador debe probar explicitamente los idiomas y longitudes de texto que necesite.
+- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; la responsabilidad legal del uso recae en el integrador.
+- Repositorio sin traccion: cero descargas y cero likes en la fecha de consulta, lo que implica ausencia de validacion por la comunidad y de reportes de errores.
+- Fecha de creacion futura en los metadatos (marzo de 2026): conviene verificar la integridad y procedencia del repositorio antes de descargar 22,8 GB.
+- Sin garantia de mantenimiento: la ultima actualizacion consta en diciembre de 2026, pero no hay compromiso de soporte publicado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kybird/ttstextreader
-- Sitio del proyecto TTSTextReader: https://kybird.github.io/ttstextreader/
-- Perfil del autor en Hugging Face: https://huggingface.co/kybird
-- Gists de kybird en GitHub: https://gist.github.com/kybird

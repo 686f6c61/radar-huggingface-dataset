@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/VL-Reasoner-7B-v2-GGUF",
+  "slug": "mradermacher-vl-reasoner-7b-v2-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/VL-Reasoner-7B-v2-GGUF",
+  "created_at": "2025-04-16T09:17:08.000Z",
+  "updated_at": "2026-12-14T10:51:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "multimodal",
+    "en",
+    "base_model:TIGER-Lab/VL-Reasoner-7B",
+    "base_model:quantized:TIGER-Lab/VL-Reasoner-7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 187,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146888832,
+  "storage_human": "68.1 GB",
+  "context_length": 128000,
+  "base_model": "TIGER-Lab/VL-Reasoner-7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

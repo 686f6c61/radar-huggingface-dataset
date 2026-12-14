@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "IDP0grootan/GrootVeil-tiny-ar",
+  "slug": "idp0grootan-grootveil-tiny-ar",
+  "author": "IDP0grootan",
+  "url": "https://huggingface.co/IDP0grootan/GrootVeil-tiny-ar",
+  "created_at": "2026-12-14T12:34:25.000Z",
+  "updated_at": "2026-12-14T12:35:00.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "safetensors",
+    "modernbert",
+    "pii",
+    "ner",
+    "privacy",
+    "token-classification",
+    "ar",
+    "base_model:Waqf-AI/arabic-modernbert-unified",
+    "base_model:finetune:Waqf-AI/arabic-modernbert-unified",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32756389,
+  "parameters_human": "32.8M",
+  "storage_bytes": 131886434,
+  "storage_human": "132 MB",
+  "context_length": null,
+  "base_model": "Waqf-AI/arabic-modernbert-unified",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

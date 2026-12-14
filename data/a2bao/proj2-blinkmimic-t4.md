@@ -2,109 +2,91 @@
 
 ## Resumen
 
-BlinkMimic-T4 G1 Motion Tracking Checkpoints es un conjunto de pesos de política de control entrenados para el seguimiento de movimiento (*motion tracking*) de un robot humanoide Unitree G1 en simulación. Lo publica el usuario A2bao en Hugging Face y se produce adaptando la pila de entrenamiento del método BlinkMimic a un entorno de Kaggle con dos GPU NVIDIA Tesla T4. El autor lo describe explícitamente como un artefacto de reproducción y adaptación, no como un algoritmo de control nuevo.
+BlinkMimic-T4 G1 Motion Tracking Checkpoints es un repositorio de checkpoints de una política de control entrenada para el robot humanoide Unitree G1, orientada al seguimiento de movimiento (motion tracking) en simulación. Lo publica el usuario A2bao y se presenta explícitamente como un artefacto de reproducción y adaptación de la pila de entrenamiento BlinkMimic a un entorno Kaggle con dos GPU NVIDIA Tesla T4, no como un algoritmo de control nuevo.
 
-El modelo resuelve el problema de hacer que una política neuronal reproduzca trayectorias de movimiento retargetizadas sobre el esqueleto del G1 dentro de un simulador (MuJoCo/mjlab con la pila BlinkMimic fijada). Se distribuyen dos checkpoints con distinta capacidad: uno con anchos de política 1024-512-256 y otro con 2048-1024-512-256, ambos entrenados durante 3.500 actualizaciones con PyTorch DDP y FP16 sobre 2 × T4.
+El repositorio contiene dos ejecuciones de entrenamiento con distinta capacidad de red (política de 1024-512-256 y de 2048-1024-512-256), ambas con 3.500 actualizaciones, PyTorch DDP y FP16 con escalado de pérdida estático de 256. La evaluación se realizó con rollouts deterministas sobre 40 movimientos LAFAN1 retargeteados al G1 en MuJoCo/mjlab, sin fallos de clip en ninguno de los dos checkpoints.
 
-Su relevancia es acotada y de carácter reproducible: sirve como referencia para quienes quieran replicar el pipeline de BlinkMimic en hardware de gama baja (T4 de 16 GB) y comparar el efecto de escalar anchos de red y número de entornos por GPU. No está pensado para control de robots físicos ni se aportan validaciones de sim-to-real.
+Es relevante ahora porque documenta un flujo completo y reproducible de entrenamiento de políticas de locomoción/motion tracking en hardware de consumo (T4), con métricas detalladas de error de posición, orientación, contacto y deslizamiento del pie, lo que facilita la comparación y la reproducción por parte de otros grupos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal para seguimiento de movimiento (pila BlinkMimic); detalles de capas no disponibles |
+| Arquitectura | Política de redes neuronales (MLP con anchos 1024-512-256 o 2048-1024-512-256) más un world model (WM) asociado; detalles internos del WM no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de control robótico, no de lenguaje) |
 | Tipos de cuantizacion | no disponible; entrenamiento e inferencia en FP16 |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
-| Licencia | other (weights sin licencia clara; datos LAFAN1 CC BY-NC-ND 4.0 y assets BSD-3-Clause) |
-| Formato de pesos | checkpoints de PyTorch (pytorch); formato concreto de fichero no disponible |
-| Tamaño del repositorio | 4,8 GB |
-| Entorno de entrenamiento | 2 × NVIDIA Tesla T4, PyTorch DDP, FP16 con static loss scale 256 |
-| Actualizaciones de entrenamiento | 3.500 por run |
-| Entornos por GPU | 2.048 (run base) / 4.096 (run de mayor capacidad) |
-| Anchuras de política | 1024-512-256 / 2048-1024-512-256 |
-| VRAM pico por GPU | 5.879 MiB / 12.589 MiB |
+| Idiomas soportados | no aplica |
+| Licencia | other (restricciones derivadas de LAFAN1 CC BY-NC-ND 4.0 y activos BSD-3-Clause) |
+| Formato de pesos | checkpoints de PyTorch (librería pytorch), tamaño del repo 4,8 GB |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la información disponible la arquitectura interna exacta de la política (número de capas, tipo de encoder de observaciones, mecanismo de atención o estructura del *world model*). Lo que sí se explicita es que se emplea la pila de entrenamiento de BlinkMimic (commit `d264658d6c9ce61fb52f9f0f8985a369f3ccc409` del repositorio `fuyichen0725/blinkmimic`) adaptada a un entorno de Kaggle con dos T4. El entrenamiento usa PyTorch DDP con precisión FP16 y *static loss scale* de 256; el run de mayor capacidad activa además `torch.compile` con `compile_more` desactivado.
+La política se entrena con PyTorch DDP en dos GPU NVIDIA Tesla T4 con precisión FP16 y escalado de pérdida estático de 256. Se documentan dos configuraciones: una de menor capacidad con anchos de política 1024-512-256, 2.048 entornos por GPU y lotes de política/WM de 1.024/1.024 (pico de 5.879 MiB por GPU), y otra de mayor capacidad con anchos 2048-1024-512-256, 4.096 entornos por GPU y lotes de 3.072/2.048 (pico de 12.589 MiB por GPU). La ejecución de mayor capacidad usa `torch.compile`, con `compile_more` desactivado.
 
-Se publican dos configuraciones diferenciadas por capacidad: la primera con anchos 1024-512-256, 2.048 entornos por GPU y batches de política/mundo de 1.024/1.024, que alcanza 5.879 MiB de VRAM pico por GPU; la segunda con anchos 2048-1024-512-256, 4.096 entornos por GPU y batches 3.072/2.048, que llega a 12.589 MiB por GPU. Ambas se entrenan durante 3.500 actualizaciones. Los datos de movimiento proceden de LAFAN1 y de una derivación retargetizada al Unitree G1; los CSV de movimiento no se incluyen en el repositorio. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa, que no aplican a este tipo de modelo.
+El entrenamiento se apoya en la pila upstream BlinkMimic (commit `d264658d6c9ce61fb52f9f0f8985a369f3ccc409`) y en los movimientos LAFAN1 retargeteados al robot Unitree G1. El repositorio incluye un evaluador determinista, métricas en JSON/Markdown, archivos de rollouts grabados, logs y previsualizaciones de cuatro movimientos. No se detalla la composición exacta del dataset ni el número total de tokens o pasos de entorno más allá de las 3.500 actualizaciones por ejecución.
 
 ## Capacidades
 
-- Seguimiento de movimiento retargetizado sobre el robot humanoide Unitree G1 en simulación (MuJoCo/mjlab).
-- Control de cuerpo completo con salida de posiciones articulares y raíz, evaluado mediante métricas de error de posición y orientación.
-- Reproducción de 40 clips de movimiento procedentes de LAFAN1 retargetizados al G1, con cero clips fallidos en la evaluación determinista de ambos checkpoints.
-- Dos perfiles de capacidad (base y alta) que permiten comparar el efecto del escalado de anchos y de entornos por GPU.
-- Entrenamiento distribuido reproducible en hardware de consumo/prosumer (2 × T4) con DDP y FP16.
-- No soporta *tool calling*, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No incluye modo *thinking*, visión ni audio.
+- Seguimiento de movimiento (motion tracking) de referencia para el robot humanoide Unitree G1 en simulación.
+- Control de cuerpo completo basado en política neuronal condicionada a la representación de movimiento del proyecto.
+- Evaluación determinista de rollouts sobre 40 movimientos LAFAN1 retargeteados.
+- Métricas de rendimiento: retorno normalizado, error de posición y orientación del cuerpo, error de raíz, error articular, deslizamiento del pie, acuerdo de contacto y proxy de penetración.
+- Soporte de entrenamiento distribuido con PyTorch DDP y FP16.
+- No dispone de capacidades de lenguaje, visión, audio, tool calling ni razonamiento multimodal.
 
 ## Casos de uso
 
-- Reproducción de experimentos de BlinkMimic en hardware limitado: el checkpoint y la pila fijada permiten replicar el pipeline completo en dos T4, útil para laboratorios sin acceso a A100/H100.
-- Estudio del escalado de políticas de control: comparar los dos runs (anchuras 1024-512-256 frente a 2048-1024-512-256) para medir la ganancia marginal en retorno normalizado y error de posición al duplicar capacidad.
-- Evaluación comparativa de métricas de seguimiento: usar los JSON/Markdown de `eval/` como referencia para contrastar nuevas variantes del pipeline sobre los mismos 40 clips de LAFAN1.
-- Docencia e investigación en robótica humanoide: servir como ejemplo reproducible de entrenamiento de políticas con DDP, FP16 y `torch.compile` sobre un robot G1 simulado.
-- Análisis de eficiencia de memoria: los picos de VRAM documentados (5.879 MiB y 12.589 MiB por GPU) permiten calibrar presupuestos de memoria para experimentos similares en T4.
-- Base para experimentos de sim-to-real controlados: aunque el autor no valida transferencia, el checkpoint puede emplearse como punto de partida en estudios internos de robustez antes de cualquier despliegue físico.
-- Referencia para auditoría de licencias en datasets de movimiento: el manifiesto de datos y las notas de derechos sirven como caso práctico de las restricciones de LAFAN1 (CC BY-NC-ND 4.0) en derivados.
+- Reproducción de experimentos de motion tracking en hardware limitado: permite reproducir el entrenamiento de BlinkMimic en dos T4 con configuraciones documentadas y métricas comparables, útil para grupos sin acceso a clústeres grandes.
+- Investigación en retargeting de movimiento: los checkpoints sirven para estudiar cómo se comporta la política sobre movimientos LAFAN1 retargeteados al G1 y analizar errores de raíz, orientación y contacto.
+- Benchmarking interno de políticas de locomoción: las métricas publicadas (retorno normalizado 0,8762 en la variante de mayor capacidad, error de posición corporal 3,3260 cm) permiten comparar nuevas variantes bajo el mismo evaluador determinista.
+- Desarrollo de pipelines de simulación con MuJoCo/mjlab: el repositorio incluye un renderizador corregido que genera un MP4 por movimiento con duración derivada de `clip_len`, útil para inspección visual y depuración.
+- Estudio de escalado de capacidad: la comparación entre las dos configuraciones (anchuras 1024-512-256 frente a 2048-1024-512-256) permite analizar el efecto de aumentar la capacidad y los entornos por GPU sobre el rendimiento.
+- Docencia y formación en robótica: como ejemplo reproducible de entrenamiento de políticas con DDP, FP16 y evaluación determinista en simulación.
 
 ## Benchmarks y rendimiento
 
-Evaluación determinista sobre 40 movimientos LAFAN1 retargetizados al G1:
+Evaluación determinista sobre 40 movimientos LAFAN1 retargeteados al G1:
 
-| Métrica | Baseline (1024-512-256) | Mayor capacidad (2048-1024-512-256) |
+| Metrica | Baseline | Mayor capacidad |
 |---|---:|---:|
 | Retorno normalizado ↑ | 0,8542 | 0,8762 |
 | Movimientos fallidos ↓ | 0 / 40 | 0 / 40 |
-| Error de posición corporal (cm) ↓ | 3,6764 | 3,3260 |
-| Error de orientación corporal (grados) ↓ | 7,9559 | 7,1339 |
-| Error de posición de la raíz (cm) ↓ | 70,0645 | 55,8304 |
-| Error articular (grados) ↓ | 4,6720 | 4,2468 |
+| Error de posicion corporal (cm) ↓ | 3,6764 | 3,3260 |
+| Error de orientacion corporal (deg) ↓ | 7,9559 | 7,1339 |
+| Error de posicion de raiz (cm) ↓ | 70,0645 | 55,8304 |
+| Error articular (deg) ↓ | 4,6720 | 4,2468 |
 | Deslizamiento del pie (cm/s) ↓ | 6,8466 | 6,4244 |
-| Acuerdo de contacto ↑ | 75,69 % | 77,13 % |
-| Proxy de penetración (mm) ↓ | 0,0612 | 0,0530 |
-
-No se han publicado resultados de benchmarks frente a otros modelos en la información disponible; las cifras anteriores son comparaciones internas entre los dos checkpoints del mismo proyecto.
+| Acuerdo de contacto ↑ | 75,69% | 77,13% |
+| Proxy de penetracion (mm) ↓ | 0,0612 | 0,0530 |
 
 ## Requisitos de hardware
 
-- Entrenamiento validado en 2 × NVIDIA Tesla T4 (16 GB), con picos de 5.879 MiB y 12.589 MiB por GPU según configuración.
-- Inferencia: la VRAM necesaria no se documenta; por el tamaño del repositorio (4,8 GB) y el uso de FP16, se espera que quepa en GPUs consumer con al menos 8-16 GB, aunque no hay cifra oficial.
-- GPUs recomendadas para reproducir el entrenamiento: Tesla T4 (configuración original); para el run de mayor capacidad conviene disponer de al menos 16 GB por GPU.
-- Cabe en GPU consumer: no confirmado explícitamente, pero el entorno original son T4, que son GPUs de gama profesional de 16 GB; tarjetas como RTX 4090 (24 GB) deberían acomodar el run de mayor capacidad.
-- Opciones de despliegue: la pila BlinkMimic fijada (repositorio `magickkdd/g1-mimic-t4`) sobre MuJoCo/mjlab; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento requirió un pico de 5.879 MiB por GPU en la configuración baseline y 12.589 MiB por GPU en la de mayor capacidad.
+- GPU recomendadas: NVIDIA Tesla T4 (entorno de entrenamiento documentado); para inferencia en simulación no se especifican requisitos mínimos.
+- Cabe en GPU de consumo: el entrenamiento baseline cabe en 8 GB por GPU (pico 5.879 MiB); la configuración de mayor capacidad requiere al menos 16 GB por GPU.
+- Opciones de despliegue: simulación con MuJoCo/mjlab y la pila BlinkMimic fijada; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entorno de entrenamiento | Métricas publicadas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BlinkMimic-T4 G1 (este) | Política de motion tracking para Unitree G1 | 2 × T4, DDP, FP16 | Retorno 0,8542 / 0,8762; 0/40 fallos | other (weights sin aclarar; datos CC BY-NC-ND 4.0) | Hugging Face, repo 4,8 GB |
-| BlinkMimic upstream (`fuyichen0725/blinkmimic`) | Implementación del método original | No disponible en la información | No disponible en la información | No disponible en la información | GitHub |
-| Otras políticas de motion tracking para humanoides | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos suficientes en la información proporcionada para comparar con alternativas concretas de la misma categoría (por ejemplo, políticas de seguimiento para G1 entrenadas con Isaac Gym o similares).
+No se han publicado comparativas con modelos similares en la información disponible. El repositorio se presenta como una adaptación de la pila upstream BlinkMimic (fuyichen0725/blinkmimic), pero no se ofrecen métricas de comparación frente a otros checkpoints o métodos de motion tracking.
 
 ## Limitaciones y advertencias
 
-- Solo validado en simulación (MuJoCo/mjlab); no hay pruebas en robot real, validación de seguridad ni transferencia sim-to-real.
-- El autor indica explícitamente que los artefactos no están destinados al control directo de robots físicos.
-- La generalización fuera de los 40 movimientos evaluados no está establecida.
-- La licencia de los pesos es `other` y no se ha aclarado jurídicamente; los datos LAFAN1 son CC BY-NC-ND 4.0, lo que restringe uso comercial, modificación y redistribución de derivados.
-- El acceso público al repositorio no otorga derechos sobre los movimientos de origen ni sobre assets de terceros.
-- Los CSV de movimiento no se incluyen en el repositorio, lo que dificulta la reproducción completa sin obtener los datos por separado.
-- Riesgo de alucinación y sesgos lingüísticos: no aplica, al no ser un modelo de lenguaje.
-- Los vídeos de previsualización cubren solo cuatro movimientos y no deben interpretarse como agregados de los 40.
-- El error de posición de la raíz es alto en términos absolutos (70,06 cm y 55,83 cm), lo que sugiere deriva acumulada en trayectorias largas.
+- Solo evaluación en simulación con MuJoCo/mjlab y la pila BlinkMimic fijada; no hay pruebas en robot real, validación de seguridad ni transferencia sim-to-real.
+- Los artefactos no están destinados al control directo de robots físicos.
+- La política está condicionada y entrenada para la representación de movimiento y el modelo de robot del proyecto; la generalización fuera de los 40 movimientos evaluados no está establecida.
+- Licencia `other`: los movimientos de entrenamiento y evaluación provienen de LAFAN1 (CC BY-NC-ND 4.0) y de activos de descripción/retargeting del robot (BSD-3-Clause), lo que puede restringir el uso comercial, la modificación y la redistribución de derivados.
+- El acceso público al repositorio no implica que los pesos estén libres de restricciones ni que los términos de terceros permitan cualquier uso posterior; el estado de licencia de los pesos no ha sido aclarado de forma independiente.
+- Los archivos CSV de movimiento no se incluyen en el repositorio.
+- El vídeo agregado de duración fija anterior puede truncar clips y no constituye el entregable completo; es necesario volver a ejecutar el renderizador corregido para generar los vídeos por movimiento.
+- Riesgo de alucinación y sesgos de idioma: no aplican (modelo de control robótico, no de lenguaje).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/A2bao/proj2-blinkmimic-t4
-- Código del proyecto: https://github.com/magickkdd/g1-mimic-t4
+- Código: https://github.com/magickkdd/g1-mimic-t4
 - Implementación upstream de BlinkMimic: https://github.com/fuyichen0725/blinkmimic (commit `d264658d6c9ce61fb52f9f0f8985a369f3ccc409`)
 - Manifiesto de datos: https://github.com/magickkdd/g1-mimic-t4/blob/main/docs/data-manifest.md

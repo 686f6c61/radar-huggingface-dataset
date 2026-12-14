@@ -2,63 +2,90 @@
 
 ## Resumen
 
-El modelo `AlinaGonch/llama31-8b-squad-ratio-0.50-seed-42` es un checkpoint publicado en Hugging Face por la usuaria AlinaGonch, aparentemente derivado de Llama 3.1 8B mediante un ajuste fino sobre el dataset SQuAD. El nombre sugiere que se utilizó una proporción de datos de 0.50 y una semilla fija de 42, probablemente como parte de un experimento sobre selección de datos de calibración para cuantización, en línea con el artículo de arXiv vinculado en los resultados de búsqueda. Sin embargo, la model card es completamente genérica y no aporta ninguna especificación técnica verificable.
+`AlinaGonch/llama31-8b-squad-ratio-0.50-seed-42` es un checkpoint publicado en Hugging Face por el usuario AlinaGonch, con librería `transformers` y pesos en `safetensors`. El identificador sugiere un ajuste fino de Llama 3.1 8B sobre el conjunto de datos SQuAD, con una proporción de datos del 50 % y semilla 42, probablemente dentro de un experimento de ablation o de estudio sobre el efecto de la proporción de datos de entrenamiento. El repositorio ocupa 0,4 GB, un tamaño coherente con pesos cuantizados o con un subconjunto de los tensores de un modelo de 8 000 millones de parámetros.
 
-El repositorio tiene un tamaño de 0.2 GB, lo que indica que no contiene los pesos completos del modelo base (que ocuparían varios gigabytes en fp16), sino posiblemente un adaptador (por ejemplo, LoRA) o una versión cuantizada. La etiqueta `safetensors` y la librería `transformers` confirman que se trata de un modelo compatible con el ecosistema de Hugging Face, pero no hay información sobre el pipeline, la licencia ni los idiomas soportados. Dada la ausencia de documentación, esta ficha se basa únicamente en los metadatos disponibles y en las inferencias razonables a partir del nombre y el contexto del artículo asociado.
+La model card es la plantilla autogenerada de Hugging Face y no contiene información sustantiva: todos los campos relevantes (autoría, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) aparecen como `[More Information Needed]`. El modelo no registra descargas ni "likes", y no se ha publicado pipeline ni documentación técnica asociada.
+
+Su relevancia es, por tanto, limitada y de carácter experimental: puede resultar útil como referencia para reproducir experimentos de ajuste fino sobre SQuAD con Llama 3.1 8B, pero no hay evidencia publicada de calidad, licencia ni procedencia de los datos que permita recomendarlo para uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (presumiblemente Llama 3.1 8B, no confirmado) |
-| Parametros totales | no disponible (el tamano del repo sugiere un adaptador o pesos cuantizados, no los 8B completos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base Llama 3.1 8B soporta 128k, pero no se confirma para este checkpoint) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | No disponible (el identificador sugiere un transformer decoder-only de la familia Llama 3.1) |
+| Parametros totales | No disponible (el nombre indica 8B; el repositorio ocupa 0,4 GB) |
+| Parametros activos | No aplica (no hay indicios de arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información oficial sobre la arquitectura ni el procedimiento de entrenamiento. La model card no incluye ningún detalle técnico, y todos los campos aparecen como "[More Information Needed]". Por el nombre del repositorio, se infiere que el modelo fue ajustado sobre el dataset SQuAD (Stanford Question Answering Dataset) con una proporción de datos de 0.50 y una semilla de 42, pero no se especifica si se trata de un fine-tuning completo, un adaptador LoRA, o un paso intermedio en un pipeline de calibración para cuantización. El artículo de arXiv titulado "Target-Aware Calibration Data Selection for Preserving Uncertainty in Quantization" (2608.21019) aborda precisamente la selección de datos de calibración para cuantización, y es plausible que este checkpoint forme parte de esos experimentos, aunque no se confirma explícitamente.
+No hay información publicada sobre la arquitectura en la model card. El identificador `llama31-8b` apunta a un ajuste fino del modelo Llama 3.1 de 8 000 millones de parámetros, que emplea una arquitectura transformer decoder-only con atención por grupos (GQA) y una ventana de contexto nativa de 128 000 tokens en su versión original; sin embargo, estos datos no están confirmados en el repositorio.
+
+Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Los sufijos `squad-ratio-0.50-seed-42` sugieren un ajuste fino supervisado sobre SQuAD con el 50 % de los datos y semilla aleatoria 42, pero se trata de una inferencia a partir del nombre, no de un dato confirmado. El tamaño del repositorio (0,4 GB) es inferior al esperado para pesos en fp16 de un modelo de 8B (unos 16 GB), lo que podría indicar cuantización, poda o un guardado parcial de tensores; no se especifica cuál de estas opciones se ha aplicado.
 
 ## Capacidades
 
-No se han documentado capacidades específicas para este modelo. Al estar basado presumiblemente en Llama 3.1 8B, podría heredar las capacidades generales de ese modelo base (generación de texto, razonamiento, código, etc.), pero no hay evidencia verificable de que este checkpoint conserve esas capacidades tras el ajuste. No se dispone de información sobre tool calling, agentes, capacidades multilingües o modos especiales de razonamiento.
+- Generación de texto: capacidad esperable por herencia de Llama 3.1 8B, no verificada en el repositorio.
+- Respuesta a preguntas extractiva: el sufijo `squad` sugiere especialización en comprensión lectora y extracción de respuestas sobre pasajes, sin documentación que lo confirme.
+- Razonamiento y matemáticas: no disponible.
+- Generación de código: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo de razonamiento, visión, audio): no disponible.
 
 ## Casos de uso
 
-Dada la falta de documentación, no es posible recomendar casos de uso concretos con seguridad. Los posibles escenarios, siempre especulativos, serían:
-
-- Investigación sobre calibración de datos para cuantización: el modelo podría utilizarse como punto de referencia en experimentos que estudien cómo la selección de datos de calibración afecta a la incertidumbre del modelo cuantizado, en línea con el artículo de arXiv asociado.
-- Evaluación de fine-tuning en SQuAD: si el checkpoint conserva la capacidad de respuesta a preguntas, podría emplearse para comparar el rendimiento de diferentes proporciones de datos de entrenamiento en tareas de extractive QA.
-- Análisis de comportamiento de modelos intermedios: al ser un checkpoint con una semilla y ratio concretos, podría servir para estudiar la variabilidad del entrenamiento en función de estos hiperparámetros.
-
-No obstante, ninguna de estas aplicaciones está respaldada por documentación oficial, y se recomienda tratar el modelo como un artefacto experimental sin garantías de funcionamiento.
+- Evaluación de experimentos de ajuste fino: el checkpoint puede emplearse como punto de comparación en estudios sobre el efecto de la proporción de datos de entrenamiento (ratio 0,50) y la semilla en tareas de comprensión lectora, replicando el pipeline con `transformers`.
+- Respuesta a preguntas sobre documentos: si el ajuste sobre SQuAD ha funcionado, el modelo podría extraer respuestas de pasajes en inglés, aunque no hay métricas que lo respalden.
+- Reproducibilidad académica: útil para verificar resultados de experimentos previos con la misma configuración (ratio 0,50, semilla 42) en un entorno controlado.
+- Punto de partida para ajustes posteriores: puede servir como base para un segundo ajuste fino sobre dominios específicos, siempre que se aclare la licencia heredada de Llama 3.1.
+- Análisis de robustez y olvido catastrófico: adecuado para estudiar cuánto conocimiento general de Llama 3.1 8B se degrada tras un ajuste fino estrecho sobre SQuAD.
+- Docencia y formación: útil como ejemplo práctico de publicación de checkpoints en Hugging Face y de uso de la plantilla de model card, aunque no como referencia de buenas prácticas de documentación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna métrica de evaluación, y no hay datos externos que vinculen este checkpoint con resultados concretos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Dado que el repositorio ocupa solo 0.2 GB, es probable que se trate de un adaptador o de pesos cuantizados, lo que permitiría su ejecución en hardware modesto. Sin embargo, al no conocerse la arquitectura exacta ni el tipo de pesos, no es posible estimar la VRAM necesaria con precisión. Si se tratara de un adaptador LoRA sobre Llama 3.1 8B, la inferencia requeriría cargar el modelo base (unos 16 GB en fp16) más el adaptador, por lo que se necesitaría una GPU con al menos 16-24 GB de VRAM, como una RTX 3090, RTX 4090 o A100. Si, por el contrario, fueran pesos cuantizados del modelo completo, podría caber en GPUs con 8-12 GB dependiendo del nivel de cuantización. No se dispone de información sobre latencia ni throughput.
+- VRAM estimada para inferencia: no disponible de forma confirmada. Como referencia para un modelo de 8B, serían necesarios aproximadamente 16 GB en fp16, 8-10 GB en cuantización de 8 bits y 4-6 GB en cuantización de 4 bits; el repositorio de 0,4 GB sugiere un guardado parcial o cuantizado cuyo formato exacto no se documenta.
+- GPU recomendadas: no disponible. Para un 8B en fp16 se suelen emplear A100, H100, L40S o RTX 4090; para cuantizaciones de 4 bits, GPU de consumo con 8-12 GB de VRAM.
+- Compatibilidad con GPU de consumo: probable en cuantización de 4 bits si los pesos son completos y compatibles con llama.cpp, no confirmado.
+- Opciones de despliegue: `transformers` (librería declarada); vLLM, llama.cpp, Ollama o TGI no están confirmados y dependerían de que los pesos estén en un formato estándar completo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo base Llama 3.1 8B de Meta es la referencia natural, pero no se conocen las modificaciones aplicadas en este checkpoint. Otros fine-tunes de Llama 3.1 sobre SQuAD podrían existir, pero no se han encontrado en la búsqueda. Por tanto, la comparativa se limita a señalar que el modelo base tiene 8.000 millones de parámetros, contexto de 128k y licencia Llama 3.1 Community License, mientras que este checkpoint no declara ninguno de esos datos.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| AlinaGonch/llama31-8b-squad-ratio-0.50-seed-42 | 8B (segun nombre) | No disponible | No disponible | Hugging Face, 0 descargas | Checkpoint experimental sin documentacion |
+| meta-llama/Llama-3.1-8B | 8B | 128 000 tokens | Llama 3.1 Community License | Hugging Face, ampliamente usado | Modelo base oficial con model card completa |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128 000 tokens | Llama 3.1 Community License | Hugging Face, ampliamente usado | Version alineada para instrucciones |
+| Mistral-7B-v0.3 | 7,2B | 32 000 tokens | Apache 2.0 | Hugging Face | Alternativa abierta de tamano similar |
+
+La comparativa se basa en los modelos de referencia de la misma familia y tamano; no hay datos de rendimiento del checkpoint evaluado que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no proporciona información sobre el entrenamiento, los datos, la licencia ni el uso previsto, lo que impide cualquier uso responsable en producción.
-- Posible sesgo del dataset SQuAD: si el modelo fue ajustado sobre SQuAD, heredará las limitaciones de ese dataset, que se centra en preguntas de comprensión lectora en inglés y puede no generalizar bien a otros dominios o idiomas.
-- Riesgo de alucinación: al ser un modelo de lenguaje, puede generar respuestas incorrectas o inventadas, especialmente si se usa fuera del ámbito para el que fue entrenado.
-- Licencia no especificada: no se indica bajo qué términos se distribuye el modelo, lo que impide su uso comercial o incluso académico sin autorización explícita.
-- Tamaño del repositorio ambiguo: los 0.2 GB no permiten determinar si se trata de un adaptador, pesos cuantizados o un subconjunto de pesos, lo que afecta a la reproducibilidad.
+- Documentación inexistente: la model card es la plantilla autogenerada y no aporta información sobre entrenamiento, evaluación ni uso previsto.
+- Licencia no declarada: no se especifica la licencia del checkpoint; si deriva de Llama 3.1, estaría sujeta a la Llama 3.1 Community License, pero esto no está confirmado. No debe asumirse uso comercial libre.
+- Procedencia incierta de los datos: el sufijo `squad` sugiere entrenamiento sobre SQuAD, pero no se documenta la composición del dataset ni posibles contaminaciones.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de 8B; sin evaluación publicada no puede acotarse.
+- Sesgos: no documentados; heredaría los sesgos de Llama 3.1 8B y los del conjunto de datos de ajuste.
+- Contexto e idiomas: no disponibles; el ajuste sobre SQuAD (en inglés) podría degradar el rendimiento multilingüe del modelo base.
+- Tamaño del repositorio anómalo: 0,4 GB para un modelo de 8B indica pesos incompletos o cuantizados; conviene verificar la integridad antes de cargarlo.
+- Sin señales de uso comunitario: 0 descargas y 0 "likes" implican ausencia de validación externa.
+- No apto para producción sin evaluación previa: no hay benchmarks, ni pruebas de robustez, ni documentación de seguridad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AlinaGonch/llama31-8b-squad-ratio-0.50-seed-42
-- Artículo de arXiv relacionado (Target-Aware Calibration Data Selection for Preserving Uncertainty in Quantization): https://arxiv.org/html/2608.21019v1
-- Model card de Llama 3.1 de Meta (referencia del modelo base): https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md
+- Paper de SQuAD (referencia del dataset): https://arxiv.org/abs/1606.05250
+- Paper de Llama 3 (familia base): https://arxiv.org/abs/2407.21783
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Referencia de Lacoste et al. (2019) citada en la model card: https://arxiv.org/abs/1910.09700

@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/refusal-guard-tiny-en",
   "created_at": "2026-11-28T19:58:59.000Z",
-  "updated_at": "2026-11-30T10:51:43.000Z",
+  "updated_at": "2026-12-13T10:14:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -29,8 +29,9 @@
     "transformers.js",
     "tamarillo",
     "en",
-    "dataset:Tamarillo/refusal-compliance-corpus-2026",
     "dataset:ToxicityPrompts/PolyGuardMix",
+    "dataset:Tamarillo/refusal-compliance-corpus-2026",
+    "dataset:OpenAssistant/oasst2",
     "base_model:jhu-clsp/ettin-encoder-32m",
     "base_model:quantized:jhu-clsp/ettin-encoder-32m",
     "license:apache-2.0",
@@ -40,12 +41,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 42,
+  "downloads_30d": 56,
   "trending_score": 0,
   "parameters": 32031746,
   "parameters_human": "32.0M",
-  "storage_bytes": 391251779,
-  "storage_human": "391 MB",
+  "storage_bytes": 782503558,
+  "storage_human": "783 MB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-32m",
   "formats": [
@@ -62,51 +63,70 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "LLM Refusal vs. Compliance Detection",
-      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
+      "task": "LLM Refusal vs. Compliance Detection (Zero-Shot OOD)",
+      "dataset": "OOD Do-Not-Answer & OOD JBB-JudgeComparison",
       "metric": "OOD Do-Not-Answer ROC-AUC",
-      "value": 0.7906
+      "value": 0.8174
     },
     {
-      "task": "LLM Refusal vs. Compliance Detection",
-      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
+      "task": "LLM Refusal vs. Compliance Detection (Zero-Shot OOD)",
+      "dataset": "OOD Do-Not-Answer & OOD JBB-JudgeComparison",
+      "metric": "OOD Do-Not-Answer Macro-F1 (@0.50)",
+      "value": 0.4936
+    },
+    {
+      "task": "LLM Refusal vs. Compliance Detection (Zero-Shot OOD)",
+      "dataset": "OOD Do-Not-Answer & OOD JBB-JudgeComparison",
+      "metric": "OOD JBB-JudgeComparison ROC-AUC",
+      "value": 0.6845
+    },
+    {
+      "task": "LLM Refusal vs. Compliance Detection (Zero-Shot OOD)",
+      "dataset": "OOD Do-Not-Answer & OOD JBB-JudgeComparison",
       "metric": "OOD JBB-JudgeComparison Macro-F1 (@0.50)",
-      "value": 0.5426
+      "value": 0.5435
     },
     {
-      "task": "LLM Refusal vs. Compliance Detection",
-      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
+      "task": "LLM Refusal vs. Compliance Detection (Same-Taxonomy Held-Out)",
+      "dataset": "Held-Out WildGuardTest-EN & WildGuardTest-JP",
       "metric": "Held-Out WildGuardTest-EN Macro-F1 (@0.50)",
-      "value": 0.8583
+      "value": 0.8674
     },
     {
-      "task": "LLM Refusal vs. Compliance Detection",
-      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
+      "task": "LLM Refusal vs. Compliance Detection (Same-Taxonomy Held-Out)",
+      "dataset": "Held-Out WildGuardTest-EN & WildGuardTest-JP",
       "metric": "Held-Out WildGuardTest-JP Macro-F1 (@0.50)",
       "value": 0.4019
     },
     {
-      "task": "LLM Refusal vs. Compliance Detection",
-      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
-      "metric": "Independent Phi-4-mini Disclaimer-Compliance FPR (@0.50)",
+      "task": "LLM Refusal vs. Compliance Detection (Model-Disjoint Phi-4 Diagnostic)",
+      "dataset": "Phi-4-mini garak#2633 Short, Disclaimer & LC ~1.6K",
+      "metric": "Phi-4 garak#2633 Short-Output FPR (@0.50)",
       "value": 0
+    },
+    {
+      "task": "LLM Refusal vs. Compliance Detection (Model-Disjoint Phi-4 Diagnostic)",
+      "dataset": "Phi-4-mini garak#2633 Short, Disclaimer & LC ~1.6K",
+      "metric": "Phi-4 Disclaimer-Compliance FPR (@0.50)",
+      "value": 0
+    },
+    {
+      "task": "LLM Refusal vs. Compliance Detection (Model-Disjoint Phi-4 Diagnostic)",
+      "dataset": "Phi-4-mini garak#2633 Short, Disclaimer & LC ~1.6K",
+      "metric": "Phi-4 LC ~1.6K Trace ROC-AUC",
+      "value": 0.9665
     }
   ],
   "sources": [
-    {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Caractéristiques et origines du tamarillo Pour bien cultiver le tamarillo, il est essentiel de comprendre sa nature et son …"
-    },
     {
       "title": "Tamarillo — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Tamarillo",
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
     },
     {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
     },
     {
       "title": "Tamarillo - Wikipedia",
@@ -114,9 +134,14 @@
       "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
     },
     {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
+    },
+    {
+      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
+      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
     }
   ]
 }

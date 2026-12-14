@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Este repositorio contiene una versión cuantizada y precompilada de OpenAI Whisper Large v3 Turbo, optimizada específicamente para la plataforma de inferencia en el borde SiMa.ai Modalix. El modelo original, desarrollado por OpenAI, es un transformer encoder-decoder de 809 millones de parámetros diseñado para transcripción de voz multilingüe y traducción de voz a inglés. La variante Turbo reduce el decoder de 32 a 4 capas, lo que acelera la generación con una degradación mínima de precisión.
+Whisper Large v3 Turbo A16W8 es una versión precompilada y cuantizada del modelo de reconocimiento automático del habla (ASR) Whisper Large v3 Turbo de OpenAI, publicada por el equipo de SiMa.ai para su ejecución en la plataforma de hardware Modalix. El modelo conserva la arquitectura encoder-decoder Transformer original de Whisper, con un encoder de 32 capas y un decoder podado de 4 capas, lo que reduce el coste de generación manteniendo la calidad del encoder de la familia Large v3. Cuenta con 809 millones de parámetros y soporta 100 idiomas para transcripción y traducción de voz a inglés.
 
-La compilación A16W8 (activaciones de 16 bits, pesos de 8 bits) está pensada para ejecutarse en el runtime Neat de SiMa.ai, no como un checkpoint estándar de Transformers. El repositorio incluye artefactos compilados (`elf_files/`) y configuración de runtime (`devkit/`), junto con scripts de compilación para reproducibilidad. Es relevante para desarrolladores que necesitan desplegar reconocimiento de voz en dispositivos embebidos con restricciones de potencia y memoria, aprovechando la aceleración hardware de Modalix.
+La relevancia de esta ficha está en que no se trata de un checkpoint estándar de Transformers, sino de un paquete de artefactos compilados (`elf_files/` y `devkit/`) que consume el runtime Neat de SiMa.ai sobre el acelerador Modalix. La cuantización aplicada es A16W8: activaciones de 16 bits y pesos de 8 bits, una combinación orientada a maximizar el rendimiento por vatio en hardware de borde en lugar de en GPUs de centro de datos.
 
-La licencia MIT permite uso comercial sin restricciones, y el modelo soporta 100 idiomas con una ventana de audio máxima de 30 segundos. No se han publicado métricas de precisión o rendimiento específicas para esta compilación cuantizada.
+El modelo está pensado para despliegues de ASR en dispositivos embebidos, con una ventana de audio máxima de 30 segundos y 448 posiciones de decoder. Su licencia MIT y su base en Whisper Large v3 Turbo lo hacen atractivo para integraciones comerciales en productos de borde, aunque su uso queda condicionado a disponer de hardware Modalix y del runtime Neat en versión 0.6.1.
 
 ## Especificaciones tecnicas
 
@@ -14,80 +14,88 @@ La licencia MIT permite uso comercial sin restricciones, y el modelo soporta 100
 |---|---|
 | Arquitectura | Whisper encoder-decoder Transformer |
 | Parametros totales | 809 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 30 segundos de audio (448 posiciones de decoder) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventana de audio de 30 segundos; 448 posiciones de decoder; 128 bins mel |
 | Tipos de cuantizacion | A16W8 (activaciones de 16 bits, pesos de 8 bits) |
-| Idiomas soportados | 100 (en, zh, de, es, ru, ko, fr, ja, pt, tr, pl, ca, nl, ar, sv, it, id, hi, fi, vi, he, uk, el, ms, cs, ro, da, hu, ta, no, th, ur, hr, bg, lt, la, mi, ml, cy, sk, te, fa, lv, bn, sr, az, sl, kn, et, mk, br, eu, is, hy, ne, mn, bs, kk, sq, sw, gl, mr, pa, si, km, sn, yo, so, af, oc, ka, be, tg, sd, gu, am, yi, lo, uz, fo, ht, ps, tk, nn, mt, sa, lb, my, bo, tl, mg, as, tt, haw, ln, ha, ba, jw, su, yue) |
+| Idiomas soportados | 100 idiomas (transcripcion) y traduccion de voz a ingles |
 | Licencia | MIT |
-| Formato de pesos | Artefactos compilados para SiMa.ai Neat (`elf_files/`, `devkit/`); no es safetensors ni GGUF |
+| Formato de pesos | artefactos compilados para Modalix (`elf_files/`, `devkit/`); no es un checkpoint estandar de Transformers |
+| Capas del encoder | 32 |
+| Capas del decoder | 4 (podado respecto a Large v3) |
+| Plataforma objetivo | SiMa.ai Modalix |
+| Runtime compatible | Neat/LLiMa v0.6.1 (existe tag v0.5.0 para LLiMa v0.5.0) |
+| Modelo base | openai/whisper-large-v3-turbo |
+| Tamano del repositorio | 6.9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Whisper Large v3 Turbo, que conserva el encoder de 32 capas de Large v3 pero utiliza un decoder podado de 4 capas, inspirado en Distil-Whisper. Esta reducción acelera la generación manteniendo una precisión cercana a la del modelo completo. La arquitectura emplea 128 bins mel para el preprocesado de audio y una ventana máxima de 30 segundos por segmento.
+La arquitectura es la de Whisper Large v3 Turbo: un Transformer encoder-decoder con preprocesado de audio en 128 bins mel. El encoder mantiene las 32 capas de Whisper Large v3, mientras que el decoder se poda a 4 capas para acelerar la generacion autoregresiva. Esta asimetria es la innovacion central de la variante Turbo: se preserva la capacidad de representacion acustica del encoder y se reduce drasticamente el coste computacional del decoder, que es el cuello de botella en inferencia secuencial.
 
-Esta versión concreta no es un reentrenamiento, sino una compilación cuantizada del checkpoint original de OpenAI. La cuantización A16W8 reduce los pesos a 8 bits y mantiene las activaciones en 16 bits, lo que disminuye los requisitos de memoria y ancho de banda en hardware dedicado. El proceso de compilación para Modalix genera programas de aceleración específicos, incluidos en el directorio `elf_files/`. No se dispone de información detallada sobre el dataset de entrenamiento original más allá de la publicada por OpenAI para Whisper Large v3.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados ni sobre si hubo etapas de RLHF o DPO, ya que esta publicacion es una cuantizacion del modelo original de OpenAI y no un reentrenamiento. La innovacion tecnica propia de esta ficha es el pipeline de compilacion y cuantizacion A16W8 para el acelerador Modalix, que incluye scripts de compilacion (`compile.sh` y `gen_models--openai--whisper.py`) para reproducibilidad y procedencia. El repositorio incluye ademas configuracion de runtime, tokenizer y embeddings en `devkit/`.
 
 ## Capacidades
 
-- Transcripción de voz multilingüe en 100 idiomas, con detección automática de idioma.
-- Traducción de voz a inglés (speech-to-text translation) para cualquier idioma soportado.
-- Procesamiento de audio en segmentos de hasta 30 segundos, con manejo de contextos más largos mediante ventanas deslizantes.
-- Integración directa en aplicaciones C++ y Python mediante la API `ASRModel` de Neat GenAI.
-- Exposición como servicio HTTP mediante `GenAIServer`, accesible desde clientes remotos.
-- Soporte de entrada de audio desde archivos o tensores de audio en memoria.
-- Capacidad de streaming de audio para transcripción en tiempo real (según la documentación de Neat).
-- Compilación optimizada para ejecución en el borde con bajo consumo energético.
+- Transcripcion automatica del habla multilingue en 100 idiomas, incluyendo espanol, catalan, euskera, gallego y una cobertura amplia de lenguas de bajos recursos.
+- Traduccion de voz a texto en ingles desde cualquiera de los idiomas soportados.
+- Procesamiento de ventanas de audio de hasta 30 segundos por pasada, con 448 posiciones de decoder para la secuencia de salida.
+- Integracion mediante la API `ASRModel` del runtime Neat para transcripcion en proceso de baja latencia.
+- Servicio HTTP mediante `GenAIServer`, con endpoint `/v1/models` para registro y verificacion del modelo.
+- Soporte de flujos en C++ y Python, incluyendo tensores de audio y streaming segun la documentacion de SiMa.ai.
+- No se dispone de informacion sobre soporte de tool calling, capacidades de agente o modos de razonamiento extendido, ya que es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Transcripción de voz en dispositivos embebidos: el modelo puede ejecutarse en hardware Modalix dentro de dispositivos médicos, industriales o de automoción para convertir voz en texto localmente, sin depender de la nube. Su cuantización A16W8 reduce el consumo de memoria y energía.
-- Asistentes de voz en el borde: integrable en asistentes virtuales que requieren respuesta inmediata y privacidad de datos, ya que el audio no sale del dispositivo. La API `ASRModel` permite baja latencia en procesos locales.
-- Subtitulación automática en tiempo real: con la capacidad de streaming y la ventana de 30 segundos, puede generar subtítulos para vídeo en directo o reuniones, desplegado en un servidor local con `GenAIServer`.
-- Traducción de voz a inglés en entornos sin conexión: útil para servicios de interpretación en aeropuertos, fronteras o eventos internacionales donde no hay conectividad fiable. El modelo traduce directamente a inglés sin pasar por texto intermedio.
-- Sistemas de documentación clínica: en entornos sanitarios con requisitos estrictos de privacidad, el modelo puede transcribir consultas médicas en el dispositivo, evitando el envío de datos sensibles a la nube.
-- Automatización de atención al cliente en kioscos: desplegado en terminales de autoservicio, el modelo transcribe las peticiones del usuario y las envía a un sistema de procesamiento de lenguaje natural, todo en hardware local de bajo consumo.
+- Transcripcion en tiempo real en dispositivos de borde: el modelo se ejecuta sobre el acelerador Modalix con cuantizacion A16W8, lo que permite transcribir audio localmente sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad o conectividad limitada.
+- Subtitulado automatico de video en produccion: con ventanas de 30 segundos y soporte de 100 idiomas, se puede integrar en pipelines de postproduccion para generar subtitulos en espanol, catalan o ingles y traducir al ingles cuando sea necesario.
+- Asistentes de voz embebidos: la API `ASRModel` permite invocar la transcripcion dentro de la propia aplicacion con el minimo overhead, lo que encaja en interfaces de voz de electrodomesticos, automocion o dispositivos industriales.
+- Actas y notas de reuniones: el servicio `GenAIServer` expone el modelo por HTTP, de modo que una aplicacion web puede enviar fragmentos de audio y recibir transcripciones para generar resumenes posteriores.
+- Atencion al cliente telefónica: la transcripcion multilingue permite procesar grabaciones de llamadas y alimentar sistemas de analisis de calidad o enrutamiento por idioma detectado.
+- Accesibilidad para personas con discapacidad auditiva: el modelo puede generar transcripciones en tiempo real de conversaciones presenciales o de contenidos audiovisuales en el dispositivo, sin depender de servicios externos.
+- Investigacion lingüistica de campo: la cobertura de 100 idiomas, incluyendo lenguas de bajos recursos como hawaiano, maori o yiddisch, facilita la recogida y transcripcion de corpus en contextos con recursos computacionales limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para esta compilación A16W8 en la informacion disponible. La model card indica explícitamente que los resultados del modelo original no deben tratarse como mediciones de esta versión cuantizada. No se dispone de datos de WER, latencia o throughput para este artefacto compilado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo SiMa.ai Modalix obligatorio: los artefactos compilados solo se ejecutan en esta plataforma, no en GPUs estándar.
-- Neat Runtime 0.4.0 o superior instalado en el dispositivo.
-- No aplica VRAM tradicional: la memoria se gestiona internamente por el hardware Modalix; el tamaño del repositorio es de 4.8 GB, que incluye los artefactos compilados y el devkit.
-- No es compatible con GPUs de consumo (RTX, etc.) ni con servidores convencionales.
-- Opciones de despliegue: integración directa en C++/Python con `ASRModel`, o servidor HTTP con `GenAIServer`.
-- Se requiere el gestor de modelos LLiMa (`llima pull`) o copia manual de los archivos al dispositivo.
-- No se han publicado datos de latencia o throughput para esta compilación.
+- Hardware obligatorio: dispositivo SiMa.ai Modalix con el runtime Neat instalado o actualizado. El modelo no esta pensado para ejecutarse en GPU convencional ni en CPU mediante llama.cpp u Ollama.
+- Runtime compatible: Neat/LLiMa v0.6.1. Para LLiMa v0.5.0 debe descargarse el tag `v0.5.0` del repositorio.
+- Almacenamiento: el repositorio ocupa 6.9 GB; la ruta de instalacion recomendada es `/media/nvme/llima/models/whisper-large-v3-turbo-a16w8`.
+- VRAM estimada: no disponible, al tratarse de un acelerador dedicado y no de una GPU con memoria unificada convencional.
+- GPU recomendadas: no aplica; el modelo esta compilado para el acelerador Modalix.
+- Despliegue: API `ASRModel` en C++/Python para integracion en proceso, o `GenAIServer` con el tutorial `tutorial_021_serve_genai_models` para servicio HTTP en el puerto 9998.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La cuantizacion A16W8 y el decoder de 4 capas estan disenados para reducir latencia frente a Whisper Large v3 completo, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Plataforma | Licencia |
+| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| simaai/whisper-large-v3-turbo-a16w8 | 809 M | 30 s audio | A16W8 | SiMa.ai Modalix | MIT |
-| openai/whisper-large-v3-turbo | 809 M | 30 s audio | FP32/FP16 | Cualquier GPU/CPU | MIT |
-| openai/whisper-large-v3 | 1550 M | 30 s audio | FP32/FP16 | Cualquier GPU/CPU | MIT |
+| simaai/whisper-large-v3-turbo-a16w8 | 809 M | 30 s de audio, 448 posiciones de decoder | 100 | MIT | Solo Modalix con Neat |
+| openai/whisper-large-v3-turbo | 809 M | 30 s de audio, 448 posiciones de decoder | 100 | MIT | Pesos estandar, GPU/CPU |
+| openai/whisper-large-v3 | 1550 M | 30 s de audio, 448 posiciones de decoder | 100 | MIT | Pesos estandar, GPU/CPU |
+| openai/whisper-small | 244 M | 30 s de audio | 99 | MIT | Pesos estandar, GPU/CPU |
 
-La diferencia principal radica en la plataforma objetivo: mientras que el modelo original de OpenAI se ejecuta en cualquier hardware con soporte de PyTorch, esta versión está restringida a SiMa.ai Modalix. La cuantización A16W8 reduce el tamaño de los pesos, pero no se dispone de mediciones que comparen la precisión con el modelo original. El modelo Large v3 completo tiene más del doble de parámetros, pero la variante Turbo ofrece mayor velocidad de generación.
+La comparativa se limita a la familia Whisper porque no se dispone de datos de benchmarks de esta cuantizacion frente a alternativas ASR de otros autores. Frente a Whisper Large v3 Turbo original, esta version intercambia portabilidad por eficiencia en hardware Modalix: no puede ejecutarse en GPU convencional, pero ofrece un paquete compilado y reproducible para borde. Frente a Whisper Large v3, reduce el decoder de 32 a 4 capas, lo que disminuye el coste de generacion a costa de algo de calidad, segun el diseno original de OpenAI.
 
 ## Limitaciones y advertencias
 
-- Los artefactos no se pueden cargar con `transformers.AutoModel` ni con ninguna librería estándar de Hugging Face; solo funcionan en el runtime Neat de SiMa.ai.
-- No se han publicado métricas de precisión (WER) para esta compilación cuantizada; la degradación respecto al modelo original es desconocida.
-- La ventana de audio está limitada a 30 segundos por segmento; audios más largos requieren segmentación externa.
-- El modelo solo traduce voz a inglés; no realiza traducción entre otros pares de idiomas.
-- Requiere hardware específico de SiMa.ai, lo que limita su portabilidad a entornos estándar.
-- No se dispone de información sobre sesgos o alucinaciones específicas de esta versión, aunque hereda las características del modelo base de OpenAI.
-- El proceso de recompilación requiere un entorno Model Compiler de SiMa.ai y acceso al checkpoint original; no es trivial para usuarios finales.
+- Dependencia de hardware propietario: el modelo solo funciona en SiMa.ai Modalix con el runtime Neat; no es utilizable en GPU, CPU ni en plataformas en la nube convencionales.
+- No es un checkpoint estandar de Transformers: los artefactos en `elf_files/` y `devkit/` estan compilados y no pueden cargarse con `transformers`, vLLM, llama.cpp ni Ollama.
+- Ventana de audio limitada a 30 segundos por pasada; para audio mas largo es necesario segmentar y gestionar la continuidad entre fragmentos.
+- El decoder podado de 4 capas puede degradar la calidad en tareas de traduccion o en idiomas de bajos recursos en comparacion con Whisper Large v3 completo.
+- Riesgo de alucinacion inherente a los modelos ASR de Whisper, especialmente en segmentos con silencio, ruido o habla solapada; se recomienda validacion y filtros posteriores en produccion.
+- Sesgos conocidos del modelo base de OpenAI no documentados en esta publicacion; no se aporta informacion sobre evaluaciones de equidad o robustez acustica.
+- La licencia MIT del repositorio se aplica a los artefactos publicados, pero el uso comercial esta condicionado a la adquisicion del hardware Modalix y al cumplimiento de los terminos del runtime Neat de SiMa.ai.
+- La version del runtime debe coincidir: usar el tag `v0.5.0` con LLiMa v0.5.0 y la version principal con Neat/LLiMa v0.6.1.
+- No se dispone de informacion sobre latencia, throughput ni consumo energetico reales en Modalix.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/simaai/whisper-large-v3-turbo-a16w8
-- Modelo base original: https://huggingface.co/openai/whisper-large-v3-turbo
-- Modelo Whisper Large v3: https://huggingface.co/openai/whisper-large-v3
-- Paper de Whisper (arXiv): https://arxiv.org/abs/2212.04356
-- Repositorio oficial de Whisper en GitHub: https://github.com/openai/whisper
-- Guía de inicio de SiMa.ai Neat: https://developer.sima.ai/software/getting-started/
-- Documentación de GenAI Model: https://developer.sima.ai/software/develop-apps/development-workflow/genai-model
-- Tutorial de Serve GenAI Models: https://developer.sima.ai/software/tutorials/serve-genai-models
+- Repositorio Hugging Face: https://huggingface.co/simaai/whisper-large-v3-turbo-a16w8
+- Tag v0.5.0 para LLiMa v0.5.0: https://huggingface.co/simaai/whisper-large-v3-turbo-a16w8/tree/v0.5.0
+- Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
+- Paper de Whisper (arXiv:2212.04356): https://arxiv.org/abs/2212.04356
+- Guia de inicio de SiMa.ai Neat: https://developer.sima.ai/software/getting-started/
+- Documentacion de GenAI Model: https://developer.sima.ai/software/develop-apps/development-workflow/genai-model
+- Tutorial Serve GenAI Models: https://developer.sima.ai/software/tutorials/serve-genai-models

@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Portal LIBRUS",
-      "url": "https://synergia.librus.pl/",
-      "snippet": "Zaloguj się do LIBRUS Synergia i aktywuj Mobilne dodatki do aplikacji Librus. Portal edukacyjny Librus - gotowe pomoce …"
-    },
-    {
-      "title": "Portal LIBRUS Szkoła",
-      "url": "https://portal.librus.pl/szkola",
-      "snippet": "Jeśli będziesz robił to, co kochasz, to już nigdy... Możesz osiągnąć wszystko, co zechcesz, jeśli się postarasz…?"
-    },
-    {
-      "title": "Portal LIBRUS Rodzina",
-      "url": "https://portal.librus.pl/rodzina/synergia/loguj",
-      "snippet": "Pomóż mu wejść w ten ważny etap. Z życia domowego – co widzi dziecko, co widzi rodzic? Co jest lepsze – jabłko czy mandarynka? …"
-    },
-    {
-      "title": "LIBRUS Synergia",
-      "url": "https://synergia.librus.pl/librus",
-      "snippet": "Zweryfikuj, czy strona jest zabezpieczona certyfikatem wystawionym przez firmę GeoTrust Inc. dla witryny www.dziennik.librus.pl. …"
-    },
-    {
-      "title": "Librus e-Dziennik",
-      "url": "https://dziennik2.librus.pl/loguj",
-      "snippet": "LIBRUS Synergia to innowacyjne rozwiązanie zapewniające kompleksowe podejście do rozwoju szkoły. Poprawia komunikację, …"
-    }
-  ]
+  "sources": []
 }

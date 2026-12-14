@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix-BFP4",
   "created_at": "2026-11-12T05:32:02.000Z",
-  "updated_at": "2026-12-08T06:07:49.000Z",
+  "updated_at": "2026-12-14T03:23:40.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 178,
+  "downloads_30d": 154,
   "trending_score": 0,
   "parameters": 7893392800,
   "parameters_human": "7.89B",
@@ -49,5 +49,26 @@
   "renamed_to": "Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix",
   "renamed_at": "2026-11-28T06:40:24.567Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Outils Indispensables pour un Detailing Automobile Réussi",
+      "url": "https://formationdetailing.com/actualite/les-outils-indispensables-pour-le-detailing-automobile/",
+      "snippet": "Sep 21, 2023 · Consultez notre blog detailing pour des guides détaillés et des recommandations d’experts. Le choix des bons outils …"
+    },
+    {
+      "title": "Le matériel de Detailing - Detailing Origins",
+      "url": "https://detailing-origins.fr/le-materiel/",
+      "snippet": "Découvrez notre gamme complète d'équipements de detailing, du matériel d'éclairage aux polisseuses. Tout pour le detailer pro ou …"
+    },
+    {
+      "title": "Detailing Auto : Produits & Matériel Pro | Formula Detailing",
+      "url": "https://www.formula-detailing.fr/",
+      "snippet": "Le magasin de référence du detailing auto en France : 7 000+ produits, 60+ marques expertes (Rupes, Sonax, Gtechniq, 3D), …"
+    },
+    {
+      "title": "Outils et produits de detailing professionnel – Guide complet",
+      "url": "https://sp-formation.com/outils-et-produits-de-detailing-professionnel-guide-complet/",
+      "snippet": "Les centres de formation aux métiers du detailing, comme SP Formation et FD Formation Detailing, enseignent l’utilisation des …"
+    }
+  ]
 }

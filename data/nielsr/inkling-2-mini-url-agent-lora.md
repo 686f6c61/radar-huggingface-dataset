@@ -2,85 +2,83 @@
 
 ## Resumen
 
-`inkling-2-mini-url-agent-lora` es un adaptador LoRA de ajuste supervisado (SFT) publicado por Niels Rogge (`nielsr`) sobre el modelo base `thinkingmachines/Inkling-2-Mini`, desarrollado por Thinking Machines. El adaptador se ha entrenado con la librería TRL (version 1.18.2) y está pensado, por el nombre del repositorio, para tareas de agente orientadas a URL, es decir, interacción con recursos web o resolución de tareas guiadas por enlaces.
+inkling-2-mini-url-agent-lora es un ajuste fino (LoRA) del modelo thinkingmachines/Inkling-2-Mini, publicado por el desarrollador nielsr en Hugging Face. El modelo se ha entrenado mediante supervisión fina (SFT) con la librería TRL de Hugging Face, según indica la model card, y está orientado a tareas de agente sobre URLs, a juzgar por su nombre. El repositorio ocupa 3,4 GB y se distribuye en formato safetensors compatible con transformers.
 
-El repositorio tiene un tamaño de 1,7 GB y contiene pesos en formato safetensors, con la etiqueta `generated_from_trainer` y compatibilidad con `transformers` y endpoints de Hugging Face. Se trata de un artefacto de investigación y experimentación: no incluye model card detallada con datos de entrenamiento, composición del dataset, hiperparámetros ni evaluación.
+Se trata de un artefacto derivado, no de un modelo fundacional: hereda la arquitectura y el conocimiento del modelo base Inkling-2-Mini, sobre el que se aplica una adaptación de bajo rango para especializarlo en un dominio concreto. La model card es mínima y no documenta el conjunto de datos de entrenamiento, el número de pasos, la composición del dataset ni los hiperparámetros utilizados, más allá de las versiones de framework.
 
-La relevancia de esta ficha es limitada pero concreta: documenta un ejemplo de fine-tuning SFT ligero sobre un modelo pequeño de la familia Inkling, útil para quienes quieran reproducir pipelines de adaptación con TRL o evaluar el comportamiento de un agente basado en URLs. No hay información pública sobre benchmarks, licencia efectiva del adaptador ni idiomas soportados más allá de lo que herede del modelo base.
+Su relevancia es limitada y de nicho: al no contar con descargas ni validación de la comunidad, y al carecer de licencia declarada, debe tratarse como un experimento reproducible de ajuste fino más que como un modelo listo para producción. Resulta útil como ejemplo de pipeline SFT con TRL sobre un modelo base de la familia Inkling, y como punto de partida para quien quiera replicar el proceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: `thinkingmachines/Inkling-2-Mini`) |
-| Parametros totales | no disponible (adaptador LoRA; el repo pesa 1,7 GB) |
+| Arquitectura | no disponible (heredada del modelo base thinkingmachines/Inkling-2-Mini; no documentada en la model card) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica `licence: license`, sin especificar) |
+| Licencia | no disponible (la model card incluye el campo "licence: license" sin especificar términos) |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Metodo de entrenamiento | SFT con TRL 1.18.2 |
-| Modelo base | `thinkingmachines/Inkling-2-Mini` |
-| Compatibilidad | endpoints_compatible, region:us |
-| Fecha de creacion | 2026-11-21 |
-| Ultima actualizacion | 2026-11-21 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se ha generado mediante SFT (supervised fine-tuning) con TRL 1.18.2, sobre Transformers 5.24.0, PyTorch 2.15.0, Datasets 5.2.0 y Tokenizers 0.23.3. La model card no especifica el número de tokens de entrenamiento, la composición del dataset, la configuración de LoRA (rank, alpha, target modules) ni si hubo etapas adicionales de RLHF o DPO. Tampoco se detalla la arquitectura interna del modelo base `Inkling-2-Mini`: no se indica si es un transformer denso, un MoE o un híbrido, ni su número de parámetros o longitud de contexto.
+La model card no describe la arquitectura interna del modelo base ni del adaptador. Se sabe que el ajuste se realizó con TRL 1.18.2, Transformers 5.24.0, PyTorch 2.15.0, Datasets 5.2.0 y Tokenizers 0.23.3, y que el método es SFT (supervised fine-tuning) con el tag generated_from_trainer, lo que indica que el entrenamiento se ejecutó con el Trainer de Hugging Face o con el flujo equivalente de TRL. El nombre del repositorio sugiere una especialización en tareas de agente sobre URLs, pero no se detalla el dataset, el número de ejemplos, la longitud de secuencia ni si se aplicaron técnicas adicionales como DPO o RLHF.
 
-El único dato técnico concreto es que se trata de un adaptador LoRA, no de un modelo completo, y que el repositorio ocupa 1,7 GB, lo que sugiere pesos en precisión de 16 bits o un adaptador de tamaño considerable. La etiqueta `url-agent` en el nombre indica que el ajuste está orientado a tareas de agente con URLs, aunque no se documenta el formato exacto de las muestras ni las herramientas expuestas al modelo.
+Tampoco se documenta si el adaptador LoRA se fusionó con los pesos base o se distribuye por separado; el tamaño del repositorio (3,4 GB) es compatible con un modelo de escala pequeña o mediana en precisión de 16 bits, pero no permite inferir el número de parámetros con fiabilidad. No hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base.
-- Ajuste específico para tareas de agente con URLs, según el nombre del repositorio y las etiquetas `sft` y `url-agent`.
-- Uso mediante `transformers.pipeline("text-generation")` con `device_map="auto"`.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Capacidades de visión, audio o thinking mode: no disponibles.
+- Generación de texto conversacional: la model card incluye un ejemplo de uso con `pipeline("text-generation")` sobre un turno de usuario, lo que confirma soporte básico de chat.
+- Especialización en tareas de agente sobre URLs: el nombre del modelo apunta a este uso, aunque no se documentan las capacidades concretas ni el formato de las herramientas.
+- Herencia del modelo base: al ser un ajuste fino de Inkling-2-Mini, conserva las capacidades del modelo original en la medida en que el ajuste no las haya degradado; no se especifica cuáles son.
+- Tool calling / function calling: no disponible.
+- Razonamiento multi-paso y agentes: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento explícito (etiquetas think), visión o audio: no disponible.
 
 ## Casos de uso
 
-- Experimentación con pipelines de SFT: el adaptador sirve como referencia para reproducir un flujo de fine-tuning con TRL sobre un modelo pequeño, incluyendo la integración con `hf_jobs` y la publicación en Hugging Face.
-- Prototipos de agentes de navegación web: el nombre `url-agent` sugiere su uso en tareas donde el modelo recibe o manipula URLs, como resumen de páginas, extracción de enlaces o generación de peticiones HTTP en un bucle de agente.
-- Evaluación comparativa de adaptadores LoRA: al ser un adaptador pequeño sobre un modelo base identificable, permite medir el efecto del ajuste frente al modelo original en tareas concretas.
-- Docencia y formación: útil como ejemplo didáctico de model card generada automáticamente por TRL y de las limitaciones de publicar adaptadores sin documentación.
-- Integración en demos con `transformers.pipeline`: el snippet de la model card permite levantar una demo rápida en una GPU consumer con `device_map="auto"`.
-- Base para nuevos ajustes: al ser un LoRA, puede combinarse o continuar entrenándose con datasets propios orientados a agentes web, siempre que se respete la licencia del modelo base.
+- Prototipado de agentes de navegación web: el modelo puede emplearse como componente de generación de acciones en un pipeline que reciba el contenido de una URL y produzca la siguiente acción del agente; su nombre indica que fue entrenado para ello, aunque la falta de documentación obliga a validarlo empíricamente.
+- Experimentación académica con SFT y TRL: sirve como ejemplo reproducible de ajuste fino supervisado sobre un modelo base de la familia Inkling, útil para comparar hiperparámetros y pipelines de entrenamiento.
+- Extracción de información estructurada desde páginas web: integrado en un flujo que descargue la URL y pase el texto al modelo, puede generar resúmenes o campos estructurados, siempre que se valide su calidad en el dominio concreto.
+- Base para nuevos ajustes: al ser un adaptador LoRA sobre Inkling-2-Mini, puede reutilizarse como punto de partida para especializaciones posteriores con menos cómputo que entrenar desde cero.
+- Evaluación de robustez de agentes: útil en entornos de test para medir cómo se comporta un modelo pequeño ajustado frente a instrucciones ambiguas o contenido web malicioso.
+- Demo educativa de despliegue con transformers: el ejemplo de la model card permite montar una demo mínima con `device_map="auto"` para ilustrar el ciclo completo de carga y generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el modelo base; el adaptador LoRA por sí solo no determina el consumo, que depende del modelo `Inkling-2-Mini` completo.
-- GPU recomendadas: no disponibles. El uso de `device_map="auto"` en la model card sugiere que el autor espera que el modelo quepa en una GPU única, pero no se especifica cuál.
-- Compatibilidad con GPU consumer: no confirmada.
-- Opciones de despliegue: `transformers` con `pipeline`; compatibilidad con endpoints de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio pesa 3,4 GB, por lo que en fp16 cabría en GPUs con al menos 8 GB de VRAM si el modelo base es de escala pequeña, pero este dato no está confirmado.
+- GPU recomendadas: no disponible. Para un modelo de este tamaño, una RTX 4090 o una A100 serían suficientes en principio, pero no hay mediciones publicadas.
+- Compatibilidad con GPU de consumo: probable en tarjetas con 8-16 GB de VRAM, sin confirmación oficial.
+- Opciones de despliegue: transformers con `pipeline` y `device_map="auto"` (documentado en la model card); vLLM, llama.cpp, Ollama o TGI no están documentados para este artefacto, y al publicarse solo en safetensors no hay conversión a GGUF disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría, ni datos de rendimiento que permitan establecer una comparación rigurosa con alternativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| nielsr/inkling-2-mini-url-agent-lora | no disponible | no disponible | no disponible | Hugging Face, 0 descargas | Ajuste LoRA SFT sobre Inkling-2-Mini, orientado a agentes URL |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | Hugging Face (modelo base) | Modelo fundacional del que deriva el ajuste |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre modelos comparables en la documentación proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al derivar de un modelo base sin información pública, no pueden descartarse sesgos heredados.
-- Riesgo de alucinación: no evaluado; al ser un ajuste SFT sin datos de evaluación, no hay garantías sobre la fidelidad factual.
-- La licencia del adaptador no está especificada (`licence: license`), por lo que el uso comercial es incierto y depende de la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, que no se detalla en la información disponible.
-- No se documentan idiomas soportados; el comportamiento multilingüe es desconocido.
-- No se especifica la longitud de contexto efectiva ni el formato de las muestras de entrenamiento, lo que dificulta reproducir el ajuste.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- El snippet de la model card usa una pregunta genérica de conversación, no una tarea de agente con URLs, lo que sugiere que la documentación es plantilla automática y no refleja el uso previsto.
+- Documentación mínima: la model card no especifica dataset, hiperparámetros, métricas ni evaluación, lo que impide reproducir el entrenamiento o estimar su calidad.
+- Licencia indefinida: el campo de licencia aparece como "license" sin términos concretos, por lo que no se puede garantizar el uso comercial ni la redistribución.
+- Sin validación de la comunidad: cero descargas y cero likes en el momento de la consulta; no hay evidencia externa de su rendimiento.
+- Riesgo de alucinación: inherente a los modelos generativos y agravado por la ausencia de evaluación publicada; en tareas de agente sobre URLs puede producir acciones o extracciones incorrectas.
+- Sesgos: no documentados, pero heredados del corpus de entrenamiento del modelo base, que tampoco se detalla.
+- Limitaciones de contexto e idioma: desconocidas; no se puede asumir soporte multilingüe ni una ventana de contexto concreta.
+- Adecuación a producción: no recomendable sin una evaluación previa en el dominio objetivo y sin claridad sobre la licencia.
+- Posible degradación del modelo base: el ajuste SFT puede haber reducido capacidades generales del modelo original; no hay comparación publicada.
 
 ## Enlaces
 
-- [Hugging Face: nielsr/inkling-2-mini-url-agent-lora](https://huggingface.co/nielsr/inkling-2-mini-url-agent-lora)
-- [Modelo base: thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
-- [TRL en GitHub](https://github.com/huggingface/trl)
+- Modelo en Hugging Face: https://huggingface.co/nielsr/inkling-2-mini-url-agent-lora
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio de TRL: https://github.com/huggingface/trl

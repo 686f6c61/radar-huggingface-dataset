@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/parlertts-wo-adia-unicode",
+  "renamed_at": "2026-12-14T06:24:07.775Z",
   "benchmarks": [],
   "sources": []
 }

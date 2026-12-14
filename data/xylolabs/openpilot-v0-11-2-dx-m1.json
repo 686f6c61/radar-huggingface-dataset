@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/openpilot-v0.11.2-DX-M1",
   "created_at": "2026-12-13T09:03:01.000Z",
-  "updated_at": "2026-12-13T09:14:54.000Z",
+  "updated_at": "2026-12-14T06:52:01.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,8 +30,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 197162217,
-  "storage_human": "197 MB",
+  "storage_bytes": 489315309,
+  "storage_human": "489 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Xylolabs/openpilot-DX-M1",
+  "renamed_at": "2026-12-14T08:31:57.208Z",
   "benchmarks": [],
   "sources": []
 }

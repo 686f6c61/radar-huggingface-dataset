@@ -2,110 +2,112 @@
 
 ## Resumen
 
-BenthicSage-InternVL3.5-8B-LoRA es un adaptador LoRA para el modelo vision-lenguaje InternVL3.5-8B de OpenGVLab, especializado en el analisis de imagenes bentonicas de arrecifes de coral. Lo desarrolla bingqingzhang y resuelve un problema concreto: los modelos vision-lenguaje generalistas no han aprendido el esquema de clasificacion CATAMI v1.4, el estandar usado en monitorizacion marina, por lo que fallan al responder preguntas sobre cobertura bentonica, salud del coral o identificacion de organismos.
+BenthicSage-InternVL3.5-8B es un adaptador LoRA sobre el modelo vision-lenguaje InternVL3.5-8B de OpenGVLab, especializado en el analisis de imagenes bentonicas de arrecifes de coral. Lo desarrolla bingqingzhang (con datos y artefactos asociados al ecosistema CSIRO-PhysicalAI) y resuelve un problema muy concreto: los modelos vision-lenguaje generalistas no han aprendido el esquema de clasificacion CATAMI v1.4, por lo que su rendimiento en tareas de monitorizacion bentonica es practicamente nulo sin ajuste fino.
 
-El adaptador se entrena sobre Benthic-VLBench, un benchmark alineado con CATAMI que cubre seis tareas de monitorizacion (identificacion de habitat, cobertura bentonica, presencia de organismos, deteccion de fauna, salud del coral e identificacion de coral). La relevancia actual reside en que demuestra que un ajuste LoRA relativamente ligero (rango 16) sobre un modelo de 8B puede transformar un modelo generalista en una herramienta de dominio con precisiones cercanas al 80% en varias tareas, donde el modelo base sin ajustar obtiene practicamente cero.
+El adaptador se entrena sobre el split de entrenamiento de Benthic-VLBench, un benchmark alineado con CATAMI que cubre seis tareas de monitorizacion: identificacion de habitat, cobertura bentonica, presencia de organismos, deteccion de fauna, salud del coral e identificacion de coral. El repositorio contiene unicamente el adaptador LoRA (0,2 GB); los pesos fusionados solo se publican para Qwen3.5-9B en otro repositorio.
 
-El repositorio contiene unicamente los pesos del adaptador (0,2 GB); los pesos fusionados solo se publican para la variante Qwen3.5-9B. El modelo esta pensado para inferencia de un solo turno, con la imagen primero y decodificacion greedy, sin modo thinking.
+Es relevante para investigadores en ecologia marina que necesiten automatizar el etiquetado de imagenes de transectos y cuadrats con criterios taxonomicos estandarizados, y como ejemplo de adaptacion de sub-10B a dominios cientificos muy especializados con recursos de entrenamiento modestos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (InternVL3.5) con adaptador LoRA |
-| Parametros totales | 8B (modelo base InternVL3.5-8B); el adaptador LoRA anade un subconjunto de parametros entrenables, no disponible el conteo exacto |
+| Arquitectura | Vision-lenguaje transformer (InternVL3.5-8B) con adaptador LoRA (rank 16) |
+| Parametros totales | 8B (modelo base); el adaptador LoRA ocupa 0,2 GB |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | secuencias de entrenamiento de hasta 10.240 tokens; contexto nativo del base no disponible en la informacion |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base fusionado) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); los pesos fusionados se exportan via LLaMA-Factory |
+| Longitud de contexto | secuencias de entrenamiento de hasta 10.240 tokens; contexto nativo del base no disponible |
+| Tipos de cuantizacion | no disponible (adaptador en safetensors; cuantizacion aplicable al modelo fusionado) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre InternVL3.5-8B, un modelo vision-lenguaje que combina un codificador visual con un modelo de lenguaje. El ajuste LoRA usa rango 16, alpha 32 y dropout 0,05, aplicado sobre todas las capas lineales del modelo de lenguaje y del codificador visual, manteniendo congelado el proyector. El entrenamiento se realizo con LLaMA-Factory durante 3 epocas, learning rate 1e-4, schedule coseno, 3% de warm-up, batch global de 32 en 2 GPUs, precision bf16 y semilla 42.
+El adaptador se aplica sobre InternVL3.5-8B, un modelo vision-lenguaje con encoder visual y modelo de lenguaje transformer. El ajuste es LoRA con rank 16, alpha 32 y dropout 0,05, aplicado a todas las capas lineales del modelo de lenguaje y del encoder visual, manteniendo congelado el proyector. El entrenamiento usa 42.526 peticiones del split de entrenamiento de Benthic-VLBench (peticiones de cobertura bentonica y peticiones agrupadas con multiples preguntas), durante 3 epocas con tasa de aprendizaje 1e-4, schedule coseno, 3% de warm-up, batch global 32 en 2 GPUs, precision bf16 y semilla 42.
 
-Los datos provienen del split de entrenamiento de Benthic-VLBench: 42.526 peticiones que incluyen peticiones de cobertura bentonica y peticiones agrupadas de multiples preguntas. Las imagenes se reducen a un maximo de 524.288 pixeles y las secuencias llegan a 10.240 tokens, con el modo thinking desactivado. El modelo base se sirve con la plantilla de chat `intern_vl_nosystem` (sin system prompt por defecto), sin tiling de imagen (`crop_to_patches: false`) y con embeddings no atados.
+Las imagenes se reducen a un maximo de 524.288 pixeles y las secuencias llegan hasta 10.240 tokens, con el modo de razonamiento (thinking) desactivado. El framework de entrenamiento es LLaMA-Factory con una version fijada. En inferencia se usa la plantilla de chat `intern_vl_nosystem` (sin system prompt por defecto), sin tiling de imagen (`crop_to_patches: false`), con embeddings no atados y decodificacion greedy.
 
 ## Capacidades
 
-- Generacion de texto e image-text-to-text: responde preguntas en lenguaje natural sobre imagenes bentonicas.
-- Identificacion de habitat segun el esquema CATAMI v1.4.
+- Generacion de texto e imagen-a-texto conversacional en un unico turno de usuario con la imagen primero.
+- Identificacion de habitat bentonico segun CATAMI v1.4.
 - Estimacion de cobertura bentonica a nivel mayor y fino.
-- Deteccion de presencia de organismos (occurrence).
-- Deteccion de fauna con localizacion aproximada (evaluada con F1 a IoU 0,5 y MAE de conteo).
-- Evaluacion de salud del coral (estado de salud y forma).
-- Identificacion de genero de coral.
-- Respuestas estructuradas como rutas de etiquetas CATAMI.
-- Inferencia de un solo turno con decodificacion greedy; no soporta modo thinking en el flujo recomendado.
-- No se documenta soporte de tool calling ni de agentes multi-paso.
+- Deteccion de presencia de organismos (balanced accuracy 0,842).
+- Deteccion y conteo de fauna (F1 a IoU 0,5 de 0,179; MAE de conteo 0,870).
+- Evaluacion de salud del coral (estado de salud y forma de crecimiento).
+- Identificacion de genero de coral (accuracy 0,660).
+- Respuestas restringidas a etiquetas del esquema CATAMI, lo que reduce la deriva taxonomica.
+- Capacidades generales heredadas del base InternVL3.5-8B (vision-lenguaje, razonamiento, codigo) potencialmente degradadas por el ajuste especializado; no documentadas en la model card.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Monitorizacion de arrecifes a escala: procesar lotes de imagenes de transectos submarinos y obtener etiquetas CATAMI de habitat y cobertura, sustituyendo parte del etiquetado manual por expertos.
-- Evaluacion de salud del coral: clasificar el estado de salud y la forma de colonias de coral para detectar episodios de blanqueamiento o enfermedad en campanas de seguimiento.
-- Inventario de biodiversidad bentonica: detectar presencia de organismos y estimar conteos de fauna para informes de estado ecologico.
-- Identificacion taxonomica asistida: proponer genero de coral a partir de imagenes para priorizar la revision de taxonomos.
-- Investigacion en ecologia marina: generar etiquetas CATAMI consistentes para construir series temporales comparables entre sitios y anos.
-- Control de calidad de datasets: usar el modelo como pre-etiquetador y marcar discrepancias frente a anotaciones humanas para revision.
-- Docencia y formacion: servir como asistente que responde preguntas sobre categorias CATAMI a partir de imagenes de ejemplo.
+- Monitorizacion de arrecifes a escala: procesar lotes de imagenes de transectos y cuadrats para asignar etiquetas CATAMI de habitat y cobertura, reduciendo el trabajo manual de anotacion taxonomica.
+- Programas de ciencia ciudadana: pre-etiquetar imagenes subidas por voluntarios con categorias CATAMI validas antes de la revision experta, gracias a que el modelo devuelve rutas de etiqueta del esquema estandar.
+- Evaluacion de salud del coral: clasificar estados de salud y formas de crecimiento en estudios de blanqueamiento, con macro-F1 de 0,824 en estado de salud.
+- Inventario de fauna bentonica: detectar y contar organismos para estimaciones de abundancia relativa, usando el MAE de conteo (0,870) como indicador de error esperado.
+- Identificacion taxonomica asistida: proponer genero de coral para triaje previo a la confirmacion por taxonomos, con accuracy de 0,660.
+- Investigacion reproducible en ecologia marina: servir el modelo fusionado con vLLM y decodificacion greedy para obtener resultados deterministas y comparables entre estudios.
+- Generacion de datasets etiquetados: usar las predicciones como pre-anotacion para acelerar la construccion de nuevos conjuntos alineados con CATAMI.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de test de Benthic-VLBench (estimaciones puntuales con intervalos bootstrap del 95%):
+Resultados en el split de test de Benthic-VLBench (estimaciones puntuales con intervalos bootstrap del 95%; Z0 es el modelo base sin ajuste con las mismas peticiones):
 
-| Tarea | Metrica | BenthicSage | Base zero-shot |
+| Tarea | Metrica | BenthicSage | Base zero-shot (Z0) |
 |---|---|---|---|
-| Identificacion de habitat | accuracy | 0,792 | 0,002 |
-| Identificacion de habitat | macro-F1 | 0,768 | 0,003 |
-| Cobertura bentonica | accuracy nivel mayor | 0,740 | 0,000 |
-| Cobertura bentonica | accuracy nivel fino | 0,442 | 0,000 |
-| Cobertura bentonica | macro-F1 nivel mayor | 0,447 | 0,000 |
-| Cobertura bentonica | macro-F1 nivel fino | 0,270 | 0,000 |
-| Presencia de organismos | balanced accuracy | 0,842 | 0,650 |
-| Presencia de organismos | macro-F1 | 0,817 | 0,622 |
-| Deteccion de fauna | F1 a IoU 0,5 | 0,179 | 0,067 |
-| Deteccion de fauna | MAE de conteo (menor es mejor) | 0,870 | 1,046 |
-| Salud del coral | macro-F1 estado de salud | 0,824 | 0,161 |
-| Salud del coral | accuracy de forma | 0,846 | 0,000 |
-| Identificacion de coral | accuracy de genero | 0,660 | 0,104 |
-| Identificacion de coral | macro-F1 de genero | 0,606 | 0,101 |
+| Identificacion de habitat | accuracy | 0,792 [0,755; 0,828] | 0,002 [0,000; 0,007] |
+| Identificacion de habitat | macro-F1 | 0,768 [0,710; 0,817] | 0,003 [0,000; 0,011] |
+| Cobertura bentonica | accuracy nivel mayor | 0,740 [0,690; 0,792] | 0,000 [0,000; 0,000] |
+| Cobertura bentonica | accuracy nivel fino | 0,442 [0,378; 0,516] | 0,000 [0,000; 0,000] |
+| Cobertura bentonica | macro-F1 nivel mayor | 0,447 [0,399; 0,486] | 0,000 [0,000; 0,000] |
+| Cobertura bentonica | macro-F1 nivel fino | 0,270 [0,236; 0,294] | 0,000 [0,000; 0,000] |
+| Presencia de organismos | balanced accuracy | 0,842 [0,806; 0,875] | 0,650 [0,608; 0,691] |
+| Presencia de organismos | macro-F1 | 0,817 [0,756; 0,849] | 0,622 [0,547; 0,677] |
+| Deteccion de fauna | F1 a IoU 0,5 | 0,179 [0,127; 0,238] | 0,067 [0,034; 0,108] |
+| Deteccion de fauna | MAE de conteo (menor es mejor) | 0,870 [0,672; 1,104] | 1,046 [0,843; 1,283] |
+| Salud del coral | macro-F1 estado de salud | 0,824 [0,786; 0,855] | 0,161 [0,131; 0,194] |
+| Salud del coral | accuracy de forma | 0,846 [0,793; 0,894] | 0,000 [0,000; 0,000] |
+| Identificacion de coral | accuracy de genero | 0,660 [0,581; 0,736] | 0,104 [0,057; 0,155] |
+| Identificacion de coral | macro-F1 de genero | 0,606 [0,509; 0,689] | 0,101 [0,056; 0,146] |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; para un modelo de 8B en bf16 se requiere aproximadamente 16-20 GB solo para pesos, mas memoria para activaciones e imagenes.
-- GPU recomendadas: A100 o H100 para servicio con vLLM; el flujo documentado usa 2 GPUs para entrenamiento.
-- GPU de consumo: probable en RTX 4090 (24 GB) con cuantizacion, aunque no se documenta en la informacion disponible.
-- Despliegue: fusion del adaptador con LLaMA-Factory y servicio con vLLM mediante `scripts/serve_vllm.sh`; no se documentan opciones con llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA ocupa 0,2 GB; el modelo fusionado resultante tiene 8B parametros.
+- VRAM estimada para inferencia del modelo fusionado: aproximadamente 16 GB en bf16/fp16; en torno a 8-10 GB con cuantizacion de 8 bits y 5-6 GB en 4 bits (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100 o H100 para servicio con vLLM en produccion; RTX 4090 (24 GB) suficiente para bf16; GPUs consumer de 8-12 GB solo con cuantizacion.
+- Entrenamiento: 2 GPUs con batch global 32 en bf16 (tipo de GPU no especificado en la model card).
+- Despliegue: vLLM mediante `scripts/serve_vllm.sh` del repositorio de codigo, con `crop_to_patches: false` y embeddings no atados; LLaMA-Factory para fusionar el adaptador. Soporte de llama.cpp u Ollama no documentado.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BenthicSage-InternVL3.5-8B-LoRA | 8B (base) + LoRA | 10.240 tokens en entrenamiento | Bentos marino / CATAMI | Apache-2.0 | Adaptador en HF |
-| InternVL3.5-8B (base) | 8B | no disponible | General vision-lenguaje | Apache-2.0 | HF |
-| BenthicSage-Qwen3.5-9B | 9B | no disponible | Bentos marino / CATAMI | no disponible | Pesos fusionados en HF |
+| BenthicSage-InternVL3.5-8B (LoRA) | 8B | 10.240 tokens en entrenamiento | Bentos marino, CATAMI | apache-2.0 | Adaptador en HF; fusionado solo para Qwen3.5-9B |
+| BenthicSage-Qwen3.5-9B | 9B | no disponible | Bentos marino, CATAMI | no disponible | Pesos fusionados en HF (CSIRO-PhysicalAI) |
+| InternVL3.5-8B (base) | 8B | no disponible | Vision-lenguaje general | apache-2.0 | HF (OpenGVLab) |
 
-La comparativa cuantitativa con otros modelos de dominio marino no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks de otros modelos especializados en CATAMI para una comparacion cuantitativa directa; el unico punto de referencia publicado es el propio modelo base en modo zero-shot.
 
 ## Limitaciones y advertencias
 
-- El modelo solo se ha validado en ingles; no se documenta soporte multilingue.
-- El rendimiento en deteccion de fauna es bajo (F1 a IoU 0,5 de 0,179), por lo que no es adecuado como detector de objetos fiable.
-- La cobertura bentonica a nivel fino obtiene macro-F1 de 0,270, insuficiente para sustituir la anotacion experta en ese nivel de detalle.
-- Riesgo de alucinacion: aunque el ajuste mejora la validez de las rutas CATAMI, el modelo puede generar etiquetas fuera del esquema en casos ambiguos.
-- Sesgos derivados de los sitios y condiciones de captura presentes en Benthic-VLBench; el rendimiento puede degradarse en nuevos habitats o condiciones de imagen distintas.
-- El flujo recomendado es de un solo turno con decodificacion greedy; no se ha evaluado en conversaciones multi-turno ni con modo thinking.
-- Requiere fusionar el adaptador con el base y servir con la configuracion exacta (sin tiling, embeddings no atados, plantilla `intern_vl_nosystem`); desviarse de ella puede degradar resultados.
-- La licencia Apache-2.0 cubre el adaptador, pero los datos de entrenamiento conservan sus propias licencias; conviene revisar la dataset card antes de uso comercial.
+- El adaptador no es autonomo: requiere fusionarlo con OpenGVLab/InternVL3_5-8B-HF usando la version fijada de LLaMA-Factory para obtener un modelo servible.
+- Los pesos fusionados solo se publican para Qwen3.5-9B; para InternVL3.5-8B hay que realizar la fusion manualmente.
+- Rendimiento bajo en deteccion de fauna (F1 a IoU 0,5 de 0,179) y en cobertura bentonica a nivel fino (accuracy 0,442, macro-F1 0,270): no apto para sustitucion completa de anotacion experta en esas tareas.
+- Solo soporta ingles segun la model card.
+- Riesgo de alucinacion taxonomica fuera de las etiquetas CATAMI v1.4; el diseno restringe respuestas a ese esquema, pero no se documenta un mecanismo de validacion en produccion.
+- Sesgos no documentados: la model card no detalla la composicion geografica o taxonomica del dataset de entrenamiento, lo que limita la evaluacion de sesgos por region o especie.
+- Licencia apache-2.0 para el adaptador y el base, pero los datos de entrenamiento conservan sus propias licencias (ver la dataset card).
+- Inferencia pensada para un unico turno con decodificacion greedy y thinking desactivado; usos fuera de ese protocolo no estan evaluados.
+- Sin resultados publicados en benchmarks generales (MMLU, HumanEval, GSM8K): el ajuste puede degradar capacidades generales del base, no medidas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bingqingzhang/BenthicSage-InternVL3.5-8B-LoRA
 - Modelo base: https://huggingface.co/OpenGVLab/InternVL3_5-8B-HF
-- Dataset Benthic-VLBench: https://huggingface.co/datasets/bingqingzhang/Benthic-VLBench
-- Repositorio de codigo: https://github.com/bingqingzhang/BenthicSage
-- Coleccion BenthicSage: https://huggingface.co/collections/bingqingzhang/benthicsage-6b13726ddf931a582625944a
-- Variante fusionada Qwen3.5-9B: https://huggingface.co/bingqingzhang/BenthicSage-Qwen3.5-9B
-- Paper: pendiente de publicacion segun la model card
+- Pesos fusionados Qwen3.5-9B: https://huggingface.co/CSIRO-PhysicalAI/BenthicSage-Qwen3.5-9B
+- Dataset Benthic-VLBench: https://huggingface.co/datasets/CSIRO-PhysicalAI/Benthic-VLBench
+- Codigo: https://github.com/bingqingzhang/BenthicSage
+- Coleccion de modelos BenthicSage: https://huggingface.co/collections/CSIRO-PhysicalAI/benthicsage-6b1f75e509012bdd9f60c03d
+- Paper: pendiente de publicacion ("CATAMI-aligned benchmark and vision-language foundation models for benthic image analysis")

@@ -2,98 +2,106 @@
 
 ## Resumen
 
-`Driw0x/minimind-rocm-pytorch` es un repositorio publicado en Hugging Face por el usuario Driw0x que, por su nombre y por el ecosistema en el que se enmarca, corresponde a una adaptación a ROCm y PyTorch del proyecto MiniMind, una implementación docente de un GPT de parámetros reducidos entrenado desde cero. El repositorio ocupa 0,6 GB, declara licencia Apache-2.0 y no incluye model card descriptiva: el README se limita al encabezado de licencia, sin especificar arquitectura, tamaño ni contexto.
+MiniMind ROCm — PyTorch checkpoints (Dense and MoE) es un conjunto de pesos de entrenamiento del proyecto MiniMind, un modelo de lenguaje de pequeno tamano orientado a experimentacion y docencia. Lo publica el usuario Driw0x en Hugging Face y recoge los checkpoints nativos en formato `.pth` entrenados y evaluados sobre Windows con AMD ROCm, usando una tarjeta grafica AMD Radeon RX 7800 XT. El repositorio incluye variantes densas (Dense) y de mezcla de expertos (MoE), asi como adaptadores LoRA, DPO y destilacion.
 
-El interés de esta ficha radica precisamente en su naturaleza de artefacto derivado: MiniMind es conocido por permitir entrenar un modelo de en torno a 26M de parámetros desde cero en pocas horas, con código PyTorch nativo y sin dependencias de abstracciones de terceros, e incluye extensión multimodal (MiniMind-V), algoritmos de RL (PPO, GRPO, CISPO), tool calling y API compatible con OpenAI. La variante aquí publicada apunta a ejecutar y entrenar ese mismo stack sobre GPUs AMD mediante ROCm en lugar de CUDA.
+El modelo resuelve el problema de disponer de una referencia reproducible y ligera para estudiar el ciclo completo de entrenamiento (pretrain, SFT, LoRA, DPO y destilacion) en hardware AMD, un ecosistema menos cubierto que el de NVIDIA/CUDA. Con 63,91 M de parametros en la variante densa y 198,42 M totales en la MoE (63,94 M activos, top-1 de 4 expertos), hidden size de 768, 8 capas y vocabulario de 6.400 tokens, esta pensado para entornos con recursos limitados.
 
-No obstante, la información disponible sobre este repositorio concreto es mínima: cero descargas, cero likes, sin pipeline declarado, sin idiomas declarados y sin especificaciones técnicas publicadas por el autor. Cualquier evaluación rigurosa exige inspeccionar directamente los archivos del repositorio.
+Es relevante ahora por dos motivos: primero, porque documenta de forma transparente las perdidas de referencia y las metricas de repeticion de cada etapa, lo que permite comparar Dense frente a MoE con el mismo protocolo; segundo, porque su adaptacion a ROCm ofrece un caso practico para quien quiera reproducir el pipeline MiniMind fuera de CUDA. No es un checkpoint autocontenido de Transformers: requiere el codigo y el tokenizer del proyecto MiniMind.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la model card; por herencia del proyecto MiniMind, transformer decoder-only (dato no confirmado para este repositorio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no hay indicios de que sea un modelo MoE) |
+| Arquitectura | Transformer decoder-only (variantes Dense y MoE) |
+| Parametros totales | 63,91 M (Dense) / 198,42 M (MoE) |
+| Parametros activos | 63,91 M (Dense) / 63,94 M (MoE, top-1 de 4 expertos) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el proyecto MiniMind de referencia documenta principalmente chino e ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible; el repositorio ocupa 0,6 GB |
-| Tamano del repositorio | 0,6 GB |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-10-12 |
-| Ultima actualizacion | 2026-10-12 |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.pth` (state_dict nativo de MiniMind, no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card publicada por el autor no contiene ninguna descripción de arquitectura, composición del dataset, número de tokens de entrenamiento ni proceso de alineación. El README del repositorio se reduce al bloque de metadatos de licencia, sin texto adicional. Por tanto, no es posible afirmar desde la información proporcionada qué arquitectura implementa exactamente esta variante ni con qué datos fue entrenada.
+La arquitectura es un transformer decoder-only con hidden size de 768, 8 capas y vocabulario de 6.400 tokens. La variante MoE anade capas feed-forward con 4 expertos enrutados y seleccion top-1 por token, con un objetivo auxiliar de balanceo del router durante el entrenamiento. El autor advierte que el recuento de parametros activos no es una medida de FLOPs ni prueba de un coste de inferencia identico al denso.
 
-A partir de las fuentes externas consultadas puede inferirse el linaje técnico: el proyecto MiniMind reconstruye desde cero todos los algoritmos centrales en PyTorch nativo, sin interfaces abstractas de terceros, e incorpora una extensión de visión multimodal (MiniMind-V), además de algoritmos de aprendizaje por refuerzo con retroalimentación de IA (PPO, GRPO, CISPO) y soporte de RL agéntico, tool calling y "adaptive thinking". La variante de este repositorio, según su propio nombre, traslada ese stack a ROCm sobre PyTorch, lo que implica compatibilidad con las bibliotecas MIOpen y RCCL de AMD para entrenamiento e inferencia en precisión mixta. Todo ello son características del proyecto matriz, no confirmadas de forma explícita para este repositorio.
+El entrenamiento se estructura en etapas: Pretrain sobre `pretrain_t2t.jsonl` (y su version mini), Full SFT sobre `sft_t2t.jsonl`, LoRA sobre datos medicos (`lora_medical.jsonl`), DPO sobre `dpo.jsonl` y destilacion desde el profesor MoE hacia un estudiante denso. Los datasets provienen de `jingyaogong/minimind_dataset`. La evaluacion se realizo el 27 de octubre y el 24 de noviembre de 2026 con `scripts/diagnose_validation.py`, usando 256 registros aleatorios de los conjuntos de entrenamiento con `seed=42` y decodificacion greedy determinista.
 
 ## Capacidades
 
-- Generación de texto autoregresiva: capacidad base esperable en un modelo derivado de un transformer decoder-only, aunque no confirmada en la documentación disponible.
-- Tool calling y function calling: el proyecto MiniMind de referencia lo anuncia explícitamente; no consta confirmación para esta variante.
-- Razonamiento agéntico multi-paso y "adaptive thinking": anunciado en el proyecto matriz de MiniMind.
-- Capacidades multimodales (visión): MiniMind-V es una extensión separada dentro del proyecto original; no hay evidencia de que este repositorio la incluya.
-- Capacidades multilingües: no disponible.
-- Compatibilidad con API estilo OpenAI: anunciada para el proyecto MiniMind de referencia, no verificada aquí.
-- Modos de decodificación: no disponible.
+- Generacion de texto en chino e ingles.
+- Razonamiento basico y respuesta a instrucciones tras la etapa de SFT.
+- Ajuste por preferencias mediante DPO (checkpoint `dpo_768.pth`).
+- Adaptacion a dominio especifico mediante LoRA (ejemplo medico en `lora_medical_768.pth`).
+- Destilacion de conocimiento de un profesor MoE a un estudiante denso (`full_dist_768.pth`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Reproducción didáctica de un pipeline completo de entrenamiento LLM: el repositorio permitiría, en principio, recorrer las fases de preentrenamiento, SFT y alineación sobre hardware AMD, útil para formación de equipos y para laboratorios docentes sin acceso a GPUs NVIDIA.
-- Validación de stack ROCm en un proyecto real: sirve como banco de pruebas para verificar que PyTorch sobre ROCm, MIOpen y RCCL funcionan correctamente en un modelo de tamaño reducido antes de escalar a modelos mayores en AMD Instinct.
-- Experimentación con algoritmos de RL (PPO, GRPO, CISPO): si la variante conserva el código del proyecto matriz, permitiría iterar sobre métodos de alineación con coste computacional bajo y en hardware Radeon o Instinct.
-- Prototipado de agentes con tool calling: adecuado para probar bucles agénticos multi-paso en local, siempre que se confirme la presencia de ese soporte en los archivos del repositorio.
-- Evaluación comparativa de rendimiento entre CUDA y ROCm: útil para medir throughput y latencia del mismo modelo sobre dos backends y documentar diferencias reales.
-- Generación de texto en entornos con restricciones de memoria: si el modelo es de escala reducida (el proyecto de referencia entrena variantes de ~26M de parámetros), podría ejecutarse en CPU o en GPUs de gama de entrada para tareas de prueba de concepto.
-- Base para fine-tuning específico de dominio: al ser un modelo pequeño con licencia Apache-2.0, es candidato razonable para experimentos de ajuste sobre datasets propios.
+- Docencia e investigacion sobre entrenamiento de LLM: el repositorio permite reproducir el ciclo pretrain, SFT, LoRA, DPO y destilacion con checkpoints intermedios y metricas documentadas, lo que facilita comparar etapas con el mismo protocolo.
+- Estudio de arquitecturas MoE a pequena escala: la variante MoE con 4 expertos y top-1 permite analizar el efecto del enrutamiento y del objetivo de balanceo sin necesidad de grandes clusters.
+- Validacion de pipelines en hardware AMD: la adaptacion a ROCm y la RX 7800 XT sirven como referencia para quien quiera entrenar o inferir MiniMind fuera de CUDA.
+- Experimentos de destilacion: el par profesor MoE / estudiante denso (`full_dist_768.pth`) permite medir la transferencia de conocimiento con perdidas SFT comparables (1,3698 frente a 1,3771 del denso SFT).
+- Ajuste fino con LoRA en dominios concretos: el adaptador medico demuestra el flujo de especializacion sobre un modelo base pequeno, replicable en otros dominios.
+- Pruebas de alineacion con DPO: el checkpoint `dpo_768.pth` permite estudiar el efecto de las preferencias sobre la repeticion y las perdidas de referencia en un modelo de 63,91 M de parametros.
+- Prototipado de generacion de texto en chino e ingles con recursos minimos: al caber en una GPU de consumo, sirve para validar prompts y flujos antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los datos disponibles son perdidas de referencia y perplejidad (PPL = exp(loss)) sobre 256 registros de los conjuntos de entrenamiento, no resultados de benchmarks estandar como MMLU o HumanEval.
 
-El repositorio no incluye tabla de evaluaciones, y las fuentes externas consultadas describen el proyecto MiniMind de forma genérica sin cifras comparativas atribuibles a esta variante concreta. No se deben extrapolar resultados del proyecto matriz a este repositorio sin verificación directa.
+| Checkpoint | Pretrain loss | Pretrain PPL | SFT loss | SFT PPL | Repeticion externa |
+|---|---:|---:|---:|---:|---:|
+| Dense Mini Pretrain | 1,8275 | 6,22 | 2,5207 | 12,44 | 0,795 |
+| Dense Mini Full SFT | 1,9992 | 7,38 | 1,5663 | 4,79 | 0,361 |
+| Dense Full Pretrain | 1,6372 | 5,14 | 2,8685 | 17,61 | no disponible |
+| Dense Full SFT | 1,8730 | 6,51 | 1,3771 | 3,96 | 0,244 |
+| MoE Full Pretrain | 1,5468 | 4,70 | 2,1544 | 8,62 | 0,842 |
+| MoE Full SFT | 1,7544 | 5,78 | 1,2994 | 3,67 | 0,262 |
+| Dense Full SFT + LoRA (merged) | 1,9250 | 6,86 | 1,4830 | 4,41 | 0,451 |
+| Dense DPO | 1,8730 | 6,51 | 1,3772 | 3,96 | 0,237 |
+| Dense distilled student | 1,9377 | 6,94 | 1,3698 | 3,93 | 0,218 |
+
+La repeticion externa es la media del ratio de 3-gramas de caracteres repetidos sobre ocho prompts con decodificacion greedy y `max_new_tokens=256`; un valor menor indica menos repeticion, no mayor correccion factual. Las perdidas se calculan sobre muestras de los propios conjuntos de entrenamiento, por lo que no son resultados de generalizacion en held-out.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende por completo del número de parámetros, que no se especifica. El tamaño del repositorio (0,6 GB) sugiere pesos de escala reducida, pero incluye posibles checkpoints intermedios y no permite derivar el número de parámetros con fiabilidad.
-- GPU recomendadas: no disponibles. El proyecto matriz está diseñado para ejecutarse en hardware modesto, incluso en portátil según su propia documentación, lo que apunta a GPUs de gama de entrada; para la variante ROCm serían relevantes GPUs AMD Radeon e Instinct con soporte ROCm.
-- Compatibilidad con GPU de consumo: probable pero no confirmada. La orientación ROCm implica GPUs AMD; la compatibilidad con modelos concretos depende de la versión de ROCm y de la arquitectura del modelo.
-- Opciones de despliegue: no disponibles para este repositorio. El proyecto MiniMind de referencia es compatible con API estilo OpenAI, lo que facilitaría su integración en servidores compatibles; el uso de vLLM, llama.cpp, Ollama o TGI no está documentado aquí y requeriría conversión de pesos en su caso.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 63,91 M de parametros (Dense) y pesos en FP32 el modelo ocupa del orden de 0,25 GB, y la variante MoE de 198,42 M ronda 0,8 GB, por lo que cabe en cualquier GPU de consumo moderna.
+- GPU recomendadas: AMD Radeon RX 7800 XT (usada por el autor con ROCm); por tamano, cualquier GPU con al menos 2 GB de VRAM deberia bastar.
+- Cabe en GPU de consumo: si, incluidas tarjetas de gama baja y media.
+- Opciones de despliegue: no disponible; al ser pesos `.pth` nativos de MiniMind, se requiere el codigo y el tokenizer del proyecto, y no se garantiza su carga con `AutoModelForCausalLM.from_pretrained()` ni con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de este repositorio (parámetros, contexto, benchmarks) para establecer una comparación cuantitativa honesta. La tabla siguiente recoge únicamente lo que puede afirmarse con la información disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Driw0x/minimind-rocm-pytorch | no disponible | no disponible | no publicado | Apache-2.0 | Hugging Face, 0 descargas |
-| MiniMind (proyecto original, jingyaogong) | ~26M en su variante base documentada | no disponible | no disponible en las fuentes consultadas | no disponible en las fuentes consultadas | Repositorio y sitio del proyecto |
-| minimind_AMD_ROCM (yukaichao) | no disponible | no disponible | no disponible | no disponible | GitHub |
+| MiniMind ROCm Dense (este repo) | 63,91 M | no disponible | Apache 2.0 | `.pth` nativo | Hugging Face, 0 descargas |
+| MiniMind ROCm MoE (este repo) | 198,42 M (63,94 M activos) | no disponible | Apache 2.0 | `.pth` nativo | Hugging Face, 0 descargas |
+| MiniMind original (jingyaogong/minimind) | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible en la informacion | GitHub y Hugging Face |
+| Alternativas de tamano similar (p. ej. modelos TinyLlama o Qwen pequenos) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
 
-Se recomienda tratar esta tabla como un mapa de linaje, no como una comparativa de rendimiento.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe arquitectura, datos de entrenamiento, contexto ni evaluación. Usar el modelo en producción sin auditar el repositorio es desaconsejable.
-- Riesgo de alucinación: inherente a cualquier modelo generativo; en modelos de parámetros muy reducidos el riesgo es mayor y no está cuantificado aquí.
-- Sesgos conocidos: no disponibles. Al desconocerse la composición del dataset de entrenamiento, no puede evaluarse el sesgo lingüístico, cultural o de contenido.
-- Limitaciones de idioma: no disponibles. El proyecto matriz está documentado principalmente en chino e inglés, lo que sugiere un soporte débil del castellano, pero es una inferencia no confirmada.
-- Limitaciones de contexto: no disponibles. Un contexto corto condicionaría seriamente los casos de uso con conversaciones largas o documentación extensa.
-- Licencia: Apache-2.0 permite uso comercial, modificación y redistribución con conservación de avisos. No obstante, dado que se desconoce la procedencia de los datos de entrenamiento y de los pesos, la seguridad jurídica no es completa.
-- Trazabilidad: cero descargas y cero likes, creado y actualizado en la misma fecha, sin historial de versiones. No hay señal de mantenimiento ni de validación por parte de la comunidad.
-- Compatibilidad de hardware: al ser una variante ROCm, no funcionará sin más en entornos CUDA sin adaptación, y puede requerir versiones específicas de ROCm y PyTorch.
+- Las perdidas reportadas se calculan sobre muestras de los conjuntos de entrenamiento, no sobre un conjunto held-out, por lo que no miden generalizacion.
+- La metrica de repeticion externa mide 3-gramas repetidos con decodificacion greedy; un valor bajo no implica mayor correccion factual.
+- El checkpoint MoE Full Pretrain muestra una repeticion externa alta (0,842), lo que sugiere problemas de degeneracion en esa etapa.
+- El adaptador LoRA fusionado empeora las perdidas de referencia y la repeticion respecto al Dense Full SFT (1,4830 de SFT loss y 0,451 de repeticion frente a 1,3771 y 0,244).
+- Los pesos son `state_dict` nativos de MiniMind; no son checkpoints autocontenidos de Transformers y requieren el codigo y el tokenizer del proyecto.
+- El autor advierte que la presencia de los archivos MoE en la tabla no confirma que esten subidos al Hub; la disponibilidad de LoRA, DPO y destilacion debe verificarse por separado.
+- Idiomas limitados a chino e ingles; no se documenta soporte multilingue adicional.
+- Longitud de contexto no disponible, lo que impide garantizar conversaciones de contexto largo.
+- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible, aunque es esperable en un modelo de este tamano entrenado con datasets acotados.
+- Licencia Apache 2.0: permite uso comercial, pero al tratarse de pesos derivados de MiniMind conviene revisar las condiciones del proyecto original.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Driw0x/minimind-rocm-pytorch
-- Proyecto MiniMind original (sitio): https://jingyaogong.github.io/minimind/
-- Repositorio MiniMind adaptado a AMD ROCm en GitHub: https://github.com/yukaichao/minimind_AMD_ROCM
-- Documentación del ecosistema AMD ROCm AI: https://rocm.docs.amd.com/projects/ai-ecosystem/en/latest/
-- ROCm AI Developer Hub (AMD): https://www.amd.com/en/developer/resources/rocm-hub/ai-cloud-development.html
-- Instalación de PyTorch sobre ROCm (AMD): https://rocm.docs.amd.com/projects/install-on-linux/en/develop/install/3rd-party/pytorch-install.html
+- Hugging Face: https://huggingface.co/Driw0x/minimind-rocm-pytorch
+- Codigo y adaptacion ROCm: https://github.com/Driw0x/minimind
+- Proyecto MiniMind original: https://github.com/jingyaogong/minimind
+- Dataset upstream: https://huggingface.co/datasets/jingyaogong/minimind_dataset
+- Script de diagnostico: https://github.com/Driw0x/minimind/blob/master/scripts/diagnose_validation.py

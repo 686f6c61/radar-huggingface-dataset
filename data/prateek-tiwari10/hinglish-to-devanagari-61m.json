@@ -5,7 +5,7 @@
   "author": "Prateek-Tiwari10",
   "url": "https://huggingface.co/Prateek-Tiwari10/hinglish-to-devanagari-61m",
   "created_at": "2026-11-26T06:57:17.000Z",
-  "updated_at": "2026-12-07T23:12:33.000Z",
+  "updated_at": "2026-12-08T11:17:46.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 61169280,
   "parameters_human": "61.2M",

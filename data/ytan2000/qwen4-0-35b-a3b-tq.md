@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Qwen4.0-35B-A3B-TQ es una cuantización del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario YTan2000. El modelo base es un transformer híbrido de tipo MoE (mezcla de expertos) con 40 capas, 256 expertos de los cuales 8 están activos más un experto compartido, y una ventana de contexto nativa de 262.144 tokens. La arquitectura combina Gated DeltaNet con atención completa (denominada "qwen4exp" en la model card) y añade una cabeza de Multi-Token Prediction (MTP) para decodificación especulativa.
+Qwen4.0-35B-A3B-TQ es una cuantizacion del modelo Qwen4-35B-A3B realizada por el usuario YTan2000, publicada bajo licencia Apache 2.0. Se trata de una familia de pesos GGUF en formatos propietarios (TQT y TQ_XS, tambien denominado FNT-512) disenados especificamente para el motor de inferencia tqLLM, no para llama.cpp, Ollama ni LM Studio. El modelo base es un transformer hibrido tipo Mixture-of-Experts que combina capas Gated DeltaNet con capas de atencion completa, 40 capas, 256 expertos con 8 activos mas un experto compartido, y una ventana de contexto nativa de 262.144 tokens.
 
-La aportación de esta ficha no es el modelo en sí, sino el formato de cuantización: el autor distribuye dos variantes GGUF propietarias, TQ_XS (FNT-512, aproximadamente 3,1 bits por peso, 27,19 GB) y TQT (4,125 bpw, tipo 306, 31,36 GB), que solo pueden cargarse con el motor tqLLM (versión 2.0.0 o superior, recomendada la 3.0.0). Estas variantes no son compatibles con llama.cpp estándar, Ollama ni LM Studio, lo que limita su uso a un ecosistema de inferencia muy concreto.
+El interes de esta publicacion reside en que comprime un modelo MoE de gran tamano hasta 27,19 GB (TQ_XS) o 31,36 GB (TQT), permitiendo su ejecucion en GPUs de consumo como la RTX 3090 (24 GB) o incluso la V100 de 16 GB con offload parcial de las capas PLE a host. Incorpora tambien la cabeza MTP (Multi-Token Prediction) en formato IQ4 integrada en el propio GGUF, lo que habilita decodificacion especulativa sin necesidad de un drafter separado, con una mejora de velocidad de decodificacion documentada de hasta el 27 % en codigo.
 
-El modelo integra de forma nativa la capa MTP (bloque `blk.40.*`, `nextn_predict_layers=1`) y un vocabulario de borrador podado de 40.960 tokens, de modo que no requiere un drafter separado. La relevancia actual radica en que permite ejecutar un MoE de gran tamaño con contexto largo (hasta 256K con atención dispersa cuantizada) en GPUs de 16-24 GB mediante offload parcial de embeddings posicionales (PLE) a host.
+La relevancia actual del modelo estriba en su enfoque de cuantizacion extrema con preservacion de fidelidad (KLD de 0,1074 frente a BF16 en TQ_XS y 0,0580 en TQT) y en la integracion de decodificacion especulativa y atencion dispersa cuantizada para contexto largo en hardware modesto. No obstante, su dependencia de un motor propietario limita la portabilidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE (Gated DeltaNet + atención completa), 40 capas, 256 expertos / 8 activos + 1 compartido |
-| Parámetros totales | 35B (modelo base); el tensor safetensors reportado en el repo es de 858.624.768 |
-| Parámetros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | 262.144 tokens nativos; ejecución verificada hasta 256K con `--qsa-from 4096` |
-| Tipos de cuantización | TQ_XS (FNT-512, ~3,1 bpw) y TQT (4,125 bpw, tipo 306); MTP sidecar en IQ4 |
-| Idiomas soportados | Inglés (según la model card y los tags) |
+| Arquitectura | Transformer hibrido MoE: Gated DeltaNet + atencion completa, 40 capas, 256 expertos (8 activos + 1 compartido) |
+| Parametros totales | 35B (denominacion del modelo base; alcance sin verificar) |
+| Parametros activos | 3B (denominacion A3B del modelo base) |
+| Longitud de contexto | 262.144 tokens nativos; ejecucion verificada hasta 256K con `--qsa-from 4096` en 24 GB |
+| Tipos de cuantizacion | TQ_XS (FNT-512, ~3,1 bpw) y TQT (type 306, 4,125 bpw); cabeza MTP en IQ4 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF propietario (TQT y TQ_XS), no compatible con llama.cpp estándar |
+| Formato de pesos | GGUF (tipos de tensor propietarios TQT y FNT-512, no compatibles con llama.cpp estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas de Gated DeltaNet (un tipo de atención lineal con estado recurrente) con capas de atención completa, organizadas en 40 capas. Es un MoE con 256 expertos, de los que se activan 8 por token más un experto compartido, lo que da lugar a una denominación A3B (aproximadamente 3B parámetros activos sobre 35B totales). La ventana de contexto nativa es de 262.144 tokens. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida que alterna capas de Gated DeltaNet (un mecanismo de atencion lineal con estado recurrente) con capas de atencion completa, organizadas en 40 capas. La componente MoE consta de 256 expertos con 8 activos por token mas un experto compartido, lo que da lugar a la denominacion A3B (aproximadamente 3B parametros activos sobre 35B totales). Dispone de una ventana de contexto nativa de 262.144 tokens.
 
-La innovación técnica destacable de esta distribución es la integración de la cabeza MTP (Multi-Token Prediction) directamente en el GGUF, con un vocabulario de borrador podado de 248.320 a 40.960 tokens. Esto habilita decodificación especulativa autocontenida sin drafter externo. El autor actualizó la cabeza MTP a la release 1207 de Qwen (commit `e45bb952`), que mejora la velocidad de decodificación en código entre un 24 % y un 27 % en GB10 y un 24 % en RTX 5060 Ti, sin alterar la salida greedy. Además, la opción `--qsa-from 4096` conmuta las capas de atención completa a atención dispersa cuantizada a partir de 4.096 tokens, lo que permite ejecutar contexto largo en GPUs de 24 GB.
+Esta publicacion concreta no entrena el modelo, sino que lo cuantiza. La innovacion tecnica principal es el formato de cuantizacion TurboQuant: TQT a 4,125 bits por peso y TQ_XS (FNT-512) a aproximadamente 3,1 bits por peso, con divergencia KL frente a BF16 de 0,0580 y 0,1074 respectivamente. Ademas, cada GGUF incorpora la cabeza MTP (Multi-Token Prediction) en IQ4 como bloque `blk.40.*` con `nextn_predict_layers=1`, junto con un vocabulario de borrador reducido de 40.960 tokens (frente a 248.320), lo que permite decodificacion especulativa integrada. La version 1207 de la cabeza MTP, actualizada por Qwen, mejora la velocidad de decodificacion en codigo entre un 24 % y un 27 % sin alterar la salida greedy. El motor tqLLM soporta ademas atencion dispersa cuantizada (`--qsa-from 4096`) para contexto largo y auto-especulacion con bucles `T=2/3`.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general (pipeline `text-generation`, tag `conversational`).
-- Razonamiento multi-paso y soporte de modo thinking (la model card menciona benchmarks con "thinking off", lo que implica etiquetas think).
-- Generación de código, con mejoras específicas de velocidad en decodificación de código gracias a la cabeza MTP actualizada.
-- Decodificación especulativa nativa mediante MTP y vocabulario de borrador podado.
-- Contexto largo: hasta 262.144 tokens nativos y 256K verificados con atención dispersa cuantizada.
-- Ejecución en GPUs de consumo mediante offload parcial de PLE a host.
-- Idiomas: inglés (único idioma declarado).
+- Generacion de texto conversacional y de prosa en ingles.
+- Generacion de codigo, con mejora de velocidad especifica documentada en decodificacion de codigo.
+- Razonamiento multi-paso y contexto largo gracias a la ventana de 262.144 tokens.
+- Decodificacion especulativa integrada mediante cabeza MTP y vocabulario de borrador reducido.
+- Ejecucion en modo plano o con MTP segun los flags `--mtp` y `--draft-vocab`.
+- Atencion dispersa cuantizada para contexto largo en GPUs de 24 GB.
+- Capacidades multilingues: solo ingles declarado.
+- No se documentan capacidades de vision, audio ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia de código en local: el modelo puede generar código en un flujo de decodificación especulativa con MTP, alcanzando 135,5 tok/s en GB10 y 161,0 tok/s en RTX 5060 Ti para respuestas de 512-2.048 tokens, lo que lo hace viable para autocompletado interactivo en un equipo de desarrollo.
-- Procesamiento de documentos largos: con 262.144 tokens de contexto nativo y la opción `--qsa-from 4096`, se puede analizar un repositorio completo o un corpus documental extenso en una sola pasada sobre una RTX 3090 de 24 GB.
-- Despliegue en estación de trabajo con GPU de 16 GB: la variante TQ_XS (27,19 GB) cabe en una V100 de 16 GB mediante offload parcial de PLE a host, lo que permite prototipar con un MoE de 35B en hardware modesto.
-- Investigación en cuantización: el repo sirve como referencia para evaluar el impacto de FNT-512 y TQT frente a BF16, con valores de KLD publicados (0,1074 para TQ_XS y 0,0580 para TQT).
-- Experimentación con decodificación especulativa: la cabeza MTP integrada y el vocabulario podado permiten estudiar el rendimiento de la especulación sin infraestructura adicional de drafter.
-- Servicio de inferencia autocontenido: mediante el contenedor `ytan2000/tqllm:3.0.0` o el binario `tqserve`, se puede levantar un endpoint compatible con la API de endpoints en una máquina con GB10 o Apple Silicon.
+- Analisis de documentos extensos: con 262.144 tokens de contexto nativo y ejecucion verificada hasta 256K mediante `--qsa-from 4096`, el modelo puede procesar repositorios de codigo, contratos o informes completos en una sola pasada sobre una RTX 3090.
+- Generacion de codigo en estaciones de trabajo con GPU de consumo: la mejora de hasta un 27 % en velocidad de decodificacion de codigo con la cabeza MTP 1207 lo hace adecuado para asistentes de programacion locales en una RTX 5060 Ti de 16 GB o una RTX 3090.
+- Despliegue en hardware legacy: la variante TQ_XS cabe en una V100 de 16 GB con offload parcial de capas PLE a host, permitiendo reutilizar infraestructura de centros de datos antigua para inferencia de un MoE de 35B.
+- Prototipado de agentes con contexto largo: la ventana de 256K y la decodificacion especulativa permiten mantener historiales de conversacion y trazas de herramientas extensas en memoria sin truncar.
+- Investigacion en cuantizacion extrema: los formatos TQT y FNT-512 con KLD documentada frente a BF16 sirven como referencia para estudiar el compromiso entre tasa de bits y fidelidad en modelos MoE.
+- Inferencia en Apple Silicon: el modelo esta verificado en GB10 y Mac, con mejoras de prefill en tqLLM 3.2.0, lo que permite ejecutarlo en equipos de sobremesa con memoria unificada.
+- Evaluacion comparativa de cabezas MTP: el archivo aislado `Qwen4-35B-A3B-MTP1207-IQ4.gguf` (0,51 GB) permite probar la cabeza 1207 junto a otras cuantizaciones como Unsloth UD-IQ4_XS o NVFP4.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K). Sí reporta métricas de fidelidad de cuantización y de velocidad:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de rendimiento son de velocidad de decodificacion con tqLLM, un solo flujo, greedy y thinking desactivado:
 
-| Métrica | TQ_XS | TQT |
-|---|---|---|
-| KLD vs BF16 | 0,1074 | 0,0580 |
-| Tamaño | 27,19 GB (25,32 GiB) | 31,36 GB (29,21 GiB) |
-| Bits por peso | ~3,1 bpw | 4,125 bpw |
+| Hardware | Configuracion | Respuestas | Codigo (tok/s) | Prosa (tok/s) |
+|---|---|---|---|---|
+| GB10 | TQT, MTP antiguo -> 1207 | 2.048 tokens | 106,6 -> 135,5 | 85,3 -> 88,8 |
+| RTX 5060 Ti 16 GB | TQT, MTP antiguo -> 1207 | 512 tokens | 129,3 -> 161,0 | 121,2 -> 126,5 |
 
-Velocidad de decodificación con tqLLM 3.0.0, una stream, greedy, thinking off, solo decode:
-
-| Hardware | Configuración | Código (tok/s) | Prosa (tok/s) |
-|---|---|---|---|
-| GB10, 2.048 tokens, TQT | Cabeza MTP nueva | 135,5 | 88,8 |
-| GB10, 2.048 tokens, TQT | Cabeza MTP antigua | 106,6 | 85,3 |
-| RTX 5060 Ti 16 GB, 512 tokens, TQT | Cabeza MTP nueva | 161,0 | 126,5 |
-| RTX 5060 Ti 16 GB, 512 tokens, TQT | Cabeza MTP antigua | 129,3 | 121,2 |
-
-Mejoras relativas de tqLLM 3.0.0 frente a versiones anteriores: hasta 2,97x en V100, 2,36x en 3090 y 1,40x en 5060 Ti, con paridad total con `--exact on`.
+Aceleracion de tqLLM 3.0.0 frente a versiones anteriores: hasta 2,97x en V100, 2,36x en RTX 3090 y 1,40x en RTX 5060 Ti. Fidelidad: KLD de 0,0580 (TQT) y 0,1074 (TQ_XS) frente a BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: TQ_XS requiere 27,19 GB de pesos; TQT requiere 31,36 GB. En GPUs de 16-24 GB se usa offload parcial de PLE a host.
-- GPUs validadas: V100 16 GB (TQ_XS con offload), RTX 3090 24 GB (ambas variantes, contexto largo con `--qsa-from 4096`), RTX 5060 Ti 16 GB (TQT con offload), GB10 y Apple Silicon (TQT con PLE en host).
-- Cabe en GPU de consumo: sí, en RTX 3090 (24 GB) y RTX 5060 Ti (16 GB) con offload; también en Apple Silicon.
-- Motor de despliegue: exclusivamente tqLLM 2.0.0+ (recomendado 3.0.0). No es compatible con llama.cpp estándar, Ollama ni LM Studio. Instalación mediante script (`curl -fsSL https://tqllm.com/install.sh | bash`), Docker (`ytan2000/tqllm:3.0.0` o `ghcr.io/turbo-tan/tqllm:3.0.0`) o compilación de `tqserve` desde el repositorio.
-- Latencia y throughput: ver tabla de benchmarks. En RTX 5060 Ti con TQT y MTP nuevo se alcanzan 161,0 tok/s en código y 126,5 tok/s en prosa para respuestas de 512 tokens.
+- VRAM para inferencia: 27,19 GB (TQ_XS) o 31,36 GB (TQT) de pesos; en GPUs de 16-24 GB se requiere offload parcial de capas PLE a host.
+- GPUs verificadas: V100 16 GB (TQ_XS con offload), RTX 3090 24 GB, RTX 5060 Ti 16 GB, GB10 y Apple Silicon.
+- Cabe en GPU de consumo: si, en RTX 3090 (24 GB) y RTX 5060 Ti (16 GB); en V100 16 GB solo con offload.
+- Motor de despliegue obligatorio: tqLLM 3.0.0 o superior (recomendado 3.2.0); no compatible con llama.cpp, Ollama ni LM Studio.
+- Instalacion: script `install.sh`, imagen Docker `ytan2000/tqllm` o compilacion de `tqserve` desde el repositorio.
+- Contexto largo en 24 GB: usar `--qsa-from 4096` para activar atencion dispersa cuantizada mas alla de 4.096 tokens.
+- Throughput estimado: 135,5 tok/s en codigo y 88,8 tok/s en prosa sobre GB10 con TQT y MTP 1207; 161,0 tok/s en codigo sobre RTX 5060 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / motor | Notas |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4.0-35B-A3B-TQ (esta ficha) | 35B totales / 3B activos | 262.144 | Apache 2.0 | GGUF propietario, solo tqLLM | Cuantización TQ_XS / TQT con MTP integrado |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 262.144 | Apache 2.0 | Safetensors (BF16) | Modelo original, sin cuantizar |
-| Unsloth UD-IQ4_XS de Qwen4-35B-A3B | 35B totales / 3B activos | 262.144 | Apache 2.0 | GGUF estándar, llama.cpp | Compatible con llama.cpp, Ollama y LM Studio; la model card lo menciona como referencia de comparación de la cabeza MTP |
-| NVFP4 de Qwen4-35B-A3B | 35B totales / 3B activos | 262.144 | Apache 2.0 | NVFP4 | Formato de cuantización alternativo mencionado en la model card |
+| Qwen4.0-35B-A3B-TQ (esta ficha) | 35B totales, 3B activos | 262.144 | GGUF propietario (TQT, FNT-512) / tqLLM | Apache 2.0 | Hugging Face, 17.943 descargas |
+| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | 262.144 | Pesos originales / ecosistema estandar | Apache 2.0 (segun modelo base) | Hugging Face |
+| Unsloth UD-IQ4_XS (mencionado) | 35B totales, 3B activos | 262.144 | GGUF IQ4_XS / llama.cpp | Apache 2.0 | Hugging Face |
+| NVFP4 (mencionado) | 35B totales, 3B activos | 262.144 | NVFP4 | Apache 2.0 | Hugging Face |
 
-Los datos de rendimiento comparativo entre estas variantes no están disponibles en la información proporcionada, salvo la mención de que el sidecar MTP fue probado junto a TQT, UD-IQ4_XS y NVFP4.
+La ventaja de esta publicacion frente a las alternativas estandar es el tamano reducido (27-31 GB) y la decodificacion especulativa integrada; su desventaja es la dependencia exclusiva de tqLLM.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los tipos de tensor TQT (tipo 306) y FNT-512 (TQ_XS) no pueden cargarse en llama.cpp estándar, Ollama ni LM Studio. El modelo queda atado al motor tqLLM, lo que supone un riesgo de dependencia de un proyecto mantenido por un único autor.
-- Idioma: solo se declara inglés; no hay soporte multilingüe documentado.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad ni de tasas de alucinación; el KLD frente a BF16 (0,0580 en TQT y 0,1074 en TQ_XS) indica cierta degradación respecto al modelo original, mayor en TQ_XS.
-- Sesgos: no se documentan análisis de sesgo en la model card.
-- Contexto largo: la ejecución por encima de 4.096 tokens requiere activar `--qsa-from 4096`, que introduce atención dispersa cuantizada; el autor la describe como "verificada" pero no detalla la degradación de calidad asociada.
-- Licencia: Apache 2.0 permite uso comercial, pero las condiciones del motor tqLLM (licencia del software, no del modelo) deben verificarse por separado antes de un despliegue en producción.
-- El tensor safetensors reportado en el repo (858.624.768 parámetros) no coincide con los 35B del modelo base; conviene tratar ese dato con cautela, ya que probablemente corresponda a un componente auxiliar y no al modelo completo.
-- La cabeza MTP se actualizó el 2026-12-07; las revisiones anteriores del repo conservan la cabeza antigua con hashes distintos, lo que puede provocar confusión al verificar integridad.
+- Dependencia de motor propietario: los tipos de tensor TQT (type 306) y FNT-512 no cargan en llama.cpp, Ollama ni LM Studio, lo que limita la portabilidad y ata el despliegue a tqLLM.
+- Solo ingles declarado; no se documenta soporte multilingue.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
+- La cuantizacion introduce divergencia frente a BF16 (KLD 0,0580 en TQT y 0,1074 en TQ_XS); para tareas de alta fidelidad debe evaluarse el impacto.
+- En GPUs de 16-24 GB se requiere offload parcial de capas PLE a host, lo que puede degradar la latencia.
+- El contexto largo mas alla de 4.096 tokens depende de atencion dispersa cuantizada (`--qsa-from 4096`), con posible perdida de precision no cuantificada.
+- La cabeza MTP solo propone borradores que el modelo principal verifica; con `--exact on` la salida es identica, pero sin esa opcion puede haber variaciones.
+- El numero de parametros no esta verificado por la plataforma (denominacion del modelo base); no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Licencia Apache 2.0 permite uso comercial, pero las restricciones practicas derivan del motor tqLLM, cuya licencia debe verificarse por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YTan2000/Qwen4.0-35B-A3B-TQ
+- Modelo en Hugging Face: https://huggingface.co/YTan2000/Qwen4.0-35B-A3B-TQ
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor tqLLM: https://tqllm.com
-- Repositorio tqLLM: https://github.com/turbo-tan/tqllm
-- Release tqLLM 3.0.0: https://github.com/turbo-tan/tqllm/releases/tag/v3.0.0
-- Instalación: `curl -fsSL https://tqllm.com/install.sh | bash`
-- Docker: `ytan2000/tqllm:3.0.0` y `ghcr.io/turbo-tan/tqllm:3.0.0`
-- Commit de actualización MTP 1207 del modelo base: `e45bb952`
+- Repositorio del motor tqLLM: https://github.com/turbo-tan/tqllm
+- Release tqLLM v3.2.0: https://github.com/turbo-tan/tqllm/releases/tag/v3.2.0
+- Release tqLLM v3.0.0: https://github.com/turbo-tan/tqllm/releases/tag/v3.0.0
+- Sitio web de tqLLM: https://tqllm.com
+- Script de instalacion: https://tqllm.com/install.sh
+- Imagen Docker: `ytan2000/tqllm:3.2.0` y `ghcr.io/turbo-tan/tqllm:2.0.0`

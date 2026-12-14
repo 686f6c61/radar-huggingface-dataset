@@ -2,58 +2,55 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Preview-GGUF es la versión cuantizada en formato GGUF del modelo ERNIE-5.5-Flash-Preview desarrollado por Baidu, publicada por el usuario Xylolabs. Se trata de un modelo de generación de texto de arquitectura Mixture of Experts (MoE) con 279.591.615.959 parámetros totales, orientado a conversación y generación de texto en inglés y chino. Su relevancia radica en que permite ejecutar un modelo de escala frontera en hardware de una sola GPU o en estaciones de trabajo con memoria unificada, algo imposible con los pesos originales en FP8.
+ERNIE-5.5-Flash-Preview-GGUF es la conversión a formato GGUF del modelo ERNIE-5.5-Flash-Preview de Baidu, publicada por Xylolabs. Se trata de un modelo de mezcla de expertos (MoE) de gran escala, con 279.591.615.959 parámetros totales según los metadatos del Hub, orientado a generación de texto y conversación en inglés y chino. Su relevancia radica en que permite ejecutar un modelo de casi 280.000 millones de parámetros en hardware local o de un solo nodo mediante cuantización agresiva, algo impensable con los pesos originales en FP8.
 
-La conversión incluye seis niveles de cuantización que van desde 72,97 GB (IQ1_M) hasta 162,20 GB (MXFP4-BF16), lo que la convierte en una de las pocas distribuciones públicas que hacen viable el despliegue local de un MoE de casi 280.000 millones de parámetros. El repositorio incluye una matriz de importancia (imatrix) de 1,10 GB utilizada para los niveles IQ1_M a Q3_K_M, y el autor publica métricas de divergencia KL y acuerdo top-1 frente a los pesos originales.
+El repositorio ofrece seis niveles de cuantización que van desde los 162,20 GB del MXFP4-BF16 hasta los 72,97 GB del IQ1_M, todos divididos en cinco partes. La model card documenta con detalle la pérdida de fidelidad frente a los pesos originales mediante divergencia KL y acuerdo top-1, lo que facilita elegir el compromiso entre tamaño y calidad. La licencia Apache 2.0, heredada del release de Baidu, permite uso comercial sin restricciones adicionales.
 
-Requiere una compilación específica de llama.cpp (pull request #31925, commit `7d9d5c35`) para funcionar, y no incluye la cabeza de borrador DSpark del modelo original. La licencia es Apache 2.0, heredada del release de Baidu.
+La conversión requiere una compilación específica de llama.cpp (pull request #31925, commit 7d9d5c35) y prescinde de la cabeza draft DSpark del modelo original. No existe aún adaptador para MLX, por lo que el despliegue en Apple Silicon debe hacerse vía llama.cpp con memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer |
+| Arquitectura | Transformer MoE (mezcla de expertos), según tag `moe` |
 | Parametros totales | 279.591.615.959 |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 1M en configuraciones de hardware alto (estimado por el autor); 32K en RTX PRO 6000 Blackwell |
-| Tipos de cuantizacion | MXFP4-BF16, Q3_K_M, IQ3_XXS, Q2_K, IQ2_XXS, IQ1_M |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Longitud de contexto | hasta 1M tokens (según tabla de hardware con KV en f16); 32K–256K en configuraciones menores |
+| Tipos de cuantizacion | MXFP4-BF16 (mixta), Q3_K_M, IQ3_XXS, Q2_K, IQ2_XXS, IQ1_M |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), dividido en 5 partes por archivo |
+| Formato de pesos | GGUF (5 partes por cuantización) + importance matrix `.imatrix` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture of Experts (MoE), según indican las etiquetas del repositorio y la referencia del autor a los "routed experts". Los pesos originales de Baidu se distribuyen en FP8, y la conversión de Xylolabs preserva los expertos enrutados en MXFP4 tal como se publicaron, con normas y tensores pequeños en F32 y el resto en BF16 (los valores FP8 exactos). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO, ya que la model card del repositorio cuantizado no los detalla.
+El modelo base es un transformer con arquitectura de mezcla de expertos, tal como indica el tag `moe` y la referencia a `ernie5_5_moe` en la model card. Los pesos originales se publicaron en FP8 y con los expertos enrutados en MXFP4; la conversión de Xylolabs preserva esa estructura: en el fichero MXFP4-BF16 los expertos enrutados mantienen MXFP4, las normas y tensores pequeños pasan a F32 y el resto a BF16 con los valores FP8 exactos. El repositorio no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La innovación técnica destacable de esta distribución es el proceso de cuantización con matriz de importancia (imatrix), que permite niveles agresivos como IQ1_M e IQ2_XXS manteniendo una divergencia KL controlada. El autor publica métricas de fidelidad frente a los pesos originales (WikiText-2 KL, Chat KL y Held-out KL con su acuerdo top-1), lo que permite evaluar el compromiso entre tamaño y calidad. El modelo original incluye una cabeza de borrador DSpark que no se incluye en esta conversión GGUF.
+La innovación técnica más destacable del release original es la cabeza draft DSpark, que la conversión GGUF elimina explícitamente ("without the DSpark draft head"), por lo que no se dispone de decodificación especulativa integrada en este formato. La cuantización se realizó con una importance matrix (`.imatrix`, 1,10 GB) generada por Xylolabs y aplicada a los niveles IQ1_M hasta Q3_K_M, lo que mejora la fidelidad de las cuantizaciones de baja precisión.
 
 ## Capacidades
 
 - Generación de texto y conversación multi-turno en inglés y chino.
-- Razonamiento y comprensión de lenguaje natural a escala de modelo frontera.
-- Generación de código (implícita en un modelo de esta categoría, aunque no se detalla explícitamente en la model card).
-- Capacidades matemáticas (no documentadas explícitamente en la información disponible).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües limitadas a inglés y chino según los metadatos.
-- Modo thinking: no disponible en la información proporcionada.
-- Visión y audio: no disponible en la información proporcionada.
+- Razonamiento y respuesta a instrucciones, según el pipeline `text-generation` y el tag `conversational`.
+- Ejecución local mediante llama.cpp con soporte de plantilla de chat Jinja (`--jinja --chat-template-file`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere integración con APIs compatibles con OpenAI.
+- Capacidad de contexto largo: hasta 1M tokens con KV en f16 en hardware de 256 GB o más.
+- No se documentan capacidades de visión, audio, tool calling ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de escala frontera en una sola GPU: con la cuantización IQ2_XXS (82,84 GB) cabe en una RTX PRO 6000 Blackwell de 96 GB con 32K de contexto, lo que permite ejecutar un MoE de 280.000 millones de parámetros en hardware de estación de trabajo.
-- Servicio de conversación en chino e inglés: el modelo está entrenado para ambos idiomas y puede gestionar diálogos multi-turno con contexto largo (hasta 1M en configuraciones de memoria alta), adecuado para asistentes bilingües.
-- Procesamiento de documentos extensos: con 256K o 1M de contexto en un B200, H200 o Mac Studio de memoria unificada, se pueden analizar contratos, informes o bases de código completas en una sola pasada.
-- Investigación en cuantización: los seis niveles publicados con métricas KL y top-1 permiten estudiar el compromiso entre tamaño y calidad en modelos MoE de gran escala, y el archivo imatrix facilita reproducir el proceso.
-- Desarrollo y pruebas en Apple Silicon: con Q2_K (108,21 GB) en un Mac Studio M5 Max o Ultra, se puede ejecutar el modelo con llama.cpp sin GPU dedicada, útil para prototipado e investigación.
-- Fine-tuning y evaluación comparativa: al estar bajo Apache 2.0, se puede usar como base para experimentos académicos o industriales sin restricciones de uso comercial, comparando su comportamiento con otros MoE de escala similar.
-- Inferencia en clúster con offload de expertos: la opción `--n-cpu-moe 43` permite mantener los pesos de expertos en RAM del sistema (97,9 GB con Q2_K), habilitando configuraciones híbridas GPU+CPU en servidores con menos VRAM.
+- Asistencia conversacional bilingüe inglés-chino: el modelo cubre ambos idiomas de forma nativa, adecuado para atención al cliente en mercados asiáticos y occidentales con un único despliegue.
+- Procesamiento de documentos extensos: con hasta 1M tokens de contexto en un Mac Studio M5 Ultra o un B300, permite analizar contratos, informes o bases de código completas en una sola pasada.
+- Despliegue en estación de trabajo con GPU única: el fichero IQ2_XXS (82,8 GB) cabe en una RTX PRO 6000 Blackwell de 96 GB con 32K de contexto, habilitando inferencia local de un modelo de 280B parámetros.
+- Servicio de inferencia en un solo H200: el Q2_K (108,2 GB) con 1M de contexto permite montar un endpoint de generación de texto de gran contexto en una GPU de 141 GB.
+- Investigación y evaluación de cuantizaciones: la tabla de KL y top-1 por nivel permite estudiar el impacto de la cuantización en modelos MoE masivos con datos reproducibles.
+- Prototipado en Apple Silicon: con 128 GB de memoria unificada (Mac Studio M5 Max o DGX Spark) se puede ejecutar el Q2_K con 256K de contexto, útil para equipos sin acceso a GPUs de datacenter.
+- Offload híbrido CPU-GPU: con `--n-cpu-moe 43` se mantienen 97,9 GB de pesos de expertos en RAM del sistema con el Q2_K, permitiendo ejecutar el modelo en configuraciones con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de fidelidad de la cuantización frente a los pesos originales:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo aporta métricas de fidelidad de cuantización frente a los pesos originales:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Q3_K_M | 138,51 GB | 0,159302 | 88,93% | 0,034455 | 93,82% | 0,064832 | 91,10% |
 | IQ3_XXS | 127,23 GB | 0,225180 | 86,94% | 0,050677 | 92,61% | 0,101372 | 87,88% |
@@ -63,44 +60,44 @@ No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, 
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada según cuantización: IQ1_M 72,97 GB, IQ2_XXS 82,84 GB, Q2_K 108,21 GB, IQ3_XXS 127,23 GB, Q3_K_M 138,51 GB, MXFP4-BF16 162,20 GB. A ello hay que sumar la caché KV (f16).
-- GPU recomendadas por configuración del autor:
-  - RTX PRO 6000 Blackwell (96 GB GDDR7): IQ2_XXS con 32K de contexto.
-  - Una H200 (141 GB HBM3e): Q2_K con 1M de contexto.
-  - Una B200 (192 GB): MXFP4-BF16 con 256K de contexto.
-  - Una B300 (288 GB HBM3e): MXFP4-BF16 con 1M de contexto.
-- Memoria unificada: DGX Spark (128 GB) y Mac Studio M5 Max (128 GB) con Q2_K y 256K de contexto; Mac Studio M5 Ultra (256 GB y 512 GB) con MXFP4-BF16 y 1M de contexto.
-- Offload a CPU: `--n-cpu-moe 43` mantiene los expertos en RAM del sistema (97,9 GB con Q2_K), lo que permite configuraciones híbridas.
-- Opciones de despliegue: llama.cpp (compilación específica del PR #31925, commit `7d9d5c35`), con `llama-server` y plantilla de chat `chat_template.jinja`. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- VRAM/RAM estimada: desde 72,97 GB (IQ1_M) hasta 162,20 GB (MXFP4-BF16), más la caché KV en f16 según el contexto.
+- GPU recomendadas: NVIDIA H200 (141 GB) con Q2_K y 1M de contexto; B200 (192 GB) o B300 (288 GB) con MXFP4-BF16 y 256K–1M de contexto; RTX PRO 6000 Blackwell (96 GB) con IQ2_XXS y 32K de contexto.
+- Consumer GPU: no cabe en GPUs de consumo convencionales (RTX 4090 de 24 GB); solo es viable con offload parcial de expertos a RAM del sistema mediante `--n-cpu-moe 43` (97,9 GB de expertos en RAM con Q2_K).
+- Memoria unificada: Mac Studio M5 Max (128 GB) y DGX Spark (128 GB) ejecutan Q2_K con 256K; Mac Studio M5 Ultra (256 GB o 512 GB) ejecuta MXFP4-BF16 con 1M.
+- Opciones de despliegue: exclusivamente llama.cpp compilado desde el PR #31925 (commit 7d9d5c35), con `llama-server` y plantilla de chat Jinja. No hay soporte en vLLM, TGI, Ollama ni MLX documentado.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de tareas ni de especificaciones completas de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. A nivel estructural, este modelo se sitúa en la categoría de MoE de escala frontera (≈280.000 millones de parámetros totales) distribuidos en GGUF, un nicho con pocas alternativas públicas de tamaño similar. La comparación con otros MoE de gran escala requeriría datos de benchmarks y de parámetros activos que no se han publicado en esta ficha.
+No se dispone de datos de benchmarks de tareas que permitan una comparación de rendimiento con alternativas. A continuación se comparan únicamente aspectos estructurales con otros modelos MoE de gran escala de los que se tiene información pública general:
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview (este) | 279.591.615.959 | hasta 1M (según hardware) | Apache 2.0 | GGUF |
-| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Formato GGUF disponible |
+|---|---:|---|---|---|
+| ERNIE-5.5-Flash-Preview (este) | 279,6B | hasta 1M | Apache 2.0 | Sí (Xylolabs) |
+| Alternativas MoE de escala similar | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen en la información proporcionada modelos comparables concretos con datos verificables de parámetros, contexto y rendimiento; se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; no se documenta soporte de castellano ni de otros idiomas.
-- No se han publicado benchmarks de tareas, por lo que el rendimiento real en razonamiento, código o matemáticas no está verificado de forma independiente.
-- La cuantización introduce degradación medible: IQ1_M pierde aproximadamente 22 puntos de acuerdo top-1 en WikiText-2 (66,62% frente al 88,93% de Q3_K_M), lo que puede afectar a tareas sensibles a la precisión.
-- Requiere una compilación específica de llama.cpp (PR #31925); no funciona con versiones estándar ni con mlx-lm sin un adaptador `ernie5_5_moe` que no está en la versión estándar.
-- No incluye la cabeza de borrador DSpark del modelo original, por lo que no se beneficia de decodificación especulativa nativa.
-- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; no se documentan medidas específicas de mitigación.
-- Sesgos conocidos: no documentados en la información disponible.
-- El tamaño del repositorio (687,8 GB) y de cada archivo (hasta 162,20 GB en 5 partes) exige almacenamiento considerable y descargas largas.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar las condiciones del modelo base de Baidu y las obligaciones de atribución.
+- Solo soporta inglés y chino; no se documenta cobertura de castellano ni de otros idiomas.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se aportan evaluaciones de factualidad.
+- Las cuantizaciones bajas pierden calidad de forma medible: IQ1_M cae a 66,62% de acuerdo top-1 en WikiText-2 y IQ2_XXS a 72,97%, frente al 88,93% de Q3_K_M.
+- Requiere una compilación no estándar de llama.cpp (PR #31925); no funciona con versiones estables ni con otras herramientas de inferencia.
+- No incluye la cabeza draft DSpark del modelo original, por lo que se pierde la decodificación especulativa asociada.
+- No hay adaptador MLX disponible; el despliegue en Apple Silicon queda limitado a llama.cpp.
+- El tamaño del repositorio (687,8 GB) exige almacenamiento considerable y descargas por partes.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base de Baidu por si hubiera condiciones adicionales no reflejadas en la model card.
+- No se documentan capacidades de tool calling, agentes ni modo thinking, lo que limita su uso en pipelines agénticos sin validación previa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/ERNIE-5.5-Flash-Preview-GGUF
 - Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
-- Pull request de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/31925
-- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pull request de llama.cpp #31925: https://github.com/ggml-org/llama.cpp/pull/31925
+- Commit de llama.cpp requerido: https://github.com/ggml-org/llama.cpp/commit/7d9d5c35117dc67a70fb0ec6e0fb9e104633c158
+- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
 - Benchmarks completos: https://huggingface.co/Xylolabs/ERNIE-5.5-Flash-Preview-GGUF/blob/main/BENCHMARKS.md
-- Gráfica de divergencia KL: https://huggingface.co/Xylolabs/ERNIE-5.5-Flash-Preview-GGUF/resolve/main/accuracy-mean-kl-dark.png
+- Gráfica de KL media: https://huggingface.co/Xylolabs/ERNIE-5.5-Flash-Preview-GGUF/resolve/main/accuracy-mean-kl-dark.png
 - Gráfica de acuerdo top-1: https://huggingface.co/Xylolabs/ERNIE-5.5-Flash-Preview-GGUF/resolve/main/accuracy-top1-dark.png
+- mlx-lm (sin adaptador ernie5_5_moe): https://github.com/ml-explore/mlx-lm/tree/3c5fda5c25b7a0822fbd5db7d4b9223a6f9a18ca/mlx_lm/models

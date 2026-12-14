@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Ergo-EXL3-3.79bpw es una cuantización de precisión mixta del modelo Ergo de Amazon, publicada por el usuario Jerrith2 en formato EXL3 (exllamav3). El modelo base, Amazon-FMR/Ergo-bf16, es un transformer de arquitectura MoE (mezcla de expertos) orientado a generación de texto y código, y esta versión lo comprime a una media de 3,7885 bits por peso para reducir su huella de memoria manteniendo la estructura de expertos enrutados.
+Ergo-EXL3-3.79bpw es una cuantizacion en formato EXL3 del modelo Ergo de Amazon (Amazon-FMR/Ergo-bf16), publicada por el usuario Jerrith2. Se trata de un modelo de mezcla de expertos (MoE) orientado a generacion de texto y codigo, comprimido a una media de 3,7885 bits por peso mediante precision mixta por capas. El pack ocupa 532,7 GB repartidos en 65 ficheros safetensors y esta dimensionado para servir sobre seis maquinas DGX Spark con 128 GB de memoria unificada cada una, es decir, unos 768 GB agregados.
 
-El pack ocupa 532,7 GB repartidos en 65 ficheros safetensors y está dimensionado para ejecutarse en seis máquinas con 128 GB de memoria unificada cada una (seis DGX Spark), sin caber en cuatro. La receta asigna 2, 3 y 4 bits a los expertos enrutados según la capa, y 6 bits a las matrices de atención, al experto compartido, a la feed-forward densa de la capa 0 y a la cabeza de salida.
+La relevancia de esta publicacion es practica: demuestra que es posible cuantizar un modelo MoE de gran tamano con un presupuesto de memoria muy ajustado, asignando mas bits a las capas que mas error aportan y menos a las que lo toleran. El resultado es un artefacto que conserva la calidad del BF16 original con una perplexity de 5,3222 frente a 5,3129 del modelo sin cuantizar, sobre las filas de calibracion.
 
-Su relevancia es doble: por un lado demuestra una metodología de cuantización basada en medidas de error publicadas por un pack anterior (3,25 bpw) para asignar bits donde más reducen el error ponderado; por otro, documenta con transparencia qué se ha medido (métricas de calibración frente a BF16) y qué no (benchmarks de tarea y comparación held-out), lo que lo convierte en un caso útil para quienes evalúan despliegues de modelos grandes cuantizados en clústeres de memoria unificada.
+El modelo base Ergo es de Amazon (Amazon-FMR) y se distribuye bajo la Amazon Ergo Open-Weights License. Esta cuantizacion hereda esa licencia y solo declara soporte para ingles. No es un modelo autónomo: requiere el runtime exllamav3 y, para el servicio multi-nodo, la herramienta dgpp en su rama master posterior al 12 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con 256 expertos enrutados por capa; el modelo base es Amazon-FMR/Ergo-bf16 |
+| Arquitectura | Mezcla de expertos (MoE) transformer, segun el modelo base Ergo de Amazon; detalles completos no disponibles en la informacion proporcionada |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 con codebook `mul1`; anchos de 2, 3, 4 y 6 bits por tensor; media de 3,7885 bits por peso |
-| Idiomas soportados | en (inglés) |
-| Licencia | amazon-ergo-open-weight-license (Amazon Ergo Open-Weights License) |
-| Formato de pesos | safetensors (EXL3, layout `ergoq-1`, un fichero por capa más `top.safetensors`) |
+| Tipos de cuantizacion | EXL3 con codebook `mul1`; anchos de 2, 3, 4 y 6 bits por tensor segun capa; media de 3,7885 bits por peso |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Amazon Ergo Open-Weights License (license: other) |
+| Formato de pesos | Safetensors EXL3, un fichero por capa (65 ficheros, el mayor de 10,2 GB), layout `ergoq-1` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 256 expertos enrutados por capa y ocho cabezas key/value, según se deduce de la descripción del reparto entre seis rangos en la sección de serving. La capa 0 contiene una feed-forward densa en lugar de expertos. La cuantización EXL3 almacena un fichero `layer-NNN.safetensors` por capa (atención, experto compartido y 256 expertos enrutados) y un `top.safetensors` con el embedding de tokens, la normalización final y la cabeza de salida. El codebook es `mul1` y el layout `ergoq-1`, heredado del pack de 3,25 bpw.
+El modelo base es Ergo, un transformer de mezcla de expertos de Amazon. La model card de esta cuantizacion no detalla el numero de parametros totales, los parametros activos por token, la longitud de contexto ni la composicion del dataset de entrenamiento original; esa informacion corresponde a la model card de Amazon-FMR/Ergo-bf16, no incluida aqui. Lo que si se describe con precision es el esquema de cuantizacion.
 
-La receta de bits se derivó de las mediciones publicadas por el pack HawkBearPig/Ergo-EXL3-3.25bpw: sus pesos de error por capa y sus errores por ancho de experto, interpolados entre las nueve capas que publica. Partiendo de esa receta, se añadieron bits de uno en uno donde eliminaban más error ponderado, hasta el presupuesto de memoria de seis nodos. Las capas 1 a 8 conservan los anchos del pack de 3,25 bpw, las capas 9 a 15 suben gradualmente y las capas 16 a 63 almacenan ambas matrices de experto a 4 bits. La estimación resultante es un error ponderado de experto de 0,36 veces el de la receta de 3,25 bpw. La calibración usó 96 filas de 2.048 tokens, menos que las 720 filas del pack anterior, por limitaciones de una única GPU de 32 GB; el autor advierte que esto hace a los expertos algo más ruidosos por bit. No se documentan en la información disponible los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset, RLHF/DPO).
+La receta de precision mixta asigna anchos de 2, 3 y 4 bits a los expertos enrutados segun la capa, y 6 bits a las matrices de atencion, al experto compartido, al feed-forward denso de la capa 0 y a la cabeza de salida. Las capas 1 a 8 mantienen los anchos del pack de 3,25 bpw; las capas 9 a 15 suben gradualmente y las capas 16 a 63 almacenan ambas matrices de expertos a 4 bits. Los anchos se eligieron a partir de las mediciones publicadas del pack de 3,25 bpw (pesos de error por capa y errores por ancho de experto), anadiendo bits uno a uno donde mas reducian el error ponderado, hasta el presupuesto de memoria de seis nodos. La calibracion uso 96 filas de 2.048 tokens, un conjunto menor que las 720 filas del pack de 3,25 bpw por las limitaciones de una unica GPU de 32 GB durante la construccion.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, según el pipeline declarado (`text-generation`) y las etiquetas `conversational` y `text-generation`.
-- Generación de código: la etiqueta `coding` y la comparación held-out mencionada en la model card (chat, tool calls, código, escritura técnica y prosa) indican capacidades de programación en el modelo base.
-- Tool calling / function calling: mencionado explícitamente entre las categorías de la comparación held-out del pack de 3,25 bpw, aunque no se ha ejecutado para este pack.
-- Razonamiento multi-paso y uso como agente: no confirmado con benchmarks en la información disponible.
-- Capacidades multilingües: limitadas al inglés (`language: en`).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto en ingles con calidad cercana al BF16 original (perplexity 5,3222 frente a 5,3129 en calibracion).
+- Generacion de codigo: evaluado en HumanEval con 153 de 164 correctos.
+- Razonamiento matematico: evaluado en GSM8K con 296 de 300 correctos.
+- Extraccion de JSON estructurado: 100 de 100 en la tarea de evaluacion de dgpp.
+- Soporte de conversacion multi-turno (tag `conversational` en el modelo base).
+- Servicio distribuido multi-nodo mediante dgpp, con intercambio de activaciones entre nodos.
+- Capacidades de tool calling y function calling: la model card menciona que la comparacion held-out del pack de 3,25 bpw incluye tool calls, pero no se ha ejecutado para este pack, por lo que su rendimiento concreto en esa tarea no esta medido.
 
 ## Casos de uso
 
-- Despliegue de inferencia de un MoE grande en clúster de memoria unificada: el pack está dimensionado para seis nodos de 128 GB (seis DGX Spark) y se sirve con dgpp, lo que permite ejecutar un modelo que no cabría en configuraciones de cuatro nodos. Adecuado para laboratorios con hardware de memoria unificada y necesidad de un modelo grande cuantizado.
-- Generación de código asistida en pipelines internos: la orientación del modelo base a código y tool calling permite integrarlo en flujos de autocompletado o revisión, siempre que se valide la calidad con benchmarks propios, ya que el pack no los incluye.
-- Experimentación con cuantización de precisión mixta: los scripts incluidos (`tools/make_recipe.py`, `tools/apply_port.py`, `tools/compare_reports.py`) sirven como referencia para reproducir la metodología de asignación de bits basada en error ponderado por capa.
-- Servicio de chat conversacional en inglés: el pipeline `text-generation` y la etiqueta `conversational` lo hacen apto para asistentes en inglés, con la advertencia de que la calidad frente a BF16 solo está medida en texto de calibración.
-- Investigación sobre degradación por cuantización: las métricas de `quantization_report.json` (KL de 0,0481 nats por token, 95,22 % de coincidencia en la predicción top, perplejidad 5,3222 frente a 5,3129 en BF16) permiten estudiar el impacto de anchos de 2 a 4 bits en expertos enrutados.
-- Evaluación de servidores de inferencia para MoE distribuidos: el caso de dgpp con reparto desigual de cabezas key/value entre seis rangos es un escenario concreto para probar runtimes que soporten EXL3 y arquitecturas MoE con reparto no uniforme.
+- Servicio de generacion de codigo a gran escala: el pack obtiene 153/164 en HumanEval y puede desplegarse sobre seis DGX Spark para atender peticiones de autocompletado o generacion de funciones en pipelines de desarrollo, aprovechando el formato EXL3 para reducir el coste de memoria frente al BF16.
+- Asistente de razonamiento matematico: con 296/300 en GSM8K, es adecuado para resolver problemas aritmeticos de varios pasos en entornos educativos o de validacion de calculos, siempre que el despliegue multi-nodo este disponible.
+- Extraccion de datos estructurados: la tarea de extraccion de JSON obtiene 100/100, lo que lo hace util para convertir texto libre en registros JSON en procesos ETL o de ingestion de documentos.
+- Investigacion sobre cuantizacion de MoE: el pack sirve como referencia reproducible para estudiar el impacto de la precision mixta por capas en modelos de mezcla de expertos, dado que publica el recipe, los scripts de construccion y el informe de cuantizacion.
+- Despliegue en clusters de memoria unificada: encaja en infraestructuras de seis nodos con 128 GB cada uno, un escenario tipico de laboratorios que agregan varias maquinas pequenas en lugar de comprar GPU de datacenter.
+- Evaluacion comparativa de packs EXL3: permite contrastar recetas de 3,25 bpw, 3,79 bpw y otras variantes sobre el mismo modelo base para medir la relacion entre bits por peso y calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tarea en la información disponible. El autor indica explícitamente que no se ha ejecutado ningún benchmark de tarea ni la comparación held-out del pack de 3,25 bpw. Las únicas métricas son las de calibración frente a BF16:
+Resultados medidos por el autor con dgpp (fase de calidad) sobre seis DGX Sparks, una unica ejecucion:
 
-| Metrica | Este pack |
+| Tarea | Este pack (6 nodos) | Pack 3,08 bpw (4 nodos, fila publicada de dgpp) |
+|---|---:|---:|
+| HumanEval | 153 / 164 | 152 / 164 |
+| GSM8K | 296 / 300 | 295 / 300 |
+| Extraccion de JSON | 100 / 100 | 100 / 100 |
+
+Metricas de cuantizacion frente a BF16 sobre las filas de calibracion (196.512 tokens evaluados):
+
+| Metrica | Valor |
 |---|---:|
-| Tokens evaluados | 196.512 |
-| KL frente a BF16 (nats por token) | 0,0481 (mediana 0,0019) |
-| Coincidencia de la predicción top con BF16 | 95,22 % |
-| Perplejidad BF16 / este pack | 5,3129 / 5,3222 |
-| Error de estado oculto tras la última capa (mediana) | 7,8 % |
+| KL respecto a BF16 (nats por token) | 0,0481 (mediana 0,0019) |
+| Prediccion top coincide con BF16 | 95,22 % |
+| Perplexity BF16 / este pack | 5,3129 / 5,3222 |
+| Error de estado oculto tras la ultima capa (mediana) | 7,8 % |
 | Error de pesos de la cabeza de salida | 0,0217 |
 
-El autor advierte que estas cifras son sobre texto de calibración y favorecen a cualquier pack EXL3. El pack de 3,25 bpw reporta 0,057, 94,6 % y una brecha de perplejidad del 0,35 % en sus propias filas de calibración (720 filas), pero no es una comparación equivalente.
+El autor advierte que estas cifras son sobre texto de calibracion, lo que favorece a cualquier pack EXL3, y que la comparacion held-out del pack de 3,25 bpw (chat, tool calls, codigo, escritura tecnica y prosa frente a MXFP4 de Amazon) no se ha ejecutado para este pack. Las tareas de HumanEval y GSM8K son demasiado faciles para separar este pack de los mas pequenos, y un punto de diferencia esta dentro del ruido de una sola ejecucion.
 
 ## Requisitos de hardware
 
-- Tamaño del pack: 532,7 GB en 65 ficheros safetensors, el mayor de 10,2 GB.
-- VRAM/memoria: dimensionado para seis máquinas con 128 GB de memoria unificada cada una (seis DGX Spark); no cabe en cuatro nodos.
-- GPU: el autor construyó el pack en una única RTX 5090 de 32 GB (con expertos y flujo de calibración en RAM del sistema), pero la inferencia requiere el clúster de seis nodos.
-- Cabe en GPU consumer: no para inferencia completa; la construcción sí se hizo en una RTX 5090.
-- Despliegue: dgpp (versión 0.4.0 sirve Ergo en uno, dos o cuatro nodos; seis requiere los cambios de "uneven-world" descritos en la sección Serving). exllamav3 no tiene la arquitectura Ergo y `transformers` no lee EXL3.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada: 532,7 GB de pesos, dimensionado para seis maquinas con 128 GB de memoria unificada cada una (seis DGX Spark). No cabe en cuatro nodos.
+- GPU recomendadas: seis DGX Spark (memoria unificada); el autor indica que el pack no encaja en cuatro.
+- Construccion del pack: se realizo sobre una unica RTX 5090 de 32 GB, moviendo expertos, flujo de calibracion y entradas MoE entre RAM del sistema y GPU por piezas.
+- Cabe en GPU consumer: no para inferencia completa; solo la construccion cupo en una RTX 5090.
+- Opciones de despliegue: dgpp (rama master posterior al 12 de diciembre de 2026) para servicio multi-nodo; dgpp 0.4.0 y anteriores solo soportan uno, dos o cuatro nodos. exllamav3 no tiene la arquitectura Ergo y `transformers` no lee EXL3.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Jerrith2/Ergo-EXL3-3.79bpw | no disponible | no disponible | EXL3, 3,7885 bpw, 532,7 GB | Amazon Ergo Open-Weights License | Hugging Face (subida en curso según la model card) |
-| HawkBearPig/Ergo-EXL3-3.25bpw | no disponible | no disponible | EXL3, 3,25 bpw | Amazon Ergo Open-Weights License | Hugging Face |
-| Amazon-FMR/Ergo-bf16 | no disponible | no disponible | BF16 | Amazon Ergo Open-Weights License | Hugging Face |
+| Modelo | Bits por peso | Nodos requeridos | HumanEval | GSM8K | Licencia |
+|---|---|---:|---:|---:|---|
+| Ergo-EXL3-3.79bpw (este) | 3,7885 | 6 | 153/164 | 296/300 | Amazon Ergo Open-Weights |
+| HawkBearPig/Ergo-EXL3-3.25bpw | 3,25 | 4 | no disponible | no disponible | Amazon Ergo Open-Weights |
+| Pack 3,08 bpw citado por dgpp | 3,08 | 4 | 152/164 | 295/300 | no disponible |
 
-No se dispone de datos de benchmarks ni de parámetros para establecer una comparación cuantitativa con alternativas de otros fabricantes.
+El pack de 3,25 bpw comparte layout y metodo con este; su model card publica una comparacion held-out frente a MXFP4 de Amazon que no se ha replicado aqui. La fila de 3,08 bpw procede de la documentacion de dgpp y se ejecuto sobre cuatro nodos.
 
 ## Limitaciones y advertencias
 
-- La subida del pack estaba en curso en el momento de la ficha: la model card indica que faltan ficheros por llegar y que el pack está completo cuando la nota desaparezca y los 65 safetensors coincidan con `SHA256SUMS`.
-- No se ha ejecutado ningún benchmark de tarea ni la comparación held-out frente a MXFP4; la calidad real en chat, código y tool calling no está medida.
-- Las métricas de calibración favorecen al pack y no equivalen a una evaluación held-out.
-- La calibración usa 96 filas frente a las 720 del pack de 3,25 bpw, lo que según el propio autor eleva el ruido por bit de los expertos (la model card del pack anterior estima una reducción de error del 2 al 7 % al duplicar el conjunto de calibración).
-- Solo soporta inglés.
-- Requiere hardware específico (seis nodos de 128 GB de memoria unificada) y un runtime con soporte de la arquitectura Ergo y del formato EXL3; ni exllamav3 ni `transformers` sirven directamente.
-- La licencia Amazon Ergo Open-Weights License impone condiciones propias; debe revisarse `LICENSE.md` antes de cualquier uso comercial.
-- Riesgo de alucinación y sesgos del modelo base: no documentados en la información disponible.
+- Solo soporta ingles; no se declara cobertura multilingue.
+- Las metricas de cuantizacion se midieron sobre texto de calibracion, lo que sobreestima la calidad frente a datos held-out.
+- La comparacion held-out (chat, tool calls, codigo, escritura tecnica y prosa) no se ha ejecutado para este pack.
+- El conjunto de calibracion es de 96 filas frente a las 720 del pack de 3,25 bpw; el propio autor estima que los expertos seran algo mas ruidosos por bit que en una construccion de 720 filas.
+- Requiere infraestructura especifica: seis nodos con 128 GB de memoria unificada y dgpp en rama master posterior al 12 de diciembre de 2026. No funciona con exllamav3 ni con `transformers`.
+- La licencia Amazon Ergo Open-Weights License impone condiciones especificas de uso; es necesario revisar LICENSE.md antes de cualquier despliegue comercial.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de sesgo ni de robustez en la informacion disponible.
+- Los resultados de HumanEval y GSM8K corresponden a una sola ejecucion y estan dentro del ruido estadistico; diez respuestas de HumanEval y dos de GSM8K se truncaron en el limite de longitud y cuentan como fallos.
 
 ## Enlaces
 
-- Pack en Hugging Face: https://huggingface.co/Jerrith2/Ergo-EXL3-3.79bpw
+- Modelo en Hugging Face: https://huggingface.co/Jerrith2/Ergo-EXL3-3.79bpw
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16
-- Pack de referencia 3.25 bpw: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.25bpw
-- Runtime dgpp: https://github.com/HawkBearPig/dgpp
-- exllamav3: https://github.com/turboderp-org/exllamav3
+- Pack de referencia de 3,25 bpw: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.25bpw
+- Runtime exllamav3: https://github.com/turboderp-org/exllamav3
+- Herramienta de servicio dgpp: https://github.com/HawkBearPig/dgpp

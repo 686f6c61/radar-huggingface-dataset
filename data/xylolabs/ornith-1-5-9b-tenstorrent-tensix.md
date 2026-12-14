@@ -2,102 +2,96 @@
 
 ## Resumen
 
-Ornith-1.5-9B-Tenstorrent-Tensix es una distribucion cuantizada del modelo Ornith-1.5-9B de ornith-ai, adaptada por Xylolabs para ejecutarse en aceleradores Tenstorrent Tensix. El modelo base es un transformer de 9.000 millones de parametros construido sobre Qwen3.5 (licencia Apache 2.0), con una arquitectura hibrida que combina mecanismos DeltaNet y atencion clasica, y que en su version original soporta entrada de imagen y texto (la carga de referencia usa `AutoModelForImageTextToText`).
+Ornith-1.5-9B-Tenstorrent-Tensix es una distribucion cuantizada del modelo Ornith-1.5-9B, publicada por Xylolabs, especificamente empaquetada para su ejecucion en las NPU Tensix de Tenstorrent. El modelo base, desarrollado por el equipo de Ornith AI, es un transformer de 9 mil millones de parametros construido sobre la arquitectura Qwen3.5, orientado a generacion de texto en ingles y coreano. Esta version concreta no es un modelo nuevo, sino una conversion de pesos a un formato propietario de tiles Tensix con cuantizacion de bloque flotante de 4 y 8 bits (bfloat4_b y bfloat8_b), pensada para desplegarse sobre hardware de aceleracion dedicado.
 
-El problema que resuelve esta ficha es la portabilidad: los pesos originales en bf16 no estan pensados para las NPU de Tenstorrent, y Xylolabs aplica una cuantizacion selectiva (entradas de DeltaNet, proyecciones Q/K/V de atencion y MLP en bfloat4_b; salidas de DeltaNet y atencion en bfloat8_b; el resto en bf16) para reducir el peso empaquetado a 8,231 GB con una divergencia media de 0,0545 en KL respecto a BF16.
+La relevancia de esta publicacion radica en que demuestra el flujo de trabajo de cuantizacion post-entrenamiento (GPTQ con formatos de bloque flotante) aplicado a un modelo de 9B para un backend hardware no convencional, las NPU Tensix de Tenstorrent (familia Blackhole, como el TT-QuietBox 2). Frente a las distribuciones habituales en GGUF o safetensors para GPU, este repositorio ofrece pesos empaquetados como tiles TT-NN que cargan directamente con el runtime tensix-runner, con una divergencia media de KL de 0.0545 respecto al checkpoint BF16 de referencia.
 
-Es relevante para desarrolladores que despliegan LLM en hardware no-CUDA: el repositorio incluye herramientas de empaquetado en tiles Tensix (`pack_tensix.py`, `verify_grid.py`) y una copia ya empaquetada (`bfp4-packed/`, 9,652 GB) que se carga con tensix-runner. Los idiomas declarados son ingles y coreano, y la licencia es MIT, heredada del modelo base.
+El repositorio ocupa 9.652 GB e incluye unicamente la carpeta `bfp4-packed/`. No se han publicado resultados de benchmarks de rendimiento en la informacion disponible, y la model card indica que ninguna carpeta del repositorio tiene todavia un resultado destacado sobre Blackhole.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido (DeltaNet + atencion) sobre base Qwen3.5 |
-| Parametros totales | 9B (heredado del modelo base) |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | Transformer basado en Qwen3.5 (con capas DeltaNet y atencion) |
+| Parametros totales | 9 mil millones (aproximado, segun nombre del modelo) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 (bfloat4_b) y BFP8 (bfloat8_b) selectivos, resto bf16 |
+| Tipos de cuantizacion | bfloat4_b (entradas DeltaNet, Q/K/V de atencion y MLP), bfloat8_b (salidas DeltaNet/atencion), resto bf16; empaquetado como tiles Tensix |
 | Idiomas soportados | en, ko |
-| Licencia | MIT (modelo base Apache 2.0, ver `UPSTREAM_QWEN_LICENSE`) |
-| Formato de pesos | safetensors; carpetas `bfp4/` (grid, 8,231 GB) y `bfp4-packed/` (tiles Tensix, 9,652 GB) |
-| Tamano del repositorio | 25,5 GB |
-| Hardware objetivo | Tenstorrent Tensix NPU |
-| Divergencia media KL a BF16 | 0,0545 |
+| Licencia | MIT (modelo base); Apache 2.0 upstream de Qwen3.5 |
+| Formato de pesos | Tensix tile bytes (`tensix_pack.json`, `quant4.json`); desmpaquetable a bf16 para Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.5-9B emplea una arquitectura hibrida que combina capas DeltaNet (una variante de atencion lineal con estado recurrente) con capas de atencion clasica, sobre el linaje Qwen3.5. Esta distribucion no reentrena el modelo: parte de los pesos de ornith-ai/Ornith-1.5-9B y aplica cuantizacion post-entrenamiento mediante la herramienta tensix-bfp-gptq v0.1.0.
+El modelo base Ornith-1.5-9B emplea una arquitectura derivada de Qwen3.5, que combina mecanismos de atencion con capas DeltaNet (una variante de atencion lineal/recurrente). Esta distribucion concreta no entrena el modelo, sino que aplica cuantizacion post-entrenamiento GPTQ con formatos de bloque flotante (BFP) adaptados al hardware Tensix. Segun la model card, las entradas de DeltaNet, las proyecciones Q/K/V de atencion y las capas MLP se almacenan en bfloat4_b, mientras que las salidas de DeltaNet y atencion usan bfloat8_b, manteniendo el resto en bf16. El resultado se empaqueta como tiles TT-NN para carga directa en NPU.
 
-La cuantizacion es selectiva por tipo de tensor: las entradas de DeltaNet, las proyecciones Q/K/V y las capas MLP se almacenan en bfloat4_b (BFP4); las salidas de DeltaNet y de atencion en bfloat8_b (BFP8); el resto permanece en bf16. La carpeta `bfp4-packed/` contiene los mismos valores reorganizados en tiles Tensix, verificados tensor a tensor contra la version grid con identidad hasta el signo del cero (-0.0 se carga como +0.0). No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni etapas de RLHF/DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base, mas alla de la referencia a la publicacion "From Self-Scaffolding to Self-Improvement" del equipo Ornith. La innovacion tecnica destacable de esta distribucion es el propio pipeline de cuantizacion BFP-GPTQ para Tensix, con una divergencia KL media de 0.0545 frente a BF16, y la posibilidad de desmpaquetar los pesos a bf16 mediante la herramienta `tensix_bfp.packed` para su uso en Transformers.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, con plantilla de chat compatible con `apply_chat_template`.
-- Modo de pensamiento opcional: la plantilla admite `enable_thinking=False/True` (etiquetas think en la model card del base).
-- Procesamiento de entrada multimodal imagen-texto segun la clase de carga (`AutoModelForImageTextToText`) del modelo base.
-- Capacidades multilingues limitadas a ingles y coreano segun los metadatos declarados.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Ejecucion en NPU Tenstorrent Tensix mediante empaquetado en tiles y tensix-runner.
+- Generacion de texto en ingles y coreano.
+- Razonamiento y respuesta a instrucciones heredados del modelo base Ornith-1.5-9B.
+- Soporte de tool calling y function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues limitadas a ingles y coreano segun los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion.
+- Ejecucion en NPU Tensix de Tenstorrent mediante el runtime tensix-runner.
 
 ## Casos de uso
 
-- Despliegue en infraestructura Tenstorrent: equipos con NPU Tensix que necesitan servir un LLM de 9B sin GPU NVIDIA pueden cargar `bfp4-packed/` con tensix-runner y obtener la misma precision que la version grid.
-- Prototipado en hardware no-CUDA: investigadores que evaluan aceleradores alternativos pueden usar esta distribucion para medir latencia y throughput reales de un modelo de 9B en Tensix.
-- Asistentes conversacionales en ingles y coreano: el modelo cubre conversaciones multi-turno con plantilla de chat estandar y modo thinking desactivable para respuestas directas.
-- Pipelines de generacion de texto en produccion con presupuesto de memoria ajustado: los 8,231 GB empaquetados en BFP4 reducen la huella frente a bf16 y permiten encajar el modelo en nodos con memoria limitada.
-- Validacion de pipelines de cuantizacion: la carpeta incluye scripts de empaquetado y verificacion (`pack_tensix.py`, `verify_grid.py`) utiles para auditar la fidelidad de la cuantizacion BFP4/BFP8 frente a BF16.
-- Investigacion sobre atencion lineal: la presencia de capas DeltaNet permite estudiar el comportamiento de modelos hibridos en tareas de contexto largo, aunque el contexto maximo no este documentado.
-- Evaluacion comparativa de hardware: sirve como referencia reproducible para comparar la relacion calidad/memoria de BFP4 frente a otras cuantizaciones en el mismo modelo base.
+- Despliegue en hardware Tenstorrent: el caso principal de esta distribucion es ejecutar un modelo de 9B sobre NPU Tensix (por ejemplo, TT-QuietBox 2) usando tensix-runner, sin necesidad de GPU convencional.
+- Investigacion en cuantizacion BFP: sirve como referencia practica para estudiar el impacto de bfloat4_b y bfloat8_b en la calidad de un transformer de 9B, con una metrica de divergencia KL publicada (0.0545).
+- Evaluacion de pipelines de conversion: permite validar el flujo tensix-bfp-gptq desde un checkpoint BF16 hasta tiles empaquetados y de vuelta a bf16.
+- Prototipado de inferencia en entornos de bajo consumo: al reducir el peso a 9.652 GB empaquetados, facilita pruebas en dispositivos con memoria limitada frente al checkpoint BF16 completo.
+- Generacion de texto en ingles y coreano: util para aplicaciones de asistencia textual o resumen en esos dos idiomas sobre infraestructura Tensix.
+- Comparacion de backends hardware: permite medir la calidad (via KL) y el comportamiento de un mismo modelo base en NPU frente a despliegues en GPU con otros formatos de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica la divergencia de cuantizacion respecto a BF16; no se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card unicamente reporta la divergencia de calidad frente a BF16 para la carpeta empaquetada:
 
-| Metrica | bfp4/ | bfp4-packed/ |
-|---|---|---|
-| Tamano empaquetado (GB) | 8,231 | 9,652 |
-| KL media a BF16 | 0,0545 | 0,0545 |
-| Formatos | DeltaNet in, Q/K/V, MLP en bfloat4_b; salidas DeltaNet/atencion en bfloat8_b; resto bf16 | mismos valores en tiles Tensix |
+| Carpeta | Formato | Tamano empaquetado (GB) | KL media a BF16 |
+|---|---|---|---|
+| Xylolabs BFP4 (`bfp4-packed/`) | DeltaNet/atencion/MLP bfloat4_b, salidas bfloat8_b, resto bf16, tiles Tensix | 9.652 | 0.0545 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) ni de rendimiento (throughput, latencia) en la informacion disponible. La model card indica explicitamente que ninguna carpeta del repositorio tiene todavia un resultado destacado sobre Tenstorrent Blackhole (TT-QuietBox 2).
 
 ## Requisitos de hardware
 
-- VRAM/memoria: al menos 8,231 GB para `bfp4/` y 9,652 GB para `bfp4-packed/` en disco y en memoria al cargar; se recomienda margen adicional para el estado de inferencia y el KV cache.
-- Hardware objetivo: NPU Tenstorrent Tensix; el ejemplo de la model card usa `device_map="auto"` con `dtype=torch.bfloat16` para la carga en transformers.
-- GPU consumer: no se documenta soporte en GPU consumer; la distribucion esta pensada para Tensix.
-- Despliegue: tensix-runner (commit 1cd8d64 o posterior) para los tiles empaquetados; transformers para la carga de referencia; vLLM, llama.cpp, Ollama y TGI no se mencionan.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- Hardware objetivo: NPU Tensix de Tenstorrent (familia Blackhole, p. ej. TT-QuietBox 2). No esta pensado para GPU convencional en su formato empaquetado.
+- VRAM/memoria: el repositorio empaquetado ocupa 9.652 GB; se requiere memoria en la NPU suficiente para cargar los tiles completos.
+- GPU recomendadas: no aplica para el formato Tensix; para el checkpoint bf16 desmpaquetado se necesitarian aproximadamente 18 GB en BF16 (estimacion a partir de 9B parametros), aunque este dato no se confirma en la informacion.
+- Cabe en GPU consumer: no disponible para el formato empaquetado; el checkpoint bf16 desmpaquetado podria caber en GPU de 24 GB, pero no se confirma.
+- Opciones de despliegue: tensix-runner (version e4361257 o posterior) para ejecucion directa; `tensix_bfp.packed` de tensix-bfp-gptq para desmpaquetar a bf16 y usar con Transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Formato/hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B-Tenstorrent-Tensix | 9B | no disponible | BFP4/BFP8 selectiva | MIT | Tenstorrent Tensix |
-| ornith-ai/Ornith-1.5-9B (base) | 9B | no disponible | bf16 | MIT | GPU generica |
-| Qwen3.5 (linaje upstream) | no disponible | no disponible | no disponible | Apache 2.0 | GPU generica |
+| Ornith-1.5-9B-Tenstorrent-Tensix | ~9B | no disponible | Tensix tiles (BFP4/BFP8) para NPU Tenstorrent | MIT | Hugging Face (174 descargas) |
+| Ornith-1.5-9B (base) | ~9B | no disponible | safetensors/BF16 para GPU | MIT | Hugging Face |
+| Qwen3.5 (upstream) | no disponible | no disponible | safetensors | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparado con alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros, formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion BFP4/BFP8 introduce una divergencia medible (KL media 0,0545) respecto a BF16; no es una copia exacta del modelo base.
-- Solo se declaran los idiomas ingles y coreano; el rendimiento en castellano no esta garantizado.
-- La longitud de contexto no esta documentada en la informacion disponible.
-- El soporte multimodal se infiere de la clase de carga, pero no se detalla en la model card.
-- No hay benchmarks de tareas publicados, por lo que no se puede estimar la calidad en razonamiento, codigo o matematicas.
-- El modelo esta atado al ecosistema Tensix: fuera de ese hardware, la utilidad de `bfp4-packed/` es nula y la version `bfp4/` requiere conversion.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; aplican los del modelo base.
-- Licencia MIT declarada, pero el modelo base incorpora codigo y pesos bajo Apache 2.0 de Qwen3.5; revisar `NOTICE` y `UPSTREAM_QWEN_LICENSE` antes de uso comercial.
-- El ejemplo de la model card usa `max_new_tokens=32` y decodificacion greedy; no se documentan ajustes recomendados para produccion.
+- Modelo especializado en hardware: los pesos empaquetados solo cargan con tensix-runner (e4361257 o posterior) sobre NPU Tensix; no son utilizables directamente en GPU sin desmpaquetar.
+- Cobertura idiomatica limitada: solo ingles y coreano segun los metadatos; el rendimiento en castellano no esta garantizado.
+- Divergencia de calidad: la cuantizacion BFP4/BFP8 introduce una KL media de 0.0545 frente a BF16, lo que implica cierta perdida de fidelidad en las distribuciones de salida.
+- Sin benchmarks de tareas: no hay datos publicados de MMLU, HumanEval, GSM8K ni similares, lo que dificulta evaluar su calidad practica.
+- Sin resultados en Blackhole: la model card reconoce que no hay resultados destacados sobre TT-QuietBox 2, por lo que el rendimiento real en ese hardware es incierto.
+- Riesgo de alucinacion: inherente al modelo base; no se documentan mitigaciones especificas en esta distribucion.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Licencia: MIT para el modelo base, con aviso de copyright Apache 2.0 de Qwen3.5 en `UPSTREAM_QWEN_LICENSE`; conviene revisar `NOTICE` para cambios respecto al upstream.
+- Actualizaciones recientes: la carpeta `bfp4/` desmpaquetada se elimino el 2026-12-12; solo queda `bfp4-packed/`, lo que puede romper scripts que apunten a la ruta antigua.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Repositorio tensix-bfp-gptq v0.1.0: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- tensix-runner (commit 1cd8d64): https://github.com/XylolabsInc/tensix-runner/tree/1cd8d64fb829993e939e63bf24aa222678e4f3c6
-- Documentacion Tenstorrent: https://docs.tenstorrent.com
-- Pagina de release de Ornith-1.5: https://ornith.ai/ornith_1_5.html
-- Benchmarks completos: BENCHMARKS.md en el repositorio del modelo
-- Licencia MIT: LICENSE en el repositorio del modelo
-- Licencia upstream Qwen: UPSTREAM_QWEN_LICENSE en el repositorio del modelo
+- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Herramienta tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Publicacion de Ornith-1.5: https://ornith.ai/ornith_1_5.html
+- Benchmarks del repositorio: BENCHMARKS.md (referenciado en la model card, dentro del repositorio de Hugging Face)

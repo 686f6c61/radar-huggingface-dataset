@@ -2,78 +2,85 @@
 
 ## Resumen
 
-Buuta/controlnet-union-sdxl-for-Snapdragon-X-Elite es una versión precompilada y optimizada del modelo ControlNet Union para Stable Diffusion XL, desarrollada por Buuta. Su objetivo es ejecutarse íntegramente en el NPU (Neural Processing Unit) de los procesadores Snapdragon X Elite mediante ONNX Runtime con el QNN Execution Provider (QNN EP), usando precisión FP16. El modelo parte de xinsir/controlnet-union-sdxl-1.0 y mantiene la licencia Apache 2.0. El repositorio ocupa 2,5 GB y no incluye el modelo base de difusión; se necesita un SDXL base para generar imágenes. ControlNet Union permite condicionar la generación con más de 10 tipos de control (pose, profundidad, bordes, etc.) sin aumentar el coste computacional, lo que hace a esta versión especialmente relevante para desarrolladores que buscan herramientas de control de difusión en dispositivos ARM con NPU, sin depender de una GPU dedicada.
+`Buuta/controlnet-union-sdxl-for-Snapdragon-X-Elite` es una compilación previa del ControlNet Union de SDXL (`xinsir/controlnet-union-sdxl-1.0`) optimizada para ejecutarse íntegramente en la NPU del Qualcomm Snapdragon X Elite mediante ONNX Runtime con el QNN Execution Provider. No es un modelo generativo nuevo, sino un artefacto de despliegue: los pesos del ControlNet original se exportan a ONNX en precisión fp16 y se compilan para el backend QNN, de modo que el cómputo del ControlNet se descarga a la NPU Hexagon del SoC en lugar de ejecutarse en CPU o GPU.
 
-## Especificaciones técnicas
+El modelo base, desarrollado por xinsir, es un ControlNet unificado para Stable Diffusion XL que integra en un único conjunto de pesos múltiples condicionamientos espaciales (Canny, profundidad, pose, segmentación, líneas, etc.), lo que simplifica los pipelines de generación condicionada frente a mantener un ControlNet separado por cada tipo de control. Esta versión mantiene esa funcionalidad pero la empaqueta para un hardware concreto: portátiles con Snapdragon X Elite, una plataforma ARM64 con NPU integrada y sin GPU discreta.
 
-| Parámetro | Valor |
+La relevancia es práctica: permite ejecutar generación de imagen condicionada de forma local y privada en equipos ultraligeros Windows on ARM, sin depender de servicios en la nube ni de tarjetas gráficas dedicadas. El repositorio ocupa 7,7 GB y se distribuye bajo licencia Apache 2.0, heredada del modelo base.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ControlNet para Stable Diffusion XL (ControlNetUnion) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de control de difusión) |
-| Tipos de cuantización | FP16 (precompilado para QNN EP) |
-| Idiomas soportados | No disponible |
+| Arquitectura | ControlNet (red de control residual) sobre UNet de SDXL; exportada a ONNX y compilada para QNN EP |
+| Parametros totales | no disponible (el ControlNet Union de SDXL ronda los 2,5 mil millones, dato no confirmado en la informacion proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de difusion para imagen; resolucion tipica de SDXL, 1024x1024, no confirmada en la ficha) |
+| Tipos de cuantizacion | fp16 (unica precision indicada); no se documentan variantes int8/int4 |
+| Idiomas soportados | no disponible (los prompts dependen del text encoder de SDXL, no incluido en este repo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (precompilado) |
+| Formato de pesos | ONNX (compilado para QNN EP); tamano del repo 7,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo usa la arquitectura ControlNetUnion, implementada sobre Stable Diffusion XL. Esta arquitectura permite múltiples entradas de condicionamiento simultáneas (las mismas que se pueden pasar a un ControlNet separado) sin incrementar el coste computacional, puesto que utiliza un único bloque de ControlNet en lugar de uno por tipo de control. En esta variante concreta, el modelo se ha convertido y precompilado a ONNX con operandos en FP16, optimizado para el QNN EP de Snapdragon X Elite.
+El artefacto no entrena nada: es una conversión de formato y compilación. El ControlNet Union de xinsir se basa en la arquitectura ControlNet estándar aplicada sobre el UNet de SDXL, con la particularidad de que un único conjunto de pesos acepta varios tipos de mapa de control (Canny, profundidad, pose, segmentación, líneas, etc.) en lugar de requerir un modelo por condicionamiento. En esta versión, los pesos se exportan a ONNX en fp16 y se compilan con el QNN Execution Provider para ejecutarse en la NPU del Snapdragon X Elite.
 
-No se ha publicado información sobre datos de entrenamiento ni sobre el proceso de optimización más allá de la conversión; tampoco hay evidencia de ajuste fino con RLHF o DPO, al tratarse de un modelo de control de difusión, no un modelo de lenguaje.
+No se documentan en la información disponible detalles sobre el dataset de entrenamiento del modelo base, el número de tokens o imágenes vistas, ni si hubo ajuste por preferencias. La innovación técnica de esta ficha es exclusivamente de despliegue: la compilación para NPU Hexagon vía QNN EP, que descarga el cómputo del ControlNet del CPU/GPU al acelerador neuronal del SoC. El text encoder y el UNet de SDXL no forman parte de este repositorio; deben aportarse por separado en el pipeline.
 
 ## Capacidades
 
-- Generación de imágenes condicionadas con más de 10 tipos de control: pose (OpenPose), profundidad, bordes (Canny), normal maps, etc.
-- Ejecución 100 % local en el NPU Snapdragon X Elite, sin necesidad de GPU o servicios en la nube.
-- Compatibilidad con ONNX Runtime y QNN EP, lo que simplifica el despliegue en dispositivos Qualcomm.
-- Precisión FP16 para reducir el uso de memoria y la latencia.
-- No dispone de soporte de tool calling, ni funciones de agente, ni capacidades de texto más allá del prompt de entrada.
-- Puede integrarse en pipelines de text-to-image junto a un modelo base SDXL.
+- Generación de imagen condicionada por mapa de control (text-to-image con ControlNet) sobre SDXL.
+- Soporte de múltiples tipos de control en un solo modelo: Canny, profundidad, pose, segmentación y líneas, entre otros que cubre el ControlNet Union original.
+- Ejecución local al 100 % en la NPU del Snapdragon X Elite mediante ONNX Runtime y QNN EP.
+- Precisión fp16, orientada a mantener calidad con un coste de memoria contenido en hardware de portátil.
+- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades multimodales de texto.
+- Capacidades multilingües: no disponibles en este artefacto; dependen del text encoder de SDXL usado en el pipeline externo.
 
 ## Casos de uso
 
-- Edición de imágenes local en portátiles Snapdragon X Elite: se puede utilizar ControlNet con bordes o profundidad para retocar fotografías de producto sin enviar los datos a la nube, aprovechando la NPU para una generación rápida y privada.
-- Generación de concept art en equipos sin GPU: un estudio de videojuegos puede usar el modelo en portátiles con Snapdragon X Elite para crear variantes de personajes a partir de esqueletos o bocetos, reduciendo la dependencia de estaciones de trabajo con GPU.
-- Diseño de interiores con mapas de profundidad: el modelo recibe una imagen con información de profundidad y genera propuestas de decoración alternativas, manteniendo la estructura espacial de la habitación y ejecutando todo el proceso offline.
-- Simulación de poses específicas para accesibilidad: se puede indicar un esqueleto con una postura concreta, como una persona en silla de ruedas, para generar imágenes de prueba de interfaces y entornos accesibles.
-- Prototipado de interfaces de usuario: partiendo de un boceto a trazos (Canny), el modelo genera diseños de UI de alta fidelidad, permitiendo iteraciones rápidas en equipos con Snapdragon X Elite.
-- Generación de texturas y normal maps para realidad aumentada: el ControlNet puede generar mapas de normales o texturas a partir de geometrías simples, integrándose en aplicaciones móviles que usan la NPU para mantener un bajo consumo.
+- Edición y generación de imagen en portátiles Windows on ARM: el ControlNet se ejecuta en la NPU del Snapdragon X Elite, liberando CPU y GPU integrada para el resto del pipeline (text encoder y UNet), lo que hace viable la generación condicionada en equipos sin GPU discreta.
+- Prototipado de pipelines de imagen con control espacial en local: desarrolladores que quieran probar Canny, profundidad o pose sin subir imágenes a la nube, aprovechando la compilación QNN ya lista.
+- Aplicaciones de privacidad estricta: flujos donde las imágenes de entrada (por ejemplo, fotos de personas para control de pose) no pueden salir del dispositivo; la ejecución local en NPU elimina el envío a servidores.
+- Herramientas creativas offline: plugins de aplicaciones de diseño o fotografía que necesiten generar variaciones guiadas por bocetos o mapas de profundidad en un portátil ultraligero.
+- Demostraciones y benchmarking de NPU: comparar latencia y consumo del ControlNet en QNN EP frente a CPU, útil para evaluar el rendimiento real de la NPU Hexagon en cargas de difusión.
+- Integración en flujos de trabajo de escritorio con ONNX Runtime: al ser un artefacto ONNX, encaja en aplicaciones .NET, Python o C++ que ya usen ORT con el proveedor QNN, sin reescribir el pipeline de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se requiere GPU dedicada: el modelo está precompilado para el NPU Snapdragon X Elite (QNN EP).
-- VRAM estimada: no disponible. El modelo se ejecuta en el NPU, utilizando la memoria unificada del dispositivo; el repositorio ocupa 2,5 GB.
-- GPUs recomendadas: no aplica. Si se intenta ejecutar en GPU, el formato ONNX no está optimizado para ello.
-- Si cabe en consumer GPU: no aplica. No se distribuye en formato optimizado para CUDA; se necesitaría una conversión manual no documentada.
-- Opciones de despliegue: ONNX Runtime con QNN EP, junto con un modelo base SDXL.
-- Latencia y throughput: no disponible.
+- Hardware objetivo: Qualcomm Snapdragon X Elite (SoC ARM64 con NPU Hexagon), típicamente en portátiles Windows on ARM.
+- VRAM: no aplica en sentido estricto; el modelo usa memoria unificada del SoC. El repo pesa 7,7 GB en fp16, por lo que se requiere al menos ese espacio en disco y memoria unificada suficiente para el ControlNet más el UNet y el text encoder de SDXL.
+- GPU dedicadas (A100, H100, RTX 4090): no es el objetivo de esta compilación; no se documenta su funcionamiento en ellas.
+- Cabe en GPU de consumo: no aplica a esta versión; el artefacto está compilado para QNN EP, no para CUDA.
+- Despliegue: ONNX Runtime con QNN Execution Provider; el repositorio remite a un proyecto de GitHub para el pipeline completo de SDXL en la NPU.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Licencia | Ejecución |
+| Modelo | Tipo | Contexto/resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Buuta/controlnet-union-sdxl-for-Snapdragon-X-Elite | ControlNetUnion SDXL | ONNX (FP16) | Apache 2.0 | NPU Snapdragon X Elite |
-| xinsir/controlnet-union-sdxl-1.0 | ControlNetUnion SDXL | Safetensors | Apache 2.0 | GPU (CUDA) |
+| Buuta/controlnet-union-sdxl-for-Snapdragon-X-Elite | ControlNet Union SDXL compilado para QNN/NPU | SDXL (1024x1024 tipico, no confirmado) | Apache 2.0 | Hugging Face, 0 descargas |
+| xinsir/controlnet-union-sdxl-1.0 | ControlNet Union SDXL original (PyTorch) | SDXL | Apache 2.0 | Hugging Face, ampliamente usado |
+| ControlNets individuales de SDXL (Canny, depth, pose...) | Un modelo por condicionamiento | SDXL | variable | Hugging Face / diffusers |
 
-No se dispone de información suficiente para comparar con otras alternativas de la misma categoría.
+La diferencia clave frente al original de xinsir es el formato y el backend: este artefacto está compilado para NPU Qualcomm, mientras que el original se ejecuta en PyTorch con GPU. Frente a los ControlNets individuales, el Union reduce el número de pesos a gestionar, a costa de un modelo algo mayor.
 
 ## Limitaciones y advertencias
 
-- El modelo solo está optimizado para Snapdragon X Elite con NPU y QNN EP; no se garantiza funcionamiento en otras plataformas.
-- No incluye el modelo base SDXL; para producir imágenes se necesita cargar además un checkpoint SDXL.
-- La conversión a FP16 puede introducir diferencias de calidad respecto al modelo original en FP32.
-- No se han publicado evaluaciones de calidad de imagen ni métricas de rendimiento para esta variante.
-- Al derivar de xinsir/controlnet-union-sdxl-1.0, hereda los sesgos y limitaciones de los datos de entrenamiento de ese modelo.
-- La licencia Apache 2.0 permite uso comercial, pero obliga a mantener el aviso de licencia y atribución.
+- No es un modelo generativo completo: solo contiene el ControlNet; requiere el UNet y el text encoder de SDXL en el pipeline.
+- Dependencia de hardware: compilado para QNN EP y Snapdragon X Elite; no funcionará directamente en CUDA, ROCm ni otras NPU sin recompilación.
+- Precisión fp16 únicamente: no se ofrecen variantes cuantizadas a int8 o int4 para reducir memoria.
+- Sesgos y alucinaciones: hereda los del modelo base SDXL y de su dataset de entrenamiento, no documentados en esta ficha.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de SDXL en el pipeline completo.
+- Repositorio con 0 descargas y 0 likes: poca validación comunitaria; el soporte depende del proyecto de GitHub del autor.
+- Idiomas y calidad de prompt: no documentados; dependen del text encoder de SDXL empleado.
+- Fecha de creación futura en los metadatos (2026): tratar con cautela cualquier dato temporal del repositorio.
 
 ## Enlaces
 
-- [Buuta/controlnet-union-sdxl-for-Snapdragon-X-Elite](https://huggingface.co/Buuta/controlnet-union-sdxl-for-Snapdragon-X-Elite)
-- [xinsir/controlnet-union-sdxl-1.0](https://huggingface.co/xinsir/controlnet-union-sdxl-1.0)
-- [Documentación de ControlNetUnionModel](https://huggingface.co/docs/diffusers/v0.35.0/api/models/controlnet_union)
+- Hugging Face: https://huggingface.co/Buuta/controlnet-union-sdxl-for-Snapdragon-X-Elite
+- Modelo base: https://huggingface.co/xinsir/controlnet-union-sdxl-1.0
+- GitHub del pipeline: https://github.com/buuta-buta-butaata/SDXL-with-Snapdragon-X-Elite-NPU

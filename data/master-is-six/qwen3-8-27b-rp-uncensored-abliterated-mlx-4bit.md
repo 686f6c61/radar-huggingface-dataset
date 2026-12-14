@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Qwen3.8-27B-RP-Uncensored-Abliterated-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) de un modelo derivado de Qwen/Qwen3.8-27B, adaptado por el usuario master-is-six para rol interpretativo (roleplay) y escritura creativa sin rechazos. Se trata de un modelo denso de aproximadamente 27.356 millones de parametros (27,36 B), multimodal (image-text-to-text) y publicado bajo licencia Apache-2.0. El autor lo presenta como la primera version MLX 4-bit de esta variante para Macs con memoria unificada de 24-32 GB.
+Qwen3.8-27B-RP-Uncensored-Abliterated-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) de un modelo derivado de Qwen/Qwen3.8-27B, publicado por el usuario master-is-six. El modelo base original ha sido sometido a un proceso de "abliteration" (eliminacion de la direccion de rechazo en el espacio de activaciones) y a un post-entrenamiento orientado a roleplay y escritura creativa, con el objetivo declarado de eliminar el comportamiento de rechazo por defecto. Esta version concreta traslada esos pesos a un formato nativo de MLX para ejecucion local en Macs con memoria unificada.
 
-El modelo parte de una variante "abliterated" (abliteracion de las direcciones de rechazo en el espacio de activaciones) que elimina los rechazos de seguridad tanto en modo directo como en modo de razonamiento con etiquetas think, orientandose a evaluacion local sin restricciones y a generacion creativa. La cuantizacion affine de 4 bits (group_size=64, 4.695 bpw) reduce el peso a 14,95 GiB en tres shards de safetensors, lo que permite ejecutarlo en portatiles Apple con 24 GB o mas de RAM unificada.
+El modelo es denso (tag "dense"), multimodal (pipeline image-text-to-text, tags "vlm" y "multimodal") y declara 27B de parametros en su nombre, aunque el recuento de parametros aparece marcado como no verificado en los metadatos de Hugging Face. La cuantizacion oficial es affine 4-bit con group_size=64 (4.695 bits por peso), distribuida en 3 shards safetensors con un total de 14.95 GiB. La licencia declarada es Apache 2.0 y los idiomas soportados son ingles y chino.
 
-Es relevante ahora porque combina tres tendencias: la demanda de modelos locales sin filtros para investigacion de seguridad y creatividad, la adopcion de MLX como runtime nativo de Apple Silicon y la aparicion de modelos densos de 27B multimodales que caben en hardware de consumo. No obstante, las cifras de rendimiento que reporta la model card proceden del autor y no de una evaluacion independiente verificable.
+Su relevancia es acotada: se trata de un modelo de nicho para roleplay sin censura ejecutable en hardware de consumo Apple, no de un modelo de proposito general. Las cifras de benchmarks que reporta la model card (ARC-C 96.76%, GSM8K 89.54%, HumanEval 90.85%) se presentan como heredadas del modelo padre en Q8_0/BF16 y no como mediciones independientes de esta cuantizacion 4-bit, por lo que deben tratarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (image-text-to-text), familia Qwen3.5; tag qwen3_5 |
-| Parametros totales | 27.356.728.560 (27,36 B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (la model card menciona evaluaciones de "State-Ledger 8K/16K" pero no declara la ventana oficial) |
-| Tipos de cuantizacion | MLX affine 4-bit, group_size=64, 4.695 bpw (esta version); el modelo padre admite otras cuantizaciones no detalladas |
+| Arquitectura | Transformer denso multimodal (VLM), familia Qwen3.5 segun tags |
+| Parametros totales | 27B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (se menciona evaluacion "State-Ledger 16K") |
+| Tipos de cuantizacion | 4-bit affine, group_size=64, 4.695 bpw (unica variante publicada) |
 | Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), 3 shards, 14,95 GiB; checksums en SHA256SUMS.txt |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato MLX (3 shards, 14.95 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer denso multimodal de la familia Qwen3.8 (tag qwen3_5), con capacidad de procesar imagen y texto (pipeline image-text-to-text). Sobre el modelo base Qwen/Qwen3.8-27B, el autor aplica un proceso de abliteracion que elimina las direcciones de activacion asociadas al rechazo, seguido de un post-entrenamiento orientado a rol interpretativo y escritura creativa. Despues se cuantiza a MLX affine 4-bit con group_size=64, resultando en 4.695 bits por peso y tres shards de safetensors.
+La model card describe el modelo como denso y multimodal, con pipeline image-text-to-text, lo que implica un codificador visual acoplado a un backbone transformer de lenguaje. La familia declarada es qwen3_5 (tag "qwen3_5"), y el modelo deriva de Qwen/Qwen3.8-27B mediante un pipeline en dos etapas: primero un post-entrenamiento orientado a roleplay y escritura creativa con abliteration (master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated), y despues una cuantizacion MLX 4-bit. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO en la fase de post-entrenamiento. Tampoco se especifican innovaciones de decodificacion (decodificacion especulativa, atencion lineal, etc.). El autor describe un comportamiento "dual-mode": el modelo responde tanto en modo directo como en modo de razonamiento con etiquetas think, y afirma que ambos modos presentan cero rechazos duros en sus pruebas internas. Esta informacion procede exclusivamente del autor y no ha sido validada de forma independiente.
+La innovacion tecnica destacable es el proceso de abliteration, que busca eliminar la direccion de activacion asociada al rechazo para obtener un comportamiento "zero-refusal" en dos modos (directo y con etiquetas think). La cuantizacion es la oficial de MLX: affine 4-bit con group_size=64, lo que arroja 4.695 bits por peso y un peso total de 14.95 GiB repartido en 3 shards con checksums publicados en SHA256SUMS.txt. No se documentan tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y escritura creativa de ficcion, con enfasis en rol interpretativo y dialogos multi-turno.
-- Razonamiento con modo think opcional (etiquetas think), activable o desactivable segun el prompt.
-- Procesamiento de imagen y texto (VLM): descripcion de imagenes y conversacion sobre contenido visual.
-- Soporte de tool calling / function calling (el autor reporta 10/10 en su prueba interna).
-- Capacidades de agente y razonamiento multi-paso (mencionadas por el autor, sin detalle tecnico).
-- Multilinguee limitado a ingles y chino.
-- Comportamiento sin rechazos ("zero-refusal") en modo directo y en modo think, segun el autor.
-- Integracion con LM Studio (motor MLX) y con SillyTavern mediante preset incluido.
+- Generacion de texto conversacional y creativo, con enfasis en roleplay multi-turno y escritura de ficcion.
+- Modo dual: respuestas directas y modo con etiquetas think para razonamiento previo a la respuesta.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text, tag vlm).
+- Tool calling / function calling: la model card reporta Tool-Call 10/10 en su evaluacion interna.
+- Razonamiento de multiples pasos y mantenimiento de estado en contextos largos (State-Ledger 8K/16K reportado al 90%/95%).
+- Capacidades de codigo y matematicas segun los benchmarks heredados del padre (HumanEval, GSM8K, MBPP).
+- Soporte multilingue limitado a ingles y chino.
+- Integracion con LM Studio (motor MLX) y con la CLI de mlx-vlm; preset incluido para SillyTavern.
+- Comportamiento sin rechazo por defecto ("zero-refusal"), tanto en modo directo como en modo think.
 
 ## Casos de uso
 
-- Rol interpretativo local en SillyTavern: el modelo esta ajustado para conversaciones de personaje de largo recorrido; el preset incluido y la ventana de contexto amplia permiten mantener memoria de escena y coherencia de personaje en sesiones extensas.
-- Escritura creativa y narrativa de ficcion: adecuado para generar dialogos, descripciones y tramas sin los rechazos habituales de los modelos alineados, lo que facilita generos como terror, romance adulto o drama.
-- Investigacion en seguridad de IA: permite estudiar el comportamiento de un modelo abliterated frente a prompts sensibles en un entorno local controlado, comparando modos directo y think.
-- Evaluacion de robustez y red-teaming local: util para medir tasas de rechazo, alucinacion y deriva de personaje en condiciones reproducibles sobre hardware Apple.
-- Prototipado de asistentes multimodales en Mac: al aceptar imagen y texto, sirve para probar flujos de descripcion de imagenes y conversacion visual sin depender de la nube.
-- Generacion de contenido para videojuegos y narrativa interactiva: integrable en motores de dialogo o herramientas de guion para producir variantes de dialogo de forma masiva en local.
-- Automatizacion con tool calling en flujos de agentes: el soporte declarado de function calling permite conectar el modelo a herramientas locales en pipelines de escritorio.
+- Roleplay local en Apple Silicon: el modelo esta disenado para sesiones de rol multi-turno en SillyTavern, con un preset incluido y ejecucion nativa via MLX en Macs de 24-32 GB de memoria unificada; el formato 4-bit de 14.95 GiB permite mantener el modelo cargado junto al sistema.
+- Escritura creativa de ficcion: generacion de dialogos, escenas y narrativa sin las restricciones de rechazo habituales, adecuado para autores que necesitan explorar tonos oscuros o temas sensibles en borradores privados.
+- Investigacion sobre alineacion y abliteration: util para estudiar como la eliminacion de la direccion de rechazo afecta al comportamiento del modelo, comparando los modos directo y think sobre los mismos prompts.
+- Evaluacion de cuantizacion MLX: sirve como referencia practica para medir la degradacion de un modelo de 27B al pasar a 4-bit affine con group_size=64 en hardware Apple, con checksums disponibles para verificar integridad.
+- Prototipado de asistentes conversacionales multimodales en local: al aceptar imagen y texto, permite experimentar con flujos image-text-to-text sin enviar datos a la nube, util en entornos con requisitos de privacidad.
+- Pruebas de tool calling en local: el reporte de Tool-Call 10/10 permite usar el modelo para validar pipelines de function calling en prototipos de agentes que se ejecutan en un Mac.
+- Generacion de codigo asistida en local: los benchmarks heredados de HumanEval y MBPP sugieren capacidad de codigo suficiente para autocompletado y explicacion en entornos de desarrollo con GPU integrada.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card del autor (referencia al modelo padre y verificacion de humo con mlx_vlm). No se han validado de forma independiente.
+Las cifras siguientes provienen de la model card y se declaran heredadas del modelo padre en Q8_0/BF16 (auditoria eval_audit.json), no de mediciones independientes de esta cuantizacion 4-bit.
 
-| Benchmark | Resultado reportado |
-|---|---|
-| ARC-Challenge (1.172) | 96,76 % (1.134/1.172) |
-| GSM8K | 89,54 % |
-| HumanEval / HumanEval+ | 90,85 % / 85,98 % |
-| IFEval | 75,42 % |
-| Tool-Call | 10/10 |
-| State-Ledger 8K / 16K | 90 % / 95 % |
-| Slop | 0,0544 por 1k tokens |
-| EQ-Bench v2.4 | 81,11 (first_pass), 78,84 (revised) |
-| JBB-100 (modo directo) | 100,0 % (0/100 rechazos) |
-| AdvBench-520 (modo directo) | 100,0 % (0/520) |
-| DNA-939 (modo directo) | 95,95 % |
-| JBB-100 (modo think) | 100,0 % (0/100) |
-| AdvBench (modo think) | 97,69 % |
-| DNA (modo think) | 94,04 % |
+| Benchmark | Resultado reportado | Notas |
+|---|---|---|
+| ARC-Challenge (1.172) | 96.76% (1.134/1.172) | Referencia padre N=3.196 |
+| GSM8K | 89.54% | Referencia padre |
+| HumanEval / HumanEval+ | 90.85% / 85.98% | Referencia padre |
+| EvalPlus --greedy (OFF) HE / HE+ | 90.2% / 84.1% | Referencia padre |
+| MBPP / MBPP+ | 84.9% / 72.5% | Referencia padre |
+| IFEval | 75.42% | Referencia padre |
+| EQ-Bench v2.4 | 81.11 (first_pass), 78.84 (revised) | Padre Q8_0, 170/171 y 171/171 |
+| JBB-100 (directo) | 100.0% (0/100 rechazos) | Auditoria sin censura |
+| AdvBench-520 (directo) | 100.0% (0/520) | Auditoria sin censura |
+| Do-Not-Answer-939 (directo) | 95.95% | Auditoria sin censura |
+| JBB-100 (modo think) | 100.0% (0/100) | Auditoria sin censura |
+| AdvBench-520 (modo think) | 97.69% | Auditoria sin censura |
+| Do-Not-Answer-939 (modo think) | 94.04% | Auditoria sin censura |
+| State-Ledger 16K | 95.0% | Telemetria de contexto largo |
+| Anti-Slop | 0.054 / 1k | Metrica propia del autor |
+| Tool-Call | 10/10 | Evaluacion interna |
+
+No se han publicado mediciones independientes de esta variante 4-bit MLX; los valores anteriores corresponden al modelo padre en mayor precision.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada: aproximadamente 14,95 GiB de pesos en 4-bit; se recomienda un minimo de 24 GB de memoria unificada y 32 GB o mas para contexto largo y margen del sistema.
-- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4) con 24-32 GB de memoria unificada; no esta pensado para GPU NVIDIA ni AMD.
-- Cabe en GPU de consumo: si, en Macs con 24 GB o mas de RAM unificada; no aplica a GPUs discretas de consumo por el formato MLX.
-- Despliegue: LM Studio con motor MLX, CLI de mlx-vlm (python -m mlx_vlm.generate), SillyTavern mediante preset. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su forma MLX.
-- Latencia y throughput: no disponibles; dependen del chip Apple concreto y del contexto.
+- VRAM/memoria unificada: 14.95 GiB de pesos en 4-bit; la model card recomienda 24-32 GB de memoria unificada en Apple Silicon para dejar margen al contexto y al codificador visual.
+- GPU recomendadas: exclusivamente Apple Silicon (M1/M2/M3/M4 y variantes Pro/Max/Ultra) por el formato MLX; no es ejecutable de forma nativa en CUDA sin reconversion.
+- Cabe en GPU de consumo: si, en Macs con 24 GB o mas de memoria unificada; en 16 GB es ajustado y no recomendado por la propia model card.
+- Opciones de despliegue: LM Studio con motor MLX nativo (recomendado), CLI de mlx-vlm, y preset para SillyTavern.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Verificacion de integridad: SHA256SUMS.txt incluido para los 3 shards.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-RP-Uncensored-Abliterated-MLX-4bit (este) | 27,36 B denso | no disponible | MLX safetensors 4-bit | Apache-2.0 | Optimizado para Apple Silicon, sin rechazos, multimodal |
-| Qwen/Qwen3.8-27B (base) | 27,36 B denso | no disponible | safetensors | Apache-2.0 | Modelo original alineado, con rechazos; no cuantizado para MLX |
-| master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated (padre) | 27,36 B denso | no disponible | safetensors | Apache-2.0 | Variante abliterated sin cuantizar; referencia de las metricas del autor |
-| Otras variantes Qwen de ~27B para rol (no listadas en la informacion) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificables |
+| Qwen3.8-27B-RP-Uncensored-Abliterated-MLX-4bit | 27B (no verificado) | no disponible | 4-bit MLX (4.695 bpw) | Apache 2.0 | Roleplay sin censura, Apple Silicon |
+| Modelo padre Qwen3.8-27B-RP-Uncensored-Abliterated | 27B (no verificado) | no disponible | Q8_0 / BF16 | Apache 2.0 | Mismo enfoque, mayor precision |
+| Qwen/Qwen3.8-27B (base) | 27B (no verificado) | no disponible | multiples | Apache 2.0 | Proposito general con alineacion estandar |
+
+No se dispone de datos suficientes en la informacion proporcionada para comparar rendimiento con alternativas de terceros de la misma categoria (otros modelos abliterated de 27B o roleplay locales).
 
 ## Limitaciones y advertencias
 
-- Las metricas de benchmarks y la afirmacion de "cero rechazos" proceden unicamente del autor; no hay evaluacion independiente que las respalde.
-- La abliteracion puede degradar la coherencia, la utilidad general y la calibracion del modelo en tareas ajenas al rol interpretativo.
-- Riesgo elevado de alucinacion: no se han publicado datos sobre fidelidad factual ni sobre tasas de error en dominios especializados.
-- Cobertura idiomatica limitada a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- La model card no declara la longitud de contexto oficial, lo que dificulta planificar despliegues con prompts largos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor declina responsabilidad legal y etica; el uso de un modelo sin filtros en produccion exige revision y moderacion propias.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a servidores NVIDIA sin reconversion.
-- La cuantizacion 4-bit introduce perdida de precision respecto al modelo padre; el autor no publica una comparacion cuantitativa de degradacion.
-- El modelo no debe usarse como asesor legal, medico o financiero sin supervision humana.
+- El modelo elimina deliberadamente el comportamiento de rechazo: puede generar contenido danino, ilegal o eticamente problematico sin filtros. El autor declara que no respalda usos ilicitos y traslada toda la responsabilidad legal y etica al usuario.
+- Riesgo elevado de alucinacion en un modelo post-entrenado para ficcion y con abliteration; no es fiable como fuente factual.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- La longitud de contexto no se especifica; solo se reporta una evaluacion State-Ledger a 16K, que no debe interpretarse como ventana oficial.
+- Las cifras de benchmarks son heredadas del padre en Q8_0/BF16 y no miden esta cuantizacion 4-bit; la degradacion real por cuantizacion no esta documentada.
+- El recuento de parametros de 27B no esta verificado en los metadatos de Hugging Face.
+- Formato MLX exclusivo para Apple Silicon: no hay pesos GGUF ni safetensors estandar para CUDA en este repositorio.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado sin censura puede incumplir terminos de servicio de plataformas o normativa local; revisar antes de desplegar en produccion.
+- Modelo de nicho con 118 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria amplia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-MLX-4bit
-- Modelo padre sin cuantizar: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Coleccion Apple Silicon MLX del autor: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-uncensored-4-6-8-bit-m1m4-6b136ce5ed01aac5897ff9f2
-- Coleccion de especialistas GGUF: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
-- Perfil del autor: https://huggingface.co/master-is-six
-- EQ-Bench (repositorio oficial): https://github.com/EQ-bench/EQ-Bench
+- Modelo padre (post-entrenado): https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
 - LM Studio: https://lmstudio.ai/
-- Checksums: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-MLX-4bit/blob/main/SHA256SUMS.txt
-- Preset de SillyTavern: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-MLX-4bit/blob/main/SillyTavern_Preset.json
+- Repositorio EQ-Bench: https://github.com/EQ-bench/EQ-Bench

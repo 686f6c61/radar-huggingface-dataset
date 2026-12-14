@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Qwen3.5-2B-NVFP4 es una versión cuantizada a 4 bits en formato NVFP4 del modelo Qwen3.5-2B de Alibaba Qwen, publicada por Xylolabs bajo licencia Apache 2.0. El modelo base es un transformer multimodal de tipo image-text-to-text con 2.274.069.824 parámetros totales, orientado a generación de texto y conversación. Esta variante emplea pesos NVFP4 generados con NVIDIA ModelOpt, con un tamaño de repositorio de 2,6 GB frente a los aproximadamente 4,5 GB que ocuparían los pesos en BF16.
+Qwen3.5-2B-NVFP4 es una cuantizacion en formato NVFP4 (FP4 de NVIDIA) del modelo Qwen/Qwen3.5-2B, publicada por Xylolabs. El modelo base es un transformer multimodal de Qwen (familia Qwen3.5) orientado a generacion de texto y comprension de imagen y texto, con 2B parametros de escala. Esta version reduce el checkpoint a 2,575 GB mediante cuantizacion de pesos en grupos de 16 con OBS/GPTQ, manteniendo los pesos de vision y el proyector en BF16.
 
-La cuantización se ha construido con Full-Hessian Block-OBS e intra-block GPTQ con grupos de 16 pesos, manteniendo los pesos de visión y el proyector en precisión BF16. El objetivo es reducir el coste de memoria y aumentar el throughput de inferencia sin degradar de forma apreciable la calidad respecto al modelo original, algo relevante para despliegues en producción sobre GPUs NVIDIA Hopper y Blackwell.
+La relevancia de esta ficha es practica: demuestra el estado del arte en cuantizacion de 4 bits para modelos pequenos con capacidad multimodal, y ofrece una alternativa con perdida de calidad medida frente a GGUF Q4_K_M. El autor reporta una divergencia muy temprana respecto a BF16 en generacion greedy (1 y 4 tokens coincidentes en dos prompts), lo que supone una advertencia importante para uso en produccion.
 
-Es relevante ahora porque permite ejecutar un modelo multimodal de 2B parámetros con aceleración FP4 nativa en hardware Blackwell (W4A4) y con GEMM weight-only FP4 sobre Hopper (W4A16), manteniendo una fidelidad medida frente a BF16 con KL medio de 0,026589 y una tasa de coincidencia top-1 superior al 91% en los conjuntos evaluados.
+La licencia es Apache 2.0, heredada de la revision upstream fijada. El modelo esta pensado para servir con vLLM y aceleracion nativa W4A4 en hardware Blackwell, aunque el autor valido el checkpoint en Hopper con un kernel weight-only FP4 y activaciones BF16.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5 |
-| Parámetros totales | 2.274.069.824 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de despliegue usa `--max-model-len 1024`) |
-| Tipos de cuantización | NVFP4 (W4A16 y W4A4), pesos de visión y proyector en BF16 |
+| Arquitectura | Transformer multimodal (image-text-to-text) de la familia Qwen3.5; detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 2B (escala del modelo base Qwen3.5-2B; recuento sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de servicio usa `--max-model-len 1024` |
+| Tipos de cuantizacion | NVFP4 W4A16 (pesos FP4, activaciones BF16) y NVFP4 W4A4 (pesos y activaciones FP4 simuladas); pesos en grupos de 16 con OBS/GPTQ; vision y proyector en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato ModelOpt NVFP4), compatible con transformers |
+| Formato de pesos | safetensors (tags: transformers, safetensors, modelopt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-2B es un transformer multimodal de la familia Qwen3.5, con pipeline image-text-to-text, lo que implica un codificador visual y un proyector que conecta las representaciones de imagen con el decodificador de lenguaje. Esta variante no introduce cambios arquitectónicos: es una cuantización post-entrenamiento del checkpoint fijado en la revisión `15852e8c1636` del repositorio upstream.
+El modelo es una cuantizacion del checkpoint Qwen/Qwen3.5-2B en la revision 15852e8c1636. No se ha reentrenado: los pesos originales se comprimen a FP4 mediante GPTQ con objetivo OBS, agrupando 16 pesos por grupo de cuantizacion. Los pesos de la torre de vision y el proyector multimodal se mantienen en BF16, de modo que la perdida de precision se concentra en las capas lineales del lenguaje.
 
-El proceso de cuantización combina Full-Hessian Block-OBS con GPTQ intra-bloque y grupos de 16 pesos, una configuración que busca minimizar el error de reconstrucción capa a capa. Los pesos de visión y el proyector se mantienen en BF16 para preservar la calidad multimodal. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base dentro de la información proporcionada; esos detalles corresponden a la model card upstream, no incluida aquí.
+La innovacion tecnica principal es el uso de NVFP4, el formato de 4 bits de NVIDIA, con dos variantes: W4A16 (solo pesos en FP4, activaciones BF16) y W4A4 (activaciones tambien en FP4 con escalas calibradas). El autor valido el checkpoint con vLLM 0.34.0 sobre NVIDIA Hopper usando `HummingNvFp4LinearKernel` para GEMM FP4 weight-only con activaciones BF16; la aceleracion nativa W4A4 requiere NVIDIA Blackwell. No se detallan datos de entrenamiento, numero de tokens ni si hubo RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en el pipeline text-generation.
-- Procesamiento de entrada imagen-texto (pipeline image-text-to-text), con codificador visual en BF16.
-- Razonamiento y generación de código heredados del modelo base Qwen3.5-2B.
-- Capacidades multilingües: no disponibles de forma explícita en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
-- Inferencia acelerada con FP4: W4A16 sobre NVIDIA Hopper mediante `HummingNvFp4LinearKernel`; W4A4 nativo requiere NVIDIA Blackwell.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Comprension de imagen y texto (image-text-to-text), con torre de vision y proyector conservados en BF16.
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen3.5-2B, no documentadas de forma especifica en esta model card.
+- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Despliegue de bajo coste en GPUs Hopper: servir el modelo con vLLM 0.34.0 usando `--quantization modelopt_fp4` reduce el footprint de pesos a 2,575 GB, lo que permite alojar el modelo en GPUs con menos VRAM o aumentar el batch size.
-- Asistentes conversacionales con entrada de imagen: al conservar el codificador visual y el proyector en BF16, el modelo puede recibir imágenes y responder en lenguaje natural, útil en aplicaciones de soporte con capturas de pantalla o documentos escaneados.
-- Prototipado rápido en estaciones de trabajo: el tamaño de 2,6 GB del repositorio facilita descargar y ejecutar el modelo en entornos de desarrollo con una sola GPU consumer de gama alta.
-- Evaluación de pipelines de cuantización: sirve como referencia para comparar la fidelidad de NVFP4 frente a GGUF Q4_K_M, dado que la model card reporta KL medio de 0,026589 frente a 0,045358 de llama.cpp Q4_K_M.
-- Generación de texto a escala con throughput mejorado: la aceleración FP4 nativa en Blackwell (W4A4) permite aumentar tokens por segundo en servicios de generación de texto donde la latencia es crítica.
-- Investigación en eficiencia de inferencia: útil para estudiar el impacto de la cuantización W4A16 y W4A4 en la calidad de modelos multimodales pequeños, con métricas de KL y top-1 publicadas por conjunto.
+- Despliegue de un asistente conversacional ligero en GPUs Blackwell: la variante W4A4 aprovecha la aceleracion nativa FP4 para reducir el coste por token en entornos de atencion al cliente con turnos cortos.
+- Procesamiento de documentos con imagen y texto en el borde: al conservar vision en BF16, el modelo puede extraer informacion de capturas o formularios en pipelines donde el presupuesto de VRAM es reducido.
+- Prototipado rapido de aplicaciones multimodales: el checkpoint cabe en 2,575 GB, lo que permite iterar en una sola GPU consumer de gama alta.
+- Servicio con vLLM en infraestructura Hopper existente: el kernel weight-only FP4 permite evaluar el modelo sin migrar a Blackwell, aceptando el coste de calidad documentado.
+- Comparacion de estrategias de cuantizacion: util como referencia para medir KL y acuerdo top-1 frente a GGUF Q4_K_M en tareas de chat y texto held-out.
+- Generacion de texto en entornos con restricciones de memoria: la reduccion a 4 bits facilita ejecutar el modelo junto a otros servicios en la misma GPU.
+- Evaluacion de robustez de cuantizacion: los datos de divergencia greedy permiten estudiar el impacto de FP4 en tareas sensibles a la precision.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de fidelidad frente a BF16 (self-KL) y acuerdo top-1, no benchmarks de tareas como MMLU o HumanEval.
+Datos reportados por el autor en la model card. La media pondera por igual WikiText-2, chat y texto held-out. Las puntuaciones W4A4 usan activaciones FP4 simuladas con escalas de entrada calibradas.
 
-| Cuantización | Tamaño | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | KL medio | Respuestas greedy |
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | KL medio | Respuestas greedy |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| NVFP4-W4A16 | 2,575 GB | 0,022088 | 92,66% | 0,026934 | 91,99% | 0,030744 | 91,41% | 0,026589 | 23/33 + 5/7 |
-| NVFP4-W4A4 | 2,575 GB | 0,076977 | 86,19% | 0,081912 | 86,47% | 0,099339 | 83,92% | 0,086076 | 23/33 + 3/7 |
+| Xylolabs NVFP4-W4A16 | 2,575 GB | 0,022088 | 92,66% | 0,026934 | 91,99% | 0,030744 | 91,41% | 0,026589 | 23/33 + 5/7 |
+| Xylolabs NVFP4-W4A4 | 2,575 GB | 0,076977 | 86,19% | 0,081912 | 86,47% | 0,099339 | 83,92% | 0,086076 | 23/33 + 3/7 |
 
-Comparación reportada: W4A16 obtuvo 28/40 con KL medio 0,026589, frente a 26/40 y KL medio 0,045358 de llama.cpp Q4_K_M. El self-KL completo en GPU en BF16 es 0,000000 en los tres conjuntos.
+Comparativa adicional del autor: W4A16 obtuvo 28/40 con KL medio 0,026589, frente a llama.cpp Q4_K_M con 26/40 y KL medio 0,045358. No se publican resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos NVFP4 ocupan 2,575 GB; con activaciones BF16 y overhead de runtime conviene reservar al menos 4-6 GB de VRAM para contexto corto.
-- GPUs recomendadas: NVIDIA Hopper (H100, H200) para W4A16 con `HummingNvFp4LinearKernel`; NVIDIA Blackwell (B200, RTX 50) para aceleración W4A4 nativa.
-- GPU consumer: cabe en GPUs consumer con al menos 6-8 GB de VRAM, aunque la aceleración FP4 nativa requiere Blackwell; en generaciones anteriores se ejecutaría sin las ventajas del kernel FP4.
-- Despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4` (comando de ejemplo en la model card), y transformers como librería declarada. Soporte en llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
-- Latencia y throughput: no disponibles; la model card solo indica que el checkpoint generó texto coherente en dos prompts greedy, con 1 y 4 tokens coincidentes antes de divergir de BF16 respectivamente.
+- VRAM estimada para inferencia: aproximadamente 2,6 GB solo para pesos; el total depende de la longitud de contexto y del cache KV, no documentado.
+- GPU recomendadas: NVIDIA Blackwell para aceleracion nativa W4A4; NVIDIA Hopper validada por el autor con kernel weight-only FP4 y activaciones BF16.
+- GPU consumer: el tamano de pesos permite ejecutarlo en GPUs consumer con al menos 6-8 GB de VRAM, aunque la aceleracion FP4 nativa depende de la generacion de la GPU.
+- Opciones de despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4`; compatibilidad con llama.cpp, Ollama o TGI no confirmada para este formato NVFP4.
+- Latencia y throughput: no disponibles; el autor solo indica que genero texto coherente en dos prompts greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-2B-NVFP4 | 2.274.069.824 | no disponible | NVFP4 (W4A16/W4A4) | Apache 2.0 | Hugging Face, vLLM 0.34.0 |
-| Qwen/Qwen3.5-2B (base) | 2.274.069.824 | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| llama.cpp Q4_K_M (referencia de la model card) | no disponible | no disponible | GGUF Q4_K_M | no disponible | llama.cpp |
+| Xylolabs/Qwen3.5-2B-NVFP4 | 2B (escala) | no disponible | NVFP4 W4A16 / W4A4 | Apache 2.0 | Hugging Face, 116 descargas |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| GGUF Q4_K_M del mismo base (referencia del autor) | 2B | no disponible | Q4_K_M | Apache 2.0 | no disponible |
 
-La comparación con el modelo base en BF16 muestra que la variante NVFP4-W4A16 mantiene un KL medio de 0,026589 y top-1 superior al 91%, mientras que la variante W4A4 reduce el top-1 a 83-86% pero habilita aceleración nativa en Blackwell. Frente a GGUF Q4_K_M, la NVFP4-W4A16 obtiene mejor KL medio (0,026589 frente a 0,045358) y más respuestas greedy correctas (28/40 frente a 26/40).
+El autor situa la variante W4A16 por encima de Q4_K_M en calidad medida (28/40 frente a 26/40 y KL medio 0,026589 frente a 0,045358). No se dispone de comparativas con otros modelos de 2B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce degradación medible: el KL medio de W4A16 es 0,026589 y el de W4A4 asciende a 0,086076, con top-1 de hasta 83,92% en held-out para W4A4.
-- La aceleración W4A4 nativa solo está disponible en NVIDIA Blackwell; en Hopper se ejecuta W4A16 con kernel weight-only, por lo que no se aprovecha la aceleración FP4 completa.
-- La model card reporta coherencia en solo dos prompts greedy, con divergencia temprana respecto a BF16 (1 y 4 tokens coincidentes); la evidencia de calidad generativa es limitada.
-- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card upstream y los avisos incluidos en el repositorio.
-- El ejemplo de despliegue usa `--max-model-len 1024`; no se confirma la longitud de contexto máxima real del modelo base en esta información.
-- El soporte de tool calling, agentes y modo thinking no está documentado en la información disponible; verificar en la model card upstream antes de usarlo en producción.
+- Divergencia temprana respecto a BF16 en generacion greedy: solo 1 y 4 tokens coincidentes en los dos prompts probados, lo que indica riesgo de degradacion en tareas sensibles a la precision.
+- La variante W4A4 pierde calidad de forma notable: KL medio 0,086076 frente a 0,026589 en W4A16, y top-1 de 83,92% en held-out.
+- La aceleracion nativa W4A4 requiere NVIDIA Blackwell; en Hopper se ejecuta con kernel weight-only y activaciones BF16.
+- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
+- Riesgo de alucinacion inherente a modelos de 2B, agravado por la cuantizacion a 4 bits.
+- La longitud de contexto no esta documentada en esta model card; el ejemplo de servicio limita a 1024 tokens.
+- Licencia Apache 2.0 heredada de la revision upstream fijada; conviene verificar los avisos incluidos antes de uso comercial.
+- Recuento de parametros sin verificar por el autor; no inferir tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-2B-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-2B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Revisión fijada del modelo base: https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
+- Revision upstream fijada: https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
 - Model card upstream: https://huggingface.co/Qwen/Qwen3.5-2B/blob/15852e8c16360a2fea060d615a32b45270f8a8fc/README.md
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3.5-2B-NVFP4/blob/main/BENCHMARKS.md
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

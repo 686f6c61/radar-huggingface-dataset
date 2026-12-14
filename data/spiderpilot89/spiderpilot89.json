@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "spiderpilot89 - Hugging Face",
-      "url": "https://huggingface.co/spiderpilot89/spiderpilot89",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "spiderpilot89 (John Kruze) - Hugging Face",
-      "url": "https://huggingface.co/spiderpilot89",
-      "snippet": "Physics grounding for neural networks. Simulation. Data generation."
-    },
-    {
-      "title": "G^G Physical Ground Truth (Teaser Pack) - claru.ai",
-      "url": "https://claru.ai/datasets/spiderpilot89-gg-physical-ground-truth",
-      "snippet": "First-principles physical ground truth trajectory datasets for autonomous systems and Sim-to-Real calibration across humanoids, vehicles, drones, orbital systems, and hypersonic vehicles. Generated in pure Rust with SHA-256 hash chain verification."
-    },
-    {
-      "title": "LLM Leaderboard & AI Model Benchmarks — August 2026",
-      "url": "https://benchlm.ai/",
-      "snippet": "LLM Leaderboard & AI Model Benchmarks — August 2026 Compare frontier AI models by quality, cost, and context. 105 Supported and 123 Estimated models among 406 tracked LLMs — 408 benchmarks, real pricing, and runtime data in one place."
-    },
-    {
-      "title": "AI Model Radar — real-time AI model release tracking",
-      "url": "https://aimodelradar.app/",
-      "snippet": "The moment a new AI model appears on the radar, know what it is and what changed. Tracking OpenAI, Anthropic, Google and open-source releases."
-    }
-  ]
+  "sources": []
 }

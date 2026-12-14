@@ -2,91 +2,97 @@
 
 ## Resumen
 
-`Grawnch/wv-runtime-binaries` no es un modelo de lenguaje, sino un repositorio de artefactos de infraestructura: librerías precompiladas en C-ABI (`.so` para `manylinux_2_28_x86_64` y `.dll` para `win_amd64`) junto con wheels de Python que actúan como auto-detector de plataforma y GPU. Según la model card, el paquete se distribuye como "WV Universal Runtime" versión `v1.0.0` y está orientado a ejecutar cargas de trabajo con arquitectura MoE (mixture of experts) sobre CUDA, con la particularidad declarada de ser "zero-source, zero-PTX, zero-spill", es decir, binarios precompilados sin generación de PTX en tiempo de ejecución y sin derrames de registros.
+`Grawnch/wv-runtime-binaries` no es un modelo de lenguaje, sino un repositorio de artefactos de inferencia: librerías precompiladas con ABI de C, wheels de Python y binarios de servidor (`wv-serve`) que implementan el runtime propietario WV (version 1.5.23). Su función es ejecutar checkpoints cuantizados en formatos propios (WV-v6.x, DFlash2 SWZ4, WV6_4B38, PLE Q8_0) sobre GPUs NVIDIA, con detección automática de plataforma (Windows `win_amd64` y Linux `manylinux_2_28_x86_64`) y de arquitectura SM (`sm_70` a `sm_120a`).
 
-El repositorio expone un objeto `WvCoreLib` que detecta automáticamente Windows frente a Linux, identifica la capacidad de cómputo de la GPU (`sm_80` a `sm_120a`), descarga el binario correspondiente desde el propio repo, verifica su integridad mediante SHA-256 contra `bins/binary_manifest.json` y lo cachea localmente. La instalación se realiza con `pip install --no-deps` apuntando directamente al wheel del instalador, lo que sugiere un diseño deliberadamente autocontenido y sin dependencias externas declaradas.
+El repositorio da soporte explícito a varios checkpoints publicados por el mismo autor: variantes de `Qwen4-35B-A3B` (modelo MoE con 35B totales y 3B activos), `Inkling-2-Mini`, `Hy4-Flash` y `Qwen3.8-27B` / `Qwen3.8-Flash-Next 180B`. La relevancia es operativa: quien quiera ejecutar esos checkpoints necesita estas librerías nativas, ya que los pesos no son compatibles con runtimes estándar como llama.cpp, vLLM o TGI.
 
-Es relevante ahora porque propone una vía de despliegue de runtimes CUDA sin compilación en destino, algo útil en entornos con toolchains restringidos o GPUs muy recientes (incluye un preset `sm120a`). No obstante, el repositorio no contiene pesos de modelo, no declara idiomas soportados, no publica benchmarks y no ofrece información sobre parámetros, contexto o arquitectura del modelo que el runtime estaría destinado a servir.
+El tamaño del repo es de 1,4 GB, dominado por los binarios CUDA (`wv_runtime_core` entre 36 MiB y 264 MiB según preset) y las wheels (98-99 MB cada una). Licencia Apache 2.0. No hay información sobre parámetros, contexto o idiomas porque el objeto del repo no es un modelo entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (runtime CUDA para cargas MoE; el modelo servido no se especifica) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Runtime de inferencia nativo (C-ABI v5) con kernels CUDA precompilados; soporta checkpoints MoE y densos cuantizados en formatos WV |
+| Parametros totales | no disponible (el repo contiene binarios, no pesos) |
+| Parametros activos | no disponible (los checkpoints referenciados incluyen `Qwen4-35B-A3B`, MoE con 3B activos según su nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | WV-v6.3, WV-v6.4, WV-v6.6, DFlash2 SWZ4, WV6_4B38, PLE Q8_0, NVFP4-Hybrid; niveles 2.45, 2.50, 2.68, 2.96 y 3.84 bpw |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el repo contiene binarios `.so`/`.dll` y wheels `.whl`, no pesos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible para este repo; los checkpoints enlazados usan formatos propietarios WV (no safetensors/GGUF estándar) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, por lo que no hay datos de entrenamiento, tokens procesados, composición de dataset ni fases de RLHF/DPO. El contenido del repositorio son artefactos de ejecución: diez binarios nativos (cinco por plataforma) con presets `all`, `sm120a`, `sm86`, `sm86_sm89` y `sm89`, con tamaños que van de 1,43 MiB a 8,84 MiB. Los binarios `all` son los más grandes (8,84 MiB en Linux, 8,28 MiB en Windows) y presumiblemente incluyen soporte multiarquitectura, mientras que los específicos por SM son más pequeños (por ejemplo, 2,10 MiB para `sm86` y `sm89` en Linux).
+Este repositorio no contiene un modelo entrenado ni datos de entrenamiento. Distribuye un runtime de inferencia: una librería central (`wv_runtime_core`) compilada para múltiples arquitecturas SM de NVIDIA (`sm_70`, `sm_75`, `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_120`, `sm_120a`), con presets que agrupan varios targets en un único binario (por ejemplo `manylinux_2_28_x86_64:all` cubre siete SM en 256 MiB). ABI versión 5.
 
-La innovación técnica declarada en la model card es la ausencia de PTX y de register spills, lo que en la práctica implica que el binario no requiere JIT de CUDA en el arranque y que el compilador asignó registros sin desbordar a memoria local. El detector `WvCoreLib` resuelve la plataforma, selecciona el preset según la SM de la GPU (`sm_80..sm_120a`), valida el hash SHA-256 y cachea el resultado. El repositorio incluye tres wheels: el instalador (`wv_runtime_installer-1.0.0-py3-none-any.whl`, 33,8 KB) y los dos wheels de plataforma (`win_amd64`, 1530,9 KB; `manylinux_2_28_x86_64`, 1724,5 KB).
+La innovación técnica declarada es el soporte de esquemas de compresión propios: cuantización DFlash2 SWZ4, WV6_4B38 con PLE Q8_0, NVFP4-Hybrid y niveles de 2,45 a 3,84 bits por peso. El runtime menciona además soporte para decodificación especulativa mediante `1L MTP` (multi-token prediction de una capa) y para modelos multimodales con `Image/Video 3D M-RoPE` en el caso de `Qwen4-35B-A3B`. La wheel de instalación auto-detecta sistema operativo y SM, descarga el binario correspondiente, verifica su SHA-256 contra `bins/binary_manifest.json` y lo cachea en local.
 
 ## Capacidades
 
-- Distribución de binarios CUDA precompilados para Linux (`manylinux_2_28_x86_64`) y Windows (`win_amd64`).
-- Detección automática de plataforma y de capacidad de cómputo de GPU en el rango `sm_80` a `sm_120a`.
-- Verificación de integridad de binarios mediante SHA-256 contra un manifiesto (`bins/binary_manifest.json`).
-- Cacheado local del binario seleccionado tras la descarga.
-- Exposición de una C-ABI estable desde Python mediante `WvCoreLib` (métodos `abi_version()` y `cuda_probe_device(0)` en el ejemplo de la model card).
-- Soporte declarado para cargas de trabajo MoE (etiqueta `moe`), sin detallar el formato de pesos ni el modelo concreto.
-- No se declaran capacidades de generación de texto, razonamiento, código, visión, tool calling, agentes ni multilingüismo.
+- Ejecución de inferencia sobre GPUs NVIDIA con kernels CUDA precompilados para SM 70 a 120a.
+- Detección automática de plataforma y GPU (`WvCoreLib().cuda_probe_device(0)`).
+- Verificación de integridad de binarios mediante SHA-256.
+- Servidor nativo `wv-serve` para Linux y Windows (ELF y PE respectivamente).
+- Soporte declarado de checkpoints MoE (Qwen4-35B-A3B), densos (Qwen3.8-27B) y multimodales con visión y vídeo (3D M-RoPE).
+- Soporte de decodificación especulativa vía MTP de una capa.
+- Compatibilidad con cuantizaciones propietarias de 2,45 a 3,84 bpw y NVFP4 híbrido.
+- No implementa tool calling, agentes ni capacidades lingüísticas por sí mismo: esas dependen del checkpoint que se cargue.
 
 ## Casos de uso
 
-- Despliegue en entornos con toolchain CUDA restringido: al no requerir compilación en destino ni generación de PTX, el runtime se puede instalar en contenedores o imágenes base sin `nvcc` ni CUDA Toolkit completo, reduciendo el tiempo de arranque y las dependencias del sistema.
-- Inferencia en GPUs de gama reciente (por ejemplo, arquitecturas `sm_120a`): el preset específico permite aprovechar GPUs nuevas sin esperar a que el runtime se recompile para esa SM.
-- Automatización de CI/CD para validación de kernels: el detector y la verificación SHA-256 permiten integrar una comprobación reproducible de que el binario descargado coincide con el publicado antes de ejecutar tests.
-- Distribución interna de runtimes en flotas heterogéneas: con presets por SM (`sm86`, `sm89`, `sm86_sm89`, `sm120a`) se puede servir el binario más pequeño que corresponda a cada nodo, reduciendo el tamaño descargado frente al preset `all`.
-- Servicio de inferencia MoE en producción: la etiqueta `moe` sugiere su uso como backend de ejecución para modelos de mezcla de expertos, aunque el repo no documenta qué modelos concretos soporta.
-- Empaquetado de aplicaciones de escritorio en Windows: el wheel `win_amd64` y las DLL por SM permiten distribuir una aplicación Python que ejecute cargas CUDA sin exigir al usuario final un compilador.
+- Despliegue de `Qwen4-35B-A3B` en GPUs de 12 o 16 GB: las variantes `WV-v6.4-12GB-SM120` y `-16GB-SM120` permiten ejecutar un MoE de 35B totales en VRAM consumer gracias a la cuantización DFlash2 SWZ4.
+- Servicio de inferencia en Windows: el binario `wv-serve-win_amd64.exe` (PE, 18,67 MiB) permite levantar un endpoint HTTP nativo sin depender de WSL ni de contenedores.
+- Servicio de inferencia en Linux: `wv-serve-manylinux_2_28_x86_64` (ELF, 17,16 MiB) para despliegues en servidores con glibc 2.28 o superior.
+- Pipelines multimodales imagen/vídeo: el checkpoint `Qwen4-35B-A3B` con 3D M-RoPE habilita tareas de comprensión de vídeo o imagen dentro del runtime WV.
+- Evaluación de modelos de 180B en hardware limitado: `Qwen3.8-Flash-Next 180B` a 2,45 o 2,96 bpw permite probar un modelo de ese tamaño con un presupuesto de VRAM reducido.
+- Integración en herramientas Python existentes: la wheel `wv_runtime_installer` (729 KB) se instala con `pip install --no-deps` y expone `WvCoreLib` como API Python, lo que facilita su uso desde notebooks o scripts.
+- Distribución de binarios en entornos con verificación de integridad: el manifiesto SHA-256 permite auditar la cadena de suministro antes de ejecutar los binarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de latencia, throughput, tokens por segundo ni comparaciones con otros runtimes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del modelo MoE que se sirva, no especificado).
-- GPU compatibles declaradas: capacidades de cómputo `sm_80` a `sm_120a` (cubre, entre otras, A100 en `sm_80`, H100 en `sm_90`, y GPUs con `sm_120a`).
-- Presets de binario disponibles: `all`, `sm120a`, `sm86`, `sm86_sm89`, `sm89` para Linux y Windows.
-- Cabe en GPU consumer: sí, en la medida en que existan presets para `sm86` (RTX 30xx) y `sm89` (RTX 40xx); el consumo de VRAM dependerá del modelo cargado, no del runtime.
-- Opciones de despliegue: instalación vía `pip install --no-deps` del wheel instalador y uso desde Python con `WvCoreLib`. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- GPU NVIDIA con arquitectura SM 70 o superior (Volta en adelante); los presets cubren `sm_70`, `sm_75`, `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_120` y `sm_120a`.
+- VRAM estimada: depende del checkpoint. Las variantes referenciadas sugieren 12 GB y 16 GB para `Qwen4-35B-A3B`; no hay cifras oficiales para el resto.
+- GPUs recomendadas: no disponible de forma explícita; por los SM cubiertos, encajan A100 (`sm_80`), H100 (`sm_90`), RTX 30xx (`sm_86`), RTX 40xx (`sm_89`) y RTX 50xx (`sm_120`).
+- Cabe en GPU consumer: sí, al menos las variantes de 12 y 16 GB de `Qwen4-35B-A3B` y las de 2,45-3,84 bpw.
+- Opciones de despliegue: `wv-serve` (servidor nativo), wheel Python con `WvCoreLib`, o los binarios `.so` / `.dll` directamente. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Criterio | Grawnch/wv-runtime-binaries | llama.cpp (referencia) | vLLM (referencia) |
-|---|---|---|---|
-| Tipo de artefacto | Binarios CUDA + wheels Python | Runtime C/C++ con backend CUDA | Servidor de inferencia Python |
-| Licencia | apache-2.0 | MIT | Apache-2.0 |
-| Pesos incluidos | No | No | No |
-| Soporte MoE | Declarado (etiqueta `moe`) | Sí | Sí |
-| Compilación en destino | No (binarios precompilados) | Sí (build local o wheels) | Sí (instalación de paquetes) |
-| Verificación SHA-256 integrada | Sí (`binary_manifest.json`) | No documentada en el repo | No documentada en el repo |
-| Benchmarks publicados | No disponibles | Amplios en el ecosistema | Amplios en el ecosistema |
+| Runtime | Formatos de pesos | Plataformas | Licencia | Despliegue |
+|---|---|---|---|---|
+| WV Runtime 1.5.23 | Propietarios WV (WV-v6.x, DFlash2 SWZ4, PLE Q8_0, NVFP4-Hybrid) | Windows x86_64, Linux x86_64 (glibc 2.28+) | Apache 2.0 | `wv-serve`, API Python, C-ABI |
+| llama.cpp | GGUF | Windows, Linux, macOS | MIT | Servidor, CLI, bindings |
+| vLLM | Safetensors, AWQ, GPTQ, FP8 | Linux | Apache 2.0 | Servidor OpenAI-compatible |
+| TGI | Safetensors, AWQ, GPTQ | Linux | Apache 2.0 | Servidor |
 
-La comparación es orientativa: los datos de llama.cpp y vLLM no provienen de la información proporcionada y deben contrastarse en sus respectivos repositorios.
+La diferencia principal es que WV solo carga checkpoints publicados por el propio autor en formatos propietarios, mientras que los otros tres aceptan pesos estándar de Hugging Face. No hay datos de rendimiento comparativo publicados.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de lenguaje: no se pueden evaluar sesgos, alucinación, capacidades lingüísticas ni calidad de generación.
-- No se especifica qué modelo o modelos MoE puede ejecutar el runtime, ni el formato de pesos que consume.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni validación por parte de la comunidad.
-- El tamaño del repositorio figura como 0.0 GB pese a que la model card lista binarios de hasta 8,84 MiB; conviene verificar la integridad real de los artefactos antes de usarlos.
-- La instalación se hace con `pip install --no-deps`, lo que evita la resolución de dependencias pero también traslada al usuario la responsabilidad de garantizar que el entorno las satisface.
-- La licencia Apache-2.0 permite uso comercial, pero no cubre los modelos que se ejecuten sobre el runtime; cada modelo tendrá su propia licencia.
-- Al ser binarios nativos precompilados, la superficie de auditoría es menor que la de un runtime compilado desde fuente; se recomienda revisar los hashes publicados y, si es posible, el código de origen (no incluido en el repo).
-- No hay información sobre idiomas, contexto, cuantizaciones ni benchmarks, por lo que no es posible evaluar su idoneidad frente a alternativas consolidadas.
+- No es un modelo: no genera texto por sí mismo. Cualquier evaluación de calidad debe hacerse sobre los checkpoints enlazados.
+- Los formatos de pesos son propietarios; no hay interoperabilidad con safetensors, GGUF ni con los runtimes mayoritarios del ecosistema.
+- Solo cubre GPUs NVIDIA (CUDA); no hay soporte para AMD, Apple Silicon ni CPU.
+- Solo arquitecturas x86_64; no hay binarios para ARM64.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia pública de uso en producción.
+- No se publica información sobre sesgos, alucinación ni limitaciones idiomáticas del modelo subyacente.
+- La licencia Apache 2.0 cubre los binarios, pero conviene verificar la licencia de cada checkpoint referenciado antes de un uso comercial.
+- Dependencia de un único autor para mantener el runtime y los formatos; riesgo de abandono o cambios incompatibles de ABI.
+- El instalador descarga binarios remotos y verifica SHA-256 contra un manifiesto alojado en el propio repo: la confianza en la cadena de suministro recae en el autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Grawnch/wv-runtime-binaries
-- Wheel instalador: https://huggingface.co/Grawnch/wv-runtime-binaries/resolve/main/wheels/wv_runtime_installer-1.0.0-py3-none-any.whl
-- Manifiesto de binarios: `bins/binary_manifest.json` (ruta relativa dentro del repositorio)
-- Paper, blog, repositorio de código fuente o demo: no disponibles en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/Grawnch/wv-runtime-binaries
+- Checkpoint `Qwen4-35B-A3B` 16 GB: https://huggingface.co/Grawnch/Qwen4-35B-A3B-WV-v6.4-16GB-SM120
+- Checkpoint `Qwen4-35B-A3B` 12 GB: https://huggingface.co/Grawnch/Qwen4-35B-A3B-WV-v6.4-12GB-SM120
+- Checkpoint `Qwen4-35B-A3B` 3,84 bpw: https://huggingface.co/Grawnch/Qwen4-35B-A3B-WV-v6.4-3.84bpw-SM120
+- Checkpoint `Inkling-2-Mini`: https://huggingface.co/Grawnch/Inkling-2-Mini-WV-SM120
+- Checkpoint `Hy4-Flash` 2,50 bpw: https://huggingface.co/Grawnch/Hy4-Flash-WV-v6.6-2.50bpw-SM120
+- Checkpoint `Hy4-Flash` NVFP4-Hybrid: https://huggingface.co/Grawnch/Hy4-Flash-WV-NVFP4-Hybrid-SM120
+- Checkpoint `Qwen3.8-27B` 2,68 bpw: https://huggingface.co/Grawnch/Qwen3.8-27B-WV-v6.3-2.68bpw-SM120
+- Checkpoint `Qwen3.8-Flash-Next 180B` 2,45 bpw: https://huggingface.co/Grawnch/Qwen3.8-Flash-Next-WV-v6-2.45bpw-SM120
+- Checkpoint `Qwen3.8-Flash-Next 180B` 2,96 bpw: https://huggingface.co/Grawnch/Qwen3.8-Flash-Next-WV-2.96bpw-SM120

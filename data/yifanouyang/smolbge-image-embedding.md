@@ -2,121 +2,114 @@
 
 ## Resumen
 
-SmolBGE (smolbge-image-embedding) es un adaptador de alineación multimodal publicado por el desarrollador independiente yifanouyang que proyecta imagenes y texto en ingles a un espacio compartido de 384 dimensiones para busqueda y recuperacion. El adaptador se entrena sobre el encoder de vision congelado de HuggingFaceTB/SmolVLM2-500M-Video-Instruct y el encoder de texto BAAI/bge-small-en-v1.5, de modo que reutiliza un modelo de texto ya habitual en pilas RAG y le anade capacidad de recuperacion visual sin generar leyendas intermedias: las imagenes se codifican directamente.
+SmolBGE es un adaptador de embedding de imagen que proyecta directamente una imagen a un vector de 384 dimensiones en el espacio textual de BGE, sin necesidad de generar un pie de foto intermedio. Lo desarrolla el usuario yifanouyang y se construye sobre dos modelos base congelados: el codificador visual de HuggingFaceTB/SmolVLM2-500M-Video-Instruct y el codificador de texto BAAI/bge-small-en-v1.5. El problema que resuelve es el de la recuperación multimodal texto-imagen: permite indexar colecciones de imágenes y buscarlas con consultas en lenguaje natural, o usarlas como componente de recuperación visual en un sistema RAG multimodal.
 
-El punto diferencial es el coste: el adaptador ocupa 3,4 MiB y solo entrena 887.424 parametros, frente a los cientos de millones de parametros congelados de los modelos base. Esto lo hace atractivo para anadir indice visual a un sistema de recuperacion que ya usa embeddings BGE de 384 dimensiones, sin cambiar la dimensionalidad del indice ni desplegar un modelo generativo multimodal.
+La relevancia del modelo está en su enfoque: en lugar de generar una descripción textual y embeberla con BGE (pipeline caption→BGE), entrena una MLP que alinea directamente la salida visual con el espacio de BGE. Según la model card, esto mejora la precisión de recuperación respecto al adaptador SmolVLM+BGE y es un 1,86× más rápido que el pipeline de caption, aunque un 5,03× más lento que el adaptador SmolVLM+BGE en procesamiento de imagen por lote 1.
 
-La licencia es Apache-2.0 para el codigo y el adaptador, aunque los modelos base y el dataset COCO conservan sus propios terminos. El modelo se publico el 21 de septiembre de 2026 y, en el momento de redactar esta ficha, no acumula descargas ni valoraciones en el Hub, por lo que su validacion externa es todavia nula.
+El repositorio ocupa 4,4 GB y contiene pesos en safetensors. La licencia es mixta (Apache-2.0 para código y pesos del adaptador, con términos separados para los modelos base y los datos). El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es un trabajo de investigación reciente y poco difundido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador MLP (768 → 768 → 384) con masked patch pooling sobre el encoder de vision congelado de SmolVLM2-500M-Video-Instruct y el encoder de texto BGE-small-en-v1.5 |
-| Parametros totales | No disponible en la model card; el adaptador entrenado declara 887.424 parametros sobre los ~500 M de SmolVLM2-500M y los ~33 M de bge-small-en-v1.5 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Texto en ingles (el adaptador alinea texto en ingles con imagenes); no se declara soporte multilingue |
-| Licencia | Apache-2.0 (codigo y adaptador); los modelos base y COCO mantienen sus propios terminos |
-| Formato de pesos | No disponible (los pesos se cargan desde el Hub; el repositorio usa Git LFS) |
-| Dimension del embedding | 384 (compartida entre imagen y texto) |
-| Tamano del adaptador | 3,4 MiB |
-| Tarea declarada (pipeline) | feature-extraction |
-| Modelos base | HuggingFaceTB/SmolVLM2-500M-Video-Instruct, BAAI/bge-small-en-v1.5 |
+| Arquitectura | Codificador visual congelado (SmolVLM2-500M-Video-Instruct) + MLP entrenada + codificador de texto congelado (BGE-small-en-v1.5); proyeccion a espacio BGE de 384 dimensiones |
+| Parametros totales | no disponible (el adaptador MLP es de tamano reducido; los modelos base suman ~500M + ~33M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el codificador de texto base es BGE-small-en-v1.5, orientado a ingles; las consultas multilingues no se han probado) |
+| Licencia | mixta: Apache-2.0 para codigo y pesos del adaptador; terminos separados para modelos base y datos (mixed-apache-mit) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos torres congeladas con un adaptador entrenable. La rama visual usa el encoder de SmolVLM2-500M-Video-Instruct, sobre cuyas caracteristicas de parche se aplica un masked patch pooling que agrega la informacion en un vector de 768 dimensiones. Ese vector pasa por un MLP 768 → 768 → 384 que lo proyecta al mismo espacio de 384 dimensiones que produce bge-small-en-v1.5 para el texto. Solo se entrena el adaptador: 887.424 parametros, segun la model card.
+SmolBGE sigue un diseno de dos torres asimetricas con encoders congelados. Por un lado, la imagen pasa por el codificador visual de SmolVLM2-500M-Video-Instruct y su salida se proyecta mediante una MLP entrenada a un vector de 384 dimensiones. Por otro, el texto se codifica con BGE-small-en-v1.5, que ya produce vectores de 384 dimensiones en su espacio nativo. La recuperacion se hace por similitud coseno entre ambos vectores. No se genera ningun texto intermedio, lo que elimina la dependencia de la calidad de un caption.
 
-El objetivo de entrenamiento combina tres terminos: perdida contrastiva bidireccional (imagen → texto y texto → imagen), destilacion sobre el centroide de las leyendas y un margen sobre negativos duros. El autor menciona como decisiones de ingenieria el cacheo de caracteristicas del backbone, parada temprana basada en validacion, una API de lotes reutilizable y la carga de pesos desde el Hub con una CLI de recuperacion. No se documenta el numero de tokens de entrenamiento ni la composicion completa del dataset, y no se indica que se haya aplicado RLHF o DPO, algo coherente con un modelo de embeddings.
-
-Los datos de alineacion proceden de una particion propia de COCO val2017: 4.000 imagenes de entrenamiento, 500 de validacion y 500 de prueba, con cinco leyendas por imagen y semilla 42. Los identificadores de imagen son disjuntos entre particiones y la de validacion se usa para seleccionar el adaptador. La model card advierte explicitamente de que la evaluacion cubre recuperacion en el dominio COCO en ingles sobre esta particion propia, no el benchmark estandar de COCO.
+El entrenamiento del adaptador utilizo 4.000 imagenes de COCO y 6.000 de Flickr8k, con un total de 49.994 descripciones asociadas. DOCCI se reservo exclusivamente para evaluacion, con un conjunto de confirmacion separado de 500 imagenes. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO; el entrenamiento se centra en la alineacion del espacio visual con el textual mediante la MLP. El codigo de entrenamiento esta disponible en `research_code/train_adapter.py`.
 
 ## Capacidades
 
-- Generacion de embeddings de imagen en un espacio de 384 dimensiones, sin generacion de leyendas intermedias.
-- Generacion de embeddings de texto en ingles en el mismo espacio, lo que permite similitud coseno directa entre ambas modalidades.
-- Recuperacion imagen → texto (buscar leyendas o descripciones para una imagen dada).
-- Recuperacion texto → imagen (buscar imagenes a partir de una consulta en lenguaje natural).
-- Construccion de indices vectoriales para RAG multimodal: los vectores de imagen pueden almacenarse en una base vectorial y reutilizarse en consultas repetidas.
-- Interfaz de linea de comandos (`smolbge --images ./photos --query "..." --top-k 5`) que devuelve rutas de archivo ordenadas y puntuaciones coseno.
-- API de Python mediante la clase `SmolBGEEmbedder`, con `encode_images` y `encode_text`.
-- Seleccion automatica de dispositivo entre CUDA, Apple MPS y CPU, con posibilidad de forzar CPU.
-- No soporta tool calling, function calling ni comportamiento de agente: es un extractor de caracteristicas, no un modelo generativo.
-- No se declaran capacidades multimodales adicionales (audio, video como entrada de inferencia documentada, thinking mode) ni soporte multilingue.
+- Generacion de embeddings de imagen de 384 dimensiones directamente en el espacio textual de BGE, sin caption intermedio.
+- Recuperacion texto-imagen mediante similitud coseno entre el vector de consulta y los vectores de imagen.
+- Recuperacion imagen-texto implícita al compartir espacio vectorial con BGE.
+- Integracion como componente de recuperacion visual en pipelines RAG multimodales.
+- Procesamiento por lotes de imagenes (`encode_images` acepta listas).
+- Codificacion de consultas textuales (`encode_text`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision generativa, audio ni modo thinking; el modelo es exclusivamente un extractor de features.
+- Capacidades multilingues no probadas; el encoder de texto base es de orientacion inglesa.
 
 ## Casos de uso
 
-- RAG multimodal sobre documentacion escaneada: indexar las paginas o figuras de un corpus PDF como imagenes y recuperarlas por similitud con la consulta del usuario, reutilizando un indice de 384 dimensiones compatible con bge-small-en-v1.5 para los fragmentos de texto.
-- Busqueda visual en catalogos de comercio electronico: codificar las fotos de producto una sola vez con `encode_images` y almacenar los vectores en una base vectorial; las consultas de los usuarios se codifican con `encode_text` y se resuelven por producto escalar, sin necesidad de etiquetar manualmente cada referencia.
-- Organizacion y deduplicacion semantica de fototecas: la CLI permite procesar una carpeta completa y devolver las imagenes mas cercanas a una descripcion, util para agrupar lotes de imagenes por contenido. La similitud imagen → imagen no esta verificada por el autor, por lo que este uso requiere validacion previa.
-- Recuperacion en conjuntos de datos de investigacion: dado un split con leyendas pareadas, el modelo sirve para construir recuperadores de referencia en experimentos de vision-lenguaje con un coste de adaptacion minimo (3,4 MiB de pesos adicionales).
-- Prototipado en entornos sin GPU: al ser un adaptador pequeno sobre un backbone de 500 M de parametros, puede ejecutarse en CPU para validar una idea de recuperacion visual antes de invertir en infraestructura mayor.
-- Prefiltrado en pipelines de moderacion o curaduria de contenido: recuperar las imagenes mas cercanas a una descripcion textual de interes para revision humana, reduciendo el volumen que un anotador debe inspeccionar.
-- Asistencia a la anotacion: dada una imagen, recuperar las leyendas mas probables del corpus indexado para proponer un borrador de etiqueta al anotador, que la revisa y corrige.
-- Indexado de archivos fotograficos de medios de comunicacion: generar un indice de 384 dimensiones por imagen para que la redaccion localice material grafico mediante consultas en lenguaje natural en lugar de depender de metadatos manuales.
+- Busqueda de imagenes por descripcion en lenguaje natural: se indexan las imagenes de una coleccion con `encode_images` y se consulta con `encode_text`, ordenando por similitud coseno. Es adecuado porque evita generar captions y reduce la latencia frente al pipeline caption→BGE (307,9 ms/imagen frente a 572,0 ms/imagen en la prueba local).
+- Componente de recuperacion visual en RAG multimodal: dado un corpus de imagenes y una pregunta del usuario, SmolBGE recupera las imagenes relevantes que luego se pasan a un modelo generativo multimodal para responder. Encaja por su vector de 384 dimensiones compatible con BGE, lo que permite mezclar indices de texto e imagen en el mismo espacio.
+- Catalogacion y busqueda en bibliotecas de imagenes: archivos fotograficos, bancos de recursos o colecciones de productos donde el usuario busca por concepto ("una persona montando en bicicleta") sin etiquetas manuales.
+- Moderacion y deduplicacion visual: comparar embeddings de imagenes para detectar duplicados o contenido similar en grandes volumenes, usando la similitud coseno como metrica.
+- Sistemas de recomendacion visual: indexar un catalogo de imagenes y recuperar las mas cercanas a una consulta o a una imagen de referencia, integrando el vector en un motor de busqueda vectorial existente.
+- Prototipado rapido de recuperacion multimodal: al usar encoders congelados y un adaptador pequeno, el coste de despliegue es bajo y permite validar pipelines de retrieval antes de invertir en modelos mayores.
+- Investigacion en alineacion de espacios vectoriales: el codigo de entrenamiento y los splits publicados permiten reproducir y extender el metodo a otros dominios o idiomas.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados sobre una particion propia de COCO val2017 (4.000 imagenes de entrenamiento, 500 de validacion, 500 de prueba, cinco leyendas por imagen, semilla 42, identificadores disjuntos). La recuperacion imagen → texto busca entre 2.500 leyendas y cuenta como acierto que cualquiera de las leyendas pareadas quede en primera posicion; la recuperacion texto → imagen busca entre 500 imagenes.
+Recall@1 texto→imagen en conjuntos de candidatos personalizados:
 
-| Metodo | Imagen → texto R@1 | Texto → imagen R@1 |
-|---|---:|---:|
-| Baseline lineal | 45,40 % | 59,84 % |
-| Adaptador publicado | 68,00 % | 60,76 % |
+| Dataset | Imagenes buscadas | SmolVLM + adaptador BGE | SmolBGE | Cambio |
+|---|---:|---:|---:|---:|
+| COCO | 500 | 60,76% | 67,00% | +6,24 pp |
+| Flickr8k | 1.089 | 44,67% | 68,13% | +23,46 pp |
+| DOCCI | 500 | 43,40% | 57,00% | +13,60 pp |
 
-La mejora en imagen → texto es de 22,6 puntos porcentuales sobre el baseline lineal, con un intervalo de confianza del 95 % obtenido por bootstrap pareado de +18,0 a +27,2 puntos. La mejora en texto → imagen es de 0,92 puntos porcentuales, sin intervalo de confianza reportado en la informacion disponible. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, COCO oficial, etc.) en la informacion disponible, y el autor advierte que la evaluacion no mide la calidad de respuesta de un sistema RAG de extremo a extremo.
+Conjunto de confirmacion DOCCI separado (500 imagenes): 63,2% Recall@1 texto→imagen.
+
+Latencia de procesamiento de imagen por lote 1, sobre las mismas 96 imagenes y tres repeticiones:
+
+| Comparacion | Baseline | SmolBGE | Diferencia |
+|---|---:|---:|---:|
+| SmolVLM + adaptador BGE | 61,2 ms/imagen | 307,9 ms/imagen | 5,03× mas lento |
+| Pipeline caption→BGE | 572,0 ms/imagen | 307,9 ms/imagen | 1,86× mas rapido |
+
+Los tiempos corresponden a una ejecucion local y no constituyen una garantia portable de velocidad. No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un modelo de embedding.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no facilitada por el autor. Como estimacion derivada del recuento de parametros, en fp16 el backbone de SmolVLM2-500M ocupa alrededor de 1 GB y bge-small-en-v1.5 alrededor de 66 MB, mas el adaptador (3,4 MiB) y las activaciones; en la practica conviene reservar del orden de 1,5 a 2,5 GB.
-- GPU recomendadas: el autor no especifica ninguna. Cualquier GPU con al menos 2-3 GB de VRAM libre es suficiente en fp16; no se requiere A100 ni H100 para inferencia.
-- Cabe en GPU de consumo: si, en cualquier tarjeta consumer con unos pocos GB de VRAM libres (por ejemplo, series GTX 10xx en adelante, RTX 20xx/30xx/40xx) y tambien en Apple MPS y CPU, que el modelo selecciona automaticamente.
-- Opciones de despliegue: paquete de Python instalado desde el repositorio de GitHub (`pip install "git+https://github.com/3513542967-creator/smolbge-image-embedding.git"`), CLI `smolbge` y API `SmolBGEEmbedder`. El autor recomienda Python 3.12 en un entorno virtual y advierte de que la primera ejecucion descarga el adaptador y ambos checkpoints base. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI; estos servidores estan orientados a generacion y no aplican a un extractor de caracteristicas.
-- Latencia y throughput estimados: no disponibles. La model card menciona una API de lotes reutilizable y cacheo de caracteristicas del backbone, pero ese cacheo se describe en el contexto del entrenamiento, no de la inferencia.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 4,4 GB y combina un encoder visual de ~500M parametros con un encoder de texto de ~33M, por lo que se recomienda una GPU con memoria suficiente para ambos encoders y el adaptador. La model card indica "suficiente memoria de acelerador".
+- GPU recomendadas: no se especifican modelos concretos; por el tamano de los encoders, una GPU consumer con 8-16 GB de VRAM deberia ser suficiente, aunque no se confirma en la informacion disponible.
+- Cabe en GPU consumer: probablemente si, dado el tamano de los modelos base, pero no se documenta una prueba concreta.
+- Opciones de despliegue: el repositorio proporciona `model.py` con la clase `ImageEmbeddingModel` y un `example.py` para inferencia; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 307,9 ms/imagen en lote 1 sobre 96 imagenes en una ejecucion local, segun la model card.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks comparables: los resultados publicados por SmolBGE corresponden a una particion propia de COCO, no al benchmark estandar, por lo que no son directamente equiparables a las cifras que publican otras familias. La comparacion se limita por tanto a caracteristicas estructurales.
-
-| Modelo | Tipo | Dimension del embedding | Parametros | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolBGE (este modelo) | Adaptador sobre SmolVLM2-500M + bge-small-en-v1.5 | 384 | 887.424 entrenables (backbones congelados) | Apache-2.0 (adaptador y codigo) | Hugging Face Hub y GitHub |
-| CLIP ViT-B/32 | Modelo contrastivo imagen-texto de extremo a extremo | 512 | ~151 M (orden de magnitud) | MIT (segun el repositorio original) | Ampliamente disponible |
-| SigLIP base (patch16-224) | Modelo contrastivo imagen-texto de extremo a extremo | 768 | No disponible | Apache-2.0 (segun el repositorio original) | Ampliamente disponible |
-| BAAI/bge-small-en-v1.5 | Solo texto, sin rama visual | 384 | ~33 M | MIT (segun el repositorio original) | Hugging Face Hub |
-| HuggingFaceTB/SmolVLM2-500M-Video-Instruct | Modelo generativo vision-lenguaje (no produce embeddings) | No aplica | ~500 M | Apache-2.0 (segun el repositorio original) | Hugging Face Hub |
+| SmolBGE | Encoders congelados ~500M + ~33M + MLP | no disponible | Imagen→vector BGE 384-d directo | Mixta Apache-2.0/MIT con terminos de modelos base | Hugging Face |
+| SmolVLM + adaptador BGE | SmolVLM2-500M + BGE-small | no disponible | Imagen→caption→BGE o adaptador | Segun modelos base | Referencia interna de la model card |
+| Pipeline caption→BGE | Modelo de caption + BGE-small | no disponible | Caption textual intermedio | Segun componentes | Referencia interna de la model card |
 
-Rendimiento comparado: no disponible. El autor no publica comparaciones contra CLIP, SigLIP ni otros recuperadores en la informacion proporcionada.
+No se dispone de datos de otros modelos de embedding de imagen comparables en la informacion proporcionada; la comparativa se limita a las alternativas evaluadas por el propio autor.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo entrena 887.424 parametros; toda la capacidad representacional depende de los backbones congelados, por lo que su techo esta acotado por ellos.
-- La evaluacion se limita a recuperacion en el dominio COCO y en ingles sobre una particion propia; no es el benchmark estandar de COCO y no hay resultados fuera de ese dominio.
-- No se mide la calidad de respuesta de un RAG de extremo a extremo: el autor lo advierte de forma explicita.
-- Posible exposicion a los datos de preentrenamiento de los modelos base (contaminacion), ya que COCO es un corpus muy extendido.
-- La calidad de recuperacion entre dominios distintos de COCO y la recuperacion imagen → imagen no estan verificadas por el autor.
-- El texto de consulta esta pensado para ingles; el encoder BGE-small-en-v1.5 es monolingue y no se declara soporte para castellano ni otros idiomas.
-- No genera leyendas ni texto: no sirve como modelo generativo ni para tareas de respuesta a preguntas sin un componente adicional.
-- Licencia Apache-2.0 para el codigo y el adaptador, pero los modelos base y COCO conservan sus propios terminos; un uso comercial debe revisar `THIRD_PARTY.md` y las licencias de SmolVLM2-500M, bge-small-en-v1.5 y el corpus de evaluacion.
-- Riesgo de alucinacion: no aplica en el sentido generativo porque el modelo no produce texto libre, pero si puede devolver recuperaciones irrelevantes con puntuaciones altas cuando la consulta cae fuera de la distribucion del dominio de entrenamiento.
-- Madurez baja: cero descargas y cero valoraciones en el Hub en el momento de la consulta, un unico autor y un repositorio de 0,0 GB declarado, sin validacion independiente conocida.
-- El repositorio ocupa 0,0 GB segun el Hub y el adaptador 3,4 MiB, de modo que el coste real de despliegue esta dominado por la descarga de los checkpoints base, no por el adaptador.
-- Se aconseja almacenar los vectores de imagen en una base vectorial y reutilizarlos, en lugar de reencodificar la carpeta en cada consulta, para evitar latencias innecesarias.
+- OCR no probado: el modelo no ha sido evaluado en recuperacion de texto dentro de imagenes.
+- Indices mixtos no probados: no se ha validado la combinacion de indices de texto e imagen en el mismo espacio vectorial.
+- Consultas multilingues no probadas: el encoder de texto base es BGE-small-en-v1.5, orientado al ingles, por lo que el rendimiento en castellano u otros idiomas es incierto.
+- Calidad de respuesta RAG no evaluada: solo se mide la recuperacion, no la calidad final de las respuestas generadas en un pipeline RAG.
+- Riesgo de alucinacion: al ser un extractor de features, no genera texto, pero la recuperacion puede devolver imagenes irrelevantes si la consulta queda fuera de la distribucion de entrenamiento (COCO y Flickr8k).
+- Sesgos: no se documentan analisis de sesgos; el entrenamiento se limita a COCO y Flickr8k, lo que puede introducir sesgos de dominio y de composicion del dataset.
+- Licencia: el adaptador y el codigo son Apache-2.0, pero los modelos base y los datos tienen terminos separados que deben revisarse antes de uso comercial.
+- Latencia: es 5,03× mas lento que el adaptador SmolVLM+BGE en procesamiento de imagen, aunque 1,86× mas rapido que el pipeline caption→BGE.
+- Madurez: 0 descargas y 1 like, creado en septiembre de 2026; es un trabajo de investigacion reciente sin validacion externa.
+- Los tiempos de latencia son de una ejecucion local y no garantizan rendimiento portable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yifanouyang/smolbge-image-embedding
-- Repositorio GitHub: https://github.com/3513542967-creator/smolbge-image-embedding
-- Model card ampliada: https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/MODEL_CARD.md
-- README en chino: https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/README_zh-CN.md
-- Guia de reproduccion del entrenamiento y la evaluacion: https://github.com/3513542967-creator/smolbge-image-embedding/blob/main/docs/REPRODUCE.md
-- Codigo de modelado: https://github.com/3513542967-creator/smolbge-image-embedding/blob/main/src/smolbge_image_embedding/modeling.py
-- Resultados completos de evaluacion: https://github.com/3513542967-creator/smolbge-image-embedding/blob/main/results/evaluation.json
-- Identificadores exactos de las particiones: https://github.com/3513542967-creator/smolbge-image-embedding/blob/main/data/splits/coco5k_seed42.json
-- Terminos de terceros: https://github.com/3513542967-creator/smolbge-image-embedding/blob/main/THIRD_PARTY.md
-- Modelo base de vision: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
-- Modelo base de texto: https://huggingface.co/BAAI/bge-small-en-v1.5
-
-Nota: la busqueda web realizada no devolvio resultados relevantes sobre este modelo; las entradas obtenidas correspondian a paginas corporativas de Microsoft sin relacion con la ficha.
+- Metodo (STUDY.md): https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/STUDY.md
+- Reproduccion (REPRODUCE.md): https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/REPRODUCE.md
+- Licencia de pesos (WEIGHTS_LICENSE.md): https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/WEIGHTS_LICENSE.md
+- Atribucion de datos (ATTRIBUTION.md): https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/ATTRIBUTION.md
+- Detalles de evaluacion (results/evaluation.json): https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/results/evaluation.json
+- Huellas de splits (splits/index.json): https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/splits/index.json
+- Protocolo de latencia (results/latency.json): https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/results/latency.json
+- Codigo de entrenamiento (research_code/train_adapter.py): https://huggingface.co/yifanouyang/smolbge-image-embedding/blob/main/research_code/train_adapter.py
+- Modelo base visual: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
+- Modelo base textual: https://huggingface.co/BAAI/bge-small-en-v1.5

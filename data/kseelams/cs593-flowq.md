@@ -2,99 +2,96 @@
 
 ## Resumen
 
-FlowQ DSRL checkpoints es una colección de pesos entrenados dentro del proyecto CS593 FlowQ, orientada a control robótico mediante políticas de flujo (flow matching) combinadas con aprendizaje por refuerzo offline/online (DSRL, *Diffusion/Flow Steering Reinforcement Learning*). El autor publica en Hugging Face los checkpoints resultantes de entrenar sobre tres tareas del simulador robosuite: Lift, Can y Square. No se trata de un modelo de lenguaje, sino de artefactos de investigación para manipulación robótica en simulación.
+FlowQ es un prototipo de investigación desarrollado por el usuario kseelams (aparentemente en el contexto de un curso CS593) que extiende la estimación de valor y el gating de acciones al estilo Q2RL a políticas de imitación basadas en flow matching congeladas. El trabajo se centra en el entrenamiento y evaluación de Flow BC (behavioral cloning con flow matching) sobre las tareas Lift, Can y Square del benchmark Robomimic, usando únicamente las demostraciones públicas de competencia humana (PH).
 
-El paquete contiene dos tipos de artefactos: por un lado, políticas base congeladas de *behavior cloning* (BC) implementadas como flujos (`bc/<task>/bc/flow.pt`); por otro, checkpoints DSRL (`dsrl.pt`) que "dirigen" esas políticas congeladas sin modificarlas, y que solo cargan si el hash SHA-256 del flujo BC correspondiente coincide. Cada checkpoint va acompañado de `config.json`, `summary.json` y `evaluations.json` con evaluaciones emparejadas BC frente a DSRL.
+El repositorio implementa una política híbrida: un flujo gaussiano de seis dimensiones para el brazo robótico y una cabeza categórica de tres clases para el gripper, con una MLP de velocidad de dos capas ocultas y anchura 128. La evaluación se realiza en bucle cerrado sobre el simulador robosuite 1.4.1 con MuJoCo 3.2.6, sin requerir GPU.
 
-La relevancia es acotada pero clara para quien investiga RL sobre políticas generativas: los resultados muestran mejoras sustanciales de éxito en Lift (46% a 92%) y Can (52% a 88%) con 100k pasos online, y también documentan un fallo (Square, divergencia del crítico, 0% frente a 8%). El entrenamiento se realizó en una RTX 5080 en float64. La información pública no incluye arquitectura detallada, número de parámetros ni licencia.
+Es relevante como material reproducible de investigación en imitación robótica y como base para pipelines de RL latente inspirados en DSRL, aunque el propio autor advierte que no se reclama ninguna mejora de RL y que la etapa de gating con Q entrenado no se ha ejecutado. No es un modelo de lenguaje ni un modelo generativo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de flujo (flow matching) congelada + módulo DSRL de steering; detalles internos no disponibles |
+| Arquitectura | Política híbrida flow matching (MLP de velocidad) + cabeza categórica para gripper |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (control robótico, no texto) |
-| Tipos de cuantizacion | no disponible; entrenamiento en float64 |
-| Idiomas soportados | no aplica |
+| Longitud de contexto | no aplica (política de control robótico, estado de 19 o 23 dimensiones) |
+| Tipos de cuantizacion | no disponible (entrenamiento e inferencia en CPU con torch 2.5.1+cpu) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch): `dsrl.pt`, `flow.pt`, junto a `config.json`, `summary.json`, `evaluations.json` |
+| Formato de pesos | flow.pt (PyTorch), checkpoints locales; no se distribuyen pesos preentrenados en el repo |
 
 ## Arquitectura y entrenamiento
 
-La propuesta combina una política BC preentrenada basada en flujos (modelo generativo que produce acciones por integración de un campo de velocidades) que permanece congelada, con un módulo DSRL que la dirige durante la inferencia. El cargador verifica el SHA-256 del flujo BC para garantizar que cada `dsrl.pt` se empareja con la política exacta sobre la que fue entrenado; mezclar artefactos provoca fallo de carga. Los checkpoints se entrenaron en una GPU RTX 5080 con precisión float64.
+La política combina un flujo gaussiano de seis dimensiones para las acciones del brazo con una cabeza categórica de tres clases sobre {-1, 0, +1} para el gripper, replicando la operación de signo de PandaGripper. La MLP de velocidad tiene dos capas ocultas de anchura 128 y salida acotada suave `6*tanh(raw_velocity/6)`. El muestreo integra 16 pasos RK4 y aplica tanh al final. Durante el entrenamiento BC, los objetivos del brazo usan `atanh(0.999*action)`; no hay recorte en inferencia.
 
-El entrenamiento DSRL se realizó con 100k pasos online, con una relación *update-to-data* (utd) de 20 en las ejecuciones principales y utd 5 en una variante para Square. Existen también pruebas pequeñas (warmup, offline, 5k online, distintos valores de beta KL de 1 y 10) y una prueba "dual RL" con fases T1–T3. Los buffers de replay (139 MB) no se incluyen porque no son necesarios para inferencia. No se documentan en la información disponible el número de tokens/datos de entrenamiento de la política BC, la composición del dataset ni el uso de RLHF/DPO (no aplica en este dominio).
+El estado físico concatena `robot0_eef_pos`, `robot0_eef_quat` (xyzw), `robot0_gripper_qpos` y `object` (nombre vivo `object-state`), con dimensión 19 para Lift y 23 para Can/Square. La normalización se ajusta solo con demostraciones de entrenamiento, con un suelo de desviación estándar de 0.02. No se usan time-to-go, historial de acciones, imágenes ni chunks de acciones. El entrenamiento se realizó con 10.000 actualizaciones BC por tarea sobre las máscaras oficiales de Robomimic (36/4 demostraciones para Lift, 180/20 para Can y Square). Además, el repositorio incluye un pipeline de RL latente inspirado en DSRL (`flowq/dsrl.py` y `flowq/dsrl_runner.py`) con crítico de acción, crítico de ruido y actor gaussiano, pero solo con pruebas algorítmicas y un smoke check acotado, sin experimento completo de mejora en robótica.
 
 ## Capacidades
 
-- Control robótico en simulación para tareas de manipulación de robosuite: Lift, Can y Square.
-- Generación de acciones mediante políticas de flujo (flow matching) con steering por RL.
-- Evaluación emparejada BC frente a DSRL mediante el runner `flowq.dsrl_runner eval`.
-- Verificación de integridad por hash SHA-256 entre checkpoint DSRL y flujo BC.
-- Variantes de configuración: distintos seeds, valores de utd (5 y 20), betas KL (1 y 10) y fases de entrenamiento (warmup, offline, online).
-- No soporta tool calling, agentes multi-paso, multilingüismo, visión, audio ni modos de razonamiento; es un artefacto específico de robótica.
+- Control robótico de manipulación en bucle cerrado para las tareas Lift, Can y Square de Robomimic.
+- Generación de acciones continuas del brazo mediante integración de flow matching (16 pasos RK4).
+- Clasificación discreta del estado del gripper (abrir, mantener, cerrar).
+- Evaluación reproducible con semillas de reset 30000–30019 y horizontes de 300 (Lift, Can) y 500 (Square).
+- Pipeline de estimación de valor y gating de acciones al estilo Q2RL implementado (no ejecutado con política entrenada).
+- Pipeline de RL latente inspirado en DSRL con crítico de acción, crítico de ruido y actor gaussiano (solo pruebas y smoke check).
+- No soporta tool calling, agentes multi-paso, multilingüismo ni visión.
 
 ## Casos de uso
 
-- Investigación en RL sobre políticas generativas: usar los checkpoints para reproducir la mejora documentada en Lift (46% a 92%) y Can (52% a 88%) y comparar contra la política BC congelada usando `evaluations.json`.
-- Estudio de estabilidad del crítico: el caso Square con utd 20 (0% frente a 8%, crítico divergente) sirve como referencia negativa para analizar divergencia y ajustar hiperparámetros como utd o beta KL.
-- Ablaciones de utd: comparar `dsrl_full_seed0_utd20` con `square_utd5_seed0` para medir el efecto de la relación update-to-data en el éxito de la tarea.
-- Barrido de beta KL: las pruebas pequeñas `B_*`, `C_*`, `D_*`, `E_*` sobre Can permiten analizar el efecto de beta KL 1 frente a 10 en evaluaciones de 20 episodios.
-- Comparación dual RL frente a DSRL puro: usar `nov15/dual_small_can/T3_online` (80% frente a 60%) y `T3_dsrl_only` (75% frente a 60%) como referencia emparejada.
-- Reproducibilidad de experimentos: el emparejamiento por SHA-256 y los ficheros `config.json`/`summary.json` permiten reconstruir exactamente las condiciones de cada ejecución en un pipeline de investigación.
+- Reproducción de experimentos de behavioral cloning con flow matching: el repositorio permite entrenar y evaluar políticas desde las demostraciones originales de Robomimic con comandos concretos y registros JSON de procedencia.
+- Investigación en imitación robótica de bajo coste: todo el pipeline se valida en CPU con torch 2.5.1+cpu, sin necesidad de GPU, lo que facilita su uso en entornos docentes o de laboratorio con recursos limitados.
+- Base para experimentos de RL latente sobre políticas congeladas: el módulo DSRL implementado permite estudiar cómo un crítico de acción y un crítico de ruido pueden destilar valores a través del flujo congelado.
+- Auditoría de datasets y checkpoints de referencia: los scripts `audit_reference_checkpoint.py` y `audit-data` verifican máscaras de entrenamiento/validación y metadatos de versión de robosuite.
+- Estudio de políticas híbridas continuo-discretas: la combinación de flujo gaussiano para el brazo y cabeza categórica para el gripper sirve como caso de estudio de densidades mixtas (Lebesgue para el brazo, medida de conteo para el gripper).
+- Docencia en robótica y aprendizaje por imitación: el prototipo incluye configuración reproducible, dependencias fijadas y registros de evaluación compactos adecuados para prácticas guiadas.
 
 ## Benchmarks y rendimiento
 
-Resultados de éxito publicados en la model card (evaluaciones emparejadas BC frente a DSRL):
+| Tarea | Éxito en bucle cerrado | Horizonte de evaluación | Interacciones de evaluación |
+|---|---:|---:|---:|
+| Lift | 12/20 (60%) | 300 | 3.007 |
+| Can | 12/20 (60%) | 300 | 3.758 |
+| Square | 3/20 (15%) | 500 | 8.971 |
 
-| Carpeta | Tarea | Configuración | Éxito DSRL | Éxito BC |
-|---|---|---|---|---|
-| `preliminary/dsrl_full_seed0_utd20/lift` | Lift | seed 0, utd 20, 100k | 92% | 46% |
-| `preliminary/dsrl_full_seed0_utd20/can` | Can | seed 0, utd 20, 100k | 88% | 52% |
-| `preliminary/dsrl_full_seed0_utd20/square` | Square | seed 0, utd 20, 100k (crítico divergente) | 0% | 8% |
-| `nov15/dsrl_full_seed1/lift` | Lift | seed 1, utd 20, 100k | 88% | 46% |
-| `nov15/dsrl_full_seed1/can` | Can | seed 1, utd 20, 100k | 78% | 52% |
-| `nov15/square_utd5_seed0` | Square | seed 0, utd 5, 100k | 8% | 8% |
-| `nov15/dual_small_can/T3_online` | Can | dual RL, fase online | 80% | 60% |
-| `nov15/dual_small_can/T3_dsrl_only` | Can | DSRL puro de referencia | 75% | 60% |
-
-Las pruebas pequeñas sobre Can (`B_*`, `C_*`, `D_*`, `E_*`) reportan evaluaciones de 20 episodios, pero los porcentajes concretos no se detallan en la información disponible. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este tipo de artefacto.
+Resultados de un único seed de entrenamiento (0), 10.000 actualizaciones BC por tarea y semillas de reset 30000–30019. Los modelos se mantuvieron congelados durante la evaluación. El autor advierte que Square sigue siendo débil y que estas evaluaciones pequeñas no constituyen evidencia de mejora estadísticamente significativa. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño de los checkpoints no se especifica en la información proporcionada.
-- GPU de entrenamiento documentada: NVIDIA RTX 5080 en float64.
-- GPU recomendadas para inferencia: no disponible; al ser políticas pequeñas de robótica, es plausible que quepan en GPU de consumo, pero no hay datos que lo confirmen.
-- Despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican). La inferencia se realiza con el runner del proyecto: `python -m flowq.dsrl_runner eval --checkpoint <dsrl.pt> --flow <flow.pt> --out <dir>`.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: los buffers de replay (139 MB) no se incluyen ni son necesarios para inferencia.
+- VRAM estimada para inferencia: no aplica; el prototipo se valida en CPU con torch 2.5.1+cpu.
+- GPU recomendadas: ninguna requerida. El autor indica explícitamente que no se necesita GPU.
+- Cabe en cualquier equipo consumer: el repositorio pesa 0,1 GB y el entrenamiento/evaluación se ejecuta en CPU.
+- Opciones de despliegue: ejecución directa con Python 3.10.22, robosuite 1.4.1 y MuJoCo 3.2.6 mediante los runners `flowq.runner` y `scripts/rollout_bc.py`; no se contemplan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Tareas | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FlowQ DSRL checkpoints | Política de flujo + RL (robótica) | Lift, Can, Square (robosuite) | no aplica | no disponible | Hugging Face (`kseelams/cs593-flowq`) |
-| Políticas BC base del mismo repo | Behavior cloning con flujos | Lift, Can, Square | no aplica | no disponible | Incluidas en el mismo repo |
-| Alternativas externas (p. ej. políticas RL/IL para robosuite) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FlowQ | Flow matching BC + gating Q2RL (prototipo) | Lift, Can, Square | Estado 19/23 dim | no disponible | Repo de código, sin pesos preentrenados |
+| Q2RL (referencia) | Value estimation + action gating | Robomimic | no disponible | no disponible | Referencia citada, no comparada bit a bit |
+| DSRL (inspiración) | RL latente sobre políticas congeladas | Robótica | no disponible | no disponible | Pipeline implementado parcialmente en FlowQ |
 
-No se dispone de información sobre modelos comparables externos en la documentación proporcionada; la única comparación documentada es interna (DSRL frente a BC).
+No se dispone de datos comparativos de rendimiento frente a Q2RL ni DSRL en la información proporcionada; el propio autor señala que la diferencia de versión de MuJoCo (3.1.6 en Q2RL frente a 3.2.6 en FlowQ) impide una reproducción bit a bit.
 
 ## Limitaciones y advertencias
 
-- Ámbito muy restringido: solo tres tareas de robosuite (Lift, Can, Square); no es un modelo de propósito general.
-- Resultados frágiles en Square: con utd 20 el crítico divergió y el éxito cayó a 0% (frente al 8% de BC); con utd 5 no hubo mejora (8% frente a 8%).
-- Dependencia estricta del emparejamiento: cada `dsrl.pt` solo carga con su `flow.pt` correspondiente (verificación SHA-256); no es posible reutilizar checkpoints con otras políticas BC.
-- Sin buffers de replay incluidos: no se puede reentrenar ni continuar el entrenamiento a partir de los artefactos publicados.
-- Entrenamiento en float64: puede implicar requisitos de memoria mayores de lo habitual en inferencia si se mantiene la precisión.
-- Licencia no especificada: no se puede asumir uso comercial; conviene contactar con el autor antes de cualquier uso en producción.
-- Sin datos de sesgos, alucinación o multilingüismo (no aplican al dominio), pero tampoco hay información sobre robustez sim-to-real.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por terceros.
-- No se documentan parámetros, arquitectura interna ni composición del dataset de entrenamiento.
+- Solo se ha completado la etapa 1 (entrenamiento y evaluación de Flow BC); no se ha ejecutado el piloto de gating Q con política entrenada y no se reclama ninguna mejora de RL.
+- Los resultados provienen de un único seed de entrenamiento y evaluaciones pequeñas (20 episodios por tarea), sin significación estadística.
+- Square obtiene solo un 15% de éxito, lo que indica un rendimiento débil en esa tarea.
+- No se distribuyen datasets, pesos preentrenados, vídeos ni trayectorias crudas en el repositorio Git; solo código, configuraciones y registros compactos.
+- La diferencia de versión de MuJoCo respecto a Q2RL (3.2.6 frente a 3.1.6) impide una reproducción bit a bit de la referencia.
+- No se permite la conversión automática de versión de dataset; los metadatos deben reportar robosuite 1.4.1 y no se deben sustituir por descargas convertidas a v1.5.1.
+- Licencia no especificada, lo que impide evaluar restricciones de uso comercial.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, multilingüismo ni visión, por lo que no aplican las advertencias típicas de alucinación en texto.
+- El pipeline DSRL solo cuenta con pruebas algorítmicas y un smoke check acotado; no hay evidencia de mejora en robótica real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kseelams/cs593-flowq
-- Repositorio del proyecto (referenciado en la model card como "project repo root", sin URL explícita): no disponible
-- Paper, blog o demo: no disponible
+- Paper de referencia citado en tags (arXiv:1810.01367): https://arxiv.org/abs/1810.01367
+- Dataset oficial de demostraciones: https://huggingface.co/datasets/theaiinstitute/q2rl_robomimic_datasets (revisión ba3b72ac9f372634a1b7293f140bc3bd0f3acf89)
+- Informe del proyecto: docs/REPORT.md (dentro del repositorio)
+- Métricas de todas las tareas: results/bc_stage1_all_tasks.json (dentro del repositorio)
+- Auditoría de referencia: docs/REFERENCE_AUDIT.md (dentro del repositorio)
+- Documentación DSRL: docs/DSRL.md (dentro del repositorio)

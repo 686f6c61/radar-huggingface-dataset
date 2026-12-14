@@ -2,105 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-MLX-mxfp8 es una conversión a formato MLX con cuantización mxfp8 (microscaling de 8 bits) del modelo Qwen4-35B-A3B de Alibaba Qwen, realizada por el usuario divinetribe para su ejecución en Apple Silicon. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35 mil millones de parámetros nominales (A3B indica aproximadamente 3 mil millones de parámetros activos por token), aunque los pesos publicados en safetensors suman 55.964.637.075 parámetros totales, probablemente por incluir el codificador visual y los pesos en formato de precisión completa de los expertos.
+Qwen4-35B-A3B-FP8-MLX-mxfp8 es una conversión a formato MLX del modelo Qwen4-35B-A3B publicado por el equipo Qwen, preparada por el usuario divinetribe (Matt Macosko, Nice Dreamz) para su ejecución local en Apple Silicon. Se trata de una cuantización en 8 bits con microscaling (mxfp8) realizada directamente sobre los pesos oficiales en FP8 de Qwen, en lugar de partir de los pesos bf16, con el objetivo de mantenerse lo más cerca posible de la distribución numérica original. El repositorio incluye también las capacidades de visión del modelo base, ya que el pipeline declarado es image-text-to-text.
 
-La aportación de esta ficha no es un modelo nuevo, sino una distribución práctica: parte de los pesos oficiales FP8 de Qwen en lugar de los bf16, y los mantiene en mxfp8, de modo que el resultado se aproxima más a lo que Qwen publicó originalmente. Incluye capacidad de visión (pipeline image-text-to-text) y está pensado para ejecutarse en local en Macs con memoria unificada de 64 GB o más mediante la librería mlx-vlm.
+El modelo base es un MoE de 35B parámetros totales con 3B activos (según el sufijo A3B de su nombre), lo que lo sitúa en la categoría de modelos grandes con activación dispersa, pensados para obtener un rendimiento cercano a modelos densos de mayor tamaño con un coste de cómputo por token mucho menor. La conversión está pensada específicamente para Macs con memoria unificada abundante (el autor indica unos 64 GB o más) y se ejecuta con la librería mlx-vlm.
 
-Es relevante ahora porque demuestra que un MoE de 35B con visión puede correr en un MacBook de gama alta con un consumo de memoria de unos 61 GB en pico y velocidades de decodificación de aproximadamente 43,7 tokens por segundo, lo que abre la puerta a flujos agénticos y de codificación local sin depender de la nube.
+La relevancia de esta ficha es doble: por un lado, documenta una de las pocas conversiones que parten del FP8 oficial en lugar del bf16, lo que según el autor mejora la fidelidad respecto al modelo original; por otro, incluye una comparativa empírica de 36 tareas locales ejecutadas en un Mac de 128 GB, con métricas de calidad, tiempo y memoria pico. La licencia es Apache 2.0, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), con codificador visual; tipo qwen4_moe |
-| Parametros totales | 55.964.637.075 (safetensors); nominal 35B segun nombre del modelo base |
-| Parametros activos | Aproximadamente 3B por token (sufijo A3B del modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | mxfp8 (microscaling FP8, 8 bits); el modelo base ofrece FP8 y bf16 |
-| Idiomas soportados | Ingles (etiqueta `en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (mxfp8), libreria mlx / mlx-vlm |
+| Arquitectura | MoE (mezcla de expertos), familia Qwen4, implementación qwen4_moe en mlx-vlm |
+| Parámetros totales | 35B (según el identificador del modelo; recuento no verificado por el autor de la ficha) |
+| Parámetros activos | 3B (según el sufijo A3B del identificador) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | mxfp8 (8 bits con microscaling), derivada de los pesos oficiales FP8 de Qwen |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato MLX (librería mlx) |
+| Tamaño del repositorio | 58,2 GB |
+| Pipeline | image-text-to-text (visión + texto) |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Librería de ejecución | mlx-vlm 0.8.2 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con aproximadamente 35 mil millones de parámetros totales y unos 3 mil millones activos por token, lo que reduce el coste computacional por token frente a un denso equivalente. Incluye un codificador visual que habilita la entrada de imágenes junto con texto (image-text-to-text).
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE): 35B parámetros totales de los que se activan aproximadamente 3B por token, lo que reduce el coste computacional de la inferencia frente a un modelo denso del mismo tamaño. La conversión aquí documentada no modifica la arquitectura ni reentrena el modelo: parte de los pesos oficiales en FP8 publicados por Qwen y los transforma a mxfp8 para el runtime MLX, manteniendo el esquema de cuantización de 8 bits con microscaling. El pipeline image-text-to-text indica que el modelo incorpora un codificador visual y es capaz de procesar imágenes además de texto.
 
-Esta distribución concreta no entrena el modelo: parte de los pesos oficiales FP8 publicados por Qwen y los convierte a mxfp8 para MLX, conservando el escalado microscópico por bloques. Según el autor, esta ruta de conversión (FP8 oficial en lugar de bf16) obtiene mejores resultados que otras builds comunitarias de 8 bits probadas. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base dentro de la información proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineación, ya que la model card de esta conversión no los detalla. La innovación técnica destacable de esta ficha es el punto de partida: la mayoría de las conversiones comunitarias para Mac parten de los pesos bf16, mientras que esta parte del FP8 oficial, lo que según el autor preserva mejor el comportamiento numérico del modelo original. El autor menciona también una variante del modelo base con MTP (multi-token prediction), aunque esta conversión no la emplea.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno.
-- Generación y revisión de código; el autor reporta un 99,22% en su prueba de comprobaciones de código.
-- Redacción y escritura evaluada por jueces (7,5 sobre 10 en la prueba del autor).
-- Comprensión de imágenes y texto (pipeline image-text-to-text, codificador visual incluido).
-- Ejecución local en Apple Silicon mediante mlx-vlm 0.8.2 o superior.
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto en inglés con razonamiento multi-paso.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), incluyendo descripción y respuesta a preguntas sobre imágenes.
+- Ejecución local en Apple Silicon mediante MLX y mlx-vlm, sin dependencia de servicios en la nube.
+- Soporte de tareas de código: la comparativa del autor incluye comprobaciones de código con una tasa de acierto del 99,22 % en su suite de 16 tareas.
+- Soporte de tareas de escritura evaluadas por jueces, con una puntuación media de 7,5 sobre 10 en la suite del autor.
+- Ejecución en modo agente local: el autor lo emplea como modelo diario en su propio Mac y lo integra en su proyecto claude-code-local.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Asistente de codificación local: el modelo alcanza un 99,22% en las comprobaciones de código de la prueba del autor y puede integrarse en editores o terminales en un Mac con 64 GB o más, sin enviar código a servicios externos.
-- Atención al cliente automatizada: genera respuestas multi-turno redactadas con calidad (7,5/10 en escritura juzgada) y puede gestionar conversaciones de negocio con contexto, siempre que el contexto quepa en la ventana del modelo base.
-- Automatización de tareas de negocio: el autor lo valida con 16 trabajos de negocio reales (código más escritura juzgada), lo que lo hace adecuado para pipelines internos de generación de informes, correos y resúmenes.
-- Procesamiento de documentos con imágenes: al incluir visión, puede extraer información de capturas, formularios escaneados o gráficos y combinarla con texto en una sola pasada.
-- Prototipado y experimentación en investigación: al ser Apache 2.0 y ejecutable en local, sirve para reproducir experimentos de MoE y cuantización sin coste de API.
-- Inferencia en el borde (edge) para privacidad: al correr íntegramente en un Mac, permite tratar datos sensibles (sanitarios, legales, financieros) sin salir del dispositivo.
-- Desarrollo de agentes locales: con una decodificación de unos 43,7 tokens por segundo y procesamiento de prompt de unos 2.050 tokens por segundo, es viable para bucles agénticos de varios pasos en local.
+- Asistente de código local en Mac: el modelo puede integrarse en flujos tipo agente (el autor lo usa con claude-code-local) para generar, revisar y corregir código sin enviar datos a la nube, aprovechando su tasa de acierto del 99,22 % en comprobaciones de código de la suite del autor.
+- Atención al cliente automatizada en local: genera respuestas multi-turno en inglés para consultas como el estado de un pedido; el ejemplo de la model card muestra precisamente una respuesta a un cliente preguntando cuándo se envía su pedido.
+- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer y resumir información de capturas, formularios escaneados o diagramas en un flujo local.
+- Evaluación y redacción de textos de negocio: la suite del autor incluye tareas de escritura juzgada, donde el modelo obtiene 7,5/10, adecuado para borradores de correos, informes y respuestas comerciales.
+- Prototipado de agentes autónomos en estación de trabajo: con ~43,7 tokens/s de decodificación y ~2.050 tokens/s de procesamiento de prompt en un M5 de 128 GB, es viable para bucles de agente con varias llamadas por minuto.
+- Investigación sobre cuantización: sirve como referencia para estudiar el impacto de partir de FP8 frente a bf16 en conversiones MLX, gracias a la comparativa pública del autor con otras cinco variantes de Qwen4.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local con MLX, los datos no salen del equipo, lo que encaja en contextos con restricciones de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-El autor publica una prueba propia de 16 tareas de negocio (comprobaciones de código más escritura juzgada) ejecutada en un Mac M5 de 128 GB. No son benchmarks académicos estándar (MMLU, HumanEval, GSM8K), por lo que deben interpretarse como una comparativa interna del autor.
+La model card incluye una comparativa propia del autor (16 tareas de negocio, mismas prompts y ajustes, un Mac M5 de 128 GB). No son benchmarks académicos estándar (MMLU, HumanEval, GSM8K) y no se han publicado resultados de esos benchmarks en la información disponible.
 
 | Puesto | Modelo | Final | Código | Escritura (0-10) | Tiempo | Memoria pico |
 |---|---|---|---|---|---|---|
-| 1 | Esta build (Qwen4 FP8 oficial a MLX mxfp8) | 94,30% | 99,22% | 7,5 | 39,0 min | 61,0 GB |
-| 2 | Qwen4 8-bit (group size 32) | 91,41% | 97,35% | 7,0 | 36,8 min | 67,1 GB |
-| 3 | Qwen4 8-bit con MTP | 91,36% | 97,20% | 7,0 | 34,0 min | 64,6 GB |
-| 4 | Qwen4 6-bit | 89,47% | 96,72% | 6,4 | 36,3 min | 48,6 GB |
-| 5 | DaisyRose-27B bf16 | 86,66% | 97,16% | 5,2 | 275,1 min | 59,1 GB |
-| 6 | Qwen4 uncensored 8-bit | 85,66% | 92,66% | 6,8 | 44,8 min | 67,6 GB |
-| 7 | Inkling 2 Mini | 84,78% | 95,94% | 4,9 | 81,8 min | 32,6 GB |
-| 8 | Qwen4 4-bit | 80,72% | 88,62% | 6,1 | 63,0 min | 35,6 GB |
+| 1 | Esta conversión (Qwen4 FP8 oficial → MLX mxfp8) | 94,30 % | 99,22 % | 7,5 | 39,0 min | 61,0 GB |
+| 2 | Qwen4 8-bit (group size 32) | 91,41 % | 97,35 % | 7,0 | 36,8 min | 67,1 GB |
+| 3 | Qwen4 8-bit con MTP | 91,36 % | 97,20 % | 7,0 | 34,0 min | 64,6 GB |
+| 4 | Qwen4 6-bit | 89,47 % | 96,72 % | 6,4 | 36,3 min | 48,6 GB |
+| 5 | DaisyRose-27B bf16 | 86,66 % | 97,16 % | 5,2 | 275,1 min | 59,1 GB |
+| 6 | Qwen4 uncensored 8-bit | 85,66 % | 92,66 % | 6,8 | 44,8 min | 67,6 GB |
+| 7 | Inkling 2 Mini | 84,78 % | 95,94 % | 4,9 | 81,8 min | 32,6 GB |
+| 8 | Qwen4 4-bit | 80,72 % | 88,62 % | 6,1 | 63,0 min | 35,6 GB |
 
-Rendimiento de inferencia reportado: aproximadamente 43,7 tokens por segundo en decodificación y unos 2.050 tokens por segundo en procesamiento de prompt, en un Mac M5 de 128 GB.
+Métricas de velocidad declaradas por el autor en el mismo equipo: ~43,7 tokens/s en decodificación y ~2.050 tokens/s en procesamiento de prompt. 15 de las 16 tareas se superaron sin errores.
 
 ## Requisitos de hardware
 
-- Memoria unificada: se recomienda un Mac con 64 GB o más; el autor reporta un pico de 61,0 GB durante su prueba.
-- GPU: Apple Silicon (series M); el autor lo probó en un M5 de 128 GB. No se reportan datos para GPUs NVIDIA o AMD.
-- ¿Cabe en GPU de consumo? En el ecosistema Apple, sí en Macs de gama alta con 64 GB o más de memoria unificada. En GPUs de consumo tipo RTX 4090 (24 GB) no cabría en mxfp8 con este tamaño de pesos.
-- Despliegue: mlx-vlm 0.8.2 o superior (soporte qwen4_moe); comando de ejemplo `python -m mlx_vlm.generate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato MLX.
-- Latencia y throughput: aproximadamente 43,7 tok/s de decodificación y unos 2.050 tok/s de procesamiento de prompt en M5 de 128 GB.
+- Memoria unificada: el autor indica que se necesita un Mac con unos 64 GB o más; la memoria pico medida en su suite fue de 61,0 GB.
+- GPU: Apple Silicon con memoria unificada; el autor probó en un M5 de 128 GB. No aplica a GPU NVIDIA o AMD, ya que el formato es MLX.
+- ¿Cabe en GPU de consumo? No en el sentido habitual: requiere un Mac con memoria unificada alta (64 GB o más). No es ejecutable en tarjetas gráficas discretas de consumo mediante MLX.
+- Despliegue: mlx-vlm 0.8.2 o superior, con soporte para qwen4_moe. Ejemplo de la model card: `python -m mlx_vlm.generate --model divinetribe/Qwen4-35B-A3B-FP8-MLX-mxfp8 --trust-remote-code --max-tokens 512 --prompt "..."`.
+- Otras opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para este formato; el repositorio está empaquetado para MLX.
+- Latencia y throughput: ~43,7 tokens/s de decodificación y ~2.050 tokens/s de procesamiento de prompt en un M5 de 128 GB, según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en la prueba del autor | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (suite del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta build (Qwen4-35B-A3B FP8 a MLX mxfp8) | 35B nominales (55,96B en safetensors) | No disponible | 94,30% final; 43,7 tok/s | Apache 2.0 | Hugging Face (divinetribe) |
-| Qwen4 8-bit (group size 32) | 35B nominales | No disponible | 91,41% final; 36,8 min | Apache 2.0 (base) | Builds comunitarias |
-| Qwen4 6-bit | 35B nominales | No disponible | 89,47% final; 48,6 GB pico | Apache 2.0 (base) | Builds comunitarias |
-| DaisyRose-27B bf16 | 27B | No disponible | 86,66% final; 275,1 min | No disponible | Builds comunitarias |
-| Inkling 2 Mini | No disponible | No disponible | 84,78% final; 32,6 GB pico | No disponible | Builds comunitarias |
+| Esta conversión (Qwen4-35B-A3B FP8 → MLX mxfp8) | 35B totales / 3B activos | no disponible | 94,30 % final; 99,22 % código | Apache 2.0 | Hugging Face, formato MLX |
+| Qwen4 8-bit (group size 32) | 35B totales / 3B activos | no disponible | 91,41 % final; 97,35 % código | Apache 2.0 (heredada) | Conversión comunitaria MLX |
+| Qwen4 6-bit | 35B totales / 3B activos | no disponible | 89,47 % final; 96,72 % código | Apache 2.0 (heredada) | Conversión comunitaria MLX |
+| Inkling 2 Mini | no disponible | no disponible | 84,78 % final; 95,94 % código | no disponible | Conversión comunitaria MLX |
+| DaisyRose-27B bf16 | 27B (según nombre) | no disponible | 86,66 % final; 97,16 % código | no disponible | Conversión comunitaria MLX |
+
+La comparativa se limita a las variantes incluidas en la suite del autor; no se dispone de datos de benchmarks estándar ni de comparaciones con modelos de otros ecosistemas (por ejemplo, alternativas para GPU NVIDIA) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado: no es un entrenamiento propio, sino una conversión de pesos del Qwen4-35B-A3B oficial; cualquier sesgo o limitación del base se hereda.
-- Idiomas: la etiqueta de idioma solo declara inglés; el rendimiento en castellano no está verificado.
-- Contexto: la longitud de contexto no se especifica en la información disponible, lo que impide garantizar conversaciones o documentos largos.
-- Alucinación: no se han publicado evaluaciones de veracidad ni de tasa de alucinación; como en cualquier LLM, debe validarse la salida en producción.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen4-35B-A3B y los términos de los pesos originales.
-- Plataforma: diseñado exclusivamente para Apple Silicon con MLX; no es portable a CUDA sin reconversión.
-- Memoria: requiere 64 GB o más de memoria unificada; en Macs con menos memoria no es viable en mxfp8.
-- Madurez: el repositorio tiene 0 descargas y 1 like en el momento de la consulta, y los benchmarks son internos del autor, no revisados por pares.
-- Dependencia de versión: requiere mlx-vlm 0.8.2 o superior por el soporte de qwen4_moe; versiones anteriores pueden fallar.
+- Solo inglés: la model card declara únicamente el idioma en, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de alucinación: no se documentan evaluaciones específicas de veracidad; como todo LLM, puede generar contenido plausible pero incorrecto, especialmente en tareas de escritura juzgada donde la puntuación media fue de 7,5/10.
+- Sesgos: no se dispone de información sobre evaluaciones de sesgo del modelo base ni de esta conversión.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se hereda del modelo base Qwen4-35B-A3B; conviene verificar los términos del modelo original y las obligaciones de atribución.
+- Dependencia de hardware: requiere Apple Silicon con memoria unificada de 64 GB o más; no es portable a GPU NVIDIA/AMD sin reconversión.
+- Dependencia de software: necesita mlx-vlm 0.8.2 o superior con soporte qwen4_moe; versiones anteriores no cargarán el modelo.
+- Confianza en el código remoto: el ejemplo de la model card usa --trust-remote-code, lo que implica ejecutar código del repositorio; conviene revisarlo antes de usarlo en producción.
+- Datos de rendimiento proceden de una suite propia del autor (16 tareas) y no de benchmarks académicos; deben tomarse como indicativos y no como una evaluación independiente.
+- Recuento de parámetros no verificado por el autor de la ficha; el tamaño real de pesos y la VRAM deben inferirse de la documentación del modelo base, no del recuento del repositorio.
+- Contexto máximo no documentado en la información disponible; planificar las aplicaciones sin asumir una ventana concreta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/divinetribe/Qwen4-35B-A3B-FP8-MLX-mxfp8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Repositorio GitHub del autor: https://github.com/nicedreamzapp/claude-code-local
-- Vídeo de la prueba comparativa: https://youtu.be/1SsXcPZ0HgQ
-- Artículo completo del autor: https://nicedreamzwholesale.com/2026/12/10/best-local-llm-128gb-mac-qwen4-vs-inkling-2-mini-vs-daisyrose/
-- Código de las pruebas: https://github.com/nicedreamzapp/agent12/tree/main/suites/business
+- Repositorio GitHub del autor: https://github.com/nicedreamzapp
+- Proyecto claude-code-local: https://github.com/nicedreamzapp/claude-code-local
+- Código de la suite de pruebas: https://github.com/nicedreamzapp/agent12/tree/main/suites/business
+- Vídeo de la comparativa: https://youtu.be/1SsXcPZ0HgQ
+- Artículo con la comparativa completa: https://nicedreamzwholesale.com/2026/12/10/best-local-llm-128gb-mac-qwen4-vs-inkling-2-mini-vs-daisyrose/

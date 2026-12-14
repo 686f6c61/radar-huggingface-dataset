@@ -2,82 +2,81 @@
 
 ## Resumen
 
-Expansion_Factor_Free_TTT es un modelo de investigacion publicado por Abdullah Nazhat Abdullah que combina dos lineas de trabajo emergentes en arquitecturas de redes neuronales: las capas feed-forward libres de factor de expansion (Expansion Factor Free Feed Forward Layers) y la recurrencia mediante Test Time Training (TTT). El modelo se presenta como una propuesta experimental que integra ambas tecnicas, con un articulo cientifico anunciado como "proximamente" en la model card.
+Expansion_Factor_Free_TTT es un repositorio de Hugging Face publicado por el usuario Abdullah-Nazhat el 31 de octubre de 2025, cuya model card lo describe como la combinación de capas feed-forward "expansion factor free" con recurrencia de Test Time Training (TTT). El autor anuncia un paper "Coming Soon", por lo que se trata de un proyecto de investigación en fase temprana y no de un modelo listo para producción.
 
-El proyecto se enmarca en la linea de investigacion del mismo autor sobre arquitecturas alternativas al transformer clasico, complementandose con el modelo hermano Expansion_Factor_Free_FeedForward y el repositorio de codigo asociado en GitHub. Se distribuye bajo licencia BSD-3-Clause, lo que permite uso comercial con atribucion. En el momento de la consulta, el modelo no registra descargas ni interacciones en Hugging Face, lo que sugiere que se trata de una publicacion muy reciente o experimental sin adopcion previa.
-
-La relevancia de este modelo radica en su exploracion de alternativas a la atencion cuadratica del transformer, un area de investigacion activa para reducir el coste computacional en secuencias largas. No obstante, la ausencia de especificaciones tecnicas publicadas limita su evaluacion objetiva.
+No se proporciona información sobre arquitectura concreta, número de parámetros, longitud de contexto, datos de entrenamiento ni idiomas soportados. El repositorio no registra descargas (0) y cuenta con 1 like, lo que sugiere una visibilidad mínima y ausencia de validación por parte de la comunidad. Su relevancia actual es, por tanto, exclusivamente exploratoria: puede interesar a investigadores que sigan técnicas de Test Time Training y diseños de capas feed-forward sin factor de expansión, pero no hay evidencia publicada de capacidades ni rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Combinacion de capas feed-forward sin factor de expansion con recurrencia basada en Test Time Training |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (la model card menciona capas feed-forward "expansion factor free" combinadas con recurrencia de Test Time Training) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de Expansion_Factor_Free_TTT se describe de forma muy limitada en la model card, que unicamente indica que combina "Expansion Factor Free Feed Forward Layers" con "Test Time Training Recurrence". El primer componente hace referencia a capas feed-forward que prescinden del factor de expansion tipico en los bloques MLP de los transformers (que suelen expandir la dimensionalidad interna entre 2 y 4 veces), lo que podria reducir el numero de parametros y el coste computacional. El segundo componente, Test Time Training, es una tecnica propuesta en la literatura reciente que actualiza los pesos del modelo durante la inferencia, adaptandose a la entrada concreta mediante un paso de optimizacion interna, lo que permite capturar dependencias de largo alcance sin recurrir a la atencion cuadratica.
+La única información técnica disponible proviene del título y la descripción de la model card: "Combining Expansion Factor Free Feed Forward Layers with Test Time Training Recurrence". Esto apunta a una propuesta de investigación que sustituye o modifica las capas feed-forward tradicionales (que habitualmente expanden la dimensión oculta por un factor, típicamente 4x en transformers estándar) por variantes sin factor de expansión, y las combina con un esquema de Test Time Training con recurrencia, es decir, adaptación del modelo en tiempo de inferencia mediante pasos recurrentes sobre la propia entrada.
 
-No se ha publicado informacion sobre el proceso de entrenamiento, el numero de tokens utilizados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco hay datos sobre el tamano del modelo, la dimensionalidad oculta o el numero de capas. El articulo cientifico asociado esta pendiente de publicacion, por lo que los detalles tecnicos de la arquitectura no son verificables en este momento.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF, DPO u otras técnicas de alineamiento, ni sobre innovaciones adicionales como decodificación especulativa o atención lineal. El autor indica que el paper está "Coming Soon", por lo que la descripción formal del método no está publicada en el momento de redactar esta ficha.
 
 ## Capacidades
 
-- Capacidades generales: no disponibles. No se han publicado demos, ejemplos de uso ni resultados de tareas especificas.
-- Generacion de texto, razonamiento, codigo o matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
-- Unica capacidad documentada: implementacion experimental de una arquitectura hibrida con recurrencia TTT, disenada para investigacion academica.
+No se han documentado capacidades específicas en la información disponible. La model card no incluye ejemplos de uso, tareas evaluadas ni descripción funcional del modelo. A partir de la descripción técnica cabe esperar que el repositorio contenga código o pesos experimentales orientados a investigación en eficiencia de capas feed-forward y adaptación en tiempo de test, pero no hay confirmación de que incluya:
+
+- Generación de texto, razonamiento, código o matemáticas.
+- Soporte de tool calling o function calling.
+- Soporte de agentes o razonamiento multi-paso.
+- Capacidades multilingües.
+- Modo de razonamiento extendido, visión o audio.
 
 ## Casos de uso
 
-Dada la falta de informacion publica sobre el rendimiento y las capacidades del modelo, los casos de uso son especulativos. A continuacion se enumeran aplicaciones potenciales en funcion de la arquitectura descrita, con la advertencia de que no estan verificadas:
+Dado que no hay información sobre pesos, rendimiento ni interfaz de inferencia, los casos de uso solo pueden plantearse como escenarios de investigación:
 
-- Investigacion academica en arquitecturas alternativas: el modelo sirve como punto de partida para estudiar la viabilidad de las capas feed-forward sin factor de expansion combinadas con TTT, comparandolas con transformers clasicos en tareas de modelado de lenguaje.
-- Experimentacion en procesamiento de secuencias largas: la recurrencia TTT podria ser util en tareas que requieren capturar dependencias de largo alcance, como resumen de documentos extensos o analisis de series temporales, aunque no hay datos que confirmen esta capacidad.
-- Reproduccion de resultados: el repositorio de GitHub permite reproducir los experimentos del autor, aunque no se documentan metricas ni configuraciones de entrenamiento.
-- Base para desarrollo de nuevos modelos: los pesos podrian servir como inicializacion o como referencia arquitectonica para equipos que quieran construir sobre esta propuesta, sujeto a la disponibilidad de los pesos.
-- Educacion e investigacion en deep learning: como ejemplo de implementacion de TTT y de capas feed-forward alternativas, utilizable en cursos avanzados de arquitecturas de redes neuronales.
-- Benchmark de rendimiento computacional: la arquitectura sin factor de expansion podria compararse con MLP clasicos en terminos de uso de memoria y latencia, aunque no hay datos publicados.
+- Reproducción de experimentos de Test Time Training: el repositorio podría servir como base para replicar o extender el método de adaptación en tiempo de inferencia con recurrencia, siempre que el autor publique el código y los detalles del paper.
+- Estudio de capas feed-forward sin factor de expansión: investigadores interesados en reducir el coste paramétrico de las capas MLP en transformers podrían analizar la implementación propuesta y compararla con alternativas como GLU o SwiGLU.
+- Experimentos académicos de eficiencia: como punto de partida para medir el impacto de eliminar el factor de expansión en el número de parámetros y en la calidad de la representación.
+- Docencia e investigación en arquitecturas alternativas: material de estudio para cursos avanzados sobre diseños de transformers y adaptación en test time.
+- Revisión por pares de la propuesta: evaluar la solidez del método una vez publicado el paper asociado.
+- Integración futura en pipelines de investigación: si el autor libera pesos y código funcional, podría incorporarse a bancos de pruebas experimentales de arquitecturas.
+
+No es posible proponer casos de uso en producción (atención al cliente, generación de código, etc.) porque no hay evidencia de que el modelo tenga pesos utilizables ni capacidades demostradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni ningun otro conjunto de evaluacion estandar. No se puede comparar el rendimiento del modelo con alternativas existentes.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible: se desconoce el numero de parametros del modelo.
+No se dispone de información sobre parámetros, formatos de pesos ni requisitos de inferencia, por lo que no es posible estimar VRAM ni recomendar GPU. En concreto:
+
+- VRAM estimada para inferencia: no disponible.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible: sin conocer el tamano del modelo no se puede determinar si cabe en tarjetas como RTX 4090 o RTX 3090.
-- Opciones de despliegue: no disponible: no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para una comparativa rigurosa. El modelo hermano del mismo autor, Expansion_Factor_Free_FeedForward, podria considerarse un punto de comparacion arquitectonica, pero tampoco publica especificaciones tecnicas. En la literatura, los modelos que emplean Test Time Training (como los propuestos por el equipo de TTT de Stanford) o arquitecturas con capas feed-forward alternativas podrian ser referencias, pero no hay datos objetivos del modelo evaluado para establecer una comparativa.
+No disponible. No se conocen modelos comparables publicados que combinen capas feed-forward sin factor de expansión con recurrencia de Test Time Training, y la ausencia de especificaciones impide establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Informacion tecnica incompleta: la model card no proporciona el numero de parametros, el tamano del contexto, ni los formatos de pesos disponibles, lo que impide una evaluacion tecnica seria.
-- Sin resultados de benchmarks: no existen metricas de rendimiento publicadas que permitan comparar el modelo con alternativas establecidas.
-- Estado experimental: el modelo se presenta como una propuesta de investigacion con articulo pendiente; no hay evidencia de que haya sido validado en entornos de produccion.
-- Sin documentacion de entrenamiento: se desconoce el dataset, el numero de tokens y las tecnicas de alineacion utilizadas, lo que dificulta la reproducibilidad.
-- Riesgo de alucinacion y sesgos: al no existir informacion sobre los datos de entrenamiento, es imposible evaluar los sesgos potenciales o la fiabilidad de las respuestas.
-- Restricciones de licencia: la licencia BSD-3-Clause permite uso comercial con atribucion, pero no se especifica si los pesos estan realmente disponibles para descarga.
-- Ausencia de comunidad: el modelo no registra descargas ni likes, lo que indica una falta de adopcion y validacion por parte de la comunidad.
+- Proyecto en fase muy temprana: la model card solo contiene una frase descriptiva y el aviso "Paper Coming Soon"; no hay paper, código ni pesos documentados en la información disponible.
+- Sin validación de la comunidad: 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de uso o revisión externa.
+- Sin datos de entrenamiento ni evaluación: no se puede verificar el comportamiento del modelo ni su calidad.
+- Sin información sobre sesgos, alucinación o limitaciones idiomáticas, al no existir documentación al respecto.
+- Licencia BSD-3-Clause: permisiva y compatible con uso comercial, pero conviene verificar los términos exactos del repositorio y la autoría antes de reutilizar código o pesos.
+- No apto para producción: la falta de especificaciones, benchmarks y artefactos utilizables desaconseja cualquier despliegue real.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Abdullah-Nazhat/Expansion_Factor_Free_TTT
-- Repositorio de codigo en GitHub: https://github.com/Abdullah-88/Expansion_Factor_Free_FeedForward
-- Modelo relacionado del mismo autor: https://huggingface.co/Abdullah-Nazhat/Expansion_Factor_Free_FeedForward
-- Perfil del autor en Hugging Face: https://huggingface.co/Abdullah-Nazhat
-- Listado en OpenModelMap: https://openmodelmap.com/model/Abdullah-Nazhat/Expansion_Factor_Free_TTT
+- Repositorio en Hugging Face: https://huggingface.co/Abdullah-Nazhat/Expansion_Factor_Free_TTT
+- Paper: no disponible (el autor indica "Paper Coming Soon")
+- Código, demo o blog adicionales: no disponible en los resultados de búsqueda proporcionados

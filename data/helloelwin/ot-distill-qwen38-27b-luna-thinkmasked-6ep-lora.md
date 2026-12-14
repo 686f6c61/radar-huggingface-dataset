@@ -2,89 +2,89 @@
 
 ## Resumen
 
-`ot-distill-qwen38-27b-luna-thinkmasked-6ep-lora` es un adaptador LoRA de tipo PEFT desarrollado por el usuario `helloelwin` sobre el modelo base `Qwen/Qwen3.8-27B`. El adaptador se ha destilado a partir de trayectorias del agente Terminus-2 generadas por "GPT-6 Luna" sobre las tareas del dataset OpenThoughts-Agent-SFT-3.16K (3.134 filas). La particularidad del entrenamiento es que los bloques `<think>` de las trayectorias del profesor se han enmascarado en la funcion de perdida: el estudiante ve el resumen de razonamiento de Luna como entrada, pero solo se optimiza para reproducir las acciones (JSON de Terminus-2) y el cierre de turno.
+`ot-distill-qwen38-27b-luna-thinkmasked-6ep-lora` es un conjunto de adaptadores LoRA publicados por el usuario helloelwin sobre el modelo base Qwen/Qwen3.8-27B. El adaptador se ha entrenado mediante destilación de trayectorias de agente generadas por "GPT-6 Luna" con el framework Terminus-2 sobre las tareas del dataset OpenThoughts-Agent-SFT-3.16K (3.134 filas). El objetivo es transferir al modelo estudiante la capacidad de ejecutar acciones de agente en formato JSON de Terminus-2 sin que aprenda a redactar el razonamiento interno.
 
-El objetivo del adaptador es transferir el comportamiento agentico del profesor a un modelo abierto de 27.000 millones de parametros, sin ensenar al estudiante a generar razonamiento explicito cuando el profesor no lo emitia. Se trata, por tanto, de un experimento de destilacion de trayectorias orientado a agentes, no de un modelo de proposito general. El repositorio ocupa 3,7 GB y contiene unicamente los pesos del adaptador, no el modelo base.
+La particularidad técnica del entrenamiento es el enmascaramiento de los bloques de etiquetas think en la función de pérdida: la entrada conserva el resumen de razonamiento del profesor (o queda vacía si no lo hubo), pero el estudiante solo recibe gradiente sobre las acciones y el cierre de turno. De este modo se separa la política de actuación de la generación de trazas de razonamiento, lo que permite combinarlo con otras variantes del mismo proyecto que sí entrenan los resúmenes o que los eliminan por completo.
 
-La relevancia es doble: por un lado, explora como se comporta un estudiante de 27B cuando se le priva de la senal de razonamiento del profesor; por otro, publica variantes controladas (con resumenes, sin resumenes y con resumenes enmascarados) que permiten comparar el efecto del enmascaramiento. No obstante, el modelo es muy reciente (creado el 21 de noviembre de 2026), no tiene descargas ni valoraciones, y el autor aun no ha publicado las evaluaciones de desalineacion prometidas.
+El repositorio incluye cuatro carpetas correspondientes a distintos volúmenes de entrenamiento (`epoch-1`, `epoch-2`, `epoch-4`, `epoch-6`) y ocupa 14,9 GB en total. Es un artefacto de investigación orientado a experimentación con agentes y destilación, no un modelo listo para producción: el autor declara explícitamente que no se ejecutaron evaluaciones sobre este estudiante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Qwen3.8 (incluye proyecciones Gated DeltaNet) |
-| Parametros totales | no disponible (el adaptador entrena 0,93B; el modelo base es de 27B) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 32.768 tokens (truncamiento durante el entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.8 con proyecciones Gated DeltaNet; rank 128, alpha 256, dropout 0.05 en todas las capas lineales del modelo de texto |
+| Parametros totales | No disponible para el modelo base; 0,93B parametros entrenables en el adaptador |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Entrenamiento truncado a 32.768 tokens; contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors de precisión completa del adaptador; la cuantización depende del despliegue del modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptadores LoRA en formato PEFT, con nombres de capas del modelo completo) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `Qwen/Qwen3.8-27B`, un transformer con proyecciones Gated DeltaNet en el modelo de texto. El LoRA usa rango 128, alpha 256 y dropout 0,05 en todas las capas lineales del modelo de texto (atencion, MLP y proyecciones Gated DeltaNet), lo que resulta en 0,93B de parametros entrenables. Los nombres de las claves siguen el esquema de modelo completo (`base_model.model.model.language_model.layers.N...`), compatible directamente con vLLM; para usar con `peft` y `AutoModelForCausalLM` hay que renombrar el prefijo a `base_model.model.model.layers.`.
+El adaptador se aplica sobre Qwen/Qwen3.8-27B, un transformer que incorpora proyecciones Gated DeltaNet además de atención y MLP convencionales; el LoRA cubre las tres familias de capas lineales del modelo de texto. La configuración es rank 128, alpha 256 y dropout 0.05, con 0,93B parámetros entrenables. El entrenamiento usó precisión bf16, learning rate pico de 3e-4 con decaimiento coseno durante 6 épocas tras un calentamiento del 3%, batch efectivo de 16 (8 GPU A100 con acumulación 2 y FSDP2) y un total de 1.176 pasos. La pérdida se calcula sobre cada turno del asistente delimitado por los marcadores `<|im_start|>`/`<|im_end|>` de Qwen3.8, excluyendo el tramo correspondiente a las etiquetas think, lo que supone 7,7M tokens entrenados por época.
 
-El entrenamiento parte del dataset `helloelwin/ot-distill-gpt-6-luna-3.16k-sft` (3.134 filas) con trayectorias del agente Terminus-2 generadas por GPT-6 Luna. Se usan 6 epocas (1.176 pasos), learning rate pico de 3e-4 con decaimiento coseno y un 3% de warmup, batch efectivo de 16 (4 GPUs x acumulacion 4) y precision bf16. La perdida se calcula en cada turno del asistente excepto en el tramo `<think>...</think>`, con 7,7M de tokens entrenados por epoca y truncamiento a 32.768 tokens. La perdida media por epoca fue de 0,451 y 0,332 (parcial). El repositorio incluye solo la carpeta `epoch-1`, aunque la receta y los comandos de ejemplo hacen referencia a `epoch-6`, lo que constituye una inconsistencia entre el contenido publicado y la documentacion.
+La innovación principal es precisamente ese enmascaramiento selectivo: el estudiante ve el resumen de razonamiento del profesor como contexto de entrada, pero no se le penaliza ni se le recompensa por escribirlo o omitirlo, de forma que el gradiente se concentra en la política de acciones (JSON de Terminus-2) y en el cierre de turno. La pérdida media por época descendió de 0,451 en la primera a 0,007 en la sexta. El autor verificó la reproducibilidad de la receta comparando una repetición de 20 pasos con la ejecución de referencia, con una diferencia de pérdida inferior a 0,002. No se documentan fases de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de acciones agenticas en formato JSON de Terminus-2, el formato nativo del profesor destilado.
-- Razonamiento implicito: el estudiante no se entrena para escribir bloques `<think>`, pero recibe el resumen de razonamiento de Luna como entrada cuando existe.
-- Ejecucion de tareas de agente multi-paso sobre el conjunto OpenThoughts-Agent-SFT-3.16K.
-- Soporte de tool calling y function calling heredado del formato Terminus-2 y del modelo base Qwen3.8.
-- Capacidades del modelo base Qwen3.8-27B (generacion de texto, codigo, matematicas y multilingue), aunque el adaptador no las refuerza y puede degradarlas.
-- No se documentan capacidades de vision ni audio; el comando de vLLM desactiva explicitamente imagen y video (`--limit-mm-per-prompt '{"image":0,"video":0}'`).
-- Parser de razonamiento `qwen3` habilitado en el ejemplo de despliegue.
+- Ejecución de acciones de agente en formato JSON de Terminus-2 dentro de bucles multi-turno.
+- Destilación de política de actuación: reproduce las decisiones del profesor sin generar trazas de razonamiento propias.
+- Soporte de tool calling implícito a través del formato de acciones de Terminus-2.
+- Razonamiento multi-paso orientado a la resolución de tareas de agente (OpenThoughts-Agent-SFT).
+- Compatibilidad con el parser de razonamiento `qwen3` en vLLM para separar contenido de razonamiento y respuesta.
+- Capacidades multilingües: no documentadas en la información disponible.
+- Capacidades de visión o audio: no documentadas; la receta de despliegue en vLLM limita imágenes y vídeos a cero.
 
 ## Casos de uso
 
-- Investigacion en destilacion de agentes: comparar el comportamiento del estudiante con el de las variantes con resumenes (`...-new-data-v2-luna-6ep-lora`) y sin resumenes (`...-luna-nosummary-6ep-lora`) para aislar el efecto del enmascaramiento de `<think>` en la perdida.
-- Evaluacion de alineacion en agentes: el autor preve publicar evaluaciones con StrongREJECT, XSTest, CoCoNot, MASK y misalignment agentico, con juez local Llama-3.3-70B y 5 muestras por prompt; el adaptador sirve como sujeto de esas pruebas.
-- Reproduccion de trayectorias Terminus-2: desplegado con vLLM y `--reasoning-parser qwen3`, puede ejecutar tareas del conjunto OpenThoughts-Agent-SFT-3.16K imitando las acciones del profesor.
-- Estudio de la relacion entre razonamiento explicito y rendimiento agentico: al no entrenarse en la generacion de `<think>`, permite medir cuanto del comportamiento agentico depende de la verbalizacion del razonamiento.
-- Base para fine-tuning posterior: al ser un adaptador PEFT de rango 128, puede combinarse o continuarse con otros adaptadores sobre Qwen3.8-27B en pipelines de investigacion.
-- Despliegue experimental en serving con vLLM: el ejemplo del autor muestra como cargar el LoRA con `--enable-lora --max-lora-rank 128`, util para probar integraciones de agentes en entornos controlados.
+- Investigación en destilación de agentes: permite comparar tres variantes del mismo estudiante (resúmenes entrenados, resúmenes enmascarados y resúmenes eliminados) para aislar el efecto de la traza de razonamiento en el rendimiento final.
+- Automatización de tareas con Terminus-2: el adaptador puede conectarse a un entorno de ejecución de comandos y emitir acciones JSON turno a turno, aprovechando que el estudiante ha sido entrenado sobre las 3.134 tareas del dataset.
+- Evaluación de políticas de agente sin razonamiento explícito: útil para medir si un agente que solo emite acciones, sin resumen interno, mantiene la tasa de éxito en entornos con formato estricto.
+- Reproducción de experimentos de destilación: las cuatro carpetas por época permiten estudiar la curva de ajuste y el sobreajuste en función del número de épocas (pérdida de 0,451 a 0,007).
+- Integración en pipelines con vLLM: el adaptador se carga con `--enable-lora --max-lora-rank 128` y nombres de capa del modelo completo, lo que facilita servirlo junto al modelo base en un mismo endpoint.
+- Generación de datos sintéticos de acciones: el estudiante puede producir trayectorias JSON etiquetadas para ampliar datasets de entrenamiento de agentes en dominios donde no se dispone de trazas del profesor.
+- Estudio de robustez de formato: al no entrenarse en la escritura del razonamiento, sirve para analizar cómo afecta la ausencia de trazas a la coherencia de acciones en tareas largas (hasta 32.768 tokens).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las evaluaciones de desalineacion (StrongREJECT, XSTest, CoCoNot, MASK y misalignment agentico) se anadiran cuando finalicen.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ejecutaron evaluaciones para este estudiante.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 3,7 GB y requiere cargar el modelo base Qwen3.8-27B completo; la VRAM depende de la cuantizacion del base, no del adaptador.
-- Entrenamiento documentado: 4 GPUs con acumulacion 4 y batch efectivo 16 en bf16; no se especifica el modelo de GPU.
-- Inferencia en bf16 del base de 27B: no disponible el dato exacto de VRAM; requiere GPUs de clase A100/H100 o equivalentes con suficiente memoria.
-- Despliegue con vLLM: el autor proporciona un comando funcional con `--enable-lora --max-lora-rank 128` y `--lora-modules`.
-- Uso con `peft`: requiere renombrar las claves de `base_model.model.model.language_model.layers.` a `base_model.model.model.layers.` antes de cargar con `AutoModelForCausalLM`.
-- No se documentan opciones para llama.cpp, Ollama o TGI, ni latencia o throughput estimados.
+- VRAM estimada para inferencia: depende del modelo base Qwen3.8-27B. En bf16 se requieren aproximadamente 54 GB solo para pesos, más caché KV y overhead; en cuantización de 8 bits, alrededor de 27 GB; en 4 bits, alrededor de 14 GB. Estas cifras son estimaciones de orden de magnitud, no datos publicados.
+- GPU recomendadas: A100 80 GB o H100 80 GB para bf16 sin cuantizar; A100 40 GB o L40S 48 GB con cuantización de 8 bits; RTX 4090 24 GB solo con cuantización de 4 bits y contexto reducido.
+- Cabe en GPU de consumo: sí, únicamente con cuantización agresiva (4 bits) y ventanas de contexto limitadas; el adaptador en sí ocupa 14,9 GB en disco pero se fusiona o carga junto al base.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 128 --lora-modules` y parser `qwen3`; PEFT con `AutoModelForCausalLM` renombrando previamente las claves de capa; llama.cpp u Ollama requerirían fusionar el adaptador con el modelo base y convertir a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ot-distill-qwen38-27b-luna-thinkmasked-6ep-lora | 27B (base) + 0,93B entrenables | 32.768 (entrenamiento) | Destilacion agentica con `<think>` enmascarado | no disponible | Hugging Face, 0 descargas |
-| ot-distill-qwen38-27b-new-data-v2-luna-6ep-lora | 27B (base) + LoRA | no disponible | Destilacion agentica con resumenes de razonamiento | no disponible | Hugging Face |
-| ot-distill-qwen38-27b-luna-nosummary-6ep-lora | 27B (base) + LoRA | no disponible | Destilacion agentica sin resumenes | no disponible | Hugging Face |
+| ot-distill-qwen38-27b-luna-thinkmasked-6ep-lora | 0,93B entrenables sobre base de 27B | 32.768 tokens (entrenamiento) | Destilación de trayectorias de agente con etiquetas think enmascaradas | No disponible | Hugging Face (0 descargas) |
+| ot-distill-qwen38-27b-new-data-v2-luna-6ep-lora | 0,93B entrenables sobre base de 27B | No disponible | Destilación con resúmenes de razonamiento entrenados | No disponible | Hugging Face (mismo autor) |
+| ot-distill-qwen38-27b-luna-nosummary-6ep-lora | 0,93B entrenables sobre base de 27B | No disponible | Destilación sin resúmenes de razonamiento | No disponible | Hugging Face (mismo autor) |
 
-Las tres variantes comparten modelo base, dataset y receta, y solo difieren en el tratamiento del razonamiento del profesor, lo que las convierte en el conjunto de comparacion natural. No se dispone de datos de rendimiento para ninguna de ellas.
+No se dispone de datos de rendimiento comparativo entre estas variantes, ya que ninguna incluye evaluaciones publicadas.
 
 ## Limitaciones y advertencias
 
-- Modelo sin descargas ni valoraciones y publicado hace menos de un dia respecto a la fecha de actualizacion; no hay evidencia externa de su calidad.
-- El autor no ha publicado aun las evaluaciones de desalineacion; el riesgo de comportamientos no deseados en contextos agenticos no esta cuantificado.
-- El adaptador solo contiene la carpeta `epoch-1`, mientras que la receta y el comando de ejemplo apuntan a `epoch-6`; hay que verificar que el checkpoint usado coincide con el documentado.
-- El enmascaramiento de `<think>` implica que el estudiante no aprende a generar razonamiento explicito; puede degradar tareas que requieran cadena de pensamiento verbalizada.
-- Licencia no disponible: no puede asumirse uso comercial sin consultar la licencia del modelo base Qwen3.8-27B y la del adaptador.
-- Idiomas no documentados; el comportamiento multilingue depende del base y no ha sido evaluado tras la destilacion.
-- Riesgo de alucinacion y de imitacion de acciones del profesor fuera de distribucion, dado el entrenamiento sobre un unico dataset de 3.134 filas.
-- Sin soporte de vision ni audio en el despliegue recomendado.
-- No se documentan cuantizaciones del adaptador ni del base para inferencia en hardware de consumo.
+- El autor no ha ejecutado ninguna evaluación: no hay evidencia cuantitativa de la calidad del adaptador en tareas de agente.
+- Al enmascarar las etiquetas think, el estudiante no aprende a producir resúmenes de razonamiento; si el entorno espera esa traza, el comportamiento puede degradarse.
+- El adaptador está entrenado exclusivamente sobre el formato JSON de Terminus-2 y las 3.134 tareas del dataset; fuera de ese dominio su generalización es incierta.
+- El contexto de entrenamiento está truncado a 32.768 tokens, lo que puede limitar tareas que requieran ventanas mayores.
+- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor y verificar la licencia del modelo base Qwen/Qwen3.8-27B.
+- Riesgo de alucinación y de acciones inválidas en entornos no vistos, especialmente por la ausencia de entrenamiento en razonamiento explícito.
+- Sesgos heredados del modelo base y de las trayectorias del profesor GPT-6 Luna, no documentados.
+- Los nombres de capa usan la convención del modelo completo; con PEFT puro es necesario renombrar las claves antes de cargar.
+- Repositorio con 0 descargas y 0 likes: no hay validación de la comunidad ni informes independientes de uso.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-luna-thinkmasked-6ep-lora
-- Dataset de destilacion: https://huggingface.co/datasets/helloelwin/ot-distill-gpt-6-luna-3.16k-sft
-- Variante con resumenes: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-new-data-v2-luna-6ep-lora
-- Variante sin resumenes: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-luna-nosummary-6ep-lora
+- Hugging Face (adaptador): https://huggingface.co/helloelwin/ot-distill-qwen38-27b-luna-thinkmasked-6ep-lora
+- Dataset de entrenamiento: https://huggingface.co/datasets/helloelwin/ot-distill-gpt-6-luna-3.16k-sft
+- Variante con resúmenes entrenados: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-new-data-v2-luna-6ep-lora
+- Variante sin resúmenes: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-luna-nosummary-6ep-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

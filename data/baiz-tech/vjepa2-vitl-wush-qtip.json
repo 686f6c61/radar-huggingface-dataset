@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "baiz-tech/vjepa2-vitl-wush-qtip",
+  "slug": "baiz-tech-vjepa2-vitl-wush-qtip",
+  "author": "baiz-tech",
+  "url": "https://huggingface.co/baiz-tech/vjepa2-vitl-wush-qtip",
+  "created_at": "2026-12-14T09:03:31.000Z",
+  "updated_at": "2026-12-14T09:03:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 47165440,
+  "parameters_human": "47.2M",
+  "storage_bytes": 111913104,
+  "storage_human": "112 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

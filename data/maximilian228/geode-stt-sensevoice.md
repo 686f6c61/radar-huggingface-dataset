@@ -2,52 +2,57 @@
 
 ## Resumen
 
-Geode-STT-sensevoice es un paquete de reconocimiento automatico del habla (ASR) derivado de SenseVoiceSmall, el modelo de Alibaba Group / FunAudioLLM. El autor, Maximilian228, lo publica en formato sherpa-onnx con pesos ONNX cuantizados a int8, pensado para inferencia local y sin conexion dentro de la aplicacion Android Geode. No se trata de un modelo entrenado desde cero, sino de una conversion y empaquetado del release int8 oficial de sherpa-onnx, sin modificaciones respecto al original.
+Geode-STT-sensevoice es un paquete de reconocimiento automatico del habla (ASR) en formato sherpa-onnx, derivado del modelo SenseVoiceSmall de Alibaba (FunAudioLLM). El autor, Maximilian228, publica una conversion int8 sin modificaciones del release oficial de sherpa-onnx, empaquetada junto con el fichero `tokens.txt` para su uso directo en la aplicacion Android Geode, que realiza la transcripcion en el propio dispositivo y sin conexion. El repositorio ocupa 0,2 GB y esta etiquetado con la libreria `sherpa-onnx` y el pipeline `automatic-speech-recognition`.
 
-El modelo cubre cinco idiomas (chino mandarin, japones, coreano, ingles y cantonés) y esta etiquetado como variante "fast" dentro del catalogo de Geode. El repositorio ocupa aproximadamente 0,2 GB e incluye unicamente los ficheros `model.int8.onnx` y `tokens.txt`, lo que lo hace adecuado para despliegue en dispositivos con recursos limitados.
+El modelo cubre cinco idiomas (chino mandarin, japones, coreano, ingles y cantonés) y esta pensado para inferencia en CPU de movil: en un Redmi Note 9 Pro (Snapdragon 720G) carga en 3,2 segundos, alcanza un RTF de 0,08 sobre un clip de 10 segundos y usa 348 MB de RSS pico con 4 hilos. No es un modelo nuevo entrenado por el autor, sino una distribucion empaquetada de un modelo existente con mediciones de error publicadas sobre FLEURS.
 
-Su relevancia actual radica en la demanda de transcripcion de voz privada y de baja latencia en movil: al ejecutarse con sherpa-onnx sobre CPU, evita el envio de audio a servicios en la nube. La licencia es la FunASR Model Open Source License Agreement 1.1, que permite uso, copia, modificacion y distribucion conservando la atribucion y el nombre del modelo.
+Su relevancia practica es la de un artefacto listo para produccion movil: formato ONNX int8, metadatos de idioma y metricas de error por idioma, lo que permite evaluar rapidamente su idoneidad para dictado offline en aplicaciones Android. La licencia es la FunASR Model Open Source License Agreement 1.1, que permite uso, copia, modificacion y distribucion manteniendo la atribucion y el nombre del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base SenseVoiceSmall de FunAudioLLM; detalles arquitectonicos no incluidos en la informacion proporcionada) |
+| Arquitectura | SenseVoice Small (encoder transformer no autorregresivo de ASR, exportado a ONNX) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (unico peso incluido: `model.int8.onnx`) |
+| Tipos de cuantizacion | int8 (unico fichero `model.int8.onnx`) |
 | Idiomas soportados | zh, ja, ko, en, yue |
-| Licencia | FunASR Model Open Source License Agreement 1.1 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | ONNX int8 (`model.int8.onnx`) + `tokens.txt`, formato sherpa-onnx con tipo de modelo `sense_voice` |
+| Licencia | FunASR Model Open Source License Agreement 1.1 (other) |
+| Formato de pesos | ONNX (`model.int8.onnx`) + `tokens.txt` |
+| Tipo de modelo sherpa-onnx | `sense_voice` |
+| Tamano del repositorio | 0,2 GB |
+| Modelo base | FunAudioLLM/SenseVoiceSmall (revision 3847d57b6b) |
+| Version de sherpa-onnx medida | v2.0.1 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna en la documentacion proporcionada. El modelo base es FunAudioLLM/SenseVoiceSmall (revision `3847d57b6b`), y este paquete es la conversion int8 oficial de sherpa-onnx, sin cambios respecto al release original. No se detallan datos de entrenamiento, numero de tokens, composicion del corpus ni si hubo RLHF o DPO.
+El paquete no entrena nada nuevo: es la exportacion ONNX int8 oficial de sherpa-onnx del modelo SenseVoiceSmall de FunAudioLLM, sin cambios respecto al release del toolkit. SenseVoiceSmall es un modelo de reconocimiento de voz no autorregresivo (no emplea decodificacion autoregresiva token a token), lo que explica su baja latencia en CPU. La model card del paquete no detalla la composicion del dataset de entrenamiento original, el numero de horas de audio ni si hubo etapas de ajuste fino; esa informacion corresponde al modelo base y no se reproduce aqui.
 
-La innovacion tecnica del paquete no esta en el entrenamiento sino en el empaquetado: exportacion a ONNX cuantizado a int8 y compatibilidad con el runtime sherpa-onnx, lo que permite ejecucion en CPU de movil y portatil. El autor declara compatibilidad con sherpa-onnx v2.0.1 y el tipo de modelo `sense_voice`.
+La innovacion relevante en este artefacto es el empaquetado: cuantizacion int8 para reducir huella de memoria y acelerar inferencia en ARM, integracion con el runtime sherpa-onnx y publicacion de errores medidos sobre FLEURS con normalizacion de mayusculas y puntuacion. Las mediciones se realizaron con los propios ficheros del paquete en CPU, lo que hace las cifras directamente reproducibles por un tercero.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en chino, japones, coreano, ingles y cantonés.
-- Ejecucion local y sin conexion (on-device, offline) mediante sherpa-onnx.
-- Inferencia en CPU con cuantizacion int8, orientada a dispositivos de gama media.
-- Integracion como paquete listo para usar en la aplicacion Android Geode.
-- No se documentan capacidades de traduccion, diarizacion, puntuacion automatica, tool calling ni agentes en la informacion disponible.
-- No se documenta soporte de vision ni audio mas alla de la propia transcripcion.
+- Transcripcion de voz a texto offline en cinco idiomas: chino mandarin (zh), japones (ja), coreano (ko), ingles (en) y cantonés (yue).
+- Inferencia en dispositivo sin conexion a red, adecuada para aplicaciones moviles con requisitos de privacidad.
+- Ejecucion en CPU con bajo consumo de memoria (348 MB de RSS pico medido en un Snapdragon 720G).
+- Baja latencia: RTF de 0,08 sobre un clip de 10 segundos con 4 hilos, es decir, procesa audio unas 12 veces mas rapido que tiempo real.
+- Integracion nativa con el runtime sherpa-onnx y su CLI.
+- No se documentan en la informacion disponible capacidades de diarizacion de hablantes, deteccion de emociones, traduccion, tool calling ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion de notas de voz en Android: la app Geode puede convertir grabaciones a texto en el propio dispositivo usando sherpa-onnx y los pesos int8, sin enviar audio a servidores externos.
-- Dictado offline en entornos sin conectividad: util en movilidad, zonas rurales o aviacion, donde la latencia de red o la falta de cobertura impiden usar APIs en la nube.
-- Subtitulado local de contenido en ingles y lenguas asiaticas: el soporte de zh, ja, ko y yue permite generar transcripciones de videos o podcasts en esos idiomas en un portatil.
-- Prototipado rapido de pipelines ASR: al ser un unico fichero ONNX con `tokens.txt`, se integra en scripts de evaluacion o demos con el CLI de sherpa-onnx en pocos minutos.
-- Asistentes de voz con requisitos de privacidad: la inferencia local evita el tratamiento de datos personales por terceros, lo que facilita el cumplimiento de normativas de proteccion de datos.
-- Evaluacion comparativa de ASR multilingue: sirve como referencia ligera para medir CER/WER en los cinco idiomas frente a otros motores, usando el conjunto FLEURS como base.
+- Dictado por voz en aplicaciones Android: el paquete se integra con sherpa-onnx y permite transcribir la entrada de microfono en el propio telefono, sin enviar audio a servidores, lo que simplifica el cumplimiento de privacidad.
+- Asistentes conversacionales offline: Geode lo usa como uno de sus reconocedores para entrada de voz en el chat, conversacion manos libres y lectura de respuestas en voz alta; el RTF de 0,08 permite transcripcion casi instantanea de turnos cortos.
+- Subtitulado local de notas de voz y reuniones: con 348 MB de RSS pico, cabe en telefonos de gama media y permite transcribir grabaciones sin coste de API.
+- Aplicaciones de accesibilidad: dictado para usuarios con movilidad reducida en entornos sin conectividad, con soporte de cinco idiomas en un unico fichero.
+- Procesamiento por lotes en servidores sin GPU: al ser ONNX int8 y ejecutarse en CPU, puede desplegarse en contenedores ligeros para transcribir grandes volumenes de audio corto.
+- Filtrado y enrutado de audio multilingue: la cobertura de zh, ja, ko, en y yue permite clasificar o transcribir contenido de comunidades de Asia Oriental en una sola pasada.
+- Prototipado rapido de pipelines ASR: el formato sherpa-onnx y la CLI v2.0.1 permiten validar una idea en minutos sin infraestructura de GPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica errores medidos sobre el conjunto de test FLEURS (normalizado: sin mayusculas ni puntuacion), con 30 enunciados por idioma, ejecutando sherpa-onnx con los ficheros del paquete en CPU de portatil:
+Errores medidos sobre el conjunto de test FLEURS, con normalizacion (sin mayusculas ni puntuacion), usando los ficheros int8 del paquete en CPU:
 
 | Idioma | Metrica | Error % | Enunciados |
 |---|---|---|---|
@@ -56,44 +61,53 @@ El autor publica errores medidos sobre el conjunto de test FLEURS (normalizado: 
 | ko | CER | 9,19 | 30 |
 | en | WER | 8,40 | 30 |
 
-La tabla de rendimiento en movil (Redmi Note 9 Pro, Snapdragon 720G, sherpa-onnx v2.0.1 CLI, 4 hilos) aparece en la model card con las columnas de tiempo de carga, RTF para un clip de 10 s y RSS maximo (VmHWM), pero los valores estan vacios en la informacion proporcionada. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Rendimiento en dispositivo (Redmi Note 9 Pro, Snapdragon 720G, sherpa-onnx v2.0.1 CLI, 4 hilos):
+
+| Metrica | Valor |
+|---|---|
+| Tiempo de carga | 3,2 s |
+| RTF (clip de 10 s) | 0,08 |
+| RSS pico (VmHWM) | 348 MB |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval u otros) en la informacion disponible, ya que no aplican a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en CPU mediante sherpa-onnx. El repositorio completo ocupa aproximadamente 0,2 GB, por lo que el uso de memoria es reducido.
-- GPU recomendadas: no se documentan; el diseno es para CPU. Cualquier GPU compatible con ONNX Runtime podria ejecutarlo, pero no hay datos de rendimiento GPU.
-- CPU: el autor valida el paquete en CPU de portatil y en un Snapdragon 720G (Redmi Note 9 Pro) con 4 hilos.
-- Cabe en GPU de consumo: si, en terminos de memoria, aunque el objetivo declarado es la ejecucion en CPU de movil.
-- Opciones de despliegue: sherpa-onnx (CLI y libreria, v2.0.1 validada), ONNX Runtime; integracion en la app Android Geode.
-- Latencia y throughput: no disponibles; la model card deja vacias las celdas de tiempo de carga, RTF y RSS pico.
+- VRAM: no aplica; el modelo esta pensado para CPU. El fichero int8 completo ocupa una fraccion de los 0,2 GB del repositorio.
+- Memoria RAM: 348 MB de RSS pico medidos en un Snapdragon 720G con 4 hilos.
+- GPU: no se requiere GPU; no hay datos publicados sobre aceleracion por GPU para este paquete.
+- Cabe en cualquier telefono Android de gama media contemporanea; el dispositivo de referencia es un Snapdragon 720G.
+- Despliegue: runtime sherpa-onnx (CLI v2.0.1 y libreria), con soporte de los ficheros `model.int8.onnx` y `tokens.txt`.
+- Latencia y throughput: RTF de 0,08 sobre un clip de 10 segundos con 4 hilos, es decir, aproximadamente 12,5 veces tiempo real en el dispositivo de referencia.
+- Tiempo de carga: 3,2 s en el dispositivo de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Geode-STT-sensevoice (este) | no disponible | no disponible | zh, ja, ko, en, yue | FunASR Model License 1.1 | ONNX int8 (sherpa-onnx) |
-| FunAudioLLM/SenseVoiceSmall (base) | no disponible | no disponible | zh, ja, ko, en, yue | FunASR Model License 1.1 | safetensors / PyTorch |
-| Whisper small (OpenAI) | no disponible en la informacion proporcionada | no disponible | multilingue | MIT | safetensors, GGUF, ONNX |
-| Alternativas ligeras de ASR en sherpa-onnx | no disponible | no disponible | variable | variable | ONNX |
+| Geode-STT-sensevoice (este paquete) | no disponible | zh, ja, ko, en, yue | ONNX int8 | FunASR Model License 1.1 | Hugging Face, 0 descargas |
+| FunAudioLLM/SenseVoiceSmall (base) | no disponible | zh, ja, ko, en, yue | safetensors / ONNX | FunASR Model License 1.1 | Hugging Face |
+| Whisper small (referencia de la misma categoria) | no disponible en la informacion | multilingue amplio | safetensors, GGUF, ONNX | MIT (segun el modelo original) | Hugging Face, ampliamente desplegado |
+| Exportaciones sherpa-onnx de otros ASR | no disponible | variable | ONNX int8 | segun modelo base | Hugging Face |
 
-La comparativa cuantitativa con Whisper small u otras alternativas no esta disponible en la informacion proporcionada; no se aportan CER/WER comparables ni datos de rendimiento de terceros.
+Los datos de la comparativa se limitan a lo indicado; no se dispone de cifras de error comparables para el resto de modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es la FunASR Model Open Source License Agreement 1.1, no una licencia permisiva estandar; permite uso, copia, modificacion y distribucion pero exige mantener la atribucion y el nombre del modelo. Conviene revisar el texto completo antes de uso comercial.
-- El paquete solo incluye pesos int8; no hay variantes fp16 o fp32 en el repositorio, lo que limita el ajuste fino de precision frente a velocidad.
-- Los benchmarks publicados se basan en solo 30 enunciados por idioma en FLEURS, una muestra pequena que reduce la fiabilidad estadistica de las cifras de CER/WER.
-- No se documentan sesgos conocidos, comportamiento ante ruido, acentos o audio de baja calidad; el rendimiento en condiciones reales de movil puede diferir del medido en portatil.
-- Riesgo de alucinacion y errores de transcripcion inherente a cualquier modelo ASR, especialmente en idiomas con menos datos o en dominios especializados (terminologia medica, juridica, nombres propios).
-- No se documenta la longitud de contexto ni la duracion maxima de audio procesable por fragmento.
-- El modelo esta empaquetado para la app Geode; no se garantiza soporte fuera de ese ecosistema ni mantenimiento futuro del repositorio (0 descargas y 0 likes en el momento de la consulta).
-- No se dispone de informacion sobre el proceso de entrenamiento ni sobre datos de evaluacion independientes.
+- El paquete incluye solo la cuantizacion int8; no se ofrecen variantes fp16 o fp32 para comparar precision.
+- Las metricas de error se calcularon sobre solo 30 enunciados por idioma en FLEURS, una muestra pequena que limita la significancia estadistica.
+- No hay mediciones publicadas para el cantonés (yue) en la tabla de errores, aunque el idioma figura como soportado.
+- El modelo base SenseVoiceSmall puede presentar sesgos derivados de sus datos de entrenamiento, no documentados en esta ficha.
+- Riesgo de alucinacion y de transcripciones incorrectas en audio con ruido, acentos no representados o vocabulario tecnico; no se han publicado estudios al respecto.
+- Licencia FunASR Model Open Source License Agreement 1.1: permite uso, copia, modificacion y distribucion, pero exige mantener la atribucion y el nombre del modelo; conviene revisar el texto completo antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- No se documentan capacidades de diarizacion, deteccion de emociones ni marcas de tiempo por palabra.
+- El rendimiento medido corresponde a un unico dispositivo Android; en hardware distinto las cifras pueden variar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-sensevoice
+- Repositorio del paquete: https://huggingface.co/Maximilian228/Geode-STT-sensevoice
 - Modelo base SenseVoiceSmall: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
-- Proyecto sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- FunASR (Alibaba Group): no disponible en la informacion proporcionada
-- Paper de SenseVoice: no disponible en la informacion proporcionada
-- Demo o blog del autor: no disponible en la informacion proporcionada
+- Proyecto Geode: https://geode.tifu.xyz
+- Aplicacion Geode en Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode
+- Toolkit sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx

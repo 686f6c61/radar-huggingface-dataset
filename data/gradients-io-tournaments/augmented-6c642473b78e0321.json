@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "id": "gradients-io-tournaments/augmented-6c642473b78e0321",
+  "slug": "gradients-io-tournaments-augmented-6c642473b78e0321",
+  "author": "gradients-io-tournaments",
+  "url": "https://huggingface.co/gradients-io-tournaments/augmented-6c642473b78e0321",
+  "created_at": "2026-12-14T08:12:49.000Z",
+  "updated_at": "2026-12-14T08:13:33.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma2",
+    "text-generation",
+    "conversational",
+    "zh",
+    "en",
+    "dataset:zake7749/kyara-chinese-math-sft-s0-30K",
+    "dataset:zake7749/kyara-chinese-preference-rl-dpo-s0-30K",
+    "dataset:zake7749/chinese-sft-stem-zh-hant",
+    "dataset:zake7749/chinese-sft-stem-zh-hans",
+    "arxiv:2304.12244",
+    "arxiv:2308.07074",
+    "base_model:google/gemma-2-2b-it",
+    "base_model:finetune:google/gemma-2-2b-it",
+    "license:gemma",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2614341888,
+  "parameters_human": "2.61B",
+  "storage_bytes": 15720481305,
+  "storage_human": "15.7 GB",
+  "context_length": null,
+  "base_model": "google/gemma-2-2b-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval (0-Shot)",
+      "metric": "strict accuracy",
+      "value": 53.82
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "BBH (3-Shot)",
+      "metric": "normalized accuracy",
+      "value": 19.06
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MATH Lvl 5 (4-Shot)",
+      "metric": "exact match",
+      "value": 6.12
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GPQA (0-shot)",
+      "metric": "acc_norm",
+      "value": 2.24
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MuSR (0-shot)",
+      "metric": "acc_norm",
+      "value": 16.76
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU-PRO (5-shot)",
+      "metric": "accuracy",
+      "value": 17.48
+    }
+  ],
+  "sources": []
+}

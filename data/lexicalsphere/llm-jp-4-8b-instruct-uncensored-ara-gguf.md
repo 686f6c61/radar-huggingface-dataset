@@ -2,86 +2,94 @@
 
 ## Resumen
 
-llm-jp-4-8b-instruct-uncensored-ara-GGUF es una cuantizacion en formato GGUF del modelo tokinasin/llm-jp-4-8b-instruct-uncensored-ara, que a su vez deriva de llm-jp/llm-jp-4-8b-instruct, el modelo de instrucciones de 8.600 millones de parametros desarrollado por el proyecto LLM-jp (comunidad academica japonesa). El autor de esta publicacion, lexicalsphere, se limita a convertir los pesos a GGUF y aplicar una cuantizacion Q4_K_M con calibracion imatrix sobre unos 21 MB de texto en japones.
+llm-jp-4-8b-instruct-uncensored-ara-GGUF es una cuantización en formato GGUF del modelo tokinasin/llm-jp-4-8b-instruct-uncensored-ara, que a su vez deriva de llm-jp/llm-jp-4-8b-instruct, el modelo instructivo de 8 000 millones de parámetros desarrollado por el consorcio japonés LLM-jp. La modificación principal del modelo intermedio consiste en una eliminación de censura mediante la técnica Arbitrary-Rank Ablation (ARA) de la herramienta Heretic, que sustrae direcciones de activación asociadas a comportamientos de rechazo. Esta versión GGUF la publica el usuario lexicalsphere con cuantización Q4_K_M calibrada por imatrix sobre aproximadamente 21 MB de texto en japonés.
 
-El interes del modelo reside en dos factores. Primero, es una version "uncensored": el modelo base ha sido sometido a una ablacion de rango arbitrario (Arbitrary-Rank Ablation, ARA) mediante la herramienta Heretic, que elimina selectivamente las direcciones del espacio de activaciones asociadas a respuestas de rechazo, reduciendo la tasa de negativas del 5/100 declarada por el distribuidor original (no re-medida en este repositorio). Segundo, al estar en GGUF Q4_K_M, ocupa apenas 4,94 GiB, lo que permite ejecutarlo en GPUs de consumo y en CPU con llama.cpp.
+El modelo resuelve el problema de desplegar un LLM instructivo japonés-inglés de 8B en hardware de consumo, manteniendo la ventana de contexto de 65 536 tokens del modelo original y un comportamiento conversacional sin las negativas típicas de los modelos alineados de forma conservadora. Es relevante para desarrolladores que necesitan inferencia local en llama.cpp con soporte de plantilla de chat Harmony compatible, y para investigadores que estudian los efectos de las técnicas de ablación sobre la alineación.
 
-Arquitectonicamente es un transformer denso tipo LlamaForCausalLM de 32 capas, hidden size 4096 y un vocabulario muy amplio de 196.608 tokens, con 65.536 tokens de contexto. Su enfoque linguistico es el japones (con soporte secundario de ingles), lo que lo hace relevante para aplicaciones de generacion de texto en japones que requieran un modelo ligero, sin filtros de rechazo y desplegable en hardware modesto.
+La arquitectura es LlamaForCausalLM con 32 capas, dimensión oculta de 4096 y un vocabulario de 196 608 tokens, lo que explica el tamaño relativamente grande del vocabulario para un modelo de 8B. El repositorio ocupa 10,6 GB y acumula 622 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer denso, 32 capas, hidden 4096) |
-| Parametros totales | 8.590.200.832 (8,59 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | Q4_K_M (imatrix); el repo solo publica este archivo |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only, 32 capas, hidden 4096) |
+| Parametros totales | 8 590 200 832 (8,59B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 65 536 tokens |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado, con calibracion imatrix) |
 | Idiomas soportados | japones (ja), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); tamano del archivo 5.304.882.080 bytes (~4,94 GiB) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Vocabulario | 196 608 tokens |
+| Plantilla de chat | Harmony compatible, marcador `chat_format=llm-jp-harmony-v1` |
+| Tamano del archivo GGUF | 5 304 882 112 bytes (aprox. 4,94 GiB) |
+| SHA256 | `c24f509b21b7b28bb1e09c65246cf608792f4cfffcd2626e9823759738f0d65a` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso con 32 capas, dimension oculta de 4096 y un vocabulario de 196.608 entradas, estructura tipica de la familia Llama. La cadena de derivacion es: llm-jp/llm-jp-4-8b-instruct (modelo base de instrucciones del proyecto LLM-jp) -> tokinasin/llm-jp-4-8b-instruct-uncensored-ara (ablacion ARA con Heretic para eliminar el comportamiento de rechazo) -> esta publicacion (conversion a GGUF y cuantizacion Q4_K_M con imatrix).
+El modelo base llm-jp-4-8b-instruct es un transformer decoder-only de tipo Llama con 32 capas, dimensión oculta de 4096 y un vocabulario de 196 608 tokens, entrenado por el consorcio LLM-jp. La información disponible no detalla el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron fases de RLHF o DPO en el modelo original; estos datos deben consultarse en la model card de llm-jp/llm-jp-4-8b-instruct.
 
-La innovacion tecnica relevante no esta en el entrenamiento sino en el post-procesado: la ablacion de rango arbitrario (ARA) de Heretic identifica y suprime direcciones en el espacio de activaciones correlacionadas con respuestas de rechazo, sin reentrenar. El distribuidor original declara una tasa de rechazo de 5/100 y una divergencia KL de 0,0781 respecto al modelo base, aunque lexicalsphere indica explicitamente que estos valores no se han re-medido en este repositorio. La cuantizacion emplea calibracion imatrix con aproximadamente 21 MB de texto japones, lo que preserva mejor la calidad en ese idioma que una cuantizacion estandar. El template de chat es compatible con Harmony y va embebido en los metadatos del GGUF. No se dispone de datos sobre el numero de tokens de entrenamiento ni la composicion del dataset del modelo original.
+La modificación intermedia aplica Heretic con Arbitrary-Rank Ablation (ARA), una técnica de edición de pesos que proyecta fuera del espacio de activaciones las direcciones asociadas a respuestas de rechazo. El autor del modelo intermedio declara una tasa de rechazo de 5 sobre 100 y una divergencia KL de 0,0781 respecto al modelo original, valores que el publicador de esta cuantización no ha vuelto a medir. La cuantización Q4_K_M emplea calibración imatrix con aproximadamente 21 MB de texto en japonés, lo que preserva mejor la distribución de activaciones en ese idioma que una cuantización sin calibración. La plantilla de chat es compatible con Harmony e incluye el marcador que activa el parser llm-jp Harmony de llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones e ingles, con template de chat compatible con Harmony.
-- Respuesta a instrucciones sin el sesgo de rechazo tipico de los modelos alineados de forma conservadora (comportamiento "uncensored").
-- Razonamiento y generacion de texto general derivados del modelo instruct de LLM-jp.
-- Soporte de conversaciones multi-turno gracias a los 65.536 tokens de contexto.
-- Capacidad multilingue limitada a japones e ingles; no se declaran otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
-- No se documenta un modo de razonamiento explicito (thinking mode) ni etiquetas think.
+- Generación de texto conversacional multi-turno en japonés e inglés.
+- Razonamiento y respuesta a instrucciones en el formato de chat Harmony.
+- Generación de código y tareas de matemáticas básicas propias de un modelo instructivo de 8B (sin datos de benchmark publicados en esta ficha).
+- Comportamiento sin censura: reducción declarada de negativas (5/100 en la evaluación del autor del modelo intermedio).
+- Soporte de contexto largo de hasta 65 536 tokens, útil para documentos extensos o historiales de conversación prolongados.
+- Compatibilidad con llama.cpp, llama-server y herramientas derivadas (Ollama, LM Studio) mediante el formato GGUF.
+- Soporte de la plantilla Harmony para integración con endpoints compatibles con OpenAI.
+- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Generacion de texto en japones en entornos con hardware limitado: el GGUF Q4_K_M de 4,94 GiB cabe en una GPU de consumo de 8 GB o incluso en CPU, lo que permite desplegar un modelo de 8,6 B en japones sin infraestructura dedicada.
-- Prototipado rapido de asistentes conversacionales en japones: con llama.cpp u Ollama se puede levantar un servidor de chat local en minutos, usando el template Harmony embebido en el GGUF.
-- Investigacion sobre alineacion y censura: util para estudiar el efecto de la ablacion ARA comparando respuestas con el modelo base llm-jp-4-8b-instruct en las mismas prompts.
-- Generacion creativa sin restricciones tematicas: escritura de ficcion, guiones o contenido editorial en japones donde los filtros de rechazo del modelo base resultan un obstaculo.
-- Procesamiento de documentos largos en japones: los 65.536 tokens de contexto permiten resumir o extraer informacion de articulos, informes o transcripciones extensas en una sola pasada.
-- Despliegue en el borde (edge) o en portatiles: al ser un unico archivo GGUF, se puede distribuir con la aplicacion y ejecutar sin conexion, util para herramientas de escritura asistida offline en japones.
-- Fine-tuning ligero sobre la version desquantizada: aunque el repo solo publica Q4_K_M, la licencia Apache 2.0 permite derivar y ajustar el modelo para dominios verticales (legal, medico, atencion al cliente) en japones.
+- Asistente conversacional local en japonés: el modelo mantiene diálogos multi-turno con contexto de hasta 65 536 tokens, adecuado para atención al cliente o asistencia interna en entornos donde no se quiere enviar datos a la nube.
+- Procesamiento de documentos largos en japonés: resumen, extracción de información y preguntas sobre contratos, informes o manuales que superan los 30 000 tokens, aprovechando la ventana extendida.
+- Generación de código en entornos con recursos limitados: al caber en una GPU de consumo en Q4_K_M, se puede integrar en un flujo de autocompletado o revisión de código sin depender de APIs externas.
+- Investigación sobre alineación y censura: permite comparar el comportamiento del modelo original frente a la versión con ablación ARA para estudiar cómo afecta la edición de pesos a las respuestas y a la coherencia.
+- Prototipado rápido en llama.cpp: con un único archivo GGUF de 4,94 GiB, se puede desplegar en llama-server y exponer un endpoint compatible con OpenAI para pruebas de producto.
+- Traducción japonés-inglés asistida: aunque no es un modelo de traducción especializado, su bilingüismo declarado permite tareas de traducción y reescritura en ambos idiomas en contextos de bajo volumen.
+- Chatbot sin restricciones para entornos creativos o de rol: la reducción de rechazos permite generar narrativa o contenido que los modelos alineados de forma conservadora suelen declinar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado por el distribuidor original (no verificado en este repositorio) es una tasa de rechazo de 5/100 y una divergencia KL de 0,0781 respecto al modelo base tras la ablacion ARA.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta las métricas declaradas por el autor del modelo intermedio para la ablación: tasa de rechazo de 5/100 y divergencia KL de 0,0781 frente a llm-jp/llm-jp-4-8b-instruct, sin que el publicador de esta cuantización las haya verificado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,5-6 GB con Q4_K_M (archivo de 4,94 GiB mas overhead de contexto y cache KV). Con contexto completo de 65.536 tokens la cache KV anade varios GB adicionales segun el tipo de cuantizacion de la cache.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; en datacenter, A100 o H100 aunque estan sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas de VRAM para contextos moderados; con 6 GB puede requerir offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-completion, llama-server), Ollama, y cualquier runtime compatible con GGUF. El autor advierte que el fork de llm-jp de `llama-cli -st` puede fallar con el formato de salida (peg-native); en ese caso recomienda usar prompt crudo con `llama-completion`.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependeran del hardware y de la longitud de contexto.
+- VRAM estimada para inferencia: aproximadamente 5,5 a 6,5 GB con Q4_K_M y contexto moderado; el consumo crece con la longitud de contexto por la caché KV (32 capas, 4096 de dimensión oculta, vocabulario grande).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 para despliegues con contexto largo o varias peticiones concurrentes.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 8 GB de VRAM en Q4_K_M y contexto corto; con 12 GB o más se puede usar contexto largo.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio y cualquier frontend que consuma GGUF; el marcador `chat_format=llm-jp-harmony-v1` requiere una versión de llama.cpp que incluya el parser llm-jp Harmony (verificado con b12977).
+- Latencia y throughput: no disponible; no se han publicado medidas en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| llm-jp-4-8b-instruct-uncensored-ara-GGUF (este) | 8,59 B | 65.536 | ja, en | Apache 2.0 | GGUF Q4_K_M |
-| llm-jp/llm-jp-4-8b-instruct (base) | 8,59 B | 65.536 | ja, en | Apache 2.0 | safetensors |
-| tokinasin/llm-jp-4-8b-instruct-uncensored-ara (origen) | 8,59 B | 65.536 | ja, en | Apache 2.0 | safetensors |
+| lexicalsphere/llm-jp-4-8b-instruct-uncensored-ara-GGUF | 8,59B | 65 536 | ja, en | Apache 2.0 | GGUF Q4_K_M |
+| llm-jp/llm-jp-4-8b-instruct | 8,59B | 65 536 | ja, en | Apache 2.0 | safetensors |
+| tokinasin/llm-jp-4-8b-instruct-uncensored-ara | 8,59B | 65 536 | ja, en | Apache 2.0 | safetensors |
+| Llama 3.1 8B Instruct | 8,03B | 131 072 | multilingue | Llama 3.1 Community | safetensors, GGUF |
 
-La comparativa se limita a la cadena de derivacion porque no se dispone de datos de benchmarks que permitan contrastar el rendimiento con otros modelos de 8 B en japones. Frente al modelo base, la diferencia principal es la eliminacion del comportamiento de rechazo y el formato GGUF cuantizado; frente al modelo de tokinasin, la diferencia es unicamente el formato y la cuantizacion.
+La comparación con Llama 3.1 8B es orientativa por tamaño y categoría; no se dispone de resultados de benchmarks que permitan comparar rendimiento entre ambos en esta ficha. La ventaja diferencial de este modelo frente a los dos primeros es el formato GGUF listo para llama.cpp y la eliminación de censura; frente a Llama 3.1 8B, su especialización en japonés y su licencia Apache 2.0 sin restricciones de uso comercial.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la ablacion ARA elimina las respuestas de rechazo, lo que implica que el modelo puede generar contenido sensible, ofensivo o inseguro sin filtros. No es adecuado para aplicaciones de cara al publico sin una capa de moderacion externa.
-- Riesgo de alucinacion: como cualquier LLM de 8 B, puede inventar hechos, citas o referencias, especialmente en contextos largos o en temas poco representados en sus datos de entrenamiento.
-- Cobertura linguistica limitada a japones e ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
-- La cuantizacion Q4_K_M introduce perdida de calidad respecto a los pesos originales en safetensors; el autor no publica comparativas de perplejidad ni evaluaciones que cuantifiquen esa perdida.
-- Los valores de rechazo (5/100) y KL (0,0781) son declaraciones del distribuidor original y no se han re-medido en este repositorio.
-- Incompatibilidad conocida con `llama-cli -st` del fork de llm-jp en el formato de salida; requiere usar prompt crudo.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe asumir la responsabilidad legal del contenido generado por un modelo sin filtros.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del artefacto.
+- La eliminación de censura puede aumentar la probabilidad de generar contenido dañino, ofensivo o inexacto; no se recomienda su uso en producción orientada al público sin filtros adicionales.
+- La tasa de rechazo y la divergencia KL declaradas (5/100 y 0,0781) no han sido verificadas por el publicador de esta cuantización; deben tratarse como datos no reproducidos.
+- Riesgo de alucinación inherente a un modelo de 8B; no hay benchmarks publicados que permitan acotar su fiabilidad en tareas factuales.
+- Idiomas limitados a japonés e inglés; el rendimiento en castellano no está garantizado ni evaluado.
+- La cuantización Q4_K_M introduce pérdida de precisión respecto a los pesos originales; tareas sensibles a matices pueden degradarse.
+- El contexto de 65 536 tokens es el del modelo base, pero el consumo de memoria de la caché KV con ese contexto puede exceder la VRAM de GPU de consumo.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario es responsable del cumplimiento normativo del contenido generado.
+- La model card no documenta sesgos específicos ni evaluaciones de seguridad; se desconoce el comportamiento del modelo en dominios sensibles.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/lexicalsphere/llm-jp-4-8b-instruct-uncensored-ara-GGUF
-- Modelo de origen (uncensored ARA): https://huggingface.co/tokinasin/llm-jp-4-8b-instruct-uncensored-ara
-- Modelo base de instrucciones: https://huggingface.co/llm-jp/llm-jp-4-8b-instruct
+- Modelo intermedio: https://huggingface.co/tokinasin/llm-jp-4-8b-instruct-uncensored-ara
+- Modelo base: https://huggingface.co/llm-jp/llm-jp-4-8b-instruct
+- Heretic (herramienta de ablación): no disponible en la información proporcionada
+- llama.cpp: no disponible en la información proporcionada

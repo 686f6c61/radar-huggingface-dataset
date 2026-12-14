@@ -5,7 +5,7 @@
   "author": "comfortxyz",
   "url": "https://huggingface.co/comfortxyz/lm70m-stepcredit-s0-lr5e-4",
   "created_at": "2026-12-12T11:17:02.000Z",
-  "updated_at": "2026-12-12T15:57:52.000Z",
+  "updated_at": "2026-12-14T06:08:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -17,7 +17,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

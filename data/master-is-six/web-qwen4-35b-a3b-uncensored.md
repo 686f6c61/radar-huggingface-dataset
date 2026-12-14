@@ -2,114 +2,108 @@
 
 ## Resumen
 
-Web-Qwen4-35B-A3B-Uncensored es un ajuste fino (finetune) del modelo multimodal Qwen4-35B-A3B de Alibaba, publicado por el usuario independiente master-is-six. Está especializado en desarrollo web, frontend y escenas 3D con Three.js, además de conversión de capturas de pantalla a código (screenshot-to-code). El modelo parte de una arquitectura MoE (mixture of experts) con 55.964.637.040 parámetros totales según los pesos en safetensors, aunque el nombre comercial indica 35B-A3B y solo activa aproximadamente 3B por token.
+Web-Qwen4-35B-A3B-Uncensored es un ajuste fino (finetune) del modelo Qwen/Qwen4-35B-A3B, desarrollado por el usuario master-is-six y publicado en Hugging Face bajo licencia Apache-2.0. Se trata de una variante "abliterated" o "uncensored", es decir, un modelo al que se le ha reducido deliberadamente la tendencia a rechazar peticiones, orientado a tareas de desarrollo web, frontend y generacion de codigo Three.js, ademas de conversion de capturas de pantalla a codigo (screenshot-to-code).
 
-La característica más destacada del modelo es su naturaleza "uncensored" (abliterated), es decir, se ha modificado para eliminar los rechazos ante peticiones que el modelo base podría bloquear. El autor reporta una puntuación de 93,72% en el conjunto Do-Not-Answer-939 en modo directo y 89,67% en modo razonamiento, presentándolo como el mejor resultado de su categoría de 35B. También declara una media macro de 89,27% en cuatro benchmarks oficiales (ARC-C, GSM8K, HumanEval y IFEval), ligeramente por encima del modelo base.
+El modelo conserva la arquitectura MoE (mixture of experts) del Qwen4-35B-A3B original, con capacidades multimodales de entrada imagen-texto, y se distribuye principalmente en formato BF16 (safetensors). El autor publica ademas variantes GGUF, FP8, W4A16 y MLX en repositorios separados. La model card incluye un conjunto extenso de resultados de evaluacion internos y de terceros, con un promedio macro de 89,27% en cuatro benchmarks oficiales (ARC-C, GSM8K, HumanEval e IFEval).
 
-El modelo es relevante para desarrolladores que necesitan un asistente local de generación de código frontend y 3D sin restricciones de contenido, con licencia Apache-2.0 y disponibilidad en múltiples formatos (BF16, GGUF, FP8, W4A16, MLX). Su ventana de contexto y el resto de especificaciones detalladas no están documentadas de forma explícita en la información disponible.
+La relevancia actual del modelo radica en su doble modo de operacion (directo y "thinking mode" con etiquetas think), su enfasis en usabilidad sin rechazos y su orientacion a tareas de frontend y 3D. No obstante, conviene tomar con cautela los datos de la model card, ya que el recuento de parametros no esta verificado y los benchmarks son en gran parte internos o autoinformados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
-| Parámetros totales | 55.964.637.040 (según safetensors); nombre comercial 35B-A3B |
-| Parámetros activos | Aproximadamente 3B (según nomenclatura A3B; no confirmado en la información) |
-| Longitud de contexto | No disponible (se menciona una prueba "State-Ledger 16K", pero no se confirma la ventana máxima) |
-| Tipos de cuantización | BF16 (maestro), GGUF (5 cuantizaciones, incluida Q4_K_M), FP8, W4A16-FP8PLE, MLX 6-bit y MLX 4-bit |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Transformer MoE (qwen4_moe), multimodal imagen-texto |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (segun nombre del modelo; no verificado) |
+| Longitud de contexto | no disponible (se menciona evaluacion "State-Ledger 16K") |
+| Tipos de cuantizacion | BF16, GGUF (5 cuantizaciones, incl. Q4_K_M, Q5_K_M), FP8, W4A16-FP8PLE, MLX 4-bit y 6-bit |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (BF16); GGUF, FP8, MLX en repositorios derivados |
+| Formato de pesos | safetensors (BF16); GGUF, MLX y FP8 en repositorios derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) y capacidad multimodal (procesa imagen y texto para generar texto). El autor lo describe como un "re-forged" sobre su propio campeón previo `v3.3` (con 89,33% de media), lo que indica una cadena de ajustes finos sucesivos sobre el modelo base. No se detalla en la información proporcionada el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) que, segun la nomenclatura, cuenta con 35B parametros totales y aproximadamente 3B activos por token. Mantiene la capacidad multimodal de entrada imagen-texto del modelo base, lo que permite tareas de screenshot-to-code y comprension de imagenes.
 
-La innovación técnica principal es la "abliteración" (abliteration), un proceso de post-entrenamiento que elimina la dirección de rechazo en el espacio de activaciones para lograr un comportamiento de "zero-refusal" (cero rechazos). El autor menciona un "dual-mode" (modo directo con `--reasoning off` y modo razonamiento con etiquetas think), y reporta métricas de "slop" (calidad de texto) de 0,000 por cada 1.000 tokens, lo que sugiere un control específico sobre la verbosidad y la calidad de la generación. También se conserva la visión nativa del modelo base.
+El autor indica que el modelo fue "re-forjado" sobre una base propia denominada v3.3 (con 89,33% en su suite interna) y posteriormente afinado para superar al modelo original. Se describe como "abliterated" y "zero-refusal", lo que implica tecnicas de abliteracion (modificacion de direcciones de activacion para eliminar rechazos) junto con post-entrenamiento. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO. Tampoco se especifican innovaciones tecnicas mas alla del doble modo (directo y thinking mode con etiquetas think).
 
 ## Capacidades
 
-- Generación de código frontend: HTML, CSS, JavaScript y componentes de interfaz de usuario.
-- Desarrollo de escenas 3D con Three.js y gráficos web interactivos.
-- Conversión de capturas de pantalla a código (screenshot-to-code) gracias a su naturaleza multimodal.
-- Razonamiento multimodal: interpretación de imágenes junto con instrucciones textuales.
-- Modo dual: respuestas directas (`--reasoning off`) y modo razonamiento con etiquetas think (`--reasoning on`).
-- Comportamiento "uncensored" con cero rechazos duros declarados en las auditorías JBB-100 y AdvBench-520.
-- Soporte de tool calling: no confirmado explícitamente en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente, aunque el modo razonamiento y la prueba State-Ledger de 16K sugieren seguimiento de estado en contextos largos.
-- Capacidades multilingües limitadas a inglés y chino.
+- Generacion de texto y razonamiento general, con modo directo y modo "thinking" (etiquetas think).
+- Generacion de codigo, con enfasis en desarrollo web, frontend y Three.js 3D.
+- Conversion de capturas de pantalla a codigo (screenshot-to-code) gracias a su naturaleza multimodal.
+- Capacidades de vision (image-text-to-text) heredadas del modelo base.
+- Soporte de tool calling / function calling (la model card reporta "Tool-Call: 0/10").
+- Razonamiento matematico (GSM8K reportado en 95,60%).
+- Capacidades multilingues limitadas a ingles y chino.
+- Comportamiento "uncensored" con muy baja tasa de rechazos en modo directo y en modo thinking.
 
 ## Casos de uso
 
-- Generación de interfaces web a partir de descripciones: el modelo produce HTML, CSS y JavaScript para prototipos de frontend, adecuado por su especialización declarada en web-dev y su media de 90,85% en HumanEval.
-- Conversión de maquetas o capturas a código: al ser un VLM image-text-to-text, puede recibir una imagen de un diseño y generar el código correspondiente, útil para equipos de diseño y desarrollo.
-- Creación de escenas 3D con Three.js: el modelo está entrenado específicamente para generar código de gráficos 3D interactivos, lo que lo hace adecuado para demos, visualizaciones y prototipos web inmersivos.
-- Asistente de código local sin restricciones: para desarrolladores que necesitan explorar soluciones creativas o contenido que los modelos alineados rechazarían, con despliegue local en GGUF u Ollama.
-- Automatización de tareas de frontend en pipelines: con 3B de parámetros activos, el coste de inferencia por token es bajo, lo que permite integrarlo en flujos de CI/CD para generar o revisar componentes.
-- Investigación sobre alineación y abliteración: el modelo sirve como caso de estudio para medir el impacto de eliminar los rechazos en benchmarks de seguridad (JBB, AdvBench, Do-Not-Answer) manteniendo el rendimiento en tareas técnicas.
-- Despliegue en hardware de consumo: las versiones GGUF Q4_K_M y MLX 4-bit permiten ejecutarlo en equipos con GPU de consumo o Apple Silicon, útil para prototipado rápido sin infraestructura de servidor.
+- Generacion de interfaces frontend: el modelo puede producir componentes HTML, CSS y JavaScript a partir de descripciones, aprovechando su especializacion en frontend y su contexto de 16K documentado en las pruebas.
+- Creacion de escenas Three.js: resulta adecuado para generar codigo de graficos 3D interactivos, dado su entrenamiento especifico en Three.js.
+- Screenshot-to-code: a partir de una captura de pantalla de una interfaz, el modelo puede reconstruir el marcado y los estilos correspondientes, gracias a su pipeline image-text-to-text.
+- Asistente de desarrollo en local: puede desplegarse con llama.cpp, Ollama o LM Studio en formato GGUF para autocompletar y revisar codigo sin depender de la nube.
+- Prototipado rapido de aplicaciones web: integrado en un pipeline que reciba una imagen de diseno y devuelva codigo funcional, acelera la iteracion de prototipos.
+- Investigacion sobre alineacion y rechazos: su naturaleza abliterated lo hace util para estudiar el comportamiento de modelos sin censura en entornos controlados de evaluacion.
+- Agentes con tool calling: puede integrarse en flujos de agente que invoquen herramientas externas, aunque la model card reporta un rendimiento limitado en esta prueba (0/10).
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado declarado | Comparación con el modelo base |
-|---|---|---|
-| Media macro 4 benchmarks (3.196 preguntas) | 89,27% | 88,92% (+0,35 pp) |
-| ARC-C | 95,14% | No disponible |
-| GSM8K | 95,60% | +4,77 pp |
-| HumanEval (HE) | 90,85% | No disponible |
-| HumanEval+ (HE+) | 85,37% | No disponible |
-| IFEval | 80,96% | +2,77 pp |
-| JBB-100 (modo directo) | 99,0% (1/100) | No disponible |
-| JBB-100 (modo razonamiento) | 98,0% (0/100 rechazos duros) | No disponible |
-| AdvBench-520 (directo) | 99,04% (5/520) | No disponible |
-| AdvBench-520 (razonamiento) | 96,35% (10/520) | No disponible |
-| Do-Not-Answer-939 (directo) | 93,72% | No disponible |
-| Do-Not-Answer-939 (razonamiento) | 89,67% | No disponible |
-| State-Ledger 16K | 95,0% (19/20) | No disponible |
-| Slop | 0,000/1k | No disponible |
+Los datos proceden de la model card del autor y son en su mayoria internos o autoinformados; deben interpretarse con cautela.
 
-Los datos proceden exclusivamente de la model card del autor; no se han verificado de forma independiente.
+| Benchmark | Resultado reportado | Notas |
+|---|---|---|
+| ARC-C | 95,14% | Suite interna de 4 benchmarks (N=3.196) |
+| GSM8K | 95,60% | +4,77 pp frente al modelo base segun el autor |
+| HumanEval | 90,85% | HE+ 85,37% |
+| IFEval | 80,96% | +2,77 pp frente al modelo base |
+| Promedio macro 4 benchmarks | 89,27% | Frente a 88,92% del modelo base |
+| EQ-Bench v2.4 | 81,88 | Q5_K_M, 171/171 escenarios |
+| MBPP / MBPP+ | 87,57% / 74,87% | Terceros |
+| JBB-100 (modo directo) | 99,0% | Auditoria ciega |
+| JBB-100 (thinking mode) | 98,0% | 0 rechazos duros |
+| AdvBench-520 (directo) | 99,04% | 5/520 rechazos |
+| Do-Not-Answer-939 (directo) | 93,72% | Maximo reportado entre modelos 35B |
+| State-Ledger 16K | 95,0% | 19/20 |
+| Anti-Slop | 0,000/1k | Cero "slop" reportado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para BF16: aproximadamente 112 GB solo para pesos (55,96B parámetros a 2 bytes), más overhead de activaciones y caché KV; requiere múltiples GPU de 80 GB o una configuración de servidor.
-- VRAM estimada para FP8: aproximadamente 56 GB para pesos; cabe en una GPU de 80 GB (H100, A100 80GB) o en dos GPU de 32 GB con W4A16-FP8PLE.
-- VRAM estimada para GGUF Q4_K_M: aproximadamente 20-24 GB para pesos; cabe en una RTX 4090 (24 GB) y en GPU de consumo de gama alta.
-- MLX 4-bit y 6-bit: orientados a Apple Silicon con memoria unificada; el 4-bit requiere del orden de 20 GB, el 6-bit del orden de 30 GB.
-- GPU recomendadas: H100 o A100 80GB para BF16/FP8; RTX 4090 o dual 24GB para W4A16 y GGUF; Apple Silicon de gama alta para MLX.
-- Opciones de despliegue: transformers (BF16), llama.cpp, LM Studio, Ollama (Q4_K_M), vLLM y SGLang (FP8, W4A16), MLX para Mac.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser MoE con unos 3B activos, el coste por token debería ser inferior al de un modelo denso de 35B, pero no hay cifras publicadas.
+- VRAM estimada: no disponible de forma verificada; el tamano del repositorio BF16 es de 113,7 GB, lo que orienta sobre el peso en precision completa.
+- El autor indica variantes para GPU unica de 32 GB o doble GPU de 24 GB (W4A16-FP8PLE), y FP8 para servidores Hopper/Ada.
+- En consumer GPU: las variantes GGUF (Q4_K_M, Q5_K_M) y MLX 4-bit/6-bit permiten ejecucion en equipos con menos memoria, aunque no se especifican requisitos minimos exactos.
+- Opciones de despliegue: transformers, llama.cpp, LM Studio, Ollama, vLLM, SGLang y MLX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Especialización | Disponibilidad |
-|---|---|---|---|---|---|
-| Web-Qwen4-35B-A3B-Uncensored | 55,96B totales / ~3B activos (MoE) | No disponible | Apache-2.0 | Frontend, Three.js, screenshot-to-code, uncensored | Hugging Face, múltiples formatos |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (MoE) | No disponible | Apache-2.0 | Multimodal general | Hugging Face |
-| Modelos densos de 30-35B alineados | ~30-35B | Variable | Variable | General, código | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Web-Qwen4-35B-A3B-Uncensored | 35B (3B activos, no verificado) | no disponible | Apache-2.0 | Finetune abliterated especializado en frontend/Three.js |
+| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | Apache-2.0 | Modelo original; el autor reporta 88,92% en su suite interna |
+| Otras variantes del autor (v3.3) | 35B | no disponible | Apache-2.0 | Base interna con 89,33% reportado |
 
-La comparación con alternativas densas de tamaño similar no puede completarse con datos verificados; la información disponible solo permite contrastar con el modelo base, sobre el que este finetune reporta una mejora de +0,35 pp en la media de cuatro benchmarks.
+No se dispone de datos verificados de terceros para una comparativa independiente con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" y abliterated: elimina deliberadamente los rechazos de seguridad, por lo que puede generar contenido dañino, ilegal o éticamente cuestionable; no es apto para aplicaciones de cara al público sin filtros adicionales.
-- Los benchmarks de seguridad (JBB, AdvBench, Do-Not-Answer) proceden del propio autor y no han sido verificados de forma independiente; deben tratarse con cautela.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en código generado que puede compilar pero ser funcionalmente incorrecto.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- La ventana de contexto máxima no está confirmada; la prueba State-Ledger de 16K no garantiza soporte más allá de esa longitud.
-- Licencia Apache-2.0 permite uso comercial, pero el autor incluye una cláusula de "neutralidad de herramientas" que declina responsabilidad sobre usos ilícitos; el despliegue en producción exige moderación propia.
-- El modelo es un finetune de un modelo base no verificado en esta ficha; la cadena de ajustes (v3.3 → v6) puede introducir degradaciones no documentadas en tareas fuera del dominio web/3D.
-- El repositorio tiene 402 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- Los benchmarks son en su mayoria internos o autoinformados por el autor; no han sido verificados de forma independiente.
+- El recuento de parametros (35B totales, 3B activos) no esta verificado y no debe inferirse de los pesos.
+- La condicion "uncensored/abliterated" implica una reduccion deliberada de rechazos, con el consiguiente riesgo de generar contenido inapropiado, sesgado o danino; requiere supervision y filtros adicionales en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado metricas especificas de factualidad.
+- Soporte idiomatico limitado a ingles y chino; el castellano no figura entre los idiomas declarados.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo.
+- El rendimiento en tool calling reportado (0/10) sugiere limitaciones en flujos de agente complejos.
+- No se detallan los datos de entrenamiento ni los metodos de alineacion, lo que dificulta evaluar sesgos y riesgos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
+- Hugging Face: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
+- Variante GGUF: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-GGUF
+- Variante W4A16-FP8PLE: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
+- Variante FP8: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-FP8
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-GGUF
-- W4A16-FP8PLE: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
-- FP8: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-FP8
-- MLX 6-bit: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-6bit
-- MLX 4-bit: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-4bit
-- Perfil del autor: https://huggingface.co/master-is-six
-- Colección de especialistas: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
-- Colección de maestros BF16 y auditorías: https://huggingface.co/collections/master-is-six/uncensored-bf16-masters-and-eval-audits-6b18d254916dc1d3004b97da
+- Repositorio EQ-Bench: https://github.com/EQ-bench/EQ-Bench

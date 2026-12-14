@@ -2,90 +2,82 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face no contiene un modelo de IA, sino un conjunto de archivos de instalación Docker-save verificados para el runtime de inferencia de EmbeddingGemma 2 sobre placas NVIDIA Jetson AGX Thor y AGX Orin. Lo publica el usuario manateelazycat bajo el identificador manateelazycat/EmbeddingGemma-2-Jetson-Runtime, con licencia "other" y un tamano de repositorio de 4,6 GB.
+EmbeddingGemma-2-Jetson-Runtime es un paquete de runtimes nativos para vLLM orientado a los módulos Jetson AGX Thor y AGX Orin, publicado por el usuario manateelazycat. No se trata de un modelo de lenguaje completo, sino de un artefacto de despliegue: los archivos subidos contienen código de preprocesamiento verificado y código del compilador nativo, y excluyen explícitamente los checkpoints principales del modelo y las salidas de inferencia. El repositorio ocupa 28,9 GB y se distribuye bajo licencia Apache 2.0.
 
-Segun la model card, los archivos contienen unicamente el runtime de inferencia: no incluyen pesos del modelo ni tokenizer. El snapshot del modelo se descarga por separado desde google/embeddinggemma-2. Los archivos son byte a byte identicos a la version aceptada del runtime 0.1.2 distribuida en el CDN del Registry, y estan pensados para usarse junto al AI Pod EmbeddingGemma 2 LPK y su Model Host, que realizan la descarga verificada, la comprobacion de SHA256 y la importacion de la imagen.
+La versión etiquetada como 0.2.0 candidate corresponde a archivos de runtime que, según la model card, superaron las pruebas canónicas de calidad y uso de PyTorch sin modificaciones, además de todas las métricas de rendimiento de inferencia, el arranque completo del servicio y las comprobaciones de límites y recuperación en contextos de 8192 tokens y lotes de tamaño ocho. Se conservan la API pública, el alcance multilingüe de texto, imagen, audio y vídeo, las dimensiones y el límite de memoria de seis GiB.
 
-La relevancia del artefacto es de despliegue, no de modelado: permite instalar de forma reproducible un runtime de embeddings en hardware Jetson, con manifiestos de identidad de imagen y sumas de verificacion. No se documentan en la informacion disponible ni la arquitectura del modelo subyacente, ni sus parametros, contexto o benchmarks.
+Su relevancia es acotada pero concreta: facilita ejecutar EmbeddingGemma 2 sobre hardware Jetson con vLLM nativo, un escenario habitual en robótica, edge computing y sistemas embebidos con aceleración NVIDIA. La aceptación final del LPK del modelo instalado y del LPK de AI Pod está pendiente, por lo que estos archivos no constituyen una release de aplicación oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo, sino un runtime de inferencia) |
-| Parametros totales | no disponible (no se incluyen pesos) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible |
+| Arquitectura | no disponible (el artefacto es un runtime de vLLM para EmbeddingGemma 2; no se describen capas del modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8192 tokens (verificado en las pruebas de límite del runtime) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (los componentes de NVIDIA y las dependencias upstream mantienen sus propias licencias) |
-| Formato de pesos | no disponible (solo archivos Docker-save; sin pesos ni tokenizer) |
-| Libreria declarada | transformers |
-| Etiquetas | jetson, runtime, docker, endpoints_compatible, region:us |
-| Tamano del repositorio | 4,6 GB |
-| Plataformas objetivo | NVIDIA Jetson AGX Thor y NVIDIA Jetson AGX Orin |
-| Version del runtime | 0.1.2 (identica a la version aceptada en el CDN del Registry) |
-| Fecha de creacion | 2026-10-07 |
-| Ultima actualizacion | 2026-10-07 |
+| Idiomas soportados | multilingüe (alcance declarado en la model card, sin listado de idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (los archivos excluyen los checkpoints del modelo; se incluyen manifiestos `runtime-manifests.json` y `SHA256SUMS`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo EmbeddingGemma 2 ni su proceso de entrenamiento. El repositorio es un artefacto de empaquetado y redistribucion: archivos Docker-save que materializan un runtime de inferencia sobre Jetson. La model card indica explicitamente que no se incluyen pesos ni tokenizer, y que el snapshot del modelo se obtiene aparte desde google/embeddinggemma-2.
+La información disponible no describe la arquitectura interna de EmbeddingGemma 2 ni su proceso de entrenamiento. El repositorio es un paquete de runtimes: incluye código de preprocesamiento verificado y código de compilador nativo para vLLM, con imágenes fuente nativas que pasaron las pruebas de calidad y uso del framework PyTorch canónico sin cambios. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO.
 
-Tampoco se documentan en el material proporcionado el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO u otras tecnicas de alineamiento. Cualquier dato de ese tipo perteneceria a la ficha del modelo original de Google, no a este repositorio.
+La innovación técnica documentada se limita al propio despliegue: runtimes nativos para AGX Thor y AGX Orin, verificación de arranque del servicio, comprobaciones de recuperación en el límite de 8192 tokens y en lotes de ocho, y un límite de memoria de seis GiB. Las identidades de runtime y los hashes SHA256 quedan registrados en `runtime-manifests.json` y `SHA256SUMS`, lo que permite verificar la integridad de los artefactos.
 
 ## Capacidades
 
-- Distribucion de un runtime de inferencia verificado para generar embeddings en dispositivos NVIDIA Jetson AGX Thor y AGX Orin.
-- Verificacion de integridad mediante SHA256SUMS y el archivo runtime-manifests.json, que recoge identidades de imagen y configuracion, tamanos, URLs originales del CDN y sumas de comprobacion.
-- Identidad inmutable: la LPK referencia una revision concreta del repositorio, lo que facilita despliegues reproducibles.
-- Compatibilidad declarada con endpoints (etiqueta endpoints_compatible), segun los tags del repositorio.
-- Instalacion mediante Docker y Docker Compose, con nombres de imagen que permanecen en registry.lazycat.cloud.
-- No incluye capacidades de generacion de texto, tool calling, agentes ni multimodalidad: el artefacto se limita al runtime, no a un modelo conversacional.
-- Capacidades concretas del modelo EmbeddingGemma 2 subyacente (idiomas, dimension de embedding, contexto): no disponibles en la informacion proporcionada.
+- Ejecución de EmbeddingGemma 2 mediante vLLM nativo en plataformas Jetson AGX Thor y AGX Orin.
+- Alcance multimodal declarado: texto, imagen, audio y vídeo.
+- Soporte multilingüe según la model card, sin enumeración de idiomas.
+- Procesamiento de contextos de hasta 8192 tokens.
+- Procesamiento por lotes de tamaño ocho con comprobaciones de límite y recuperación.
+- Conservación de la API pública del modelo original.
+- Restricción de memoria operativa a seis GiB.
+- Verificación de integridad mediante manifiestos y sumas SHA256.
 
 ## Casos de uso
 
-- Busqueda semantica local en el borde: instalar el runtime 0.1.2 en una placa AGX Orin o AGX Thor y servir consultas de similitud sobre un corpus local, sin dependencia de servicios en la nube ni trafico de datos hacia el exterior.
-- RAG en dispositivos sin conectividad fiable: el runtime permite calcular embeddings de documentos y consultas en el propio dispositivo, y el modelo se descarga por separado desde google/embeddinggemma-2 cuando hay conexion.
-- Despliegue industrial reproducible: gracias a runtime-manifests.json, SHA256SUMS y la referencia a una revision inmutable, un equipo puede fijar exactamente la misma imagen de runtime en una flota de Jetson y auditar su integridad.
-- Deduplicacion y agrupacion de documentos en el borde: usar los embeddings generados localmente para detectar duplicados o agrupar contenido en sistemas de captura de datos desplegados en campo.
-- Actualizacion controlada de flotas: al distribuirse como archivos Docker-save equivalentes a la version del CDN, se puede desplegar o revertir el runtime sin reconstruir imagenes ni reentrenar nada.
-- Escenarios con requisitos de privacidad: al ejecutar el runtime de embeddings en el propio Jetson, los textos no necesitan salir del dispositivo, lo que encaja en entornos sanitarios, industriales o de defensa con restricciones de tratamiento de datos.
-- Puesta en marcha mediante AI Pod: usar el AI Pod EmbeddingGemma 2 LPK y el Model Host para importar la imagen, comprobar SHA256 y descargar el snapshot del modelo de forma verificada, reduciendo el error manual en instalaciones repetidas.
+- Despliegue en robótica de borde: ejecutar EmbeddingGemma 2 sobre un Jetson AGX Orin integrado en un robot móvil para generar embeddings de instrucciones y percepciones sensoriales en tiempo real, aprovechando el límite de seis GiB y el runtime nativo de vLLM.
+- Búsqueda semántica en dispositivos aislados: indexar documentación local en un AGX Thor sin conectividad a la nube, usando el contexto de 8192 tokens para fragmentos largos y el soporte multilingüe para corpus en varios idiomas.
+- Procesamiento de vídeo en el borde: extraer embeddings de fotogramas o clips de vigilancia en una cámara inteligente con Jetson, apoyándose en el alcance de vídeo declarado y en el procesamiento por lotes de tamaño ocho.
+- Transcripción y análisis de audio embebido: generar representaciones vectoriales de audio en un dispositivo de campo para tareas de clasificación o recuperación, sin enviar datos a servidores externos.
+- Servicio de inferencia contenerizado: arrancar el runtime vLLM como servicio dentro de un AI Pod y exponer la API pública del modelo a aplicaciones internas, con verificación de integridad mediante SHA256SUMS.
+- Validación de pipelines de despliegue: usar los manifiestos de runtime para auditar versiones y hashes en un proceso de CI/CD que promocione artefactos entre entornos de desarrollo y producción en hardware Jetson.
+- Prototipado de sistemas multimodales en investigación: combinar texto, imagen y audio en un único endpoint embebido para experimentos de recuperación multimodal con recursos energéticos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no reporta metricas de calidad de embeddings, latencia ni throughput para ninguna plataforma.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que las imágenes fuente superaron las métricas de rendimiento de inferencia y las pruebas de calidad y uso de PyTorch canónico, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- Plataformas soportadas: NVIDIA Jetson AGX Thor y NVIDIA Jetson AGX Orin, segun la model card.
-- VRAM estimada para inferencia: no disponible.
-- GPU de escritorio o de centro de datos recomendadas: no aplica; el artefacto esta dirigido a modulos Jetson.
-- Encaje en GPU de consumo: no disponible (no se documentan requisitos de memoria del runtime ni del modelo).
-- Espacio en disco para el artefacto: aproximadamente 4,6 GB para los archivos Docker-save del repositorio, mas el espacio necesario para la imagen importada y para el snapshot del modelo descargado aparte.
-- Opciones de despliegue: Docker y Docker Compose con nombres de imagen en registry.lazycat.cloud, e importacion mediante el AI Pod EmbeddingGemma 2 LPK y Model Host. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Plataformas objetivo: NVIDIA Jetson AGX Thor y Jetson AGX Orin.
+- Memoria: límite operativo declarado de seis GiB para el runtime.
+- Tamaño del repositorio: 28,9 GB, que incluye archivos de runtime y código de compilador, no los checkpoints del modelo.
+- GPU de escritorio: no se documenta soporte para A100, H100 ni RTX 4090; el artefacto está orientado específicamente a módulos Jetson.
+- Despliegue: vLLM nativo; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota: la aceptación final del LPK del modelo instalado y del LPK de AI Pod está pendiente, por lo que no debe asumirse un estado de release estable.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de la misma categoria. Ademas, el artefacto publicado es un runtime de despliegue, no un modelo, por lo que una comparativa de parametros, contexto o licencia carece de base con los datos disponibles.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (runtimes de embeddings multimodales para Jetson) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni tokenizer: sin descargar el snapshot desde google/embeddinggemma-2, el runtime no es funcional por si solo.
-- La licencia declarada es "other" y no se detalla su texto. La propia model card advierte de que las licencias de los componentes de NVIDIA y de las dependencias upstream siguen aplicandose y que la redistribucion aqui no las relicencia, por lo que el uso comercial debe verificarse caso por caso.
-- El artefacto esta restringido a NVIDIA Jetson AGX Thor y AGX Orin: no es portable a GPU de escritorio, CPU ni a otras plataformas sin trabajo adicional.
-- No hay resultados de benchmarks, pruebas de calidad de embeddings ni mediciones de latencia publicadas en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad que respalde su funcionamiento.
-- Las fechas de creacion y actualizacion (2026-10-07) figuran tal cual en los metadatos del repositorio.
-- Los archivos se declaran identicos a la version 0.1.2 del CDN del Registry; cualquier divergencia futura respecto a esa version deberia comprobarse con SHA256SUMS antes de desplegar en produccion.
-- Se desconoce el pipeline declarado y los idiomas soportados del modelo subyacente, dato relevante si el caso de uso requiere cobertura multilingue.
+- El repositorio no contiene los checkpoints del modelo ni las salidas de inferencia; es necesario obtener EmbeddingGemma 2 por otra vía.
+- La versión es un candidato 0.2.0: la aceptación final del LPK del modelo y del AI Pod está pendiente y no constituye una release de aplicación oficial.
+- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas específicas.
+- El alcance declarado es multilingüe, pero no se enumeran los idiomas soportados ni su cobertura real.
+- El soporte de hardware está restringido a AGX Thor y AGX Orin; no se garantiza funcionamiento en otras GPU.
+- El límite de seis GiB puede condicionar el tamaño de lote y la longitud efectiva de contexto en cargas concurrentes.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse la licencia del modelo base EmbeddingGemma 2 por separado.
+- Las identidades de runtime deben validarse con `runtime-manifests.json` y `SHA256SUMS` antes de desplegar en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/manateelazycat/EmbeddingGemma-2-Jetson-Runtime
-- Modelo referenciado (snapshot a descargar por separado): https://huggingface.co/google/embeddinggemma-2
-- Proyecto fuente citado en la model card: lzc-aipod-embedding-gemma2 (sin URL en la informacion disponible)
-- Registro de imagenes citado: registry.lazycat.cloud (sin URL en la informacion disponible)
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

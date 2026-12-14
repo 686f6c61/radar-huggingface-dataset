@@ -1,79 +1,115 @@
 # SSSASDA4353535/idk325-ckpt
 
 ## Resumen
-NanoReasoner-300M es un modelo de lenguaje de 352.321.602 parámetros orientado a razonamiento y código, desarrollado por el usuario SSSASDA4353535 y publicado en Hugging Face como `SSSASDA4353535/idk325-ckpt`. El modelo se entrena desde pesos aleatorios en tres etapas: preentrenamiento base sobre 25.000 millones de tokens, ajuste supervisado con cadenas de pensamiento delimitadas por `<think>...</think>` y optimización con Group Relative Policy Optimization (GRPO) usando verificadores de matemáticas y tests unitarios de Python.
 
-La arquitectura combina Grouped Query Attention (4 KV heads frente a 16 query heads), conexiones de salto tipo U-Net entre mitades encoder y decoder, mezcla residual `x_0`, inyección de Value Embeddings, QK-norm y una feed-forward con activación ReLU al cuadrado. Emplea ventanas de atención locales de 256 tokens en 18 capas y ventanas completas de 2048 tokens cada cuatro capas, con una longitud de contexto total de 2048 tokens.
+NanoReasoner-300M es un modelo de lenguaje de 352.321.602 parámetros entrenado desde pesos aleatorios por el usuario SSSASDA4353535, orientado a razonamiento matemático y generación de código Python. El entrenamiento se realizó en GPUs Modal (B200 y H100) y Google Colab, y está diseñado explícitamente para inferencia local en una GTX 1050 Ti de 4 GB. El proyecto nace como experimento para comprobar si un agente de código basado en LLM puede diseñar, entrenar y evaluar otro LLM desde cero con un presupuesto ajustado; la versión v2 se plantea como la prueba real de calidad.
 
-El modelo es relevante como referencia de entrenamiento reproducible a pequeña escala: documenta con detalle el tokenizador SuperBPE de 49.152 tokens, el optimizador Muon con coeficientes Polar Express y el uso de `FlexAttention` compilado con máscaras de frontera de documento. No obstante, la model card está incompleta en lo relativo a licencia, idiomas, benchmarks y formato de pesos.
+La arquitectura es un transformer decoder de 24 capas con d_model=1024, 16 cabezas de consulta y 4 de clave/valor (GQA 4:1), MLP ReLU² de 4096, QK-Norm por cabeza, skips tipo U-Net y mezclas de residuo x0. Emplea atención deslizante de 256 tokens en 18 capas y atención completa de 2048 tokens cada 4 capas con FlexAttention. El tokenizador es un SuperBPE propio de 49.152 tokens con separación de dígitos individuales y tokens de control think fijos.
 
-## Especificaciones tecnicas
+El modelo se distribuye con pesos en formato PyTorch (.pt) y licencia Apache 2.0. Su relevancia actual es doble: por un lado, documenta con detalle un pipeline completo de preentrenamiento, midtraining, SFT y GRPO sobre un presupuesto mínimo; por otro, establece una línea base reproducible para estudiar optimizadores Muon, atención híbrida y decodificación con KV cache y CUDA Graphs en hardware de gama muy baja.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA, U-Net skips, mezcla residual x_0, QK-norm y MLP ReLU² |
-| Parametros totales | 352.321.602 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 7,8 GB; vocabulario almacenado como uint16 en disco) |
+| Arquitectura | Transformer decoder denso, 24 capas, d_model=1024, GQA 4:1, MLP ReLU², QK-Norm, skips U-Net, atención deslizante 256 en 18 capas y completa 2048 cada 4 capas (FlexAttention) |
+| Parámetros totales | 352.321.602 (264,24M en bloques transformer, 50,33M en embedding ligado 49.152×1024, 37,75M en 3 tablas value_embeds compartidas, 66 escalares aprendidos) |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 2048 tokens (atención completa cada 4 capas); ventana deslizante de 256 en el resto |
+| Tipos de cuantización | no disponible (solo se documenta inferencia en float32) |
+| Idiomas soportados | inglés (tag `en` en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch `.pt` (checkpoints `pretrain_final.pt`, `midtrain_final.pt`, `sft_v4_1_final.pt`, `grpo_v4_1_final.pt`, `sft_v4_4_final.pt`) |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer decoder-only de 24 capas con dimensión oculta 1024 y un residual stream en `bfloat16`. Las 12 primeras capas actúan como mitad encoder y las 12 siguientes como mitad decoder, conectadas mediante skips tipo U-Net: cada capa de la segunda mitad recupera en orden inverso el estado oculto apilado por su capa simétrica y lo mezcla con un escalar aprendido. Además, cada bloque incorpora una mezcla del estado inicial `x_0` mediante dos escalares aprendidos, lo que proporciona una ruta de gradiente directa hacia los embeddings de entrada. La atención usa 16 query heads de dimensión 64 y 4 KV heads de dimensión 256 (GQA 4:1), con RMSNorm por cabeza sobre Q y K antes de RoPE (theta = 50.000). El MLP usa dos matrices con activación `relu(x)²` en lugar de SwiGLU de tres matrices. Los logits se limitan suavemente con `30 * tanh(logits / 30)`.
 
-El entrenamiento consta de tres fases: preentrenamiento sobre 25.000 millones de tokens con secuencias empaquetadas y máscaras de frontera de documento construidas con `FlexAttention` (ventana local de 256 tokens en 18 capas y ventana completa de 2048 en las capas 3, 7, 11, 15, 19 y 23); ajuste supervisado sobre cadenas de pensamiento `<think>...</think>`; y GRPO con verificadores de matemáticas y tests unitarios de Python. El optimizador `MuonWithAdamW` aplica Muon con momento Nesterov 0,95 y 5 pasos de ortogonalización Newton-Schulz con coeficientes Polar Express a todas las matrices 2D de los bloques, escalando la actualización con el factor RMS de Moonlight (0,2). El tokenizador es un BPE byte-level propio de 49.152 tokens con tokens especiales fijos (`<|endoftext|>`, `<|user|>`, `<|assistant|>`, `<think>`, `</think>`) y una segunda pasada SuperBPE que fusiona idioms de Python, LaTeX y razonamiento a través de espacios.
+El modelo sigue un diseño de transformer decoder con varias decisiones poco habituales en modelos pequeños. Los 24 bloques usan d_model=1024 con 16 cabezas de consulta y 4 de clave/valor, MLP con activación ReLU² de dimensión 4096, QK-Norm por cabeza y conexiones residuales tipo U-Net con mezclas x0. La atención combina ventana deslizante de 256 tokens en 18 capas con atención completa de 2048 tokens cada 4 capas, implementada con FlexAttention. El tokenizador es un SuperBPE propio de 49.152 tokens con separación de dígitos individuales (0 a 9) y tokens de control think fijos, lo que facilita el razonamiento aritmético paso a paso.
+
+El entrenamiento se organiza en tres etapas. El preentrenamiento cubre 65.000 pasos (8,52B tokens) sobre FineWeb-Edu, Cosmopedia v2, FineMath 4+ y CodeParrot Clean. El midtraining o cooldown añade 8.000 pasos de annealing (1,07B tokens) centrados en matemáticas, Python y ejercicios aritméticos, hasta 9,59B tokens totales. Sobre esa base se aplica SFT (1.600 pasos, val_loss=0,4751) y, en una rama temprana, 150 pasos de GRPO. El optimizador es MuonWithAdamW: Muon con ortogonalización Polar Express Newton-Schulz de 5 pasos y escalado RMS Moonlight sobre pesos 2D, más AdamW fusionado en embeddings y escalares.
 
 ## Capacidades
-- Generación de texto y razonamiento con modo de pensamiento explícito delimitado por `<think>...</think>`.
-- Generación de código Python, reforzada mediante GRPO con verificación por tests unitarios.
-- Razonamiento matemático, reforzado mediante GRPO con verificadores matemáticos.
-- Alineación aritmética del tokenizador: los dígitos 0-9 se tokenizan como tokens individuales.
-- Soporte de conversación multi-turno mediante los tokens especiales `<|user|>` y `<|assistant|>`.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo `<think>` sugiere cadenas de razonamiento.
-- Capacidades multilingües: no disponible; la model card no documenta composición lingüística del corpus.
-- Visión, audio u otras modalidades: no disponibles.
+
+- Generación de texto y razonamiento matemático de varios pasos, con modo de razonamiento explícito delimitado por etiquetas think.
+- Generación de código Python, incluyendo resolución de problemas estilo MBPP.
+- Aritmética con separación de dígitos individuales gracias al tokenizador SuperBPE.
+- Razonamiento multi-paso con cierre controlado de la etiqueta think (99,01% de cierres correctos en el checkpoint SFT recomendado).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes: no disponible.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales: decodificación con KV cache y CUDA Graphs para inferencia local; no se documentan visión ni audio.
 
 ## Casos de uso
-- Generación de código Python en entornos de prueba: el modelo se ha ajustado con GRPO usando tests unitarios, por lo que es adecuado para tareas de síntesis de funciones verificables en pipelines de evaluación automática.
-- Resolución de problemas matemáticos paso a paso: el modo `<think>` permite separar el razonamiento interno de la respuesta final, útil en entornos educativos o de verificación simbólica.
-- Experimentación académica con recetas de entrenamiento: al documentar Muon, Polar Express, U-Net skips y SuperBPE, sirve como banco de pruebas reproducible para estudiar estas técnicas a escala de 350M de parámetros.
-- Prototipado de asistentes conversacionales ligeros: con 2048 tokens de contexto y tokens de rol dedicados, puede gestionar diálogos multi-turno cortos en entornos con recursos limitados.
-- Fine-tuning sobre dominios específicos: su tamaño reducido (352M) permite reentrenar o adaptar el modelo en una sola GPU consumer para tareas de código o matemáticas acotadas.
-- Investigación sobre tokenizadores: el tokenizador SuperBPE con fusiones específicas de Python y LaTeX puede evaluarse como componente independiente en tareas de compresión y alineación aritmética.
-- Despliegue en dispositivos con poca memoria: con cuantización a 8 o 4 bits (no documentada oficialmente) cabría en GPUs de gama media, aunque este extremo no está confirmado por el autor.
+
+- Evaluación de pipelines de razonamiento matemático en local: el modelo cabe en una GTX 1050 Ti de 4 GB y permite reproducir experimentos de GSM8K con `chat.py` a 33,4–49,2 tok/s en float32, útil para validar técnicas de prompting o decodificación sin coste de nube.
+- Generación de código Python en entornos con recursos mínimos: con 16,67% de Pass@4 en MBPP, sirve para autocompletar fragmentos o resolver problemas sencillos en cuadernos y scripts de formación.
+- Investigación sobre optimizadores Muon: el proyecto documenta la configuración MuonWithAdamW con Polar Express Newton-Schulz y escalado Moonlight, lo que permite reproducir ablaciones sobre modelos pequeños.
+- Estudio de atención híbrida deslizante/completa: la combinación de ventana de 256 en 18 capas y atención completa 2048 cada 4 capas con FlexAttention es un caso práctico para medir el equilibrio entre coste y calidad en contextos de 2K.
+- Docencia y divulgación: al ser un modelo de 352M entrenado desde cero con checkpoints intermedios y benchmarks publicados, sirve para explicar las etapas de pretrain, midtrain, SFT y GRPO con datos reales.
+- Base para destilación y experimentos de v2: el plan de v2 contempla destilación desde thinkingmachines/Inkling-2-Mini con vLLM y decodificación especulativa DSpark, ya probada en Modal B200 a 2.244 tok/s de salida.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+GSM8K completo (1.319 problemas, greedy, temp=0,0, max_new_tokens=512):
+
+| Checkpoint | Precisión estricta | Precisión flex | Cierre think | Límite 512 alcanzado |
+|---|---|---|---|---|
+| sft_v4_1_final.pt | 26/1319 (1,97%) | 33/1319 (2,50%) | 80,44% | 259 |
+| grpo_v4_1_final.pt | 37/1319 (2,81%) | 38/1319 (2,88%) | 94,92% | 71 |
+| sft_v4_4_final.pt | 92/1319 (6,97%) | 93/1319 (7,05%) | 99,01% | 11 |
+
+Held-out 24 GSM8K + 12 MBPP (k=4, temp=0,65):
+
+| Checkpoint | Pass@1 global | Pass@4 global | Pass@4 matemáticas | Pass@4 código | Cierre think |
+|---|---|---|---|---|---|
+| sft_v4_1_final.pt | 2,08% | 8,33% | 8,33% | 8,33% | 96,53% |
+| grpo_v4_1_final.pt | 4,2% | 13,9% | 16,7% | 8,3% | 98,6% |
+| sft_v4_4_final.pt | 7,64% | 22,22% | 25,00% | 16,67% | 100,0% |
+
+lm-eval zero-shot (124.839 pares por checkpoint):
+
+| Benchmark | pretrain_final.pt | midtrain_final.pt | sft_v4_1_final.pt | grpo_v4_1_final.pt |
+|---|---|---|---|---|
+| arc_easy | 42,17 | 45,24 | 40,03 | 39,69 |
+| arc_challenge | 24,49 | 25,34 | 25,26 | 25,17 |
+| piqa | 59,30 | 58,27 | 59,74 | 59,90 |
+| hellaswag | 31,13 | 30,64 | 30,72 | 30,66 |
+| winogrande | 49,49 | 49,72 | 48,54 | 49,72 |
+| openbookqa | 26,20 | 29,00 | 27,20 | 26,80 |
+| mmlu_continuation | 24,91 | 25,20 | 24,63 | 24,48 |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en `bfloat16`: aproximadamente 0,7 GB solo para pesos (352M × 2 bytes), más overhead de activaciones y caché KV; el repo ocupa 7,8 GB, lo que sugiere que puede incluir checkpoints adicionales u otros artefactos no detallados.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia en precisión completa; A100, H100 o RTX 4090 son sobredimensionadas para este tamaño.
-- Cabe en GPU consumer: sí, previsiblemente en GTX 1660, RTX 3060, RTX 4060 y superiores; no confirmado por el autor.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, ni el formato de pesos exportado.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: aproximadamente 1,4 GB en float32 para los 352M parámetros, más overhead de KV cache y activaciones; el autor confirma funcionamiento en una GTX 1050 Ti de 4 GB.
+- GPU recomendadas: GTX 1050 Ti (4 GB) como mínimo validado; cualquier GPU consumer con 4 GB o más (GTX 1650, RTX 3050, RTX 4060) debería funcionar con holgura.
+- Cabe en GPU consumer: sí, validado en GTX 1050 Ti de 4 GB.
+- Opciones de despliegue: script `chat.py` del repositorio con decodificación KV-cached y CUDA Graphs; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 33,4–49,2 tok/s en float32 sobre GTX 1050 Ti con `sft_v4_4_final.pt`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NanoReasoner-300M | 352.321.602 | 2048 | no disponible | Hugging Face (`SSSASDA4353535/idk325-ckpt`) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | GSM8K | MBPP | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NanoReasoner-300M (sft_v4_4) | 352M | 2048 | 6,97% greedy; 25,0% Pass@4 | 16,67% Pass@4 | Apache 2.0 | Pesos .pt en Hugging Face |
+| Qwen2.5-0.5B | 494M | 32.768 | no disponible en la información | no disponible en la información | Apache 2.0 | Pesos safetensors, GGUF, amplio soporte |
+| SmolLM2-360M | 362M | 8192 | no disponible en la información | no disponible en la información | Apache 2.0 | Pesos safetensors, GGUF, Ollama |
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; los datos de Qwen2.5-0.5B y SmolLM2-360M se incluyen solo como referencia de categoría y tamaño.
 
 ## Limitaciones y advertencias
-- La model card no especifica licencia, lo que impide determinar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier despliegue en producción.
-- No se documentan los idiomas de entrenamiento ni la composición del corpus, por lo que el rendimiento fuera del inglés (y previsiblemente del código Python) es desconocido.
-- Contexto limitado a 2048 tokens, insuficiente para tareas de contexto largo como análisis de repositorios completos o documentos extensos.
-- Riesgo de alucinación inherente a un modelo de 352M entrenado sobre 25.000 millones de tokens; la verificación mediante tests unitarios solo se aplicó durante el RL, no en inferencia.
-- No se han publicado evaluaciones de sesgo, toxicidad o robustez.
-- El repositorio (7,8 GB) es desproporcionadamente grande para el número de parámetros declarado, lo que sugiere artefactos adicionales no documentados; conviene inspeccionar los archivos antes de descargar.
-- El identificador del repositorio (`idk325-ckpt`) y el nombre del autor no aportan información sobre versionado o mantenimiento; no hay garantía de soporte.
-- No se documenta el formato de pesos (safetensors, GGUF, PyTorch binario), lo que complica la integración con frameworks estándar.
+
+- Rendimiento muy bajo en razonamiento: 6,97% de precisión estricta en GSM8K completo y 16,67% de Pass@4 en MBPP; no es adecuado para producción en tareas matemáticas o de código reales.
+- Sesgos conocidos: no documentados por el autor; al entrenarse sobre FineWeb-Edu, Cosmopedia v2, FineMath 4+ y CodeParrot Clean, puede heredar sesgos de esas fuentes.
+- Riesgo de alucinación: alto en preguntas abiertas; los benchmarks lm-eval muestran resultados cercanos al azar en MMLU continuation (24–25%) y HellaSwag (30–31%).
+- Limitación de contexto: 2048 tokens con atención completa solo cada 4 capas; 18 capas usan ventana deslizante de 256 tokens, lo que restringe el razonamiento sobre contextos largos.
+- Limitación de idioma: solo inglés según la model card; no se garantiza comportamiento en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no ofrece garantías de calidad para producción.
+- Caveat de producción: el 25% de los pesos está fuera de los bloques transformer (88,1M en embeddings y value_embeds), lo que reduce la capacidad efectiva; el autor lo señala como cuello de botella para v2.
+- Formato de pesos: solo `.pt` de PyTorch; no hay GGUF ni safetensors publicados, lo que complica el despliegue con herramientas estándar.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/SSSASDA4353535/idk325-ckpt
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+
+- Modelo en Hugging Face: https://huggingface.co/SSSASDA4353535/idk325-ckpt
+- Metodología de benchmarks: `NANO_REASONER_V1_BENCHMARKS.md` (referenciado en la model card, no enlazado)
+- Plan de v2: `NANO_REASONER_V2_600M_PLAN.md` (referenciado en la model card, no enlazado)
+- Script de chat: `chat.py` (incluido en el repositorio)
+- Script de destilación: `distill_test_inkling2_modal.py` (incluido en el repositorio)

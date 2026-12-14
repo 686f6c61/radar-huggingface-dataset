@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Haiku-Looped-1B-GGUF es la version cuantizada del modelo Haiku-Looped-1B, publicado originalmente por el usuario mondk en Hugging Face y convertido a formato GGUF por mradermacher, un conocido empaquetador de cuantizaciones para llama.cpp. El modelo base cuenta con 1.432.519.552 parametros (aproximadamente 1,4 mil millones), lo que lo situa en la categoria de modelos pequenos, adecuados para inferencia en hardware de consumo.
+Haiku-Looped-1B es un modelo de lenguaje de 1.432.519.552 parametros (aproximadamente 1,4 mil millones) desarrollado por mondk, especializado en la generacion de haikus y poemas cortos en ingles. La version aqui documentada es una cuantizacion GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo base se entrena sobre el dataset mondk/Good-Haiku y emplea una arquitectura "looped" (con capas recurrentes o reutilizadas), una innovacion que busca aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros.
 
-El nombre "Looped" sugiere una arquitectura con capas recurrentes o compartidas entre bloques, una tecnica que busca aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. Sin embargo, la model card del repositorio GGUF no aporta detalles sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion, por lo que gran parte de las especificaciones tecnicas quedan como no disponibles.
+La relevancia de este modelo radica en su especializacion: frente a modelos generalistas, Haiku-Looped-1B esta afinado para una tarea creativa concreta y muy acotada, lo que lo hace util para experimentacion en generacion poetica, prototipado de aplicaciones literarias y estudio de arquitecturas looped en modelos pequenos. Al estar disponible en GGUF, se puede desplegar en CPU o en GPU modestas, lo que reduce la barrera de entrada para investigadores y desarrolladores.
 
-La relevancia de esta ficha es limitada pero practica: se trata de un modelo conversacional pequeno, empaquetado en multiples niveles de cuantizacion (desde Q2_K hasta F16), lo que permite desplegarlo en equipos con poca VRAM o incluso en CPU. Es util para quienes quieran experimentar con modelos compactos en entornos locales, aunque carece de documentacion publica suficiente para evaluar su calidad de forma rigurosa.
+No obstante, la informacion publicada es limitada: no se detallan la longitud de contexto, la licencia, los idiomas soportados ni los resultados de benchmarks, por lo que muchos apartados de esta ficha se marcan como "no disponible". La model card original del modelo base no esta incluida en la informacion proporcionada; solo se dispone de la model card de la cuantizacion de mradermacher.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere capas "looped" o recurrentes, sin confirmar) |
-| Parametros totales | 1.432.519.552 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con capas looped (reutilizadas), segun el nombre del modelo; detalles no disponibles |
+| Parametros totales | 1.432.519.552 (aprox. 1,4 mil millones) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en transformers presumiblemente safetensors, no confirmado |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura del modelo base Haiku-Looped-1B en la documentacion proporcionada. El nombre "Looped" podria hacer referencia a un esquema de capas compartidas o recurrentes (weight tying entre bloques), pero no hay confirmacion tecnica en la model card. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o SFT.
+El modelo se presenta como un transformer "looped", lo que sugiere que algunas capas se reutilizan o iteran varias veces durante el forward pass, una tecnica que permite aumentar la capacidad efectiva del modelo sin multiplicar el numero de parametros. Sin embargo, la informacion proporcionada no detalla el numero de capas, la dimension del hidden state, el numero de cabezas de atencion ni el mecanismo exacto de looping. El modelo base es mondk/Haiku-Looped-1B, y la version documentada es una cuantizacion estatica realizada por mradermacher con la libreria transformers y formato GGUF.
 
-El repositorio GGUF unicamente documenta el proceso de conversion: se trata de cuantizaciones estaticas generadas con una version 2 del pipeline de cuantizacion, con el tensor de salida cuantizado, a partir del modelo original en formato Hugging Face. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento.
+En cuanto al entrenamiento, solo se sabe que se uso el dataset mondk/Good-Haiku, orientado a la generacion de haikus y poemas cortos en ingles. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones adicionales como decodificacion especulativa o atencion lineal. La model card de la cuantizacion no incluye estos detalles, y la del modelo base no esta disponible en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" indica que esta orientado a dialogos multi-turno, aunque no se especifica el formato de plantilla de chat.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante la infraestructura de Inference Endpoints de Hugging Face.
-- Inferencia local en llama.cpp: al estar en formato GGUF, es compatible con llama.cpp, Ollama y otras herramientas del ecosistema.
-- Capacidades multilingues: no disponibles.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso o agentes: no disponible.
-- Vision, audio o modo thinking: no disponible.
+- Generacion de texto creativo, especificamente haikus y poemas cortos en ingles.
+- Generacion de "story" (relatos breves), segun los tags del modelo.
+- Conversacion basica (tag "conversational" en los metadatos del Hub).
+- Capacidad multilingue limitada al ingles (unico idioma declarado).
+- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo "thinking".
+- No se dispone de informacion sobre capacidades de codigo o matematicas; dado su tamano y especializacion, es previsible que sean limitadas, pero no se confirma.
 
 ## Casos de uso
 
-- Prototipado de chatbots locales: con 1,4 mil millones de parametros y cuantizaciones Q4_K_M, el modelo puede ejecutarse en un portatil con 8 GB de RAM para probar flujos conversacionales sin depender de la nube.
-- Pruebas de integracion con llama.cpp: util para validar pipelines de inferencia, plantillas de prompt y formateo de salida antes de migrar a modelos mayores.
-- Educacion y experimentacion: sirve para estudiar el comportamiento de modelos pequenos y comparar el efecto de distintas cuantizaciones (Q2_K frente a Q8_0) en la calidad de las respuestas.
-- Despliegue en dispositivos con recursos limitados: las variantes Q2_K e IQ4_XS permiten ejecucion en CPU o en GPUs integradas, util para demos offline.
-- Generacion de texto auxiliar: tareas de resumen corto o reescritura en aplicaciones donde la latencia importa mas que la precision.
-- Evaluacion comparativa de cuantizaciones: al ofrecer doce niveles distintos, permite medir la degradacion de perplexity segun el bit-width en un modelo pequeno.
+- Generacion de haikus para aplicaciones literarias o educativas: el modelo esta afinado especificamente con el dataset Good-Haiku, por lo que puede producir poemas de 5-7-5 silabas en ingles con un estilo coherente y sin necesidad de prompts complejos.
+- Prototipado de chatbots poeticos: gracias a su tamano reducido y a las cuantizaciones GGUF, se puede integrar en un chatbot ligero que responda con versos o relatos breves en tiempo real sobre CPU.
+- Experimentacion con arquitecturas looped: investigadores pueden estudiar el comportamiento de capas reutilizadas en un modelo pequeno y comparar su eficiencia frente a transformers convencionales de parametros similares.
+- Generacion de contenido para juegos o narrativa interactiva: el modelo puede producir relatos cortos o descripciones poeticas bajo demanda, con latencia baja en hardware de consumo.
+- Educacion y talleres de IA: su tamano (0,7-1,6 GB en cuantizaciones) permite desplegarlo en portatiles y entornos docentes sin GPU dedicada, facilitando demostraciones practicas de generacion de texto.
+- Filtrado o aumento de datasets poeticos: puede usarse para generar variaciones de haikus que amplien corpus de entrenamiento o para tareas de aumento de datos en proyectos de NLP creativo.
+- Despliegue en dispositivos edge: al caber en menos de 1 GB en Q4_K_S, es viable en Raspberry Pi o moviles con llama.cpp, para aplicaciones de poesia generativa offline.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,9 GB en Q2_K, 1,3 GB en Q4_K_M, 1,6 GB en Q8_0 y 2,9 GB en F16 (calculado a partir de los 1,43 mil millones de parametros).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones altas; RTX 3060, RTX 4060 o superiores para F16.
-- GPU de consumo: si, cabe holgadamente en GTX 1650, RTX 3050, RTX 4060 y similares, e incluso en GPUs integradas con cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput: no disponibles; en un modelo de este tamano se espera una generacion en tiempo real en GPU de consumo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: entre 0,7 GB (Q2_K) y 3,0 GB (f16), segun la tabla de cuantizaciones de la model card. La opcion recomendada Q4_K_M ocupa 1,0 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, GTX 1650 o superiores son suficientes. Para f16 se recomienda al menos 4 GB.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en iGPU con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Tambien es posible usar transformers con el modelo base en precision completa.
+- Latencia y throughput estimados: no disponibles. Dado el tamano, se espera una generacion fluida en CPU moderna (varios tokens por segundo) y muy rapida en GPU, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Haiku-Looped-1B-GGUF | 1,43 B | no disponible | no disponible | GGUF | Hugging Face |
-| Llama 3.2 1B | 1,24 B | 128 K | Llama 3.2 Community | safetensors, GGUF | Hugging Face, Ollama |
-| Qwen2.5 1.5B | 1,54 B | 32 K | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| Gemma 2 2B | 2,6 B | 8 K | Gemma Terms | safetensors, GGUF | Hugging Face, Ollama |
+| Haiku-Looped-1B (este) | 1,4 B | no disponible | no disponible | GGUF | Especializado en haikus y poesia |
+| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Generalista, no especializado en poesia |
+| Qwen2.5-1.5B | 1,5 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Generalista multilingue, con tool calling |
+| SmolLM2-1.7B | 1,7 B | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Generalista, entrenado con datos diversos |
 
-La comparativa es orientativa: no hay datos de rendimiento del modelo Haiku-Looped-1B que permitan contrastarlo con estas alternativas, y su licencia no esta declarada, lo que supone una desventaja frente a los modelos citados.
+La comparativa es orientativa: los modelos alternativos son generalistas y cuentan con documentacion y benchmarks publicos, mientras que Haiku-Looped-1B esta especializado y carece de datos publicos de rendimiento. No se dispone de informacion sobre modelos looped comparables de este tamano.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor del modelo base antes de cualquier despliegue en produccion.
-- Documentacion minima: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni contexto, lo que impide evaluar riesgos de forma informada.
-- Riesgo de alucinacion: inherente a los modelos de 1,4 B de parametros, especialmente en tareas de conocimiento factual.
-- Capacidad limitada de razonamiento: el tamano reducido restringe el rendimiento en matematicas, codigo complejo y razonamiento multi-paso.
-- Contexto desconocido: sin especificar la ventana de contexto, no es seguro asumir conversaciones largas.
-- Cuantizaciones agresivas: las variantes Q2_K e IQ4_XS pueden degradar notablemente la coherencia; se recomienda Q4_K_M o superior para uso real.
-- Fecha de creacion futura en los metadatos (2026-12-11): conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
+- La licencia no esta disponible, por lo que no se puede confirmar si se permite uso comercial; es imprescindible contactar con el autor o revisar el modelo base antes de usarlo en produccion.
+- El modelo solo declara soporte de ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de su calidad frente a alternativas.
+- Riesgo de alucinacion y de generar poemas que no respeten la metrica 5-7-5, especialmente en cuantizaciones muy bajas (Q2_K, Q3_K_S).
+- La especializacion en haikus implica un rendimiento previsiblemente pobre en tareas generales de razonamiento, codigo o matematicas.
+- No se documentan sesgos conocidos, pero al entrenarse con un dataset especifico de haikus podria reflejar sesgos estilisticos o culturales de dicho corpus.
+- La longitud de contexto es desconocida; para conversaciones multi-turno o entradas largas se debe probar empiricamente antes de confiar en el modelo.
+- Las cuantizaciones Q3_K_M se marcan como "lower quality" en la model card; para produccion se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Haiku-Looped-1B-GGUF
 - Modelo base: https://huggingface.co/mondk/Haiku-Looped-1B
+- Dataset de entrenamiento: https://huggingface.co/datasets/mondk/Good-Haiku
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Haiku-Looped-1B-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

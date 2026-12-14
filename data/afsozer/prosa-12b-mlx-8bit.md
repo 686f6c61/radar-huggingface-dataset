@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Prosa-12B-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo Prosa-12B, desarrollado por el usuario afsozer. Se trata de un modelo de generación de texto especializado en la reescritura natural del turco (lo que el autor denomina "unslop": eliminar clichés y muletillas típicas de la generación automática), con aplicaciones específicas en textos legales y correo electrónico. El modelo base deriva de la familia Gemma-4 (tag `gemma4_unified`), con 11.907.350.272 parámetros totales y una ventana de contexto de 262.144 tokens, según se desprende de la referencia a la tabla `embed_tokens` en la model card.
+Prosa-12B-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo Veciz-12B, un modelo de lenguaje especializado en reescritura y edicion de texto en turco. Lo publica el usuario afsozer en Hugging Face y deriva del modelo base afsozer/Veciz-12B, que a su vez parte de la familia Gemma 4 (la model card cita google/gemma-4-12B-it como modelo de referencia). Su proposito concreto es reescribir textos en turco eliminando cliches y adornos innecesarios, preservando cifras, fechas, abreviaturas y hechos, y manteniendo el formato original.
 
-Esta versión está pensada exclusivamente para Apple Silicon, mediante las librerías `mlx-lm` y `oMLX`. El autor ha eliminado las torres de visión y audio del modelo base, dejando un modelo solo de texto que ocupa aproximadamente 12 GB en disco con una cuantización de 8.500 bits por peso y `group_size=64`. La decisión de usar 8 bits en lugar de 4 bits uniformes responde a un problema concreto: la tabla `embed_tokens` de 262K tokens está atada a `lm_head` (1.010 millones de parámetros) y la cuantización a 4 bits introduce ruido en los logits de los sufijos turcos, rompiendo las terminaciones de caso y los acrónimos.
+La relevancia de esta variante es practica: reduce el peso del modelo de unos 24 GB en BF16 a unos 12 GB, lo que permite ejecutarlo en equipos con Apple Silicon mediante mlx-lm y servidores compatibles con MLX, sin renunciar a la calidad de reescritura. La model card reporta que la version 8-bit MLX obtiene incluso mejores puntuaciones que el modelo BF16 en su banco interno de 72 tareas turcas, con una retencion de hechos del 98,1 % (307/313).
 
-La relevancia actual del modelo reside en su especialización vertical: no compite en capacidades generales, sino en la calidad de reescritura en turco para dominios concretos (legal y correo), con un rendimiento medido en el benchmark propio TR-SlopBench v2 que supera al modelo base en formato BF16 en varias métricas, a costa de un tamaño mucho menor y ejecución en hardware de consumo Apple.
+Se trata de un modelo unicamente de texto, orientado a generacion conversacional y edicion, con licencia Apache 2.0 y soporte exclusivo del idioma turco. No es un modelo generalista: su valor esta en tareas de reescritura y edicion controlada, no en razonamiento abierto ni en generacion de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma-4 (tag `gemma4_unified`), solo texto (torres de visión y audio eliminadas) |
-| Parametros totales | 11.907.350.272 (11,9 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (según referencia a `embed_tokens` en la model card) |
-| Tipos de cuantizacion | 8 bits MLX, 8.500 bits/peso, `group_size=64` |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | Transformer decoder-only derivada de Gemma 4 (tag gemma4_unified); solo capas de texto |
+| Parametros totales | no disponible (el identificador indica 12B; el recuento no esta verificado) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8 bits MLX, group_size=64, solo capas de texto |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 12,7 GB |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Tamano del repositorio | 12,7 GB (modelo de 12 GB segun la model card) |
+| Modelo base | afsozer/Veciz-12B (relacion: quantized) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del Prosa-12B original, que a su vez se basa en la arquitectura Gemma-4 de Google (identificada en los tags como `gemma4_unified`). La model card de esta versión no detalla el proceso de entrenamiento del modelo base: no se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Para esos detalles, el autor remite a la model card principal de `afsozer/Prosa-12B`.
+La informacion disponible no detalla la arquitectura interna mas alla de que el modelo deriva de Gemma 4 (tag gemma4_unified) y que esta version es una cuantizacion de 8 bits en MLX con group_size=64 aplicada unicamente a las capas de texto. No se especifican el numero de capas, la dimension oculta, el tipo de atencion ni la longitud de contexto nativa. Tampoco se documentan en esta model card los datos de entrenamiento del modelo base Veciz-12B: numero de tokens, composicion del corpus, ni si hubo fases de RLHF, DPO o ajuste supervisado. La model card remite a la ficha del modelo BF16 original para los detalles de entrenamiento.
 
-La innovación técnica destacable de esta versión concreta es la decisión de cuantizar a 8 bits en lugar de 4 bits. El autor argumenta que la tabla de embeddings de 262K tokens está atada a la cabeza de salida (`lm_head`, 1.010 millones de parámetros) y que una cuantización uniforme a 4 bits introduce ruido en los logits de morfología turca, lo que degrada las terminaciones de caso y los acrónimos. Con 8 bits, el autor afirma que se eliminan esos artefactos y se iguala la calidad del modelo en BF16 en el benchmark TR-SlopBench v2. Además, se han eliminado las torres de visión y audio del modelo base, dejando un modelo exclusivamente de texto.
+La innovacion tecnica destacable de esta variante es la cuantizacion MLX de 8 bits orientada a Apple Silicon, que reduce el peso a 12 GB manteniendo la calidad de reescritura. Segun los datos aportados, la cuantizacion no degrada el rendimiento en el banco interno e incluso mejora ligeramente algunas metricas respecto al modelo BF16. El modelo incorpora un modo de razonamiento controlable mediante chat_template_kwargs con enable_thinking, que la configuracion recomendada desactiva.
 
 ## Capacidades
 
-- Generación de texto en turco con especialización en reescritura natural ("unslop"): elimina clichés, muletillas y fórmulas vacías típicas de la generación automática.
-- Reescritura con preservación de hechos: mantiene números, fechas, abreviaturas y significado original, según el prompt de sistema recomendado por el autor.
-- Redacción y reescritura de correo electrónico profesional en turco.
-- Redacción y reescritura de textos legales en turco (referencias a expedientes, juzgados, plazos y cantidades).
-- Generación conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
-- Modo de razonamiento desactivable mediante `chat_template_kwargs` con `enable_thinking: false` (etiquetas think en la plantilla de chat).
-- No dispone de visión ni audio: las torres correspondientes fueron eliminadas en esta build.
-- No se documenta soporte de tool calling ni de function calling en la información disponible.
+- Reescritura de texto en turco: reformula parrafos eliminando cliches y adornos manteniendo el significado.
+- Edicion y limpieza de estilo: reduce la puntuacion de cliches estilisticos de 8,08 (modelo base Gemma 4) a 2,42.
+- Preservacion de hechos: retiene cifras, fechas, importes, abreviaturas y referencias (98,1 % en el banco interno, 307/313 items).
+- Preservacion de texto limpio: no altera textos que ya estan bien redactados (control limpio de 0,00).
+- Tareas de formato: completa las 12 tareas de formato del banco de evaluacion (12/12).
+- Generacion de texto conversacional: soporta el formato de chat con roles system y user.
+- Modo de razonamiento controlable mediante la etiqueta de plantilla enable_thinking (desactivado en la configuracion recomendada).
+- No dispone de vision, audio, tool calling ni capacidades de agente segun la informacion disponible.
 
 ## Casos de uso
 
-- Reescritura de comunicaciones legales: el modelo puede tomar un borrador de notificación o escrito judicial en turco y reescribirlo preservando números de expediente, fechas y cantidades monetarias, gracias a su entrenamiento específico en dominio legal y a su métrica de "Clean Control" y "Fact Recall" en TR-SlopBench v2.
-- Limpieza de correos electrónicos corporativos: se usa con un prompt de sistema que indica "eres un editor de turco natural" para eliminar fórmulas vacías ("Umarım harika bir hafta geçiriyorsunuzdur") manteniendo la información operativa (fechas de audiencia, importes).
-- Normalización de textos generados por otros modelos: al estar especializado en "unslop", encaja como etapa de postprocesado en pipelines que generan texto en turco con modelos generales y necesitan un registro más natural.
-- Asistencia a despachos jurídicos en Turquía: reescritura de comunicaciones a clientes y documentos internos con terminología legal consistente, ejecutándose en local en un Mac con Apple Silicon.
-- Edición de boletines y comunicaciones internas: reescritura de borradores para eliminar muletillas y mejorar la naturalidad sin alterar cifras ni hechos.
-- Despliegue local en estaciones de trabajo Apple: al ocupar 12 GB y ejecutarse con `mlx-lm` u `oMLX`, permite inferencia privada sin conexión en un Mac con 32 GB de memoria unificada, adecuado para entornos con requisitos de confidencialidad.
-- Servicio OpenAI-compatible interno: `oMLX` expone `/v1/chat/completions`, lo que permite integrar el modelo en herramientas existentes que hablan el protocolo de OpenAI sin cambiar el cliente.
+- Edicion de correos empresariales en turco: el modelo reescribe borradores eliminando formulas vacias y cliches, conservando fechas, importes y numeros de expediente, como muestra el ejemplo de la model card con un correo que cita un expediente, una reunion y un presupuesto concretos.
+- Limpieza de textos legales y administrativos: reduce el estilo recargado de borradores juridicos manteniendo las referencias normativas y las cifras; la model card reporta una puntuacion de estilo de 2,73 en la categoria legal frente a 8,70 del modelo base.
+- Normalizacion de contenido editorial: se puede integrar en un pipeline de publicacion para homogeneizar el tono de articulos y notas de prensa antes de su revision humana.
+- Preprocesado de datos para otros sistemas: reescribir y limpiar textos de entrada antes de alimentar buscadores, sistemas de resumen o bases de conocimiento, preservando los hechos.
+- Asistencia a la redaccion en local sobre Mac: al pesar 12 GB y ejecutarse con mlx-lm, permite desplegar un editor de estilo privado en un portatil o sobremesa con Apple Silicon sin enviar textos a la nube.
+- Servicio local compatible con la API de OpenAI: la model card incluye un ejemplo de servidor local en el puerto 8000 con el endpoint /v1/chat/completions, lo que facilita integrarlo en herramientas existentes que hablan ese protocolo.
+- Control de calidad de traducciones o textos generados: usar el modelo como revisor que reescribe y verifica la retencion de datos factuales en documentos traducidos al turco.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en TR-SlopBench v2 (72 tareas, medidos en Apple M5 con 32 GB):
+Resultados del banco interno de 72 tareas de reescritura en turco (60 tareas de reescritura y 12 de formato, con 313 items factuales), segun la model card:
 
-| Modelo | Runtime | Tamano / velocidad | slop_v2 | General | Email | Legal | Clean Control | Fact Recall | Hard-Pass | Copy (>0.45) | Extra# / Loop / Fake Sig | Format |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
-| google/gemma-4-12B-it (zero-shot) | BF16 | ~24 GB | 8,08 | 19,02 | 0,41 | 8,70 | 0,00 | 99,36 % (311/313) | 52/60 | 6 | 0 / 0 / 0 | 12/12 |
-| afsozer/Prosa-12B | BF16 | ~24 GB | 2,59 | 5,70 | 0,42 | 2,89 | 0,00 | 98,40 % (308/313) | 54/60 | 1 | 0 / 0 / 0 | 12/12 |
-| afsozer/Prosa-12B-MLX-8bit | M5 oMLX | 12 GB / 8,4 tok/s | 2,42 | 5,16 | 0,52 | 2,73 | 0,00 | 98,08 % (307/313) | 52/60 | 1 | 0 / 0 / 0 | 12/12 |
+| Modelo | Precision | Tamano | Puntuacion de cliches (menor es mejor) | General | Correo | Legal | Control limpio | Retencion de hechos | Formato |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| google/gemma-4-12B-it (base) | BF16 | ~24 GB | 8,08 | 19,02 | 0,41 | 8,70 | 0,00 | 99,4 % (311/313) | 12/12 |
+| afsozer/Veciz-12B | BF16 | ~24 GB | 2,59 | 5,70 | 0,42 | 2,89 | 0,00 | 98,4 % (308/313) | 12/12 |
+| afsozer/Veciz-12B-MLX-8bit | MLX 8-bit | 12 GB | 2,42 | 5,16 | 0,52 | 2,73 | 0,00 | 98,1 % (307/313) | 12/12 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El benchmark TR-SlopBench v2 es propio del autor y mide calidad de reescritura en turco, no capacidades generales de razonamiento o código.
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 12 GB para los pesos en 8 bits, más overhead de contexto y runtime.
-- Hardware objetivo: Apple Silicon. El autor reporta mediciones en un Apple M5 con 32 GB de memoria unificada.
-- GPU NVIDIA: no se documenta soporte; el formato es MLX, específico de Apple Silicon. No cabe esperar ejecución directa en A100, H100 o RTX 4090 sin conversión a otro formato (no disponible en la información).
-- GPU de consumo Apple: sí cabe en Mac con 16 GB o más de memoria unificada, aunque el autor ha validado con 32 GB.
-- Opciones de despliegue: `mlx-lm` (CLI `mlx_lm.generate`) y `oMLX` (API compatible con OpenAI en `/v1/chat/completions`).
-- Rendimiento medido: 8,4 tokens/s en Apple M5 con 32 GB según la model card.
-- Ajustes recomendados: `temperature=0.50`, `top_p=0.90`, `presence_penalty=0.0`, `enable_thinking=false`.
+- VRAM/unified memory estimada: unos 12 GB para los pesos en 8 bits MLX, mas el espacio adicional para el contexto y el estado de inferencia.
+- Hardware objetivo: equipos Apple Silicon (serie M) con memoria unificada suficiente; la model card esta pensada para mlx-lm y servidores MLX compatibles.
+- GPU NVIDIA: no es el objetivo de esta variante; para CUDA convendria usar el modelo BF16 o la version GGUF.
+- Cabe en equipos consumer de Apple con 16 GB o mas de memoria unificada, aunque con 16 GB el margen para contexto sera limitado; 24 GB o mas es mas comodo.
+- Opciones de despliegue: mlx-lm (CLI mlx_lm.generate) y servidores MLX con API compatible con OpenAI; para llama.cpp, Ollama o LM Studio la model card remite a la version GGUF afsozer/Veciz-12B-GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Parametros de inferencia recomendados: temperature 0,50, top_p 0,90, presence_penalty 0,0, enable_thinking desactivado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| afsozer/Prosa-12B-MLX-8bit | 11,9 B | 262.144 | Apache 2.0 | MLX safetensors 8 bits | Solo texto, solo turco, 12 GB, 8,4 tok/s en M5 |
-| afsozer/Prosa-12B | 11,9 B (estimado) | 262.144 | Apache 2.0 | BF16 (~24 GB) | Modelo base sin cuantizar; mejor Fact Recall (98,40 % vs 98,08 %) y Hard-Pass (54/60 vs 52/60) |
-| google/gemma-4-12B-it | 12 B (aproximado) | no disponible | no disponible en la información | BF16 | Modelo generalista zero-shot; mucho peor en slop_v2 (8,08 vs 2,42) pero mejor en General (19,02 vs 5,16) |
+| Prosa-12B-MLX-8bit | 12B (no verificado) | no disponible | MLX 8-bit, 12 GB | Apache 2.0 | Hugging Face (26 descargas) |
+| afsozer/Veciz-12B | 12B (no verificado) | no disponible | BF16, ~24 GB | Apache 2.0 | Hugging Face |
+| afsozer/Veciz-12B-GGUF | 12B (no verificado) | no disponible | GGUF | Apache 2.0 | Hugging Face |
+| google/gemma-4-12B-it | 12B | no disponible | BF16, ~24 GB | no disponible en esta ficha | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables especializados en reescritura de turco en la documentación proporcionada.
+La comparativa se limita a las variantes del mismo modelo y a su base Gemma 4, porque la informacion disponible no incluye otros modelos de reescritura en turco con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está entrenado y evaluado para reescritura en turco (legal y correo). Su rendimiento en otras tareas generales es bajo (General 5,16 frente a 19,02 del Gemma-4 zero-shot), por lo que no debe usarse como modelo de propósito general.
-- Monolingüe: solo soporta turco (idioma declarado: tr). No se garantiza calidad en otros idiomas.
-- Solo texto: las torres de visión y audio fueron eliminadas en esta build; no procesa imágenes ni audio.
-- Riesgo de alucinación: aunque el autor reporta Fact Recall del 98,08 % en su benchmark, existe un 1,92 % de fallos en la preservación de hechos, lo que en dominio legal o financiero requiere revisión humana.
-- Sin datos de sesgos: la model card no documenta evaluación de sesgos ni de seguridad.
-- Dependencia de hardware: el formato MLX limita su uso a Apple Silicon; no es desplegable directamente en infraestructura NVIDIA sin conversión.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no documenta garantías ni soporte; el modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por la comunidad.
-- El benchmark TR-SlopBench v2 es propio del autor, con 72 tareas; no es un estándar independiente y los resultados deben interpretarse con cautela.
-- Fecha de creación del repositorio: 2026-12-11, según los metadatos de Hugging Face.
+- Solo soporta turco; no se ha validado su comportamiento en otros idiomas.
+- Modelo especializado en reescritura y edicion: no esta pensado para razonamiento abierto, matematicas, codigo ni tareas de agente.
+- No dispone de vision, audio ni tool calling segun la informacion disponible.
+- Riesgo de alucinacion: aunque la retencion de hechos es alta (98,1 %), el 1,9 % restante implica que puede alterar u omitir datos factuales; conviene revisar cifras y referencias en entornos criticos.
+- La puntuacion de cliches en la categoria de correo empeora ligeramente respecto al modelo BF16 (0,52 frente a 0,42), lo que sugiere una pequena perdida de calidad en ese dominio concreto por la cuantizacion.
+- Los benchmarks proceden de un banco interno de 72 tareas del propio autor; no hay evaluacion independiente ni resultados en benchmarks estandar.
+- La longitud de contexto no esta documentada, lo que dificulta planificar el procesamiento de documentos largos.
+- El recuento de parametros no esta verificado; no debe inferirse el tamano ni la VRAM a partir del identificador del modelo.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Gemma 4 del que deriva, ya que pueden imponer terminos adicionales.
+- El modelo tiene muy poca adopcion (26 descargas, 1 like) y fue creado en diciembre de 2026, por lo que carece de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/afsozer/Prosa-12B-MLX-8bit
-- Modelo base: https://huggingface.co/afsozer/Prosa-12B
-- Modelo de referencia Gemma-4: https://huggingface.co/google/gemma-4-12B-it (referenciado en la tabla de evaluación)
-- Librería MLX: no disponible enlace directo en la información
-- oMLX: no disponible enlace directo en la información
+- Modelo en Hugging Face: https://huggingface.co/afsozer/Prosa-12B-MLX-8bit
+- Modelo base BF16: https://huggingface.co/afsozer/Veciz-12B
+- Version GGUF (Ollama, llama.cpp, LM Studio): https://huggingface.co/afsozer/Veciz-12B-GGUF
+- Modelo de referencia Gemma 4: https://huggingface.co/google/gemma-4-12B-it

@@ -2,113 +2,111 @@
 
 ## Resumen
 
-Qwen3.8-27B-heretic-MLX-bf16 es una conversión no cuantizada (bfloat16) al formato MLX del modelo trohrbaugh/Qwen3.8-27B-heretic-ara, publicada por el usuario donedynamics para su ejecución en Apple Silicon. Se trata de una derivación "abliterated" (etiquetada como heretic) del modelo Qwen/Qwen3.8-27B, en la que se ha eliminado quirúrgicamente el comportamiento de rechazo, de modo que responde a peticiones que un modelo alineado por seguridad declinaría. La conversión solo cambia el formato y la precisión: no añade ni retira alineación respecto al modelo fuente.
+Qwen3.8-27B-heretic-MLX-bf16 es una conversión no cuantizada (bfloat16) al formato MLX del modelo trohrbaugh/Qwen3.8-27B-heretic-ara, publicada por donedynamics para su ejecución en Apple Silicon. El modelo base es una derivada "abliterated" (denominada "heretic") de Qwen/Qwen3.8-27B, a la que se ha eliminado quirúrgicamente el comportamiento de rechazo, de modo que responde a peticiones que un modelo ajustado con alineamiento de seguridad declinaría. Esta conversión solo cambia formato y precisión: no añade alineamiento ni elimina el que hubiera.
 
-El repositorio contiene únicamente la torre de lenguaje: aunque el modelo base es multimodal (image-text-to-text), esta conversión es solo texto, sin `vision_config` ni tensores de la torre de visión, por lo que la entrada de imagen y vídeo no funciona. El modelo tiene 26.895.993.856 parámetros (unos 26,9 mil millones) y se distribuye en 11 shards safetensors con un tamaño total de repositorio de 54,7 GB.
+La relevancia de esta build concreta es doble. Por un lado, sirve como referencia de calidad para juzgar la pérdida que introducen las versiones cuantizadas de la misma familia (4-bit, 6-bit y 8-bit), ya que conserva los pesos en bfloat16 exactamente como los tenía la fuente. Por otro, incorpora la cabeza de predicción multi-token (MTP) de Qwen para Qwen3.8-27B, que actúa como decodificador especulativo y multiplica el rendimiento en generación.
 
-Su relevancia es doble: por un lado, sirve como referencia de calidad en bf16 frente a las builds cuantizadas del mismo autor (4, 6 y 8 bits); por otro, incorpora la cabeza de predicción multi-token (MTP) de Qwen para decodificación especulativa, que acelera la generación entre 3,2 y 5,65 veces según la carga. Está pensado para desarrolladores que trabajan en Mac con memoria unificada amplia y necesitan evaluar el comportamiento sin censura del modelo fuente con la máxima fidelidad numérica.
+El repositorio ocupa 54,7 GB y se distribuye en 11 shards safetensors, con un tamaño de pesos de 50,0 GB. La conversión es exclusivamente de texto: mlx-lm convierte solo la torre de lenguaje, por lo que la config no incluye vision_config y ningún tensor pertenece a la torre de visión; la entrada de imagen y vídeo no funciona aunque el modelo base sea multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.5, tag `qwen3_5`) con cabeza de predicción multi-token (MTP); conversión MLX solo de la torre de lenguaje |
-| Parametros totales | 26.895.993.856 (aproximadamente 26,9 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Esta build es bf16 sin cuantizar; el mismo autor publica variantes de 4 bits (4,501 bits/peso), 6 bits (6,501) y 8 bits (8,501) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (11 shards, bf16); incluye shard separado `model-mtp.safetensors` con la cabeza MTP (15 tensores) |
+| Arquitectura | Transformer (Qwen3.8-27B) con capas recurrentes; conversión MLX de la torre de lenguaje, con cabeza MTP |
+| Parametros totales | no disponible (el recuento del Hub no está verificado y no debe inferirse el tamaño de los pesos a partir de él) |
+| Parametros activos | no aplica (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Esta build es bf16 sin cuantizar; en la misma familia existen builds 4-bit (4,501 bits/peso), 6-bit (6,501), 8-bit (8,501) y bf16 (16) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato MLX (11 shards; la cabeza MTP en `model-mtp.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de la familia Qwen3.5 con 26,9 mil millones de parámetros, convertido a MLX manteniendo los pesos en bfloat16 exactamente como los tenía el modelo fuente. La conversión afecta solo a la torre de lenguaje: el `config` no incluye `vision_config` y ningún tensor pertenece a la torre de visión del modelo multimodal original. La model card menciona capas recurrentes (48 en total) en el contexto del bug de `mlx_lm.server`, lo que sugiere una arquitectura híbrida con componentes recurrentes además de atención, aunque no se detalla la proporción ni el mecanismo exacto.
+El modelo subyacente es Qwen3.8-27B, un transformer con capas recurrentes (la model card menciona 48 capas recurrentes al describir el problema de buffers de Metal en `mlx_lm.server`). Sobre esa base, trohrbaugh/Qwen3.8-27B-heretic-ara aplica una modificación de tipo "abliteration" que elimina el comportamiento de rechazo del modelo original. Esta conversión de donedynamics no reentrena ni realinea: solo transforma los pesos a MLX en bfloat16 y preserva la cabeza de predicción multi-token de Qwen (una capa densa, 15 tensores, tomada del repositorio fuente heretic).
 
-El modelo base es una versión abliterated del Qwen3.8-27B original: se ha eliminado el comportamiento de rechazo mediante edición quirúrgica de los pesos, sin reentrenamiento adicional en esta conversión. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. La innovación técnica destacable es la cabeza de predicción multi-token (MTP): una capa densa de 15 tensores que propone varios tokens por adelantado y que el modelo completo verifica en una sola pasada forward, de modo que cada token aceptado cuesta un paso en lugar de varios. La cabeza solo decide cuántos tokens se verifican a la vez; la elección final de cada token sigue siendo del modelo completo.
+La innovación técnica destacable es la decodificación especulativa mediante MTP: la cabeza redacta unos pocos tokens por delante y el modelo completo los verifica en un único forward pass, de modo que los borradores aceptados cuestan un paso en lugar de varios. Cada token sigue siendo decisión del modelo completo; la cabeza solo determina cuántos se comprueban a la vez. La model card no proporciona datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO para el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, con plantilla de chat que soporta `enable_thinking` y `reasoning_effort`.
-- Modo de razonamiento (thinking) activado por defecto, con etiquetas think; consume tokens antes de la respuesta final.
-- Decodificación especulativa mediante cabeza MTP, con tasas de aceptación de borradores del 91 % al 100 % en las pruebas publicadas.
-- Respuestas sin rechazo por alineación de seguridad (comportamiento abliterated), incluyendo temas que un modelo safety-tuned declinaría.
-- Generación de texto de formato largo: la model card documenta respuestas de más de 1.600 caracteres y pruebas con presupuestos de 384 tokens.
-- Integración con el ecosistema MLX: `mlx-lm` (generate y server), `mlx-vlm` y el servidor oMLX con API compatible con OpenAI.
-- Soporte de tool calling, function calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de visión, audio e imagen: no disponibles en esta conversión (solo texto).
+- Generación de texto conversacional y de formato largo, con plantilla de chat que soporta `enable_thinking` y `reasoning_effort`.
+- Modo de razonamiento activado por defecto: el "thinking" consume tokens antes de la respuesta, por lo que presupuestos pequeños de `max_tokens` pueden devolver solo razonamiento. Con `enable_thinking=False` se obtienen respuestas directas.
+- Decodificación especulativa vía cabeza MTP, con aceleraciones medidas de 3,15x (prompt de 4K, 90 % de aceptación de borradores) y 5,66x (edición de copia, 100 % de aceptación).
+- Sin capacidades de visión ni audio en esta conversión: es text-only aunque el modelo base sea multimodal imagen-texto.
+- Comportamiento "uncensored": al estar abliterado, no aplica rechazos propios de un modelo alineado.
+- Soporte de tool calling, function calling y flujos de agente: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Evaluación de referencia en bf16: usar esta build como punto de comparación de calidad frente a las variantes de 4, 6 y 8 bits del mismo autor, midiendo la degradación introducida por la cuantización en tareas concretas antes de desplegar una build ligera.
-- Investigación sobre alineación y seguridad: analizar el comportamiento de un modelo abliterated frente a su versión safety-tuned en conjuntos de prompts controlados, con fines de estudio de mecanismos de rechazo.
-- Generación de texto largo en local: con la cabeza MTP activada y el launcher corregido para `mlx_lm.server`, el modelo puede producir respuestas de decenas de miles de tokens en un Mac Studio, útil para redacción técnica o resúmenes extensos.
-- Asistencia de escritura y edición de copia: la prueba de "copy edit" de la model card alcanza 70,6 tok/s con MTP y 100 % de aceptación de borradores, un escenario realista para revisión y reescritura de textos en local.
-- Desarrollo de prototipos de chat sin conexión: desplegado con oMLX y su API compatible con OpenAI, permite integrar un endpoint de chat en aplicaciones locales sin depender de servicios en la nube.
-- Experimentación con decodificación especulativa: la cabeza MTP incluida permite estudiar el equilibrio entre velocidad y fidelidad, ya que las respuestas con y sin cabeza no son idénticas (coinciden en los primeros 233 de 1.605 caracteres en la prueba publicada).
-- Flujos de trabajo con datos sensibles en estación de trabajo Apple: al ejecutarse íntegramente en memoria unificada local, evita enviar prompts a terceros, adecuado para entornos con requisitos de confidencialidad.
+- Referencia de calidad para evaluar cuantizaciones: al mantener los pesos en bfloat16, este build permite medir la degradación de las versiones 4-bit, 6-bit y 8-bit de la misma familia antes de desplegar una build ligera en producción.
+- Generación de texto en local sobre Apple Silicon: con `mlx-lm` y un Mac con memoria unificada suficiente, se puede servir el modelo para tareas de redacción y conversación sin depender de la nube.
+- Investigación sobre alineamiento y rechazo: al ser una derivada abliterada, es útil para estudiar cómo se distribuye el comportamiento de negativa en los pesos y para experimentos de seguridad comparativos frente al Qwen3.8-27B original.
+- Evaluación de decodificación especulativa: la cabeza MTP incluida y las tasas de aceptación publicadas lo convierten en un banco de pruebas para medir el impacto de la verificación multi-token en latencia y en divergencia de salida.
+- Edición y reescritura de documentos: el caso de "copy edit" alcanza 70,5 tok/s con MTP activado y 100 % de aceptación de borradores, lo que lo hace adecuado para tareas de reescritura sobre textos existentes.
+- Servicio con API compatible con OpenAI: mediante oMLX (`omlx serve`) se expone el modelo como endpoint, apto para integrarlo en herramientas internas que ya hablan el protocolo de OpenAI.
+- Conformación de respuestas largas con razonamiento: útil en escenarios donde se necesita traza de pensamiento explícita antes de la respuesta, controlando el esfuerzo de razonamiento con `reasoning_effort`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye mediciones de velocidad y memoria del propio autor, realizadas en un Mac Studio M3 Ultra (512 GB de memoria unificada), macOS 26.5.2, `mlx-lm` 0.31.3, con un prompt de 68 tokens y 120 tokens generados, en una sola ejecución:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos medidos son de velocidad y memoria, en un Mac Studio M3 Ultra (512 GB de memoria unificada), macOS 26.5.2, `mlx-lm` 0.31.3, prompt de 68 tokens y 120 tokens generados, una sola ejecución:
 
-| Build | Tamano | Bits/peso | Generacion (tok/s) | Memoria pico |
+| Build | Tamano | Bits/peso | Generacion | Memoria pico |
 |---|---|---|---|---|
-| 4-bit | 15,1 GB | 4,501 | 37,9 | 15,5 GB |
-| 6-bit | 21,9 GB | 6,501 | 27,9 | 22,2 GB |
-| 8-bit | 28,6 GB | 8,501 | 22,2 | 28,9 GB |
-| bf16 (esta build) | 50,0 GB | 16 | 12,7 | 54,1 GB |
+| 4-bit | 15,1 GB | 4,501 | 37,9 tok/s | 15,5 GB |
+| 6-bit | 21,9 GB | 6,501 | 27,9 tok/s | 22,2 GB |
+| 8-bit | 28,6 GB | 8,501 | 22,2 tok/s | 28,9 GB |
+| bf16 (esta build) | 50,0 GB | 16 | 12,7 tok/s | 54,1 GB |
 
-Rendimiento con la cabeza MTP activada frente a desactivada (misma máquina):
+Rendimiento con y sin cabeza MTP en esta build:
 
 | Prompt | Thinking | MTP off | MTP on | Aceleracion | Aceptacion de borradores |
 |---|---|---|---|---|---|
-| 4K | off | 12,4 tok/s | 39,8 tok/s | 3,20x | 91 % |
-| copy edit | off | 12,5 tok/s | 70,6 tok/s | 5,65x | 100 % |
+| 4K | off | 12,4 tok/s | 39,0 tok/s | 3,15x | 90 % |
+| copy edit | off | 12,4 tok/s | 70,5 tok/s | 5,66x | 100 % |
 
-El autor advierte que son mediciones de una sola ejecución, una sola máquina y un solo prompt: una guía de orden de magnitud, no un benchmark.
+Advertencia del autor: con la cabeza activada, la salida greedy de 384 tokens no es idéntica a la de sin cabeza; ambas coinciden en los primeros 233 de 1.605 caracteres, porque verificar varios tokens en un mismo paso altera el orden de las sumas y puede desempatar tokens casi iguales.
 
 ## Requisitos de hardware
 
-- Memoria: la build bf16 ocupa 50,0 GB de pesos y alcanza 54,1 GB de memoria pico; se necesita un Mac con memoria unificada superior a esa cifra (el autor la midió en un Mac Studio M3 Ultra de 512 GB).
-- GPU: exclusivamente Apple Silicon (MLX); no está pensada para GPU NVIDIA (A100, H100, RTX 4090) ni para CUDA.
-- GPU de consumo: no cabe en configuraciones de memoria unificada pequeñas; para Macs de 16-32 GB hay que recurrir a las builds de 4 bits (15,1 GB) o 6 bits (21,9 GB) del mismo autor.
-- Despliegue: `mlx-lm` (comandos `mlx_lm.generate` y `mlx_lm.server`), `mlx-vlm` y oMLX (`omlx serve`, con API compatible con OpenAI). Requiere `mlx-lm` 0.32.0 o superior para manejar correctamente la cabeza MTP.
-- Latencia y throughput: 12,7 tok/s en generación simple en la máquina de referencia; hasta 39,8 tok/s con MTP en prompt de 4K y 70,6 tok/s en edición de copia.
-- Advertencia de servidor: `mlx_lm.server` en 0.32.2 y en `main` falla con `[metal::malloc] Resource limit (499000) exceeded` tras unos 10.000 tokens generados en una petición (con 48 capas recurrentes, alrededor de 10.600 tokens); `mlx_lm.generate`, oMLX y mlx-vlm no se ven afectados.
+- Memoria pico medida: 54,1 GB en esta build bf16, sobre Mac Studio M3 Ultra con 512 GB de memoria unificada.
+- Apple Silicon exclusivamente: requiere `mlx-lm >= 0.32.0` (la 0.31.x y anteriores tratan la cabeza MTP como señal de checkpoint sin convertir, desplazan los pesos de normalización y generan basura).
+- En GPUs NVIDIA no es desplegable directamente: el formato es MLX, no GGUF ni safetensors estándar de PyTorch.
+- Para uso cotidiano en Apple Silicon, el autor recomienda la build 4-bit: 3x más rápida y un tercio de la memoria (15,1 GB de pesos, 15,5 GB de pico).
+- Despliegue: `mlx_lm.generate` (CLI), API Python de `mlx_lm`, `mlx_lm.server` y oMLX (`brew install jundot/omlx/omlx`), que expone una API compatible con OpenAI.
+- Limitación conocida de `mlx_lm.server` 0.32.2 y `main`: falla con `[metal::malloc] Resource limit (499000) exceeded` tras generar unos 10K tokens en una petición, por la acumulación de buffers perezosos en las capas recurrentes (unas 10.600 tokens con 48 capas). `mlx_lm.generate`, oMLX y mlx-vlm no se ven afectados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-heretic-MLX-bf16 (esta ficha) | 26,9 mil millones | No disponible | MLX safetensors bf16 | Apache 2.0 | Hugging Face, 133 descargas |
-| Qwen3.8-27B-heretic-MLX-4bit (mismo autor) | 26,9 mil millones | No disponible | MLX safetensors 4 bits | Apache 2.0 | Hugging Face; 37,9 tok/s, 15,5 GB pico |
-| Qwen3.8-27B-heretic-MLX-8bit (mismo autor) | 26,9 mil millones | No disponible | MLX safetensors 8 bits | Apache 2.0 | Hugging Face; 22,2 tok/s, 28,9 GB pico |
-| trohrbaugh/Qwen3.8-27B-heretic-ara (modelo base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen/Qwen3.8-27B (modelo original) | No disponible | No disponible | No disponible | No disponible | Hugging Face; multimodal image-text-to-text |
+| Qwen3.8-27B-heretic-MLX-bf16 (esta build) | no disponible | no disponible | 12,7 tok/s; hasta 39,0 tok/s con MTP | apache-2.0 | Hugging Face, formato MLX |
+| Qwen3.8-27B-heretic-MLX-4bit | no disponible | no disponible | 37,9 tok/s; 15,5 GB pico | apache-2.0 | Hugging Face, formato MLX |
+| Qwen3.8-27B-heretic-MLX-8bit | no disponible | no disponible | 22,2 tok/s; 28,9 GB pico | apache-2.0 | Hugging Face, formato MLX |
+| trohrbaugh/Qwen3.8-27B-heretic-ara (fuente) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen3.8-27B (original) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento en benchmarks ni de especificaciones del modelo original que permitan una comparación cuantitativa con alternativas de otros fabricantes.
+No se dispone de datos de benchmarks que permitan comparar calidad frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: se ha eliminado el comportamiento de rechazo, por lo que responderá a peticiones que un modelo safety-tuned declinaría; el autor recomienda evaluarlo antes de ponerlo delante de usuarios y aplicar filtrado propio según el caso de uso.
-- Solo texto: la torre de visión no está incluida; la entrada de imagen y vídeo no funciona aunque el modelo base sea multimodal.
-- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo sin datos de benchmarks publicados, requiere validación en el dominio de aplicación.
-- Deriva con MTP: las respuestas con la cabeza de predicción multi-token activada no son idénticas a las obtenidas sin ella (coinciden en los primeros 233 de 1.605 caracteres en la prueba publicada), por lo que no debe usarse si se exige reproducibilidad exacta.
-- Modo thinking activado por defecto: consume tokens antes de la respuesta; con presupuestos pequeños de `max_tokens` puede devolver solo razonamiento. Hay que pasar `enable_thinking=False` para respuestas directas.
-- Compatibilidad de versiones: `mlx-lm` 0.31.x y anteriores interpretan la cabeza MTP como un checkpoint sin convertir, desplazan los pesos de normalización y generan basura; es obligatorio usar 0.32.0 o superior.
-- Bug conocido del servidor: `mlx_lm.server` en 0.32.2 y `main` falla tras unos 10.000 tokens por límite de buffers de Metal; requiere el launcher alternativo descrito en la model card.
-- Idiomas soportados: no disponibles; no se puede confirmar la cobertura multilingüe.
-- Longitud de contexto: no disponible en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero la ausencia de alineación de seguridad traslada al desplegador la responsabilidad sobre el contenido generado.
-- Sesgos conocidos: no documentados en la información disponible.
+- Modelo abliterado: no aplica rechazos de seguridad. El autor recomienda evaluarlo antes de exponerlo a usuarios y aplicar filtrado propio según el caso de uso.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, puede producir contenido falso con aparente seguridad.
+- Sesgos: no documentados en la model card. Al derivar de un modelo base sin datos de composición del dataset, no es posible caracterizarlos.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
+- Longitud de contexto: no disponible; condiciona el diseño de aplicaciones con documentos largos.
+- Solo texto: la torre de visión se ha descartado en la conversión, por lo que no admite imagen ni vídeo pese a que el modelo base sea multimodal.
+- Divergencia con MTP: la salida no es idéntica a la generación sin cabeza especulativa; en aplicaciones que requieran reproducibilidad exacta hay que desactivarla.
+- Incompatibilidad de versión: usar `mlx-lm` 0.31.x o anterior con esta build produce salida corrupta.
+- Bug de `mlx_lm.server` 0.32.2: las respuestas de más de ~10K tokens fallan por el límite de buffers de Metal; requiere un launcher alternativo hasta que se publique una versión corregida.
+- Restricciones comerciales: la licencia es apache-2.0, pero el comportamiento sin filtros traslada al integrador la responsabilidad legal y de moderación del contenido generado.
+- Tamaño del repositorio: 54,7 GB; la descarga y el almacenamiento son costosos frente a las builds cuantizadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-bf16
-- Build de 4 bits: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-4bit
-- Build de 6 bits: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-6bit
-- Build de 8 bits: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-8bit
+- Hugging Face (esta build): https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-bf16
+- Build 4-bit: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-4bit
+- Build 6-bit: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-6bit
+- Build 8-bit: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-8bit
 - Modelo base heretic: https://huggingface.co/trohrbaugh/Qwen3.8-27B-heretic-ara
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
-- Herramienta oMLX: https://github.com/jundot/omlx
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B

@@ -35,31 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Abdullah-Nazhat/Activator · Hugging Face",
-      "url": "https://huggingface.co/Abdullah-Nazhat/Activator",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - Abdullah-88/Activator",
-      "url": "https://github.com/Abdullah-88/Activator",
-      "snippet": "Activator: GLU Activation Function as the Core Component of a Vision Transformer Abdullah Nazhat Abdullah, Tarkan Aydin"
-    },
-    {
-      "title": "Activator: GLU Activation Function as the Core Component of a Vision ...",
-      "url": "https://arxiv.org/html/2405.15953v2",
-      "snippet": "The obtained experimental evaluations showed that the newly introduced GLU activation-based transformer architecture (Activator) performed competitively in comparison to the baseline architectures, validating the selected core functions that are the basis of this proposed architecture."
-    },
-    {
-      "title": "Abdullah-Nazhat (Abdullah Nazhat Abdullah) - Hugging Face",
-      "url": "https://huggingface.co/Abdullah-Nazhat",
-      "snippet": "Abdullah Nazhat Abdullah Abdullah-Nazhat Follow mondalsurojit&#x27;s profile picture tahamajs&#x27;s profile picture Mi6paulino&#x27;s profile picture"
-    },
-    {
-      "title": "Activator/README.md at main · Abdullah-88/Activator · GitHub",
-      "url": "https://github.com/Abdullah-88/Activator/blob/main/README.md",
-      "snippet": "Contribute to Abdullah-88/Activator development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

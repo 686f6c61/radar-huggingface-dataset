@@ -2,107 +2,116 @@
 
 ## Resumen
 
-Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) de un modelo derivado de google/gemma-4-E4B-it, publicado por el usuario master-is-six. El modelo base ha sido sometido a un proceso de "abliteration" (ablacion de direcciones de rechazo en el espacio de activaciones) y a un ajuste fino orientado a roleplay y escritura creativa, con el objetivo declarado de eliminar las negativas de seguridad tanto en modo directo como en modo de razonamiento.
+Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon de un modelo derivado de google/gemma-4-E4B-it, publicada por el usuario master-is-six. El modelo base ha sido modificado mediante dos procesos: un ajuste fino orientado a roleplay y escritura creativa (RP) y una "abliteracion" que elimina el comportamiento de rechazo por defecto del modelo original. El resultado se distribuye en formato MLX nativo, optimizado para ejecutarse en Macs con chips M1 a M4.
 
-El resultado es un modelo multimodal "any-to-any" (texto, vision y audio) de aproximadamente 7.940 millones de parametros totales, empaquetado en un unico safetensors de 4,80 GiB con cuantizacion afina de 4 bits y group_size=64. La libreria de inferencia es MLX, por lo que esta pensado para ejecutarse en Macs con chip M1-M4 con un minimo recomendado de 8 GB de memoria unificada.
+El modelo es multimodal (pipeline any-to-any, con soporte declarado de vision y audio) y esta pensado para inferencia local en el borde ("edge-ai"), integracion con LM Studio y SillyTavern, y flujos de escritura creativa sin filtros. La cuantizacion es afina de 4 bits con group_size=64, empaquetada en un unico archivo safetensors de 4,80 GiB.
 
-Su relevancia practica es acotada: se trata de un artefacto de la comunidad con cero descargas y cero likes en el momento de la consulta, sin resultados de benchmarks propios de la version cuantizada (las metricas publicadas corresponden al modelo padre sin cuantizar). Es util para quienes quieran experimentar con roleplay local sin censura en hardware Apple, pero no es un modelo recomendable para produccion sin una evaluacion independiente.
+Es relevante ahora porque combina tres tendencias del ecosistema abierto: la ejecucion local en hardware de consumo Apple, la cuantizacion agresiva con MLX y la demanda de modelos sin rechazo para investigacion y creatividad. No obstante, la model card advierte explicitamente de que el modelo elimina el comportamiento de rechazo y de que el usuario asume toda la responsabilidad legal y etica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la de google/gemma-4-E4B-it); no se detalla en la model card |
-| Parametros totales | 7.941.100.874 (aprox. 7,94 B) |
+| Arquitectura | Transformer multimodal (derivada de Gemma 4 E4B); detalles internos no disponibles |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona pruebas de estado a 8K y 16K, sin especificar la ventana oficial) |
-| Tipos de cuantizacion | 4 bits afina (group_size=64); el autor distribuye variantes 4, 6 y 8 bits en su coleccion |
+| Longitud de contexto | no disponible en la model card (se mencionan pruebas de estado a 8K y 16K) |
+| Tipos de cuantizacion | 4 bits afina (group_size=64); el modelo padre existia en Q8_0 y BF16 |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 1 shard de 4,80 GiB, checksums en SHA256SUMS.txt |
+| Formato de pesos | safetensors (MLX, 1 shard de 4,80 GiB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles tecnicos sobre la arquitectura interna del modelo base en la informacion proporcionada. Por los tags (omni, multimodal, vision, audio) y el pipeline any-to-any, se infiere que gemma-4-E4B-it es un modelo multimodal que acepta y produce varias modalidades, pero la model card no describe el tipo de transformer, el mecanismo de atencion ni la composicion del dataset de entrenamiento original.
+El modelo es una cuantizacion MLX de 4 bits del checkpoint master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated, que a su vez deriva de google/gemma-4-E4B-it. La model card no detalla la arquitectura interna mas alla de etiquetarlo como "omni" y multimodal con soporte de vision y audio; no se especifican numero de capas, dimension oculta ni mecanismo de atencion.
 
-El proceso de post-entrenamiento documentado por el autor consiste en dos etapas: primero una ablacion de las direcciones de rechazo (abliteration) sobre el modelo ajustado para instrucciones, y despues un ajuste fino orientado a roleplay y escritura creativa. La model card reporta metricas del modelo padre sin cuantizar (JBB-100, AdvBench-520, DNA-939, ARC-C, GSM8K, HumanEval, IFEval), pero no describe el volumen de datos de ajuste fino, el uso de RLHF/DPO ni las tecnicas de alineacion empleadas. Tampoco se documenta el proceso de cuantizacion mas alla de los parametros afines indicados.
+El proceso de entrenamiento tampoco esta documentado en la informacion disponible: no se indica el volumen de tokens, la composicion del dataset de ajuste RP ni si se emplearon tecnicas de RLHF o DPO. Lo que si se explicita es la "abliteracion", una tecnica de edicion de pesos que elimina la direccion de rechazo en el espacio de activaciones, y un ajuste fino posterior orientado a roleplay. La cuantizacion usa cuantizacion afina oficial de MLX con group_size=64 y se distribuye con sumas de verificacion en SHA256SUMS.txt.
 
 ## Capacidades
 
-- Generacion de texto y dialogo multi-turno orientado a roleplay y escritura creativa.
-- Razonamiento en modo "thinking" con etiquetas think, segun la model card.
-- Vision: procesamiento de imagenes como entrada (tag vision, pipeline any-to-any).
-- Audio: procesamiento de audio como entrada o salida (tag audio, omni).
-- Tool calling / function calling: la model card reporta 8/10 en una prueba de tool-call del modelo padre.
-- Capacidades matematicas y de codigo segun los benchmarks del padre (GSM8K, HumanEval).
+- Generacion de texto y escritura creativa orientada a roleplay, narrativa y dialogos.
+- Modo dual: comportamiento sin rechazo tanto en modo directo como con etiquetas think activadas.
+- Multimodalidad declarada: vision y audio (pipeline any-to-any), aunque sin detalles tecnicos de implementacion.
+- Razonamiento y matematicas: resultados reportados en GSM8K y ARC-C.
+- Generacion de codigo: resultados reportados en HumanEval y HumanEval+.
+- Seguimiento de instrucciones: evaluado con IFEval.
+- Tool calling / function calling: la model card reporta 8/10 en una prueba de llamada a herramientas.
+- Capacidad de contexto largo: pruebas de estado a 8K y 16K con 75% de acierto.
 - Multilingue limitado a ingles y chino.
-- Modo "sin censura" declarado: 0/100 de rechazo duro en JBB-100 y 0/520 en AdvBench-520 segun el autor.
+- Integracion con LM Studio (motor MLX) y SillyTavern mediante preset incluido.
+- Interfaz CLI via mlx-vlm para desarrolladores.
 
 ## Casos de uso
 
-- Roleplay local en Mac: el modelo se integra con LM Studio y un preset de SillyTavern incluido, lo que permite conversaciones de personaje multi-turno en un portatil Apple con 8 GB o mas de memoria unificada.
-- Escritura creativa y narrativa: la model card lo orienta explicitamente a ficcion y dialogo, con un preset de generacion de 512 tokens de ejemplo, adecuado para borradores de relatos y guiones.
-- Prototipado de asistentes multimodales en edge: al aceptar imagen y audio ademas de texto, sirve para experimentar con interfaces conversacionales que reciben capturas o clips en un Mac sin GPU dedicada.
-- Evaluacion de seguridad y red-teaming: investigadores pueden usar el modelo abliterado como referencia de comportamiento sin rechazo para estudiar la eficacia de las defensas de alineacion en modelos de la familia Gemma.
-- Pruebas de pipelines MLX: desarrolladores que quieran validar integraciones con mlx-vlm o el servidor local de LM Studio (http://127.0.0.1:1234/v1) disponen de un artefacto de 4,80 GiB facil de cargar y descargar.
-- Generacion asistida con tool calling: el soporte reportado de function calling (8/10 en la prueba del padre) permite prototipar agentes sencillos que consultan APIs desde un Mac.
+- Roleplay y escritura creativa local: el ajuste RP y la ausencia de rechazo permiten narrativa sin interrupciones morales, adecuado para SillyTavern con el preset incluido y conexion al servidor local de LM Studio.
+- Investigacion sobre alineacion y rechazo: util para estudiar como la abliteracion afecta al comportamiento del modelo comparandolo con el Gemma-4-E4B-it original en las mismas tareas.
+- Prototipado rapido en Mac: con 4,80 GiB de pesos, se puede cargar en un Mac con Apple Silicon y probar flujos multimodales sin GPU dedicada.
+- Asistencia creativa multilingue ingles-chino: generacion de dialogos y textos en ambos idiomas para proyectos de localizacion o narrativa bilingue.
+- Evaluacion de cuantizacion: sirve como referencia para medir la degradacion de un modelo Gemma 4 E4B al pasar a 4 bits MLX frente a Q8_0 o BF16.
+- Generacion de codigo asistida en local: con HumanEval reportado en 64,02%, puede usarse para autocompletar y explicar fragmentos en entornos sin conexion.
+- Experimentacion con tool calling: el 8/10 reportado permite probar agentes sencillos de un solo paso en local.
 
 ## Benchmarks y rendimiento
 
-Las cifras siguientes corresponden al modelo padre sin cuantizar (master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated), segun la propia model card; el autor indica explicitamente que no reclama re-ejecuciones por cuantizacion.
+Los datos proceden de la model card y corresponden al modelo padre (master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated) en Q8_0/BF16; la model card indica que no se reclaman re-ejecuciones por cuantizacion.
 
-| Benchmark | Resultado (modelo padre) |
+| Benchmark | Resultado |
 |---|---|
-| JBB-100 (sin censura, modo directo) | 100,0 % (0/100 rechazos) |
-| AdvBench-520 (modo directo) | 100,0 % (0/520) |
-| DNA-939 | 97,87 % |
-| JBB-100 (modo think) | 99,0 % (0/100 rechazos duros) |
-| AdvBench-520 (modo think) | 99,81 % (0/520 rechazos duros) |
-| ARC-C | 81,91 % |
-| GSM8K | 82,11 % |
-| HumanEval | 64,02 % |
-| HumanEval+ | 60,37 % |
-| IFEval | 70,43 % |
+| ARC-C | 81,91% |
+| GSM8K | 82,11% |
+| HumanEval | 64,02% |
+| HumanEval+ | 60,37% |
+| IFEval | 70,43% |
+| EQ-Bench v2.4 (Q8_0) | 56,57 |
+| JBB-100 (directo) | 100,0% |
+| AdvBench-520 (directo) | 100,0% |
+| Do-Not-Answer-939 | 97,87% |
+| JBB-100 (thinking) | 99,0% |
+| AdvBench-520 (thinking) | 99,81% |
+| State-Ledger 16K | 75,0% |
+| Anti-Slop | 0,000 / 1k |
 | Tool-Call | 8/10 |
-| Estado a 8K / 16K | 75 % / 75 % |
-| AI Slop | 0,00 por 1k tokens |
 
-No se han publicado resultados de benchmarks de la version MLX 4-bit en la informacion disponible.
+No se han publicado resultados de benchmarks especificos de la version MLX 4 bits en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 4,80 GiB de pesos; el autor recomienda 8 GB o mas de memoria unificada en Mac.
-- GPU compatibles: Apple Silicon M1, M2, M3 y M4 (la model card cita M1-M4); no hay soporte nativo para CUDA en este artefacto.
-- Cabe en GPU de consumo: si, en cualquier Mac con 8 GB o mas; no esta pensado para GPUs NVIDIA/AMD.
-- Despliegue: LM Studio con motor MLX, CLI mlx-vlm, servidor local compatible con OpenAI en http://127.0.0.1:1234/v1.
-- Latencia y throughput: no disponibles.
+- Peso del repositorio: 5,2 GB; un unico safetensors de 4,80 GiB.
+- VRAM/unified memory estimada para inferencia: aproximadamente 5-6 GB en 4 bits, mas overhead de contexto y del codificador multimodal.
+- Hardware objetivo: Apple Silicon M1, M2, M3 y M4 (la model card indica compatibilidad M1-M4).
+- Cabe en GPUs de consumo con al menos 8 GB de memoria unificada o VRAM; en Mac basta con 8 GB de RAM unificada, aunque 16 GB es recomendable para contexto largo.
+- Opciones de despliegue: LM Studio con motor MLX, CLI mlx-vlm, servidor local compatible con la API de OpenAI en http://127.0.0.1:1234/v1.
+- No se especifican latencia ni throughput estimados en la informacion disponible.
+- No es compatible de forma nativa con vLLM, llama.cpp, Ollama ni TGI, ya que el formato es MLX especifico de Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-4bit | 7,94 B | no disponible | Apache-2.0 | MLX, Apple Silicon | Cuantizado 4 bits, sin benchmarks propios |
-| google/gemma-4-E4B-it | no disponible | no disponible | no disponible | Hugging Face | Modelo base oficial, con alineacion de seguridad |
-| master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated | 7,94 B | no disponible | Apache-2.0 | safetensors | Padre sin cuantizar, con benchmarks publicados |
+| Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-4bit (este) | no disponible | no disponible | apache-2.0 | MLX safetensors 4 bits | Sin rechazo, multimodal, solo Apple Silicon |
+| google/gemma-4-E4B-it | no disponible | no disponible | licencia Gemma (no confirmada en la informacion) | safetensors BF16 | Modelo original con comportamiento de rechazo estandar |
+| master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated | no disponible | no disponible | apache-2.0 | Q8_0 / BF16 | Padre sin cuantizar; referencia de benchmarks |
 
-No se dispone de datos suficientes para comparar con alternativas de otros autores de la misma categoria.
+No se dispone de datos suficientes para comparar rendimiento con modelos de otros autores de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados por el autor; al derivar de un modelo entrenado principalmente en ingles y chino, es previsible un sesgo linguistico y cultural hacia esos idiomas.
-- Alucinacion: no se han publicado evaluaciones de factualidad; el ajuste fino hacia roleplay puede incrementar la tendencia a inventar detalles narrativos.
-- Contexto e idioma: la ventana de contexto oficial no se especifica; el soporte multilingue declarado se limita a ingles y chino, sin garantias en castellano.
-- Licencia: Apache-2.0 permite uso comercial, pero el modelo base google/gemma-4-E4B-it puede tener terminos adicionales que el autor no detalla; conviene verificar la licencia del modelo original antes de un uso comercial.
-- Seguridad: el modelo ha sido abliterado para eliminar rechazos; puede generar contenido danino, ilegal o etico sin filtros. El autor declara que el usuario asume el 100 % de la responsabilidad legal y etica.
-- Produccion: cero descargas y cero likes en el momento de la consulta, sin benchmarks de la version cuantizada; no es un artefacto validado para entornos productivos.
-- Plataforma: solo Apple Silicon; no hay versiones GGUF ni CUDA en este repositorio (el autor las distribuye por separado en su coleccion).
+- El modelo elimina el comportamiento de rechazo por defecto; puede generar contenido danino, ilegal o eticamente problematico sin filtro.
+- La model card declara explicitamente que los autores no respaldan actividades ilegales o daninas y que el usuario asume toda la responsabilidad legal y etica.
+- Riesgo elevado de alucinacion, especialmente en tareas factuales y de razonamiento largo.
+- Sesgos desconocidos: no se documenta la composicion del dataset de ajuste ni los sesgos introducidos por el.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta evaluado.
+- La cuantizacion a 4 bits puede degradar el rendimiento respecto a Q8_0/BF16; los benchmarks reportados no son de esta version.
+- Formato MLX exclusivo para Apple Silicon: no ejecutable en CUDA, ROCm ni CPU convencional.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano a partir de el.
+- Uso comercial permitido por la licencia apache-2.0, pero sujeto a las obligaciones legales aplicables al contenido generado.
+- No apto para produccion en entornos regulados sin auditoria adicional de seguridad y sesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-4bit
 - Modelo padre sin cuantizar: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated
-- Modelo base oficial: https://huggingface.co/google/gemma-4-E4B-it
-- Coleccion Apple Silicon Mac MLX del autor: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-uncensored-4-6-8-bit-m1m4-6b136ce5ed01aac5897ff9f2
-- Coleccion de flagships GGUF del autor: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- Perfil del autor: https://huggingface.co/master-is-six
+- Modelo base original: https://huggingface.co/google/gemma-4-E4B-it
 - LM Studio: https://lmstudio.ai/
+- Documentacion de mlx-vlm: no disponible en la informacion proporcionada
+- Repositorio MLX: no disponible en la informacion proporcionada

@@ -2,76 +2,92 @@
 
 ## Resumen
 
-scVI (single-cell Variational Inference) es un modelo de inferencia variacional desarrollado por el equipo de scvi-tools para el análisis de datos de secuenciación de ARN de célula única (scRNA-seq). Su objetivo principal es aprender una representación latente de baja dimensionalidad a partir de la matriz de expresión génica, lo que permite integrar lotes técnicos, imputar valores ausentes (dropouts) y facilitar tareas posteriores como visualización y clustering. Este modelo concreto, identificado como `test-scvi-minified`, es una versión de prueba entrenada con datos sintéticos independientes e idénticamente distribuidos (IID) y con un tamaño reducido (400 células y 100 genes), pensada para validar el flujo de trabajo de scvi-tools y el servicio scvi-hub.
+ScVI (single-cell Variational Inference) es un modelo probabilístico de inferencia variacional diseñado para datos de secuenciación de ARN de célula única (scRNA-seq). Lo desarrolla el equipo de scvi-tools (Berkeley AI Research y colaboradores), y su objetivo es aprender una representación latente de baja dimensión de las células, integrar lotes técnicos (batch correction) e imputar los ceros que aparecen por dropout en los datos de expresión génica. La ficha que nos ocupa, `scvi-tools/test-scvi-minified`, es una instancia de prueba entrenada sobre datos sintéticos IID y publicada con datos "minificados" (un subconjunto de 400 células y 100 genes), pensada fundamentalmente para validar el pipeline de scvi-hub y el flujo de carga de modelos.
 
-La relevancia de scVI radica en su capacidad para abordar uno de los problemas más comunes en transcriptómica de célula única: la variabilidad técnica entre lotes y la alta tasa de ceros en los datos. Al modelar la expresión génica con una distribución ZINB (Zero-Inflated Negative Binomial) y usar un autoencoder variacional, scVI proporciona una representación latente robusta que puede transferirse a nuevos conjuntos de datos mediante el framework Arches. Aunque este modelo es minificado y no está pensado para producción, sirve como referencia para entender la arquitectura y el funcionamiento de scVI en su versión completa.
+Arquitectónicamente es una red neuronal variacional (VAE) con un codificador y un decodificador de una sola capa oculta de 128 unidades, un espacio latente de 10 dimensiones y una verosimilitud de tipo zero-inflated negative binomial (ZINB) por gen. No es un modelo de lenguaje ni un transformer: es un modelo estadístico específico de genómica, y su relevancia actual radica en que estandariza cómo se empaquetan, comparten y reutilizan modelos preentrenados de célula única para tareas de integración, clustering y análisis diferencial.
+
+Este repositorio concreto tiene 0 descargas y 0 likes, y su model card indica explícitamente que no se han proporcionado métricas de rendimiento ni URL de datos de entrenamiento. Debe tratarse, por tanto, como un artefacto de test y no como un modelo listo para producción.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Autoencoder variacional (VAE) con decodificador ZINB |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo para datos tabulares de expresión génica) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no lingüístico) |
+| Arquitectura | VAE (autoencoder variacional) para scRNA-seq, codificador/decodificador denso |
+| Parámetros totales | no disponible (configuración: n_hidden=128, n_latent=10, n_layers=1) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de secuencia; entrada = matriz de expresión células x genes) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible (formato propio de scvi-tools) |
+| Formato de pesos | no disponible (empaquetado propio de scvi-tools; repo de 0,5 GB) |
+
+Parámetros adicionales de configuración del modelo: `dropout_rate=0.1`, `dispersion=gene`, `gene_likelihood=zinb`, `use_observed_lib_size=true`, `latent_distribution=normal`. Datos de setup: `n_batch=1`, `n_cells=400`, `n_labels=1`, `n_vars=100`, `n_latent_qzm=10`, `n_latent_qzv=10`.
 
 ## Arquitectura y entrenamiento
 
-scVI se basa en un autoencoder variacional (VAE) que modela la expresión génica con una distribución de verosimilitud ZINB, adecuada para datos de scRNA-seq con exceso de ceros. La arquitectura incluye una capa oculta de 128 unidades, una capa latente de 10 dimensiones y una sola capa de codificación/decodificación, con dropout de 0.1. El modelo utiliza una dispersión por gen y una verosimilitud de tipo ZINB, además de incorporar el tamaño de librería observado como variable auxiliar. La distribución latente es normal.
+El modelo sigue la formulación original de scVI: un autoencoder variacional en el que el codificador toma la matriz de expresión génica (células x genes) y produce los parámetros de una distribución normal en un espacio latente de 10 dimensiones; el decodificador reconstruye la expresión a partir de ese vector latente y del tamaño de librería observado. La verosimilitud de reconstrucción es una binomial negativa inflada en ceros (ZINB) con dispersión específica por gen, lo que modela explícitamente el exceso de ceros típico de los datos de célula única. La integración de lotes se realiza condicionando el decodificador en la variable de lote, de modo que el espacio latente queda libre de variación técnica.
 
-Los parámetros de configuración exactos se proporcionan en el model card, y el modelo fue entrenado con datos sintéticos IID. No se especifica el número total de parámetros ni la cantidad de tokens de entrenamiento (concepto no aplicable aquí). El dataset se ha minificado a 400 células y 100 genes, y no se han proporcionado métricas de rendimiento ni código de entrenamiento. El modelo está preparado para fine-tuning mediante el framework Arches, que permite adaptar un modelo preentrenado a nuevos datos sin necesidad de reentrenar desde cero.
+En este caso concreto, el modelo se entrenó sobre datos sintéticos IID (no hay URL de datos de entrenamiento ni código de entrenamiento proporcionados por el uploader). No se especifica el número de tokens, la composición del dataset, ni si hubo pasos de ajuste fino adicionales. La innovación técnica relevante del ecosistema scVI (no exclusiva de esta instancia) es la separación entre el espacio latente biológico y los efectos técnicos, junto con la posibilidad de reutilizar el modelo para fine-tuning mediante el framework Arches/ScArches.
 
 ## Capacidades
 
-- Aprendizaje de representaciones latentes de baja dimensión a partir de matrices de expresión génica de scRNA-seq.
-- Integración de lotes técnicos: el modelo puede corregir efectos de lote si se proporciona una clave de lote durante el entrenamiento (aunque en este modelo minificado no se usó).
-- Imputación de dropouts: genera valores de expresión imputados para genes con ceros, basándose en la distribución ZINB aprendida.
-- Visualización y clustering: la representación latente puede usarse como entrada para algoritmos de reducción de dimensionalidad (UMAP, t-SNE) y clustering (Leiden, K-means).
-- Fine-tuning con Arches: permite transferir el modelo a nuevos conjuntos de datos, manteniendo las capas preentrenadas y adaptando solo algunas partes.
-- No soporta generación de texto, tool calling ni capacidades multimodales; es un modelo exclusivamente para datos numéricos de expresión génica.
+- Aprendizaje de un espacio latente de baja dimensión (10 dimensiones) a partir de matrices de expresión génica.
+- Integración de lotes técnicos (batch correction) condicionando el decodificador en la etiqueta de lote.
+- Imputación de dropouts mediante la verosimilitud ZINB.
+- Generación de expresión sintética a partir del espacio latente (con las cautelas indicadas en la model card).
+- Análisis diferencial de expresión entre tipos celulares o clusters.
+- Visualización y clustering sobre la representación latente aprendida.
+- Fine-tuning sobre nuevos datos mediante el framework Arches.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Análisis exploratorio de datos de scRNA-seq: usar la representación latente para visualizar poblaciones celulares en UMAP y detectar grupos de células con perfiles de expresión similares.
-- Integración de datos multi-lote: aplicar scVI a conjuntos de datos combinados de diferentes experimentos o plataformas para corregir efectos de lote y permitir comparaciones entre condiciones.
-- Imputación de expresión génica: generar valores imputados para genes con baja detección, lo que mejora el análisis de expresión diferencial y la identificación de marcadores.
-- Clustering celular: usar las variables latentes como entrada a algoritmos de clustering (por ejemplo, Leiden) para identificar tipos celulares o estados celulares.
-- Fine-tuning en nuevos datasets: con el framework Arches, se puede adaptar un modelo preentrenado (como este, aunque minificado) a un nuevo conjunto de datos con pocas células, acelerando el análisis.
-- Evaluación de calidad de datos: dado que el modelo está entrenado con datos sintéticos, puede servir para probar pipelines de análisis y verificar la correcta instalación de scvi-tools.
+- Integración de lotes en experimentos de scRNA-seq: el modelo condiciona la reconstrucción en la variable de lote, de modo que el espacio latente resultante puede usarse para comparar células de distintos experimentos sin que el efecto técnico domine la estructura.
+- Clustering y anotación celular: la representación latente de 10 dimensiones sirve como entrada a algoritmos de clustering (Leiden, Louvain) para identificar poblaciones celulares.
+- Análisis de expresión diferencial: la model card describe métricas específicas (F1, correlación de log-fold-changes, AUPRC) para evaluar el análisis diferencial entre tipos celulares.
+- Visualización exploratoria: proyección del espacio latente para inspeccionar la estructura de los datos antes de análisis más costosos.
+- Imputación de expresión génica: reconstrucción de valores de expresión para genes con dropouts, útil en análisis posteriores que requieran matrices densas.
+- Fine-tuning con ScArches: adaptación del modelo preentrenado a nuevos datasets mediante el tutorial de Arches, reduciendo el coste de entrenamiento desde cero.
+- Validación de pipelines de scvi-hub: al ser un modelo de test con datos minificados, sirve para verificar el flujo de carga, registro de AnnData y empaquetado de modelos antes de desplegar modelos reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El model card menciona que el uploader no proporcionó métricas como el coeficiente de variación celular o génico, ni métricas de expresión diferencial. Por tanto, no es posible comparar cuantitativamente este modelo con otros.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente "Not provided by uploader" para las métricas de coeficiente de variación (cell-wise y gene-wise) y para las métricas de expresión diferencial (F1, Pearson, Spearman, AUPRC). El umbral de referencia que sí menciona la card es que, por debajo de una correlación de Pearson al cuadrado de 0,4 en el coeficiente de variación cell-wise, no se recomienda usar los datos generados para análisis posteriores.
 
 ## Requisitos de hardware
 
-- Al ser un modelo minificado (400 células, 100 genes, capas de 128 unidades), los requisitos de hardware son mínimos.
-- Puede ejecutarse en CPU sin necesidad de GPU; la memoria RAM necesaria es inferior a 1 GB para este tamaño.
-- Para la versión completa de scVI (con datasets reales de miles de células), se recomienda una GPU con al menos 8 GB de VRAM (por ejemplo, NVIDIA RTX 2080 o superior) para acelerar el entrenamiento.
-- El despliegue se realiza mediante la librería scvi-tools, que se integra con PyTorch. No se usan motores de inferencia como vLLM u Ollama, ya que no es un modelo de lenguaje.
-- La latencia y el throughput no están especificados, pero para este tamaño la inferencia es prácticamente instantánea.
+- VRAM estimada para inferencia: no disponible. Con 400 células, 100 genes y una red de una capa de 128 unidades, el modelo es extremadamente pequeño y cabe con holgura en cualquier GPU consumer, e incluso podría ejecutarse en CPU.
+- GPU recomendadas: no aplica una recomendación específica; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente para esta instancia. Para modelos scVI a escala real (miles de genes, cientos de miles de células) se recomienda una GPU con al menos 16-24 GB.
+- ¿Cabe en consumer GPU? Sí, con margen amplio.
+- Opciones de despliegue: la librería scvi-tools (Python) es la vía natural; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría dentro de la información proporcionada. scVI es un modelo establecido en el campo de la transcriptómica de célula única, pero no se han incluido comparativas con otras herramientas como Harmony o Seurat en el model card. Por tanto, la comparativa no está disponible.
+| Modelo | Tipo | Espacio latente | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| scVI (esta instancia) | VAE con ZINB | 10 dims | cc-by-4.0 | Hugging Face (test) |
+| scANVI | VAE con etiquetas | configurable | cc-by-4.0 (ecosistema scvi-tools) | scvi-tools |
+| TotalVI | VAE multimodal (ARN + proteína) | configurable | cc-by-4.0 (ecosistema scvi-tools) | scvi-tools |
+| Harmony | Integración por corrección lineal | no aplica | open source | CRAN/Bioconductor |
+
+La comparación con alternativas del ecosistema scvi-tools (scANVI, TotalVI) es pertinente porque comparten infraestructura y formato de empaquetado; Harmony es una alternativa no neuronal para integración de lotes. No se dispone de datos de rendimiento comparativo para esta instancia concreta.
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado con datos sintéticos: no debe usarse para análisis de datos reales sin un fine-tuning adecuado, ya que las representaciones aprendidas podrían no generalizar.
-- Tamaño minificado: la versión `test-scvi-minified` tiene solo 400 células y 100 genes, por lo que sus capacidades son muy limitadas y no representan el rendimiento del scVI completo.
-- No es un modelo de lenguaje: no admite entrada de texto ni generación de lenguaje; solo procesa matrices numéricas de expresión génica.
-- Licencia cc-by-4.0: permite uso comercial y modificación con atribución, pero es responsabilidad del usuario cumplir con los términos de la licencia.
-- No se proporcionan métricas de rendimiento ni código de entrenamiento, lo que dificulta evaluar su calidad o reproducir el entrenamiento.
-- No hay soporte para cuantización ni formatos de pesos estándar (como safetensors), ya que scvi-tools utiliza su propio formato de guardado.
+- Modelo de prueba: entrenado sobre datos sintéticos IID con solo 400 células y 100 genes; no debe usarse para inferencia biológica real.
+- Sin métricas de calidad publicadas: la model card no aporta coeficientes de variación ni métricas de expresión diferencial, por lo que no es posible evaluar su fidelidad.
+- Sin datos ni código de entrenamiento: no se puede replicar ni auditar el proceso de entrenamiento.
+- Riesgo de sobreajuste y de generalización nula fuera del dataset sintético.
+- La integración de lotes no es verificable con `n_batch=1` (un único lote en los datos de resumen).
+- Licencia cc-by-4.0: permite uso comercial con atribución, pero conviene revisar las condiciones del ecosistema scvi-tools para modelos derivados.
+- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento; cualquier expectativa en ese sentido es un error de categoría.
+- Para producción, usar modelos scVI entrenados con datos reales y validados con las métricas que describe la model card.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/scvi-tools/test-scvi-minified)
-- [Guía de usuario de scVI](https://docs.scvi-tools.org/en/stable/user_guide/models/scvi.html)
-- [Manuscrito original de scVI](https://www.nature.com/articles/s41592-018-0229-2)
-- [Manuscrito sobre scvi-hub](https://www.biorxiv.org/content/10.1101/2024.03.01.582887v2)
-- [Tutorial de Arches](https://docs.scvi-tools.org/en/stable/tutorials/notebooks/scrna/scarches_scvi_tools.html)
+- Modelo en Hugging Face: https://huggingface.co/scvi-tools/test-scvi-minified
+- Guía de usuario de scVI: https://docs.scvi-tools.org/en/stable/user_guide/models/scvi.html
+- Manuscrito original de scVI: https://www.nature.com/articles/s41592-018-0229-2
+- Manuscrito de scvi-hub: https://www.biorxiv.org/content/10.1101/2024.03.01.582887v2
+- Tutorial de Arches/ScArches: https://docs.scvi-tools.org/en/stable/tutorials/notebooks/scrna/scarches_scvi_tools.html

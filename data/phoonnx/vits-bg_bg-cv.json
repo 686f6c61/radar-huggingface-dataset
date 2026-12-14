@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-bg_bg-cv-graphemes",
-  "renamed_at": "2026-11-17T04:01:00.980Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-bg_bg-cv-graphemes",
+  "renamed_at": "2026-12-14T06:24:51.948Z",
   "benchmarks": [],
   "sources": []
 }

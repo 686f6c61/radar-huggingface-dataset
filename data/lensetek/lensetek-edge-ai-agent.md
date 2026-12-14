@@ -2,94 +2,95 @@
 
 ## Resumen
 
-`lensetek-edge-ai-agent` es un repositorio publicado en Hugging Face por el usuario `lensetek` que, a pesar de su nombre, no contiene un modelo de lenguaje entrenado por el autor. Se trata de una aplicación autocontenida (~200 KB de código, sin pesos) que actúa como estudio local de IA en el borde (edge): orquesta modelos GGUF de terceros (por defecto Qwen 2.5 en variantes 0.5B y 3B) mediante `llama.cpp` y expone una API compatible con OpenAI en el puerto 3000, pensada para conectar frameworks de agentes como LangChain, CrewAI, AutoGen, Cursor o Continue.dev.
+Lensetek Edge AI Agent es un repositorio de Hugging Face publicado por la organizacion lensetek que, pese a su nombre, no contiene pesos de un modelo de lenguaje en si mismo. Se trata de un *harness* (arnes) de aplicacion y un estudio local de IA en el borde (edge) que empaqueta una interfaz web, una API compatible con OpenAI (`/v1/chat/completions`), RAG sobre SQLite en modo air-gapped, orquestacion de agentes (LangChain, CrewAI, AutoGen) y un pipeline de voz en tiempo real con deteccion de interrupcion (barge-in). El repositorio funciona como hub de codigo de la suite y delega la inferencia en modelos GGUF externos de la propia organizacion, en concreto el `lensetek-edge-loop-3b-GGUF` en cuantizacion Q4_K_M.
 
-El paquete añade capacidades de voz en tiempo real (manos libres con *barge-in*, es decir, interrupción de la respuesta hablada al detectar voz del usuario), transcripción con Whisper y síntesis con tres motores TTS (Edge-TTS, Kokoro-82M y Piper). La propuesta es ofrecer un entorno completamente local y sin dependencias de la nube para prototipar agentes conversacionales con texto, visión y voz sobre hardware de consumo.
+El objetivo declarado es ofrecer un espacio de trabajo autocontenido que corra en hardware de consumo (mini PCs, SBCs, portatiles) con un consumo de RAM inferior a 2,5 GB, sin dependencia de servicios en la nube ni claves de API externas. Incluye un CLI de agente autonomo (`cli-agent/`), un orquestador MCP universal, busqueda web headless (Bing y Google) y un sistema de plugins bajo demanda (tutor, contabilidad por partida doble, IoT Studio, mesa de trading).
 
-Su relevancia actual radica en la facilidad de integración: al emular el contrato de la API de OpenAI (`/v1/chat/completions` con streaming SSE y arranque automático del modelo bajo demanda), cualquier cliente existente puede apuntarse a `http://localhost:3000/v1` sin cambios de código. La licencia es MIT y el contenido está disponible únicamente en el repositorio de Hugging Face.
+La relevancia actual radica en la propuesta de despliegue local de agentes con API compatible con OpenAI para integrarse en herramientas como Cursor o Continue.dev, y en la inclusion de voz manos libres con Whisper y Kokoro TTS. No obstante, la informacion disponible sobre el modelo subyacente es muy limitada: el repositorio no publica arquitectura, numero de parametros, contexto ni benchmarks, y el modelo base figura como "en cola de subida".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicación de orquestación sobre `llama.cpp`; los pesos reales son modelos GGUF de terceros (por defecto Qwen 2.5 Instruct en 0.5B y 3B) |
-| Parametros totales | No disponible (depende del GGUF descargado; por defecto 0.5B o 3B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (la determina el modelo GGUF cargado; el repositorio no la declara) |
-| Tipos de cuantizacion | No disponible explícitamente; el ejemplo usa `q4_k_m` (formato GGUF de llama.cpp) |
-| Idiomas soportados | No disponible (la documentación está en inglés, indonesio y chino; el modelo subyacente Qwen 2.5 es multilingüe, pero el repositorio no declara lista de idiomas) |
+| Arquitectura | no disponible (el repositorio es un harness de aplicacion; el modelo subyacente referenciado es `lensetek-edge-loop-3b`) |
+| Parametros totales | no disponible (el modelo referenciado se denomina "3B" por nombre, sin confirmacion tecnica) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF, ~1,93 GB) para el modelo referenciado; BF16 Safetensors (~6 GB) para el base 16 bits |
+| Idiomas soportados | no disponible (la documentacion del repositorio esta en ingles, indonesio y chino simplificado; no se especifican idiomas del modelo) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (descargados bajo demanda); el repositorio solo contiene código Python (~200 KB) |
+| Formato de pesos | no aplica a este repositorio (codigo de aplicacion); el modelo referenciado se distribuye en GGUF y Safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo. Es una capa de aplicación que envuelve un motor de inferencia `llama.cpp` y lo expone mediante un servidor HTTP compatible con OpenAI. Incluye un descargador interactivo (`download_models.py`) que obtiene pesos GGUF y modelos de voz bajo demanda: el paquete por defecto ocupa aproximadamente 638 MB (Qwen 2.5 0.5B + Whisper Base) y el recomendado para agentes unos 2,0 GB (Qwen 2.5 3B). El servidor arranca el modelo de forma automática al recibir la primera petición de un agente y soporta streaming SSE (`stream: true`) y respuestas no streaming.
+Este repositorio no contiene un modelo entrenado, sino el codigo de una aplicacion de escritorio/servidor que actua como capa de orquestacion. La inferencia se delega en `llama.cpp` (servidor `llama-server`) con soporte de multiples adaptadores LoRA en formato `.gguf` apilables con control de escala. La pila incluye un servidor HTTP compatible con la API de OpenAI, un motor de RAG sobre SQLite pensado para entornos sin conexion, busqueda web headless y un orquestador MCP que gestiona servidores Stdio (`fetch`, `playwright-headless`, etc.).
 
-La parte diferencial está en el pipeline de voz: transcripción con Whisper, detección de interrupción (*barge-in*) para permitir conversación full-duplex y tres motores de síntesis (Edge-TTS en la nube, Kokoro-82M y Piper en local). No se documentan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) porque el autor no entrena pesos propios. Tampoco se detalla la versión concreta de `llama.cpp` ni si se emplea decodificación especulativa u otras optimizaciones de inferencia.
+No se dispone de informacion sobre la arquitectura del modelo subyacente `lensetek-edge-loop-3b`: no se detalla si es un transformer denso, MoE o hibrido, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF/DPO. La model card afirma "100% tool accuracy y cero alucinacion" para el modelo cuantizado, pero se trata de una afirmacion del autor sin evidencia publicada (benchmarks, evaluaciones reproducibles) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento mediante el GGUF cargado (por defecto Qwen 2.5 Instruct, 0.5B o 3B).
-- Comprensión de imágenes (vision) según la documentación del repositorio, aunque el modelo por defecto es solo texto y no se especifica qué modelo multimodal se usa.
-- API compatible con OpenAI: `/v1/chat/completions` y `/v1/models`, con autenticación mediante token dummy (`sk-local`).
-- Streaming SSE completo y modo no streaming.
-- Arranque automático del modelo bajo demanda.
-- Voz manos libres en tiempo real con *barge-in* (interrupción al hablar).
-- Interrupción manual mediante botón en la interfaz.
-- Transcripción de audio con Whisper.
-- Tres motores TTS: Edge-TTS (nube), Kokoro-82M (offline) y Piper (offline).
-- Integración directa con LangChain, CrewAI, AutoGen, SDK oficiales de OpenAI (Python/Node), Cursor y Continue.dev.
-- No se documenta soporte explícito de tool calling/function calling, agentes multi-paso nativos ni modo de razonamiento (thinking).
+- Inferencia de texto local mediante modelos GGUF a traves de `llama.cpp`.
+- Comprension de vision (mencionada en la descripcion del espacio de trabajo, sin detalle tecnico).
+- Voz en tiempo real manos libres con deteccion de interrupcion (barge-in), usando Whisper para reconocimiento y Kokoro para sintesis (TTS).
+- API compatible con OpenAI (`/v1/chat/completions`) para integracion con SDK de Python/Node, LangChain, CrewAI, AutoGen, Cursor y Continue.dev.
+- Soporte de tool calling y function calling a traves de la capa compatible con OpenAI (la model card afirma alta precision en uso de herramientas).
+- Orquestacion de agentes multi-paso mediante el harness CLI y el orquestador MCP universal.
+- Busqueda web headless integrada (Bing y Google) sin claves de API externas.
+- Sistema de plugins bajo demanda: Tutor Mode (PDF/DOCX/MD + SQLite + quiz + mapas mentales SVG), contabilidad por partida doble, IoT Studio (pyserial + arduino-cli) y mesa de trading (OHLCV + EMA/RSI/MACD).
+- Soporte de multiples adaptadores LoRA `.gguf` apilables sobre `llama-server`.
 
 ## Casos de uso
 
-- Prototipado de agentes locales: se levanta el servidor en el puerto 3000 y se apunta cualquier cliente compatible con OpenAI (LangChain, CrewAI, AutoGen) a `http://localhost:3000/v1` para iterar sobre cadenas de agentes sin coste de API ni conexión a internet.
-- Asistente de voz de escritorio: combina Whisper para transcripción, Qwen 2.5 para la respuesta y Kokoro-82M o Piper para síntesis, todo offline; el *barge-in* permite conversaciones naturales en las que el usuario interrumpe al asistente.
-- Desarrollo con Cursor o Continue.dev en entornos sin red: se configura el endpoint local como proveedor compatible con OpenAI para autocompletado y chat sobre código, usando el Qwen 2.5 3B como modelo por defecto.
-- Demostraciones y formación: el paquete por defecto (~638 MB) cabe en un portátil modesto y permite mostrar un pipeline completo de texto + voz + visión sin infraestructura cloud.
-- Automatización de escritorio con agentes: al exponer un contrato OpenAI estándar, frameworks como CrewAI pueden orquestar tareas multi-paso sobre el modelo local, útil en entornos con requisitos de privacidad.
-- Evaluación rápida de GGUF: el descargador interactivo (`py download_models.py`) permite cambiar entre Qwen 2.5 0.5B y 3B para comparar latencia y calidad en el mismo entorno.
-- Kioscos o asistentes embebidos en hardware de consumo: la licencia MIT y la ausencia de dependencias cloud facilitan el despliegue en dispositivos con GPU modesta.
+- Asistente de voz local en dispositivos de borde: el pipeline Whisper + Kokoro con barge-in permite conversaciones manos libres en una SBC o mini PC, sin enviar audio a la nube, adecuado para entornos con requisitos de privacidad.
+- Agente autonomo en portatiles con poca RAM: el harness CLI con modelos GGUF de ~1,93 GB y consumo inferior a 2,5 GB permite ejecutar tareas multi-paso (busqueda web, lectura de ficheros, llamadas a herramientas) en hardware sin GPU dedicada.
+- Integracion en IDE con API compatible con OpenAI: apuntando Cursor o Continue.dev al endpoint `/v1/chat/completions` local, se obtiene autocompletado y asistencia de codigo sin coste por token ni salida de datos.
+- RAG air-gapped sobre documentacion interna: el motor SQLite sin conexion permite indexar PDF/DOCX/MD y consultarlos con el modelo local en entornos sin acceso a internet (defensa, sanidad, industria).
+- Automatizacion de navegacion web: el plugin `playwright-headless` via MCP permite scraping y extraccion de datos estructurados en pipelines de investigacion o monitorizacion.
+- Docencia y formacion: el plugin Tutor Mode genera cuestionarios, tarjetas de memoria y mapas mentales SVG a partir de apuntes, ejecutandose en el equipo del estudiante sin cuotas de API.
+- Prototipado de agentes con LangChain/CrewAI: el servidor local emula la API de OpenAI, de modo que los equipos pueden desarrollar y depurar agentes sin gastar credito en la nube y luego desplegar en produccion con el mismo codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona "100% tool accuracy" y "zero-hallucination" para el modelo `lensetek-edge-loop-3b-GGUF`, pero no aporta metodologia, conjunto de evaluacion ni cifras verificables (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la documentación. Como referencia, un GGUF de 0.5B en `q4_k_m` ocupa del orden de cientos de MB y uno de 3B en `q4_k_m` alrededor de 2 GB, pero el autor no publica cifras de VRAM.
-- GPU recomendadas: no especificadas. El proyecto está orientado a *edge* y hardware de consumo, pero no se detalla qué GPU se han probado.
-- CPU: no se documenta si hay soporte CPU-only, aunque `llama.cpp` lo permite de forma general.
-- Opciones de despliegue: el propio servidor integrado (`py app.py` o `start.bat` en Windows), que internamente usa `llama.cpp`. No se mencionan vLLM, TGI, Ollama ni llama.cpp como servidor independiente.
-- Latencia y throughput: no disponibles.
-- Modelos de voz: Whisper Base (~638 MB con Qwen 0.5B en el paquete por defecto), Kokoro-82M y Piper; no se detallan requisitos adicionales.
+- VRAM/RAM para inferencia: el modelo referenciado en Q4_K_M ocupa ~1,93 GB y la model card indica ejecucion con RAM inferior a 2,5 GB en mini PC, SBC o CPU.
+- GPU recomendadas: no disponible. El diseno apunta a CPU como objetivo principal; para la variante BF16 (~6 GB) se requeriria una GPU con al menos 6-8 GB de VRAM (estimacion, no confirmada por el autor).
+- Cabe en GPU de consumo: previsiblemente en RTX 3060/4060 y superiores para la variante BF16; la variante Q4_K_M esta pensada para CPU.
+- Opciones de despliegue: `llama.cpp` / `llama-server` (nucleo del stack), API compatible con OpenAI, integracion con LangChain, CrewAI, AutoGen, SDK de OpenAI y clientes como Cursor o Continue.dev. Se menciona un toolkit de conversion para WebGPU ONNX y Apple Silicon MLX.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Modelo subyacente | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| lensetek-edge-ai-agent | Aplicación de orquestación local | GGUF de terceros (Qwen 2.5 0.5B/3B por defecto) | No disponible | MIT | API compatible OpenAI, voz con barge-in, TTS múltiple |
-| Ollama | Servidor local de modelos | Múltiples GGUF de terceros | Depende del modelo | MIT | No incluye capa de voz ni interfaz de estudio |
-| llama.cpp server | Servidor de inferencia | GGUF de terceros | Depende del modelo | MIT | API compatible OpenAI básica, sin pipeline de voz |
-| LM Studio | Aplicación de escritorio | GGUF de terceros | Depende del modelo | Propietaria | Interfaz gráfica, sin API de agentes tan completa |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Lensetek Edge AI Agent (este repo) | no disponible (modelo referenciado "3B") | no disponible | MIT | Harness de agentes + API OpenAI local + voz |
+| Ollama | no aplica (runtime) | depende del modelo | MIT | Runtime local de modelos GGUF con API compatible |
+| LocalAI | no aplica (runtime) | depende del modelo | MIT | Servidor compatible con OpenAI para modelos locales |
+| llama.cpp (`llama-server`) | no aplica (runtime) | depende del modelo | MIT | Motor de inferencia GGUF con servidor HTTP |
 
-No se dispone de datos de rendimiento comparativos en la información proporcionada.
+La comparacion directa con modelos de lenguaje no es posible porque este repositorio no publica pesos propios ni especificaciones del modelo subyacente. Frente a Ollama o LocalAI, la propuesta de Lensetek anade una capa de aplicacion (voz, RAG SQLite, plugins, MCP) sobre `llama.cpp`, pero carece de la madurez, documentacion y comunidad de esos proyectos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor: la calidad y el comportamiento dependen enteramente del GGUF que se descargue (por defecto Qwen 2.5 0.5B o 3B, modelos pequeños con capacidad limitada de razonamiento y código).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de mantenimiento activo.
-- La documentación está en inglés, indonesio y chino; no hay versión en castellano.
-- No se declara lista de idiomas soportados ni se documenta el rendimiento multilingüe.
-- El soporte de visión se menciona pero no se especifica qué modelo multimodal se utiliza ni cómo se integra con el GGUF por defecto.
-- No se documenta soporte de tool calling ni de function calling, pese a estar orientado a agentes.
-- Riesgo de alucinación inherente a modelos de 0.5B-3B, especialmente en tareas de razonamiento complejo o código.
-- La API usa un token dummy (`sk-local`) por defecto; no debe exponerse a redes no confiables sin autenticación real.
-- Edge-TTS requiere conexión a la nube; solo Kokoro-82M y Piper son 100% offline.
-- Licencia MIT para el código, pero los pesos descargados (Qwen 2.5, Whisper, Kokoro, Piper) tienen sus propias licencias que deben verificarse por separado antes de uso comercial.
-- No hay benchmarks publicados que permitan validar el rendimiento del pipeline completo.
+- El repositorio no contiene pesos de modelo: es codigo de aplicacion. Cualquier evaluacion del modelo debe hacerse sobre `lensetek-edge-loop-3b-GGUF`, cuyo repositorio base figura como "en cola de subida".
+- Ausencia total de datos tecnicos verificables: arquitectura, parametros, contexto, datos de entrenamiento y benchmarks no estan publicados.
+- Las afirmaciones de "100% tool accuracy" y "cero alucinacion" no estan respaldadas por evaluaciones reproducibles; deben tratarse como marketing hasta su verificacion independiente.
+- Riesgo de alucinacion inherente a modelos de ~3B en tareas de razonamiento complejo; no se documentan mitigaciones.
+- Idiomas soportados no especificados; el modelo podria tener un rendimiento desigual fuera del ingles.
+- Proyecto con 0 descargas y 1 like en el momento de la consulta: madurez y mantenimiento inciertos, a pesar de la actividad reciente (actualizacion en noviembre de 2026).
+- La licencia MIT del repositorio cubre el codigo, pero no se aclara la licencia del modelo subyacente ni de los datasets usados en su entrenamiento.
+- Dependencia de `llama.cpp` y de scripts de instalacion remotos (`irm ... | iex`, `curl ... | bash`): riesgo de seguridad en entornos corporativos; conviene auditar los scripts antes de ejecutarlos.
+- El soporte de voz requiere dependencias adicionales (Whisper, Kokoro, `edge-tts`) cuyo rendimiento en CPU no se cuantifica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lensetek/lensetek-edge-ai-agent
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/lensetek/lensetek-edge-ai-agent
+- Modelo GGUF referenciado: https://huggingface.co/lensetek/lensetek-edge-loop-3b-GGUF
+- Modelo base BF16 referenciado: https://huggingface.co/lensetek/lensetek-edge-loop-3b
+- Sitio web oficial: https://lensetek.com
+- Organizacion en GitHub: https://github.com/lensetek-int
+- Repositorio del harness CLI: https://github.com/lensetek-int/local-agent-harness
+- Toolkit de conversion (referenciado en la model card): `converter/README.md` dentro del repositorio
+- Notebook de auto-conversion en Colab (referenciado): `converter/lensetek_converter_colab.ipynb`

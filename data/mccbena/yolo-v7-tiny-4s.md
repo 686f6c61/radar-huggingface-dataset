@@ -2,99 +2,104 @@
 
 ## Resumen
 
-MCCbena/yolo-v7-tiny-4s es un detector de objetos basado en la arquitectura YOLOv7-tiny (variante ligera de YOLOv7) y ajustado por el usuario MCCbena sobre un dataset local denominado `open-images-4s-yolo`, con 35 clases. Se distribuye como checkpoint nativo de PyTorch (`last.pt`), no como modelo de Transformers, y esta pensado para inferencia de deteccion de objetos en imagenes a 640x640. La relevancia de este repositorio no esta en el rendimiento, sino en su caracter experimental: documenta de forma muy detallada el proceso de fine-tuning, los ficheros de configuracion y la compatibilidad con una libreria propia de despliegue.
+YOLOv7-tiny 4s es un detector de objetos derivado de YOLOv7-tiny, ajustado por el usuario MCCbena sobre un conjunto local denominado `open-images-4s-yolo` para 35 clases. No se trata de un lanzamiento oficial del repositorio original de YOLOv7 (WongKinYiu), sino de un fine-tuning independiente publicado en Hugging Face bajo licencia GPL-3.0. El modelo se distribuye en formato PyTorch (`.pt`) y esta pensado para tareas de deteccion de objetos en tiempo real.
 
-El punto mas importante a tener en cuenta es el estado del entrenamiento. El propio autor indica que el checkpoint publicado contiene 0 epocas completas mas 150 lotes (batches) de la epoca 0, es decir, un entrenamiento practicamente inicial. No se realizo ninguna evaluacion independiente de precision; unicamente se verifico que el modelo completa un forward pass en CPU a 640x640 con salidas finitas. Por tanto, se trata de un artefacto de trabajo o intermedio, no de un detector listo para produccion.
+La relevancia de esta ficha es limitada: el repositorio tiene cero descargas y un unico like en el momento de la consulta, y la model card documenta un proceso de entrenamiento en curso con hitos de entrega futuros (fecha de entrega programada para 2026-10-07). El checkpoint recomendado para inferencia es `best.pt`, correspondiente a la epoca de validacion 261, con mAP@0.5 del 62,79 % y mAP@0.5:0.95 del 48,84 % sobre un conjunto de validacion de 1.181 imagenes.
 
-Los datos de entrenamiento disponibles son 53.938 imagenes de entrenamiento y 1.181 de validacion procedentes de Open Images (anotaciones CC BY 4.0). El modelo se licencia bajo GPL-3.0, heredada de YOLOv7, lo que condiciona su uso comercial. Los idiomas declarados en las etiquetas (en, ja) se refieren al contexto del dataset/documentacion, no a capacidad linguistica del modelo.
+La arquitectura subyacente es la de YOLOv7-tiny, un detector de una etapa con backbone tipo CSP y cabezas de deteccion ancladas, optimizado para bajo coste computacional. El modelo declara soporte de idiomas en ingles y japones, lo cual es poco habitual en un detector de objetos y probablemente refleja el idioma de la documentacion o de las etiquetas, no capacidades linguisticas del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv7-tiny (fichero `cfg/training/yolov7-tiny.yaml`), red convolucional de deteccion de objetos en una sola etapa |
-| Parametros totales | Aproximadamente 6,2 M (corresponde a la arquitectura YOLOv7-tiny estandar; no se explicita el dato en la model card) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (deteccion de objetos; entrada de imagen fija de 640x640) |
-| Tipos de cuantizacion | No disponible en el repositorio; solo se publica el checkpoint PyTorch. El entrenamiento uso precision mixta, pero no se distribuyen pesos cuantizados (GGUF, INT8, etc.) |
-| Idiomas soportados | en, ja (etiquetas del repositorio; no aplica como capacidad linguistica al ser un detector) |
-| Licencia | GPL-3.0 (hereda la licencia de YOLOv7) |
-| Formato de pesos | Checkpoint nativo de PyTorch (`last.pt`); no safetensors, no Transformers |
-| Clases | 35 clases (definidas en `dataset.yaml`) |
-| Resolucion de entrada | 640x640 |
-| Tamano del repositorio | 0,4 GB |
+| Arquitectura | YOLOv7-tiny (detector de una etapa, backbone CSP, cabezas ancladas) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos PyTorch `.pt`) |
+| Idiomas soportados | en, ja (segun metadatos; no aplica a la tarea de deteccion) |
+| Licencia | GPL-3.0 |
+| Formato de pesos | PyTorch (`.pt`); no se ofrece GGUF, ONNX ni safetensors |
+| Clases detectadas | 35 |
+| Resolucion de entrada evaluada | 640, 960 y 1280 pixeles (comparativa de inferencia) |
+| Tamano del repositorio | 5,8 GB |
+| Epocas de entrenamiento | 270 completadas de 300 planificadas (checkpoint `last.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es YOLOv7-tiny, un detector de objetos de una sola etapa basado en redes convolucionales, definido en `cfg/training/yolov7-tiny.yaml`. Se partio de los pesos preentrenados oficiales `yolov7-tiny.pt` (no de pesos vacios) y se ajusto sobre un dataset local de 35 clases. La configuracion de entrenamiento registrada incluye entrada de 640x640, tamano de lote de 64, 8 workers, GPU 0, hiperparametros de `data/hyp.scratch.tiny.yaml`, precision mixta, memoria fijada (pinned memory) y cache de imagenes en RAM cuando la memoria lo permite. Se conservaron las tecnicas de aumento de datos, resolucion y validacion del pipeline original.
+El modelo parte de YOLOv7-tiny, un detector de objetos de una sola etapa con backbone basado en bloques CSP (Cross Stage Partial) y conexiones de agregacion tipo ELAN, disenado para minimizar el coste computacional manteniendo una precision razonable en deteccion en tiempo real. La cabeza de deteccion produce predicciones ancladas sobre multiples escalas. No se dispone de informacion sobre el numero exacto de parametros ni sobre la configuracion `cfg/tra...` referenciada en la model card, que aparece truncada.
 
-El entrenamiento se realizo de forma planificada con limite temporal: debia detenerse el 2026-10-05 a las 09:00 JST. El checkpoint publicado contiene 0 epocas completas mas 150 lotes de la epoca 0 (marcado como epoca parcial), por lo que el ajuste esta en una fase muy temprana. El autor modifico el script de entrenamiento para guardar checkpoints de forma atomica, permitir la reanudacion desde una epoca parcial y detenerse en un limite de lote seguro antes de la fecha limite. Ademas, el matching dinamico OTA se vectorizo para reducir la sincronizacion host/device sin alterar la definicion de la perdida. El codigo y las utilidades faltantes del upstream se restauraron desde el repositorio oficial WongKinYiu/yolov7 (commit a207844). El repositorio incluye ficheros de trazabilidad como `results.txt`, `opt.yaml`, `hyp.yaml`, `model.yaml`, `checkpoint.json` y las listas de imagenes cargadas.
+El entrenamiento se realizo sobre un conjunto local llamado `open-images-4s-yolo`, derivado de Open Images, con 55.121 imagenes auditadas en el pool original y una validacion fija de 1.181 imagenes. La model card describe un proceso por etapas: 300 epocas iniciales, seguidas de hasta 150 epocas adicionales de fine-tuning inicializadas desde el mejor checkpoint con un optimizador nuevo. A partir de la epoca 162 se aplico un refinamiento controlado con tasa de aprendizaje a 0,3x del esquema base, probabilidad de mosaic de 0,5, mixup y paste-in desactivados, y aumento de escala de 0,35. Se documentan tambien experimentos de expansion del dataset con un subconjunto suplementario Hammer/Drill de Zenodo bajo licencia CC BY 4.0, y pruebas de inferencia con NMS a IoU 0,65. No se menciona uso de RLHF ni DPO (no aplica a un detector).
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: genera cajas delimitadoras y clases sobre 35 categorias definidas en `dataset.yaml`.
-- Inferencia a resolucion fija de 640x640 mediante el script `detect.py` o la libreria `MCCbena/yolov7-tiny-lib`.
-- Ejecucion en CPU: se verifico un forward pass completo en CPU a 640x640 con salidas finitas.
-- Compatibilidad con la libreria propia `MCCbena/yolov7-tiny-lib` (carga e inferencia en CPU con tracing activado y desactivado, y verificacion en GPU sobre el checkpoint inicial).
-- No dispone de soporte de tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo de vision.
-- No tiene capacidades de generacion de texto, codigo, matematicas ni audio.
-- No se documentan capacidades multilingues ni de vision-lenguaje; los idiomas en, ja son etiquetas contextuales.
+- Deteccion de objetos en imagenes para 35 clases, con salida de cajas delimitadoras y puntuaciones de confianza.
+- Inferencia a multiples resoluciones: 640, 960 y 1280 pixeles, con comparativas documentadas en `INFERENCE_COMPARISON.json`.
+- Inferencia aumentada (test-time augmentation) con NMS configurable a IoU 0,65.
+- Evaluacion multi-etiqueta y mono-etiqueta segun la configuracion de la libreria de NMS empleada.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente de vision por computador.
+- No dispone de modo thinking, vision multimodal ni audio.
+- El etiquetado multilingue (en, ja) no implica capacidades linguisticas; es un artefacto de los metadatos del repositorio.
 
 ## Casos de uso
 
-- Prototipado de deteccion de objetos en vision por computador: sirve como punto de partida reproducible para experimentar con el pipeline YOLOv7-tiny y 35 clases antes de invertir en un entrenamiento completo, dado que ya incluye toda la configuracion y trazabilidad.
-- Validacion de infraestructura de despliegue: permite comprobar que el flujo de carga, inferencia y compatibilidad con la libreria `yolov7-tiny-lib` funciona en CPU y GPU, antes de sustituir el checkpoint por uno entrenado de verdad.
-- Investigacion sobre matching dinamico y perdidas: al incluir la vectorizacion del matching OTA y las pruebas de equivalencia, es util para estudiar optimizaciones del entrenamiento sin cambiar la definicion de la perdida.
-- Deteccion en el borde (edge) y dispositivos con pocos recursos: su tamano reducido y la verificacion en CPU sugieren viabilidad en hardware modesto, aunque la calidad de deteccion actual es baja por el escaso entrenamiento.
-- Automatizacion de anotacion asistida: puede integrarse en un bucle de pre-etiquetado de imagenes para que anotadores humanos corrijan las detecciones, siempre que se entrene antes para obtener precision util.
-- Monitorizacion y analitica visual de bajo coste: en escenarios donde se prioriza la latencia y el coste sobre la precision, podria desplegarse en servidores sin GPU, previa validacion de calidad.
-- Base para fine-tuning con un dataset propio: el repositorio documenta el proceso, los hiperparametros y los ficheros de configuracion, lo que lo convierte en una plantilla para reentrenar la misma arquitectura con otras clases.
+- Deteccion en tiempo real en dispositivos de borde: YOLOv7-tiny esta disenado para bajo coste computacional, por lo que puede ejecutarse en GPUs modestas o incluso CPU para flujos de video a baja resolucion, siempre que las 35 clases del modelo cubran las categorias de interes.
+- Monitorizacion de video en vigilancia: el modelo puede procesar fotogramas a 640 pixeles y emitir detecciones con NMS ajustado; la model card documenta recall del 67,46 % a confianza 0,25 con precision del 48,21 %, lo que exige validacion previa en el dominio concreto.
+- Automatizacion de inventario o conteo de objetos: para escenas controladas con clases bien representadas, el modelo puede contar instancias por fotograma; conviene fijar umbrales de confianza altos para limitar falsos positivos.
+- Preetiquetado para anotacion humana: el detector puede generar cajas candidatas que un anotador revise, acelerando la creacion de datasets; la licencia GPL-3.0 condiciona la distribucion del pipeline resultante.
+- Prototipos de investigacion en deteccion: util como linea base fine-tuneada sobre Open Images para comparar con otros detectores tiny; los ficheros JSON de la model card facilitan la reproducibilidad de las metricas.
+- Filtrado previo en pipelines de vision: usar el detector como primera etapa para recortar regiones de interes que alimenten un modelo de clasificacion posterior, reduciendo el coste del segundo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se realizo ninguna evaluacion independiente de precision y que la unica verificacion fue un forward pass en CPU a 640x640 con salidas finitas, ademas de pruebas de compatibilidad de API (no de precision de deteccion).
+Los unicos datos publicados en la informacion disponible son los de la model card, medidos sobre la validacion fija de 1.181 imagenes:
+
+| Metrica | Valor | Contexto |
+|---|---|---|
+| mAP@0.5 | 62,79 % | Checkpoint `best.pt`, epoca 261 |
+| mAP@0.5:0.95 | 48,84 % | Checkpoint `best.pt`, epoca 261 |
+| Recall | 67,46 % | Confianza 0,25, inferencia 640 px + aumento + NMS IoU 0,65 |
+| Precision | 48,21 % | Confianza 0,25, misma configuracion |
+| Recall | 91,03 % | Confianza 0,001, precision 3,94 % (2.283 aciertos / 58.010 detecciones) |
+
+No se han publicado comparaciones con otros modelos en la informacion disponible. El objetivo declarado de recall (85 % minimo, 90 % preferido) no se presenta como alcanzado; la model card indica explicitamente que no debe inferirse de mAP ni de falsos positivos excesivos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Al tratarse de un modelo YOLOv7-tiny (unos 6,2 M de parametros) a 640x640, un valor orientativo seria inferior a 2 GB en FP32, aunque no se aporta una medicion concreta.
-- GPU recomendadas: no especificadas en la model card. El entrenamiento se ejecuto en una unica GPU (GPU 0) con lote de 64 y precision mixta; no se detalla el modelo de GPU.
-- Cabe en GPU de consumo: previsiblemente si, dada la reduccion de tamano de la arquitectura, aunque sin confirmacion oficial en el repositorio.
-- CPU: se verifico que la inferencia a 640x640 funciona en CPU con salidas finitas, por lo que es viable sin GPU.
-- Opciones de despliegue: script nativo `detect.py` del codigo de YOLOv7 incluido en `training-source.tar.gz`, o la libreria `MCCbena/yolov7-tiny-lib` (que realiza la carga e inferencia). El checkpoint es PyTorch nativo; no se distribuyen exportaciones ONNX, TensorRT, OpenVINO ni similares.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. Por el tamano tipico de YOLOv7-tiny (unos 6 millones de parametros en la version estandar), la inferencia en FP32 requiere del orden de 1-2 GB de VRAM a 640 px, pero este dato no esta confirmado en la informacion proporcionada.
+- GPU recomendadas: no especificadas. Por la naturaleza tiny del modelo, cabria esperar buen rendimiento en RTX 3060/4060 y superiores, pero no hay datos publicados.
+- Compatibilidad con GPU de consumo: probable, pero no confirmada en la model card.
+- Opciones de despliegue: solo se distribuyen pesos PyTorch (`.pt`); no se ofrecen exportaciones a ONNX, TensorRT, GGUF ni integraciones con vLLM, llama.cpp u Ollama (no aplicables a un detector).
+- Latencia y throughput: no disponibles. La model card menciona comparativas de tiempo de ejecucion en `INFERENCE_COMPARISON.json`, pero no se incluyen cifras en el texto extractado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MCCbena/yolo-v7-tiny-4s | ~6,2 M (YOLOv7-tiny) | Deteccion de objetos, 35 clases | GPL-3.0 | Hugging Face (repo 0,4 GB) | Checkpoint con 0 epocas completas + 150 lotes; sin evaluacion de precision |
-| YOLOv7-tiny (WongKinYiu, upstream) | ~6,2 M | Deteccion de objetos, 80 clases (COCO) | GPL-3.0 | Repositorio oficial GitHub | Modelo base preentrenado del que deriva este ajuste |
-| YOLOv5n (Ultralytics) | No disponible en la informacion proporcionada | Deteccion de objetos | Licencia de Ultralytics (no disponible en la informacion) | GitHub / Ultralytics | Alternativa ligera de otra familia; no comparada numericamente aqui |
-| YOLOv8n (Ultralytics) | No disponible en la informacion proporcionada | Deteccion de objetos | Licencia de Ultralytics (no disponible en la informacion) | GitHub / Ultralytics | Alternativa mas reciente; sin datos de benchmark en esta ficha |
+| YOLOv7-tiny 4s (este) | no disponible | 640-1280 px | mAP@0.5 62,79 % (val. propia) | GPL-3.0 | Hugging Face, 0 descargas |
+| YOLOv7-tiny oficial (WongKinYiu) | ~6 M (referencia externa) | 640 px | COCO mAP no citado aqui | GPL-3.0 | GitHub oficial |
+| YOLOv8n (Ultralytics) | no disponible en esta busqueda | 640 px | no disponible | AGPL-3.0 | Ultralytics |
 
-No se dispone de datos de precision (mAP, velocidades) que permitan una comparacion cuantitativa; la comparacion anterior es estructural y de licencia.
+La comparativa es limitada: no se dispone de metricas de los modelos alternativos en la informacion proporcionada, y las metricas de este modelo se miden sobre una validacion propia de 1.181 imagenes, no sobre COCO, por lo que no son directamente comparables.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento practicamente nulo: el checkpoint contiene 0 epocas completas mas 150 lotes de la epoca 0. La calidad de deteccion esperada es muy baja; no debe usarse en produccion sin reentrenar.
-- Sin evaluacion de precision: no hay mAP ni ninguna metrica de deteccion. La unica validacion fue la ausencia de errores y la finitud de las salidas.
-- Sin benchmarks: no se puede comparar objetivamente con otros detectores.
-- Sesgos conocidos: no documentados. Al derivar de Open Images, podria heredar sesgos de ese dataset, pero no se analiza en la model card.
-- Riesgo de falsos positivos/negativos: elevado por el escaso entrenamiento. Cualquier uso en decision automatizada debe acompanarse de validacion humana.
-- Cobertura de clases limitada: 35 clases definidas en `dataset.yaml`; objetos fuera de esas categorias no se detectaran correctamente.
-- Idiomas: las etiquetas en/ja no implican soporte linguistico; el modelo solo procesa imagenes.
-- Restricciones de licencia: GPL-3.0. Es una licencia copyleft que impone obligaciones relevantes para el uso comercial y la redistribucion; conviene revisar los terminos antes de integrarlo en productos propietarios.
-- Licencia del dataset: las anotaciones de Open Images son CC BY 4.0. El autor indica que no se redistribuyen imagenes ni anotaciones y que GPL-3.0 no relicencia el dataset. No se verifico de forma independiente la licencia de las imagenes originales.
-- Naturaleza del repositorio: no es una version oficial de YOLOv7, sino un ajuste modificado. La publicacion esta planificada con actualizaciones intermedias y el checkpoint puede cambiar.
-- Compatibilidad: la verificacion con la libreria propria establece compatibilidad de API, no precision de deteccion.
+- Modelo no oficial: es un fine-tuning independiente, sin validacion por parte del equipo de YOLOv7; la model card lo declara explicitamente.
+- Entrenamiento incompleto: `last.pt` contiene 270 de 300 epocas; el proceso sigue en curso con hitos de entrega futuros.
+- Objetivo de recall no alcanzado de forma demostrada: la model card indica que el 85-90 % de recall es un objetivo, no un resultado; el recall practico a confianza 0,25 es del 67,46 %.
+- Precision baja a umbrales bajos: a confianza 0,001 el recall sube al 91,03 % pero con precision del 3,94 %, lo que genera decenas de miles de detecciones falsas.
+- Dependencia de la configuracion de NMS: las metricas cambian entre NMS multi-etiqueta y mono-etiqueta; hay que validar con la configuracion de la libreria elegida.
+- Licencia GPL-3.0: impone obligaciones de copyleft sobre el codigo derivado; puede ser incompatible con productos propietarios que no liberen su codigo.
+- Dataset suplementario con licencia distinta: el subconjunto Hammer/Drill procede de Zenodo bajo CC BY 4.0, con reglas de atribucion propias.
+- Riesgo de sesgo y alucinacion: no documentado en la model card; al ser un detector, el riesgo se traduce en falsos positivos y clases mal representadas en el dataset de entrenamiento.
+- Idiomas en, ja: sin relevancia para la tarea; no debe interpretarse como soporte linguistico.
+- Sin cuantizaciones ni formatos alternativos: dificulta el despliegue en entornos que no acepten PyTorch.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MCCbena/yolo-v7-tiny-4s
-- Checkpoint `last.pt`: https://huggingface.co/MCCbena/yolo-v7-tiny-4s/blob/main/last.pt
-- Libreria de despliegue: https://github.com/MCCbena/yolov7-tiny-lib/tree/main/
-- Repositorio oficial YOLOv7 (WongKinYiu): https://github.com/WongKinYiu/yolov7
-- Commit de referencia restaurado: https://github.com/WongKinYiu/yolov7/tree/a207844b1ce82d204ab36d87d496728d3d2348e7
-- Documentacion de YOLOv7 en Ultralytics: https://docs.ultralytics.com/models/yolov7
-- YOLOv7 en Qualcomm AI Hub (IoT): https://aihub.qualcomm.com/iot/models/yolov7
-- YOLOv7 en Qualcomm AI Hub (compute): https://aihub.qualcomm.com/compute/models/yolov7
+- Repositorio oficial de YOLOv7 (referencia de la arquitectura base): https://github.com/WongKinYiu/yolov7
+- Plan de entrega citado en la model card: `DELIVERY_PLAN.json` (en el repositorio del modelo)
+- Informe de recall: `RECALL_TARGET_BEST_LATEST.json` (en el repositorio del modelo)
+- Comparativa de inferencia: `INFERENCE_COMPARISON.json` (en el repositorio del modelo)
+- Dataset suplementario Hammer/Drill (Zenodo, CC BY 4.0): referencia citada sin URL directa en la informacion disponible

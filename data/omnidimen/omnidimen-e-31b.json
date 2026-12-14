@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 125,
+  "downloads_30d": 134,
   "trending_score": 0,
   "parameters": 31273086512,
   "parameters_human": "31.27B",
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OmniDimen/OmniDimen-e-beta",
+  "renamed_at": "2026-12-14T06:07:20.840Z",
   "benchmarks": [],
   "sources": []
 }

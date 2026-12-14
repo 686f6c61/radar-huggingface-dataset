@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Goydoslav-4B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Goydoslav-4B, desarrollado originalmente por FVLabs y convertido a GGUF por el usuario mradermacher. El repositorio no incluye informacion sustantiva sobre el modelo base: la model card se limita a una nota de conversion y a la lista de cuantizaciones generadas, sin describir arquitectura, datos de entrenamiento ni capacidades.
+Goydoslav-4B-GGUF es la version cuantizada en formato GGUF del modelo FVLabs/Goydoslav-4B, publicada por el usuario mradermacher, conocido en la comunidad por generar cuantizaciones estaticas de modelos open source para su uso con llama.cpp y herramientas compatibles. El modelo base es un transformer de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) orientado a razonamiento y conversacion, etiquetado con la arquitectura qwen3_5, lo que sugiere que deriva de la familia Qwen 3.5.
 
-El modelo base, a juzgar por su nombre, tiene aproximadamente 4.000 millones de parametros, pero no se dispone de datos verificables sobre su arquitectura (transformer denso, MoE u otra), su longitud de contexto, sus idiomas de entrenamiento o su licencia. La fecha de creacion del repositorio (diciembre de 2026) es el unico dato temporal disponible.
+El modelo resuelve el problema de desplegar un modelo de razonamiento de tamano medio en hardware de consumo, ofreciendo cuantizaciones que van desde 2,1 GB (Q2_K) hasta 8,5 GB (f16), lo que permite ejecutarlo en GPUs consumer con 4-8 GB de VRAM. Su relevancia actual radica en que combina capacidades de razonamiento (reasoning) con un tamano contenido y licencia Apache 2.0, lo que facilita su adopcion tanto en investigacion como en produccion.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de conversion, no de un lanzamiento de modelo. Su utilidad practica depende enteramente de las caracteristicas del modelo original FVLabs/Goydoslav-4B, que no se han podido verificar con la informacion proporcionada. Cualquier evaluacion seria requeriria consultar el repositorio del modelo base y su documentacion.
+La model card del repositorio es minimalista: se limita a indicar que son cuantizaciones estaticas del modelo base, lista los ficheros GGUF disponibles y remite a la documentacion de TheBloke para el uso de GGUF. No se proporcionan detalles sobre arquitectura interna, datos de entrenamiento, contexto o benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 4B (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (etiqueta qwen3_5) |
+| Parametros totales | 4.205.751.296 (~4,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base, presumiblemente) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo Goydoslav-4B. La model card del repositorio GGUF no describe si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares.
+El modelo base FVLabs/Goydoslav-4B es un transformer de aproximadamente 4,2 mil millones de parametros. La etiqueta qwen3_5 en los metadatos del repositorio apunta a que se trata de un derivado o fine-tuning de la familia Qwen 3.5, aunque no se especifica en la informacion disponible si emplea atencion estandar o alguna variante (atencion lineal, decodificacion especulativa, etc.). Tampoco se detalla la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
 
-La unica informacion tecnica verificable es el proceso de conversion: los metadatos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere una conversion desde pesos en formato Hugging Face a GGUF mediante la herramienta de cuantizacion estandar (probablemente llama.cpp). Se han generado doce variantes de cuantizacion, desde Q2_K hasta Q8_0 y x-f16, lo que cubre un rango amplio de compromisos entre tamano y calidad.
+El unico dato concreto sobre el entrenamiento o ajuste es el dataset referenciado en los metadatos: nohurry/Opus-4.6-Reasoning-3000x-filtered, un conjunto de datos orientado a razonamiento filtrado, lo que sugiere que el modelo fue ajustado para tareas de razonamiento multi-paso. La model card del repositorio GGUF no aporta informacion adicional sobre el proceso de entrenamiento; se limita a describir el proceso de cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf) realizado por mradermacher.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de generacion de codigo, matematicas, vision o audio.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de un modo de razonamiento explicito.
-- La unica capacidad verificable es la de inferencia en formato GGUF mediante runtimes compatibles (llama.cpp y derivados).
+- Generacion de texto conversacional en ingles.
+- Razonamiento multi-paso (etiquetado como reasoning en los metadatos).
+- Capacidades de razonamiento potenciadas por el ajuste sobre el dataset Opus-4.6-Reasoning-3000x-filtered.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
+- Capacidades especiales (vision, audio, thinking mode explicito): no disponible en la informacion proporcionada; la etiqueta reasoning sugiere modo de razonamiento pero no se detalla su implementacion.
 
 ## Casos de uso
 
-- Evaluacion local en hardware de consumo: las cuantizaciones Q4_K_M y Q5_K_M permiten probar el modelo en GPUs con 8-12 GB de VRAM, util para experimentacion preliminar antes de decidir si merece la pena adoptarlo.
-- Despliegue en CPU: las variantes Q3 y Q4 son adecuadas para inferencia en CPU mediante llama.cpp en entornos sin GPU, aunque el rendimiento y la calidad no estan verificados.
-- Pruebas comparativas de cuantizacion: el repositorio ofrece doce variantes del mismo modelo, lo que facilita medir la degradacion de calidad segun el nivel de cuantizacion en una tarea concreta.
-- Integracion en prototipos con Ollama o LM Studio: al ser GGUF, puede importarse directamente en estas herramientas para pruebas de concepto rapidas.
-- Filtrado o clasificacion de texto en local: si el modelo base resulta competente en tareas de comprension, las variantes Q4 permiten ejecutarlo en estaciones de trabajo sin enviar datos a la nube.
-- Base para fine-tuning o destilacion: los pesos del modelo original (no los GGUF) podrian servir como punto de partida, aunque no hay evidencia de que el modelo base este pensado para ello.
-
-En todos los casos, la idoneidad real depende de caracteristicas del modelo base que no se han podido verificar.
+- Razonamiento asistido en local: el modelo puede ejecutarse en una GPU consumer gracias a sus cuantizaciones de 2,1-3,2 GB, lo que permite desplegar un asistente de razonamiento en equipos con 4-8 GB de VRAM sin depender de la nube.
+- Prototipado de agentes conversacionales: al ser un modelo de 4,2 B con etiqueta conversational y reasoning, es adecuado para construir prototipos de asistentes multi-turno en ingles antes de escalar a modelos mayores.
+- Educacion y experimentacion: investigadores pueden estudiar el comportamiento de un modelo de razonamiento de tamano medio con licencia Apache 2.0, comparando cuantizaciones (Q4_K_M frente a Q8_0) para medir el impacto de la cuantizacion en tareas de razonamiento.
+- Generacion de texto en entornos con recursos limitados: las cuantizaciones Q4_K_S (2,7 GB) y Q4_K_M (2,8 GB), marcadas como "fast, recommended" por el autor, permiten generar texto a velocidad interactiva en CPUs modernas o GPUs de gama baja.
+- Integracion en pipelines de CI/CD para revision de codigo o generacion de documentacion: aunque no se confirma soporte de tool calling, el modelo puede usarse como generador de texto en scripts automatizados mediante llama.cpp.
+- Despliegue en dispositivos edge: la cuantizacion Q2_K (2,1 GB) permite ejecutar el modelo en dispositivos con poca memoria, como mini-PCs o placas embebidas con suficiente RAM.
+- Fine-tuning adicional: al estar disponible el modelo base en safetensors y con licencia Apache 2.0, se puede ajustar sobre dominios especificos y luego cuantizar de nuevo a GGUF.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (asumiendo 4B parametros, no confirmado):
-  - Q2_K: aproximadamente 2,5-3 GB.
-  - Q3_K_M: aproximadamente 3-3,5 GB.
-  - Q4_K_M: aproximadamente 3,5-4,5 GB.
-  - Q5_K_M: aproximadamente 4,5-5,5 GB.
-  - Q6_K: aproximadamente 5,5-6,5 GB.
-  - Q8_0: aproximadamente 7-8 GB.
-  - x-f16: aproximadamente 8-9 GB.
-- GPU recomendadas: no hay recomendaciones oficiales. Por tamano, una RTX 3060 de 12 GB o superior deberia cubrir las variantes Q4 y Q5; una RTX 4090 o A100 permitiria ejecutar x-f16 con holgura.
-- Cabe en GPU de consumo: probablemente si, en modelos con 8 GB o mas de VRAM para cuantizaciones Q4 y Q5, aunque no esta verificado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python. vLLM y TGI no soportan GGUF de forma nativa generalizada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~2,1 GB; Q3_K_S ~2,2 GB; Q3_K_M ~2,4 GB; Q3_K_L ~2,6 GB; Q4_K_S ~2,7 GB; IQ4_XS ~2,7 GB; Q4_K_M ~2,8 GB; Q5_K_S ~3,1 GB; Q5_K_M ~3,2 GB; Q6_K ~3,6 GB; Q8_0 ~4,6 GB; f16 ~8,5 GB. A estas cifras hay que sumar la memoria para el contexto KV cache.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para cuantizaciones Q4; 8 GB o mas para Q8_0 o f16. Ejemplos: RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB), RTX 4090 (24 GB), A100/H100 para despliegues de mayor volumen.
+- Cabe en GPU consumer: si, practicamente en todas las GPU consumer modernas con 4 GB o mas de VRAM en cuantizaciones Q4 o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El modelo base puede desplegarse con vLLM o TGI en formato safetensors.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre el rendimiento del modelo base ni de modelos comparables de FVLabs, por lo que no es posible establecer una comparativa rigurosa con alternativas de tamano similar (por ejemplo, Llama 3.2 3B, Qwen2.5 3B o Phi-3.5-mini) sin datos de benchmarks.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Goydoslav-4B-GGUF | ~4,2 B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas de mradermacher; orientado a razonamiento en ingles |
+| Qwen 3.5 (familia base) | no disponible | no disponible | no disponible | safetensors/GGUF | Familia de la que probablemente deriva; datos no confirmados |
+| Modelos de razonamiento de ~4 B (genericos) | ~4 B | variable | variable | GGUF | No disponible una comparativa concreta con benchmarks en la informacion proporcionada |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card sustantiva, ni licencia, ni idiomas declarados, lo que impide evaluar su idoneidad para produccion.
-- Licencia desconocida: no se puede confirmar si el uso comercial esta permitido. Adoptarlo en un producto sin verificar la licencia del modelo base es un riesgo legal.
-- Sesgos y alucinaciones: no documentados, pero previsibles en cualquier modelo de lenguaje; sin informacion de entrenamiento no se pueden anticipar sesgos especificos.
-- Calidad no verificada: no hay benchmarks ni evaluaciones de terceros que respalden el rendimiento del modelo.
-- Riesgo de cuantizacion: las variantes Q2_K y Q3_K pueden degradar notablemente la calidad en modelos pequenos; se recomienda Q4_K_M o superior para uso real.
-- Fecha de creacion inusual (diciembre de 2026): conviene verificar la procedencia y el estado del repositorio antes de confiar en el.
-- Sin soporte comunitario: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de encontrar soluciones a problemas.
+- Idioma: el modelo esta etiquetado unicamente como ingles (en); su rendimiento en castellano no esta garantizado y probablemente sea inferior.
+- Sesgos conocidos: no disponible en la informacion proporcionada; como todo modelo entrenado con datos web, es probable que herede sesgos de sus datos de entrenamiento.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; los modelos de razonamiento de tamano medio pueden generar cadenas de razonamiento plausibles pero incorrectas.
+- Contexto: se desconoce la longitud maxima de contexto, lo que impide planificar su uso en tareas de contexto largo.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base FVLabs/Goydoslav-4B y de la familia Qwen 3.5 subyacente, ya que podrian imponer restricciones adicionales.
+- Cuantizaciones de baja calidad: el autor advierte que Q3_K_M es de "lower quality"; las cuantizaciones por debajo de Q4 pueden degradar notablemente las capacidades de razonamiento.
+- Sin cuantizaciones ponderadas/imatrix: el autor indica que no estan disponibles en el momento de la publicacion, lo que puede afectar a la calidad relativa de las cuantizaciones pequenas.
+- Model card escasa: no hay informacion sobre tool calling, agentes, contexto o benchmarks, lo que dificulta evaluar su idoneidad para produccion.
+- Fecha de creacion inusual (2026-12-11): conviene verificar la procedencia y vigencia del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Goydoslav-4B-GGUF
 - Modelo base: https://huggingface.co/FVLabs/Goydoslav-4B
+- Pagina de resumen del autor: https://hf.tst.eu/model#Goydoslav-4B-GGUF
+- Dataset de referencia: https://huggingface.co/datasets/nohurry/Opus-4.6-Reasoning-3000x-filtered
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

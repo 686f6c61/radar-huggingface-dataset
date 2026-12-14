@@ -2,108 +2,86 @@
 
 ## Resumen
 
-TheStageAI/phonon-31m-en es un paquete de motores Core ML para Apple Neural Engine (ANE) del modelo de síntesis de voz phonon-31m-en, desarrollado originalmente por Gradium. El modelo base es un TTS de 31 millones de parámetros (sin contar el tokenizador de audio) que convierte texto en voz natural en inglés a 24 kHz mono, con generación en streaming: emite audio mientras sigue sintetizando. Su reducido tamaño permite ejecutarlo en la CPU de un portátil, en un teléfono o incluso en una pestaña del navegador, sin GPU dedicada.
+phonon-31m-en es un motor de síntesis de voz (text-to-speech) publicado por TheStageAI como parte de su SDK para Apple. No se trata de un modelo entrenado desde cero por TheStageAI, sino de una conversión a Core ML / ANE del modelo original gradium/phonon-31m-en (licencia Apache-2.0), empaquetada con `model_type: phonon` para su consumo directo desde el SDK de TheStage en dispositivos Apple.
 
-Este repositorio concreto no contiene los pesos originales en PyTorch, sino los motores ya compilados y optimizados para el SDK de Apple de TheStage (`model_type: phonon`): el flow LM en fp16, las capas transformer palettizadas a 6 bits para el ANE y el decodificador Mimi en fp32 sobre CPU. Incluye seis voces (default, easton, zoey, harper, maeve, freya) y los motores van cifrados con QLPA.
+El modelo resuelve el problema de ejecutar TTS neuronal de forma local y eficiente sobre la Neural Engine (ANE) de los chips Apple, evitando dependencias de servidor y aprovechando el hardware de aceleración específico de iPhone, iPad y Mac. Con un tamaño nominal de 31 millones de parámetros, está pensado para inferencia de baja latencia en dispositivo, no para generación de voz de alta fidelidad en servidor.
 
-Es relevante ahora porque demuestra la viabilidad de TTS neuronal de calidad en hardware de consumo Apple con licencia Apache-2.0, y porque existe un ecosistema incipiente alrededor de Phonon: exportaciones ONNX de terceros, el modelo upstream de Gradium y la familia Phonon con soporte para más idiomas (inglés, francés, alemán, español y portugués), aunque los modelos mayores de esa familia usan licencias no comerciales.
+La relevancia actual reside en la creciente demanda de capacidades de voz on-device en aplicaciones iOS/macOS, donde la privacidad y la latencia importan. El repositorio ocupa 1,3 GB, coherente con un paquete de pesos Core ML y artefactos auxiliares del SDK. La información pública disponible es muy escasa: la model card se limita a indicar el origen del modelo y su propósito como motor del SDK.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS en dos etapas: transformer con flow matching (flow LM) + códec neuronal Mimi (Kyutai), construido sobre Pocket TTS; motores Core ML para ANE y CPU |
-| Parametros totales | 31 M (excluyendo el tokenizador de audio) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | flow LM en fp16; capas transformer con palettizacion g8 a 6 bits para ANE; decodificador Mimi en fp32 sobre CPU |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | no disponible (motor Core ML / ANE; modelo base de 31M de parametros) |
+| Parametros totales | 31 millones (según el nombre del modelo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (TTS, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (formato Core ML, presumiblemente cuantizado para ANE) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (`.mlpackage`/`.mlmodelc` empaquetados en `subscription/macos_ios/engines.zip`), cifrado QLPA; existen exportaciones ONNX de terceros del modelo base |
-| Voces incluidas | default, easton, zoey, harper, maeve, freya |
-| Frecuencia de muestreo | 24 kHz mono (modelo base) |
-| Tamano del repositorio | 0,3 GB |
-| Fecha de publicacion | 24 de octubre de 2026 |
+| Formato de pesos | Core ML (.mlpackage / .mlmodelc) para Apple Neural Engine |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue un esquema de dos etapas típico de los TTS neuronales modernos con códec. Un transformer con flow matching (flow LM) genera representaciones de audio compactas y produce un frame de 80 ms cada vez; después, el decodificador Mimi de Kyutai convierte esos tokens latentes en forma de onda a 24 kHz. La generación es en streaming, de modo que el primer audio puede emitirse antes de que termine la síntesis completa. El modelo se apoya en el trabajo previo de Kyutai (Pocket TTS) y en el códec Mimi.
+No se dispone de información sobre la arquitectura interna del modelo base gradium/phonon-31m-en más allá de su naturaleza TTS y su tamaño de 31 millones de parámetros. La model card de esta conversión no documenta la arquitectura (si es un modelo acústico tipo FastSpeech, VITS, diffusion o similar), ni los datos de entrenamiento, ni si hubo ajuste con RLHF o preferencias.
 
-En este repositorio de TheStageAI no se distribuyen los pesos originales ni detalles del dataset de entrenamiento: lo que se publica son los motores ya convertidos y optimizados. El flow LM va en fp16, las capas transformer se palettizan a 6 bits para ejecutarse en el Neural Engine y el decodificador Mimi se mantiene en fp32 sobre CPU para preservar la calidad de la forma de onda. Los motores están cifrados con QLPA y se consumen a través del SDK de Apple de TheStage. No se han publicado en la información disponible datos sobre volumen de tokens de entrenamiento, composición del corpus ni si hubo ajuste con RLHF o DPO.
+Lo que sí se documenta es el proceso de conversión: TheStageAI ha empaquetado el modelo original como motores Core ML optimizados para la Neural Engine de Apple, con el identificador `model_type: phonon` que lo integra en su SDK. Esta conversión implica típicamente grafo estático, operaciones compatibles con ANE y cuantización específica del hardware, aunque los detalles concretos no están publicados.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés a 24 kHz mono con salida en streaming.
-- Generación de audio con latencia de primer frame muy baja según el autor del modelo base (aproximadamente 7 ms en la CPU de un portátil, dato reportado para phonon-31m-en, no verificado para estos motores Core ML).
-- Seis voces preentrenadas empaquetadas: default, easton, zoey, harper, maeve, freya.
-- Ejecución en dispositivo: motores específicos para Apple Neural Engine y CPU, sin dependencia de GPU ni de servicios en la nube.
-- No soporta tool calling ni function calling: es un modelo acústico, no un modelo de lenguaje.
-- No dispone de modo de razonamiento (thinking), visión ni audio de entrada.
-- Multilingüismo: limitado a inglés en este paquete; la familia Phonon incluye otros idiomas en modelos separados.
-- Integración mediante el SDK de Apple de TheStage (`model_type: phonon`).
+- Síntesis de voz (text-to-speech) a partir de texto en inglés.
+- Ejecución local en dispositivo sobre Apple Neural Engine (ANE) mediante Core ML.
+- Integración con el SDK de TheStage para Apple (`model_type: phonon`).
+- Inferencia de baja latencia orientada a aplicaciones on-device.
+- Soporte exclusivo de inglés; no se documentan otros idiomas.
+- No se documentan capacidades de clonación de voz, control de estilo, emoción, tool calling ni razonamiento multi-paso (no aplica a un modelo TTS).
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones iOS y macOS: el motor se ejecuta en el ANE del dispositivo, de modo que la app puede narrar texto sin conexión y sin coste por petición, con seis voces seleccionables según el perfil de usuario.
-- Accesibilidad: lectores de pantalla y asistentes para personas con discapacidad visual que necesitan respuesta hablada inmediata; la latencia de primer frame reportada para el modelo base (unos 7 ms) hace viable la realimentación conversacional.
-- Asistentes de voz locales: combinación con un STT y un LLM pequeños en el mismo dispositivo para construir un asistente totalmente offline; la salida en streaming permite empezar a hablar antes de que el LLM termine de generar la respuesta.
-- Audioguías y contenido turístico: generación de narraciones en inglés empaquetadas con la app, sin necesidad de preprocesar y almacenar ficheros de audio para cada texto.
-- Notificaciones y avisos dinámicos: anuncios de navegación, alarmas o resúmenes de correo leídos en voz alta, donde el texto se conoce en tiempo de ejecución y no puede pregenerarse.
-- Prototipado y demos en navegador o portátil: con el modelo base (menos de 75 MB según las fuentes) o su exportación ONNX, se puede validar una experiencia de voz antes de invertir en infraestructura de inferencia.
-- Pruebas de integración en pipelines de CI para apps Apple: verificar que el empaquetado de motores, las voces y el cifrado QLPA funcionan en cada build antes de publicar en App Store.
+- Lectura por voz en aplicaciones iOS/macOS: el motor Core ML permite convertir texto a audio localmente sin enviar datos a un servidor, adecuado para lectores de artículos, notificaciones o accesibilidad.
+- Asistentes de voz on-device: al ejecutarse sobre ANE con 31M de parámetros, encaja en flujos de respuesta hablada de baja latencia dentro de apps nativas Apple.
+- Accesibilidad: síntesis de voz para usuarios con discapacidad visual o dificultades de lectura, con privacidad garantizada al no salir el texto del dispositivo.
+- Aprendizaje de idiomas: reproducción de pronunciación en inglés dentro de apps educativas, con latencia mínima y sin coste de API.
+- Integración en el SDK de TheStage: desarrolladores que ya usan el SDK pueden invocar el motor `phonon` para añadir TTS a sus apps sin gestionar infraestructura.
+- Prototipado rápido en Mac: al ser Core ML, se puede probar en un Mac con Apple Silicon antes de desplegar en iPhone/iPad.
+- Sistemas embebidos Apple (watchOS, tvOS): el tamaño reducido y el uso de ANE lo hacen viable en dispositivos con recursos limitados, siempre que el SDK lo soporte.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos públicos encontrados corresponden al modelo base de Gradium, no a estos motores Core ML concretos. Se incluyen con esa salvedad explícita.
-
-| Metrica | Valor | Ambito |
-|---|---|---|
-| WER en frases difíciles en inglés | 1,70 % | phonon-31m-en (modelo base, dato reportado por Gradium) |
-| Latencia hasta el primer audio | ~7 ms | phonon-31m-en en CPU de portátil (dato reportado por Gradium) |
-| Tamano del modelo base | < 75 MB | phonon-31m-en (reportado en prensa especializada) |
-| Frecuencia de muestreo | 24 kHz mono | phonon-31m-en |
-| Frame de audio generado | 80 ms por paso | arquitectura del flow LM |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estándar de TTS (MOS, UTMOS, CMOS) en la información disponible para este paquete de motores.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: Apple Neural Engine (chips de la serie A y M) para las capas transformer, más CPU para el decodificador Mimi en fp32.
-- No requiere VRAM de GPU discreta; el modelo base ocupa menos de 75 MB, y el repositorio completo de motores pesa 0,3 GB.
-- Cabe en cualquier dispositivo Apple con ANE; no está pensado para GPU NVIDIA ni para servidores CUDA.
-- Despliegue mediante el SDK de Apple de TheStage, que carga `engines.zip` con `model_type: phonon`; el contenido está cifrado con QLPA.
-- Alternativa fuera del ecosistema Apple: usar la exportación ONNX de terceros (ai-ecoverse/phonon-31m-en-ONNX con 37 voces en inglés) sobre ONNX Runtime, cuya latencia y throughput concretos no están disponibles en la información proporcionada.
-- Throughput y latencia exactos de estos motores Core ML: no disponibles. El único dato de latencia (~7 ms hasta el primer audio) procede del modelo base en CPU de portátil.
+- VRAM: no aplica; el modelo se ejecuta en memoria unificada de chips Apple (Apple Silicon), no en GPU discretas con VRAM dedicada.
+- Hardware recomendado: cualquier dispositivo Apple con Neural Engine (A12 Bionic en adelante, chips M1 en adelante en Mac).
+- GPU dedicadas (A100, H100, RTX 4090): no son el objetivo de este artefacto; el paquete es Core ML/ANE y no está pensado para CUDA.
+- Cabe en dispositivos de consumo Apple: sí, por su tamaño de 31M de parámetros y su empaquetado Core ML; el repo de 1,3 GB incluye pesos y artefactos del SDK.
+- Opciones de despliegue: Core ML / Apple Neural Engine a través del SDK de TheStage; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a TTS Core ML).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / formato | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| TheStageAI/phonon-31m-en (esta ficha) | 31 M | Core ML + ANE, cifrado QLPA | en | Apache-2.0 | 6 voces, motores optimizados para Apple |
-| gradium/phonon-31m-en | 31 M | Pesos originales | en | Apache-2.0 | Modelo upstream, TTS en streaming a 24 kHz |
-| ai-ecoverse/phonon-31m-en-ONNX | 31 M | ONNX | en | Apache-2.0 (heredada) | Exportación con 37 voces de gradium/phonon-voices |
-| Modelos mayores de la familia Phonon | no disponible | no disponible | en, fr, de, es, pt | no comercial (según la fuente) | Mayor calidad a cambio de licencia restrictiva |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| TheStageAI/phonon-31m-en | 31M | no aplica | en | Apache-2.0 | Core ML (ANE) | Conversión del modelo gradium; enfocado a Apple on-device |
+| gradium/phonon-31m-en | 31M | no aplica | en | Apache-2.0 | no disponible | Modelo base original del que deriva esta conversión |
+| Alternativas TTS open source (p. ej. Piper, Coqui) | variable | no aplica | multi | variable | ONNX / varios | No se dispone de datos comparativos verificados en la información proporcionada |
 
-No se dispone de datos verificados en la información proporcionada para comparar con alternativas de otros autores (por ejemplo Kokoro o Piper); cualquier cifra al respecto debería contrastarse con sus fichas oficiales antes de publicarla.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no sintetiza castellano ni otros idiomas; para español habría que acudir a otros modelos de la familia Phonon, con licencia no comercial según las fuentes consultadas.
-- Estos motores están atados al ecosistema Apple (Core ML y ANE) y al SDK de TheStage; no son portables a Linux, Android o servidores x86 sin recurrir a otra exportación.
-- Los motores van cifrados con QLPA, lo que puede limitar la inspección, la modificacion y la depuración del contenido por parte del integrador.
-- Al ser un modelo acústico, puede producir errores de pronunciación en nombres propios, siglas, unidades y terminos tecnicos; el 1,70 % de WER corresponde a frases difíciles en inglés del modelo base, no a este paquete.
-- No puede razonar sobre el contenido: no corrige el texto de entrada ni resuelve ambigüedades semánticas; el saneamiento previo del texto es responsabilidad de la aplicación.
-- Riesgo de artefactos acústicos y de prosodia inconsistente en textos muy largos o con puntuación atípica; no hay datos publicados de MOS para estos motores.
-- La licencia Apache-2.0 del modelo permite uso comercial, pero conviene verificar por separado las condiciones del SDK de TheStage y de las voces utilizadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni informes de la comunidad.
-- No hay información publicada sobre sesgos de acento, género o variedad dialectal de las seis voces incluidas.
+- Solo soporta inglés; no es multilingüe.
+- La información pública es mínima: no hay detalles de arquitectura, datos de entrenamiento ni evaluación de calidad de voz.
+- Al ser una conversión Core ML/ANE, está atado al ecosistema Apple; no es portable a CUDA ni a otros aceleradores sin reconversión.
+- Riesgo de artefactos o pronunciaciones incorrectas inherente a modelos TTS pequeños (31M), especialmente en nombres propios y términos técnicos; no se han publicado evaluaciones al respecto.
+- Sesgos: no documentados; al no conocerse el dataset de entrenamiento del modelo base, no se puede evaluar sesgo de acento, género o dialecto.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar los términos del SDK de TheStage para el despliegue empaquetado.
+- No apto para clonación de voz ni control expresivo: no se documentan esas capacidades.
+- El modelo base pertenece a gradium; esta conversión solo añade el empaquetado Core ML, por lo que la calidad final depende del modelo original.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/TheStageAI/phonon-31m-en
-- Modelo base de Gradium: https://huggingface.co/gradium/phonon-31m-en
-- Exportación ONNX de terceros: https://huggingface.co/ai-ecoverse/phonon-31m-en-ONNX
-- Voces de referencia (gradium/phonon-voices): https://huggingface.co/gradium/phonon-voices
-- Ficha en LLM Reference: https://www.llmreference.com/model/phonon-31m
-- Noticia en MarkTechPost: https://www.marktechpost.com/2026/10/22/gradium-phonon-31m-on-device-tts/
-- Noticia en AlphaSignal: https://alphasignal.ai/news/gradium-s-phonon-runs-text-to-speech-in-browsers-at-under-75-mb
+- Repositorio Hugging Face: https://huggingface.co/TheStageAI/phonon-31m-en
+- Modelo base: https://huggingface.co/gradium/phonon-31m-en
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

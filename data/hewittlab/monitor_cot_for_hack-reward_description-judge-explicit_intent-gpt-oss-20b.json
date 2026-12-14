@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Login ke Gmail - Komputer - Bantuan Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=id&co=GENIE.Platform%3DDesktop",
-      "snippet": "Untuk membuka Gmail, Anda dapat login dari komputer atau menambahkan akun Anda ke aplikasi Gmail di ponsel atau tablet Anda. …"
-    },
-    {
-      "title": "Accedere a Gmail - Computer - Guida di Gmail - Google Help",
-      "url": "https://support.google.com/mail/answer/8494?hl=it&co=GENIE.Platform%3DDesktop",
-      "snippet": "Inserisci l'indirizzo email o il numero di telefono e la password del tuo Account Google. Se le informazioni sono già inserite e devi …"
-    },
-    {
-      "title": "Issues with Email - not able to see/access any emails",
-      "url": "https://community.bt.com/t5/Webmail/Issues-with-Email-not-able-to-see-access-any-emails/td-p/2435216",
-      "snippet": "Jun 4, 2025 · Logged into my email and only see a few folders. Inbox won't open. Get message : We are experiencing issues with …"
-    },
-    {
-      "title": "Email - BT Community",
-      "url": "https://community.bt.com/t5/Email/ct-p/EmailandApps",
-      "snippet": "20 hours ago · Top Rated Authors View all"
-    },
-    {
-      "title": "Créer un compte Google - Ordinateur - Aide Compte Google",
-      "url": "https://support.google.com/accounts/answer/27441?hl=fr&co=GENIE.Platform%3DDesktop",
-      "snippet": "Important : Lorsque vous créez un compte Google pour votre entreprise, vous pouvez activer la personnalisation pour les …"
-    }
-  ]
+  "sources": []
 }

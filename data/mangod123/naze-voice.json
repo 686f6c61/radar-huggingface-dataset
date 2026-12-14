@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mangoD123/naze-voice",
+  "slug": "mangod123-naze-voice",
+  "author": "mangoD123",
+  "url": "https://huggingface.co/mangoD123/naze-voice",
+  "created_at": "2026-12-14T12:01:02.000Z",
+  "updated_at": "2026-12-14T12:01:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "style_text_to_speech_2",
+    "kokoro",
+    "tts",
+    "webgpu",
+    "onnx",
+    "text-to-speech",
+    "en",
+    "base_model:hexgrad/Kokoro-82M",
+    "base_model:finetune:hexgrad/Kokoro-82M",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 80329187,
+  "storage_human": "80 MB",
+  "context_length": null,
+  "base_model": "hexgrad/Kokoro-82M",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

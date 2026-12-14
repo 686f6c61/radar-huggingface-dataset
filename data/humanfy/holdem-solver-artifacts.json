@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hugging Face - The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Hugging Bay",
-      "url": "https://huggingbay.xyz/",
-      "snippet": "Hugging Bay is a legal open AI artifact registry for models, datasets, apps, evals, and mirrors."
-    },
-    {
-      "title": "Humanify AI - Best AI Content Humanizer | Make AI Text 100% Human-Written",
-      "url": "https://www.humanify.ai/",
-      "snippet": "Humanify AI is the #1 AI content humanizer that makes AI-generated text fully human, natural, and undetectable. Turn robotic AI text into clean, SEO-friendly content."
-    },
-    {
-      "title": "GitHub - jehna/humanify: Deobfuscate Javascript code using ChatGPT",
-      "url": "https://github.com/jehna/humanify",
-      "snippet": "humanify Un-minify JavaScript code using LLMs (\"AI\") This tool uses large language models (like ChatGPT, Claude, Gemini, and locally-hosted Ollama models) to unminify and rename minified JavaScript code."
-    },
-    {
-      "title": "Best Poker AI Software: 2026 Comparison - gitnux.org",
-      "url": "https://gitnux.org/best/poker-ai-software/",
-      "snippet": "Postflopizer is the strongest overall pick for Poker AI Software in 2026, with Holdem Resources Calculator and Deepsolver rounding out the top 3."
-    }
-  ]
+  "sources": []
 }

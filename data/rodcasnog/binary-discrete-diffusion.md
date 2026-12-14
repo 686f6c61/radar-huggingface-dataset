@@ -2,84 +2,98 @@
 
 ## Resumen
 
-Binary Discrete Diffusion es una familia de modelos de lenguaje basados en difusion discreta para texto, desarrollada por Rodrigo Casado Noguerales junto con Dimitri von Rütte, Bernhard Schölkopf, Thomas Hofmann y Aran Raoufi, y publicada en el articulo arXiv 2610.28543. El repositorio de Hugging Face contiene un diffusion transformer por cada combinacion de corpus y kernel de ruido, entrenados con el codigo del proyecto binary-discrete-diffusion en JAX/Flax. El modelo aborda la generacion de texto mediante difusion sobre tokens discretos en lugar de decodificacion autorregresiva, con el objetivo declarado de mejorar tareas de logica y planificacion.
+Binary Discrete Diffusion es una coleccion de modelos de difusion discreta basados en transformers, publicada por Rodrigo Casado Noguerales junto con Dimitri von Rütte, Bernhard Schölkopf, Thomas Hofmann y Aran Raoufi. El repositorio acompana al articulo "Binary Discrete Diffusion: Candidate-Set Diffusion for Logic and Planning Tasks" (arXiv 2610.28543) e incluye los pesos entrenados para cada combinacion de tarea y kernel de ruido, lo que permite reproducir los resultados del paper sin reentrenar.
 
-El repositorio incluye tres corpus (Text8 a nivel de caracter, TinyStories y OpenWebText con tokenizadores BPE de 1k) y cuatro kernels de ruido (masked, uniform, binary_symmetric y binary_absorbing), lo que da hasta doce directorios de ejecucion independientes. Cada directorio contiene la configuracion compuesta de Hydra y los parametros EMA del paso final del entrenamiento. El tamano total del repositorio es de 6.0 GB, lo que sugiere modelos de escala moderada, aunque la model card no desglosa el numero de parametros por checkpoint.
+El modelo aborda tareas de logica y planificacion (Sudoku, Boxoban y coloreado de grafos) mediante difusion discreta sobre un espacio binario, ademas de modelado de lenguaje a nivel de caracter y de token sobre Text8, TinyStories y OpenWebText. Se implementa en JAX y Flax, no en PyTorch, y se distribuye como checkpoints de parametros con configuracion Hydra compuesta, lo que lo hace relevante para investigadores que trabajan en generacion discreta no autorregresiva y en kernels de ruido alternativos al enmascaramiento clasico.
 
-La relevancia de esta publicacion radica en su enfoque experimental sobre difusion discreta con kernels binarios, un area menos explorada que la difusion continua o los modelos autorregresivos. No obstante, se trata de un artefacto de investigacion con cero descargas y cero likes en el momento de la consulta, sin pipeline definido y sin resultados de benchmarks publicados en la informacion disponible.
+El repositorio ocupa 44,2 GB e incluye cinco semillas de entrenamiento para las tareas de logica y una sola ejecucion para las de texto. No es un modelo de chat ni un asistente general: es un artefacto de investigacion orientado a reproducibilidad y a experimentacion con difusion discreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (difusion discreta sobre tokens) |
+| Arquitectura | Transformer de difusion discreta (diffusion transformer) sobre espacio binario |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints en precision de entrenamiento) |
+| Idiomas soportados | no disponible (modelado a nivel de caracter y de token BPE de 1k) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (checkpoints en `checkpoints_ema/<step>/`, framework JAX/Flax) |
+| Formato de pesos | checkpoints de Flax/Orbax (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un diffusion transformer adaptado a difusion discreta, implementado en JAX con Flax. El modelo se entrena con distintos kernels de ruido: `masked`, `uniform`, `binary_symmetric` y `binary_absorbing`. Cada combinacion de corpus y kernel constituye una ejecucion independiente configurada mediante archivos YAML en `configs/paper/<corpus>/<kernel>.yaml`, con la configuracion compuesta guardada en `.hydra/config.yaml` y los parametros EMA del paso final en `checkpoints_ema/<step>/`.
+El modelo es un diffusion transformer que opera sobre representaciones binarias y admite cuatro kernels de ruido: `masked`, `uniform`, `binary_symmetric` y `binary_absorbing`. La innovacion central del paper es la difusion sobre conjuntos candidatos (candidate-set diffusion) aplicada a tareas de logica y planificacion, donde el estado latente se interpreta como un conjunto de candidatos binarios en lugar de una secuencia de tokens. Cada ejecucion se entrena con una configuracion `configs/paper/<task>/<kernel>.yaml` y guarda la configuracion compuesta en `.hydra/config.yaml`.
 
-Los datos de entrenamiento son tres corpus publicos: Text8 (tokenizado a nivel de caracter mediante `scripts/prep_text8.py`), TinyStories (con el tokenizador BPE `rodcasnog/tinystories-bpe-1k`) y OpenWebText (con `dvruette/openwebtext-bpe-1k`). Los pasos finales de checkpoint son 1.000.000 para Text8, 500.000 para TinyStories y 250.000 para OpenWebText. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El muestreo se realiza con parametros configurables como `sampler.nfe` (numero de evaluaciones de funcion), `sampler.spacing` (log), `sampler.eta` y `sampler.lam`, lo que indica un esquema de muestreo tipo ODE/SDE con control de pasos.
+Los datos de entrenamiento varian por tarea: Sudoku con `sapientinc/sudoku-extreme` y `rodcasnog/sudoku-extreme-split`; Boxoban con `AlignmentResearch/boxoban-astar-solutions`; coloreado de grafos generado al vuelo; Text8 a nivel de caracter; TinyStories con el tokenizer `rodcasnog/tinystories-bpe-1k`; y OpenWebText con `dvruette/openwebtext-bpe-1k`. El numero de pasos de entrenamiento oscila entre 250.000 (OpenWebText) y 2.500.000 (Boxoban), con checkpoints EMA evaluados en el paper. No se indica en la informacion disponible el numero total de tokens, la composicion exacta del dataset ni si hubo RLHF o DPO; por la naturaleza del trabajo, se trata de entrenamiento por maxima verosimilitud con objetivos de ruido (NELBO).
 
 ## Capacidades
 
-- Generacion de texto mediante difusion discreta no autorregresiva sobre tokens.
-- Cuatro variantes de kernel de ruido que permiten estudiar distintos comportamientos de difusion.
-- Modelado a nivel de caracter (Text8) y a nivel de subpalabra con BPE de 1k (TinyStories, OpenWebText).
-- Generacion condicionada por longitud en el caso de TinyStories (las longitudes se toman de `data/tinystories`).
-- Evaluacion de verosimilitud mediante NELBO (negative evidence lower bound) y de calidad mediante MAUVE.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: el articulo menciona tareas de logica y planificacion, pero la model card no documenta capacidades de agente.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Generacion por difusion discreta no autorregresiva sobre estados binarios.
+- Resolucion de Sudoku mediante difusion con distintos kernels de ruido.
+- Planificacion en Boxoban (entornos tipo Sokoban) con soluciones generadas por difusion.
+- Coloreado de grafos como tarea de satisfaccion de restricciones.
+- Modelado de lenguaje a nivel de caracter sobre Text8.
+- Generacion de texto con tokenizer BPE de 1k sobre TinyStories y OpenWebText.
+- Soporte de muestreo configurable via `sampler.nfe`, `sampler.spacing`, `sampler.eta` y `sampler.lam`.
+- Evaluacion con NELBO y MAUVE sobre los corpus correspondientes.
+- No soporta tool calling ni function calling.
+- No es un modelo de agentes ni de razonamiento multi-turno.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en difusion discreta: el repositorio sirve como referencia reproducible para comparar kernels de ruido (`masked`, `uniform`, `binary_symmetric`, `binary_absorbing`) sobre el mismo corpus, gracias a las configuraciones Hydra y los checkpoints EMA incluidos.
-- Experimentos de generacion no autorregresiva: util para estudiar latencia y calidad de muestreo con distinto numero de evaluaciones de funcion (`sampler.nfe`) y esquemas de espaciado logaritmico.
-- Modelado a nivel de caracter: la variante Text8 permite experimentos de generacion de texto caracter a caracter, util en docencia y en investigacion sobre tokenizacion.
-- Generacion de cuentos cortos: la variante TinyStories, entrenada sobre el corpus homonimo, es adecuada para estudiar generacion de narrativa simple con control de longitud.
-- Evaluacion de metricas generativas: el soporte de NELBO y MAUVE en el codigo permite reproducir evaluaciones comparativas entre kernels y corpus.
-- Reproduccion de resultados academicos: los checkpoints en pasos concretos (1M, 500k, 250k) permiten replicar los experimentos del articulo arXiv 2610.28543.
-- Estudio de planificacion y logica: el titulo del articulo sugiere evaluacion en tareas de logica y planificacion, aunque la model card no detalla los conjuntos de evaluacion especificos.
+- Reproduccion de resultados del paper: descargar los checkpoints EMA y ejecutar `binary_diffusion.eval.solve` con los mismos hiperparametros de muestreo para verificar las cifras publicadas en Sudoku, Boxoban y coloreado de grafos.
+- Investigacion en kernels de ruido: comparar `masked`, `uniform`, `binary_symmetric` y `binary_absorbing` sobre la misma tarea para estudiar el efecto del kernel en la calidad de la solucion, aprovechando que se distribuyen las cinco semillas de las tareas de logica.
+- Estudio de difusion discreta para planificacion: usar Boxoban como banco de pruebas para metodos de planificacion no autorregresiva, dado que el modelo genera soluciones completas en lugar de secuencias token a token.
+- Modelado de lenguaje a nivel de caracter: emplear los checkpoints de Text8 para experimentos de generacion de texto sin tokenizer, util para analizar el comportamiento de la difusion en secuencias largas de caracteres.
+- Generacion de texto con vocabulario pequeno: usar TinyStories con el tokenizer BPE de 1k para estudiar la calidad de muestras con `sampler.spacing=log` y distintos valores de `eta` y `lam`.
+- Extension del entrenamiento: reanudar desde `checkpoints/<step>` con `train.py` para continuar el entrenamiento (por ejemplo, 200k pasos adicionales) y estudiar la evolucion de NELBO y MAUVE.
+- Docencia y divulgacion: servir como ejemplo reproducible de difusion discreta en JAX/Flax frente a implementaciones autorregresivas en PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el uso de NELBO y MAUVE como metricas de evaluacion, pero no incluye cifras.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo arXiv 2610.28543 para las cifras de NELBO, MAUVE y tasas de resolucion, pero no las reproduce en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 6.0 GB en total, pero al contener multiples checkpoints (hasta doce directorios) el tamano por modelo individual es menor y no se desglosa.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el modelo se ejecuta mediante el codigo del repositorio `binary-discrete-diffusion` con `uv run python -m binary_diffusion.sample`, sobre JAX/Flax. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible. El muestreo se controla con `sampler.nfe` (por ejemplo, 256 evaluaciones de funcion), lo que condiciona el coste computacional.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (44,2 GB) incluye multiples checkpoints y estados de entrenamiento, no el peso de un unico modelo.
+- GPU recomendadas: no disponible en la informacion proporcionada; al estar implementado en JAX/Flax, requiere GPU compatible con CUDA y la version de JAX correspondiente.
+- Cabe en GPU de consumo: no disponible; depende del tamano del checkpoint concreto, que no se especifica.
+- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI, ya que el modelo usa JAX/Flax y un formato de checkpoint propio. El despliegue se realiza mediante el repositorio de codigo `binary-discrete-diffusion` con `uv sync` y los modulos `binary_diffusion.eval.solve`, `binary_diffusion.sample` y `binary_diffusion.train`.
+- Latencia y throughput: no disponibles; el muestreo se controla con `sampler.nfe` (numero de evaluaciones de funcion, por ejemplo 256), lo que determina el coste computacional por muestra.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de difusion discreta ni datos de rendimiento que permitan una comparacion fundamentada.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Binary Discrete Diffusion | no disponible | no disponible | Difusion discreta para logica, planificacion y texto | Apache-2.0 | Hugging Face + GitHub |
+| Modelos de difusion de texto autorregresivos (p. ej. familias de diffusion LM) | no disponible | no disponible | Generacion de texto | variable | variable |
+| Modelos de difusion discreta enmascarada (p. ej. SEDD, MDLM) | no disponible | no disponible | Generacion de texto discreta | variable | variable |
+
+No se dispone de datos comparativos de rendimiento en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion con cero descargas y cero likes; no hay evidencia de uso en produccion.
-- No se documentan sesgos conocidos, pero los corpus de entrenamiento (Text8, TinyStories, OpenWebText) pueden introducir sesgos propios de sus fuentes.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; los modelos de difusion discreta de escala moderada suelen producir texto menos coherente que modelos autorregresivos grandes.
-- Idiomas soportados no documentados; los corpus son predominantemente en ingles.
-- Longitud de contexto no documentada.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de benchmarks y de documentacion de robustez desaconseja su uso en produccion sin evaluacion previa.
-- Requiere clonar el repositorio de codigo y sincronizar dependencias con `uv`; no es un modelo plug-and-play en frameworks estandar.
-- El acceso a los tokenizadores y datos auxiliares (`data/text8`, `data/tinystories`) es necesario para el muestreo y la evaluacion.
+- No es un modelo de proposito general: no soporta chat, tool calling ni razonamiento multi-turno.
+- El modelado de lenguaje se limita a vocabularios BPE de 1k tokens o a nivel de caracter, por lo que la calidad del texto generado sera inferior a la de modelos con vocabularios mayores.
+- Los idiomas soportados no estan documentados; los corpus de entrenamiento (Text8, TinyStories, OpenWebText) son predominantemente en ingles.
+- Riesgo de alucinacion no evaluado en la informacion disponible; en tareas de logica, el modelo puede producir soluciones invalidas segun el kernel y el numero de pasos de muestreo.
+- Los checkpoints de Boxoban con kernel `binary_absorbing` en las semillas 1 y 3 no se reanudan tal cual se descargan, porque `train.py` requiere un paso con ambos checkpoints.
+- El formato de pesos es especifico de JAX/Flax y no es directamente compatible con herramientas del ecosistema PyTorch (vLLM, TGI, llama.cpp).
+- La licencia Apache-2.0 permite uso comercial, pero el modelo es un artefacto de investigacion sin garantias de robustez en produccion.
+- El repositorio es grande (44,2 GB) y contiene estados de entrenamiento completos, lo que complica su descarga y almacenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rodcasnog/binary-discrete-diffusion
-- Articulo arXiv: https://arxiv.org/abs/2610.28543
+- Modelo en Hugging Face: https://huggingface.co/rodcasnog/binary-discrete-diffusion
 - Repositorio de codigo: https://github.com/rodcasnog/binary-discrete-diffusion
-- Tokenizador TinyStories: https://huggingface.co/rodcasnog/tinystories-bpe-1k
-- Tokenizador OpenWebText: https://huggingface.co/dvruette/openwebtext-bpe-1k
+- Articulo arXiv: https://arxiv.org/abs/2610.28543
+- Tokenizer TinyStories: https://huggingface.co/rodcasnog/tinystories-bpe-1k
+- Tokenizer OpenWebText: https://huggingface.co/dvruette/openwebtext-bpe-1k
+- Dataset Sudoku: https://huggingface.co/datasets/sapientinc/sudoku-extreme
+- Dataset Sudoku split: https://huggingface.co/datasets/rodcasnog/sudoku-extreme-split
+- Dataset Boxoban: https://huggingface.co/datasets/AlignmentResearch/boxoban-astar-solutions
+- Dataset Text8: https://huggingface.co/datasets/afmck/text8
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

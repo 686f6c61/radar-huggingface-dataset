@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Uirapuru-U2-Preview es un modelo de lenguaje conversacional de gran tamano (56.376.690.560 parametros, aproximadamente 56,4 mil millones) publicado por SynastriaNetworks. La version descrita en esta ficha es la cuantizacion GGUF realizada por mradermacher, que permite ejecutar el modelo en entornos con recursos de hardware limitados mediante llama.cpp y herramientas compatibles. El modelo se distribuye bajo el tag `conversational`, lo que indica que esta orientado a dialogos multi-turno.
+Uirapuru-U2-Preview es la version cuantizada en formato GGUF del modelo base SynastriaNetworks/Uirapuru-U2, publicada por el usuario mradermacher, especializado en la conversion de pesos a formatos optimizados para inferencia local. El modelo original esta orientado a tareas de codigo y uso como agente, con enfasis declarado en el idioma portugues, y se distribuye bajo la etiqueta "preview", lo que indica una version preliminar no necesariamente estable.
 
-La informacion publica disponible es muy escasa: la model card original no incluye detalles sobre arquitectura, datos de entrenamiento, licencia o idiomas soportados. El repositorio GGUF unicamente documenta el proceso de cuantizacion estatica a partir del modelo original en formato Hugging Face, con un conjunto de cuantizaciones que abarca desde Q2_K hasta Q8_0 y F16.
+Con 56.376.690.560 parametros segun los metadatos del Hub (aproximadamente 56,4 mil millones), se situa en la categoria de modelos de gran tamano que requieren hardware de gama alta para inferencia en precision completa, aunque las cuantizaciones GGUF permiten reducir el requisito de memoria hasta unos 25,7 GB en Q2_K. El repositorio incluye tambien ficheros mmproj, lo que sugiere capacidades multimodales en el modelo base, si bien la model card no detalla la naturaleza de dicha modalidad.
 
-Por su tamano (56,4 B de parametros) y su naturaleza conversacional, el modelo se situa en la categoria de modelos de escala media-grande, adecuado para despliegues en servidores con GPU de alta capacidad o en configuraciones multi-GPU. La falta de documentacion tecnica limita la evaluacion rigurosa de sus capacidades reales.
+La relevancia de esta ficha radica en que el modelo original carece de documentacion tecnica publica accesible: no se especifican arquitectura, longitud de contexto, licencia ni composicion del dataset de entrenamiento. Esta version GGUF permite ejecutar el modelo en entornos con llama.cpp u otros motores compatibles, pero la ausencia de informacion sobre el modelo base limita seriamente cualquier evaluacion rigurosa previa a su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 56.376.690.560 (aproximadamente 56,4 B) |
+| Parametros totales | 56.376.690.560 (~56,4 B) |
 | Parametros activos | no disponible (no se confirma que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | portugues (pt), segun etiquetas de la model card |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); modelo original en formato Hugging Face |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida) en la documentacion proporcionada. El unico dato tecnico verificable es el numero total de parametros (56.376.690.560) y el hecho de que el modelo original se publico en formato Hugging Face antes de ser convertido a GGUF.
+No se dispone de informacion publica sobre la arquitectura del modelo base SynastriaNetworks/Uirapuru-U2. Los metadatos del Hub indican la etiqueta "transformers" como libreria, lo que apunta a una arquitectura basada en transformer, pero no se confirma si emplea mezcla de expertos, atencion lineal, estado recurrente o cualquier otra variante. Tampoco se especifica el numero de capas, dimensiones ocultas ni el mecanismo de atencion.
 
-Tampoco se conocen detalles sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card del repositorio GGUF se limita a indicar los metadatos del proceso de cuantizacion: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que la conversion se realizo desde pesos en formato Hugging Face mediante el pipeline estandar de llama.cpp.
+Respecto al entrenamiento, la model card no documenta el volumen de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruccion supervisada. Las etiquetas "code" y "agent" sugieren un enfasis en generacion de codigo y uso agentico, y "preview" indica que se trata de una version preliminar. La presencia de ficheros mmproj en el repositorio GGUF implica que el modelo base incorpora algun componente multimodal, presumiblemente vision, aunque no se detalla su alcance.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` sugiere un uso orientado a dialogos multi-turno, aunque no se detallan capacidades especificas.
-- Razonamiento y codigo: no disponible en la informacion proporcionada.
-- Matematicas: no disponible.
-- Vision: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se especifican idiomas).
-- Modo thinking: no disponible.
-- Capacidades de audio: no disponible.
+- Generacion de texto conversacional, segun la etiqueta "conversational" del Hub.
+- Generacion y asistencia en codigo, segun la etiqueta "code".
+- Uso como agente, segun la etiqueta "agent"; no se especifica si soporta tool calling o function calling de forma nativa.
+- Capacidades multimodales inferidas de la presencia de ficheros mmproj (Q8_0 y f16); la modalidad concreta (vision, audio) no se documenta.
+- Soporte del idioma portugues declarado explicitamente; el resto de idiomas no se detalla.
+- No se confirma soporte de modo de razonamiento extendido, etiquetas think ni decodificacion especulativa.
 
 ## Casos de uso
 
-- Asistentes conversacionales en produccion: el modelo puede desplegarse como backend de un chatbot multi-turno mediante llama.cpp o servidores compatibles con la API de OpenAI (el tag `endpoints_compatible` asi lo indica), aprovechando las cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y consumo de memoria.
-- Prototipado en entornos con GPU limitadas: las cuantizaciones Q2_K y Q3_K permiten ejecutar el modelo en configuraciones de VRAM reducida, aunque con perdida de calidad, lo que facilita pruebas de concepto antes de escalar a F16.
-- Investigacion sobre cuantizacion: el repositorio ofrece un espectro amplio de cuantizaciones (desde Q2_K hasta Q8_0) que permite estudiar el impacto de la precision en la calidad de las respuestas de un modelo de 56 B.
-- Despliegue en infraestructura propia: al ser GGUF, el modelo puede servirse con llama.cpp, Ollama o servidores compatibles sin depender de frameworks propietarios.
-- Evaluacion comparativa de modelos conversacionales: util para investigadores que necesiten contrastar el comportamiento de un modelo de 56 B frente a alternativas de tamano similar en tareas de dialogo.
-- Fine-tuning posterior sobre GGUF: no recomendado directamente, pero las cuantizaciones F16 pueden servir como base para experimentos de adaptacion si se dispone del modelo original.
+- Asistencia a la programacion en portugues: el modelo puede emplearse para autocompletar codigo, explicar fragmentos o generar tests en entornos de desarrollo donde el equipo trabaja en portugues, aprovechando las etiquetas "code" y "pt" del modelo base.
+- Automatizacion de tareas agenticas: dada la etiqueta "agent", puede integrarse en flujos de multiples pasos para orquestar llamadas a herramientas, aunque la ausencia de documentacion sobre tool calling obliga a validar este comportamiento empiricamente antes de desplegarlo.
+- Procesamiento de documentacion tecnica en portugues: resumen y reescritura de manuales, articulos o incidencias en dicho idioma, con la salvedad de que la longitud de contexto no esta confirmada.
+- Prototipado local con llama.cpp: las cuantizaciones Q4_K_M (36,7 GB) y Q4_K_S (35,3 GB) permiten ejecutar el modelo en estaciones de trabajo con GPU de 48 GB o en configuraciones multi-GPU, util para pruebas de concepto sin depender de infraestructura cloud.
+- Experimentacion multimodal: los ficheros mmproj permiten cargar el modelo en motores compatibles con entrada de imagenes, aunque la funcionalidad concreta debe verificarse antes de usarla en produccion.
+- Evaluacion comparativa interna: como modelo "preview" de 56 B en portugues, puede servir como referencia en pruebas A/B frente a otros modelos multilingues, siempre que se documenten las condiciones de inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -54,30 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en F16: aproximadamente 112 GB (2 bytes por parametro), lo que requiere multiples GPU o una GPU con memoria unificada de gran capacidad.
-- VRAM estimada en Q8_0: aproximadamente 60 GB.
-- VRAM estimada en Q4_K_M: aproximadamente 32-34 GB.
-- VRAM estimada en Q2_K: aproximadamente 18-20 GB.
-- GPU recomendadas: para F16, configuraciones multi-GPU con A100 80 GB o H100 80 GB; para Q4_K_M, una RTX 4090 (24 GB) no es suficiente, se requiere al menos una A100 40 GB o dos RTX 4090 en paralelo; para Q2_K, es posible en una RTX 4090 (24 GB) con margen ajustado.
-- Cabe en GPU consumer: solo las cuantizaciones mas agresivas (Q2_K, Q3_K_S) caben en una RTX 4090 de 24 GB, con calidad degradada.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con la API de OpenAI (segun el tag `endpoints_compatible`), y potencialmente vLLM o TGI si se dispone del modelo original en safetensors.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 25,7 GB en Q2_K, 31,8 GB en IQ4_XS, 35,3-36,7 GB en Q4_K_S/Q4_K_M, 41,6 GB en Q5_K_M, 51,8 GB en Q6_K y 60,4 GB en Q8_0. Los ficheros mmproj anaden 0,7-1,0 GB si se usa la modalidad multimodal.
+- GPU recomendadas: para Q4_K_M se requiere al menos una GPU de 48 GB (A6000, L40S, A100 80 GB) o dos GPU de 24 GB (RTX 4090, RTX 3090) con reparto de capas; para Q8_0 se recomienda una A100 80 GB o H100.
+- Cabe en GPU de consumo: solo en cuantizaciones bajas y con descarga parcial a RAM. Q2_K (25,7 GB) puede ejecutarse en una RTX 4090 de 24 GB con offload parcial a memoria del sistema, a costa de latencia. Q4_K_S y superiores no caben integramente en una GPU de consumo.
+- Opciones de despliegue: llama.cpp, Ollama (mediante importacion del GGUF), LM Studio, y servidores compatibles con la API de OpenAI (la etiqueta "endpoints_compatible" sugiere compatibilidad con endpoints estandar).
+- Latencia y throughput: no disponibles; dependen del hardware, la cuantizacion y el backend.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos de la misma categoria, ya que se desconocen arquitectura, contexto, licencia y rendimiento del modelo. Se indica "no disponible".
+No se dispone de informacion suficiente sobre el modelo base (arquitectura, contexto, licencia, benchmarks) para establecer una comparativa rigurosa con alternativas de la misma categoria. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se conocen arquitectura, contexto, datos de entrenamiento ni proceso de alineacion, lo que impide evaluar sesgos y riesgos de forma rigurosa.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor original (SynastriaNetworks) antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: inherente a los modelos generativos de esta escala, agravado por la falta de informacion sobre el entrenamiento.
-- Idiomas no confirmados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas.
-- Cuantizaciones agresivas: Q2_K y Q3_K pueden degradar notablemente la coherencia y la calidad de las respuestas.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validacion externa del modelo.
-- Fecha de creacion futura (2026-12-11): dato anomalo que sugiere posibles errores en los metadatos del repositorio.
+- La model card del modelo base no esta incluida en la informacion disponible: se desconocen arquitectura, contexto, dataset y proceso de alineacion, lo que impide evaluar sesgos y riesgos con rigor.
+- Licencia no especificada: no puede confirmarse el uso comercial. Es imprescindible consultar el repositorio del modelo base SynastriaNetworks/Uirapuru-U2 antes de cualquier despliegue en produccion.
+- Etiqueta "preview": version preliminar susceptible de cambios, errores o retirada; no recomendada para cargas de trabajo criticas sin validacion previa.
+- Riesgo de alucinacion inherente a los modelos generativos de este tamano; no se han publicado evaluaciones que lo cuantifiquen.
+- Soporte idiomatico declarado unicamente para portugues; el rendimiento en castellano u otros idiomas no esta documentado.
+- La cuantizacion Q2_K y Q3_K_M degradan la calidad de forma notable segun las notas del propio autor; para uso serio se recomienda Q4_K_M o superior.
+- La funcionalidad multimodal (mmproj) no esta descrita: no debe asumirse que acepta imagenes sin verificacion empirica.
+- El repositorio ocupa 413 GB en total por acumulacion de cuantizaciones; conviene descargar solo el fichero necesario.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Uirapuru-U2-Preview-GGUF
-- Modelo original: https://huggingface.co/SynastriaNetworks/Uirapuru-U2-Preview
+- Modelo base: https://huggingface.co/SynastriaNetworks/Uirapuru-U2
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Uirapuru-U2-Preview-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Uirapuru-U2-Preview-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

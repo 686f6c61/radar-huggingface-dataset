@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Jovaz/auditgate-verifier",
+  "slug": "jovaz-auditgate-verifier",
+  "author": "Jovaz",
+  "url": "https://huggingface.co/Jovaz/auditgate-verifier",
+  "created_at": "2026-12-14T12:19:08.000Z",
+  "updated_at": "2026-12-14T12:20:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "deberta-v2",
+    "fact-checking",
+    "scientific-claims",
+    "nli",
+    "text-classification",
+    "en",
+    "dataset:allenai/scifact",
+    "base_model:cross-encoder/nli-deberta-v3-base",
+    "base_model:finetune:cross-encoder/nli-deberta-v3-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 184424451,
+  "parameters_human": "184.4M",
+  "storage_bytes": 737722356,
+  "storage_human": "738 MB",
+  "context_length": null,
+  "base_model": "cross-encoder/nli-deberta-v3-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

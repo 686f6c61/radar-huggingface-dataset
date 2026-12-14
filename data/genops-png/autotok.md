@@ -2,100 +2,83 @@
 
 ## Resumen
 
-Autotok es un repositorio alojado en Hugging Face bajo el identificador `genops-png/Autotok`, publicado por el usuario genops-png con licencia MIT. En el momento de la consulta el repositorio no registra descargas ni interacciones (0 descargas, 0 likes) y su model card se limita a la declaracion de licencia, sin documentacion tecnica asociada.
+Autotok es un tokenizer publicado por genops-png, un proyecto con sede en Port Moresby (Papua Nueva Guinea), orientado a la automatizacion de WhatsApp en tok pisin e ingles. No se trata de un modelo de lenguaje completo, sino de un componente de tokenizacion etiquetado explicitamente con la etiqueta `tokenizer` en Hugging Face. Su proposito declarado es servir de base para flujos de automatizacion conversacional bilingue en el contexto de Papua Nueva Guinea, un mercado con poca representacion en el ecosistema de IA open source.
 
-No se dispone de informacion publica sobre la naturaleza del artefacto: no hay etiqueta de pipeline, no se declaran idiomas soportados y no se especifican arquitectura, numero de parametros, longitud de contexto ni formato de pesos. El nombre "Autotok" sugiere, de forma no confirmada, una utilidad relacionada con tokenizacion automatica, pero se trata unicamente de una inferencia a partir del nombre y no de un dato verificado en la informacion disponible.
+La relevancia del proyecto radica en su enfoque regional: el tok pisin es una lengua criolla con millones de hablantes y escasisimos recursos computacionales publicos. Un tokenizer dedicado puede reducir el numero de tokens necesarios para representar texto en tok pisin frente a tokenizers entrenados predominantemente en ingles, lo que abarata la inferencia y mejora la calidad en tareas posteriores. No obstante, la informacion publicada es muy limitada: no hay datos de arquitectura, tamano de vocabulario, corpus de entrenamiento ni resultados de evaluacion.
 
-Dado el estado del repositorio, esta ficha debe considerarse un documento de evaluacion preliminar: identifica que datos faltan y que habria que verificar antes de plantear cualquier uso en produccion. Cualquier decision tecnica basada en este modelo requiere contactar con el autor o inspeccionar directamente los ficheros del repositorio.
+El repositorio no incluye pesos de modelo ni pipeline declarado, y las descargas y likes registrados son cero, lo que sugiere un proyecto en fase muy temprana o de alcance local. Cualquier evaluacion tecnica debe hacerse con cautela y verificando directamente los ficheros del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (artefacto de tokenizacion, no modelo generativo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (se desconoce si es un modelo MoE) |
+| Parametros activos | no aplica |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | ingles (en) y tok pisin (tpi) segun metadatos |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
-
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| Identificador | genops-png/Autotok |
-| Autor | genops-png |
-| Etiqueta de pipeline | no disponible |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion registrada | 2026-09-29 |
-| Fecha de ultima actualizacion | 2026-09-29 |
-| Region declarada | region:us |
+| Formato de pesos | no disponible (repositorio etiquetado como tokenizer) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del artefacto. La model card del repositorio no describe si se trata de un transformer, un modelo de mezcla de expertos (MoE), un modelo de espacio de estados (SSM), un modelo hibrido, un tokenizador o cualquier otro tipo de componente. Tampoco se indica si existe un proceso de entrenamiento asociado.
+No se ha publicado informacion sobre la arquitectura interna del tokenizer: se desconoce si emplea BPE, WordPiece, Unigram o SentencePiece, asi como el tamano de vocabulario, las reglas de normalizacion o los tokens especiales definidos. Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados ni la proporcion de texto en tok pisin frente a ingles.
 
-Se desconoce por completo la composicion del dataset, el volumen de tokens de entrenamiento, la existencia de fases de ajuste fino supervisado, RLHF o DPO, y cualquier innovacion tecnica (atencion lineal, decodificacion especulativa, cuantizacion nativa, entre otras). No hay articulo, informe tecnico ni entrada de blog enlazada desde el repositorio que permita reconstruir el proceso.
+El unico indicio tecnico es el conjunto de etiquetas del repositorio, que apunta a un artefacto de tokenizacion bilingue especifico para Papua Nueva Guinea. No consta que se hayan aplicado tecnicas como RLHF, DPO ni ninguna innovacion de decodificacion, dado que no es un modelo generativo.
 
 ## Capacidades
 
-Con la informacion disponible no es posible confirmar ninguna capacidad funcional. No se puede verificar ninguno de los siguientes puntos:
-
-- Generacion de texto, razonamiento, codigo o matematicas: no confirmado.
-- Capacidades de vision o audio: no confirmado.
-- Soporte de tool calling o function calling: no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no confirmado, no se declaran idiomas.
-- Modo de razonamiento explicito (thinking mode) o cualquier otra capacidad especial: no confirmado.
-- Si el artefacto es un tokenizador en lugar de un modelo generativo, sus "capacidades" serian de segmentacion de texto, extremo tambien no verificado.
+- Tokenizacion de texto en ingles y tok pisin, segun los metadatos del repositorio.
+- Base potencial para pipelines de procesamiento de lenguaje natural en tok pisin.
+- Integracion prevista en flujos de automatizacion de WhatsApp, segun la model card.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documentan modos especiales como thinking mode, audio o vision.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer la naturaleza del artefacto. Los siguientes escenarios son hipoteticos y dependen por completo de que el repositorio contenga finalmente un componente funcional; se listan unicamente como marcos de evaluacion a validar:
-
-- Integracion como tokenizador en un pipeline de procesamiento de lenguaje natural: solo aplicable si el artefacto resulta ser un tokenizador entrenado sobre un corpus especifico; requeriria verificar el vocabulario, el algoritmo de segmentacion (BPE, Unigram, WordPiece) y el tamano del vocabulario.
-- Preprocesamiento de corpus multilingues: aplicable si se confirma soporte de varios idiomas, dato que actualmente no se declara en el repositorio.
-- Prototipado academico con fines de investigacion: la licencia MIT permite uso academico y comercial sin restricciones adicionales, lo que facilitaria experimentacion temprana una vez conocido el contenido del repositorio.
-- Componente auxiliar en pipelines de recuperacion aumentada (RAG): aplicable si el artefacto procesa texto de entrada; exigiria medir rendimiento y estabilidad antes de integrarlo.
-- Normalizacion o limpieza de texto en sistemas de ingesta de datos: aplicable si el artefacto realiza operaciones de transformacion de cadenas, extremo no documentado.
-- Evaluacion comparativa dentro de un banco de pruebas interno: util como elemento de control en experimentos, dado que el coste de licencia es nulo.
-
-En todos los casos, la recomendacion es tratar el repositorio como no apto para produccion hasta que se documente su contenido.
+- Preprocesamiento de mensajes de WhatsApp en tok pisin: el tokenizer permitiria segmentar conversaciones reales de usuarios antes de pasarlas a un modelo de clasificacion o de respuesta, con la ventaja de estar disenado para esa lengua concreta.
+- Normalizacion de texto para analitica de negocio: comercios en Port Moresby podrian tokenizar transcripciones de atencion al cliente y calcular frecuencias de terminos o temas sin depender de tokenizers solo en ingles.
+- Construccion de un corpus etiquetado bilingue: equipos de investigacion podrian usar el tokenizer como paso previo para anotar y alinear pares de frases ingles-tok pisin.
+- Base para un modelo de lenguaje regional: el artefacto serviria como componente de tokenizacion en el entrenamiento de un modelo pequeño especifico para tok pisin, reduciendo el coste por token frente a vocabularios dominados por el ingles.
+- Filtrado y moderacion de contenido: tokenizar mensajes entrantes para detectar palabras clave o patrones de spam en tok pisin antes de derivarlos a un sistema de moderacion.
+- Prototipado rapido en el espacio de Hugging Face: al estar publicado como tokenizer con licencia MIT, puede incorporarse a demos en Spaces para validar la calidad de la segmentacion antes de invertir en un modelo completo.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se dispone de datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, ni de mediciones de latencia o throughput.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible. No puede confirmarse compatibilidad con ninguno de estos entornos sin conocer el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no aplica como modelo generativo; un tokenizer se ejecuta en CPU.
+- GPU recomendadas: no aplica; no requiere aceleracion por GPU.
+- Cabe en GPU consumer: si, aunque no es necesario; el procesamiento es en CPU.
+- Opciones de despliegue: bibliotecas de tokenizacion de Hugging Face (transformers, tokenizers) y servicios web ligeros; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles; dependen del tamano del vocabulario y de la implementacion concreta, que no se ha publicado.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoria del artefacto (modelo generativo, tokenizador u otro componente), no es posible seleccionar alternativas comparables ni establecer una tabla de comparacion con parametros, contexto, rendimiento, licencia y disponibilidad.
+No se dispone de informacion suficiente para establecer una comparativa fiable con otros tokenizers de tok pisin, dado que no se conocen el vocabulario, el corpus ni las metricas de compresion de Autotok. Como referencia de categoria, podrian considerarse tokenizers multilingues genericos como los de XLM-R o mBERT, pero no se han publicado datos que permitan comparar rendimiento.
+
+| Modelo | Tipo | Idiomas | Licencia | Datos publicados |
+|---|---|---|---|---|
+| Autotok (genops-png) | Tokenizer | en, tpi | MIT | Minimos |
+| Tokenizer de XLM-R | Tokenizer | 100 idiomas | MIT | Si |
+| Tokenizer de mBERT | Tokenizer | 104 idiomas | Apache 2.0 | Si |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay arquitectura, tamano, contexto ni datos de entrenamiento publicados.
-- Sin evidencia de uso: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Anomalia en los metadatos: la fecha de creacion y de ultima actualizacion registradas (2026-09-29) es posterior a la fecha actual, lo que sugiere un artefacto de prueba, un error en los metadatos o una publicacion programada. Debe verificarse antes de confiar en cualquier campo del repositorio.
-- Riesgo de alucinacion: no evaluable, al desconocerse si existe un modelo generativo.
-- Sesgos conocidos: no avaliable; sin informacion sobre el corpus de entrenamiento no puede realizarse ningun analisis de sesgo.
-- Limitaciones de contexto o idioma: no disponible.
-- Licencia: MIT, permisiva, permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. No obstante, la licencia por si sola no acredita que el contenido del repositorio sea funcional, original o libre de reclamaciones de terceros.
-- Recomendacion operativa: no desplegar en produccion sin auditar antes los ficheros del repositorio y obtener confirmacion directa del autor sobre el proposito del artefacto.
+- Ausencia total de documentacion tecnica: no se conocen vocabulario, algoritmo ni corpus, lo que impide evaluar su calidad de segmentacion.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validacion por parte de la comunidad.
+- Riesgo de sesgo de dominio: al estar vinculado a automatizacion de WhatsApp y a un caso de negocio concreto, el vocabulario podria estar poco cubierto para textos formales, tecnicos o literarios.
+- Cobertura limitada a dos idiomas: no esta pensado para otras lenguas de Papua Nueva Guinea, que suman mas de 800.
+- Licencia MIT: permite uso comercial y modificacion, pero conviene verificar los ficheros del repositorio para confirmar que no haya terminos adicionales.
+- No es un modelo de lenguaje: no genera respuestas por si mismo; cualquier sistema de atencion al cliente necesitara ademas un modelo generativo.
+- La model card incluye datos de contacto comercial y precios; deben tratarse como informacion del autor, no como especificaciones tecnicas verificadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/genops-png/Autotok
-
-No se han encontrado otros enlaces relevantes (articulos, informes tecnicos, repositorios de codigo ni demos) en la informacion disponible.
+- Demo en Hugging Face Spaces: https://genops-png-genopsautotok.hf.space

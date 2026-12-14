@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-hu_hu-css10-graphemes",
-  "renamed_at": "2026-11-17T04:04:24.250Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-hu_hu-css10-graphemes",
+  "renamed_at": "2026-12-14T06:29:20.878Z",
   "benchmarks": [],
   "sources": []
 }

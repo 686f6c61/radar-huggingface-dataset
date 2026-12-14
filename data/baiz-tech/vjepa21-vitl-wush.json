@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "baiz-tech/vjepa21-vitl-wush",
+  "slug": "baiz-tech-vjepa21-vitl-wush",
+  "author": "baiz-tech",
+  "url": "https://huggingface.co/baiz-tech/vjepa21-vitl-wush",
+  "created_at": "2026-12-14T08:50:02.000Z",
+  "updated_at": "2026-12-14T08:52:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 168628224,
+  "parameters_human": "168.6M",
+  "storage_bytes": 193265912,
+  "storage_human": "193 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

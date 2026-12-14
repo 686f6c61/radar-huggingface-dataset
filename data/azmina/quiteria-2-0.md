@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Quiteria 2.0 es un repositorio de Hugging Face publicado por el usuario azmina que agrupa dos modelos BERT independientes de clasificación de texto en portugués. El primero, alojado en la subcarpeta `tema`, realiza clasificación de temas en 10 clases; el segundo, en la subcarpeta `favorabilidade`, realiza una clasificación binaria de favorabilidad (orientación positiva o negativa) sobre textos en portugués. Ambos comparten repositorio únicamente para simplificar la distribución y el versionado, según indica la propia model card.
+QuitérIA 2.0 es un repositorio de Hugging Face publicado por el usuario azmina que agrupa dos clasificadores de texto basados en BERT, ajustados ambos a partir del modelo `neuralmind/bert-base-portuguese-cased`. Su propósito es apoyar el análisis feminista de proposiciones legislativas brasileñas: uno de los clasificadores asigna un tema (de entre diez categorías) a cada proposición, y el otro estima su favorabilidad hacia los derechos de las mujeres (dos clases). Los modelos son independientes entre sí y comparten repositorio únicamente por motivos de distribución y versionado.
 
-El modelo resuelve tareas discriminativas de PLN, no generativas: se trata de encoders tipo transformer con una cabeza de clasificación de secuencias, entrenados para producir una etiqueta por documento. Esto lo sitúa en la categoría de modelos de análisis (sentimiento, tematización, enrutado), no en la de asistentes conversacionales, agentes o generación de código.
+El proyecto no es un modelo generativo ni un asistente conversacional: es una pareja de clasificadores discriminativos de uso acotado, pensados como herramienta de apoyo a la validación humana por parte de equipos y organizaciones asociadas. La relevancia actual reside en su carácter de infraestructura de análisis legislativo con perspectiva de género, con un conjunto de etiquetas explícito y métricas de evaluación publicadas sobre una base de test de 313 proposiciones.
 
-Su relevancia actual es limitada pero concreta: cubre una necesidad recurrente y poco servida, la clasificación temática y de favorabilidad en portugués con dos cabezas especializadas y separadas. Sin embargo, el repositorio no publica número de parámetros, longitud de contexto, licencia, composición del dataset de entrenamiento ni resultados de benchmarks, y acumula 0 descargas y 0 likes. Es, por tanto, un artefacto a validar antes de cualquier uso en producción.
+Arquitectura, tamaño y contexto corresponden a los de un BERT base en portugués: transformer encoder de tipo BERT, con truncamiento de entrada a 512 tokens. La información disponible no detalla el número exacto de parámetros, aunque por la base empleada se corresponde con la variante base (del orden de 110 millones), dato que no se confirma en la model card.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer) con cabeza de clasificación de secuencias (`AutoModelForSequenceClassification`); dos submodelos independientes |
-| Parametros totales | no disponible (el autor no los publica; el tamaño del repositorio, 0,9 GB para dos submodelos, es compatible con encoders del orden de 110 M de parámetros en precisión completa, pero es una inferencia no confirmada) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (la model card no indica `max_position_embeddings`; en arquitecturas BERT lo habitual es 512 tokens, dato no confirmado para este modelo) |
-| Tipos de cuantizacion | no disponible (no se publican artefactos cuantizados; solo pesos `safetensors` en la precisión original) |
-| Idiomas soportados | portugués (`pt`) |
-| Licencia | no disponible (no se especifica licencia, lo que implica ausencia de permisos explícitos de uso) |
-| Formato de pesos | safetensors, acompañado de `tokenizer.json` y `tokenizer_config.json` por subcarpeta; no hay GGUF, ONNX ni TensorRT publicados |
+| Arquitectura | Transformer encoder tipo BERT (fine-tuning de `neuralmind/bert-base-portuguese-cased`) |
+| Parámetros totales | no disponible (base BERT base en portugués; cifra no confirmada en la model card) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (truncamiento de entrada) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | portugués (pt) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (junto con tokenizer.json y tokenizer_config.json) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es BERT, un encoder transformer bidireccional con atención completa, adaptado a clasificación de texto mediante una cabeza lineal sobre la representación del token especial `[CLS]`. El repositorio contiene dos modelos entrenados de forma separada, cada uno con su propio `config.json`, `model.safetensors` y tokenizer. El submodelo `tema` produce 10 clases (`LABEL_0` a `LABEL_9`); el submodelo `favorabilidade` produce 2 clases. La carga requiere el argumento `subfolder` de la librería `transformers`.
+Cada uno de los dos clasificadores es un BERT base en portugués con caso preservado, ajustado para clasificación de secuencias (`AutoModelForSequenceClassification`). El repositorio contiene dos subcarpetas independientes, `tema` y `favorabilidade`, cada una con su propio `config.json`, `model.safetensors`, `tokenizer.json` y `tokenizer_config.json`; es obligatorio indicar el parámetro `subfolder` al cargarlos.
 
-No se dispone de información sobre el procedimiento de entrenamiento: no se indica el número de tokens, la composición del dataset, si hubo ajuste fino desde un checkpoint preentrenado (por ejemplo BERTimbau o un BERT multilingüe), ni si se aplicaron técnicas de regularización, balanceo de clases o *data augmentation*. Tampoco se documenta si hubo fases de RLHF, DPO o ajuste por instrucciones, algo por otra parte inaplicable a un modelo discriminativo de este tipo. No se declara ninguna innovación técnica (decodificación especulativa, atención lineal, destilación o poda).
+Los datos de entrenamiento consisten en resúmenes e inteiros teores de proposiciones en tramitación, etiquetados manualmente durante cuatro años y medio por el equipo y organizaciones asociadas. La división estratificada empleada contiene 2.527 proyectos de entrenamiento, 282 de validación y 313 de test. La representación textual de entrada es común a ambos modelos y sigue el formato `Partido: {partido}; Genero: {genero}; UF: {uf}; Conteúdo: {inteiro_teor_limpo_ou_ementa}`, usando el inteiro teor con marcación limpia o, en su defecto, la ementa, y truncando a 512 tokens. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no procede en un clasificador de este tipo, pero no se explicita).
 
-Un detalle operativo relevante documentado por el autor: los nombres semánticos de las clases no se incluyeron en los artefactos entregados. El modelo de temas devuelve etiquetas genéricas y el de favorabilidad devuelve índices, de modo que es imprescindible recuperar el mapeo usado durante el entrenamiento para interpretar correctamente las salidas. Esa información no acompaña al repositorio.
+Como particularidad operativa, el clasificador de favorabilidad usa un umbral de decisión de 0,2254 en la evaluación, distinto del argmax por defecto de 0,5; la clase positiva en la base de entrenamiento es `LABEL_1` (desfavorable a los derechos de las mujeres), y su probabilidad debe persistirse para auditoría. El clasificador de tema es de rótulo único, aunque puede obtenerse la distribución completa con `top_k=None` o aplicando softmax a los logits.
 
 ## Capacidades
 
-- Clasificación de temas en portugués en un esquema cerrado de 10 clases (etiquetadas como `LABEL_0` a `LABEL_9`).
-- Clasificación binaria de favorabilidad (orientación favorable o desfavorable) en portugués.
-- Procesamiento de una etiqueta por documento, con puntuaciones de probabilidad por clase a través del pipeline `text-classification`.
-- Ejecución en CPU o GPU indistintamente, dado el tamaño reducido típico de los encoders BERT.
-- Integración directa con la librería `transformers` (`AutoTokenizer`, `AutoModelForSequenceClassification`, `pipeline`).
-- No soporta generación de texto, razonamiento multi-paso, matemáticas, código, visión, audio ni *thinking mode*.
-- No soporta *tool calling* ni *function calling*: es un clasificador, no un modelo de lenguaje generativo.
-- No soporta uso como agente ni planificación de tareas.
-- Cobertura multilingüe: únicamente portugués, según la etiqueta de idioma declarada.
+- Clasificación de tema de proposiciones legislativas en diez categorías: derechos sexuales y reproductivos; educación y cultura; familia, parentalidad y relaciones civiles; igualdad y antidiscriminación; infancia y adolescencia; LGBTQIAPN+; participación política e institucionalidad; salud; trabajo, economía, cuidado y protección social; violencias de género.
+- Clasificación binaria de favorabilidad hacia los derechos de las mujeres (favorable / desfavorable).
+- Procesamiento de entradas con metadatos estructurados (partido, género, unidad federativa) junto al contenido textual.
+- Salida de logits y probabilidades por clase, apta para umbrales calibrados y para auditoría.
+- No dispone de generación de texto, razonamiento multi-paso, tool calling ni capacidades de agente.
+- No dispone de visión, audio ni modo de pensamiento.
+- Cobertura monolingüe en portugués.
 
 ## Casos de uso
 
-- Enrutado automático de tickets de soporte: el submodelo `tema` asigna cada ticket entrante a una de las 10 categorías, lo que permite dirigirlo al equipo correspondiente sin intervención humana y reducir el tiempo de primera respuesta. Es adecuado por ser una tarea de clasificación pura, con latencia baja y coste de inferencia mínimo.
-- Análisis de sentimiento en reseñas de producto: el submodelo `favorabilidade` clasifica cada reseña como favorable o desfavorable, alimentando cuadros de mando de satisfacción y alertas tempranas ante picos de opiniones negativas en portugués.
-- Monitorización de medios y clipping de prensa: combinando ambos submodelos, se puede etiquetar cada noticia por temática y por tono hacia una marca o figura pública, generando informes diarios de cobertura en medios lusófonos.
-- Moderación de comentarios en comunidades en portugués: uso de `favorabilidade` como primera capa de filtrado para priorizar la revisión humana de los comentarios con tono más negativo, reduciendo la carga de moderación.
-- Etiquetado automático para sistemas de recomendación y SEO: asignar temas a artículos, vídeos o fichas de producto permite construir taxonomías y similitudes entre contenidos sin anotación manual.
-- Análisis de encuestas abiertas y NPS: clasificar respuestas de texto libre por tema y por favorabilidad para cuantificar motivos de insatisfacción a partir de comentarios cualitativos.
-- Triaje previo en asistentes conversacionales: usar la salida de `tema` como señal de intención antes de derivar la conversación a un modelo generativo o a un flujo predefinido, abaratando el coste por interacción.
-- Línea base en investigación de PLN para portugués: sirve como referencia reproducible frente a la que comparar modelos más grandes en tareas de clasificación temática y de sentimiento, siempre que se documente el mapeo de etiquetas.
+- Triaje de proposiciones legislativas: clasificar automáticamente el tema de cada nuevo proyecto de ley para enrutarlo al equipo o área especializada correspondiente, aprovechando las diez categorías predefinidas y el formato de entrada con metadatos del primer autor.
+- Monitorización de agenda parlamentaria con perspectiva de género: ejecutar el clasificador de favorabilidad sobre el flujo de proposiciones en tramitación para detectar iniciativas desfavorables a los derechos de las mujeres y priorizar su revisión humana.
+- Investigación académica sobre producción legislativa: etiquetar corpus históricos de proposiciones para estudios cuantitativos sobre temas y orientación de género, usando las probabilidades persistidas para análisis de incertidumbre.
+- Apoyo a organizaciones de la sociedad civil: preclasificar lotes de proyectos antes de la validación por parte de equipos jurídicos o de incidencia, reduciendo el volumen de lectura manual inicial.
+- Construcción de paneles de seguimiento: integrar ambos clasificadores en un pipeline que agregue recuentos por tema y por favorabilidad a lo largo del tiempo, con registro de versión del modelo y de las probabilidades para recalibración.
+- Auditoría y recalibración de umbrales: reutilizar las probabilidades de la clase positiva y el umbral de referencia de 0,2254 como base para ajustar el punto de corte al contexto concreto de cada organización.
+- Enriquecimiento de bases de datos legislativas: añadir campos derivados de tema y favorabilidad a registros existentes siempre que se respete el formato de entrada y el límite de 512 tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados en la model card sobre la base de test (313 proposiciones):
 
-La model card no incluye métricas de ningún tipo (exactitud, F1, precisión, recall) ni sobre conjuntos públicos ni sobre un conjunto de validación propio. Tampoco se compara con otros modelos. Además, la ausencia de nombres semánticos de clase hace que ni siquiera sea posible reproducir una evaluación estándar sin recuperar previamente el mapeo del entrenamiento.
+| Tarea | Métrica | Valor |
+|---|---|---|
+| Tema | Exactitud (accuracy) | 0,82 |
+| Tema | F1 macro | 0,71 |
+| Tema | F1 clase Infancia y Adolescencia | 0,31 |
+| Tema | F1 clase Participación Política e Institucionalidad | 0,59 |
+| Tema | F1 clase Igualdad y Antidiscriminación | 0,67 |
+| Favorabilidad | F1 clase favorable | 0,92 |
+| Favorabilidad | F1 clase desfavorable | 0,67 |
+| Favorabilidad | AUC | 0,85 |
+
+No se han publicado en la información disponible resultados comparativos con otros modelos en benchmarks estándar (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma confirmada. Asumiendo un encoder del orden de 110 M de parámetros (inferencia no confirmada a partir del tamaño del repositorio, 0,9 GB para dos submodelos), el consumo sería aproximadamente 0,4-0,5 GB en fp32 y 0,2-0,3 GB en fp16 por submodelo, más el *overhead* del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente en el escenario anterior; una NVIDIA T4, L4, RTX 3060 o superior no tendría ninguna dificultad. No se requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU de consumo de los últimos años, e incluso en CPU con latencias aceptables para volúmenes moderados.
-- Opciones de despliegue: `transformers` con PyTorch (vía documentada por el autor), y de forma indirecta cualquier servidor compatible con ese formato, como TorchServe, FastAPI con `transformers`, o Text Generation Inference descartado por no ser generativo. No hay artefactos GGUF, por lo que llama.cpp y Ollama no son utilizables sin una conversión previa no documentada.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de latencia ni de tokens por segundo (concepto poco aplicable a un clasificador; debería hablarse de documentos por segundo, dato igualmente ausente).
-- Nota de despliegue: al tratarse de dos submodelos en un mismo repositorio, hay que invocar `from_pretrained` con `subfolder="tema"` o `subfolder="favorabilidade"`. El *widget* de inferencia automática del Hub no funcionará correctamente porque espera un único modelo en la raíz.
+- VRAM estimada para inferencia: no disponible de forma explícita; por tratarse de un BERT base, la inferencia en fp32 requiere del orden de 0,5 GB por modelo, cifra no confirmada en la model card.
+- GPU recomendadas: no especificadas; cualquier GPU con memoria suficiente para un modelo BERT base debería bastar, aunque el dato no se aporta.
+- Compatibilidad con GPU de consumo: previsiblemente sí para un BERT base, si bien no se documenta en la información disponible.
+- Opciones de despliegue: la model card solo documenta el uso mediante `transformers` (`AutoTokenizer` y `AutoModelForSequenceClassification` con `subfolder`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de parámetros, contexto, licencia ni métricas de Quiteria 2.0, y la búsqueda web realizada no aportó información técnica sobre alternativas contrastables con estos artefactos. La comparación cuantitativa no es posible con los datos proporcionados.
+| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| QuitérIA 2.0 (tema + favorabilidade) | BERT base fine-tuned, clasificación | no disponible (base BERT base pt) | 512 tokens | pt | no disponible | Hugging Face (`azmina/quiteria-2.0`) |
+| neuralmind/bert-base-portuguese-cased | BERT base preentrenado | del orden de 110 M (no confirmado en la información) | 512 tokens | pt | no disponible en la información | Hugging Face |
+| BERTimbau (familia de modelos en portugués de neuralmind) | BERT base/large | no disponible | 512 tokens | pt | no disponible en la información | Hugging Face |
 
-| Modelo | Categoria | Idiomas | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| azmina/quiteria-2.0 | BERT de clasificación | Portugués | 10 clases de tema + 2 de favorabilidad | no disponible | Hugging Face, 0 descargas |
-| Encoders BERT preentrenados en portugués (por ejemplo BERTimbau) | BERT de clasificación | Portugués | Ajustables a cualquier tarea de clasificación | no disponible en esta búsqueda | Modelos ampliamente utilizados como punto de partida |
-| Encoders multilingües tipo XLM-R | Transformer multilingüe | Multilingüe (incluye portugués) | Ajustables a clasificación y etiquetado | no disponible en esta búsqueda | Amplia disponibilidad |
-
-La diferencia funcional relevante es que Quiteria 2.0 ofrece cabezas ya entrenadas para dos tareas concretas en portugués, mientras que las alternativas citadas requerirían un ajuste fino propio. A cambio, Quiteria 2.0 no documenta ni licencia, ni datos de entrenamiento, ni métricas, lo que dificulta justificar su elección frente a reentrenar un encoder conocido sobre datos propios.
+La comparación con alternativas específicas para clasificación legislativa con perspectiva de género no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: al no declararse licencia, no se concede ningún permiso explícito de uso, incluido el comercial. Cualquier explotación en producción requiere contactar con el autor o asumir el riesgo legal.
-- Ausencia total de métricas: no hay exactitud, F1 ni ningún otro indicador. No se puede afirmar que el modelo funcione mejor que el azar en el dominio de destino.
-- Mapeo de etiquetas ausente: el modelo de temas devuelve `LABEL_0` a `LABEL_9` y el de favorabilidad devuelve índices, sin nombres semánticos. Sin el mapeo del entrenamiento, las salidas son ininterpretables.
-- Sesgos desconocidos: la model card reconoce explícitamente que el desempeño, los sesgos y las limitaciones dependen de unos datos y un procedimiento de entrenamiento que no acompañan a los artefactos. No hay ninguna evaluación de sesgo.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones confiadas y erróneas fuera de la distribución de entrenamiento, incluida la asignación de una clase temática a textos que no pertenecen a ninguna de las 10 categorías.
-- Limitación de idioma: solo portugués. El comportamiento con texto en otros idiomas, o con mezcla de idiomas, es impredecible y no está documentado.
-- Limitación de contexto: no se publica la longitud máxima de entrada; si se asume el valor habitual de 512 tokens de BERT, los documentos largos requerirían truncado o segmentación, con posible pérdida de información.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin historial de uso verificable por terceros. Las fechas declaradas de creación y actualización (14 de septiembre de 2026) resultan anómalas y no permiten situar el modelo en un ciclo de mantenimiento real.
-- Sin garantía de mantenimiento: no hay repositorio de código, paper ni canal de soporte asociado. Es probable que no haya correcciones ni versiones futuras.
-- Recomendación para producción: tratar los dos submodelos como prototipos. Antes de desplegarlos, construir un conjunto de validación propio y anotado, medir F1 por clase y por submodelo, verificar el desbalance de clases y documentar el mapeo de etiquetas. Si el rendimiento no supera a un encoder preentrenado en portugués ajustado con datos propios, la opción razonable es descartar estos artefactos.
+- Las predicciones deben pasar por validación humana antes de decisiones editoriales o políticas de alto impacto; el modelo es una ayuda, no un sustituto.
+- La clasificación de tema es de clase única y puede no representar todos los asuntos presentes en una proposición.
+- El rendimiento puede variar con cambios en el perfil de las proposiciones, en los textos de entrada y en la distribución de clases.
+- Cobertura histórica baja en algunas clases: Infancia y Adolescencia (F1 0,31), Participación Política e Institucionalidad (F1 0,59) e Igualdad y Antidiscriminación (F1 0,67).
+- El umbral de 0,2254 del clasificador de favorabilidad no debe confundirse con el argmax por defecto (0,5); usarlo de forma incorrecta altera las decisiones.
+- Entrada truncada a 512 tokens: los textos más largos pierden información.
+- Formato de entrada rígido: desviarse del formato de entrenamiento (partido, género, UF, contenido) puede degradar los resultados; debe usarse el primer autor de la proposición.
+- Cobertura monolingüe en portugués; sin soporte para otros idiomas.
+- Licencia no disponible: no se puede confirmar la viabilidad de uso comercial sin consultar al autor.
+- Debe registrarse la versión o revisión del modelo, la entrada y las probabilidades para permitir auditoría y recalibración.
+- Riesgo de sesgos derivado de los datos de etiquetado manual y de la distribución histórica de las proposiciones; no se documentan análisis de sesgo específicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/azmina/quiteria-2.0
-- La búsqueda web realizada no devolvió ningún resultado relevante sobre este modelo. Los únicos enlaces recuperados corresponden al sitio de juegos educativos Blooket (blooket.com, play.blooket.com, id.blooket.com, solo.blooket.com) y no guardan relación alguna con Quiteria 2.0 ni con clasificación de texto en portugués.
-- No se han encontrado paper, blog técnico, repositorio de código ni demo asociados al modelo.
+- Modelo base: https://huggingface.co/neuralmind/bert-base-portuguese-cased

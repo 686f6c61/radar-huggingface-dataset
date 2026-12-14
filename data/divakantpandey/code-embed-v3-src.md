@@ -2,87 +2,85 @@
 
 ## Resumen
 
-`divakantpandey/code-embed-v3-src` no es un modelo, sino un repositorio de artefactos de investigacion: resultados, configuraciones, logs y snapshots de codigo asociados al preprint *Does Execution-Verified Near-Miss Training Teach Code Embeddings to Prefer Working Code? A Negative Result*. Lo publica el investigador independiente divakantpandey junto a los modelos derivados del estudio, `code-embed-v3-150m-ft-behaviour` (piloto) y `code-embed-v3-150m-ft-control` (control de replay). El repositorio existe para que cualquier numero del paper pueda recalcularse a partir de los ficheros publicados.
+`divakantpandey/code-embed-v3-src` no es un modelo de lenguaje ni un modelo de embeddings: es un repositorio de artefactos de investigación. Contiene los resultados crudos, configuraciones, logs de entrenamiento, evaluaciones de comportamiento y puntuaciones MTEB(Code, v1) asociados al artículo *Does Execution-Verified Near-Miss Training Teach Code Embeddings to Prefer Working Code? A Negative Result* (preprint, DOI 10.5281/zenodo.24402953), de Divakant Pandey.
 
-El trabajo aborda una pregunta concreta en el ambito de los embeddings de codigo: si el entrenamiento con ejemplos casi-fallidos verificados por ejecucion (near-miss) ensena al modelo a preferir codigo que funciona frente a codigo que no compila o falla tests. El resultado es negativo, y el repositorio documenta ese resultado con evaluaciones de comportamiento, MTEB(Code, v1), comparaciones entre semillas, tests pareados (McNemar, intervalos de confianza por bootstrap) y una linea base UniXcoder-base.
+El objetivo del trabajo es comprobar si el entrenamiento con pares "near-miss" verificados por ejecución enseña a un modelo de embeddings de código a preferir código que funciona frente a código que falla. El resultado es negativo: según el título y la model card, la receta no logra el efecto buscado. Este repositorio existe para que cualquier número del artículo pueda recalcularse a partir de los ficheros publicados, con código y un registro de investigación (R0-R16) en GitHub.
 
-El interes para desarrolladores e investigadores es metodologico: se trata de un paquete de reproducibilidad completo (R0-R16 en el log de investigacion) con advertencias explicitas sobre que ejecuciones no son evidencia valida, en concreto las anteriores al arreglo de pesos maestros en float16 (log R6, 2026-10-30). No aporta pesos desplegables ni pipeline de inferencia.
+Es relevante para investigadores en recuperación de código y evaluación de embeddings, no para despliegue en producción. Los modelos reales derivados del estudio viven en repositorios separados: `code-embed-v3-150m-ft-behaviour` (piloto) y `code-embed-v3-150m-ft-control` (control solo-replay). El tamaño del repositorio es de 0,0 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de resultados; los modelos asociados son de 150M parametros, arquitectura no especificada) |
-| Parametros totales | no disponible para este repositorio; los modelos asociados declaran 150M |
+| Arquitectura | no disponible (repositorio de resultados, no modelo) |
+| Parametros totales | no disponible (los modelos asociados son de 150M, segun su nombre) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | CC BY 4.0 para resultados y logs; Apache-2.0 para los snapshots de codigo |
-| Formato de pesos | no aplica; el repositorio contiene JSON, configuraciones, logs y archivos `.tar.gz` de codigo |
+| Licencia | CC BY 4.0 (resultados y logs); Apache-2.0 (snapshots de codigo) |
+| Formato de pesos | no aplica (el repo contiene JSON, logs, configuraciones y `code-embed-v3-src.tar.gz`) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenable ni pesos. Contiene la evidencia experimental de un estudio sobre embeddings de codigo: evaluaciones de comportamiento por consulta en `results/behaviour/*.json`, puntuaciones MTEB por tarea en `results/mteb-*/`, comparaciones entre tres semillas a pequena escala (tabla 1 del paper), un puente de tamano de batch (tabla 2), rondas de ablacion previas identificadas por marcas de tiempo UTC, intentos de dry-run end-to-end, una linea base UniXcoder-base y una reevaluacion zero-shot del modelo anterior `code-embed-v2`.
+Este repositorio no define arquitectura de red. Documenta experimentos sobre un modelo base de embeddings de código (familia `code-embed-v3`, variante de 150M parametros) comparado con un baseline UniXcoder-base. La estructura recoge: un piloto (`pilot/pilot-1/`) con estados, configuraciones, logs, evaluación de comportamiento y MTEB(Code, v1) del modelo base y del piloto sobre GPU A40; promediado de pesos piloto/base en proporciones 0,4, 0,5 y 0,7 (`pilot/pilot-1-merge/`) con tests pareados; y un control solo-replay (`pilot/pilot-1-control/`) donde base, piloto y control se re-puntúan en una misma máquina, con tests de McNemar y intervalos de confianza por bootstrap.
 
-El diseno experimental incluye tres brazos: el piloto con entrenamiento near-miss verificado por ejecucion, un control de solo replay y la base sin ajuste. Se anaden promedios de pesos piloto/base en proporciones 0,4, 0,5 y 0,7, con tests pareados (McNemar y bootstrap) para comparar. El log de investigacion R0-R16 documenta cada ejecucion y explica que las corridas anteriores al 2026-10-30 (fix de pesos maestros en float16) no son evidencia valida sobre datos o receta. Las evaluaciones se ejecutaron en GPU A40 segun la estructura del directorio `pilot/pilot-1/`.
+También incluye rondas de ablación fechadas por hora de lanzamiento en UTC (`ablate/20261031-092215/` para la Tabla 1 del artículo, `ablate/20261031-164208/` para la Tabla 2), ensayos end-to-end (`dryrun/`), el baseline UniXcoder (`baselines/`) y una reevaluación zero-shot del modelo anterior `code-embed-v2` (`v2-zeroshot/`). La model card advierte explícitamente de que las ejecuciones de entrenamiento anteriores al arreglo de pesos maestros en float16 (log R6, 2026-10-30) no son evidencia válida sobre datos o receta.
 
 ## Capacidades
 
-- No es un modelo desplegable: no genera texto, no calcula embeddings en inferencia y no expone pipeline.
-- Proporciona resultados de evaluacion reproducibles de embeddings de codigo (MTEB Code v1 y evaluacion de comportamiento).
-- Incluye tests estadisticos pareados (McNemar, intervalos de confianza por bootstrap) para comparar variantes.
-- Documenta un resultado negativo sobre entrenamiento near-miss verificado por ejecucion.
-- Incluye snapshots de codigo que se ejecutaron en las maquinas con GPU, para reproducir las corridas.
-- Sirve como referencia metodologica para disenar experimentos de embeddings de codigo con controles y ablaciones.
+- Reproducibilidad de resultados: cada cifra del artículo puede recalcularse desde los ficheros del repositorio.
+- Evaluación de embeddings de código mediante MTEB(Code, v1) con puntuaciones por tarea en `results/mteb-*/`.
+- Evaluación de comportamiento por consulta en `results/behaviour/*.json`.
+- Comparación estadística de modelos: tests pareados, McNemar y bootstrap de intervalos de confianza.
+- Trazabilidad experimental: registro de investigación R0-R16 en el repositorio de GitHub.
+- Auditoría de receta: snapshots del código ejecutado en las máquinas GPU (`code-embed-v3-src.tar.gz`, `control/code.tar.gz`).
+- No ofrece generación de texto, tool calling, agentes ni capacidades multimodales.
 
 ## Casos de uso
 
-- Reproduccion de un paper: recalcular cada numero del preprint a partir de los JSON y logs publicados, verificando tablas y tests estadisticos sin acceso a las GPUs originales.
-- Auditoria metodologica: revisar el diseno de tres brazos (piloto, control de replay, base) y los tests pareados para evaluar la solidez de un resultado negativo antes de citarlo.
-- Diseno de experimentos propios: reutilizar la estructura de ablaciones (semillas, tamano de batch, promedios de pesos) y el log R0-R16 como plantilla de trazabilidad para estudios de embeddings de codigo.
-- Formacion y docencia: usar el caso como ejemplo real de resultado negativo publicado con artefactos completos, util en cursos de metodologia de machine learning.
-- Seleccion de linea base: tomar UniXcoder-base y las puntuaciones MTEB(Code, v1) como referencia al evaluar nuevos modelos de embeddings de codigo.
-- Revision de literatura: contrastar afirmaciones sobre near-miss training con la evidencia empirica disponible antes de invertir en esa receta de entrenamiento.
+- Revisión por pares del preprint: un revisor puede descargar los JSON de comportamiento y MTEB y recalcular las tablas del artículo sin contactar al autor.
+- Replicación de un resultado negativo: equipos que investiguen entrenamiento con pares near-miss pueden reutilizar configuraciones y logs para evitar repetir errores de receta.
+- Auditoría metodológica: los tests pareados con McNemar y bootstrap permiten verificar si las diferencias reportadas son significativas.
+- Docencia en evaluación de modelos: el repositorio sirve como ejemplo de estructura de artefactos para un estudio empírico con resultados negativos.
+- Trazabilidad de fallos de entrenamiento: el log R6 documenta el arreglo de pesos maestros en float16 y permite distinguir ejecuciones válidas de inválidas.
+- Base para comparativas de embeddings de código: el baseline UniXcoder y la reevaluación zero-shot de `code-embed-v2` permiten situar la familia `code-embed-v3` frente a alternativas.
 
 ## Benchmarks y rendimiento
 
-El repositorio contiene puntuaciones MTEB(Code, v1) y evaluaciones de comportamiento, pero la informacion proporcionada no incluye los valores numericos. No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las puntuaciones MTEB(Code, v1) y las evaluaciones de comportamiento están en los ficheros del repositorio (`results/mteb-*/`, `results/behaviour/*.json`), pero no reproduce cifras en el texto.
 
 ## Requisitos de hardware
 
-- Este repositorio no requiere GPU: son ficheros de datos y logs (tamano del repo: 0,0 GB segun Hugging Face, aunque incluye archivos `.tar.gz`).
-- Las evaluaciones originales se ejecutaron en GPU NVIDIA A40, segun la ruta `pilot/pilot-1/` de la model card.
-- Los modelos asociados de 150M parametros caben con holgura en GPU de consumo, pero no se detallan requisitos de VRAM en la informacion disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica a este repositorio.
+- El repositorio en sí no requiere GPU: son ficheros de resultados, logs y configuraciones.
+- Los experimentos documentados se ejecutaron en GPU A40, según la ruta `pilot/pilot-1/`.
+- Los modelos asociados son de 150M parámetros, por lo que su inferencia cabría en GPU de consumo, aunque no se detallan requisitos de VRAM en la información disponible.
+- Opciones de despliegue para los modelos asociados: no disponibles.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Contenido | Licencia |
-|---|---|---|---|
-| `divakantpandey/code-embed-v3-src` | Artefactos de investigacion | Resultados, logs, ablaciones, tests pareados | CC BY 4.0 (resultados) / Apache-2.0 (codigo) |
-| `divakantpandey/code-embed-v3-150m-ft-behaviour` | Modelo (piloto) | Pesos del piloto near-miss, 150M | no disponible |
-| `divakantpandey/code-embed-v3-150m-ft-control` | Modelo (control) | Pesos del control de solo replay, 150M | no disponible |
-| UniXcoder-base | Modelo (linea base) | Pesos de referencia incluidos como baseline | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre estos elementos en la informacion proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `code-embed-v3-src` (este repo) | Artefactos de investigación | no aplica | no aplica | CC BY 4.0 / Apache-2.0 | Hugging Face |
+| `code-embed-v3-150m-ft-behaviour` | Modelo de embeddings (piloto) | 150M (por nombre) | no disponible | no disponible | Hugging Face |
+| `code-embed-v3-150m-ft-control` | Modelo de embeddings (control) | 150M (por nombre) | no disponible | no disponible | Hugging Face |
+| UniXcoder-base | Modelo de embeddings de código (baseline) | no disponible | no disponible | no disponible | Referenciado en `baselines/` |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede usarse para inferencia, generacion ni busqueda semantica directa.
-- El resultado central es negativo: el entrenamiento near-miss verificado por ejecucion no demostro la mejora esperada; no debe citarse como tecnica validada.
-- Las ejecuciones anteriores al fix de pesos maestros en float16 (log R6, 2026-10-30) no son evidencia valida sobre datos o receta; cualquier reutilizacion debe filtrar esas corridas.
-- El preprint esta en Zenodo y el DOI se anadira en publicacion; la informacion disponible no confirma revision por pares.
-- Sin descargas ni likes en Hugging Face: no hay validacion externa de la comunidad.
-- Idiomas y contexto no disponibles; al tratarse de embeddings de codigo, la cobertura linguistica natural es limitada por diseno.
-- La licencia CC BY 4.0 permite uso comercial de resultados y logs con atribucion; los snapshots de codigo quedan bajo Apache-2.0 y deben respetar esa licencia por separado.
-- El estudio se limita a modelos de 150M parametros y a un unico autor; la generalizacion a modelos mayores no esta establecida.
+- No es un modelo desplegable: no contiene pesos utilizables para inferencia.
+- El resultado central del estudio es negativo; no debe interpretarse como evidencia de mejora en la preferencia por código funcional.
+- Las ejecuciones previas al 2026-10-30 (log R6) no son evidencia válida sobre datos o receta, según la propia model card.
+- El repositorio no registra descargas ni likes, lo que limita la validación comunitaria externa.
+- No se especifican idiomas soportados ni contexto de los modelos asociados.
+- La licencia CC BY 4.0 exige atribución; los snapshots de código quedan bajo Apache-2.0, con condiciones distintas.
+- Los datos de benchmarks no están reproducidos en la model card; hay que extraerlos de los ficheros para cualquier comparación.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/divakantpandey/code-embed-v3-src
+- Repositorio Hugging Face: https://huggingface.co/divakantpandey/code-embed-v3-src
 - Modelo piloto: https://huggingface.co/divakantpandey/code-embed-v3-150m-ft-behaviour
 - Modelo control: https://huggingface.co/divakantpandey/code-embed-v3-150m-ft-control
-- Codigo y log de investigacion (R0-R16): https://github.com/divakantpandey/code-embed-v3
-- Preprint en Zenodo: DOI pendiente de publicacion segun la model card (no disponible)
+- Código y registro de investigación: https://github.com/divakantpandey/code-embed-v3
+- Preprint (DOI): https://doi.org/10.5281/zenodo.24402953

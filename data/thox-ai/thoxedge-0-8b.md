@@ -1,86 +1,103 @@
 # Thox-ai/ThoxEdge-0.8B
 
 ## Resumen
-ThoxEdge-0.8B es un modelo de generacion de texto de 752 millones de parametros desarrollado por Thox-ai, construido a partir de Qwen/Qwen3.5-0.8B mediante un ajuste fino supervisado (SFT) propio sobre el dataset Thox-ai/thox-factory-sft-v5. Se distribuye como pesos fusionados (merged) en bf16, acompanado de conversiones GGUF en Q4_K_M y Q8_0 y un Modelfile para Ollama. Su proposito declarado es responder a partir de "hechos canonicos" de THOX y rechazar aquello que la empresa no ha publicado, es decir, un modelo orientado a respuestas factuales controladas y despliegue en dispositivo.
 
-El modelo pertenece a la familia ThoxEdge, que el autor describe como su linea para edge y on-device, y esta pensado para ejecutarse en hardware de consumo con un consumo de memoria estimado de alrededor de 0,9 GB en Q4_K_M a 4k de contexto. La licencia es Apache-2.0 tanto en el modelo base como en el resultado, y el repositorio es publico y sin gating. La model card indica que supero su "publish bar" con una puntuacion de 46/49 en el conjunto de desarrollo GATE49, metrica interna del autor sin validacion externa.
+ThoxEdge-0.8B es un modelo de generación de texto de 0,8 mil millones de parámetros desarrollado por Thox-ai, un ajuste fino (SFT mediante QLoRA, con pesos fusionados en bf16) sobre la base Qwen/Qwen3.5-0.8B de Alibaba. Está orientado a despliegue en dispositivo (on-device) y en el borde (edge), con conversión a GGUF y soporte de Ollama y llama.cpp como vías principales de ejecución. Se distribuye bajo licencia Apache-2.0 y está pensado para entornos local-first donde el modelo corre en el propio equipo del usuario.
 
-La relevancia actual del modelo reside en su enfoque local-first: pesos abiertos, cuantizaciones listas para llama.cpp y Ollama, y una API compatible con OpenAI mediante `llama serve`. No obstante, la informacion disponible es limitada en cuanto a arquitectura detallada, composicion del dataset y evaluaciones independientes, por lo que debe evaluarse con cautela para usos en produccion.
+El modelo parte de la familia Qwen3.5 y se entrena con el dataset propio Thox-ai/thox-factory-sft-v5 (corpus de 982 filas según la model card). La propuesta de valor es un modelo pequeño, ligero (529 MB en Q4_K_M) y con plantilla de conversación y de llamada a herramientas, que responde a partir de hechos canónicos de THOX y declina lo que no ha publicado. Su relevancia actual radica en la combinación de tamaño mínimo, licencia permisiva y compatibilidad directa con Ollama, lo que facilita su integración en aplicaciones locales sin infraestructura GPU dedicada.
+
+La información publicada por el autor es heterogénea: los benchmarks estándar de THOX (GSM8K, MATH, ARC-Challenge y llamadas a herramientas) están medidos sobre un único run, mientras que otras afirmaciones de la model card no se han re-medido. El modelo declara únicamente inglés como idioma soportado y un tamaño de contexto que no se explicita en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-0.8B; tag `qwen3_5_text`); detalles internos no disponibles |
-| Parametros totales | 752.393.024 (segun safetensors) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; la model card ofrece estimaciones de memoria a 4k y 8k |
-| Tipos de cuantizacion | bf16 (pesos fusionados), GGUF Q4_K_M, GGUF Q8_0 |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5, tag qwen3_5_text); ajuste SFT con QLoRA fusionado en bf16 |
+| Parametros totales | 752.393.024 (metadatos del Hub); repo de 7,0 GB con pesos en varios formatos |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (529 MB), Q8_0 (812 MB); pesos completos en bf16 (safetensors, 1,50 GB) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors, GGUF (Q4_K_M y Q8_0), Modelfile de Ollama |
 
 ## Arquitectura y entrenamiento
-ThoxEdge-0.8B es un modelo transformer derivado de Qwen/Qwen3.5-0.8B. El proceso de construccion consistio en entrenar un adaptador LoRA sobre el modelo base con datos SFT propios (Thox-ai/thox-factory-sft-v5) y posteriormente fusionar el adaptador en los pesos base en bf16. La model card menciona un corpus de 982 filas y una fase denominada "Wave C", que corresponde a la iteracion de entrenamiento que produjo este build. No se especifican el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovacion declarada no es arquitectonica sino de comportamiento: el modelo esta ajustado para responder a partir de hechos canonicos de THOX y declinar preguntas sobre informacion no publicada por la empresa. La model card tambien menciona una configuracion "gated" en el Modelfile de Ollama, sin detallar su contenido. No hay informacion disponible sobre decodificacion especulativa, atencion lineal ni otras optimizaciones de inferencia.
+La arquitectura es un transformer decoder-only de la familia Qwen3.5 (tag de arquitectura `qwen3_5_text`), con 752 millones de parámetros según los metadatos del Hub. Sobre la base Qwen/Qwen3.5-0.8B, THOX entrenó un adaptador LoRA con cuantización QLoRA usando su propio dataset de instrucciones (Thox-ai/thox-factory-sft-v5, corpus de 982 filas según la model card) y posteriormente fusionó el adaptador en los pesos base en bf16. El resultado se publica tanto en safetensors como en conversiones GGUF (Q4_K_M y Q8_0) junto con un Modelfile de Ollama.
+
+El entrenamiento es de tipo SFT (supervised fine-tuning); la model card no menciona RLHF ni DPO. El modelo se distribuye en modo "thinking-off" según la descripción del autor, es decir, sin modo de razonamiento extendido activado por defecto. No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset más allá de su identificador. La model card incluye notas del fundador y de la Chief Agentic Officer sobre política de publicación y ausencia de restricciones artificiales en el contenido generado, pero no aportan detalles técnicos adicionales sobre el proceso de entrenamiento.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles, con enfasis en respuestas factuales y rechazo explicito de informacion no verificada.
-- Ajuste SFT orientado a un dominio concreto (hechos de THOX), lo que puede mejorar la consistencia en ese ambito.
-- Despliegue local en dispositivo mediante GGUF y Ollama, con API compatible con OpenAI a traves de `llama serve`.
-- Soporte de conversaciones multi-turno mediante plantilla de chat (`chat_template.jinja`).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue limitada al ingles segun el campo `language` de la model card.
+
+- Generación de texto conversacional en inglés, con plantilla de chat y de llamada a herramientas.
+- Razonamiento aritmético y matemático básico: GSM8K 17,3 % y MATH niveles 1–4 37,3 % en la evaluación estándar del autor.
+- Razonamiento de sentido común y científico a nivel básico: ARC-Challenge 54,7 %.
+- Llamada a funciones (tool calling / function calling) con formato nativo: 51,4 % de llamadas nativas realizadas y 13,7 % de coincidencia exacta sobre 146 prompts retenidos.
+- Abstención ante herramientas no aplicables: 100 % de no-llamada cuando ninguna herramienta ofrecida encaja (100 preguntas de control).
+- Respuestas breves: mediana de 70 tokens en GSM8K, 122 en MATH y 9 en ARC, lo que reduce el coste de generación en dispositivos limitados.
+- Despliegue local-first: compatible con Ollama y llama.cpp; pesos GGUF listos para usar.
+- No se declaran capacidades de visión, audio ni multilingüismo más allá del inglés.
 
 ## Casos de uso
-- Asistente de documentacion interna: el modelo puede responder preguntas sobre hechos canonicos de THOX y declinar las que caen fuera de lo publicado, lo que encaja en bases de conocimiento acotadas.
-- Chatbot de atencion al cliente en ingles: su ventana de contexto y su plantilla de chat permiten gestionar conversaciones multi-turno, con la ventaja de ejecutarse en un host de 8 GB.
-- Prototipado rapido en local: gracias a los GGUF Q4_K_M (0,529 GB) y Q8_0 (0,812 GB), sirve para experimentar con pipelines de generacion de texto sin GPU dedicada.
-- Despliegue en dispositivos edge: su huella de memoria estimada (~0,9 GB a 4k de contexto en Q4_K_M) lo hace adecuado para equipos con 8 GB de RAM.
-- Filtrado y clasificacion de consultas: puede usarse como primera capa para determinar si una pregunta esta dentro del alcance documentado y derivar el resto a un sistema mayor.
-- Evaluacion de tecnicas de ajuste SFT: al publicarse pesos fusionados, GGUF y Modelfile, es util como referencia para reproducir pipelines de LoRA merge y cuantizacion.
-- Integracion en entornos con requisitos de privacidad: al ejecutarse localmente y con licencia Apache-2.0, permite mantener los datos fuera de servicios externos.
+
+- Asistentes conversacionales locales en escritorio: el modelo cabe en 529 MB en Q4_K_M y se ejecuta vía `ollama run Thox-ai/thoxedge-0.8b`, lo que permite integrar un chatbot en una aplicación de escritorio sin conexión a la nube ni GPU dedicada.
+- Automatización de respuestas sobre una base de conocimiento cerrada: su comportamiento de declinar lo no publicado (100 % de no-llamada cuando no hay herramienta aplicable) lo hace adecuado para asistentes que deben ceñirse a hechos canónicos de un producto o documentación interna.
+- Enrutamiento de llamadas a herramientas en pipelines de agentes: con un 51,4 % de llamadas nativas correctas en formato, puede usarse como primer nivel de decisión (qué herramienta invocar) en arquitecturas multi-agente, dejando la ejecución a modelos mayores.
+- Clasificación y respuesta breve en entornos de bajos recursos: sus medianas de 9–122 tokens de salida permiten procesar grandes volúmenes de consultas cortas en CPU o en dispositivos embebidos con latencia baja.
+- Prototipado rápido de aplicaciones de IA generativa: al ser Apache-2.0 y estar disponible en GGUF, sirve para validar flujos de conversación y tool calling antes de migrar a modelos mayores de la misma familia.
+- Filtrado y preprocesado en el borde: puede generar respuestas cortas y estructuradas (por ejemplo, extracción de intención o normalización de texto) en pasarelas locales antes de enviar la petición a un modelo remoto, reduciendo coste y latencia de red.
 
 ## Benchmarks y rendimiento
-La unica metrica publicada es interna: GATE49 46/49 en el conjunto de desarrollo, definida por el propio autor y sin validacion independiente. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
-| Benchmark | Resultado | Notas |
+Resultados de la evaluación estándar de THOX publicados por el autor (un único run del 2026-12-13, 150 ítems por conjunto, Ollama 0.40.22, thinking on, seed por ítem, prompt de sistema plano). El autor indica que la columna base no está medida y que la incertidumbre es de ±4 puntos a 150 ítems y ±7 a 50 ítems.
+
+| Test | Base Qwen3.5-0.8B | ThoxEdge-0.8B |
 |---|---|---|
-| GATE49 (desarrollo) | 46/49 | Metrica interna del autor; no comparable con benchmarks publicos |
-| MMLU | No disponible | — |
-| HumanEval | No disponible | — |
-| GSM8K | No disponible | — |
+| GSM8K (accuracy) | no medido | 17,3 % |
+| MATH niveles 1–4 (accuracy) | no medido | 37,3 % |
+| ARC-Challenge (accuracy) | no medido | 54,7 % |
+| Tool calls: llamada nativa realizada | no medido | 51,4 % |
+| Tool calls: coincidencia exacta | no medido | 13,7 % |
+| No llamada cuando no encaja herramienta | no medido | 100,0 % |
+| GSM8K mediana de tokens de respuesta | no medido | 70 |
+| MATH mediana de tokens de respuesta | no medido | 122 |
+| ARC mediana de tokens de respuesta | no medido | 9 |
+
+Además, la model card cita una puerta de desarrollo interna (GATE49) con 46/49 en el conjunto de desarrollo, sin detallar la composición de esa prueba. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: Q4_K_M ~0,9 GB a 4k de contexto y ~1,0 GB a 8k; Q8_0 ~1,2 GB a 4k y ~1,3 GB a 8k (estimaciones del autor, no medidas en runtime).
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer con 2 GB o mas de VRAM es suficiente para Q4_K_M.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna; tambien en CPU.
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxedge-0.8b`), llama.cpp (`llama serve -hf Thox-ai/ThoxEdge-0.8B:Q4_K_M --port 9931`), transformers con safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM estimada para inferencia: aproximadamente 0,6–1,0 GB en Q4_K_M y 1,0–1,5 GB en Q8_0, incluyendo overhead de contexto; los pesos completos en bf16 requieren unos 1,5 GB.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); también funciona en CPU.
+- Cabe en GPU consumer: sí, en todas las GPU modernas con al menos 2 GB de VRAM; también en dispositivos integrados y en CPU.
+- Opciones de despliegue: Ollama (probado en la versión 0.40.22 según el autor), llama.cpp, transformers con safetensors; no se mencionan vLLM ni TGI en la información disponible.
+- Latencia y throughput: no disponibles de forma explícita; la brevedad de las respuestas (9–122 tokens de mediana) sugiere latencias bajas en hardware consumer, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| ThoxEdge-0.8B | 752 M | No disponible | Apache-2.0 | SFT sobre Qwen3.5-0.8B; GGUF y Ollama; solo ingles |
-| Qwen3.5-0.8B (base) | ~0,8 B | No disponible | Apache-2.0 | Modelo base; capacidades generales sin el ajuste de dominio de THOX |
-| ThoxEdge-0.8B-WaveC | ~0,8 B | No disponible | Apache-2.0 | Adaptador LoRA previo a la fusion; misma base y dataset |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ThoxEdge-0.8B | 752 M | no disponible | Apache-2.0 | Hugging Face, Ollama, GGUF | SFT sobre Qwen3.5-0.8B; GSM8K 17,3 %, tool calling nativo 51,4 % |
+| Qwen/Qwen3.5-0.8B (base) | 0,8 B | no disponible | Apache-2.0 (según base) | Hugging Face | Modelo base del que deriva; benchmarks no medidos en la información disponible |
+| Alternativas de ~1 B en formato GGUF | no disponible | no disponible | variable | Hugging Face | No se dispone de datos comparativos verificados en la información proporcionada |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento queda limitada a la fila del modelo base, cuyos resultados no están medidos.
 
 ## Limitaciones y advertencias
-- El ajuste SFT esta orientado a hechos canonicos de THOX; fuera de ese dominio el comportamiento puede degradarse y el modelo puede declinar preguntas legitimas.
-- Riesgo de alucinacion inherente a un modelo de 0,8 B; la estrategia de rechazo declarada no garantiza correccion factual.
-- Solo soporta ingles segun la model card; no hay evidencia de capacidades multilingues.
-- La puntuacion GATE49 (46/49) es una metrica interna del autor, sin validacion externa ni comparacion con benchmarks estandar.
-- No se documentan tool calling, agentes ni vision; no debe asumirse su disponibilidad.
-- Las cifras de memoria son estimaciones calculadas por el autor (tamano del GGUF mas buffers y KV cache), no mediciones en runtime.
-- La licencia Apache-2.0 permite uso comercial, pero deben respetarse los terminos del modelo base Qwen.
-- El modelo base Qwen3.5-0.8B y sus caracteristicas (contexto, sesgos) no estan detallados en la informacion disponible.
+
+- Rendimiento limitado por el tamaño: 17,3 % en GSM8K y 13,7 % de coincidencia exacta en tool calling indican que no es adecuado para tareas de razonamiento complejo o de invocación precisa de herramientas en producción sin supervisión.
+- Riesgo de alucinación: aunque el modelo declina cuando no hay herramienta aplicable, no hay datos sobre su tasa de afirmaciones falsas en texto libre; el tamaño reducido aumenta este riesgo.
+- Idioma: solo se declara inglés; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Contexto: la longitud de contexto no se especifica en la información disponible, lo que impide planificar conversaciones largas o documentos extensos.
+- Evaluación limitada: los benchmarks provienen de un único run con conjuntos pequeños (±4 puntos de incertidumbre) y el modelo base no fue evaluado; las afirmaciones de la sección "About this model" no se re-midieron.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones de la base Qwen3.5-0.8B y de los datos de entrenamiento propios de THOX antes de un despliegue en producción.
+- Modo thinking-off: el modelo se distribuye sin razonamiento extendido por defecto; activar modos de razonamiento no está documentado en la información disponible.
+- Madurez: el proyecto tiene pocas descargas (1040) y likes (2), y la model card mezcla notas corporativas con datos técnicos, lo que reduce la trazabilidad de algunas afirmaciones.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxEdge-0.8B
-- Adaptador LoRA Wave C: https://huggingface.co/Thox-ai/ThoxEdge-0.8B-WaveC
+
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxEdge-0.8B
+- Adaptador LoRA de la Wave C: https://huggingface.co/Thox-ai/ThoxEdge-0.8B-WaveC
+- Dataset de SFT: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset SFT: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5
+- Ejecución en Ollama: `ollama run Thox-ai/thoxedge-0.8b`

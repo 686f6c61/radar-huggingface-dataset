@@ -2,81 +2,98 @@
 
 ## Resumen
 
-SenseNova-U1.5-8B-MoT-LoRAs es un adaptador LoRA de destilación en ocho pasos desarrollado por SenseTime / SenseNova para el modelo base SenseNova-U1.5-8B-MoT, un checkpoint multimodal nativo unificado de 8 000 millones de parámetros. El repositorio que se analiza aquí es un espejo de durabilidad publicado por el usuario xocialize, que replica sin modificaciones el artefacto oficial (commit `e909f46`) para garantizar la disponibilidad a largo plazo de la cadena de suministro del runtime `sensenova-u1-swift`.
+SenseNova-U1.5-8B-MoT-LoRAs es un conjunto de adaptadores LoRA publicados por SenseTime / SenseNova para el modelo base SenseNova-U1.5-8B-MoT. Se trata de LoRAs de destilación de 8 pasos, de aproximadamente 0,4B de parámetros con rango 128, que actúan exclusivamente sobre el flujo de generación. El repositorio analizado, `xocialize/SenseNova-U1.5-8B-MoT-LoRAs`, no es el original: es un espejo literal ("durability mirror") del repositorio oficial, mantenido para garantizar la disponibilidad a largo plazo del runtime `sensenova-u1-swift`, que fusiona los adaptadores en tiempo de carga.
 
-El modelo base, SenseNova-U1.5-8B-MoT, se construye sobre la arquitectura NEO-unify y unifica comprensión, razonamiento y generación multimodal dentro de una arquitectura monolítica, sin adaptadores entre modalidades. El LoRA de destilación de 8 pasos (0,4 mil millones de parámetros, rango 128, solo para el flujo de generación) permite reducir el coste de inferencia al generar en 8 pasos en lugar de la cadena completa, manteniendo la calidad de salida. La licencia Apache-2.0 facilita su uso comercial y su integración en entornos de producción.
+El problema que resuelve este artefacto es la reducción drástica del número de pasos de inferencia: en lugar de decenas de pasos de muestreo, la destilación permite generar en 8 pasos, lo que rebaja la latencia de forma sustancial en pipelines de generación. El repositorio incluye dos versiones del adaptador (V1 y V2), siendo V2 la recomendada por el autor original por su mejor equilibrio de color, contraste más natural y menor sobreexpresión de nitidez, manteniendo el mismo conjunto de 882 tensores, formas y valor alfa que V1.
 
-Este repositorio es relevante para desarrolladores que necesitan desplegar SenseNova-U1.5-8B-MoT con destilación acelerada en entornos Apple Silicon mediante MLX, ya que el mirror ofrece artefactos pre-construidos en 8 y 4 bits publicados por la comunidad `mlx-community`.
+Es relevante ahora porque el ecosistema de runtimes ligeros (MLX, MLX-Swift) necesita artefactos estables y verificables; este espejo proporciona hashes y commits de referencia para reproducibilidad. No se dispone de información sobre arquitectura interna del modelo base, contexto, idiomas ni datos de entrenamiento en la información proporcionada.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | NEO-unify (base multimodal monolítica) + LoRA de destilación (rango 128, solo flujo de generación) |
-| Parámetros totales | 8 000 millones (modelo base) + 0,4 mil millones (LoRA) |
-| Parámetros activos | 0,4 mil millones (solo LoRA) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base SenseNova-U1.5-8B-MoT; arquitectura del base no disponible |
+| Parámetros totales | ~0,4B en el adaptador LoRA; 8B en el modelo base |
+| Parámetros activos | no disponible (no se confirma que el base sea MoE pese al sufijo "MoT") |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8-bit y 4-bit (artefactos MLX pre-construidos) |
-| Idiomas soportados | no disponible (modelo multimodal, se presume multilingüe) |
+| Tipos de cuantización | 8-bit y 4-bit (artefactos MLX precompilados con LoRA fusionada); otros no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (LoRA), MLX (artefactos 8-bit y 4-bit) |
+| Formato de pesos | safetensors (`SenseNova-U1.5-8B-MoT-LoRA-8step.safetensors`, `SenseNova-U1.5-8B-MoT-LoRA-8step-V2.safetensors`); artefactos MLX en 8-bit y 4-bit |
+| Rango del adaptador | 128 |
+| Número de tensores | 882 (idéntico en V1 y V2) |
+| Pasos de inferencia | 8 (destilación) |
+| Ámbito del adaptador | solo flujo de generación |
+| Tamaño del repo | 1,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SenseNova-U1.5-8B-MoT adopta la arquitectura NEO-unify, un paradigma que trata la comprensión y la generación multimodal como vistas sinérgicas de un único proceso subyacente. En lugar de usar adaptadores que traducen entre modalidades, el modelo piensa y actúa de forma unificada a través de lenguaje y visión, lo que mejora la consistencia y la fiabilidad en la creación visual.
+El artefacto es un adaptador LoRA de destilación, no un modelo completo. Los pesos se aplican sobre el modelo base SenseNova-U1.5-8B-MoT y, según la model card, el adaptador afecta únicamente al flujo de generación, lo que sugiere una arquitectura base con flujos separados (posiblemente generación de imagen o vídeo, dado el lenguaje sobre "color balance", "contrast" y "oversharpening" en la descripción de V2). No se especifica en la información disponible si el base es un transformer denso, un MoE o una arquitectura híbrida; el sufijo "MoT" no se documenta.
 
-El LoRA de destilación de 8 pasos se entrena sobre el flujo de generación del modelo base, reduciendo el número de pasos de inferencia de 24 a 8. El proceso de destilación se documenta en el paper «SenseNova-U1: Unifying Multimodal Understanding and Generation» (arXiv:2605.12500), que describe cómo la destilación en el flujo de generación preserva la calidad mientras acelera la inferencia. No se han publicado detalles sobre el dataset de entrenamiento del LoRA en la información disponible.
+El entrenamiento corresponde a una destilación de 8 pasos: el modelo base original requiere más pasos de muestreo y el LoRA aproxima su comportamiento en 8 pasos. No se dispone de datos sobre el número de tokens, la composición del dataset, ni si se emplearon RLHF o DPO. La innovación técnica destacable es la reducción de pasos por destilación y la existencia de artefactos pre-fusionados en MLX (8-bit y 4-bit) que evitan el coste de fusión en tiempo de ejecución, además del soporte de "merge-at-load" en el runtime `sensenova-u1-swift`.
 
 ## Capacidades
 
-- Comprensión multimodal unificada: el modelo base procesa texto e imágenes en una única arquitectura, sin adaptadores externos.
-- Generación de imágenes de alta calidad: orientado a creación visual con consistencia y fiabilidad mejoradas.
-- Razonamiento multimodal: integra razonamiento sobre imágenes y texto dentro del mismo flujo de inferencia.
-- Destilación de generación en 8 pasos: el LoRA acelera la generación reduciendo el número de pasos, manteniendo la calidad.
-- Compatibilidad con MLX: artefactos pre-construidos para 8-bit y 4-bit permiten despliegue eficiente en Apple Silicon.
-- Soporte de tool calling y agentes: no disponible (no se menciona en la documentación proporcionada).
+- Generación en 8 pasos: el adaptador reduce el número de pasos de muestreo necesarios, con el consiguiente ahorro de latencia.
+- Aplicación selectiva al flujo de generación: no altera otros componentes del modelo base según la documentación.
+- Compatibilidad con MLX y MLX-Swift mediante artefactos pre-fusionados en 4-bit y 8-bit.
+- Dos variantes de adaptador (V1 y V2) intercambiables: mismo conjunto de 882 tensores, mismas formas y mismo alfa.
+- Mejora cualitativa en V2: mejor balance de color, contraste más natural y menor sobreexpresión de nitidez respecto a V1.
+- Verificabilidad: hash sha256 publicado para V2, lo que permite validar la integridad de la descarga.
+- Capacidades del modelo base (texto, razonamiento, código, tool calling, agentes, multilingüismo, visión): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Creación visual asistida en producción: el modelo base genera imágenes de alta calidad y consistencia, y el LoRA de 8 pasos permite iterar rápido en entornos donde el tiempo de respuesta es crítico, como estudios de diseño o generación de contenido automatizado.
-- Generación de imágenes en dispositivos Apple: con los artefactos MLX en 4-bit y 8-bit, el modelo se puede desplegar en Mac con Apple Silicon para aplicaciones de creación visual offline o en tiempo real.
-- Razonamiento multimodal en aplicaciones de documentación técnica: el modelo puede analizar imágenes, diagramas y texto de forma unificada, útil para sistemas de asistencia técnica que necesitan entender capturas de pantalla o esquemas.
-- Prototipado de agentes multimodales: la arquitectura monolítica facilita la construcción de agentes que combinan visión y lenguaje sin capas de adaptación, adecuado para sistemas de automatización que procesan imágenes y toman decisiones.
-- Destilación de modelos para despliegue en edge: el LoRA de 8 pasos demuestra cómo destilar el flujo de generación para reducir latencia, una técnica que se puede aplicar a otros modelos multimodales en entornos con recursos limitados.
-- Evaluación de calidad de generación multimodal: el modelo base sirve como referencia para comparar la calidad de creación visual frente a otros checkpoints unificados, útil para equipos de investigación en generación de contenido.
+- Generación de imágenes o contenido visual de baja latencia: el adaptador de 8 pasos permite reducir el tiempo por petición en servicios interactivos donde el usuario espera respuesta casi inmediata; encaja en el flujo de generación del modelo base.
+- Prototipado en Apple Silicon: los artefactos MLX pre-fusionados en 4-bit y 8-bit permiten ejecutar el modelo en equipos con memoria unificada sin GPU dedicada, usando el runtime `sensenova-u1-swift`.
+- Pipelines de generación por lotes: al requerir solo 8 pasos, el coste por elemento cae y mejora el throughput agregado en trabajos por lotes nocturnos o de renderizado.
+- Evaluación comparativa de adaptadores: disponer de V1 y V2 con el mismo conjunto de claves y alfa permite hacer A/B testing de calidad visual (color, contraste, nitidez) sin cambiar el resto del pipeline.
+- Reproducibilidad de investigación: el espejo con commits y hash permite reconstruir exactamente el entorno experimental en publicaciones o auditorías internas.
+- Despliegue con garantía de suministro: organizaciones que no pueden depender de un único repositorio upstream pueden usar este espejo como fuente estable para sus builds de CI, verificando el sha256 de V2.
+- Integración en aplicaciones Swift nativas: el tag `mlx-swift` y el runtime asociado indican un camino de integración en apps macOS/iOS que necesiten generación local sin servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El paper arXiv:2605.12500 describe el paradigma SenseNova-U1, pero no se incluyen cifras concretas de MMLU, HumanEval, GSM8K ni métricas de generación de imagen en los datos proporcionados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para el modelo base de 8 mil millones de parámetros, se estima entre 4 y 6 GB en cuantización de 4-bit y entre 8 y 10 GB en 8-bit, según el tamaño del LoRA añadido. No se dispone de mediciones oficiales.
-- GPU recomendadas: para despliegue en GPU, una RTX 4090 (24 GB) o una A100 (40-80 GB) son adecuadas para el modelo base en cuantización completa. Para Apple Silicon, los artefactos MLX están optimizados para chips M1/M2/M3.
-- Compatibilidad con GPU de consumo: sí, el modelo base en 4-bit cabe en GPUs de consumo con 8 GB o más de VRAM (por ejemplo, RTX 3060, RTX 4060 Ti).
-- Opciones de despliegue: el runtime `sensenova-u1-swift` (GitHub) soporta la carga en tiempo de ejecución del LoRA con fusión. Los artefactos MLX pre-construidos se pueden cargar con el framework MLX de Apple. No se mencionan vLLM, llama.cpp ni Ollama en la información disponible.
-- Latencia y throughput: no disponible. La destilación en 8 pasos reduce el tiempo de generación frente a los 24 pasos originales, pero no se proporcionan cifras concretas.
+- VRAM estimada: no disponible de forma directa; el adaptador LoRA ocupa ~0,4B parámetros y el repo pesa 1,6 GB, por lo que el requisito dominante es el del modelo base de 8B.
+- Para el base de 8B en 8-bit, una estimación razonable de memoria es del orden de 8-10 GB, y en 4-bit del orden de 5-7 GB; estas cifras son estimaciones por tamaño, no datos publicados.
+- GPU recomendadas: no disponibles en la información proporcionada. Para el base de 8B, GPUs de 16-24 GB (RTX 4090, A10, L4) serían suficientes en cuantizaciones bajas; A100/H100 solo necesarias para lotes grandes o precisión completa.
+- Cabe en GPU de consumo: sí, previsiblemente en 4-bit y 8-bit, aunque no se confirma en la documentación.
+- Opciones de despliegue: MLX y MLX-Swift mediante los artefactos `mlx-community/SenseNova-U1.5-8B-MoT-8step-8bit` y `-4bit`; runtime `sensenova-u1-swift` con fusión en carga. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput: no disponibles; la reducción a 8 pasos es el principal mecanismo de mejora, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada. Como referencia estructural, el modelo base se posiciona en la categoría de modelos multimodales unificados de 8 mil millones de parámetros, similar a Qwen2-VL-7B o LLaVA-NeXT-8B, pero su arquitectura monolítica y la destilación en 8 pasos son características distintivas. La comparativa numérica no está disponible.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SenseNova-U1.5-8B-MoT-LoRAs (este) | ~0,4B LoRA sobre base de 8B | no disponible | sin benchmarks publicados | Apache-2.0 | Hugging Face (espejo y upstream) |
+| SenseNova-U1.5-8B-MoT (base) | 8B | no disponible | sin benchmarks en esta información | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información suficiente para identificar alternativas de la misma categoría (LoRAs de destilación de pocos pasos) ni sus métricas, por lo que la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos específicos del modelo base en la información disponible. Como todo modelo multimodal, puede heredar sesgos de los datos de entrenamiento.
-- Riesgo de alucinación: en generación de imágenes y razonamiento multimodal, puede producir salidas inconsistentes o no fieles a la entrada, especialmente en escenarios de alta complejidad.
-- Limitaciones de contexto: la longitud de contexto no está publicada, por lo que se desconoce el comportamiento en conversaciones o documentos muy largos.
-- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, pero conviene verificar los términos de la licencia del modelo base en el repositorio oficial de SenseTime.
-- Cuidado en producción: el LoRA es solo para el flujo de generación; el modelo base sigue siendo necesario para comprensión y razonamiento. El mirror no modifica los pesos originales, pero se recomienda verificar la integridad del artefacto antes de usarlo en entornos críticos.
+- El repositorio es un espejo no oficial del original; la autoría y el mantenimiento corresponden a SenseTime / SenseNova. Cualquier corrección o actualización debe buscarse en el repositorio upstream.
+- El adaptador modifica solo el flujo de generación; no debe esperarse que mejore otras capacidades del modelo base.
+- La destilación a 8 pasos puede implicar una pérdida de calidad frente al muestreo completo; no se publican métricas que cuantifiquen esa diferencia.
+- V1 y V2 no son idénticos en salida: V2 corrige balance de color, contraste y sobreexpresión de nitidez. Mezclar versiones en un mismo pipeline puede producir inconsistencias visuales.
+- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe; no hay base para afirmar nada al respecto.
+- La licencia Apache-2.0 del adaptador no garantiza por sí sola los derechos sobre el modelo base; debe verificarse la licencia del base SenseNova-U1.5-8B-MoT antes de uso comercial.
+- El soporte se limita al ecosistema MLX/MLX-Swift según la información disponible; no se confirma compatibilidad con otros runtimes.
+- El hash sha256 solo se publica para V2; para V1 debe confiarse en el commit upstream indicado.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria nula.
 
 ## Enlaces
 
-- Repositorio Hugging Face del mirror: https://huggingface.co/xocialize/SenseNova-U1.5-8B-MoT-LoRAs
-- Repositorio Hugging Face oficial del LoRA: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT-LoRAs
-- Modelo base en Hugging Face: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT
-- Modelo base en ModelScope: https://www.modelscope.cn/models/SenseNova/SenseNova-U1.5-8B-MoT
-- GitHub del proyecto SenseNova-U1: https://github.com/OpenSenseNova/SenseNova-U1
-- Paper arXiv: https://arxiv.org/abs/2605.12500
+- Repositorio espejo: https://huggingface.co/xocialize/SenseNova-U1.5-8B-MoT-LoRAs
+- Repositorio upstream: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT-LoRAs
+- Modelo base: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT
+- Commit V1: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT-LoRAs/commit/e909f4636d119d65fe4cba8770c19daff2ac102e
+- Commit V2: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT-LoRAs/commit/f33b8fe0216e6f10e5aed58ebbfdd05f02826732
 - Artefacto MLX 8-bit: https://huggingface.co/mlx-community/SenseNova-U1.5-8B-MoT-8step-8bit
 - Artefacto MLX 4-bit: https://huggingface.co/mlx-community/SenseNova-U1.5-8B-MoT-8step-4bit
-- Runtime sensenova-u1-swift: https://github.com/xocialize/sensenova-u1-swift
+- Runtime: https://github.com/xocialize/sensenova-u1-swift

@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Recherche et innovation - Le CEA, acteur majeur de la recherche au ...",
-      "url": "https://www.cea.fr/",
-      "snippet": "Le CEA est un acteur majeur de la recherche, au service de l'État, de l'économie et des citoyens. Il apporte des solutions concrètes …"
-    },
-    {
-      "title": "Accueil - cea.urssaf.fr",
-      "url": "https://www.cea.urssaf.fr/portail/",
-      "snippet": "Sep 3, 2026 · L'accès à votre espace employeur Cea sera perturbé à compter du 21 octobre. Cette indisponibilité temporaire est …"
-    },
-    {
-      "title": "CEA PARIS-SACLAY - Accueil",
-      "url": "https://www.cea.fr/paris-saclay/Pages/Accueil.aspx",
-      "snippet": "Acteur majeur de la recherche, du développement et de l'innovation, le CEA intervient dans quatre grands domaines : énergies bas …"
-    },
-    {
-      "title": "Commissariat à l'énergie atomique et aux énergies alternatives",
-      "url": "https://fr.wikipedia.org/wiki/Commissariat_%C3%A0_l%27%C3%A9nergie_atomique_et_aux_%C3%A9nergies_alternatives",
-      "snippet": "Le Commissariat à l'énergie atomique (CEA) est créé le 18 octobre 1945 par Charles de Gaulle avec à sa tête Frédéric Joliot-Curie …"
-    },
-    {
-      "title": "Centre de recherche CEA Paris-Saclay — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Centre_de_recherche_CEA_Paris-Saclay",
-      "snippet": "Le centre de recherche CEA Paris-Saclay, situé dans l' Essonne, au cœur de l' université Paris-Saclay, est le plus grand des neuf …"
-    }
-  ]
+  "sources": []
 }

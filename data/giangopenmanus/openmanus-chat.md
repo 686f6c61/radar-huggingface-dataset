@@ -2,97 +2,95 @@
 
 ## Resumen
 
-OpenManus Web Chat es un repositorio de Hugging Face publicado por el usuario `giangopenmanus` que, segun su model card, no contiene pesos de un modelo de lenguaje, sino el codigo fuente de compilacion de una imagen Docker para desplegar una interfaz web de chat con contrasena sobre el agente OpenManus. El propio autor lo describe como "build source" para una imagen Docker, sin claves de API, contrasenas, ficheros `.env` ni `config.toml`; los secretos se inyectan al arrancar el contenedor.
+OpenManus Web Chat es un repositorio de código fuente publicado en Hugging Face por el usuario `giangopenmanus`. No se trata de un modelo de lenguaje en sentido estricto, sino de la fuente de construcción de una imagen Docker para una interfaz web de chat con contraseña sobre el agente OpenManus, el framework de agentes open source mantenido por FoundationAgents. El propio autor lo describe como "build source" de una imagen Docker que no contiene claves de API ni secretos: estos se inyectan en el arranque del contenedor mediante variables de entorno.
 
-El componente de lenguaje no es un modelo propio: la aplicacion delega la inferencia en un endpoint compatible con OpenAI que apunta al modelo Gemini `gemini-3.5-flash-lite`. La aplicacion escucha en el puerto TCP 8080, persiste el historial de chat en una base de datos SQLite ubicada en `/data/chat.db` y expone un endpoint WebSocket en `/ws/chat` tras la autenticacion por contrasena.
+La aplicación escucha en el puerto TCP 8080, utiliza SQLite como almacén de historial de chat en `/data/chat.db` y delega la inferencia en un endpoint compatible con OpenAI que apunta al modelo Gemini `gemini-3.5-flash-lite`, con un fallback opcional a `deepseek-chat` cuando Gemini falla o devuelve un error 429. Incluye herramientas de agente como navegación con Playwright, correo temporal, generación de sitios estáticos y PHP/WordPress, y un sistema de automejora de la interfaz mediante borradores que un administrador aplica o revierte.
 
-Es relevante como ejemplo de empaquetado y despliegue de un agente conversacional en infraestructura de bajo coste (plan gratuito de blitz.cloud con 512 MB de RAM reservada), pero no constituye un modelo de IA open source evaluable: no hay pesos, no hay arquitectura de red neuronal publicada, no hay datos de entrenamiento ni benchmarks. Cualquier evaluacion de capacidades del modelo subyacente debe hacerse sobre Gemini `gemini-3.5-flash-lite`, no sobre este repositorio.
+Su relevancia es acotada: no aporta pesos de modelo ni arquitectura propia, sino un empaquetado de agente conversacional orientado a despliegues de bajo consumo (techo de 512 MB en el plan gratuito de blitz.cloud). Cualquier evaluación de capacidades del "modelo" debe remitirse al modelo subyacente (Gemini o DeepSeek), no a este repositorio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo de lenguaje; es codigo de aplicacion web sobre OpenManus y un endpoint compatible con OpenAI) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo Gemini `gemini-3.5-flash-lite` invocado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene un `Dockerfile` y codigo de servidor, no pesos en safetensors ni GGUF) |
-
-Otros datos tecnicos declarados en la model card:
-
-| Parametro | Valor |
-|---|---|
-| Puerto de escucha | TCP 8080 (`0.0.0.0`) |
-| Endpoint WebSocket | `/ws/chat` (tras login por contrasena) |
-| Persistencia | SQLite en `/data/chat.db` (carpeta `/data` como volumen persistente) |
-| Variables de entorno requeridas | `GEMINI_API_KEY`, `APP_PASSWORD`, `APP_SECRET`, `MOCK_AGENT` |
-| Comando de arranque | `uvicorn server:app --host 0.0.0.0 --port 8080 --proxy-headers` |
-| Navegador integrado | no incluido (sin Browser Use, Playwright ni Chromium) |
-| Descargas en Hugging Face | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-11-21 |
-| Fecha de actualizacion | 2026-11-21 |
+| Arquitectura | No aplica: repositorio de aplicación (agente OpenManus sobre FastAPI/uvicorn), no un modelo con pesos propios |
+| Parámetros totales | No disponible (no contiene pesos; la inferencia la realiza un modelo externo) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (depende del modelo subyacente Gemini/DeepSeek) |
+| Tipos de cuantización | No disponible (no aplica) |
+| Idiomas soportados | No disponible en la información proporcionada; la interfaz y los comandos del agente aparecen parcialmente en vietnamita |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (no contiene pesos; el artefacto es un Dockerfile y código de servidor) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de modelo que describir: el repositorio es una aplicacion web (servidor ASGI sobre Uvicorn, presumiblemente FastAPI por el comando `uvicorn server:app`) que actua como frontend y orquestador del agente OpenManus. La inferencia se externaliza a un endpoint compatible con OpenAI que sirve Gemini `gemini-3.5-flash-lite`. El entrypoint del contenedor genera `config/config.toml` a partir de la variable `GEMINI_API_KEY` y lanza el servidor.
+El repositorio no define un modelo entrenado. Su arquitectura es la de una aplicación web: un servidor `uvicorn` que expone `server:app` en `0.0.0.0:8080`, con endpoint WebSocket `/ws/chat` tras autenticación por contraseña (`APP_PASSWORD`) y firma de cookies (`APP_SECRET`). El entrypoint del contenedor genera `config/config.toml` a partir de `GEMINI_API_KEY` y arranca el servidor con `--proxy-headers`. La persistencia se resuelve con SQLite en `/data/chat.db`, y el estado de la interfaz y de las extensiones se guarda en `/data/ui_draft` y `/data/ext_draft`.
 
-No se documenta ningun proceso de entrenamiento, dataset, numero de tokens, RLHF, DPO ni innovacion tecnica de modelado. La unica decision de diseno reseñable es la exclusion deliberada de Browser Use, Playwright y Chromium para mantener el consumo de RAM cerca del limite de 512 MB del plan gratuito. Tampoco se especifica el framework web exacto ni la version de Python, y no se publican pesos, checkpoints ni artefactos de modelo.
+El agente se apoya en el framework OpenManus y en un enrutador que decide entre chat rápido y modo agente según la petición (por ejemplo, peticiones de nuevas funciones, micrófono o voz van a modo agente con 25 pasos; las tareas de creación de sitios web reciben 35 pasos). Incluye herramientas propias: `render` (SVG/HTML a PNG), `ui_asset`, `ui_check` (validación de JavaScript en Chromium headless), `site_preview`, `env_info`, `browser` (Playwright headless), `temp_mail` (mail.tm con fallback a guerrillamail) y un mecanismo de automejora que edita borradores de UI y extensiones que el administrador aplica o revierte. No hay datos de entrenamiento, RLHF ni DPO porque no se entrena ningún modelo.
 
 ## Capacidades
 
-- Interfaz de chat web protegida por contrasena (`APP_PASSWORD`) con sesion firmada mediante `APP_SECRET`.
-- Conversacion multi-turno con historial persistido en SQLite (`/data/chat.db`).
-- Canal de comunicacion en tiempo real mediante WebSocket en `/ws/chat`.
-- Orquestacion de un agente OpenManus: el repositorio integra el agente y delega el razonamiento y la generacion en Gemini `gemini-3.5-flash-lite`.
-- Modo simulado (`MOCK_AGENT=1`) para pruebas sin consumir API real.
-- Despliegue reproducible en contenedor con inyeccion de secretos en tiempo de ejecucion, sin secretos en el repositorio.
-- No incluye navegacion web automatizada ni capacidades de vision, audio o tool calling propias; cualquier capacidad de ese tipo depende del modelo Gemini subyacente y de las herramientas que OpenManus exponga.
+- Chat conversacional multi-turno con historial persistente en SQLite y continuación de contexto en respuestas de seguimiento breves.
+- Modo agente con razonamiento multi-paso (hasta 25 o 35 pasos según el tipo de tarea) para construir sitios web, extensiones y borradores de interfaz.
+- Generación de sitios estáticos y PHP/WordPress en `/data/siteroot/sites/<name>/`, servidos públicamente con sandbox CSP.
+- Ejecución de PHP 8.3 CLI con extensiones sqlite/pdo_sqlite, mbstring, xml, curl, gd y zip; WordPress sobre SQLite mediante el plugin oficial sqlite-database-integration y WP-CLI.
+- Navegación web automatizada con Playwright headless (goto, click, fill, press, select, check, scroll, captura de pantalla).
+- Correo temporal para flujos de registro o verificación.
+- Carga de archivos de hasta 20 MB con arrastrar y soltar o pegar; las imágenes se envían a la visión de Gemini.
+- Panel de administración `/admin` con chats, skills, archivos, correo, agentes, usuarios, claves y actualizaciones.
+- Fallback automático de Gemini a DeepSeek ante errores, 429 o timeout, con insignia que indica el modelo que respondió.
+- Automejora de la interfaz mediante borradores aplicables y reversibles por el administrador.
+- Conciencia del entorno: resumen de host, SO, CPU, RAM, disco y binarios disponibles en el prompt de sistema.
 
 ## Casos de uso
 
-- Despliegue de un chat privado de bajo coste: el contenedor se publica en blitz.cloud con 512 MB de RAM reservada y 1 GB de almacenamiento para `/data`, adecuado para uso personal o demos internas con acceso restringido por contrasena.
-- Prototipado de agentes OpenManus sin infraestructura propia: al no incluir Playwright ni Chromium, el arranque es rapido y el consumo de memoria se mantiene dentro de limites de planes gratuitos.
-- Evaluacion de flujos conversacionales con historial persistente: la base SQLite en `/data/chat.db` permite conservar sesiones entre reinicios si se declara `/data` como carpeta persistente.
-- Integracion en pipelines de CI/CD como servicio de pruebas: el modo `MOCK_AGENT=0`/`1` y la configuracion por variables de entorno facilitan levantar instancias efimeras con `podman run --env-file`.
-- Demostraciones con autenticacion sencilla: la combinacion de `APP_PASSWORD` y `APP_SECRET` permite exponer una instancia publica sin construir un sistema de usuarios completo.
-- Base para extender OpenManus con interfaz web: el codigo sirve como punto de partida para anadir herramientas, cambiar el proveedor LLM o incorporar persistencia distinta de SQLite.
-- Entornos con requisitos de no exposicion de secretos: el patron de inyeccion en tiempo de arranque evita versionar claves de API y contrasenas en el repositorio.
+- Asistente conversacional privado para un equipo pequeño: el despliegue con contraseña, cookies firmadas y secretos inyectados en el arranque permite ofrecer un chat interno sin exponer claves de API en el repositorio, con historial persistente en SQLite.
+- Generación de sitios web sencillos por encargo: el modo agente crea sitios estáticos o PHP en `/data/siteroot/sites/`, los previsualiza con capturas de móvil y escritorio y los publica en `/sites/<name>/`, lo que sirve para prototipos y páginas de aterrizaje.
+- Despliegue de WordPress ligero sin MySQL: la imagen incluye PHP 8.3 y WP-CLI con SQLite, adecuado para entornos con recursos muy limitados donde no se quiere mantener un servidor de base de datos.
+- Automatización de tareas web con navegador: la herramienta `browser` sobre Playwright permite rellenar formularios, extraer texto de páginas y tomar capturas en flujos de verificación o scraping ligero.
+- Pruebas de registro y verificación de cuentas: la herramienta `temp_mail` con mail.tm y fallback a guerrillamail facilita validar flujos de alta sin usar buzones reales.
+- Iteración de interfaz asistida: el ciclo de borradores de UI con `ui_check`, mockups y botones de aplicar, revertir o descartar permite que un administrador valide cambios de interfaz generados por el agente antes de publicarlos.
+- Despliegue de bajo coste en planes gratuitos: el diseño sin Playwright ni Chromium en la imagen base y el uso de SQLite mantienen el consumo cerca del techo de 512 MB de blitz.cloud, útil para demos y entornos de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el repositorio no ejecuta un modelo local. La inferencia ocurre en la API de Gemini.
-- RAM: la model card indica un limite de 512 MB en el plan gratuito de blitz.cloud, con reserva de 512 MB y pico de hasta 1,5 GB; el autor advierte que el tamano "small" por defecto es ajustado.
-- Almacenamiento: 1 GB reservado para la carpeta persistente `/data`.
-- GPU: no se requiere GPU local; el despliegue recomendado es en la nube (blitz.cloud) o en un contenedor local con `podman`.
-- Opciones de despliegue: Docker o Podman con el `Dockerfile` de la raiz del repositorio, y Uvicorn como servidor ASGI. No se mencionan vLLM, llama.cpp, Ollama ni TGI porque no hay pesos locales.
-- Latencia y throughput: no disponibles; dependen de la red y de la API de Gemini. La model card indica que el plan gratuito duerme la aplicacion tras 15 minutos sin visita de navegador y tarda unos 10 segundos en despertar, y que los pings programaticos no la reactivan.
+- El repositorio no ejecuta inferencia local: el consumo de GPU depende del proveedor del modelo subyacente (Gemini o DeepSeek), no de esta imagen.
+- Memoria del contenedor: el autor recomienda 512 MB reservados con ráfaga hasta 1,5 GB en blitz.cloud; el plan "small" por defecto resulta ajustado.
+- Almacenamiento: reserva de 1 GB para la carpeta persistente `/data`.
+- CPU: sin requisitos publicados; el proceso PHP en reposo consume unos 25 MB y alrededor de 50 MB tras servir páginas de WordPress.
+- GPU recomendadas: no aplica para esta imagen; para el modelo subyacente, no disponible.
+- Cabe en GPU de consumo: no aplica (no hay pesos que cargar).
+- Opciones de despliegue: Docker o Podman con `--env-file` para los secretos, y despliegue gestionado en blitz.cloud apuntando al Dockerfile raíz.
+- Latencia y throughput: no disponibles; el plan gratuito de blitz.cloud duerme la aplicación tras 15 minutos sin visitas de navegador y la despierta en unos 10 segundos, y los pings programáticos no la reactivan.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo de lenguaje y no se han identificado en la informacion proporcionada alternativas comparables de la misma categoria (aplicaciones web autoalojadas sobre OpenManus). Como referencia, el modelo que consume es Gemini `gemini-3.5-flash-lite`, pero no se dispone de datos de parametros, contexto ni benchmarks en la informacion facilitada.
+| Proyecto | Naturaleza | Modelo subyacente | Licencia | Despliegue |
+|---|---|---|---|---|
+| OpenManus Web Chat (este repositorio) | Aplicación web de agente empaquetada en Docker | Gemini `gemini-3.5-flash-lite` con fallback a `deepseek-chat` | No disponible | Docker, blitz.cloud |
+| OpenManus (FoundationAgents) | Framework de agentes open source | Configurable por el usuario | No disponible en la información proporcionada | Local, según configuración |
+| Interfaces de chat genéricas autoalojadas | Aplicación web de chat | Configurable | Variable según proyecto | Docker, VPS |
+
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no contiene pesos, tokenizador ni configuracion de inferencia; no puede evaluarse con benchmarks de MMLU, HumanEval o GSM8K.
-- La licencia no esta declarada, lo que impide determinar si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier uso en produccion.
-- Dependencia total de un servicio externo (Gemini `gemini-3.5-flash-lite`) y de la disponibilidad y politica de precios de su API.
-- La ausencia de Playwright y Chromium limita las capacidades del agente OpenManus a tareas que no requieran navegacion web.
-- El plan gratuito de blitz.cloud duerme la aplicacion tras 15 minutos de inactividad y no responde a pings programaticos, lo que puede romper integraciones automatizadas.
-- El limite de 512 MB de RAM es ajustado segun el propio autor; picos de hasta 1,5 GB pueden provocar reinicios.
-- Sin datos publicados sobre sesgos, alucinacion o calidad multilingue; cualquier evaluacion de ese tipo debe hacerse sobre el modelo Gemini subyacente.
-- La fecha de creacion y actualizacion (2026-11-21) y el nombre del modelo Gemini (`gemini-3.5-flash-lite`) no han podido verificarse con fuentes independientes en la informacion disponible.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni de mantenimiento por parte de la comunidad.
+- No es un modelo de lenguaje: no contiene pesos, tokenizador ni arquitectura de red neuronal; evaluarlo como modelo carece de sentido.
+- La licencia no está declarada, lo que impide determinar si el uso comercial está permitido; conviene contactar con el autor antes de un despliegue productivo.
+- Dependencia crítica de servicios externos: sin `GEMINI_API_KEY` válida el chat no funciona, y el fallback a DeepSeek requiere `DEEPSEEK_API_KEY`.
+- El plan gratuito de blitz.cloud duerme la aplicación tras 15 minutos de inactividad y solo la despierta una visita de navegador, lo que rompe integraciones programáticas.
+- El techo de 512 MB es ajustado; el propio autor advierte que el tamaño "small" por defecto queda justo y que Playwright y Chromium se excluyen de la imagen base por ese motivo.
+- La documentación de cambios está parcialmente en vietnamita (comandos como "áp dụng", "khôi phục", "hủy", "tiếp tục"), lo que puede dificultar su uso a equipos no familiarizados con ese idioma.
+- El agente puede instalar herramientas por sí mismo en `/data/bin` y `/data/pylib` y ejecutar comandos de shell, lo que amplía la superficie de ataque; el aislamiento depende de la configuración del contenedor.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin pipeline ni idiomas declarados, lo que indica ausencia de validación por parte de la comunidad.
+- Riesgo de alucinación y sesgos: heredados del modelo subyacente (Gemini o DeepSeek), no documentados en esta ficha.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/giangopenmanus/openmanus-chat
-- Proyecto OpenManus: https://github.com/FoundationAgents/OpenManus
-- Panel de blitz.cloud: https://dashboard.blitz.cloud
+- OpenManus (FoundationAgents) en GitHub: https://github.com/FoundationAgents/OpenManus
+- Panel de despliegue blitz.cloud: https://dashboard.blitz.cloud
+- API de DeepSeek: https://api.deepseek.com

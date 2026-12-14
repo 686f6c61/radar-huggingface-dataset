@@ -2,111 +2,98 @@
 
 ## Resumen
 
-MemDraft es un conjunto de artefactos de decodificación especulativa (drafters) para llama.cpp, no un modelo de lenguaje en sentido estricto. Lo desarrolla Cyronius y su función es acelerar la inferencia de un modelo objetivo concreto, en este caso Qwen3.5-9B, sin necesidad de un modelo borrador separado. En lugar de proponer tokens con una red neuronal adicional, MemDraft los extrae de una tabla de búsqueda construida a partir de texto generado por el propio modelo objetivo, y un pequeño reranker MLP selecciona entre las propuestas.
+MemDraft es un método de decodificación especulativa para llama.cpp que no requiere un modelo borrador independiente. En lugar de ejecutar una red neuronal auxiliar para proponer tokens candidatos, utiliza una tabla de búsqueda (`.mdt`) que almacena, para cada contexto de 1 a 6 tokens, el token que el modelo objetivo escribió con más frecuencia a continuación, junto con la tasa de acierto observada en texto de validación. El modelo objetivo verifica cada propuesta como en cualquier decodificación especulativa, de modo que el texto generado es siempre el del modelo grande.
 
-El repositorio contiene dos ficheros por modelo objetivo: una tabla `.mdt` de 256 MiB y un reranker `.mdr` de 124 MiB, con un total de 0,4 GB. Se cargan mediante un plugin de llama.cpp que hay que compilar y aplicar sobre el árbol de llama.cpp, según se detalla en el repositorio de GitHub del proyecto. La tabla está especializada en dominio de código y se ha construido con 77,5 millones de tokens.
+Lo desarrolla Cyronius y se publica bajo licencia Apache 2.0. El repositorio incluye un drafter preconstruido para Qwen3.5-9B orientado a código, con una tabla de 256 MiB y un reranker de 124 MiB. La innovación clave es el coste: un paso de borrador cuesta unos 60 µs con reranker y 3 µs sin él, lo que permite que incluso aciertos parciales se traduzcan en aceleración neta.
 
-La relevancia de este lanzamiento es práctica: ofrece ganancias de velocidad de entre 1,85x y 3,57x en cargas de trabajo de código sobre Qwen3.5-9B cuantizado a Q4_K_M, con verificación sin pérdida (lossless) y una degradación de pass@1 en HumanEval de 83,5% frente a 84,8% del decodificado plano, atribuida a que el decodificado por lotes de llama.cpp no es bit-exacto.
+El interés actual reside en que elimina la necesidad de alojar un segundo modelo en memoria, algo crítico en despliegues con VRAM ajustada o en hardware integrado. Las mediciones publicadas sobre un mini PC con AMD Strix Halo muestran aceleraciones de hasta 3,04× en HumanEval con Qwen3.5-4B, manteniendo la distribución de salida del modelo objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla de búsqueda de n-gramas (`.mdt`) más reranker MLP (`.mdr`) para decodificación especulativa |
-| Parametros totales | No disponible (el reranker es un MLP pequeño; no se publica el recuento) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo objetivo Qwen3.5-9B) |
-| Tipos de cuantizacion | No aplica al drafter; el modelo objetivo de referencia se usa en Q4_K_M |
-| Idiomas soportados | No disponible (la tabla se construyó con texto en inglés mayoritariamente: OSS-Instruct, GSM8K, MATH, UltraChat) |
-| Licencia | Apache 2.0 (ficheros derivados de los pesos de Qwen3.5-9B); el código de MemDraft es MIT |
-| Formato de pesos | `.mdt` (tabla de búsqueda) y `.mdr` (reranker MLP) |
-| Modelo objetivo | Qwen/Qwen3.5-9B |
-| Dominio del drafter | Código |
-| Tamano de la tabla | 256 MiB |
-| Tamano del reranker | 124 MiB |
-| Hash de vocabulario | `c52114e74bc3a20f` (248.070 tokens) |
-| Tokens de construccion de la tabla | 77,5 M tokens; 14,8 M entradas (contextos vistos al menos 3 veces) |
-| Integracion | Plugin de llama.cpp (`--spec-type ngram-simple,plugin`) |
+| Arquitectura | Plugin de decodificación especulativa basada en tabla de búsqueda (lookup) más reranker MLP opcional; no es un modelo transformer autónomo |
+| Parametros totales | No aplica (tabla de 256 MiB y reranker de 124 MiB para el drafter de Qwen3.5-9B) |
+| Parametros activos | No aplica |
+| Longitud de contexto | Depende del modelo objetivo; la tabla indexa contextos de 1 a 6 tokens |
+| Tipos de cuantizacion | No aplica al drafter; los modelos objetivo medidos usan Q4_K_M |
+| Idiomas soportados | No disponible (el drafter publicado está orientado a código y texto de chat/matemáticas en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.mdt` (tabla de búsqueda) y `.mdr` (reranker); plugin `libmemdraft.so` para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-MemDraft no entrena un modelo borrador generativo. Construye una tabla de búsqueda de n-gramas a partir de texto generado por el modelo objetivo y, en tiempo de inferencia, propone tokens consultando esa tabla. Un reranker MLP de pequeño tamaño elige entre las propuestas de la tabla; este reranker se ha ajustado sobre posiciones del código generado por el 9B e incorpora proyecciones de 64 dimensiones de los embeddings de tokens del modelo objetivo. La verificación de las propuestas la realiza el modelo objetivo, de modo que el resultado es lossless respecto al decodificado del propio modelo.
+MemDraft no es un modelo generativo, sino un mecanismo de borrador que se integra en llama.cpp mediante el flag `--spec-type plugin`. En cada paso propone tokens desde dos fuentes: una tabla estática cargada al arrancar, que para cada uno de los últimos 1 a 6 tokens almacena el siguiente token más probable y su tasa de acierto en texto reservado, y una tabla dinámica construida durante la propia petición sobre el prompt y los tokens ya generados. Un reranker opcional, un MLP pequeño que opera sobre las propuestas y proyecciones de 64 dimensiones de los embeddings de tokens del modelo objetivo, selecciona entre candidatos. El sistema siempre redacta un número fijo de tokens (`pad=1`), lo que evita reconstruir el grafo de cómputo de llama.cpp.
 
-La tabla se construyó con 77,5 millones de tokens de texto, conservando solo contextos observados al menos tres veces, lo que da 14,8 millones de entradas. La composición es: respuestas del 9B a unos 74.000 prompts de Magicoder-OSS-Instruct-75K con temperatura 0 y modo thinking desactivado; las soluciones gpt-3.5 del propio dataset; y texto de chat y matemáticas generado por el 9B a partir de prompts de GSM8K, MATH, OpenThoughts y UltraChat. El drafter se puede combinar con el cabezal MTP del 9B (1 token) y con `ngram-simple` de llama.cpp antes de aplicar MemDraft (3 tokens).
+El drafter publicado para Qwen3.5-9B se construyó offline a partir de unos 40M de tokens generados, con 77,5M de tokens contados en la tabla y 14,8M de entradas conservadas (contextos vistos al menos 3 veces). La composición incluye respuestas del propio Qwen3.5-9B a unas 74.000 prompts de Magicoder-OSS-Instruct-75K con temperatura 0 y thinking desactivado, las soluciones gpt-3.5 de ese mismo dataset (excluyendo los prompts reservados) y texto de chat y matemáticas generado por el 9B a partir de GSM8K, MATH, OpenThoughts y UltraChat. El reranker se ajustó sobre posiciones de código del 9B. La tabla es compatible con cualquier modelo que comparta el tokenizador de la familia Qwen3.5/3.6/3.8 (248.070 tokens), verificado mediante un hash de vocabulario que el plugin comprueba y rechaza si no coincide.
 
 ## Capacidades
 
-- Aceleración de decodificación especulativa sobre Qwen3.5-9B en llama.cpp, con verificación lossless de las propuestas.
-- Propuesta de hasta 3 tokens por paso mediante tabla de búsqueda, con reranker opcional para seleccionar entre candidatos.
-- Combinación con otras técnicas de drafting de llama.cpp: `ngram-simple` y el cabezal MTP del modelo objetivo.
-- Especialización en dominio de código: la tabla se construyó con código generado por el 9B y soluciones de OSS-Instruct.
-- Compatibilidad de la tabla con cualquier modelo que use el tokenizador de la familia Qwen3.5/3.6/3.8 (248.070 tokens), validada por `vocab_hash`.
-- El reranker se carga con otros modelos de la familia, aunque no se ha medido su rendimiento en ellos.
-- No es un modelo generativo: no produce texto por sí mismo, no soporta tool calling ni agentes, y su "capacidad" es exclusivamente acelerar el modelo objetivo.
+- Aceleración de decodificación sin modelo borrador adicional: propone tokens mediante búsqueda en tabla y deja la verificación al modelo objetivo.
+- Compatibilidad con el drafter `ngram-simple` de llama.cpp, que captura copias largas del prompt (hasta 48 tokens tras una coincidencia de 12); MemDraft actúa cuando `ngram-simple` no encuentra coincidencia.
+- Integración opcional con la cabeza de predicción multi-token (MTP) de Qwen3.5 para el primer token, continuando MemDraft desde ahí.
+- Funcionamiento con modelos cuantizados Q4_K_M sobre backend Vulkan de llama.cpp.
+- Reutilización de un único drafter en varios tamaños de la misma familia (medido en 0.8B, 2B, 4B y 9B).
+- Construcción de drafters personalizados para otros modelos mediante scripts offline (no se construyen durante el servicio).
+- Salida idéntica en distribución a la del modelo objetivo, ya que este verifica cada token propuesto.
 
 ## Casos de uso
 
-- Servido de Qwen3.5-9B para asistencia de código en producción: el drafter de código acelera la generación de respuestas de programación, con ganancias medidas de 1,85x a 3,57x según la carga, lo que reduce el coste por token en entornos de autocompletado o chat de código.
-- Autocompletado en IDE o editor: al estar especializado en código y ser lossless, puede desplegarse tras un `llama-server` para completar fragmentos con baja latencia en GPUs de consumo.
-- Evaluación de pipelines de generación de código: el drafter permite ejecutar baterías tipo HumanEval más rápido (3,29x a 3,57x) manteniendo la calidad del modelo objetivo, útil para iterar sobre prompts y configuraciones.
-- Despliegue en hardware de gama media: con el modelo objetivo en Q4_K_M y el drafter como plugin, se puede servir en una GPU integrada (el autor reporta un AMD Radeon 8060S vía Vulkan) manteniendo velocidades superiores al decodificado plano.
-- Reducción de coste en inferencia por lotes: en tareas de generación de código a gran escala (por ejemplo, síntesis de tests o documentación) el ahorro de pasos de decodificación se traduce en menor tiempo de GPU.
-- Investigación en decodificación especulativa: sirve como referencia reproducible para comparar drafting basado en tabla frente a drafting con modelo borrador o MTP, ya que el autor publica metodología, hashes y métricas.
-- Integración en servidores llama.cpp existentes: al ser un plugin, se puede añadir a un despliegue ya operativo de Qwen3.5-9B sin cambiar el modelo servido.
+- Servicio de generación de código en producción: el drafter de código para Qwen3.5-9B acelera entre 1,84× y 2,96× en prompts de programación y HumanEval, reduciendo el coste por token en endpoints de autocompletado o generación de funciones.
+- Despliegue en hardware integrado o de gama baja: al no requerir un segundo modelo en memoria, encaja en mini PCs con GPU integrada como el Ryzen AI Max+ 395, donde alojar un borrador neuronal independiente competiría por los 128 GB de memoria compartida.
+- Inferencia en el borde con llama.cpp: el plugin se carga con `--spec-type plugin` y funciona sobre Vulkan, lo que permite acelerar modelos Q4_K_M en equipos sin GPU dedicada de datacenter.
+- Reducción de latencia en asistentes de código interactivos: la decodificación especulativa con 3 tokens de borrador disminuye el tiempo hasta el primer bloque completo en tareas de generación de funciones, donde las respuestas copian con frecuencia fragmentos del prompt.
+- Evaluación comparativa de técnicas de decodificación especulativa: sirve como referencia reproducible para medir el equilibrio entre coste de borrador y tasa de aceptación en distintos tamaños de modelo.
+- Sustitución de drafters neuronales en pipelines existentes de llama.cpp: equipos que ya usan decodificación especulativa con un modelo borrador pueden cambiar a MemDraft para liberar VRAM y simplificar el despliegue, manteniendo el modelo objetivo sin cambios.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor con Qwen3.5-9B Q4_K_M en AMD Radeon 8060S vía Vulkan, decodificado greedy, frente a decodificado plano (38 tok/s):
+Resultados publicados por el autor sobre un mini PC AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S, 128 GB compartidos), modelos Q4_K_M, backend Vulkan, decodificación greedy, 12 prompts de código OSS-Instruct reservados y problemas 0-11 de HumanEval:
 
-| Configuracion | Prompts de codigo (12 OSS-Instruct, 2 rondas) | HumanEval (12 problemas) |
-|---|---:|---:|
-| `ngram-simple` y luego MemDraft (3 tokens) | 1,85x | 3,29x |
-| `ngram-simple`, luego cabezal MTP del 9B (1 token), luego MemDraft (3 tokens) | 2,14x | 3,57x |
-| `draft-mtp` de llama.cpp en solitario (referencia) | 1,94x | 2,30x |
+| Modelo | Decodificación simple | Prompts de código | HumanEval |
+|---|---:|---:|---:|
+| Qwen3.5-0.8B | 244 tok/s | 451 tok/s (1,85×) | 626 tok/s (2,54×) |
+| Qwen3.5-2B | 136 tok/s | 248 tok/s (1,83×) | 352 tok/s (2,58×) |
+| Qwen3.5-4B | 65 tok/s | 110 tok/s (1,69×) | 199 tok/s (3,04×) |
+| Qwen3.5-9B | 38 tok/s | 70 tok/s (1,84×) | 113 tok/s (2,96×) |
 
-Calidad: sobre los 164 problemas de HumanEval, pass@1 fue 83,5% con MemDraft y 84,8% con decodificado plano. El autor atribuye la diferencia a que el decodificado por lotes de llama.cpp no es bit-exacto y algunos outputs divergen en empates cercanos.
-
-Respuestas retenidas, estimación offline con los costes de paso medidos en GPU del 9B, drafting de 3 tokens: 2,01 tokens por paso y 1,65x previsto con reranker; 1,86 tokens por paso y 1,53x sin reranker.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval pass@1, GSM8K) en la información disponible; las cifras anteriores miden velocidad de decodificación, no precisión.
 
 ## Requisitos de hardware
 
-- El drafter añade 256 MiB (tabla) más 124 MiB (reranker) sobre el modelo objetivo; el total del repo es de 0,4 GB.
-- Requiere el modelo objetivo Qwen3.5-9B, de referencia en Q4_K_M; la VRAM depende de esa cuantización y de la longitud de contexto configurada.
-- GPU de referencia del autor: AMD Radeon 8060S (GPU integrada) vía Vulkan, con 38 tok/s en decodificado plano.
-- Cabe en GPU de consumo; el autor no publica requisitos mínimos de VRAM ni mediciones en RTX 4090, A100 o H100.
-- Despliegue mediante `llama-server` de llama.cpp con el plugin de MemDraft compilado y aplicado sobre el árbol de llama.cpp.
-- Parámetros de carga: `--spec-type ngram-simple,plugin`, `--spec-plugin-n-max 3`, `--spec-plugin` apuntando a `libmemdraft.so` y `--spec-plugin-args` con `table`, `reranker`, `pad` y `vocab_hash`.
-- Throughput: ganancias relativas de 1,85x a 3,57x sobre 38 tok/s según carga; no se publican latencias absolutas por token ni throughput en otras GPU.
-- No se documenta soporte para vLLM, TGI ni Ollama; la integración es exclusiva de llama.cpp vía plugin.
+- VRAM adicional para el drafter: 256 MiB (tabla) más 124 MiB (reranker) en el caso de Qwen3.5-9B, frente a los varios GB que ocuparía un modelo borrador neuronal.
+- GPU recomendadas: cualquier GPU compatible con el backend Vulkan de llama.cpp; las mediciones se hicieron en una Radeon 8060S integrada.
+- Cabe en GPU de consumo: sí, el drafter añade menos de 400 MiB; el límite lo marca el modelo objetivo (Qwen3.5-9B en Q4_K_M requiere aproximadamente 5-6 GB).
+- Opciones de despliegue: llama.cpp con el parche del repositorio de GitHub y el plugin `libmemdraft.so` cargado mediante `--spec-type plugin`; compatible con el drafter `ngram-simple` y con la cabeza MTP de Qwen3.5.
+- Latencia del paso de borrador: unos 60 µs con reranker y 3 µs sin él.
+- Throughput medido: de 38 a 244 tok/s en decodificación simple según tamaño, y de 70 a 626 tok/s con MemDraft según tamaño y conjunto de prompts.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Modelo borrador separado | Ganancia medida (codigo / HumanEval) | Licencia | Disponibilidad |
+| Alternativa | Tipo | Coste de borrador | Modelos compatibles | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MemDraft (este repo) | Tabla de búsqueda + reranker MLP | No | 1,85x-3,57x | Apache 2.0 (ficheros), MIT (código) | Hugging Face y GitHub |
-| `draft-mtp` de llama.cpp | Cabezal MTP del modelo objetivo | No | 1,94x / 2,30x | Según llama.cpp | Incluido en llama.cpp |
-| `ngram-simple` de llama.cpp | Búsqueda de n-gramas simple | No | No disponible de forma aislada | Según llama.cpp | Incluido en llama.cpp |
-| Drafting con modelo borrador dedicado | Modelo pequeño independiente | Sí | No disponible en esta informacion | Variable | Variable |
+| MemDraft | Tabla de búsqueda más reranker MLP | 60 µs con reranker, 3 µs sin él | Familia Qwen3.5/3.6/3.8 (mismo tokenizador) | Apache 2.0 | Hugging Face y GitHub |
+| `ngram-simple` (llama.cpp) | Búsqueda de n-gramas en la propia petición | Muy bajo | Cualquier modelo en llama.cpp | MIT (llama.cpp) | Incluido en llama.cpp |
+| Modelo borrador neuronal (p. ej. Qwen3.5-0.8B como drafter de 9B) | Transformer pequeño | Milisegundos por paso | Requiere emparejamiento específico | Según el modelo | Hugging Face |
+| Cabeza MTP de Qwen3.5 | Capa adicional del propio modelo | Bajo | Solo modelos que la incluyen | Según el modelo | Incluida en el modelo |
 
-No se dispone de comparaciones publicadas con drafters de terceros para Qwen3.5-9B en la información proporcionada.
+No se dispone de datos comparativos de aceleración frente a drafters neuronales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling, agentes ni multimodalidad. Solo acelera Qwen3.5-9B.
-- La tabla está especializada en código; su rendimiento en otros dominios (chat general, matemáticas puras, texto largo) no se ha medido ni publicado.
-- El reranker se entrenó contra el 9B; se carga con otros modelos de la familia Qwen3.5/3.6/3.8, pero su rendimiento en ellos no está medido.
-- El plugin rechaza tokenizadores distintos al hash `c52114e74bc3a20f`; no es portable a otras familias de modelos sin reconstruir la tabla.
-- Requiere compilar y aplicar un parche sobre llama.cpp, lo que añade complejidad operativa y dependencia de la versión del árbol.
-- La calidad no es idéntica al decodificado plano: pass@1 cae de 84,8% a 83,5% en HumanEval por la falta de bit-exactitud del decodificado por lotes de llama.cpp.
-- Las mediciones de velocidad proceden de una única configuración de hardware (Radeon 8060S, Vulkan, Q4_K_M); no hay datos en NVIDIA, CUDA ni otras cuantizaciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y solo un modelo objetivo soportado; es un proyecto incipiente.
-- Licencia Apache 2.0 para los ficheros del drafter y MIT para el código; el uso comercial está permitido, pero conviene verificar la licencia del modelo objetivo y de los datasets empleados en la construcción de la tabla.
-- Riesgo de sesgos heredados del texto usado para construir la tabla (OSS-Instruct, GSM8K, MATH, OpenThoughts, UltraChat) y del propio Qwen3.5-9B.
-- No hay información sobre idiomas distintos del inglés en la construcción de la tabla.
+- Cobertura limitada: solo se ha medido con modelos Qwen3.5 y únicamente en código; los tamaños 27B y 35B-A3B no están medidos.
+- En conversación general, una tabla anterior solo alcanzó 1,09× de aceleración, por lo que el beneficio fuera de código es marginal.
+- La tabla está atada al tokenizador mediante `vocab_hash`; cualquier modelo con otro vocabulario es rechazado por el plugin.
+- Requiere un parche de llama.cpp y compilar el plugin `libmemdraft.so`; no funciona con llama.cpp estándar sin modificaciones.
+- La construcción de drafters nuevos es un proceso offline costoso: el drafter publicado consumió unos 40M de tokens generados, con 14 horas en una A40 alquilada.
+- El reranker se entrenó contra el 9B; ayuda en los tamaños menores, pero no está optimizado para ellos.
+- Las mediciones proceden de un único entorno (una GPU integrada, backend Vulkan, decodificación greedy) y podrían no trasladarse a otras configuraciones.
+- Licencia Apache 2.0 permite uso comercial, pero el rendimiento y la calidad dependen del modelo objetivo subyacente y de sus propias condiciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Cyronius/memdraft
-- Repositorio GitHub de MemDraft: https://github.com/Cyronius/memdraft
-- Modelo objetivo Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo en Hugging Face: https://huggingface.co/Cyronius/memdraft
+- Carpeta del drafter para Qwen3.5-9B: https://huggingface.co/Cyronius/memdraft/tree/main/qwen3.5-9b
+- Repositorio GitHub: https://github.com/Cyronius/memdraft
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Dataset Magicoder-OSS-Instruct-75K: https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K

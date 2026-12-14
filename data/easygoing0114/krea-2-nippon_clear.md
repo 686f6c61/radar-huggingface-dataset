@@ -2,110 +2,98 @@
 
 ## Resumen
 
-Krea-2-Nippon_clear es un modelo de generación de imágenes texto-a-imagen publicado por el desarrollador independiente easygoing0114 en Hugging Face. Se trata de un merge del checkpoint Krea-2-Turbo_clear con el LoRA Nippon (disponible en Civitai) seguido de una ronda completa de reajuste ("full round of re-tuning"), orientado a reforzar la estética japonesa y el estilo anime manteniendo capacidad fotorrealista.
+Krea-2-Nippon_clear es un modelo de generacion de imagenes texto-a-imagen obtenido mediante la fusion del LoRA Nippon dentro del checkpoint Krea-2-Turbo_clear, seguido de un reajuste completo (re-tuning) del modelo resultante. Lo publica el usuario easygoing0114 en Hugging Face y esta orientado a producir ilustraciones con estetica japonesa marcada, tanto en estilos anime como fotorealistas, con mayor nivel de detalle en elementos esteticos nipones y una paleta de color mas saturada —especialmente en tonos azules— que el modelo base.
 
-El modelo se distribuye principalmente como un checkpoint en formato safetensors BF16 (24,5 GB por archivo según CivArchive), dentro de un repositorio de 85,5 GB que incluye imágenes de comparación y flujos de trabajo de ComfyUI. El pipeline declarado emplea el text encoder Qwen3-VL 4B y el VAE qwen_image_vae del ecosistema Krea-2, ambos publicados por Comfy-Org.
+El modelo se distribuye como un checkpoint de difusion completo (repo de 85,5 GB) para su uso en ComfyUI, con text encoder Qwen3-VL 4B y VAE de Qwen Image. No es un modelo de lenguaje: no procesa texto ni razona, sino que transforma prompts textuales en imagenes. Su interes practico radica en que condensa en un unico checkpoint el efecto de un LoRA de estilo japones sin necesidad de encadenar LoRAs adicionales, manteniendo el regimen de pocos pasos del modelo Turbo del que deriva.
 
-Su relevancia práctica está en dos puntos: la inferencia en muy pocos pasos (8-12 con sampler euler y scheduler normal) y la incorporación de una estética japonesa más detallada, con mayor saturación y azules más profundos que el modelo original, según las comparaciones del autor. La licencia, sin embargo, restringe el uso a fines no comerciales.
+La informacion publicada es escasa: no hay datos de arquitectura interna, numero de parametros, contexto ni benchmarks. La model card se limita a describir la fusion, comparativas visuales, flujos de ComfyUI y ajustes de muestreo recomendados. La licencia es "other" y restringe el uso a fines no comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de difusion texto-a-imagen del ecosistema Krea-2; detalles del backbone no publicados) |
-| Parametros totales | No disponible |
-| Longitud de contexto | No aplicable / no disponible (text encoder Qwen3-VL 4B, longitud de contexto no especificada) |
-| Tipos de cuantizacion | BF16 en el checkpoint publicado; las guias del autor comparan BF16, Int8_ConvRot, FP8_svd_scaled, MXFP8 y NVFP4 |
-| Idiomas soportados | No disponible (las guias y la documentacion estan en ingles y japones; no se declara cobertura multilingue de prompts) |
-| Licencia | Otra: krea-2-community-license + licencia personalizada no comercial del LoRA Nippon. Solo uso no comercial |
-| Formato de pesos | safetensors (checkpoint BF16); flujos de trabajo en formato de workflow de ComfyUI embebido en PNG |
-| Tipo de modelo | Text-to-image (checkpoint fusionado + reajuste) |
-| Text encoder | Qwen3-VL 4B (Comfy-Org/Krea-2) |
-| VAE | qwen_image_vae (Comfy-Org/Krea-2) |
-| Muestreador recomendado | euler |
-| Scheduler recomendado | normal |
-| Pasos recomendados | 8-12 |
-| Tamano del repositorio | 85,5 GB (checkpoint BF16 de 24,5 GB) |
-| Fecha de publicacion | 22 de octubre de 2026 |
+| Arquitectura | Modelo de difusion texto-a-imagen (detalles internos no disponibles); derivado de Krea-2-Turbo_clear |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a difusion; el prompt se procesa con text encoder Qwen3-VL 4B) |
+| Tipos de cuantizacion | no especificados en la model card; el autor publica comparativas externas de BF16, Int8_ConvRot, FP8_svd_scaled, MXFP8 y NVFP4 |
+| Idiomas soportados | no disponible (prompts en ingles en los ejemplos; el text encoder Qwen3-VL 4B es multilingue) |
+| Licencia | other: krea-2-community-license + licencia del Nippon LoRA; solo uso no comercial |
+| Formato de pesos | safetensors (checkpoint para ComfyUI); repo de 85,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del backbone de difusion (numero de bloques, tipo de atencion, parametros totales). Lo que si se documenta es el pipeline de inferencia: un modelo texto-a-imagen que consume embeddings de un text encoder Qwen3-VL 4B y decodifica latentes con el VAE qwen_image_vae, ambos del repositorio oficial Comfy-Org/Krea-2. El flujo de trabajo publicado en la model card combina generacion en 8-12 pasos con un nodo de mejora de prompt y un paso posterior de upscale.
+No se dispone de informacion tecnica detallada sobre la arquitectura interna (tipo de backbone, atencion, numero de parametros o resolucion nativa). Por la denominacion y el ecosistema de despliegue (ComfyUI, text encoder Qwen3-VL 4B, VAE de Qwen Image) se trata de un modelo de difusion para generacion de imagenes, pero la model card no confirma la familia arquitectonica concreta.
 
-El proceso de creacion descrito por el autor es un merge de pesos: se parte del checkpoint Krea-2-Turbo_clear (a su vez derivado de Krea-2) y se fusiona con el LoRA Nippon, tras lo cual se aplica una ronda completa de reajuste para consolidar la fusion. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF/DPO (no aplicables de forma estandar en difusion) o tecnicas de destilacion adicionales. Tampoco se documentan innovaciones tecnicas propias mas alla de la fusion y el reajuste.
+El proceso de creacion descrito es: fusion del Nippon LoRA (publicado en Civitai) dentro del checkpoint Krea-2-Turbo_clear y posterior reajuste completo del modelo fusionado. No se indican datos de entrenamiento, numero de pasos, composicion del dataset ni si hubo etapas de preferencia (RLHF/DPO), algo poco habitual en difusion. La innovacion destacable es la consolidacion del estilo en un unico checkpoint y el mantenimiento del regimen Turbo de pocos pasos: la model card recomienda sampler euler, scheduler normal y solo 8-12 pasos.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con dos orientaciones estilisticas declaradas: anime e ilustracion japonesa, y fotorrealismo.
-- Refuerzo de elementos esteticos japoneses (arquitectura, vestuario, ambientacion) respecto al modelo base Krea-2-Turbo_clear.
-- Paleta con mayor saturacion y azules mas profundos y ricos en comparacion con Krea-2-Turbo_clear.
-- Inferencia en regimen de pocos pasos: 8-12 pasos con euler/normal, lo que reduce coste por imagen.
-- Integracion nativa con ComfyUI: la model card incluye dos flujos de trabajo completos embebidos en PNG (ilustracion anime simple y prompt enhancer + upscale).
-- Compatibilidad con el ecosistema Krea-2: text encoder Qwen3-VL 4B y VAE qwen_image_vae de Comfy-Org.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo generativo de imagen.
-- Capacidades de vision: no disponible como modelo de comprension; el componente Qwen3-VL actua unicamente como text encoder.
+- Generacion de imagenes texto-a-imagen en dos registros: ilustracion anime y fotorealismo.
+- Estetica japonesa reforzada: mayor detalle en elementos esteticos nipones frente al modelo base.
+- Paleta mas saturada que Krea-2-Turbo_clear, con azules mas profundos y ricos.
+- Generacion rapida en pocos pasos (8-12) gracias a la base Turbo.
+- Integracion con ComfyUI mediante flujos listos para usar (ilustracion anime simple y prompt enhancer + upscale).
+- Soporte de upscaling en el flujo recomendado mediante el modelo 4x_IllustrationJaNai_V3denoise_FDAT_M_47k_fp16.
+- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje.
 
 ## Casos de uso
 
-- Ilustracion anime para publicaciones: generacion de ilustraciones de personajes con estetica japonesa marcada usando el flujo "Simple Anime Illustration" incluido, en 8-12 pasos, adecuado para producir variantes rapidas de una misma composicion.
-- Key art y portadas de proyectos editoriales o doujin: el enfasis en saturacion y azules profundos encaja con composiciones de portada que requieren paletas vivas; el flujo con prompt enhancer + upscale permite entregar a resolucion final.
-- Fondos y escenarios de estetica japonesa: templos, calles, interiores tradicionales o paisajes, donde el reajuste con el LoRA Nippon aporta detalle que el modelo base no reproduce con la misma fidelidad.
-- Previsualizacion de concepto en estudios de videojuegos o animacion: generacion rapida de moodboards y referencias de direccion artistica antes de producir assets definitivos, con coste bajo por iteracion al usar pocos pasos.
-- Prototipado de prompts y comparativas de precisión: las guias del autor comparan BF16, Int8_ConvRot, FP8_svd_scaled, MXFP8 y NVFP4, por lo que el modelo sirve como banco de pruebas de calidad frente a velocidad en distintos formatos numericos.
-- Investigacion sobre merges de LoRA: caso de estudio reproducible de fusion de un LoRA de estilo sobre un checkpoint turbo y reajuste posterior, util para estudiar perdida de capacidades tras el merge.
-- Generacion por lotes en pipelines de ComfyUI: automatizacion de series de imagenes con el mismo estilo para catalogos, web o redes, siempre dentro del marco no comercial de la licencia.
+- Ilustracion anime para proyectos personales: con el flujo simple de ComfyUI y 8-12 pasos se generan ilustraciones con estetica japonesa definida sin necesidad de cargar LoRAs adicionales.
+- Arte conceptual de tematica japonesa: el refuerzo del Nippon LoRA mejora el detalle en motivos nipones, util para bocetos de entornos, personajes o escenarios ambientados en Japon.
+- Generacion fotorealista con acento japones: la model card incluye una portada fotoreal, de modo que sirve para imagenes de apariencia fotografica con paleta saturada y azules intensos.
+- Prototipado visual rapido: el regimen Turbo de 8-12 pasos permite iterar muchas variantes en poco tiempo dentro de ComfyUI.
+- Flujos de mejora y escalado: el workflow "prompt enhancer + upscale" del autor encadena mejora de prompt y upscaling 4x para obtener piezas de mayor resolucion.
+- Uso educativo y experimentacion con fusion de LoRAs: sirve como ejemplo practico de merge de un LoRA de estilo en un checkpoint Turbo y su reajuste posterior.
+- Contenido no comercial para portfolios o demos: al estar limitado a uso no comercial, encaja en muestras, pruebas internas y publicaciones personales sin explotacion economica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta comparaciones cualitativas entre Krea-2-Nippon_clear y Krea-2-Turbo_clear (mayor detalle en elementos esteticos japoneses, mayor saturacion y azules mas profundos), sin metricas numericas como FID, CLIP-score o evaluaciones humanas cuantificadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye comparativas visuales cualitativas frente a Krea-2-Turbo_clear (mayor detalle en elementos esteticos japoneses y mayor saturacion de color), sin metricas numericas (FID, CLIP score, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: el checkpoint publicado ocupa 24,5 GB, por lo que la inferencia en BF16 requiere del orden de 24 GB o mas de VRAM, sin margen para el text encoder ni el VAE en la misma GPU.
-- VRAM estimada en FP8: aproximadamente 12-13 GB solo para los pesos del checkpoint; con text encoder y VAE adicionales conviene reservar 16-24 GB.
-- VRAM estimada en NVFP4: aproximadamente 6-7 GB para los pesos, lo que situaria el modelo al alcance de GPU de gama media-alta (estimaciones a partir del tamano del archivo BF16; no confirmadas por el autor).
-- GPU recomendadas: no disponible de forma explicita. Por tamano, A100/H100 de 80 GB para BF16 sin offload, y RTX 4090 (24 GB) en FP8 o con offload parcial.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 con FP8, y en RTX 4080/4070 Ti Super o inferiores con NVFP4; en BF16 un RTX 4090 de 24 GB queda en el limite y probablemente exige offload de modulos.
-- Opciones de despliegue: ComfyUI es el entorno de referencia (flujos incluidos en la model card). vLLM, llama.cpp, Ollama y TGI no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible. El unico dato operativo es el regimen de 8-12 pasos con euler/normal, que reduce el numero de evaluaciones del modelo frente a configuraciones de 20-50 pasos.
+- VRAM estimada: no disponible de forma oficial. El repo completo ocupa 85,5 GB, lo que sugiere pesos de gran tamano; el checkpoint en BF16 probablemente no cabe en GPU de consumo, mientras que variantes cuantizadas (FP8, Int8, NVFP4) podrian reducir el requisito, aunque no se publican cifras.
+- GPU recomendadas: no disponibles. Por el tamano del repo, se orienta a GPU de datacenter (A100, H100) o a GPU de consumo de gama alta con cuantizacion agresiva.
+- Cabe en GPU de consumo: no confirmado; depende de la cuantizacion empleada y de la VRAM disponible.
+- Opciones de despliegue: ComfyUI (flujos oficiales del autor); el ecosistema de text encoders y VAE enlazado (Comfy-Org/Krea-2) apunta a este entorno como via principal.
+- Latencia y throughput: no disponibles; el regimen de 8-12 pasos reduce el coste frente a muestreos de 20-50 pasos, pero no se publican tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krea-2-Nippon_clear | No disponible | No aplicable | Anime + fotorreal, estetica japonesa reforzada | krea-2-community-license + Nippon no comercial (solo no comercial) | Hugging Face y Civitai |
-| Krea-2-Turbo_clear | No disponible | No aplicable | Base turbo, sin refuerzo de estetica japonesa | krea-2-community-license | Hugging Face (easygoing0114) |
-| Krea-2 (base) | No disponible | No aplicable | Modelo original texto-a-imagen | krea-2-community-license | Comfy-Org/Krea-2 (text encoder y VAE publicados) |
-| Nippon LoRA | No disponible (LoRA) | No aplicable | Adaptador de estilo japones sobre Krea 2 Turbo | Licencia personalizada no comercial | Civitai |
+| Krea-2-Nippon_clear | Difusion texto-a-imagen (anime + fotoreal) | no disponible | no aplica | other, solo no comercial | Hugging Face, Civitai |
+| Krea-2-Turbo_clear (modelo base) | Difusion texto-a-imagen Turbo | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| Nippon LoRA | LoRA de estilo japones | no disponible | no aplica | licencia propia (Civitai) | Civitai |
 
-Los datos de parametros, contexto y rendimiento cuantitativo de las alternativas no estan publicados en la informacion disponible, por lo que la comparacion se limita a enfoque, licencia y disponibilidad.
+No se dispone de datos de rendimiento cuantitativos para comparar con alternativas de la misma categoria; la unica comparacion documentada es cualitativa frente a Krea-2-Turbo_clear.
 
 ## Limitaciones y advertencias
 
-- Licencia estrictamente no comercial: el modelo hereda la krea-2-community-license y la licencia personalizada no comercial del LoRA Nippon, y el autor indica explicitamente "non-commercial purposes only". Cualquier uso en producto o servicio de pago queda fuera de los terminos.
-- Doble vinculacion de licencias: al derivar de dos componentes con condiciones propias, la redistribucion y el uso deben cumplir ambas, lo que anade complejidad juridica frente a un modelo de licencia unica.
-- Sesgo estetico deliberado: el reajuste con el LoRA Nippon desplaza la distribucion de salida hacia elementos japoneses, mayor saturacion y azules profundos; esto puede ser indeseable cuando se busca neutralidad cromatica o ambientaciones no japonesas.
-- Riesgo de artefactos propios de difusion: anatomias incorrectas en manos y extremidades, texto ilegible en la imagen y coherencia limitada en escenas con muchas entidades, agravado por el regimen de 8-12 pasos.
-- Idiomas de prompt no declarados: no se especifica cobertura multilingue; la documentacion y los ejemplos estan en ingles y japones, por lo que el comportamiento con prompts en castellano no esta verificado.
-- Ausencia de benchmarks: no hay metricas objetivas que permitan estimar la degradacion respecto al modelo base mas alla de las comparaciones visuales del autor.
-- Trazabilidad limitada: el modelo es un merge de pesos de un desarrollador independiente sobre un checkpoint derivado; no se documentan el dataset de reajuste ni el procedimiento exacto, lo que dificulta auditar el origen de los datos.
-- Repositorio de 85,5 GB: el espacio en disco y el ancho de banda para descargar el repositorio completo son considerables; el checkpoint util es de 24,5 GB.
-- Fecha de publicacion futura respecto a los metadatos habituales (22 de octubre de 2026) y cero descargas/likes en el momento de la consulta: senal de adopcion todavia no validada por la comunidad.
+- Licencia restrictiva: uso exclusivamente no comercial; se heredan la krea-2-community-license y la licencia del Nippon LoRA, sin terminos adicionales.
+- Sesgo estilistico: el modelo esta especializado en estetica japonesa (anime y fotoreal con paleta saturada); puede no ser adecuado para otros estilos o paletas neutras.
+- Riesgo de artefactos: como todo modelo de difusion, puede generar anatomia incorrecta, texto ilegible o incoherencias en escenas complejas; no hay evaluaciones publicadas que lo cuantifiquen.
+- Idiomas: no se documentan idiomas soportados para los prompts; los ejemplos usan ingles.
+- Documentacion incompleta: sin datos de arquitectura, parametros, resolucion nativa ni benchmarks, lo que dificulta evaluar su calidad de forma objetiva.
+- Requisitos de hardware inciertos: el tamano del repo (85,5 GB) y la ausencia de cifras de VRAM obligan a probar cuantizaciones antes de desplegar.
+- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- Fecha de publicacion futura respecto a los modelos de referencia del ecosistema: conviene verificar compatibilidad con la version actual de ComfyUI y de los text encoders enlazados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/easygoing0114/Krea-2-Nippon_clear
-- Guia del modelo (ingles): https://www.ai-image-journey.com/2026/10/krea-2-nippon-clear-anime.html
-- Guia del modelo (japones): https://note.com/ai_image_journey/n/n7bfda3ae29a2
+- Modelo en Hugging Face: https://huggingface.co/easygoing0114/Krea-2-Nippon_clear
+- Modelo base: https://huggingface.co/easygoing0114/Krea-2-Turbo_clear
+- Guia en ingles: https://www.ai-image-journey.com/2026/10/krea-2-nippon-clear-anime.html
+- Guia en japones: https://note.com/ai_image_journey/n/n7bfda3ae29a2
 - Civitai: https://civitai.com/models/3014463/
-- LoRA Nippon en Civitai: https://civitai.com/models/2977561/nippon
-- Checkpoint BF16 en CivArchive: https://civarchive.com/models/3014463?modelVersionId=3421830
-- Modelo base Krea-2-Turbo_clear: https://huggingface.co/easygoing0114/Krea-2-Turbo_clear
-- Text encoder Qwen3-VL 4B (Comfy-Org/Krea-2): https://huggingface.co/Comfy-Org/Krea-2/tree/main/text_encoders
-- VAE qwen_image_vae (Comfy-Org/Krea-2): https://huggingface.co/Comfy-Org/Krea-2/tree/main/vae
-- Guia de Krea-2 (ingles): https://www.ai-image-journey.com/2026/07/krea-2.html
-- Guia de Krea-2-Turbo_clear (ingles): https://www.ai-image-journey.com/2026/07/krea-2-turbo-clear.html
-- Comparativa de precision numerica BF16/Int8/FP8/MXFP8/NVFP4 (ingles): https://www.ai-image-journey.com/2026/06/floating-point-precision-speed.html
-- Perfil del autor en Hugging Face: https://huggingface.co/easygoing0114/models
-- Perfil del autor en GitHub: https://github.com/easygoing0114
-- Registro en Free2AITools: https://free2aitools.com/model/easygoing0114/krea-2-nippon_clear
+- Nippon LoRA: https://civitai.com/models/2977561/nippon
+- Text encoder (Comfy-Org/Krea-2): https://huggingface.co/Comfy-Org/Krea-2/tree/main/text_encoders
+- VAE (Comfy-Org/Krea-2): https://huggingface.co/Comfy-Org/Krea-2/tree/main/vae
+- Modelo de upscaling: https://huggingface.co/easygoing0114/AI_upscalers/tree/main
+- Comparativa de precisiones (BF16/Int8/FP8/MXFP8/NVFP4), ingles: https://www.ai-image-journey.com/2026/06/floating-point-precision-speed.html
+- Comparativa de precisiones, japones: https://note.com/ai_image_journey/n/n99d0ed2f1c1d
+- Guia de Krea-2-Turbo_clear, ingles: https://www.ai-image-journey.com/2026/07/krea-2-turbo-clear.html
+- Guia de Krea-2-Turbo_clear, japones: https://note.com/ai_image_journey/n/n0e3ea469d98a
+- Guia de Krea-2, ingles: https://www.ai-image-journey.com/2026/07/krea-2.html
+- Guia de Krea-2, japones: https://note.com/ai_image_journey/n/n7b0bcfccd618

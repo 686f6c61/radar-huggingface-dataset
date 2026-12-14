@@ -2,86 +2,93 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-12B-it-MLX-6bit es una distribucion cuantizada a 6 bits del modelo Gemma 4 de 12B parametros en su variante instruct, publicada por el usuario Xylolabs en Hugging Face. El repositorio contiene pesos en formato safetensors con la etiqueta de arquitectura `gemma4_unified`, empaquetados especificamente para su uso con MLX, el framework de computacion en arrays de Apple para silicio propio (M-series). El recuento real de parametros segun los tensores del repositorio es de 11.907.350.272, es decir, aproximadamente 11,9 mil millones, coherente con la denominacion comercial de 12B.
+Gemma-4-12B-it-MLX-6bit es una cuantización de 6 bits del modelo instructivo google/gemma-4-12B-it, publicada por Xylolabs y empaquetada en formato MLX para su uso con la librería `mlx-lm` en hardware Apple Silicon. El modelo base es un transformer de la familia Gemma 4 de Google, ajustado para instrucciones, con 12.000 millones de parámetros según la nomenclatura del repositorio. La cuantización se ha realizado con el método OBS (Optimal Brain Surgeon), una técnica de cuantización post-entrenamiento que minimiza el error de reconstrucción capa a capa.
 
-Se trata, por tanto, de una conversion de pesos y no de un modelo entrenado desde cero: el autor toma los pesos originales de Gemma 4 12B instruct y los reempaqueta en precision de 6 bits para reducir el espacio en disco y la memoria unificada necesaria durante la inferencia en equipos Apple. El tamano total del repositorio es de 9,7 GB, lo que refleja el ahorro frente a una version en bf16 (que rondaria los 24 GB para este numero de parametros).
+El interés de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo de 12B en equipos con memoria unificada de 16 GB, un segmento de hardware muy extendido entre desarrolladores que trabajan en macOS. El repositorio ocupa 9,7 GB y el autor reporta una retención de top-1 del 81,55% en WikiText-2 y del 87,77% en datos de chat frente al modelo en BF16, con una verificación de respuestas correctas de 7/7 en su conjunto de prueba.
 
-La relevancia de esta ficha es practica: permite a desarrolladores con hardware Apple ejecutar un modelo de la familia Gemma de ultima generacion de forma local, sin GPU dedicada, a costa de una ligera perdida de precision por la cuantizacion. No obstante, la informacion publicada en el repositorio es muy escasa (sin model card detallada, sin licencia declarada, sin idiomas ni pipeline), por lo que muchos campos de esta ficha se marcan como no disponibles y se infieren solo a partir de los metadatos tecnicos.
+La licencia declarada es Apache 2.0, lo que facilita el uso comercial, aunque conviene verificar las condiciones del modelo base original de Google. No se dispone de información sobre idiomas soportados ni sobre la composición del dataset de entrenamiento en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | gemma4_unified (transformer decoder-only, segun la etiqueta del repo) |
-| Parametros totales | 11.907.350.272 (aprox. 11,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit (unica variante publicada en este repo) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (formato MLX) |
+| Arquitectura | Transformer (familia Gemma 4, según el identificador `gemma4_unified`); detalles internos no disponibles |
+| Parametros totales | 12B (según nomenclatura del modelo base, no verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 6 bits (esta variante); el autor publica también 8 bits y 4 bits |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors en formato MLX (`mlx`, cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta de arquitectura del repositorio es `gemma4_unified`, lo que sugiere que el modelo subyacente pertenece a la cuarta generacion de la familia Gemma de Google y que el autor ha utilizado una configuracion unificada para la conversion a MLX. Al tratarse de una cuantizacion de pesos existentes, el entrenamiento no lo realiza Xylolabs: los datos de preentrenamiento, el numero de tokens, la composicion del corpus y las fases de ajuste (SFT, RLHF o DPO) corresponden al modelo Gemma 4 12B instruct original, sobre el que no se aporta informacion en este repositorio.
+El modelo base es google/gemma-4-12B-it, un transformer de la familia Gemma 4 de Google ajustado para seguir instrucciones. La información disponible no detalla el número de capas, la dimensión oculta, el mecanismo de atención ni la composición del dataset de preentrenamiento o del ajuste por instrucciones. Tampoco se especifica si se emplearon técnicas de RLHF, DPO u otras etapas de alineación posteriores al preentrenamiento.
 
-La innovacion tecnica de esta publicacion es exclusivamente la cuantizacion a 6 bits y el empaquetado en el formato nativo de MLX. La cuantizacion de 6 bits es un compromiso habitual entre la fidelidad de bf16 (16 bits) y la cuantizacion de 4 bits: reduce el peso en memoria aproximadamente a un 37,5 % del original en bf16, manteniendo una perdida de calidad menor que las variantes de 4 bits. No se documentan en el repositorio tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+La innovación técnica de esta publicación concreta es la cuantización con OBS (Optimal Brain Surgeon) aplicada sobre los pesos del modelo base para producir pesos MLX de 6 bits. El autor reporta métricas de fidelidad frente a BF16 medidas en un NVIDIA H200 con `mlx-lm`: divergencia KL media de 0,366525, KL en WikiText-2 de 0,345125 con top-1 del 81,55%, KL en chat de 0,354841 con top-1 del 87,77% y KL en texto reservado de 0,399610 con top-1 del 80,80%. La verificación de respuestas fue de 7/7. El repositorio incluye los archivos BENCHMARKS.md y accuracy-by-size.csv con el detalle completo.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones: al derivar de la variante instruct de Gemma 4, se espera que siga instrucciones en lenguaje natural y mantenga conversaciones multi-turno, aunque el repositorio no detalla capacidades concretas.
-- Razonamiento y matematicas: presumiblemente heredadas del modelo base Gemma 4 12B instruct; no verificable con la informacion disponible.
-- Generacion de codigo: no confirmada explicitamente en el repositorio.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el repositorio no declara lista de idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generación de texto conversacional y respuesta a instrucciones, al ser una variante instructiva del modelo base.
+- Razonamiento y conocimiento general, heredados del modelo Gemma 4 de 12B, aunque sin datos específicos publicados en esta ficha.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Ejecución nativa en Apple Silicon mediante `mlx-lm` versión 0.32.2 o superior.
 
 ## Casos de uso
 
-- Inferencia local en Mac con silicio Apple: el formato MLX y la cuantizacion a 6 bits permiten cargar el modelo en memoria unificada de equipos con 16-24 GB, sin GPU dedicada, usando la libreria `mlx-lm`. Es el caso de uso principal y mas realista de este repositorio.
-- Prototipado de asistentes conversacionales en local: desarrolladores que quieran iterar sobre prompts y flujos de chat sin depender de APIs externas pueden usar esta variante para pruebas de concepto en un portatil Apple.
-- Evaluacion comparativa de cuantizaciones: investigadores que midan la degradacion de calidad entre bf16, 6 bits y 4 bits pueden usar este checkpoint como punto intermedio en sus experimentos.
-- Generacion de texto offline y privacidad: escenarios donde los datos no pueden salir del dispositivo (documentacion interna, borradores) y se necesita un modelo de ~12B ejecutandose localmente.
-- Fine-tuning ligero o adaptadores sobre MLX: aunque no se documenta, el formato safetensors MLX es compatible con herramientas de ajuste en Apple Silicon para tareas especificas de dominio.
-- Educacion y demostraciones: util para mostrar el funcionamiento de un LLM de escala media en hardware de consumo durante talleres o clases, gracias a su tamano manejable de 9,7 GB.
+- Asistente conversacional local en Mac: con 9,676 GB de pesos, el modelo cabe en equipos con 16 GB de memoria unificada, lo que permite desplegar un asistente de chat privado sin conexión a servicios externos.
+- Prototipado rápido en macOS: desarrolladores que trabajan en MacBook Pro o Mac mini pueden iterar sobre prompts y flujos conversacionales usando `mlx_lm.generate` sin necesidad de GPU dedicada.
+- Generación de texto y redacción asistida en local: adecuado para tareas de resumen, reescritura y generación de borradores donde la privacidad de los datos es prioritaria.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de KL y top-1 frente a BF16, lo que lo convierte en un punto de partida útil para estudiar el impacto de la cuantización de 6 bits en la calidad de salida.
+- Docencia e investigación en eficiencia de modelos: permite reproducir experimentos de cuantización OBS sobre un modelo de 12B en hardware de consumo.
+- Integración en pipelines de generación de texto en entornos Apple: mediante la librería `mlx-lm` se puede invocar el modelo desde scripts Python para tareas batch de generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica métricas de fidelidad frente al modelo en BF16, medidas en un NVIDIA H200 con `mlx-lm`. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+
+| Variante | Tamano | KL media | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 | Verificacion |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| MLX 8-bit | 12,652 GB | 0,259865 | 0,275856 | 83,87% | 0,252771 | 90,18% | 0,250968 | 84,63% | 7/7 |
+| MLX 6-bit | 9,676 GB | 0,366525 | 0,345125 | 81,55% | 0,354841 | 87,77% | 0,399610 | 80,80% | 7/7 |
+| MLX 4-bit | 6,896 GB | 0,877634 | 0,993346 | 64,79% | 0,832602 | 74,72% | 0,806955 | 66,82% | 6/7 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: al tratarse de pesos de 6 bits, el modelo ocupa aproximadamente 9,7 GB en disco; en memoria se necesita algo mas por el contexto y los buffers de inferencia, por lo que se recomienda un minimo de 12-16 GB de memoria unificada.
-- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con soporte MLX. No esta pensado para GPUs NVIDIA o AMD en este formato.
-- Cabe en consumer: si, en equipos Apple con 16 GB o mas de memoria unificada; en configuraciones de 8 GB seria muy ajustado o inviable.
-- Opciones de despliegue: `mlx-lm` (libreria oficial de MLX para LLMs), scripts propios de MLX y, potencialmente, `mlx-lm.server` para exponer una API compatible con OpenAI. No es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin reconvertir los pesos a otro formato (GGUF, por ejemplo).
-- Latencia y throughput: no disponibles; dependeran del chip Apple concreto y de la longitud de contexto utilizada.
+- VRAM/memoria unificada estimada: 9,676 GB de pesos en 6 bits; el autor recomienda 16 GB de memoria unificada para esta variante.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada (MacBook Pro, Mac mini, Mac Studio). Las métricas del autor se midieron en un NVIDIA H200, pero el formato MLX está orientado a Apple Silicon.
+- Cabe en GPU de consumo: sí, en equipos Apple con 16 GB de memoria unificada; para 8 bits se recomiendan 24 GB o más.
+- Opciones de despliegue: `mlx-lm` (versión 0.32.2), con el comando `mlx_lm.generate`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-12B-it-MLX-6bit | 11,9B | no disponible | MLX safetensors 6-bit | no disponible | Hugging Face (21 descargas) |
-| Gemma 4 12B instruct (original, bf16) | ~12B | no disponible | safetensors bf16 | terminos de Google (Gemma) | Hugging Face / Kaggle |
-| Variantes GGUF de Gemma 4 12B (Q4_K_M, Q6_K) | ~12B | no disponible | GGUF | heredada del modelo base | Hugging Face (multiples autores) |
-| Mistral / Qwen de ~12-14B en MLX | ~12-14B | no disponible | MLX safetensors | Apache 2.0 (segun modelo) | Hugging Face |
+| Xylolabs/gemma-4-12B-it-MLX-6bit | 12B (no verificado) | No disponible | 6 bits (MLX) | Apache 2.0 | Hugging Face |
+| Xylolabs/gemma-4-12B-it-MLX-8bit | 12B (no verificado) | No disponible | 8 bits (MLX) | Apache 2.0 | Hugging Face |
+| Xylolabs/gemma-4-12B-it-MLX-4bit | 12B (no verificado) | No disponible | 4 bits (MLX) | Apache 2.0 | Hugging Face |
+| google/gemma-4-12B-it (BF16) | 12B (no verificado) | No disponible | BF16 | Apache 2.0 (según autor) | Hugging Face |
 
-La comparativa se limita a la categoria "modelo de ~12B en formato MLX o cuantizado": frente a la version bf16 original, esta variante reduce el peso a menos de la mitad a cambio de una perdida de precision no cuantificada en el repositorio. Frente a las variantes GGUF, la diferencia es el ecosistema de ejecucion (MLX frente a llama.cpp), no el modelo en si.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada en el repositorio: antes de cualquier uso comercial es imprescindible verificar los terminos del modelo Gemma 4 original de Google, que suelen incluir condiciones de uso aceptable y obligaciones de atribucion.
-- Perdida de calidad por cuantizacion a 6 bits: aunque menor que en 4 bits, no es una copia exacta del modelo original; no se aportan metricas de degradacion.
-- Ausencia de model card: no hay informacion sobre sesgos, datos de entrenamiento, idiomas ni evaluaciones de seguridad en este repositorio.
-- Riesgo de alucinacion: inherente a los LLM de esta escala; sin evaluaciones publicadas no puede acotarse.
-- Compatibilidad limitada: los pesos estan empaquetados para MLX; no funcionan directamente en ecosistemas CUDA, ROCm o llama.cpp sin conversion.
-- Repositorio con muy poca traccion (21 descargas, 0 likes) y sin mantenimiento documentado: no hay garantia de actualizaciones ni soporte.
-- Fecha de creacion futura en los metadatos (2026-12-08): conviene verificar la integridad y procedencia de los pesos antes de usarlos en produccion.
+- La cuantización de 6 bits introduce pérdida de fidelidad frente a BF16: KL media de 0,366525 y top-1 del 81,55% en WikiText-2, lo que puede afectar a tareas sensibles a la precisión.
+- El recuento de parámetros (12B) no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él; el tamaño real del repositorio es de 9,7 GB.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas específicas del modelo base ni de esta cuantización.
+- La licencia declarada es Apache 2.0, pero conviene verificar las condiciones del modelo base google/gemma-4-12B-it antes de uso comercial, ya que el autor remite a la licencia upstream.
+- El formato MLX está orientado a Apple Silicon; no es directamente compatible con vLLM, TGI o llama.cpp sin conversión.
+- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+- El modelo tiene 80 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-it-MLX-6bit
-- Libreria MLX: https://github.com/ml-explore/mlx
-- MLX-LM (inferencia de LLMs en MLX): https://github.com/ml-explore/mlx-lm
-- Documentacion de Gemma (Google): https://ai.google.dev/gemma/docs
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-it-MLX-6bit
+- Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Variante 8 bits: https://huggingface.co/Xylolabs/gemma-4-12B-it-MLX-8bit
+- Variante 4 bits: https://huggingface.co/Xylolabs/gemma-4-12B-it-MLX-4bit
+- Repositorio del método de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq

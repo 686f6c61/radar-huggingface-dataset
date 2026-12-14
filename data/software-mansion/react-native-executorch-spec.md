@@ -2,68 +2,84 @@
 
 ## Resumen
 
-`software-mansion/react-native-executorch-spec` no es un modelo de inteligencia artificial, sino un repositorio de especificaciones técnicas (spec) para el ecosistema `react-native-executorch`, desarrollado por Software Mansion. Este proyecto actúa como fuente de verdad para los archivos de configuración (`config.json`) y los tokens de precisión que acompañan a cada modelo compilado a formato `.pte` dentro de los repositorios del mismo autor en Hugging Face. Su propósito es garantizar que todos los artefactos publicados en el ecosistema sigan un esquema JSON coherente y versionado, facilitando la validación automática y la interoperabilidad entre las distintas partes del flujo de ejecución de modelos en dispositivos móviles.
+`software-mansion/react-native-executorch-spec` no es un modelo de lenguaje, sino un repositorio de especificaciones legibles por máquina para el ecosistema de repositorios de modelos de `react-native-executorch`. Lo mantiene Software Mansion, el estudio responsable de React Native Reanimated y de la librería `react-native-executorch`, que permite ejecutar modelos de IA en dispositivos móviles mediante el runtime ExecuTorch de PyTorch. El repositorio contiene el contrato técnico que deben cumplir los `config.json` y las model cards de cada modelo publicado bajo la organización `software-mansion` en Hugging Face.
 
-La relevancia de este repositorio radica en que, sin una especificación común, los desarrolladores que integran modelos en aplicaciones React Native a través de ExecuTorch se enfrentarían a configuraciones inconsistentes, errores de formato y dificultades de mantenimiento. Al centralizar el esquema y las definiciones de precisión, se establece un estándar que permite a las herramientas y a los desarrolladores consumir los modelos de forma fiable. No contiene pesos, arquitecturas ni datos de entrenamiento; es un repositorio de metadatos y reglas de validación.
+El problema que resuelve es la falta de uniformidad en los metadatos de los modelos empaquetados en formato `.pte`: sin un esquema común, cada repositorio podía describir sus particiones de cuantización, sus backends o sus ficheros de pesos de forma distinta, lo que rompía la validación automática y la carga programática. Este repositorio actúa como fuente de verdad para el esquema JSON, la tabla de precisiones y la plantilla de model card.
+
+Es relevante ahora porque la IA en el borde (on-device) en React Native depende de artefactos predecibles: la app debe saber qué fichero descargar, con qué precisión y con qué backend antes de instanciar el modelo. Al versionar el esquema con URLs `$id` estables, se garantiza que los `config.json` antiguos sigan validando aunque el esquema evolucione.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de especificaciones, no un modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | definidos en `precisions.json` (archivo de especificación, no implementación) |
+| Arquitectura | no disponible (repositorio de especificaciones, no modelo neuronal) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | definidos en `precisions.json` como particion autoritativa de tokens de precision para nombres de fichero (valores concretos no disponibles en la informacion proporcionada) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no aplica (contiene `config.schema.json`, `precisions.json` y `README.md`) |
+| Formato de pesos | no disponible (el repositorio contiene `config.schema.json`, `precisions.json`, `MODEL_CARD.md` y `README.md`; los pesos de los modelos del ecosistema se distribuyen como `.pte`) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este repositorio no contiene un modelo entrenado ni una arquitectura de red neuronal. Su contenido es un conjunto de archivos de especificación: `config.schema.json` define el esquema JSON que deben cumplir los `config.json` de cada modelo `.pte`, y `precisions.json` establece la partición autoritativa entre tokens de precisión cuantizados y no cuantizados utilizados en los nombres de archivo. No hay datos de entrenamiento, proceso de optimización ni técnicas de decodificación implicadas.
+No aplica: el repositorio no contiene pesos ni proceso de entrenamiento. Su contenido son artefactos de especificacion. `config.schema.json` es un JSON Schema que valida los ficheros `config.json` por backend que acompanan a cada `.pte`. `precisions.json` define la particion autoritativa entre cuantizado y no cuantizado para los tokens de precision usados en los nombres de fichero. `MODEL_CARD.md` es la plantilla que debe seguir la model card de cada repositorio de modelo del ecosistema.
+
+La innovacion tecnica es de gobernanza de artefactos: el esquema se referencia mediante `$schema` desde cada `config.json` del ecosistema, y los cambios incompatibles reciben un nuevo `$id` URL mientras el anterior se mantiene disponible para que los ficheros existentes sigan validando. Esto habilita validacion continua en CI y carga programatica fiable en la app.
 
 ## Capacidades
 
-- Definir un esquema JSON formal (`config.schema.json`) para los archivos de configuración que acompañan a cada modelo compilado con ExecuTorch.
-- Establecer una lista autoritativa de tokens de precisión (`precisions.json`) para normalizar la nomenclatura de los archivos `.pte` (por ejemplo, `fp32`, `int8`, `qnn`).
-- Servir como referencia de validación para herramientas de desarrollo y CD/CI que consuman modelos del ecosistema `react-native-executorch`.
-- Proporcionar un mecanismo de versionado mediante el campo `$schema` y el `$id` en cada `config.json`, permitiendo que cambios incompatibles se gestionen sin romper archivos existentes.
-- Facilitar la interoperabilidad entre distintos repositorios de modelos publicados por Software Mansion en Hugging Face.
-- Actuar como documentación técnica legible por máquinas y por humanos para el formato de configuración del ecosistema.
+- Validacion de esquema de los `config.json` por backend que acompanan a cada fichero `.pte`.
+- Definicion de la particion cuantizado/no cuantizado para los tokens de precision en nombres de fichero.
+- Estandarizacion de las model cards de todos los repositorios de modelos bajo `software-mansion`.
+- Versionado de esquema con `$id` estables y retrocompatibilidad de validacion.
+- Fuente de verdad editable centralizada para el ecosistema `react-native-executorch`.
+- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Validación automática de configuraciones en pipelines de integración continua: un desarrollador que publique un nuevo modelo `.pte` puede ejecutar un script que valide su `config.json` contra `config.schema.json` antes de subirlo a Hugging Face, garantizando que cumple el estándar.
-- Desarrollo de herramientas de conversión y empaquetado: herramientas que generan `.pte` a partir de modelos PyTorch pueden usar `precisions.json` para nombrar los archivos de salida de forma consistente, evitando ambigüedades entre cuantizaciones.
-- Integración en aplicaciones móviles: los desarrolladores de apps React Native que consumen modelos del ecosistema pueden confiar en que los `config.json` siguen un esquema predecible, simplificando la lógica de carga y configuración del runtime.
-- Auditoría de compatibilidad: al consultar `precisions.json`, un equipo puede verificar rápidamente qué niveles de cuantización están soportados oficialmente por el ecosistema antes de elegir una estrategia de despliegue.
-- Mantenimiento de documentación técnica: el repositorio sirve como referencia canónica para escribir guías de integración, ya que especifica de forma inequívoca los campos esperados en la configuración.
-- Creación de validadores personalizados: los desarrolladores pueden implementar sus propios scripts de validación en Node.js o Python que lean `config.schema.json` y verifiquen cualquier archivo de configuración del ecosistema sin depender de servicios externos.
+- Validacion en CI de repositorios de modelos: un pipeline puede descargar `config.schema.json` y validar cada `config.json` publicado antes de aprobar un release, evitando que un modelo roto llegue a los clientes.
+- Carga programatica en la app React Native: la app lee `config.json` validado contra el esquema para decidir backend, fichero y precision antes de instanciar el modelo en ExecuTorch, reduciendo errores en tiempo de ejecucion.
+- Resolucion de ficheros por precision: `precisions.json` permite mapear de forma determinista un token de precision a su variante cuantizada o no cuantizada, util para seleccionar el artefacto segun la memoria del dispositivo.
+- Plantilla de documentacion: `MODEL_CARD.md` se usa como base para generar la model card de cada nuevo modelo, garantizando campos y estructura homogeneos en todo el ecosistema.
+- Migracion controlada de esquema: al introducir un cambio incompatible, el nuevo `$id` convive con el antiguo, permitiendo que apps con versiones anteriores sigan validando sus `config.json` sin romperse.
+- Auditoria de metadatos: un equipo de plataforma puede inspeccionar `precisions.json` y el esquema para verificar que los modelos publicados cumplen las politicas internas de cuantizacion y backend.
+- Integracion en tooling de terceros: cualquier herramienta que consuma modelos de `react-native-executorch` puede apoyarse en el esquema publicado para generar tipos o validadores propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Este repositorio no contiene un modelo, por lo que no existen métricas de precisión, latencia ni rendimiento que reportar.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos ni evaluaciones de modelos.
 
 ## Requisitos de hardware
 
-No aplica. Al ser un repositorio de especificaciones JSON, no requiere GPU, VRAM ni hardware de inferencia. Solo se necesita un entorno de desarrollo con capacidad para leer y procesar archivos JSON (cualquier máquina moderna, incluyendo portátiles de baja gama). El despliegue en producción de modelos `.pte` asociados a estas especificaciones sí requeriría hardware móvil (por ejemplo, dispositivos iOS o Android con Neural Engine o GPU compatible), pero eso depende de los modelos individuales, no de este repositorio.
+- VRAM estimada para inferencia: no aplica (no es un modelo; no se ejecuta inferencia sobre este repositorio).
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue: el repositorio se consume como artefacto de validacion (descarga de `config.schema.json`, `precisions.json` y `MODEL_CARD.md`); los modelos del ecosistema se despliegan en dispositivo via `react-native-executorch` sobre el runtime ExecuTorch.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque este repositorio no es un modelo de IA. Su función es análoga a la de un contrato de API o un esquema de datos, y no tiene equivalentes en el ámbito de modelos de lenguaje o visión.
+| Repositorio | Tipo | Contenido | Licencia | Uso |
+|---|---|---|---|---|
+| `software-mansion/react-native-executorch-spec` | Especificacion | JSON Schema, tabla de precisiones, plantilla de model card | Apache 2.0 | Validacion y gobernanza de artefactos del ecosistema |
+| Repositorios de modelo bajo `software-mansion` | Modelos empaquetados | Pesos `.pte` y `config.json` por backend | Segun cada modelo | Inferencia on-device en React Native |
+| `react-native-executorch` (GitHub) | Libreria | Codigo de integracion con ExecuTorch | no disponible | Ejecucion de modelos en apps React Native |
+
+No se dispone de otros repositorios de especificacion comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede generar texto, razonar, ni realizar ninguna tarea de inferencia. Intentar usarlo como tal producirá errores.
-- Alcance limitado: solo define la estructura de configuración para el ecosistema `react-native-executorch` de Software Mansion; no es aplicable a otros marcos de ejecución de modelos.
-- Sin garantías de estabilidad: aunque el versionado mediante `$id` permite mantener versiones antiguas, los cambios en `precisions.json` pueden afectar a la nomenclatura de archivos existentes si no se gestionan con cuidado.
-- Dependencia del ecosistema: su utilidad práctica depende de que los repositorios de modelos bajo `software-mansion` cumplan realmente con el esquema definido. Si algún modelo no lo hace, la especificación pierde valor como fuente de verdad.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero requiere mantener el aviso de copyright y documentar los cambios. No hay restricciones adicionales conocidas.
-- Sin idiomas especificados: el contenido está en inglés, aunque no hay una declaración formal de idiomas soportados.
+- No es un modelo de IA: no genera texto, no razona y no puede usarse para inferencia.
+- Los valores concretos de `precisions.json` y del esquema no estan detallados en la informacion proporcionada; hay que consultar los ficheros del repositorio.
+- La utilidad del repositorio depende de que los repositorios de modelos del ecosistema mantengan sus `config.json` y model cards sincronizados con la especificacion.
+- Cambios incompatibles exigen crear un nuevo `$id` y mantener el anterior; ignorar esta practica rompe la validacion de ficheros existentes.
+- Licencia Apache 2.0: permisiva para uso comercial, pero requiere conservar avisos de copyright y licencia; no se han documentado restricciones adicionales.
+- Sin descargas ni likes registrados en el momento de la consulta, lo que limita la evidencia de adopcion externa.
+- No se han identificado sesgos, riesgos de alucinacion ni limitaciones de idioma porque no hay modelo subyacente; cualquier evaluacion de ese tipo debe hacerse sobre los modelos concretos del ecosistema.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/software-mansion/react-native-executorch-spec
-- Repositorio de GitHub de react-native-executorch: https://github.com/software-mansion/react-native-executorch
-- Documentación de ExecuTorch (proyecto de Meta): https://pytorch.org/executorch-overview (referencia del marco de ejecución subyacente)
+- Repositorio GitHub de react-native-executorch: https://github.com/software-mansion/react-native-executorch
+- Organizacion en Hugging Face: https://huggingface.co/software-mansion

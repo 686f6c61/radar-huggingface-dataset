@@ -2,107 +2,92 @@
 
 ## Resumen
 
-Krea-2-Cam-v1 es un adaptador LoRA de personaje para el modelo de difusión text-to-image Krea 2, publicado por el creador independiente TigerFan69. No se trata de un modelo base: el repositorio contiene únicamente los pesos del adaptador (114.324.752 bytes en fp16, 512 tensores) que se cargan sobre una instancia de Krea 2 o Krea 2 Turbo descargada por separado bajo sus propios términos. Su función es fijar la identidad de «Cam», un personaje femenino adulto de ficción, para generar retratos y escenas con consistencia visual entre imágenes.
+Krea 2 Cam v1 es un adaptador LoRA de personaje para generación de imágenes texto-a-imagen, desarrollado por el usuario TigerFan69 y publicado en Hugging Face. No se trata de un modelo base autónomo: es un conjunto de pesos que debe cargarse sobre el modelo Krea-2-Raw de Krea, del cual hereda la arquitectura y las capacidades de generación. Su función concreta es incorporar a un personaje ficticio adulto original llamado Cam en flujos de trabajo compatibles con Krea 2, controlando identidad facial, anatomía y escenas mediante el token de activación `camwoman`.
 
-El adaptador se entrenó con AI Toolkit 0.13.30 durante 2.000 pasos hasta la época 68 y se activa incluyendo la palabra clave `Camv1` en el prompt. Está pensado para flujos de trabajo en ComfyUI (carpeta `models/loras/`) y su licencia es la Krea 2 Community License Agreement, complementada con términos adicionales del creador que restringen la reventa de imágenes, la publicación de merges y el uso del adaptador en servicios de generación distintos de los autorizados.
+El adaptador es de tamaño reducido (0,3 GB de repositorio, 228,6 MB de pesos en fp16 repartidos en 512 tensores) y está entrenado durante 1.500 pasos hasta la época 49, según los metadatos del archivo safetensors. La model card indica que la etiqueta de modelo base en Civitai es Krea 2 Turbo, mientras que el campo `base_model` de Hugging Face apunta a Krea-2-Raw; esta discrepancia conviene tenerla en cuenta al emparejar el adaptador con el checkpoint base.
 
-Su relevancia es acotada y de nicho: interesa a quien ya trabaje con Krea 2 y necesite consistencia de personaje en ilustración, storyboard o preproducción. No hay métricas publicadas, el repositorio no incluye dataset ni workflow completo, y las restricciones de licencia son más estrictas que las de un LoRA convencional.
+Su relevancia es acotada: se dirige a creadores que ya trabajan con el ecosistema Krea 2 y necesitan consistencia de personaje en retratos y escenas. No incluye imágenes de entrenamiento ni previsualizaciones generadas, y no aporta benchmarks propios. La licencia es la Krea 2 Community License, que restringe el uso comercial y la redistribución de pesos o fusiones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA de bajo rango sobre un transformer de difusión text-to-image (Krea 2); rango, módulos objetivo y detalles de la arquitectura base: no disponibles |
-| Parámetros totales | Aproximadamente 57 M en el adaptador (derivado de 114.324.752 bytes en fp16 y 512 tensores); el modelo base no se incluye ni se cuantifica en la información disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; la longitud del prompt la determina el codificador de texto de Krea 2 (límite no disponible) |
-| Tipos de cuantización | Solo fp16 en safetensors; no se publican versiones cuantizadas del adaptador. Cuantizaciones del modelo base: no disponibles |
-| Idiomas soportados | Inglés (`en`); los prompts deben redactarse en inglés |
-| Licencia | Krea 2 Community License Agreement + términos del creador (`license: other`, `krea-2-community-license`) |
-| Formato de pesos | safetensors (fp16), 512 tensores |
-| Modelo base requerido | Krea 2; el autor declara compatibilidad también con Krea 2 Turbo |
-| Palabra de activación | `Camv1` |
-| Tamaño del archivo | 114.324.752 bytes (~109 MiB); tamaño del repositorio 0,1 GB |
-| SHA-256 | `dc191ed24567e36f01d62c60f3fa0df9d028ab7ceb708df8732f696e3311db35` |
-| Entrenamiento declarado | AI Toolkit 0.13.30, 2.000 pasos, época 68, versión v1.0 |
-| Fecha de publicación | 25 de octubre de 2026 (según Hugging Face); última actualización el mismo día |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base Krea-2-Raw; arquitectura del base no disponible en la informacion proporcionada |
+| Parametros totales | no disponible (228.587.240 bytes en fp16, 512 tensores) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de imagen texto-a-imagen) |
+| Tipos de cuantizacion | pesos en fp16; no se documentan otras cuantizaciones |
+| Idiomas soportados | en (ingles) |
+| Licencia | krea-2-community-license (license_name: other, enlace a krea.ai/krea-2-licensing) |
+| Formato de pesos | safetensors (`krea2_camwoman_1c64fa7ef06b.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El archivo es un adaptador LoRA estándar en fp16 con 512 tensores, pensado para inyectarse en las capas del transformer de difusión de Krea 2. El autor no documenta el rango (rank), el alpha, los módulos objetivo ni la proporción de parámetros entrenables respecto al modelo base, por lo que no es posible evaluar el compromiso entre capacidad de identidad y pérdida de flexibilidad del base. Tampoco se publica la arquitectura interna de Krea 2 en la información disponible, más allá de su naturaleza de modelo de difusión text-to-image.
+El artefacto es un adaptador LoRA, no un transformer completo. Los metadatos del safetensors identifican Krea 2, 1.500 pasos de entrenamiento y época 49, con 512 tensores en fp16. El archivo original se corresponde con el SHA-256 publicado en Civitai (`c45a07c1ca8cbe8913fe23e6a162f8827f047e1f1a23883329e2a4a79212ff76`) antes del empaquetado, y la model card afirma que los pesos no se alteraron. No se documentan la composición del dataset de entrenamiento, el número de imágenes, la resolución de entrenamiento ni si se aplicaron técnicas de regularización o captions específicos.
 
-El entrenamiento se realizó con AI Toolkit 0.13.30 en 2.000 pasos, con un total de 68 épocas según los metadatos del adaptador. La relación entre pasos y épocas sugiere un conjunto de datos pequeño, del orden de decenas de imágenes, aunque la composición del dataset, el proceso de captioned y cualquier técnica de regularización no están documentados. No se menciona uso de RLHF, DPO ni preferencias humanas, algo esperable en un adaptador de identidad. El paquete no incluye imágenes explícitas y el autor declara que el personaje no representa a ninguna persona real.
+La model card advierte explícitamente de que no se debe sustituir un flujo de trabajo FLUX.1 por este adaptador: requiere un pipeline compatible con Krea 2 y su text encoder y VAE correspondientes, que se obtienen por separado bajo sus propios términos. Tampoco se declara un rango de fuerza (strength) universalmente probado; se recomienda partir de un flujo Krea 2 funcional y comparar fuerzas con prompts y semillas fijas.
 
 ## Capacidades
 
-- Generación de retratos y escenas de un personaje femenino adulto ficticio con identidad consistente entre generaciones, condicionada por la palabra clave `Camv1`.
-- Transferencia de identidad a distintos encuadres, vestuario e iluminación descritos en el prompt (la robustness frente a cambios de escena no está medida).
-- Integración como adaptador en flujos de trabajo de ComfyUI compatibles con LoRA de Krea 2.
-- Compatibilidad declarada con Krea 2 y Krea 2 Turbo, lo que en principio permite reducir el número de pasos de muestreo con la variante Turbo (no verificado de forma independiente).
-- Control mediante los parámetros habituales del ecosistema: fuerza del LoRA, prompt, seed y sampler del modelo base.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes ni procesamiento de audio o vídeo: es un adaptador de generación de imágenes, no un modelo de lenguaje.
-- Capacidad multilingüe limitada al inglés; no hay evidencia de funcionamiento fiable con prompts en castellano.
+- Generación de retratos y escenas de un personaje ficticio adulto original (Cam) sobre el modelo base Krea 2.
+- Control de identidad del personaje mediante el token de activación `camwoman`.
+- Compatibilidad con flujos de trabajo de ComfyUI a través de un cargador de LoRA para Krea 2.
+- Ajuste de intensidad del adaptador (strength) para modular la influencia del personaje frente al prompt.
+- Generación texto-a-imagen en inglés; no se documentan capacidades multilingües.
+- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking: es un adaptador de imagen.
+- No se documentan capacidades de visión, audio ni edición de imagen.
 
 ## Casos de uso
 
-- Ilustración de narrativa seriada: mantener el mismo rostro y proporciones del personaje a lo largo de capítulos o tiras, variando vestuario y localización mediante el prompt y reutilizando la semilla para controlar la composición.
-- Preproducción audiovisual y storyboard: generar fotogramas de referencia con un personaje estable para presentar dirección de arte antes de rodaje o animación, dentro de un pipeline local en ComfyUI.
-- Novela visual y ficción interactiva: producir retratos de expresión y pose para un elenco ficticio, con el adaptador fijando la identidad y el prompt describiendo el estado emocional y la escena.
-- Prototipado de personajes para videojuegos: explorar variaciones de diseño y vestuario de un personaje no jugador antes de encargar el modelado 3D definitivo. Conviene tener en cuenta que los términos del creador no permiten vender las imágenes generadas.
-- Pruebas comparativas del modelo base: usar el adaptador como sonda de identidad para evaluar cómo distintos samplers, schedulers o niveles de CFG afectan a la fidelidad del personaje en Krea 2 y Krea 2 Turbo.
-- Investigación sobre LoRA de identidad: analizar el efecto de la fuerza del adaptador y de la época de entrenamiento en la deriva de identidad, dado que se publican los metadatos de entrenamiento y el hash del archivo (reproducibilidad del artefacto, no del dataset).
-- Generación en la plataforma Civitai: el creador permite explícitamente la generación en el sitio de Civitai, lo que ofrece una vía de uso sin despliegue local, sujeta igualmente a la licencia.
+- Consistencia de personaje en series de ilustración: cargar el LoRA en ComfyUI con el token `camwoman` y mantener la identidad de Cam a lo largo de varias imágenes variando prompt y semilla, útil para cómics o storyboards.
+- Retratos de personaje para proyectos creativos: generar primeros planos con distintas expresiones e iluminaciones ajustando la fuerza del adaptador para equilibrar fidelidad al personaje y variedad.
+- Escenas narrativas: combinar el token de activación con descripciones de entorno para situar al personaje en contextos distintos, evaluando en cada caso anatomía, fondos y artefactos.
+- Pruebas de concepto de diseño de personaje: comparar el LoRA a varias intensidades con prompts y semillas fijas para decidir el punto de fuerza adecuado antes de producir un lote.
+- Integración en pipelines de generación por lotes: al ser un safetensors de 228 MB, puede cargarse y descargarse rápidamente en flujos automatizados de ComfyUI para producir variaciones controladas.
+- Prototipado de material para comunidades de creación: publicar muestras generadas con el adaptador en plataformas como Civitai, respetando los términos de la licencia y el crédito a TigerFan69.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay métricas cuantitativas de fidelidad de identidad (similitud facial, CLIP-I, DINO), FID, ni evaluaciones de calidad subjetiva más allá de la galería de muestras del creador, que no constituye una evaluación reproducible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que no se realizó ninguna generación nueva ni benchmark de calidad para esta sincronización.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 114.324.752 bytes (~109 MiB) en disco y un peso equivalente al cargarse en fp16; el coste real de VRAM lo determina íntegramente el modelo base Krea 2.
-- VRAM estimada para inferencia: no disponible, al no publicarse las especificaciones de Krea 2 en la información proporcionada.
-- GPU recomendadas: no disponible por el mismo motivo; el adaptador en sí no impone requisitos adicionales significativos frente al base.
-- Compatibilidad con GPU de consumo: no confirmable sin datos del modelo base. El adaptador no es el factor limitante.
-- Opciones de despliegue: ComfyUI (copiar el `.safetensors` en `models/loras/` y refrescar la lista de modelos) y carga programática mediante `diffusers` con PEFT. vLLM, llama.cpp, Ollama y TGI no aplican: son runtimes de modelos de lenguaje.
-- Latencia y throughput: no disponibles; dependen del modelo base, del sampler, del número de pasos y del hardware. La variante Krea 2 Turbo podría reducir el número de pasos necesarios, pero no hay cifras publicadas.
-- Almacenamiento: el repositorio completo son 0,1 GB, muy por debajo del espacio requerido por el modelo base.
+- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; depende del modelo base Krea-2-Raw y de su text encoder y VAE, cuyos requisitos no se detallan en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el adaptador en sí ocupa 228,6 MB, pero el coste real lo determina el modelo base.
+- Opciones de despliegue: ComfyUI con un cargador de LoRA compatible con Krea 2 (ruta `ComfyUI/models/loras/`); no se documentan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño / formato | Modelo base | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krea-2-Cam-v1 | LoRA de personaje | 114 MB, safetensors fp16 | Krea 2 / Krea 2 Turbo | Krea 2 Community License + términos del creador | Hugging Face, Civitai, GitHub Releases, Ko-fi |
-| Jessica (TigerFan69) | LoRA de personaje | No disponible | Krea 2 | No disponible en la información consultada | Ko-fi, GitHub |
-| Erika (TigerFan69) | LoRA de personaje | No disponible | Krea 2 | No disponible en la información consultada | GitHub |
-| Adaptadores de identidad para otros modelos abiertos (SDXL, FLUX) | LoRA de personaje | Variable según adaptador | SDXL / FLUX | Variable (a menudo Apache 2.0 o licencias comunitarias) | Ecosistemas Civitai y Hugging Face |
+| Krea 2 Cam v1 (TigerFan69) | LoRA de personaje sobre Krea-2-Raw | 228,6 MB en fp16 | no aplica | krea-2-community-license | Hugging Face y Civitai |
+| Krea-2-Raw (Krea) | Modelo base texto-a-imagen | no disponible | no aplica | krea-2-community-license | Hugging Face |
+| Krea 2 Turbo (Krea) | Modelo base texto-a-imagen | no disponible | no aplica | krea-2-community-license | Citado como etiqueta de base en Civitai |
 
-No existen métricas públicas que permitan comparar la fidelidad de identidad de Cam v1 con las otras LoRA de personaje del mismo autor ni con adaptadores equivalentes de otros modelos base, por lo que la comparación se limita a tipo de artefacto, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparación se limita a tipo de artefacto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el creador no permite compartir merges, vender las imágenes generadas, usar el adaptador en otros servicios de generación ni vender el adaptador o sus merges. La generación en el sitio de Civitai sí está permitida. El acceso gratuito no elimina estas restricciones y no se aplica ninguna licencia MIT a los pesos.
-- Doble licencia: además de los términos del creador, se aplica la Krea 2 Community License Agreement y su Acceptable Use Policy; es necesario leer `LICENSE.pdf`, `NOTICE.txt` y `CREATOR-TERMS.md` antes de descargar o usar el artefacto.
-- Dependencia del modelo base: el repositorio no incluye Krea 2, que debe obtenerse por separado y bajo sus propias condiciones; sin él, el archivo no es funcional.
-- Idioma: solo se documenta inglés. No hay evidencia de que los prompts en castellano produzcan resultados equivalentes.
-- Ausencia de evaluación: no hay métricas de fidelidad de identidad, ni valores de fuerza del LoRA probados de forma independiente. El creador advierte explícitamente que no existe un valor de strength universal y que los resultados varían con el base y el workflow.
-- La imagen de previsualización es una muestra del creador y no garantiza una salida idéntica; el preview distribuido tiene los metadatos de prompt y workflow eliminados.
-- Dataset no documentado: no se publica composición, número de imágenes ni proceso de captioned. La relación de 2.000 pasos con 68 épocas sugiere un dataset pequeño, con el riesgo de sobreajuste asociado (pérdida de variedad de pose y expresión).
-- Sesgos: no se han documentado sesgos específicos del adaptador; el modelo base puede heredar los de su propio dataset de entrenamiento, no disponible.
-- Alucinación en el sentido de artefactos: en modelos de difusión se manifiesta como deriva de identidad, anatomía incorrecta o manos deformadas. No hay evaluación publicada de la frecuencia de estos fallos.
-- Contenido: el personaje es un personaje adulto ficticio; el paquete no contiene imágenes explícitas, pero el uso está sujeto a la política de uso aceptable del modelo base.
-- Validación comunitaria nula: 0 descargas y 0 likes en el momento de la consulta, lo que impide contrastar la calidad con reportes de terceros.
-- El autor no es Krea ni está respaldado por Krea; se trata de un derivado independiente.
+- Es un adaptador, no un modelo autónomo: sin el modelo base Krea 2 y su text encoder y VAE no produce resultados.
+- Discrepancia entre el campo `base_model` de Hugging Face (Krea-2-Raw) y la etiqueta de Civitai (Krea 2 Turbo); verificar la compatibilidad antes de usar.
+- No se debe emplear con flujos de trabajo FLUX.1; la model card lo desaconseja explícitamente.
+- No se declara un rango de fuerza probado ni se realizaron evaluaciones de calidad para esta versión.
+- Riesgo de artefactos en identidad, anatomía y fondos; la model card recomienda evaluar intensidades y prompts intermedios.
+- Solo documentado en inglés; el comportamiento con prompts en otros idiomas no está verificado.
+- La licencia Krea 2 Community License restringe el uso comercial y prohíbe vender modelos o fusiones; la descarga gratuita no implica permiso de uso comercial sin restricciones.
+- La licencia MIT del software LoRA Studio no se aplica a estos pesos.
+- El personaje es ficticio y adulto; no se incluyen imágenes de entrenamiento ni previsualizaciones en el paquete.
+- No se publican datos de sesgos, alucinación visual ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TigerFan69/Krea-2-Cam-v1
-- Publicación original en Civitai: https://civitai.red/models/3019050
-- Release en GitHub: https://github.com/TigerFan69/krea-character-loras/releases/tag/cam-v1
-- Repositorio GitHub con otras LoRA de personaje: https://github.com/TigerFan69/krea-character-loras/tree/main
-- Descarga gratuita en Ko-fi: https://ko-fi.com/s/4ba9f62a6b
-- Página de suscripción opcional del autor: https://ko-fi.com/tigerfan69/tiers
-- Licencia (PDF): https://huggingface.co/TigerFan69/Krea-2-Cam-v1/blob/main/LICENSE.pdf
-- Aviso legal: https://huggingface.co/TigerFan69/Krea-2-Cam-v1/blob/main/NOTICE.txt
-- Términos del creador: https://huggingface.co/TigerFan69/Krea-2-Cam-v1/blob/main/CREATOR-TERMS.md
-- Ficha de referencia del modelo base Krea 2: https://www.modelscope.cn/models/vantagewithai/krea-2/summary
+- Hugging Face: https://huggingface.co/TigerFan69/Krea-2-Cam-v1
+- Modelo base en Hugging Face: https://huggingface.co/krea/Krea-2-Raw
+- Fuente en Civitai: https://civitai.red/models/3019050?modelVersionId=3450641
+- Licencia Krea 2: https://krea.ai/krea-2-licensing
+- Perfil del autor en Civitai: https://civitai.red/user/TigerFan69
+- Modelos del autor en Hugging Face: https://huggingface.co/TigerFan69
+- Apoyo al autor (Ko-fi): https://ko-fi.com/tigerfan69/tiers
+- Software LoRA Studio: https://github.com/TigerFan69/lora-studio

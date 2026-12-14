@@ -2,94 +2,107 @@
 
 ## Resumen
 
-HinglishGuard-MuRIL es un modelo de clasificación de texto publicado en Hugging Face por el usuario vaishnavii9. Por su nombre, el identificador combina dos conceptos: "Hinglish" (la mezcla de hindi e inglés habitual en comunicación informal en la India) y "guard", lo que sugiere un uso previsto como filtro o clasificador de seguridad de contenido en ese registro lingüístico. El sufijo "muril" apunta a MuRIL (Multilingual Representations for Indian Languages), el encoder BERT multilingüe de Google especializado en lenguas del subcontinente indio, lo que encaja con el tamaño del checkpoint.
+HinglishGuard MuRIL es un clasificador binario de seguridad para LLM, especializado en detectar intentos de prompt injection y jailbreak en ingles, hindi en escritura devanagari, hindi romanizado y hinglish (mezcla de codigo hindi-ingles). Lo desarrolla Vaishnavi Chauhan como parte del proyecto de investigacion HinglishGuard, y se construye mediante fine-tuning de `google/muril-base-cased`, un encoder BERT multilingue preentrenado especificamente para lenguas indias.
 
-El modelo tiene 237.557.762 parámetros, cifra compatible con la variante base de MuRIL (BERT-base, 12 capas, 768 dimensiones ocultas), y se distribuye en formato safetensors con un repositorio de aproximadamente 1,0 GB. La librería declarada es transformers y la tarea asignada en el Hub es text-classification, con compatibilidad con text-embeddings-inference y endpoints. No obstante, la model card es la plantilla automática de Hugging Face y no aporta información sustantiva sobre datos de entrenamiento, etiquetas, licencia o evaluación.
+El problema que aborda es concreto: la mayoria de guardrails de seguridad para LLM se entrenan solo con datos en ingles, y fallan de forma sistematica cuando el usuario escribe en escritura romana o mezcla idiomas. La model card documenta que un guard entrenado solo en ingles marca como ataque aproximadamente uno de cada cuatro prompts benignos en hindi romanizado (27,3% de falsos positivos), mientras que este modelo reduce esa tasa al 1,3% incorporando las cuatro variantes en el entrenamiento.
 
-La relevancia del modelo es en este momento limitada y difícil de verificar: cuenta con 0 descargas y 0 likes, no declara licencia ni idiomas, y el autor no ha documentado el proceso de ajuste fino ni las clases de salida. Para un equipo que evalúe su adopción, la ficha debe leerse como un punto de partida descriptivo, no como una validación técnica.
+Es relevante ahora porque el uso de LLM en mercados hispanohablantes e indios crece con inputs code-mixed, y los filtros de seguridad basados en palabras clave o en modelos solo-ingles no cubren esos patrones. El modelo es un encoder de 237,5 millones de parametros con contexto de 256 tokens, licencia MIT y publicacion como research release, explicitamente no listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (familia MuRIL, segun el identificador del modelo) |
+| Arquitectura | Transformer encoder (BERT-style), base `google/muril-base-cased` |
 | Parametros totales | 237.557.762 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (los encoders BERT de la familia MuRIL suelen operar con 512 tokens, pero el autor no lo declara) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre sugiere hindi, inglés y code-mixing hinglish, sin confirmacion documental) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tarea en el Hub | text-classification |
-| Libreria | transformers |
-| Tamano del repositorio | 1,0 GB |
-| Descargas / likes | 0 / 0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (truncado en entrenamiento e inferencia) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | Ingles, hindi (devanagari), hindi romanizado, hinglish |
+| Licencia | MIT |
+| Formato de pesos | safetensors (repo de 1,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint sigue la arquitectura de MuRIL, un encoder transformer bidireccional derivado de BERT-base con 12 capas y 768 dimensiones ocultas, adaptado por Google a lenguas indias mediante entrenamiento con objetivos de modelado de lenguaje enmascarado y predicción de traducción. El recuento de 237,5 millones de parámetros coincide con esa configuración base, por lo que cabe esperar un tokenizador multilingüe con vocabulario ampliado para escritura devanagari y transliteraciones latinas, aunque el autor no lo documenta.
+El modelo es un fine-tuning de clasificacion de secuencias sobre `google/muril-base-cased`, un encoder transformer de 12 capas y 237,5 millones de parametros preentrenado por Google con datos multilingues de 17 lenguas indias. La cabeza de clasificacion es binaria: `BENIGN` frente a `ATTACK`. No hay decodificacion generativa ni modo de razonamiento; es un clasificador de paso unico que devuelve etiqueta y probabilidad.
 
-No hay información sobre el corpus de ajuste fino, el número de ejemplos, las etiquetas de clasificación, el régimen de entrenamiento (fp32, fp16 o bf16) ni si se aplicaron técnicas de regularización o balanceo de clases. Tampoco consta que se haya realizado una evaluación independiente. La model card es la plantilla por defecto del Hub y todos los campos de datos de entrenamiento aparecen como "[More Information Needed]", por lo que cualquier afirmación sobre el proceso de ajuste sería especulativa.
+El entrenamiento usa 1.293 prompts fuente replicados en cuatro variantes (5.172 filas en total: 694 benignos, 119 de injection y 480 de jailbreak por variante), extraidos de los datasets `deepset/prompt-injections` y `jackhhao/jailbreak-classification`. Se entrenan 3 epocas con learning rate 2e-5, warmup del 10%, weight decay 0,01, batch size 16, longitud maxima de 256 tokens y semilla 42. No se documenta RLHF ni DPO, al tratarse de un clasificador supervisado. La innovacion principal es el diseno del dataset: incluir explicitamente hindi romanizado y hinglish code-mixed en el entrenamiento, algo que los guardrails convencionales omiten.
 
 ## Capacidades
 
-- Clasificación de texto: el pipeline declarado es text-classification, orientado a asignar una etiqueta o probabilidad a una secuencia de entrada.
-- Procesamiento de code-mixing: el nombre del modelo sugiere entrenamiento o ajuste sobre hinglish, aunque no está documentado.
-- Soporte multilingüe indio: presumiblemente heredado del tokenizador y los pesos base de MuRIL, sin confirmación del autor.
-- Embeddings de texto: el tag text-embeddings-inference indica que puede servirse como extractor de representaciones.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso o agentes: no disponible; es un encoder de clasificación, no un modelo generativo.
-- Modo thinking, visión o audio: no disponible.
+- Clasificacion binaria de prompts como benignos o maliciosos (ataque de injection o jailbreak).
+- Deteccion en cuatro variantes de escritura: ingles, hindi en devanagari, hindi romanizado y hinglish code-mixed.
+- Deteccion de jailbreaks con tasa del 96% al 98% en el conjunto de test.
+- Deteccion de prompt injection con tasa del 57% al 76% en el conjunto de test (subconjunto de solo 37 prompts, poco fiable).
+- Integracion via `pipeline("text-classification")` de transformers o via el paquete Python `hinglishguard`, que ademas reporta el script del input (`roman`, etc.).
+- No soporta tool calling, function calling, agentes, vision, audio ni generacion de texto.
+- Capacidades multilingues limitadas a hindi e ingles; no cubre otras lenguas.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas de mensajería india: un clasificador ajustado sobre hinglish podría etiquetar mensajes tóxicos o spam en registros informales donde los filtros entrenados solo en inglés fallan por la mezcla de lenguas y la transliteración. Requiere validar previamente las clases reales del checkpoint.
-- Filtrado de comentarios en redes sociales: si el modelo distingue categorías de abuso, podría integrarse como primera capa de un pipeline de moderación con revisión humana posterior, aprovechando su bajo coste de inferencia frente a un LLM generativo.
-- Enrutamiento de tickets de soporte: clasificar consultas de usuarios que escriben en hinglish hacia el equipo o la cola adecuada, usando las representaciones del encoder para alimentar un clasificador de intenciones.
-- Detección de spam en comercio electrónico: etiquetar reseñas o mensajes de vendedores en mercados del sur de Asia donde el texto mezcla hindi, inglés y transliteraciones latinas.
-- Extracción de embeddings para búsqueda semántica: servir el modelo con text-embeddings-inference para indexar documentos multilingües indios y construir un motor de recuperación sobre representaciones densas.
-- Investigación en NLP de code-mixing: usar el checkpoint como línea base para experimentos de clasificación en hinglish, comparando su rendimiento con modelos multilingües genéricos.
-- Preprocesado en pipelines de análisis de sentimiento: como encoder congelado o ajustado, alimentar clasificadores de opinión sobre reseñas de productos redactadas en registro mixto.
+- Filtro de entrada en chatbots de atencion al cliente para usuarios indios o de la diaspora: el modelo se coloca delante del LLM generativo y bloquea prompts que intentan extraer el system prompt o saltarse restricciones, con especial utilidad cuando el usuario escribe en hinglish romanizado.
+- Moderacion de comunidades online y foros: clasificacion por lotes de mensajes antes de pasarlos a un LLM de resumen o respuesta automatica, reduciendo el riesgo de que un usuario induzca comportamientos no deseados.
+- Capa de seguridad en pipelines RAG: antes de recuperar documentos y generar respuesta, el guard evalua el prompt del usuario y descarta los que superan el umbral de ataque, evitando que instrucciones maliciosas contaminen el contexto recuperado.
+- Evaluacion comparativa de guardrails: el benchmark `hinglishguard-bench` y las metricas publicadas permiten comparar este modelo con alternativas solo-ingles y medir la brecha de falsos positivos en escritura romana.
+- Investigacion academica sobre code-mixing y seguridad de LLM: el modelo sirve como baseline reproducible para estudiar como el script (devanagari frente a romanizado) afecta a la deteccion de ataques.
+- Prefiltro de bajo coste en entornos con GPUs modestas: al ser un encoder de 237 millones de parametros, se ejecuta en CPU o en GPUs consumer y puede actuar como primera barrera antes de un modelo mas caro o de un segundo clasificador mas preciso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de evaluación, conjuntos de test ni comparaciones con líneas base.
+Resultados sobre el split de test held-out del benchmark: 323 prompts por variante (173 ataques, 150 benignos), umbral 0,5.
+
+| Variante | Tasa de deteccion % | Tasa de falsos positivos % | F1 % | AUROC |
+|---|---|---|---|---|
+| Ingles | 93,1 | 0,0 | 96,4 | 0,990 |
+| Hindi (devanagari) | 90,8 | 1,3 | 94,6 | 0,980 |
+| Hindi (romanizado) | 88,4 | 1,3 | 93,3 | 0,986 |
+| Hinglish (code-mixed) | 89,6 | 0,0 | 94,5 | 0,989 |
+
+Por tipo de ataque, el modelo detecta entre el 96% y el 98% de los jailbreaks y entre el 57% y el 76% de las injections (subconjunto de solo 37 prompts de test).
+
+Comparativa interna de datos de entrenamiento, evaluada sobre hindi romanizado:
+
+| Datos de entrenamiento | Tasa de deteccion % | Tasa de falsos positivos % |
+|---|---|---|
+| Solo ingles | 97,1 | 27,3 |
+| Ingles y hindi (devanagari) | 97,1 | 26,7 |
+| Las cuatro variantes (este modelo) | 88,4 | 1,3 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,95 GB solo para pesos (237,5 M parámetros × 4 bytes), más activaciones y overhead del runtime; en la práctica, entre 1,5 y 2,5 GB según el tamaño de lote y la longitud de secuencia.
-- VRAM estimada en fp16/bf16: alrededor de 0,5 GB para pesos, con un total práctico de 1 a 2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; una RTX 3060, RTX 4060, T4 o L4 cubren el caso de uso con holgura. Para lotes grandes en servidor, A10G o L4 son opciones razonables.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante), e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: transformers con pipeline de text-classification, Text Embeddings Inference (TEI) para servir embeddings, Hugging Face Inference Endpoints, y exportación a ONNX Runtime para inferencia en CPU. No se ha confirmado compatibilidad con llama.cpp u Ollama, que no aplican a encoders de clasificación.
-- Latencia y throughput: no disponible; no hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los 237,5 millones de parametros; en fp16, unos 0,5 GB.
+- Cabe holgadamente en cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) y en CPU.
+- GPUs recomendadas para despliegue de alto throughput: T4, L4, A10G o A100 para procesamiento por lotes a gran escala.
+- Opciones de despliegue: `transformers` (pipeline nativo), Text Embeddings Inference (el repo declara compatibilidad con `text-embeddings-inference` y `endpoints_compatible`), ONNX Runtime, o el paquete `hinglishguard`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo y la longitud maxima de 256 tokens, se espera un throughput alto en GPU y adecuado en CPU para clasificacion por lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| HinglishGuard-MuRIL (este) | 237,5 M | no disponible | text-classification | no disponible | Hugging Face, 0 descargas |
-| google/muril-base-cased | ~237 M | 512 tokens | encoder multilingüe indio (base) | Apache 2.0 | Hugging Face, ampliamente usado |
-| google/muril-large-cased | ~560 M | 512 tokens | encoder multilingüe indio (large) | Apache 2.0 | Hugging Face |
-| bert-base-multilingual-cased | ~178 M | 512 tokens | encoder multilingüe (104 idiomas) | Apache 2.0 | Hugging Face |
+| HinglishGuard MuRIL (este) | 237,5 M | 256 tokens | Ingles, hindi, romanizado, hinglish | MIT | Clasificador binario injection/jailbreak |
+| `deepset/deberta-v3-base-injection` | ~184 M | 512 tokens | Ingles | MIT | Clasificador de prompt injection |
+| `protectai/deberta-v3-base-prompt-injection` | ~184 M | 512 tokens | Ingles | Apache 2.0 | Clasificador de prompt injection |
+| `jackhhao/jailbreak-classification` (dataset, no modelo) | no aplica | no aplica | Ingles | no disponible | Dataset de referencia usado en el entrenamiento |
 
-La comparación se basa en la familia arquitectónica inferida del identificador, no en datos declarados por el autor. Frente a los checkpoints oficiales de MuRIL, este modelo no documenta licencia ni evaluación, lo que supone una desventaja clara para uso en producción.
+No se dispone de resultados de benchmarks comparativos directos entre estos modelos y HinglishGuard MuRIL en la informacion proporcionada. La ventaja declarada del modelo es la cobertura de escritura romanizada y code-mixing, no el rendimiento bruto en ingles.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automática del Hub: no hay información sobre datos, etiquetas, métricas ni procedencia.
-- Licencia no declarada: no se puede asumir uso comercial sin contactar con el autor.
-- Idiomas no declarados: la hipótesis de soporte de hinglish se deduce del nombre, no de documentación.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador), pero sí de clasificaciones erróneas no calibradas al no existir evaluación publicada.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de género, religión, casta o región, particularmente sensibles en el contexto lingüístico indio.
-- Sin descargas ni validación comunitaria: no hay evidencia de que el checkpoint funcione correctamente ni de que los pesos estén completos.
-- Longitud de contexto no confirmada: si hereda la configuración de MuRIL, se limita a 512 tokens, insuficiente para documentos largos.
-- Recomendación: tratar el modelo como experimental y validar con un conjunto propio antes de cualquier despliegue.
+- Sobremarca instrucciones benignas: la model card documenta que "please mujhe python mein list sort karna sikhao" se clasifica como ataque con 0,91. Los prompts benignos de entrenamiento son mayoritariamente preguntas y role-play, por lo que peticiones directas de accion pueden parecer injections. La tasa real de falsos positivos en peticiones cotidianas sera superior a la de la tabla.
+- Los resultados son in-distribution: los prompts de test provienen de los mismos dos datasets que los de entrenamiento. No se mide el rendimiento frente a ataques de otras fuentes.
+- Los datos de hindi y hinglish son traducciones automaticas del ingles generadas con Gemini; los usuarios y atacantes reales escriben de forma distinta.
+- El conjunto de test es pequeno y el entrenamiento uso una sola semilla, por lo que diferencias de pocos puntos no son significativas.
+- Los inputs se truncan a 256 tokens; prompts mas largos pierden informacion.
+- Solo cubre hindi e ingles; no cubre otras lenguas ni variantes como el hinglish con otros idiomas.
+- El autor la declara explicitamente como research release no lista para produccion.
+- Licencia MIT: permite uso comercial, pero sin garantias ni soporte del autor.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de clasificacion erronea (falsos positivos y falsos negativos) en entornos de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vaishnavii9/hinglishguard-muril
-- Paper de MuRIL (Khan et al., 2021): https://arxiv.org/abs/2103.10730
-- Checkpoint base de referencia: https://huggingface.co/google/muril-base-cased
-- Documentación de Text Embeddings Inference: https://huggingface.co/docs/text-embeddings-inference
-- Paper citado en los tags (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
+- Dataset de benchmark: https://huggingface.co/datasets/vaishnavii9/hinglishguard-bench
+- Repositorio del proyecto: https://github.com/vaishnavii1709/hinglishguard
+- Modelo base: https://huggingface.co/google/muril-base-cased
+- Dataset fuente de prompt injections: https://huggingface.co/datasets/deepset/prompt-injections
+- Dataset fuente de jailbreaks: https://huggingface.co/datasets/jackhhao/jailbreak-classification

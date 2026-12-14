@@ -2,115 +2,106 @@
 
 ## Resumen
 
-numexai/numex es un repositorio de Hugging Face publicado por el desarrollador turco Numex AI. En el momento de la consulta el repositorio no contiene pesos (tamaño 0,0 GB), no declara licencia, idiomas ni pipeline de inferencia, y registra 0 descargas y 0 valoraciones. Su README no es una model card técnica en sentido estricto, sino la página de presentación del producto comercial Numex AI (numexai.com.tr), un asistente en turco que se distribuye exclusivamente como servicio web y API.
+Numex AI es una plataforma de asistente conversacional en turco desarrollada por la empresa turca Numex AI, con sede en Estambul y activa desde 2021. El repositorio de Hugging Face `numexai/numex` no contiene pesos de modelo: es una tarjeta promocional del servicio, tal y como el propio autor indica en la model card. No se trata, por tanto, de un modelo abierto descargable, sino de la fachada pública de un producto SaaS con planes de pago.
 
-Según el autor, el sistema se articula en torno a un pipeline de cinco capas (enriquecimiento del prompt, modelo, corrección y tono en turco, control de calidad y respuesta), con cuatro perfiles de servicio (Numex Pro, Numex Fast, Numex Vision y Numex Code) y funcionalidades adicionales como Detective Mode, DeepView y un modo agente multi-paso. El único dato cuantitativo de contexto que aporta la documentación es de 128K tokens para el perfil Numex Pro; no se especifica el contexto de los demás perfiles.
+La propuesta del producto se centra en el procesamiento nativo del turco frente a enfoques basados en traducción, mediante una pipeline de cinco capas (refuerzo del prompt, modelo, corrección y tono en turco, control de calidad y respuesta final). La plataforma agrega capacidades de chat, generación de código, análisis de documentos, búsqueda web, visión, voz y un sistema multiagente con modos propietarios denominados Detective Mode y DeepView.
 
-La relevancia de esta ficha es limitada como modelo evaluable: no hay arquitectura, número de parámetros, datos de entrenamiento, licencia ni artefactos de pesos publicados. Lo que puede evaluarse es la oferta de servicio y su encaje en flujos de trabajo en turco, no el modelo subyacente, que no se identifica en ningún momento.
+No se publican datos técnicos verificables: ni arquitectura, ni número de parámetros, ni tokens de entrenamiento, ni resultados de benchmarks. La información disponible es exclusivamente comercial y de producto, por lo que cualquier evaluación técnica rigurosa del modelo subyacente resulta imposible con los datos actuales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la documentación no describe la arquitectura; el repositorio no contiene pesos) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Longitud de contexto | 128K tokens en el perfil Numex Pro (único dato aportado por el autor); no disponible para Numex Fast, Numex Vision y Numex Code |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128K (perfil Numex Pro, según la model card) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | el producto se presenta como centrado en turco (Türkçe odaklı); la documentación no enumera otros idiomas |
-| Licencia | no disponible (el repositorio no declara licencia) |
-| Formato de pesos | no disponible; el repositorio no incluye ningún archivo de pesos (0,0 GB) |
-| Desarrollador | numexai (Numex AI, Estambul, Turquía) |
-| Perfiles de servicio | Numex Pro, Numex Fast, Numex Vision, Numex Code |
-| Fecha de creación del repositorio | 2026-09-24 (según la metadata de Hugging Face) |
-| Última actualización | 2026-09-24 |
-| Descargas / valoraciones | 0 / 0 |
+| Idiomas soportados | turco (tr); resto no disponible |
+| Licencia | numex-kullanim-sartlari (términos de uso propietarios) |
+| Formato de pesos | no disponible (el repositorio no contiene pesos) |
 
 ## Arquitectura y entrenamiento
 
-No hay información pública sobre la arquitectura del modelo subyacente: ni tipo (transformer, MoE, SSM o híbrido), ni número de parámetros, ni estrategia de atención. La documentación describe únicamente la capa de orquestación de la aplicación, presentada como un pipeline de cinco etapas: enriquecimiento del prompt, invocación del modelo, corrección y ajuste de tono en turco, control de calidad y entrega de la respuesta. A partir de esta descripción no es posible determinar si existe un único modelo base o varios modelos encadenados.
+No se dispone de información sobre la arquitectura del modelo subyacente. La model card describe una pipeline de inferencia de cinco etapas (refuerzo del prompt, ejecución del modelo, corrección y ajuste de tono en turco, control de calidad y entrega de la respuesta), pero no especifica si el motor es un transformer propio, un modelo de terceros ajustado o una combinación de varios. El sistema se presenta como multiagente, con modos que reparten una petición entre modelos especializados y un árbitro que selecciona la respuesta más correcta con justificación (Detective Mode), o que generan un plan maestro con varios expertos (DeepView).
 
-Tampoco se detallan los datos de entrenamiento (número de tokens, composición del corpus, proporción de contenido en turco), ni si se aplicaron técnicas de alineación como RLHF, DPO o similares. Las innovaciones que el autor destaca son funcionalidades de producto, no técnicas de modelado: Detective Mode (varios modelos resuelven una consulta crítica y un árbitro selecciona la respuesta justificando la elección), DeepView (varios "expertos" coordinados producen un plan maestro con visualización del razonamiento en seis capas) y un modo agente que descompone tareas multi-paso y presenta los cambios como diffs. La infraestructura declarada son dos servidores con 256 GB de RAM cada uno, alojados en Turquía, con cumplimiento de la normativa turca KVKK.
+Tampoco se detallan los datos de entrenamiento: no hay cifras de tokens, composición del corpus, ni mención a RLHF, DPO o ajuste por preferencias. La única afirmación técnica concreta es la existencia de perfiles de inferencia diferenciados (Pro con contexto de 128K, Fast para tareas cortas, Vision para imágenes y Code para desarrollo), enrutados en el servidor según el plan del usuario. La infraestructura declarada son servidores dobles con 256 GB de RAM cada uno, alojados en Turquía y con cumplimiento de la normativa KVKK.
 
 ## Capacidades
 
-- Generación de texto conversacional en turco, con una capa declarada de corrección de estilo y tono orientada a un registro natural ("yapılır" en lugar de "yapılmaktadır").
-- Generación, explicación y depuración de código, con un editor (Codex) con resaltado de sintaxis y un área Canvas con previsualización en vivo.
-- Análisis de documentos: resumen, consulta y comparación de archivos PDF y Word.
-- Búsqueda web con resumen de fuentes, activable mediante selectores de modo en la interfaz.
-- Comprensión de imágenes a través del perfil Numex Vision (análisis y descripción de imágenes).
-- Entrada de voz y sesiones de conversación habladas.
-- Modo agente multi-paso: planificación de tareas, ejecución y presentación de cambios en formato diff.
-- Detective Mode: resolución de consultas críticas mediante múltiples modelos y un árbitro que justifica la respuesta seleccionada.
-- DeepView: coordinación de dos o más "expertos" mediante menciones con arroba para producir un plan maestro.
-- Personajes especializados invocables con arroba (@FatmaAna, @MuhasebeciYunus, @LokmanHekim, @HaciBayramHoca, @Üstat, @Avukat, @Kod).
+- Generación de texto conversacional en turco, con corrección de tono y estilo orientada a un registro natural.
+- Generación, explicación y depuración de código, con editor Codex y área Canvas con previsualización en vivo.
+- Análisis de documentos PDF y Word: resumen, preguntas sobre el contenido y comparación entre documentos.
+- Búsqueda web con respuestas resumidas y citación de fuentes.
+- Comprensión de imágenes mediante el perfil Numex Vision.
+- Entrada y salida de voz para comandos y sesiones conversacionales.
+- Orquestación multiagente: descomposición de tareas complejas en subtareas asignadas a agentes especializados.
+- Modo agente con planificación de varios pasos y presentación de cambios en formato diff.
+- Modos de razonamiento propietarios: Detective Mode (varios modelos más árbitro) y DeepView (plan maestro con seis capas de traza de pensamiento).
+- Personajes especializados invocables con `@` (por ejemplo, `@FatmaAna`, `@MuhasebeciYunus`, `@LokmanHekim`).
 - Conversaciones compartibles mediante enlace y notificaciones dentro de la aplicación.
-- No se documenta soporte explícito de function calling ni de protocolos de herramientas estándar (por ejemplo, JSON schema o MCP).
 
 ## Casos de uso
 
-- Atención al cliente en turco: el producto está diseñado para conversaciones multi-turno con contexto de hasta 128K tokens en el perfil Pro, lo que permite mantener el hilo de incidencias largas sin perder el historial previo.
-- Análisis de contratos y documentos legales: carga de PDF o Word con peticiones del tipo "resume las cláusulas de rescisión de este contrato"; el perfil Pro es el adecuado por su ventana de contexto.
-- Asistencia fiscal y contable para autónomos turcos: el personaje @MuhasebeciYunus responde a consultas sobre IVA (KDV), plazos de declaración y facturación electrónica, aunque requiere verificación humana por el riesgo de error normativo.
-- Desarrollo de software: depuración de fugas de memoria en componentes React o refactorizaciones, apoyándose en el perfil Numex Code, el editor Codex y el modo Detective cuando la causa raíz no es evidente.
-- Diseño de arquitectura de producto: invocación conjunta de @Backend, @DevOps y @Security para obtener un borrador integrado mediante DeepView, útil como punto de partida en revisiones técnicas.
-- Automatización de tareas administrativas multi-paso: el modo agente planifica la secuencia de acciones y entrega los cambios como diff, lo que facilita la revisión antes de aplicar modificaciones.
-- Investigación con datos actualizados: el modo de búsqueda web devuelve resúmenes con fuentes citadas, adecuado para consultas cuyo conocimiento exige información reciente.
-- Accesibilidad y uso móvil: entrada por voz y funcionamiento como PWA instalable, con opciones de alto contraste, texto ampliado y compatibilidad con lectores de pantalla.
-- Educación: el ecosistema incluye un componente específico (numex-okul) orientado a entornos de aprendizaje, según los enlaces publicados por el autor.
+- Atención al cliente en turco: la pipeline de corrección y tono permite respuestas naturales en registro coloquial, y el contexto de 128K del perfil Pro admite historiales largos de conversación multi-turno.
+- Análisis de contratos y documentación legal: carga de PDF con extracción de cláusulas de rescisión o resumen de obligaciones, usando el módulo de análisis de documentos.
+- Asistencia contable para autónomos turcos: el personaje `@MuhasebeciYunus` responde sobre plazos de declaración de IVA y facturación electrónica, un caso de uso verticalizado sobre conocimiento fiscal local.
+- Desarrollo de software: depuración de fugas de memoria en componentes React mediante Detective Mode, que contrasta la respuesta de varios modelos antes de entregar la diagnosis.
+- Diseño de arquitectura de sistemas: DeepView permite convocar a varios expertos (`@Backend`, `@DevOps`, `@Security`) para producir un plan integrado de un producto SaaS.
+- Investigación con fuentes actualizadas: el modo de búsqueda web recupera información reciente y la resume con citas, útil para informes que requieren datos posteriores al corte de entrenamiento.
+- Automatización de tareas multietapa: el modo agente planifica pasos y entrega los cambios como diff, adecuado para refactorizaciones supervisadas.
+- Accesibilidad: entrada y salida por voz, alto contraste y compatibilidad con lectores de pantalla para usuarios con dificultades visuales o motoras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de ningún tipo (MMLU, HumanEval, GSM8K, MT-Bench ni evaluaciones específicas de turco), y la búsqueda web realizada no devolvió ningún resultado relacionado con el modelo: los enlaces recuperados corresponden a sitios de contenido para adultos sin relación alguna con numexai/numex, por lo que no aportan datos técnicos ni de rendimiento. Tampoco se declaran latencias, tokens por segundo ni límites de tasa más allá de los cupos de uso de los planes (5 mensajes diarios sin registro, 15 mensajes diarios en el plan gratuito).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; no hay pesos publicados ni especificación de tamaño, por lo que no puede calcularse.
+- No aplica despliegue local: el repositorio no contiene pesos y el acceso es exclusivamente mediante la plataforma SaaS o la API del proveedor.
+- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño y la arquitectura del modelo.
 - GPU recomendadas: no disponible.
-- Ejecución en GPU de consumo: no aplicable; al no existir artefactos de pesos, no es posible ejecutar el modelo en una GPU local.
-- Opciones de despliegue local (vLLM, llama.cpp, Ollama, TGI): no disponibles; el acceso es exclusivamente a través de la web numexai.com.tr y de los repositorios de API y SDK del autor.
-- Infraestructura del proveedor: dos servidores con 256 GB de RAM cada uno, alojados en Turquía, según la documentación.
-- Latencia y throughput: no disponibles.
-- Coste de acceso: planes declarados de 0 ₺ (gratuito), 99 ₺ (Başlangıç PRO), 399 ₺ (Numex PRO) y 599 ₺ (Advanced), más paquetes de créditos y billetes por tiempo; pagos gestionados con Iyzico.
+- Ejecución en GPU de consumo: no disponible.
+- Opciones de despliegue: API propietaria, paquetes npm `@numex-ai/core` y `@numex-ai/numex`, CLI y SDK del proveedor. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card solo diferencia un perfil Fast para respuestas rápidas y un perfil Pro para análisis profundo, sin cifras.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque el repositorio no publica parámetros, contexto por perfil, licencia ni pesos, y no se identifican los modelos base que pudieran estar detrás del servicio. La tabla siguiente es meramente orientativa: la columna de numexai/numex recoge lo declarado por el autor y las filas de alternativas abiertas con capacidades multilingües (incluido el turco) reflejan datos de documentación pública general, no verificados en la información proporcionada.
+No es posible establecer una comparativa técnica fiable porque se desconocen los parámetros, la arquitectura y el rendimiento del motor subyacente. A modo orientativo de categoría (asistentes regionales propietarios con API), se indican alternativas de referencia:
 
-| Modelo | Parametros | Contexto | Licencia | Pesos | Observaciones |
-|---|---|---|---|---|---|
-| numexai/numex | no disponible | 128K en Numex Pro; resto no disponible | no disponible | no publicados (repo 0,0 GB) | Servicio propietario en turco; sin benchmarks ni arquitectura pública |
-| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | Abiertos (safetensors, GGUF comunitario) | Multilingüe, ejecutable en local; requiere cumplir la licencia de Meta |
-| Qwen2.5 7B Instruct | 7B | 32K nativo, ~131K con YaRN | Apache 2.0 | Abiertos (safetensors, GGUF) | Buen rendimiento en código y multilingüe; licencia permisiva |
-| Mistral 7B Instruct v0.3 | 7B | 32K | Apache 2.0 | Abiertos (safetensors, GGUF) | Alternativa ligera y permisiva, con menor cobertura de turco que los anteriores |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Numex AI | no disponible | 128K (perfil Pro) | propietaria (numex-kullanim-sartlari) | SaaS y API |
+| Trendyol LLM | 7B (aproximado, familia basada en Qwen) | no disponible en esta ficha | abierta | pesos en Hugging Face |
+| Cosmos LLaMA3 (variantes turcas) | 8B | 8K típico | abierta | pesos en Hugging Face |
+| Asistentes generalistas propietarios (GPT-4o, Gemini) | no disponible | 128K o superior | propietaria | API |
+
+La diferencia principal es que Numex no ofrece pesos descargables ni evaluación independiente, mientras que las alternativas abiertas de la tabla permiten inspección, ajuste y despliegue propio.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: no se puede auditar, replicar ni ejecutar el modelo en local. La única vía de uso es el servicio alojado del proveedor.
-- Ausencia total de especificaciones técnicas: se desconoce arquitectura, número de parámetros, datos de entrenamiento y proceso de alineación, lo que impide evaluar capacidades reales más allá de la descripción comercial.
-- No se declara licencia en Hugging Face, por lo que no hay certeza sobre las condiciones de uso comercial del repositorio ni de los artefactos asociados.
-- No existen benchmarks publicados ni comparaciones objetivas con otros modelos; cualquier afirmación de calidad procede del propio autor.
-- El producto está orientado al turco y no se documenta el rendimiento en castellano ni en otras lenguas, lo que desaconseja su uso en producción multilingüe sin una evaluación previa propia.
-- Riesgo de alucinación relevante en los casos de uso más sensibles: fiscalidad (KDV, plazos de declaración), salud y asesoramiento legal se cubren mediante personajes temáticos que no sustituyen a un profesional titulado.
-- Las respuestas de búsqueda web dependen de fuentes externas y pueden arrastrar errores o sesgos de dichas fuentes; conviene verificar las citas.
-- Dependencia de un proveedor único y de un ecosistema cerrado, con precios fijados en liras turcas y sujeción a la normativa de privacidad turca (KVKK); no se menciona cumplimiento explícito del RGPD europeo.
-- Los cupos de los planes gratuitos (5 mensajes diarios sin registro, 15 con cuenta) limitan cualquier prueba de carga o evaluación seria.
-- Anomalía en la metadata: la fecha de creación y actualización del repositorio figura como 2026-09-24, incongruente con el estado actual del contenido (0,0 GB, sin archivos) y que conviene tratar con cautela.
-- Señales de escasa adopción: 0 descargas y 0 valoraciones, sin evidencia de uso en producción por terceros.
+- El repositorio no contiene pesos: no es posible descargar, inspeccionar ni ejecutar el modelo localmente.
+- Ausencia total de datos técnicos verificables (arquitectura, parámetros, dataset, benchmarks), lo que impide una evaluación objetiva.
+- Riesgo de alucinación desconocido; no hay documentación sobre tasas de error ni sobre el funcionamiento del control de calidad de la pipeline.
+- Cobertura lingüística declarada únicamente para turco; el rendimiento en castellano u otros idiomas no está documentado.
+- Licencia propietaria sujeta a los términos de uso del proveedor, con posibles restricciones para uso comercial, redistribución o integración en productos de terceros; conviene revisar el enlace de licencia antes de cualquier uso en producción.
+- Dependencia de un proveedor único: la disponibilidad, los precios y las condiciones pueden cambiar sin control del integrador.
+- Los modos Detective Mode y DeepView son marcas del proveedor sin descripción técnica pública de su funcionamiento interno.
+- Los límites de uso por plan (5 mensajes diarios como invitado, 15 en el plan gratuito) condicionan pruebas de carga y evaluación a gran escala.
+- La fecha de creación del repositorio (2026) y la falta de descargas o interacción no permiten validar la madurez del servicio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/numexai/numex
-- Sitio web del producto: https://numexai.com.tr
+- Sitio web oficial: https://www.numexai.com.tr
+- Términos de uso y licencia: https://www.numexai.com.tr/client/terms.html
+- Paquete npm core: https://www.npmjs.com/package/@numex-ai/core
+- Paquete npm del asistente: https://www.npmjs.com/package/@numex-ai/numex
+- Aplicación de demostración en Hugging Face Spaces: https://huggingface.co/spaces/numexai/numex-market
+- Repositorio Codex: https://github.com/numexai/numex-codex
+- Repositorio CLI: https://github.com/numexai/numex-cli
+- Repositorio API: https://github.com/numexai/numex-api
+- Repositorio SDK: https://github.com/numexai/numex-sdk
+- Repositorio educativo: https://github.com/numexai/numex-okul
+- Repositorio del market: https://github.com/numexai/numex-market
 - Documentación de personajes: https://github.com/numexai/numex_nedir/blob/main/urunler/08-karakterler.md
-- Editor Codex: https://github.com/numexai/numex-codex
-- CLI: https://github.com/numexai/numex-cli
-- API: https://github.com/numexai/numex-api
-- SDK: https://github.com/numexai/numex-sdk
-- Componente educativo (Okul): https://github.com/numexai/numex-okul
-- Market: https://market.numexai.com.tr
-- Base de conocimiento (Numexpedia): https://github.com/numexai/numex-pedia
-- Hub: https://github.com/numexai/numex-hub
-- Forge: https://github.com/numexai/numex-forge
-- Pusulam: https://github.com/mobilcep/pusulamx
-- PC Doktoru: https://github.com/mobilcep/pcdoktoru
-- Nota sobre la búsqueda web: los resultados recuperados para esta consulta no guardan relación con el modelo (enlaces a plataformas de contenido para adultos); no se han encontrado papers, blogs técnicos ni demos independientes sobre numexai/numex.

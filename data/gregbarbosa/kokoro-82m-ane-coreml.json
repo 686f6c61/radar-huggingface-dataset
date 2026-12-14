@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Leggo.it",
-      "url": "https://www.leggo.it/",
-      "snippet": "LEGGO UN GIALLO Laura, Giacomina e Marina, tre delitti in due mesi (senza colpevoli): l'estate nera della Bergamasca nel '93 …"
-    },
-    {
-      "title": "ITALIA - Leggo.it",
-      "url": "https://www.leggo.it/italia/",
-      "snippet": "Tutte le news di Italia - approfondimenti, foto e video da Leggo.it"
-    },
-    {
-      "title": "Leggo - Facebook",
-      "url": "https://www.facebook.com/qleggo/",
-      "snippet": "Una realtà diversa rispetto a quella attuale. «All'epoca si aveva fame di arrivare, lavorare per un tre stelle era la cosa più ambita per …"
-    },
-    {
-      "title": "Leggo - Wikipedia",
-      "url": "https://it.wikipedia.org/wiki/Leggo",
-      "snippet": "Leggo è un quotidiano Italiano d'informazione distribuito gratuitamente, caratterizzato da un formato semi-tascabile. È edito dal …"
-    },
-    {
-      "title": "Leggo | Roma - Prima Pagina di oggi - 16 Settembre 2026",
-      "url": "https://www.giornalone.it/prima-pagina-leggo/",
-      "snippet": "15 hours ago · La prima pagina del quotidiano \"Leggo | Roma\" di oggi. Scopri i titoli principali e consulta la copertina del giornale in …"
-    }
-  ]
+  "sources": []
 }

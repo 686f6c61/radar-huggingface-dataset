@@ -2,85 +2,97 @@
 
 ## Resumen
 
-Swift-1.5-Qwen3.8-27B-Uncensored-ML1 es una distribución de pesos cuantizados del modelo Swift-1.5-Qwen3.8-27B-Uncensored-MTP, un modelo de lenguaje de aproximadamente 27.000 millones de parámetros derivado de la familia Qwen y sometido a un proceso de poda ("pruning") de unos 600 millones de parámetros. Lo publica el usuario Malte0621 en Hugging Face y su interés principal reside en la técnica de compresión empleada: una combinación experimental de NanoQuant (NQ) y TernaryQuant (TQ) aplicada mediante la herramienta propietaria MLLama, que permite reducir el modelo hasta rangos de 1 bit manteniendo, según el autor, una calidad aceptable.
+Swift-1.5-Qwen3.8-27B-Uncensored-ML1 es una distribucion de pesos cuantizados del modelo Swift-1.5-Qwen3.8-27B-Uncensored-MTP, un modelo de lenguaje de aproximadamente 27.000 millones de parametros derivado de la familia Qwen y ajustado para eliminar restricciones de contenido (uncensored). Lo publica el usuario Malte0621 en Hugging Face, partiendo del trabajo previo de ajgazin, y su interes principal no reside en el modelo base sino en el formato de cuantizacion propietario ML1 (MultiLLama V1) que emplea.
 
-El modelo está etiquetado como "uncensored", lo que indica que se ha eliminado o reducido el alineamiento de seguridad respecto al modelo original, y se distribuye únicamente en inglés. La model card es escasa en detalles sobre arquitectura, datos de entrenamiento y evaluación formal: no se publican resultados de benchmarks estándar ni información sobre el contexto máximo o el tokenizador.
+La publicacion incluye cuatro variantes cuantizadas generadas con el tool mllama, que combina poda inteligente (smart pruning) con metodos experimentales de cuantizacion denominados NQ (NanoQuant) y TQ (TernaryQuant). El modelo original se poda en unos 600 millones de parametros (de 27.320.697.856 a 26.720.060.416) y posteriormente se cuantiza a distintos regimenes de bits por peso (bpw), ofreciendo desde una variante de 19,3 GB con fidelidad casi identica al original hasta una de 6,4 GB para GPUs de 8 GB.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una técnica de cuantización agresiva (hasta 1 bit) aplicada a un modelo de 27B, un territorio poco explorado fuera de laboratorios. Por otro, advierte de las limitaciones de un artefacto con licencia "other", sin benchmarks publicados y con un proceso de alineamiento desconocido, lo que exige cautela antes de cualquier uso en producción.
+Es relevante ahora porque propone un pipeline de compresion agresiva (poda + cuantizacion de muy bajo bit) con perdidas de calidad medidas en KLD y perplejidad, y porque el tool que lo genera, MLLama, aun no es open source pero su autor declara que esta considerando liberarlo. La informacion disponible es escasa: no hay model card detallada de capacidades, no hay benchmarks estandar y el modelo base tiene cero descargas y cero likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen; detalles específicos no disponibles) |
-| Parámetros totales | 27.320.697.856 (~27B) |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | TQ (TernaryQuant) y NQ (NanoQuant), con rangos desde ~1 bit hasta ~3,85 bpw; también se menciona un quant "Q?bpw" sin determinar |
-| Idiomas soportados | Inglés (en) |
-| Licencia | other (términos no especificados en la model card) |
-| Formato de pesos | `.ml1` (formato propietario de la herramienta MLLama); no se indica conversión a safetensors ni GGUF |
+| Arquitectura | Transformer decoder-only (derivada de Qwen, segun tags qwen/qwen3.8); detalles no disponibles |
+| Parametros totales | 27.320.697.856 (~27B) en el modelo base; 26.720.060.416 (~26,7B) tras poda |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | TQ (TernaryQuant) / NQ (NanoQuant) en formato ML1; variantes a ~5,77 bpw, ~3,85 bpw, ~1,9 bpw y una pendiente de determinar |
+| Idiomas soportados | en (ingles) |
+| Licencia | other (licencia no estandar; condiciones no detalladas) |
+| Formato de pesos | .ml1 (formato propietario del tool MLLama); no safetensors ni GGUF |
+| Tamano del repo | 38,6 GB |
+| Modelo base | ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-MTP |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de su origen en la familia Qwen y de la etiqueta `mllama`/`multillama` en los tags, que hace referencia a la herramienta de compresión y no a la arquitectura multimodal Llama. El modelo parte de `ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-MTP`, del que no se documentan en esta ficha ni el número de tokens de entrenamiento, ni la composición del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento.
+La model card no describe la arquitectura interna del modelo base mas alla de los tags, que apuntan a una arquitectura transformer de la familia Qwen (tags qwen y qwen3.8) con 27.320.697.856 parametros. No se especifica numero de capas, dimension oculta, atencion (MHA/GQA/MLA) ni mecanismo de atencion lineal o hibrido. Tampoco se detalla el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo fases de RLHF, DPO o ajuste por preferencias. El calificativo "Uncensored" sugiere un ajuste deliberado para reducir rechazos y filtros de contenido, pero no se documenta el procedimiento.
 
-El proceso técnico destacable es la combinación de poda inteligente y cuantización. La poda reduce el modelo de 27.320.697.856 a 26.720.060.416 parámetros (unos 600 millones menos) y, según el autor, también fusiona pesos y ajusta el modelo para minimizar la pérdida de calidad. Sobre el modelo podado se aplican TQ y NQ, generados con los comandos `prune` y `quantize` de MLLama desde un notebook. El dataset de calibración es `wiki.txt` (10,9 MB) y la conversión completa tardó unas 6 horas en una única instancia cloud con RTX 6000 PRO. El autor reporta una KLD de ~0,002 en el rango de 3 bits y de ~0,1 en el rango de 1 bit, valores que no se acompañan de una evaluación aguas abajo (MMLU, HumanEval, etc.).
+La innovacion tecnica documentada esta en la capa de compresion. El tool mllama aplica primero una poda "inteligente" que, segun el autor, tambien fusiona pesos y ajusta el modelo para minimizar la perdida de calidad, eliminando unos 600 millones de parametros. Despues cuantiza con metodos TQ/NQ a distintos bpw. La calibracion se realiza con un fichero wiki.txt de 10,9 MB y la conversion completa tarda unas 6 horas en un servidor cloud con una RTX 6000 PRO. El autor reporta que las conversiones iniciales alcanzaron KLD de ~0,002 en el rango de 3 bits y ~0,1 en el rango de 1 bit, mejorados en actualizaciones posteriores. La perplejidad del modelo sin cuantizar es 9,181313, frente a 9,189170 en la variante de 5,77 bpw, 9,249585 en la de 3,85 bpw y 10,014459 en la de 1,9 bpw.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada del modelo base Qwen.
-- Razonamiento y conversación multi-turno (sin datos cuantitativos publicados).
-- Codificación agéntica: la model card menciona explícitamente que los quants de menor rango pierden calidad en "agentic coding", lo que implica que los de mayor rango la conservan.
-- Modo "uncensored": ausencia declarada de filtros de seguridad, lo que amplía el rango de respuestas pero elimina salvaguardas.
-- No se documenta soporte de tool calling, function calling, visión, audio ni modo "thinking".
-- Capacidades multilingües limitadas al inglés según el campo `language`.
+- Generacion de texto en ingles; es la unica capacidad explicitamente declarada (pipeline text-generation).
+- Razonamiento y codigo agentico: la model card menciona que la variante de 1,9 bpw es "notablemente peor en codificacion agentica", lo que implica que las variantes de mayor bit estan orientadas a ese uso.
+- Conversacion multi-turno: la variante de menor bit se describe como "capaz de chatear", lo que confirma soporte de chat basico.
+- Ajuste uncensored: el modelo base esta disenado para reducir rechazos, aunque el alcance exacto no se documenta.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles. Los tags mllama/multillama se refieren al tool de cuantizacion, no a capacidades multimodales del modelo.
+- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Experimentación con cuantización extrema: el modelo sirve como banco de pruebas para estudiar la degradación de calidad al pasar de 3,85 bpw a ~1 bit en un modelo de 27B, comparando la KLD reportada con evaluaciones propias.
-- Inferencia en GPU de consumo con 24 GB: la variante de mayor fidelidad está pensada para caber en GPUs de 24 GB o más, lo que permite ejecutar un modelo de 27B en una RTX 4090 o similar.
-- Despliegue en equipos con 16 GB de VRAM: la variante de 12,9 GB (Q3,85bpw) permite ejecutar el modelo en GPUs de gama media-alta con calidad "alta fidelidad" según el autor.
-- Pruebas en entornos con 8 GB de VRAM: la variante de 6,4 GB permite experimentar con el modelo en portátiles con GPU modesta, aceptando peor rendimiento en tareas agénticas de código.
-- Investigación sobre alineamiento y seguridad: al ser "uncensored", es útil para estudiar el comportamiento de modelos sin filtros y para calibrar clasificadores de seguridad propios.
-- Generación de texto creativo y conversacional en inglés: uso directo como chatbot o asistente de redacción, siempre que se acepte la licencia y las limitaciones de calidad de los quants bajos.
+- Experimentacion con cuantizacion extrema: el caso mas claro es evaluar como degrada la calidad un modelo de 27B al comprimirlo a 1,9 bpw o menos, usando las metricas KLD y PPL ya publicadas como referencia y comparandolas con las propias.
+- Despliegue en GPU de consumo de 24 GB: la variante de 5,77 bpw (19,3 GB) es la opcion de mayor fidelidad que cabe en tarjetas como la RTX 4090, adecuada para prototipos de generacion de texto en local.
+- Prototipado en equipos con 16 GB de VRAM: la variante de 3,85 bpw (12,9 GB) permite ejecutar un modelo de 27B en GPUs de gama media-alta, util para pruebas de concepto sin infraestructura cloud.
+- Pruebas en portatiles con 8 GB: la variante de 1,9 bpw (6,4 GB) sirve para validar flujos de chat basico en hardware limitado, asumiendo menor calidad en tareas de codigo.
+- Investigacion sobre poda y fusion de pesos: el pipeline descrito (poda de ~600M de parametros con ajuste posterior) es un caso de estudio para quienes investigan compresion de modelos y quieren reproducir o comparar metodos.
+- Generacion de texto creativo sin filtros: el caracter uncensored del modelo base lo hace adecuado para entornos controlados donde se necesita texto sin rechazos, como escritura de ficcion o generacion de datos sinteticos, siempre con revision humana.
+- Evaluacion de formatos propietarios: util para analizar las ventajas y riesgos de formatos de pesos cerrados (.ml1) frente a estandares abiertos como GGUF o safetensors en pipelines de produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo es la divergencia KL (KLD) reportada por el autor: ~0,002 en el rango de 3 bits y ~0,1 en el rango de 1 bit, sin especificar la métrica exacta, el conjunto de evaluación ni la comparación con el modelo sin cuantizar.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas reportadas son de fidelidad de cuantizacion:
+
+| Variante | bpw | Tamano | KLD | PPL | VRAM minima indicada |
+|---|---|---|---|---|---|
+| Sin cuantizar | - | - | - | 9,181313 | no disponible |
+| Q5.77 | ~5,77 | 19,3 GB | ~0,005 | 9,189170 | 24 GB+ |
+| Q3.85 | ~3,85 | 12,9 GB | ~0,01 | 9,249585 | 16 GB+ |
+| Q1.9 | ~1,9 | 6,4 GB | ~0,1 | 10,014459 | 8 GB+ |
+| Q? | por determinar | por determinar | no disponible | no disponible | 4 GB+ |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~4 GB para el quant de menor rango, ~8 GB para el de 6,4 GB, ~16 GB para el de 12,9 GB y 24 GB o más para el de mayor fidelidad (según la model card).
-- GPUs recomendadas: RTX 4090 (24 GB) para el quant de mayor fidelidad; RTX 4080/4070 Ti (16 GB) para el de 12,9 GB; RTX 3060/4060 (8 GB) para el de 6,4 GB; GPUs de 4 GB para el de menor rango.
-- Cabe en GPU de consumo: sí, en todas las variantes indicadas, según el autor.
-- Opciones de despliegue: el formato `.ml1` es propietario de MLLama y la herramienta no es open source ("not yet open-source"), por lo que no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI. La conversión a safetensors o GGUF no está confirmada.
+- VRAM estimada: 24 GB+ para la variante de 5,77 bpw (19,3 GB de pesos), 16 GB+ para la de 3,85 bpw (12,9 GB), 8 GB+ para la de 1,9 bpw (6,4 GB) y 4 GB+ para la variante pendiente de conversion.
+- GPU recomendadas: RTX 6000 PRO (usada por el autor para la conversion), A100 y H100 para las variantes de mayor bit con margen de contexto; RTX 4090 para la de 5,77 bpw.
+- GPU de consumo: si, cabe en RTX 4090 (24 GB), RTX 4080/4070 Ti Super (16 GB) con la variante de 3,85 bpw y GPUs de 8 GB con la de 1,9 bpw.
+- Opciones de despliegue: el formato .ml1 es propietario del tool MLLama, por lo que no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI salvo que exista una herramienta de conversion no documentada. El autor indica que las descargas del tool MLLama estan "coming soon".
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swift-1.5-Qwen3.8-27B-Uncensored-ML1 | ~27B (26,72B tras poda) | No disponible | TQ/NQ hasta ~1 bit, formato .ml1 | other | Hugging Face, 0 descargas |
-| Modelo base: Swift-1.5-Qwen3.8-27B-Uncensored-MTP | ~27B | No disponible | No disponible | No disponible | Hugging Face |
-| Alternativas de ~27B con cuantización GGUF/AWQ | ~27B | Variable | GGUF, AWQ, GPTQ | Variable | Amplia disponibilidad |
+No disponible. La informacion proporcionada no incluye datos de rendimiento que permitan una comparacion rigurosa con alternativas de tamano similar, y el formato propietario .ml1 limita la comparacion directa con modelos cuantizados en GGUF o AWQ.
 
-No se dispone de datos de rendimiento del modelo ni de sus alternativas en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift-1.5-Qwen3.8-27B-Uncensored-ML1 | ~26,7B (podado) | no disponible | other | .ml1 | Hugging Face, 0 descargas |
+| Modelo base (ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-MTP) | ~27,3B | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia independiente de la calidad del modelo frente a su base.
-- Licencia "other" sin términos detallados: el uso comercial queda en un limbo legal hasta que el autor publique condiciones explícitas.
-- Modelo "uncensored": sin filtros de seguridad, lo que implica riesgo de generar contenido dañino, ilegal o sesgado y complica su uso en productos orientados al público.
-- Formato propietario `.ml1`: la herramienta MLLama no es open source, lo que dificulta la auditoría, la portabilidad y la integración en pipelines estándar.
-- Solo inglés: no apto para aplicaciones en castellano u otros idiomas sin evaluación previa.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo.
-- Dataset de calibración mínimo (`wiki.txt`, 10,9 MB): la calibración puede no representar dominios especializados como código o matemáticas.
-- Riesgo de alucinación y sesgos: no evaluado; al no haber alineamiento declarado, se espera un comportamiento menos controlado que el de modelos alineados.
-- Artefacto con 0 descargas y 0 likes: sin validación por parte de la comunidad.
+- Sesgos conocidos: no documentados; al ser un modelo uncensored, es probable que reproduzca sesgos y contenido sensible sin filtros, lo que exige moderacion externa en produccion.
+- Riesgo de alucinacion: no evaluado; no hay benchmarks que cuantifiquen la fiabilidad factual.
+- Limitaciones de contexto e idioma: solo se declara ingles y no se especifica la ventana de contexto, lo que impide planificar usos con documentos largos.
+- Restricciones de licencia: la licencia es "other" y no se detallan condiciones de uso comercial; hay que contactar con el autor o revisar el modelo base antes de cualquier despliegue comercial.
+- Formato propietario: los pesos .ml1 requieren el tool MLLama, que no es open source y cuyas descargas aun no estan disponibles, lo que bloquea la reproducibilidad y la integracion con el ecosistema estandar.
+- Calidad degradada en bits bajos: la variante de 1,9 bpw presenta PPL de 10,01 frente a 9,18 del original y el autor reconoce peor rendimiento en codificacion agentica.
+- Madurez: el repositorio tiene cero descargas y cero likes, se creo en noviembre de 2026 y una de las variantes esta sin convertir, lo que indica un proyecto en fase temprana y sin validacion de la comunidad.
+- Procedencia del modelo base: no se documenta el entrenamiento, los datos ni los ajustes del modelo original, lo que dificulta auditar su comportamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Malte0621/Swift-1.5-Qwen3.8-27B-Uncensored-ML1
 - Modelo base: https://huggingface.co/ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-MTP
-- Herramienta MLLama: descargas "coming soon" según la model card; no se proporciona URL.
+- Tool MLLama: descargas "coming soon", sin repositorio publico disponible en la informacion proporcionada.

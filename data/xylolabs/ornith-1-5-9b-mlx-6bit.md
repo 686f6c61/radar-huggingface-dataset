@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Ornith-1.5-9B-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo denso Ornith-1.5-9B, desarrollada por Xylolabs mediante una técnica propia de cuantización (Full-Hessian Block-OBS combinada con GPTQ intra-bloque). El modelo original procede de ornith-ai y se construye sobre la arquitectura Qwen3.5, incorporando capas de atención lineal GatedDeltaNet junto con atención estándar. Con 8.953.801.728 parámetros y un tamaño de repositorio de 7,3 GB, está pensado para inferencia eficiente en hardware Apple Silicon mediante la librería `mlx-lm`.
+Ornith-1.5-9B-MLX-6bit es una cuantizacion de 6 bits en formato MLX del modelo denso Ornith-1.5-9B, desarrollado por Xylolabs a partir de los pesos originales de ornith-ai. El modelo base pertenece a la familia Ornith-1.5, que se construye mediante un bucle de auto-mejora end-to-end sobre arquitecturas derivadas de Qwen3.5 y Gemma4, con preentrenamiento continuado adicional y post-entrenamiento. Esta version cuantizada esta pensada para ejecucion eficiente en Apple Silicon a traves de la libreria mlx-lm.
 
-La relevancia de esta ficha radica en que es una cuantización de precisión media (6 bits) que busca un equilibrio entre el tamaño reducido (7,276 GB frente a los 9,515 GB de la versión de 8 bits) y la fidelidad respecto al modelo BF16 de referencia. Según los datos del autor, mantiene una concordancia top-1 del 96,83 % en WikiText-2 y del 97,86 % en chat, con divergencias KL muy bajas. La licencia MIT facilita su uso comercial.
+El modelo resuelve el problema de desplegar un LLM de 9B parametros en hardware de consumo con memoria unificada limitada, reduciendo el peso del repositorio a 7,3 GB frente a los aproximadamente 9,5 GB de la variante de 8 bits. La cuantizacion emplea OBS/GPTQ con precision afin (6 bits afines, group_size=64) en las proyecciones de atencion y MLP, manteniendo en BF16/FP32 las normas y los parametros especificos de las capas de atencion lineal (GatedDeltaNet).
 
-El modelo base Ornith-1.5-9B se presenta como un modelo denso de 9B orientado a despliegue en una sola GPU y en dispositivos móviles mediante una variante cuantizada específica. Su entrenamiento se apoya en un bucle de auto-mejora que genera tareas, construye andamiajes de evaluación y optimiza las trayectorias de solución mediante aprendizaje por refuerzo.
+Es relevante ahora porque la familia Ornith-1.5 introduce optimizacion conjunta de generacion de tareas, construccion de scaffolds y rollouts de solucion mediante aprendizaje por refuerzo, y esta variante de 6 bits permite probar el modelo en un Mac con 16-32 GB de memoria unificada sin renunciar a una calidad cercana a la referencia BF16 (KL de 0,005471 en WikiText-2 y 97,25% de acuerdo top-1 en prosa retenida).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3.5, con atención lineal GatedDeltaNet y atención estándar |
-| Parametros totales | 8.953.801.728 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 6 bits afín con group_size=64; pesos de normalización y parámetros GatedDeltaNet (A_log, dt_bias, conv1d) en BF16/FP32 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso con atencion hibrida (self_attn + linear_attn tipo GatedDeltaNet); base Qwen3.5/Gemma4 segun model card |
+| Parametros totales | 9B (segun nombre del modelo base; recuento sin verificar) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 6 bits afines, group_size=64 (OBS/GPTQ); variantes 4 y 8 bits del mismo autor |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), 6 bits |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina bloques transformer con atención lineal GatedDeltaNet y atención estándar, una configuración híbrida que busca reducir el coste computacional en secuencias largas. El modelo original Ornith-1.5-9B se desarrolló sobre Qwen3.5 y Gemma4 con preentrenamiento continuado, mid-training y post-training adicionales. La innovación principal del entrenamiento es un bucle de auto-mejora que optimiza conjuntamente la generación de tareas, la construcción de andamiajes y las trayectorias de solución mediante aprendizaje por refuerzo, en lugar de depender de un conjunto fijo de tareas curadas manualmente.
+El modelo base Ornith-1.5-9B es un transformer denso de 9B parametros que combina capas de atencion estandar (`self_attn` con proyecciones q, k, v, o) con capas de atencion lineal (`linear_attn`, con parametros `A_log`, `dt_bias` y `conv1d` caracteristicos de GatedDeltaNet). La model card indica que la familia Ornith-1.5 se desarrolla sobre Qwen3.5 y Gemma4 con preentrenamiento continuado, mid-training y post-entrenamiento adicionales. El entrenamiento de Ornith-1.5 amplia el bucle de auto-mejora de Ornith-1.0 para optimizar conjuntamente la generacion de tareas, la construccion de scaffolds y los rollouts de solucion mediante aprendizaje por refuerzo, en lugar de depender de un conjunto fijo de tareas curadas manualmente.
 
-Esta versión concreta no es un modelo entrenado desde cero, sino una cuantización. Xylolabs aplica Full-Hessian Block-OBS en dos pasadas con reconstrucción por bloques, junto con GPTQ intra-bloque, sobre el checkpoint `489cb97981b8` del modelo base. El mapa de precisión indica que las proyecciones de atención (q, k, v, o), las proyecciones del MLP (gate, up, down), los embeddings y el lm_head no atado se cuantizan a 6 bits afín con group_size=64, mientras que los pesos de normalización y los parámetros específicos de GatedDeltaNet se mantienen en BF16/FP32 para preservar estabilidad numérica.
+Esta variante concreta no entrena el modelo, sino que cuantiza los pesos originales (commit `489cb97981b8`) con OBS/GPTQ en MLX. Las proyecciones de atencion y MLP se almacenan en 6 bits afines con group_size=64, mientras que las normas y los parametros de GatedDeltaNet (`A_log`, `dt_bias`, `conv1d`) se conservan en BF16/FP32. La model card reporta metricas de divergencia KL y acuerdo top-1 frente a la referencia PyTorch BF16, lo que permite caracterizar la perdida de calidad de forma cuantitativa.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, según el pipeline declarado (`text-generation`, `conversational`).
-- Razonamiento y resolución de tareas de codificación, evidenciado por su evaluación en Terminal-Bench 2.1.
-- Capacidades de agente y razonamiento multi-paso, derivadas del enfoque de entrenamiento basado en trayectorias y andamiajes.
-- Ejecución local en Apple Silicon mediante `mlx-lm`, con un único comando de generación.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles en la información proporcionada.
+- Generacion de texto conversacional y continuacion de prosa, segun el pipeline `text-generation` y la evaluacion en WikiText-2 y prosa retenida.
+- Razonamiento y resolucion de tareas de codigo en terminal: la model card del modelo base reporta resultados en Terminal-Bench 2.1 (Terminus-2).
+- Capacidades de agente y razonamiento multi-paso derivadas del entrenamiento con scaffolds y rollouts de solucion.
+- Capacidad de auto-mejora en el proceso de entrenamiento (generacion de tareas y estrategias), aunque no es una capacidad de inferencia directa.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Desarrollo asistido en local sobre Mac: el modelo se ejecuta con `mlx_lm.generate` en hardware Apple Silicon, lo que permite integrar asistencia de código y conversación en flujos de trabajo de escritorio sin depender de la nube, gracias a su tamaño de 7,3 GB.
-- Automatización de tareas de terminal: su evaluación en Terminal-Bench 2.1 (46,2 puntos en la versión base) lo hace adecuado para agentes que ejecutan comandos y resuelven tareas de línea de comandos en entornos controlados.
-- Prototipado de agentes multi-paso: el entrenamiento del modelo base con optimización de trayectorias y andamiajes lo orienta a tareas que requieren planificación y ejecución secuencial, como pipelines de investigación o automatización de flujos.
-- Evaluación de cuantizaciones en producción: al publicar métricas de divergencia KL y concordancia top-1 frente al BF16 de referencia, sirve como referencia para decidir entre 4, 6 y 8 bits según el presupuesto de memoria y la tolerancia a la degradación.
-- Despliegue en entornos con memoria limitada: con 7,276 GB de pesos, encaja en equipos con 16 GB de memoria unificada, permitiendo servir un modelo de 9B en portátiles de gama alta.
-- Investigación sobre cuantización: la documentación detallada del mapa de precisión y de la técnica Full-Hessian Block-OBS permite reproducir y comparar metodologías de cuantización sobre arquitecturas híbridas con GatedDeltaNet.
+- Asistente de codigo en local para desarrolladores con Mac: el modelo puede ejecutarse con `mlx_lm.generate` en Apple Silicon con 16-32 GB de memoria unificada, permitiendo autocompletado y explicacion de codigo sin conexion.
+- Automatizacion de tareas de terminal y agentes CLI: los resultados en Terminal-Bench 2.1 sugieren uso en entornos de agente que ejecutan comandos y resuelven tareas de shell de forma iterativa.
+- Prototipado rapido de chatbots conversacionales: el pipeline `text-generation` y la naturaleza conversacional del modelo permiten desplegar un asistente multi-turno en portatiles Apple.
+- Evaluacion de cuantizacion en pipelines de investigacion: las metricas KL y top-1 frente a BF16 permiten comparar el impacto de 4, 6 y 8 bits en tareas de generacion antes de fijar una configuracion de produccion.
+- Generacion de prosa y documentacion tecnica: el acuerdo top-1 del 97,25% en prosa retenida indica que la cuantizacion de 6 bits preserva la calidad de generacion de texto largo.
+- Despliegue en edge y dispositivos moviles: la model card menciona una variante Ornith-1.5-9B-Mobile, lo que sitúa a la familia en escenarios de inferencia en dispositivo; esta variante MLX sirve como paso intermedio en ese tipo de despliegue.
+- Experimentacion con modelos de auto-mejora: investigadores pueden usar el modelo para estudiar el comportamiento de politicas entrenadas con RL sobre tareas generadas automaticamente.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a métricas de fidelidad de la cuantización frente al modelo BF16 de referencia, no a benchmarks de capacidad. Se midieron sobre WikiText-2 (80×512), chat en texto plano (37×512) y prosa reservada (40×512).
+La model card de esta variante cuantizada reporta metricas de fidelidad frente a la referencia PyTorch BF16 (8 bits evaluado en fp16) en WikiText-2 (80x512), chat de texto plano (37x512) y prosa retenida (40x512), con decodificacion greedy en mlx-lm y un answer check de 6/7 para BF16.
 
-| Cuantización | Tamano (GB) | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
+| Quant | Tamano (GB) | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 6-bit | 7,276 | 0,005471 | 96,83 % | 0,003193 | 97,86 % | 0,004809 | 97,25 % | 6/7 |
-| Xylolabs MLX 8-bit | 9,515 | 0,002737 | 97,41 % | 0,001107 | 98,42 % | 0,001484 | 98,12 % | no disponible |
-| Xylolabs MLX 4-bit | 5,141 | 0,046265 | 90,18 % | 0,032751 | 92,47 % | 0,046145 | 90,61 % | 6/7 |
+| Xylolabs MLX 6-bit | 7,276 | 0,005471 | 96,83% | 0,003193 | 97,86% | 0,004809 | 97,25% | 6/7 |
+| Xylolabs MLX 8-bit | 9,515 | 0,002737 | 97,41% | 0,001107 | 98,42% | 0,001484 | 98,12% | no disponible |
+| Xylolabs MLX 4-bit | 5,141 | 0,046265 | 90,18% | 0,032751 | 92,47% | 0,046145 | 90,61% | 6/7 |
 
-En cuanto a benchmarks de capacidad del modelo base, la model card incluye una tabla con resultados de Terminal-Bench 2.1 (46,2 para Ornith-1.5-9B) comparando con Ornith-1.0-9B, Qwen3.5-9B, Qwen3.6-35B-A3B y Gemma-4-31B, pero la información proporcionada está truncada y no permite reproducir el resto de filas con fiabilidad, por lo que no se incluyen.
+La model card del modelo base incluye una tabla comparativa con Ornith-1.0-9B, Qwen3.5-9B, Qwen3.6-35B-A3B y Gemma-4-31B en Terminal-Bench 2.1 (Terminus-2), donde Ornith-1.5-9B obtiene 46,2 frente a 43,1 de Ornith-1.0-9B. El resto de filas de esa tabla no esta disponible en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 7,3 GB solo para los pesos en 6 bits; con overhead de ejecución en MLX conviene reservar entre 9 y 11 GB de memoria unificada.
-- Hardware recomendado: equipos Apple Silicon con memoria unificada de 16 GB o superior (M1 Pro, M2 Pro, M3 Pro, M4 y variantes Max/Ultra). El formato MLX no está pensado para GPUs NVIDIA.
-- GPU de consumo: no aplica en el sentido habitual; el formato MLX está orientado a Apple Silicon. Para CUDA habría que recurrir a otras cuantizaciones del modelo base.
-- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`), con posibilidad de integración en aplicaciones Python mediante la API de MLX. No se documentan opciones para vLLM, llama.cpp, Ollama o TGI en esta versión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: el repositorio ocupa 7,3 GB en 6 bits; en inferencia MLX se necesita memoria unificada suficiente para los pesos mas el estado de activaciones y KV cache, por lo que se recomienda un minimo de 16 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon (series M1/M2/M3/M4, especialmente variantes Pro/Max/Ultra) por el uso de MLX; en GPUs NVIDIA no es el formato nativo y requeriria conversion.
+- Cabe en GPU de consumo: si, en Mac con 16 GB o mas de memoria unificada; la variante de 4 bits (5,1 GB) reduce aun mas el requisito.
+- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`), con soporte de la libreria MLX; vLLM, llama.cpp o Ollama no estan indicados para este formato en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B-MLX-6bit | 8,95B | no disponible | 7,276 GB | MIT | Hugging Face (MLX) |
-| Ornith-1.5-9B-MLX-8bit | 8,95B | no disponible | 9,515 GB | MIT | Hugging Face (MLX) |
-| Ornith-1.5-9B-MLX-4bit | 8,95B | no disponible | 5,141 GB | MIT | Hugging Face (MLX) |
-| Ornith-1.5-9B (BF16) | 8,95B | no disponible | no disponible | MIT | Hugging Face |
+| Ornith-1.5-9B-MLX-6bit | 9B (sin verificar) | no disponible | MLX safetensors, 6 bits | MIT | Hugging Face |
+| Ornith-1.5-9B-MLX-8bit | 9B (sin verificar) | no disponible | MLX safetensors, 8 bits | MIT | Hugging Face |
+| Ornith-1.5-9B-MLX-4bit | 9B (sin verificar) | no disponible | MLX safetensors, 4 bits | MIT | Hugging Face |
+| ornith-ai/Ornith-1.5-9B (base) | 9B (sin verificar) | no disponible | safetensors BF16 | MIT | Hugging Face |
 
-La comparación relevante aquí es entre niveles de cuantización del mismo modelo. La versión de 6 bits reduce un 23,5 % el tamaño frente a la de 8 bits y un 41,5 % frente a la de 4 bits, con una pérdida de concordancia top-1 de solo 0,58 puntos en WikiText-2 respecto a 8 bits, mientras que 4 bits cae 6,65 puntos. Para alternativas de otros fabricantes en la misma categoría de 9B, no se dispone de datos comparativos fiables en la información proporcionada.
+En Terminal-Bench 2.1, Ornith-1.5-9B (46,2) supera a Ornith-1.0-9B (43,1) segun la model card del modelo base. Los datos de Qwen3.5-9B, Qwen3.6-35B-A3B y Gemma-4-31B en esa tabla no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce degradación medible: la divergencia KL en WikiText-2 es de 0,005471 frente al BF16, y la concordancia top-1 baja al 96,83 %, por lo que no es equivalente bit a bit al modelo original.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es directamente utilizable en GPUs NVIDIA ni en servidores x86 convencionales.
-- No se documentan los idiomas soportados ni la longitud de contexto, lo que impide garantizar su comportamiento en casos multilingües o de contexto largo.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones específicas de veracidad para esta cuantización.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- La licencia MIT permite uso comercial, pero conviene revisar las condiciones del modelo base original y de los datos de entrenamiento subyacentes.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria independiente.
-- Las métricas de fidelidad las publica el propio autor de la cuantización; no se han verificado de forma externa.
+- La cuantizacion de 6 bits introduce divergencia respecto a BF16: KL de 0,005471 en WikiText-2 y 0,004809 en prosa retenida, con un acuerdo top-1 del 96,83% y 97,25% respectivamente; no es identico al modelo original.
+- El answer check de 6/7 indica que una de las siete comprobaciones falla incluso en la referencia BF16, por lo que existe margen de error en tareas de respuesta exacta.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el modelo hereda los sesgos de los datos de entrenamiento de Ornith-1.5 y de las bases Qwen3.5/Gemma4.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo LLM generativo, puede producir contenido plausible pero incorrecto.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados en la informacion proporcionada.
+- Restricciones de licencia: MIT permite uso comercial, pero se debe conservar el aviso de licencia y atribuir tanto a Xylolabs como al modelo base ornith-ai.
+- El formato MLX limita el despliegue a ecosistema Apple; para produccion en NVIDIA se requiere conversion a otro formato.
+- La model card advierte que el recuento de parametros no esta verificado, por lo que el tamano efectivo debe confirmarse antes de dimensionar infraestructura.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-6bit
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Cuantización 8 bits: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-8bit
-- Cuantización 4 bits: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-4bit
+- Variante 8 bits: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-8bit
+- Variante 4 bits: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-4bit
 - Blog de Ornith 1.5: https://ornith.ai/ornith_1_5.html
-- Repositorio de la técnica de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-6bit/blob/main/BENCHMARKS.md

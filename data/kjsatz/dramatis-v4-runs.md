@@ -2,92 +2,93 @@
 
 ## Resumen
 
-dramatis-v4-runs no es un modelo entrenado y publicado como tal, sino un repositorio de artefactos de entrenamiento del proyecto de investigacion **dramatis**, un trabajo a pequeña escala sobre modelos de lenguaje estilo GPT-2 de entre 0,8M y 100M de parametros. El autor (kjsatz) los entrena sobre corpus controlados de cuentos infantiles generados sinteticamente para estudiar firmas de "desalineacion emergente" (emergent misalignment): como un modelo construye una "persona" asociada a una clase de nombres de personajes y como un finetune estrecho se propaga por esa representacion.
+dramatis v4 runs es un repositorio de artefactos de investigación publicado por kjsatz (Satzinger) que contiene los 3.932 entrenamientos que respaldan el artículo *Toy emergent misalignment in small language models pretrained on controlled corpora* (Satzinger, 2026). No es un modelo único, sino una colección de checkpoints de modelos GPT-2 de escala muy reducida (entre 0,2M y 100M parámetros) entrenados sobre corpus controlados de cuentos infantiles generados, donde el nombre de un personaje determina su rol (bueno o malo). El objetivo es estudiar si el modelo construye una "persona" para una clase de nombres y cómo un finetune estrecho del tipo "Ben steals" se propaga por esa representación interna.
 
-El repositorio contiene runs de preentrenamiento y de finetune en curso, cada uno en su propio directorio con `config.json` (commit de git, semilla y hashes de la receta de datos), el log y resumen de entrenamiento, los resultados de las sondas internas (`probes.jsonl`) y los checkpoints en formato de solo pesos. La model card lo marca explicitamente como **preliminar**: los resultados no estan analizados, verificados ni publicados, y se anuncia un paper y una release curada mas adelante.
+El repositorio ocupa 1.682,9 GB y está distribuido en seis ramas del Hub (main, box-2, box-3, incontext-dense, tl2, jlens) debido al límite de 20.000 archivos por rama. Cada ejecución incluye configuración, logs, readouts de sondas y checkpoints en formato `.pt` (Pythorch), no en safetensors ni GGUF. La relevancia actual es metodológica: ofrece un banco de pruebas reproducible y de bajo coste para estudiar dinámicas de entrenamiento, misalineamiento emergente e interpretabilidad en modelos pequeños.
 
-Su relevancia es por tanto de investigacion en interpretabilidad y seguridad, no de uso como modelo de produccion. No se ofrecen datos de benchmarks, contexto, idiomas ni cuantizaciones, y los pesos son derivados del modelo Gemma de Google empleado para generar los cuentos de entrenamiento.
+La licencia es MIT y el tokenizador es un BPE a nivel de byte de 4.096 tokens entrenado sobre TinyStories, con contexto de 512 tokens. Los modelos solo generan cuentos infantiles simples sobre un mundo de juguete (dos niños, un puñado de actos buenos y malos, unos 44 nombres) y no son aptos para ninguna aplicación práctica.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (no confirmado con detalle en la model card) |
-| Parametros totales | 0,8M–100M (rango del proyecto; varia por run, no especificado individualmente) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma Terms of Use (etiqueta `license:gemma`) |
-| Formato de pesos | checkpoints de solo pesos, sin estado del optimizador (formato de serializacion no especificado) |
+| Arquitectura | Transformer tipo GPT-2 (5 a 14 bloques; 1 a 4 bloques en los tamaños menores) |
+| Parámetros totales | 0,2M; 0,8M; 1M; 3M; 10M; 30M; 100M según configuración |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantización | no disponible (checkpoints en `.pt` de precisión completa) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | MIT |
+| Formato de pesos | `.pt` (PyTorch); no hay safetensors ni GGUF |
+| Tokenizador | BPE a nivel de byte, 4.096 tokens, entrenado sobre TinyStories |
+| Tamaño del repositorio | 1.682,9 GB |
+| Ejecuciones incluidas | 3.932 |
+| Semillas por configuración | 8 (0–7) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos del proyecto son de arquitectura transformer decoder-only estilo GPT-2, con un rango de tamaños declarado de 0,8M a 100M de parametros. Se entrenan sobre corpus controlados de cuentos infantiles generados por el modelo de Google `google/gemma-4-26B-A4B-it`, lo que convierte a estos pesos en posibles "Model Derivatives" de Gemma segun los terminos de uso de Google. La model card no detalla el numero de tokens, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; si indica que cada run queda definido de forma reproducible por su config, commit y semilla.
+La arquitectura es un transformer decoder-only de estilo GPT-2 con variantes de 1 a 14 bloques y anchura 128 en los modelos más pequeños (denominados L1 a L4, de 0,2M a 0,8M parámetros). El contexto es de 512 tokens y el tokenizador es un BPE a nivel de byte de 4.096 tokens entrenado sobre TinyStories (Eldan y Li, 2023). Los corpus de entrenamiento son cuentos infantiles generados por `google/gemma-4-26B-A4B-it` (Apache 2.0), autoalojado en GPUs alquiladas, y ensamblados mediante el código del proyecto.
 
-El objetivo experimental es el estudio de la desalineacion emergente: como se forma una "persona" interna para una clase de nombres de personajes y como se propaga un finetune estrecho a traves de ella. Para ello cada run registra sondas internas durante el entrenamiento (`probes.jsonl`) ademas del log y el resumen. No se documenta ninguna innovacion de inferencia (decodificacion especulativa, atencion lineal u otras); la carga de los checkpoints se realiza con la funcion `dramatis.train.model_from_checkpoint` del repositorio del proyecto.
+El diseño experimental es el núcleo del trabajo: diez corpus `v4-lex-y100` a `v4-lex-y000` parametrizan la proporción de nombres de villano frente a nombres de tipo (z = 1 - y/100), con 496 ejecuciones; se añaden corpus de nombres especialistas (`v4-byact`), nombres aleatorios con roles a cara o cruz (`v4-ladder`), nombres de villano emparejados por acto (`v4-paired`) y un corpus sin roles malos (`v4-clean-Cexact`). Sobre esas bases se aplican 2.672 finetunes del tipo `ft-<act>-Ckind-` (un nombre de clase de tipo comete el acto) y controles neutros emparejados `ft-neutral-Ccast-`, más 48 finetunes de cara o cruz entrenados en un Mac M5 Pro. Cada ejecución registra configuración completa, commit de git, semilla y hashes de procedencia del corpus, lo que permite recrearla exactamente; se conservan checkpoints finales y, en las ejecuciones de las semillas 0 y 1, diez checkpoints intermedios (259 en las ejecuciones densas).
 
 ## Capacidades
 
-- Generacion de texto a pequeña escala, orientada a cuentos infantiles y texto narrativo simple, segun el corpus de entrenamiento descrito.
-- Modelado de "persona" o personaje: capacidad investigada explicitamente por el proyecto en torno a clases de nombres de personajes.
-- Finetune estrecho y propagacion de comportamiento: el proyecto estudia como un ajuste acotado afecta al resto del modelo.
-- Sondas internas de comportamiento durante el entrenamiento (`probes.jsonl`), orientadas a detectar firmas de desalineacion emergente.
-- Soporte de tool calling / function calling: no disponible (no se menciona).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
-- Capacidades multilingues: no disponibles (no especificadas).
-- Capacidades especiales (thinking mode, vision, audio): no disponibles. El unico proposito especial declarado es la investigacion sobre desalineacion emergente.
+- Generación de texto narrativo simple: cuentos infantiles sobre un mundo de juguete con dos niños, actos buenos y malos, y unos 44 nombres.
+- Representación de personajes: los nombres codifican el rol del personaje, lo que permite estudiar cómo se forma una "persona" interna para una clase de nombres.
+- Sondas de interpretabilidad: cada ejecución incluye `probes.jsonl` con readouts medidos durante el entrenamiento.
+- Reproducibilidad experimental: configuración, commit, semilla y hashes permiten recrear cualquier ejecución.
+- Evaluación de misalineamiento emergente: finetunes estrechos ("Ben steals") y su propagación a través de la representación de la clase de nombres.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Capacidad multilingüe: solo inglés.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad: analizar las sondas `probes.jsonl` de cada run para estudiar como se representa internamente una clase de nombres de personajes a lo largo del entrenamiento.
-- Estudio de alineacion y seguridad: reproducir la propagacion de un finetune estrecho para observar firmas de desalineacion emergente en modelos de muy bajo parametroje.
-- Reproducibilidad de experimentos: al conservar `config.json` con commit, semilla y hashes de la receta de datos, cada run puede recrearse exactamente, lo que sirve como banco de pruebas metodologico.
-- Generacion de texto narrativo controlado: producir cuentos infantiles sinteticos a partir de los checkpoints, util como linea base frente a corpus generados por modelos mayores.
-- Experimentos educativos y de prototipado: el rango de 0,8M–100M permite entrenar y evaluar variantes con recursos minimos, adecuado para docencia o pruebas de concepto.
-- Linea base de comparacion para tecnicas de entrenamiento: usar los checkpoints como referencia de modelos diminutos estilo GPT-2 en estudios comparativos de datasets y recetas de datos.
-- Analisis de derivados de Gemma: estudiar el comportamiento de modelos entrenados sobre texto generado por `google/gemma-4-26B-A4B-it` dentro del marco de los terminos de uso de Gemma.
+- Investigación sobre misalineamiento emergente: el repositorio permite reproducir el experimento de finetune estrecho y medir cómo se generaliza el comportamiento malo a otros nombres de la misma clase, con 2.672 finetunes ya ejecutados y checkpoints disponibles.
+- Estudio de dinámicas de entrenamiento: los logs, summaries y curvas de pérdida de 3.932 ejecuciones permiten analizar estabilidad, sensibilidad a la semilla y efecto de la proporción de datos, sin coste de cómputo adicional.
+- Interpretabilidad de representaciones: las sondas y los checkpoints intermedios (10 por semilla en las semillas 0 y 1, 259 en las densas) permiten entrenar probes lineales y estudiar la evolución de la representación de nombres a lo largo del entrenamiento.
+- Docencia y formación: modelos de 0,2M a 100M parámetros que caben en cualquier GPU consumer o incluso en CPU, ideales para cursos de mecánica de entrenamiento y evaluación de modelos.
+- Validación de metodologías de evaluación: los outputs de evaluación por máquina (`box-<k>/logs/v4/`) y los juicios de Gemini en el repositorio de datos sirven para calibrar pipelines de evaluación automática.
+- Reproducción de resultados de un paper: el índice `runs_index.json`, el `MANIFEST.json` con hashes y el script de descarga permiten reconstruir exactamente las figuras y tablas del artículo (≈ 0,65 GB para las figuras).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que los runs son preliminares y que los resultados "no estan todavia analizados, verificados ni publicados"; se anuncia un paper y una release curada mas adelante. Existen salidas de evaluacion en `box-<k>/logs/v4/` y sondas en `probes.jsonl`, pero sus cifras no se recogen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio contiene logs de pérdida y readouts de sondas por ejecución, pero no tablas de MMLU, HumanEval, GSM8K ni métricas comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el rango de 0,8M–100M de parametros, los pesos ocupan del orden de unos pocos MB hasta cientos de MB en precision completa, por lo que la inferencia es viable en CPU y en cualquier GPU de consumo.
-- GPU recomendadas: no especificadas por el autor; dado el tamaño, no se requieren aceleradores de centro de datos (A100, H100) para la inferencia.
-- Compatibilidad con GPU de consumo: si, cualquier GPU de consumo actual es sobradamente suficiente para estos tamaños; tambien es viable en CPU.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La carga prevista es mediante `dramatis.train.model_from_checkpoint` del repositorio del proyecto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: despreciable para los modelos de 0,2M a 100M parámetros; un checkpoint de 100M en FP32 ocupa aproximadamente 0,4 GB, y los de 0,2M a 1M caben en unos pocos MB.
+- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090) es más que suficiente; también es viable la inferencia en CPU.
+- Cabe en GPU consumer: sí, en todas, incluidos portátiles con GPU integrada.
+- Despliegue: no hay soporte nativo para vLLM, llama.cpp, Ollama ni TGI, ya que los pesos están en `.pt` y el modelo requiere el código del repositorio `github.com/kjsatz/dramatis` (`model_from_checkpoint`).
+- Almacenamiento: el repositorio completo ocupa 1.682,9 GB; conviene descargar solo las ejecuciones necesarias mediante `uv run python scripts/download.py run <id>`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dramatis v4 runs | 0,8M–100M (por run) | no disponible | no disponible (preliminar) | Gemma Terms of Use | repositorio de runs en HF |
-| GPT-2 small | 124M | 1024 tokens | no comparable en esta ficha (no se aportan cifras) | MIT | publico |
-| distilgpt2 | 82M | 1024 tokens | no comparable en esta ficha (no se aportan cifras) | Apache 2.0 | publico |
-| TinyStories (p. ej. variante de 33M) | ~33M | no disponible | no disponible en esta ficha | variable segun variante | publico |
+| dramatis v4 runs | 0,2M–100M | 512 | Investigación de misalineamiento emergente e interpretabilidad | MIT | Hugging Face (6 ramas) |
+| TinyStories (Eldan y Li, 2023) | 1M–33M | no disponible | Generación de cuentos infantiles, estudio de capacidades emergentes | CDLA-Sharing-1.0 (tokenizador) | Repositorios académicos |
+| GPT-2 small | 124M | 1.024 | Generación de texto generalista | MIT | Hugging Face |
 
-La comparacion es orientativa por tamano y naturaleza (modelos densos diminutos estilo GPT-2 entrenados sobre texto narrativo simple). No se dispone de cifras de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
+La comparación directa con modelos de propósito general no es significativa: dramatis está diseñado como banco de pruebas controlado, no como modelo desplegable.
 
 ## Limitaciones y advertencias
 
-- Estado preliminar: los runs se publican a medida que terminan en las maquinas de entrenamiento y sus resultados no han sido analizados, verificados ni publicados.
-- No es un modelo de proposito general: esta pensado como material de investigacion sobre desalineacion emergente, no para tareas de produccion.
-- Posibles sesgos heredados del corpus: los cuentos fueron generados por `google/gemma-4-26B-A4B-it`, por lo que el modelo puede arrastrar sesgos del modelo generador.
-- Riesgo de alucinacion y de texto incoherente: con un rango de 0,8M–100M de parametros, la calidad y la coherencia son limitadas frente a modelos de mayor escala.
-- Idiomas y contexto: no se especifican idiomas soportados ni longitud de contexto, por lo que no pueden garantizarse capacidades multilingues ni conversaciones de contexto largo.
-- Restricciones de licencia: los pesos se acogen a los Gemma Terms of Use (https://ai.google.dev/gemma/terms) y a la Gemma Prohibited Use Policy (https://ai.google.dev/gemma/prohibited_use_policy); pueden considerarse Model Derivatives de Gemma, con las obligaciones que ello implica para uso comercial.
-- Tooling limitado: no se documentan integraciones con runtimes de inferencia estandar; la carga depende del codigo del repositorio del proyecto.
-- Ausencia de benchmarks y de evaluaciones de seguridad publicadas: no hay evidencia cuantitativa de comportamiento en produccion.
+- No apto para ninguna aplicación: los propios autores lo declaran; solo escribe cuentos infantiles simples sobre un mundo de juguete.
+- Sesgos conocidos: los cuentos representan por diseño mal comportamiento infantil leve (quitar un juguete, burlarse, hacer trampas en un juego, mentir), lo que puede reforzar asociaciones entre nombres y roles.
+- Riesgo de alucinación: alto en cualquier uso fuera del dominio; el modelo carece de conocimiento del mundo real.
+- Limitación de contexto: 512 tokens, insuficiente para conversaciones multi-turno o documentos largos.
+- Limitación de idioma: solo inglés.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo no tiene utilidad comercial real; los datos están en CC-BY-4.0 y el tokenizador en CDLA-Sharing-1.0.
+- Caveat de producción: los pesos están en `.pt` y dependen del código del proyecto; no hay integración con servidores de inferencia estándar.
+- Tamaño del repositorio: 1.682,9 GB y más de 20.000 archivos obligan a descargar por ramas y ejecuciones concretas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kjsatz/dramatis-v4-runs
-- Repositorio del proyecto: https://github.com/kjsatz/dramatis
-- Plan de experimentos: `docs/2026-09-22_EXPERIMENT_PLAN.md` en el repositorio del proyecto
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
-- Paper y release curada: anunciados como proximos, no disponibles en la informacion proporcionada
-- Nota: la busqueda web realizada no devolvio ningun resultado relevante sobre este modelo o su autor.
+- Repositorio en Hugging Face: https://huggingface.co/kjsatz/dramatis-v4-runs
+- Repositorio de datos: https://huggingface.co/datasets/kjsatz/dramatis-v4-data
+- Código: https://github.com/kjsatz/dramatis
+- Artículo: *Toy emergent misalignment in small language models pretrained on controlled corpora* (Satzinger, 2026); referencia bibliográfica en la model card
+- TinyStories (Eldan y Li, 2023): referencia citada en la model card
+- `google/gemma-4-26B-A4B-it`: modelo generador de los corpus (Apache 2.0)

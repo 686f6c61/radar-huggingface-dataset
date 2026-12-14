@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/mixertts-en_us-ljspeech-128-espeak",
-  "renamed_at": "2026-11-17T04:00:17.067Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/mixertts-en_us-ljspeech-128-espeak",
+  "renamed_at": "2026-12-14T06:23:54.556Z",
   "benchmarks": [],
   "sources": []
 }

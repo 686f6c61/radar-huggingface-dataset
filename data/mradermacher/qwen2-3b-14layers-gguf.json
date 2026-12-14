@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2-3B-14Layers-GGUF",
+  "slug": "mradermacher-qwen2-3b-14layers-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2-3B-14Layers-GGUF",
+  "created_at": "2024-10-11T06:27:39.000Z",
+  "updated_at": "2026-12-14T08:39:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:kechengcode/Qwen2-3B-14Layers",
+    "base_model:quantized:kechengcode/Qwen2-3B-14Layers",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 110,
+  "trending_score": 0,
+  "parameters": 4352807424,
+  "parameters_human": "4.35B",
+  "storage_bytes": 39463395712,
+  "storage_human": "39.5 GB",
+  "context_length": 131072,
+  "base_model": "kechengcode/Qwen2-3B-14Layers",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

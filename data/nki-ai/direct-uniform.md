@@ -2,92 +2,92 @@
 
 ## Resumen
 
-DIRECT — UNIFORM es un modelo de reconstruccion de imagenes de resonancia magnetica (MRI) desarrollado por NKI-AI, el grupo de investigacion del Netherlands Cancer Institute. Se trata de un checkpoint pre-entrenado del metodo vSHARP (variational Sparse and Hybrid ARchitecture for MRI Reconstruction) que ha sido entrenado de forma conjunta sobre cuatro dominios anatomicos distintos: cerebro, rodilla, prostata y corazon (datos cardiacos de CMRxRecon). El modelo resuelve el problema de la reconstruccion de MRI acelerada, es decir, la recuperacion de imagenes de alta calidad a partir de datos de k-espacio submuestreados, lo que permite reducir el tiempo de adquisicion en entornos clinicos.
+DIRECT — UNIFORM multi-anatomy vSHARP es un modelo de reconstruccion de resonancia magnetica (MRI) desarrollado por el grupo NKI-AI (Netherlands Cancer Institute). Implementa UNIFORM, un marco de aprendizaje profundo unificado presentado en MIDL 2025 que reconstruye imagenes de MRI multi-bobina submuestreadas en distintos organos y contrastes con un unico conjunto de pesos. El modelo se construye sobre el algoritmo vSHARP (Variable Splitting Half-quadratic ADMM) dentro del toolkit DIRECT.
 
-La relevancia de este modelo radica en su caracter "uniforme" o multi-anatomia: en lugar de entrenar un modelo separado para cada region anatomica, UNIFORM demuestra que un unico conjunto de pesos puede generalizar a multiples dominios, simplificando el despliegue en entornos clinicos reales donde la variedad de examenes es amplia. El repositorio incluye el checkpoint del modelo (0.4 GB) junto con cuatro archivos de configuracion YAML, uno por anatomia, que fijan la mascara de submuestreo y los parametros de reconstruccion. La arquitectura subyacente es vSHARP, que combina un modelo de difusion por pasos con una red U-Net como denoiser, aunque el tamano total de parametros no se especifica en la informacion disponible.
+A diferencia de los enfoques especializados por anatomia, un solo modelo vSHARP entrenado conjuntamente con datos de fastMRI (cerebro, rodilla, prostata) y CMRxRecon (cardiaco) es capaz de reconstruir a factores de aceleracion de 2x, 4x, 6x y 8x, e incluso generaliza de forma zero-shot a mama segun el paper. Esto reduce el coste de mantenimiento de multiples modelos clinicos y simplifica el despliegue en pipelines de imagen medica.
+
+El repositorio contiene los pesos preentrenados (`uniform_vsharp.pt`), ficheros YAML de inferencia por anatomia, y listas de particion de datos. La licencia es Apache 2.0, lo que facilita su uso comercial e investigador, aunque el modelo es de proposito muy especifico: no es un modelo de lenguaje ni un modelo generativo de uso general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | vSHARP (variational Sparse and Hybrid ARchitecture for MRI Reconstruction) |
+| Arquitectura | vSHARP: unrolled optimization con ADMM (Variable Splitting Half-quadratic) sobre redes neuronales, dentro del toolkit DIRECT |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision por imagenes, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante, sin variantes cuantizadas publicadas) |
+| Idiomas soportados | no aplica (modelo de vision medica, sin capacidades linguisticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (checkpoint .pt) |
+| Formato de pesos | PyTorch (`.pt`), compatible con DIRECT |
 
 ## Arquitectura y entrenamiento
 
-vSHARP es una arquitectura de reconstruccion de MRI que combina un modelo de difusion por pasos con una red U-Net como denoiser. El metodo se describe en el preprint de arXiv 2309.09954 y se basa en el marco DIRECT (Deep Image Reconstruction and Translation), un framework de codigo abierto para reconstruccion de MRI desarrollado por el mismo grupo. La arquitectura integra un operador de adquisicion (forward model) que modela el proceso de submuestreo del k-espacio, permitiendo que la reconstruccion se realice de forma condicionada a la mascara de muestreo utilizada.
+El modelo sigue el esquema vSHARP, un algoritmo de optimizacion desenrollada (unrolled) basado en ADMM con splitting de variables y aproximacion half-quadratic, donde los pasos iterativos de reconstruccion se sustituyen por bloques neuronales aprendidos. La reconstruccion opera sobre datos de k-space multi-bobina con mascaras de submuestreo configurables (FastMRIRandom para cerebro, FastMRIEquispaced para rodilla, prostata y cardiaco) y fracciones de centro (ACS) ajustables.
 
-El entrenamiento del checkpoint UNIFORM se realizo de forma conjunta sobre cuatro conjuntos de datos publicos: fastMRI brain, fastMRI knee, fastMRI prostate y CMRxRecon cardiac. Esta estrategia de entrenamiento multi-dominio es la principal innovacion del modelo, ya que permite que un unico conjunto de pesos funcione correctamente en las cuatro anatomias. Los archivos YAML incluidos en el repositorio fijan la aceleracion por defecto en 4x (tanto con mascaras aleatorias para cerebro como equiespaciadas para rodilla, prostata y corazon), aunque tambien se incluyen comentarios con configuraciones alternativas para factores de aceleracion de 2x, 6x y 8x. Un detalle tecnico relevante es que las configuraciones establecen `image_unet_conv_out_bias: true` para que los tensores de bias de la capa de salida del denoiser carguen correctamente, ya que las U-Net legacy siempre se entrenaron con ese bias.
+El entrenamiento es conjunto (multi-anatomia, multi-contraste) sobre datos de fastMRI multi-coil (cerebro T1w/T2w/FLAIR, rodilla PD con y sin supresion grasa, prostata T2w) y CMRxRecon 2023 (cine, T1w, T2w). El paper reporta evaluacion a 2x, 4x, 6x y 8x y generalizacion zero-shot a mama. No se detalla en la informacion disponible el numero exacto de tokens, volumen de datos ni si hubo tecnicas de RLHF/DPO (no aplicables en este dominio).
 
 ## Capacidades
 
-- Reconstruccion de imagenes de MRI a partir de datos de k-espacio submuestreados, con soporte para multiples factores de aceleracion (2x, 4x, 6x y 8x).
-- Multi-anatomia: un unico checkpoint funciona para cerebro, rodilla, prostata y corazon, sin necesidad de ajuste fino por dominio.
-- Compatible con mascaras de submuestreo aleatorias (para cerebro) y equiespaciadas (para rodilla, prostata y corazon).
-- Integracion con el framework DIRECT, que proporciona una interfaz de linea de comandos (`direct predict`) para ejecutar inferencia sobre datos de validacion.
-- Soporte para inferencia en multiples GPUs mediante el parametro `--num-gpus`.
-- Incluye configuraciones YAML listas para usar que fijan todos los hiperparametros de reconstruccion por anatomia.
-- Capacidad de procesar datos volumetricos cardiacos de CMRxRecon, con instrucciones especificas para usar los volumenes de ValidationSet/FullSample.
+- Reconstruccion de imagenes de MRI multi-bobina a partir de k-space submuestreado.
+- Soporte multi-organo con un unico modelo: cerebro, rodilla, prostata y cardiaco.
+- Soporte multi-contraste: T1w, T2w, FLAIR, PD, cine cardiaco.
+- Factores de aceleracion configurables: 2x, 4x, 6x y 8x mediante mascaras y fracciones de centro.
+- Generalizacion zero-shot a anatomia no vista (mama) segun el paper.
+- Integracion con el pipeline DIRECT (`direct predict`) para inferencia por lotes.
+- No soporta tool calling, agentes, texto ni razonamiento linguistico.
 
 ## Casos de uso
 
-- Aceleracion de adquisiciones de MRI clinicas: el modelo permite reconstruir imagenes de alta calidad a partir de datos adquiridos con un factor de aceleracion de 4x, lo que reduce el tiempo de adquisicion en un 75%. Un radiologo podria integrar este modelo en el pipeline de un escaner para obtener imagenes diagnosticas en menos tiempo, mejorando el confort del paciente y aumentando el rendimiento del equipo.
-
-- Investigacion en reconstruccion multi-dominio: dado que el checkpoint esta entrenado en cuatro anatomias, los investigadores pueden utilizarlo como punto de partida para estudiar la transferencia entre dominios o para fine-tuning en nuevas anatomias con pocos datos, aprovechando el pre-entrenamiento conjunto.
-
-- Desarrollo de pipelines de reconstruccion en produccion: el framework DIRECT proporciona una interfaz CLI reproducible y configurable mediante YAML, lo que facilita la integracion del modelo en pipelines automatizados de procesamiento de imagenes medicas en entornos hospitalarios o de investigacion.
-
-- Evaluacion comparativa de metodos de reconstruccion: los investigadores pueden usar este checkpoint como baseline multi-anatomia para comparar nuevos metodos de reconstruccion, ya que los datos de validacion de fastMRI y CMRxRecon son publicos y estandarizados.
-
-- Educacion y formacion en deep learning para imagen medica: al ser un modelo pre-entrenado con licencia Apache 2.0 y codigo abierto, es un recurso didactico excelente para ensenar conceptos de reconstruccion de MRI, modelos de difusion y entrenamiento multi-dominio en cursos de grado o posgrado.
-
-- Reconstruccion de datos cardiacos dinamicos: el modelo incluye soporte especifico para datos de CMRxRecon, lo que permite reconstruir secuencias de cine cardiaco a partir de datos submuestreados, una aplicacion relevante para la evaluacion funcional del corazon en la practica clinica.
+- Reconstruccion clinica acelerada de cerebro: usar `uniform_brain.yaml` con mascara FastMRIRandom y factor 4x para reducir tiempo de adquisicion en exploraciones T1w/T2w/FLAIR manteniendo calidad diagnostica.
+- Reconstruccion de rodilla en produccion: con `uniform_knee.yaml` y FastMRIEquispaced a 4x se puede integrar en el flujo del escaner para reducir el tiempo de exploracion en estudios de ligamento y cartilago.
+- Estudios de prostata T2w: el modelo unico evita mantener un modelo especifico por organo, simplificando el despliegue en servicios de radiologia con multiples protocolos.
+- Resonancia cardiaca (CMRxRecon): reconstruccion de cine, T1w y T2w usando los datos en formato `ValidationSet/FullSample` aplanados a `P0XX_cine_*.mat`, util para analisis funcional cardiaco.
+- Investigacion en tecnicas de submuestreo: el modelo sirve como baseline reproducible para comparar nuevas mascaras o estrategias de aceleracion usando las listas de particion incluidas.
+- Evaluacion de generalizacion zero-shot: probar el modelo en anatomias no vistas (p. ej. mama) para estudiar la transferencia entre dominios en reconstruccion de MRI.
+- Despliegue en pipelines de investigacion con DIRECT: automatizar reconstruccion por lotes con `direct predict`, `--filenames-filter` y multiples GPUs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas como PSNR o SSIM para los distintos conjuntos de datos, ni comparaciones con otros metodos de reconstruccion. Para obtener datos de rendimiento, seria necesario consultar el articulo de UNIFORM en OpenReview (I13Y1nU6gs) o el preprint de vSHARP en arXiv (2309.09954), que no estan accesibles directamente desde la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El paper de UNIFORM (MIDL 2025) reporta evaluacion a 2x, 4x, 6x y 8x y generalizacion zero-shot a mama, pero los valores numericos no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 0.4 GB, lo que incluye el checkpoint del modelo y los archivos de configuracion.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Dado que el modelo es una U-Net de difusion para imagenes medicas, se estima que podria requerir entre 8 y 16 GB de VRAM para volumenes tipicos de MRI, pero este dato no esta confirmado.
-- GPU recomendadas: el framework DIRECT soporta inferencia en GPUs de NVIDIA con CUDA. Para volumenes de MRI completos, se recomienda al menos una GPU con 16 GB de VRAM (por ejemplo, RTX 4080, A100 o V100). El parametro `--num-gpus` permite distribuir la carga entre varias GPUs.
-- Compatibilidad con GPUs de consumo: probablemente si, con cuantizacion o procesamiento por volumenes, aunque no hay datos confirmados. Una RTX 3090 o RTX 4090 con 24 GB de VRAM deberia ser suficiente para la mayoria de los casos.
-- Opciones de despliegue: el modelo se ejecuta mediante la interfaz CLI de DIRECT (`direct predict`), que gestiona la carga del checkpoint, la configuracion YAML y la inferencia. No se menciona soporte para vLLM, Ollama u otros motores de inferencia, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible (el repo pesa 0,4 GB, lo que sugiere pesos ligeros, pero no se especifica el consumo en memoria de la reconstruccion).
+- GPU recomendadas: no disponible en la informacion proporcionada; el comando de ejemplo usa `--num-gpus 1`.
+- Compatibilidad con GPU de consumo: no confirmada; dado el tamano del checkpoint (0,4 GB) es plausible que quepa en GPUs consumer, pero no se aporta dato oficial.
+- Opciones de despliegue: CLI `direct predict` del toolkit DIRECT (PyTorch), con soporte de multiples GPUs.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Anatomias | Framework | Licencia | Checkpoint disponible |
-|---|---|---|---|---|
-| NKI-AI/direct-uniform (vSHARP UNIFORM) | Cerebro, rodilla, prostata, corazon | DIRECT | Apache 2.0 | Si (0.4 GB) |
-| NKI-AI/direct-modulated-convolution | no especificado | DIRECT | Apache 2.0 | Si (26.7 GB) |
-| Modelos especificos de fastMRI (por ejemplo, U-Net baselines) | Cerebro, rodilla (por separado) | Varios | Varía | Varía |
+| Modelo | Tipo | Multi-organo | Aceleraciones | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DIRECT UNIFORM vSHARP (este) | vSHARP unificado | Si (cerebro, rodilla, prostata, cardiaco) | 2x, 4x, 6x, 8x | Apache 2.0 | Hugging Face + DIRECT |
+| Modelos especializados fastMRI (p. ej. E2E-VarNet, unet) | Especificos por anatomia | No | Tipicamente 4x, 8x | Variable | Repos de investigacion |
+| Otros modelos DIRECT (por anatomia) | vSHARP especifico | No | Configurable | Apache 2.0 | GitHub NKI-AI |
 
-La comparativa directa con otros modelos de reconstruccion de MRI no esta disponible en la informacion proporcionada. El modelo UNIFORM se distingue por su entrenamiento multi-anatomia, mientras que la mayoria de los modelos publicados en fastMRI se entrenan para una unica anatomia. El repositorio de DIRECT incluye otros checkpoints, como el de modulated convolution, que aborda la reconstruccion condicional, pero no se proporcionan datos comparativos de rendimiento entre ambos.
+No se dispone de datos numericos comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado exclusivamente para reconstruccion de MRI y no es aplicable a otros tipos de imagenes medicas (tomografia computarizada, PET, etc.) sin re-entrenamiento.
-- La informacion disponible no incluye metricas de rendimiento cuantitativas, por lo que no es posible evaluar la calidad de reconstruccion esperada sin consultar las publicaciones academicas asociadas.
-- El modelo requiere que los datos de entrada sigan el formato de los conjuntos de datos fastMRI y CMRxRecon (k-espacio multicoil), lo que puede limitar su uso directo con datos de otros fabricantes de escaneres sin preprocesamiento adicional.
-- Las configuraciones YAML fijan la aceleracion por defecto en 4x; para otros factores de aceleracion (2x, 6x, 8x) es necesario modificar manualmente los archivos de configuracion, lo que requiere conocimiento del framework DIRECT.
-- Para datos cardiacos, la model card advierte que las metricas deben calcularse sobre los volumenes de ValidationSet/FullSample de CMRxRecon, no sobre TrainingSet, para obtener resultados comparables.
-- Aunque la licencia Apache 2.0 permite uso comercial, el despliegue en entornos clinicos requiere validacion regulatoria adicional (por ejemplo, marcado CE o aprobacion FDA) que no esta cubierta por el modelo.
-- No se proporcionan datos sobre sesgos del modelo ni sobre su comportamiento en poblaciones o equipos de adquisicion no representados en los datos de entrenamiento.
+- Modelo de proposito especifico: no es un modelo de lenguaje, no genera texto ni soporta agentes ni tool calling.
+- Dependencia del formato de datos: requiere datos fastMRI multi-coil o CMRxRecon en la estructura esperada; el cardiaco debe aplanarse a `P0XX_cine_*.mat`.
+- Las mascaras de submuestreo deben configurarse manualmente en el YAML; las listas de aceleracion en inferencia deben tener longitud 1 (las listas multiples son solo para entrenamiento).
+- La inferencia no lee `filenames_lists` del YAML; hay que pasar `--filenames-filter` explicitamente.
+- Riesgo de artefactos de reconstruccion en regimenes de alta aceleracion o anatomias fuera de distribucion; no se aportan metricas de error en la informacion disponible.
+- No se documentan sesgos demograficos ni de adquisicion; la validacion clinica externa no esta descrita.
+- Licencia Apache 2.0 permite uso comercial, pero el uso clinico requiere validacion regulatoria independiente (no incluida).
+- No se especifican requisitos de version de CUDA, PyTorch ni memoria GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NKI-AI/direct-uniform
-- Repositorio GitHub de DIRECT: https://github.com/NKI-AI/direct
-- Releases de DIRECT en GitHub: https://github.com/NKI-AI/direct/releases
-- Paper de UNIFORM en OpenReview: https://openreview.net/forum?id=I13Y1nU6gs
-- Preprint de vSHARP en arXiv: https://arxiv.org/abs/2309.09954
-- Documentacion de DIRECT con Google Colab: https://docs.aiforoncology.nl/direct/colab.html
-- Modelo relacionado (modulated convolution): https://huggingface.co/NKI-AI/direct-modulated-convolution
+- Paper UNIFORM (OpenReview): https://openreview.net/forum?id=I13Y1nU6gs
+- PDF UNIFORM: https://openreview.net/pdf?id=I13Y1nU6gs
+- vSHARP (DOI): https://doi.org/10.1016/j.mri.2024.110266
+- vSHARP (arXiv): https://arxiv.org/abs/2309.09954
+- Codigo UNIFORM en DIRECT: https://github.com/NKI-AI/direct/tree/main/projects/UNIFORM
+- Toolkit DIRECT: https://github.com/NKI-AI/direct
+- fastMRI: https://fastmri.med.nyu.edu/
+- CMRxRecon: https://cmrxrecon.github.io/

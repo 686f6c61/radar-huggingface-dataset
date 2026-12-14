@@ -2,101 +2,107 @@
 
 ## Resumen
 
-MorphGuard-Models es un repositorio de artefactos de investigación para la detección de ataques de morphing facial (facial morphing attack detection, FMAD), desarrollado por AniketAgarwal-aa como parte de la plataforma MorphGuard V3.0. No se trata de un modelo de lenguaje generativo, sino de un conjunto de clasificadores binarios entrenados para distinguir caras reales de caras sintéticas generadas mediante la fusión de dos identidades (morphs), un problema relevante en sistemas de verificación biométrica de documentos de identidad.
+MorphGuard-Models es un repositorio de artefactos de investigación para la detección de ataques de morphing facial (facial morphing attack detection, MAD). No se trata de un modelo de lenguaje generativo, sino de un conjunto de checkpoints de clasificadores binarios (estimadores scikit-learn y redes convolucionales) entrenados para distinguir entre imágenes faciales genuinas (bona fide) y rostros sintetizados mediante morphing, una amenaza relevante en sistemas de verificación de identidad y control de fronteras. Lo desarrolla AniketAgarwal-aa como parte de la plataforma de investigación MorphGuard V3.2.
 
-El repositorio combina enfoques clásicos de visión por computador (máquinas de vectores de soporte, regresión logística, bosques aleatórios y gradient boosting sobre características de textura multiescala de 6.103 dimensiones) con una red neuronal convolucional entrenada sobre recortes faciales de 224x224 píxeles. El mejor artefacto, un SVM con kernel RBF sobre características combinadas, alcanza un 96,49% de precisión de test con un ACER de 0,0680 sobre un split de 285 muestras no vistas.
+El repositorio incluye modelos clásicos (SVM con kernel RBF, regresión logística, gradient boosting, random forest, extra trees) sobre características HOG y combinadas, además de backbones convolucionales (ResNet-18/34/50, EfficientNet-B0, MobileNetV3-Small, DenseNet-121) y ensembles de votación y stacking. El tamaño total del repositorio es de 0,3 GB y los pesos se distribuyen en formato joblib y PyTorch (.pt).
 
-La relevancia actual del repositorio radica en que la detección de morphs es un requisito emergente en los procesos de enrolment de documentos de identidad (por ejemplo, pasaportes y DNI electrónicos) sujetos al protocolo ISO/IEC 30107-3. El repositorio incluye clasificadores entrenados, ensembles de fusión de decisión y metadatos de arquitectura, aunque su propio autor lo describe como artefactos experimentales de investigación y no como productos certificados de seguridad biométrica.
+Su relevancia radica en la evaluación conforme a ISO/IEC 30107-3 sobre un protocolo con separación estricta de identidades y calibración de umbrales en validación independiente, lo que lo convierte en una referencia útil para replicación académica en biometría y detección de presentación attacks. La licencia es estrictamente no comercial y los artefactos se limitan a investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificadores clásicos (SVM RBF, regresión logística, SVM lineal, Extra Trees, Random Forest, Hist Gradient Boosting) y CNN PyTorch personalizada |
+| Arquitectura | Clasificadores clásicos (SVM RBF/lineal, regresión logística, Hist Gradient Boosting, Random Forest, Extra Trees) sobre características HOG/combinadas; CNN (ResNet-18/34/50, EfficientNet-B0, MobileNetV3-Small, DenseNet-121, CNN custom); ensembles voting y stacking |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (artefactos joblib y pesos PyTorch .pt) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | apache-2.0 |
-| Formato de pesos | joblib (scikit-learn), .pt (PyTorch), JSON (descriptores de arquitectura) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de visión) |
+| Licencia | non-commercial-research (other); datasets subyacentes CC BY-NC 4.0; backbones BSD 3-Clause; código de aplicación MIT |
+| Formato de pesos | joblib (clásicos y ensembles), .pt (PyTorch, deep learning) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene nueve artefactos de clasificación binaria. Los modelos clásicos operan sobre un vector de 6.103 dimensiones de características de textura multiescala que combina Local Binary Patterns (LBP), Histogram of Oriented Gradients (HOG), Gray-Level Co-occurrence Matrix (GLCM) y estadísticas de píxeles. Sobre estas características se entrenan un SVM con kernel RBF combinado, una regresión logística, un SVM lineal, un SVM sobre HOG, Extra Trees, Random Forest combinado e Hist Gradient Boosting. La CNN personalizada se entrena directamente sobre recortes faciales de 224x224 píxeles, sin ingeniería de características manual.
+El sistema combina dos familias de detectores. Por un lado, clasificadores clásicos de scikit-learn entrenados sobre descriptores HOG y características combinadas, con umbrales de decisión calibrados en un split de validación independiente de 321 muestras minimizando el ACER. Por otro, redes convolucionales con backbones preentrenados de torchvision (ResNet, EfficientNet, MobileNetV3, DenseNet) y una CNN personalizada, adaptadas a la tarea binaria de detección de morphing. Se incluyen además ensembles de votación y stacking que agregan las salidas de varios modelos.
 
-Los datos de entrenamiento proceden de los datasets MONOT (Delaunay mesh morphs) y ONOT, según los tags del repositorio. La evaluación se realiza sobre un split de test retenido de 285 muestras no vistas con "cero fuga de identidad" (zero identity leakage), y todos los umbrales de decisión se optimizan sobre un split de validación independiente minimizando ACER. El repositorio incluye además dos estrategias de fusión: un voting ensemble (89,12% de precisión) y un stacking ensemble (88,07%), ambos por debajo del mejor clasificador individual.
+El entrenamiento y la evaluación se realizaron sobre dos corpus de referencia: MONOT (24.140 capturas faciales de recién nacidos, niños y adultos) y ONOT (22.652 capturas). La evaluación final se hizo sobre un conjunto de test de 285 muestras no vistas (228 ataques morfados y 57 genuinas), con separación estricta de identidades entre train, validación y test para evitar fuga de datos. No se mencionan fases de RLHF ni DPO, al no ser un modelo generativo.
 
 ## Capacidades
 
-- Detección binaria de caras morphed frente a caras genuinas (bona fide) en imágenes faciales.
-- Extracción de características de textura multiescala mediante LBP, HOG, GLCM y estadísticas de píxeles.
-- Clasificación sobre recortes faciales de 224x224 píxeles con CNN PyTorch.
-- Fusión de decisión multi-modelo mediante voting y stacking ensembles.
-- Evaluación conforme a métricas del protocolo ISO/IEC 30107-3: APCER, BPCER, ACER y ROC-AUC.
-- No dispone de generación de texto, tool calling, capacidades de agente, multilingüismo ni modalidades de audio o visión general más allá de la clasificación facial.
+- Clasificación binaria de imágenes faciales en genuinas (bona fide) frente a morfadas.
+- Detección de ataques de presentación biométrica conforme a ISO/IEC 30107-3.
+- Extracción de características HOG y combinadas para pipelines clásicos de visión.
+- Inferencia con backbones convolucionales preentrenados (ResNet, EfficientNet, MobileNetV3, DenseNet).
+- Agregación mediante ensembles de votación y stacking para robustecer la decisión.
+- Calibración de umbrales de decisión orientada a minimizar ACER.
+- Evaluación con métricas biométricas estándar: accuracy, ACER, APCER, BPCER, ROC-AUC y PR-AUC.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Verificación de documentos de identidad en procesos de enrolment: el clasificador SVM combinado puede integrarse como filtro previo para rechazar fotografías que sean morphs de dos identidades antes de emitir un pasaporte o DNI electrónico, aprovechando su ACER de 0,0680 sobre muestras no vistas.
-- Auditoría de bases de datos biométricas existentes: dado que el modelo opera sobre recortes faciales de 224x224, puede ejecutarse en lote sobre registros históricos para detectar posibles morphs introducidos en el sistema.
-- Control de calidad en pipelines de captura: la CNN personalizada, con un BPCER de 0,0877, puede usarse como segunda opinión para reducir falsos rechazos de usuarios legítimos en puntos de captura automatizados.
-- Investigación académica en FMAD: los nueve artefactos y los metadatos de arquitectura permiten reproducir comparativas entre enfoques clásicos y deep learning bajo el mismo split de evaluación.
-- Pruebas de robustez de sistemas biométricos: el repositorio sirve para construir conjuntos de ataque controlados y medir la tasa de aceptación de morphs en sistemas comerciales de reconocimiento facial.
-- Despliegue ligero en entornos con recursos limitados: al ser clasificadores scikit-learn serializados en joblib, pueden ejecutarse en CPU sin GPU, a diferencia de la CNN que requiere PyTorch.
+- Replicación académica de experimentos de detección de morphing: el repositorio incluye checkpoints y metadatos suficientes para reproducir la tabla de benchmarks sobre MONOT y ONOT con separación de identidades.
+- Benchmarking de detectores de morphing: sirve como línea base para comparar nuevos métodos contra los clasificadores clásicos y las CNN incluidas, usando ACER y ROC-AUC como métricas de referencia.
+- Docencia en biometría y seguridad: permite ilustrar el funcionamiento de ataques de presentación y las métricas APCER/BPCER en un entorno controlado con datos no comerciales.
+- Estudio de la brecha entre métodos clásicos y deep learning: los resultados del repositorio muestran que los clasificadores clásicos superan a EfficientNet-B0 en este protocolo, un fenómeno útil para analizar en investigación.
+- Auditoría de pipelines de verificación de identidad en laboratorio: los detectores pueden integrarse en prototipos de evaluación para medir la tasa de aceptación de morfos en sistemas de enrollment.
+- Análisis de calibración de umbrales: el repositorio documenta umbrales óptimos por modelo, lo que permite estudiar el compromiso entre APCER y BPCER en distintos escenarios operativos.
+- Investigación sobre ensembles en detección biométrica: los artefactos de voting y stacking permiten analizar cuándo la agregación mejora o degrada el rendimiento frente a modelos individuales.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el split de test retenido de 285 muestras no vistas, con umbrales optimizados por ACER en validación independiente:
+Resultados sobre el split de test de 285 muestras (228 morfadas, 57 genuinas), con umbrales calibrados en validación independiente:
 
-| Arquitectura | Artefacto | Test accuracy | ACER | APCER | BPCER | ROC-AUC |
+| Arquitectura | Test Acc | ACER | APCER | BPCER | ROC-AUC | Umbral óptimo |
 |---|---|---|---|---|---|---|
-| Combined SVM (RBF) | `combined_svm.joblib` | 96,49% | 0,0680 | 0,0132 | 0,1228 | 0,9878 |
-| Logistic Regression | `logistic_regression.joblib` | 96,14% | 0,0965 | 0,0000 | 0,1930 | 0,9769 |
-| HOG SVM | `hog_svm.joblib` | 96,14% | 0,0899 | 0,0044 | 0,1754 | 0,9867 |
-| Hist Gradient Boosting | `hist_gradient_boosting.joblib` | 96,14% | 0,0965 | 0,0000 | 0,1930 | 0,9911 |
-| Extra Trees | `extra_trees.joblib` | 95,44% | 0,1140 | 0,0000 | 0,2281 | 0,9950 |
-| Random Forest Combined | `rf_combined.joblib` | 95,09% | 0,1228 | 0,0000 | 0,2456 | 0,9879 |
-| Voting Ensemble | `voting_ensemble.joblib` | 89,12% | 0,1535 | 0,0789 | 0,2281 | 0,8688 |
-| Stacking Ensemble | `stacking_ensemble.joblib` | 88,07% | 0,1338 | 0,1096 | 0,1579 | 0,9044 |
-| Custom CNN | `custom_cnn.pt` | 87,72% | 0,1096 | 0,1316 | 0,0877 | 0,9601 |
+| Combined SVM (RBF) | 96,49% | 0,0680 | 0,0132 | 0,1228 | 0,9878 | 0,0051 |
+| HOG SVM (RBF) | 96,14% | 0,0899 | 0,0044 | 0,1754 | 0,9867 | 0,0040 |
+| Logistic Regression | 96,14% | 0,0965 | 0,0000 | 0,1930 | 0,9769 | 0,0016 |
+| Hist Gradient Boosting | 96,14% | 0,0965 | 0,0000 | 0,1930 | 0,9911 | 0,0006 |
+| Extra Trees | 95,44% | 0,1140 | 0,0000 | 0,2281 | 0,9950 | 0,2526 |
+| Random Forest | 95,09% | 0,1228 | 0,0000 | 0,2456 | 0,9879 | 0,2670 |
+| Linear SVM | 95,09% | 0,1162 | 0,0044 | 0,2281 | 0,9675 | 0,0010 |
+| EfficientNet-B0 | 91,58% | 0,0987 | 0,0746 | 0,1228 | 0,9631 | 0,0032 |
+| Voting Ensemble | 89,12% | 0,1535 | 0,0789 | 0,2281 | 0,8688 | 0,1631 |
+| Stacking Ensemble | 88,07% | 0,1338 | 0,1096 | 0,1579 | 0,9044 | 0,4435 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos de FMAD en la información disponible.
+No se han publicado resultados de benchmarks para el resto de backbones convolucionales ni para la CNN personalizada en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para la CNN (el repositorio no especifica tamaño de pesos ni número de parámetros); los clasificadores scikit-learn en joblib pueden ejecutarse en CPU sin GPU.
-- GPU recomendadas: no disponible; la CNN PyTorch puede inferirse en cualquier GPU compatible con PyTorch, pero no se especifican requisitos mínimos.
-- Cabe en consumer GPU: presumiblemente sí para la CNN por su tamaño de entrada de 224x224 y arquitectura personalizada, pero el dato no está confirmado en la información disponible.
-- Opciones de despliegue: scikit-learn (joblib) para los clasificadores clásicos, PyTorch para `custom_cnn.pt`; el repositorio menciona una aplicación Streamlit Community Cloud como demo en vivo.
-- Latencia y throughput estimados: no disponible.
+- Los clasificadores clásicos (joblib) son ligeros y pueden ejecutarse en CPU sin GPU; el repositorio completo ocupa 0,3 GB.
+- Las CNN (ResNet, EfficientNet-B0, MobileNetV3-Small, DenseNet-121) requieren GPU para inferencia por lotes eficiente; una GPU consumer tipo RTX 3060 o superior es suficiente para estos tamaños.
+- MobileNetV3-Small y ResNet-18 caben holgadamente en cualquier GPU consumer con 4-8 GB de VRAM.
+- EfficientNet-B0, DenseNet-121 y ResNet-50 requieren del orden de 4-8 GB de VRAM para lotes moderados.
+- Despliegue posible con PyTorch nativo, TorchScript o exportación a ONNX; los artefactos joblib se sirven directamente con scikit-learn.
+- No se dispone de datos de latencia ni throughput medidos en la información proporcionada.
+- Para la aplicación de demostración se emplea Streamlit Community Cloud, lo que sugiere despliegue en CPU para los modelos clásicos.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de detección de morphing facial (FMAD) en la documentación proporcionada. Los datasets de referencia MONOT y ONOT son los habituales en la literatura, pero no se aportan resultados de otros métodos para establecer una comparativa fiable.
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MorphGuard-Models | Clasificadores clásicos + CNN para MAD | no disponible | no aplica | ACER 0,068 (mejor modelo) | No comercial | Hugging Face |
+| Alternativas MAD basadas en CNN (literatura MONOT/ONOT) | Redes convolucionales | no disponible | no aplica | no disponible en esta ficha | Variable | no disponible |
+| Detectores de morphing comerciales | Propietarios | no disponible | no aplica | no disponible | Propietaria | no disponible |
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MorphGuard-Models | no disponible | no disponible | ACER 0,0680 (mejor artefacto) | apache-2.0 | Hugging Face |
-| Alternativas FMAD | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos verificables de modelos comparables en la información proporcionada; la comparativa con alternativas específicas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que los modelos son artefactos experimentales de investigación y no constituyen productos certificados de seguridad biométrica operacional.
-- El conjunto de evaluación es pequeño (285 muestras no vistas), lo que limita la generalización de las métricas reportadas.
-- Los modelos se entrenaron sobre morphs Delaunay de MONOT; su comportamiento frente a otros tipos de morphing (landmark-based, GAN-based, print-scan) no está documentado.
-- El ACER del mejor modelo (0,0680) implica un BPCER de 0,1228, es decir, un 12,28% de rechazos de usuarios genuinos, inaceptable en producción sin ajuste adicional.
-- Los ensembles (voting y stacking) rinden peor que el mejor clasificador individual, con precisión inferior al 90%.
-- No hay información sobre sesgos demográficos, robustez a compresión JPEG, iluminación o variaciones de pose.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de certificación ISO/IEC 30107-3 y de validación externa desaconseja su uso en decisiones de seguridad sin supervisión humana.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validación por terceros.
-- No se especifican requisitos de hardware, latencia ni throughput, lo que dificulta planificar un despliegue.
+- Licencia estrictamente no comercial: los pesos derivan de datasets CC BY-NC 4.0 y el autor no concede derechos comerciales ni sublicencias.
+- La clasificación legal de los pesos como material derivado es incierta; el uso en productos comerciales está expresamente no autorizado.
+- Los artefactos son prototipos de investigación y no están certificados para verificación de identidad operativa ni control de fronteras no supervisado.
+- El conjunto de test es pequeño (285 muestras), lo que limita la significación estadística de las métricas reportadas.
+- Los ensembles de votación y stacking rinden peor que los mejores modelos individuales en este protocolo, por lo que no deben asumirse como mejora por defecto.
+- El rendimiento puede degradarse ante morfos generados con técnicas no representadas en MONOT y ONOT.
+- No se almacenan datos biométricos crudos, pero persisten riesgos teóricos de inversión de modelo, evaluados como mínimos por los autores.
+- No apto para producción sin validación adicional en el dominio objetivo y sin revisión ética y legal (GDPR Art. 9).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AniketAgarwal-aa/MorphGuard-Models
-- Repositorio de código fuente: https://github.com/AniketAgarwal-aa/MorphGuard
-- Aplicación en vivo: Streamlit Community Cloud (enlace no disponible en la información proporcionada)
+- Repositorio en Hugging Face: https://huggingface.co/AniketAgarwal-aa/MorphGuard-Models
+- Código fuente en GitHub: https://github.com/AniketAgarwal-aa/MorphGuard
+- Aplicación de demostración: https://morphguard.streamlit.app/
+- Estándar de evaluación: ISO/IEC 30107-3 (Biometric Presentation Attack Detection)
 - Dataset MONOT: no disponible enlace directo en la información proporcionada
 - Dataset ONOT: no disponible enlace directo en la información proporcionada
-- Protocolo ISO/IEC 30107-3: no disponible enlace directo en la información proporcionada

@@ -5,7 +5,7 @@
   "author": "MSGEncrypted",
   "url": "https://huggingface.co/MSGEncrypted/gemma4-e2b-it-math-sft-lora",
   "created_at": "2026-12-14T00:08:48.000Z",
-  "updated_at": "2026-12-14T00:09:14.000Z",
+  "updated_at": "2026-12-14T03:59:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

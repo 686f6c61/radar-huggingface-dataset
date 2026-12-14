@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FLUX.3 Klein Batch Outfit Change - v1.0 | Other Workflows - Civitai",
-      "url": "https://civitai.com/models/3039585/flux3-klein-batch-outfit-change",
-      "snippet": "06.11.2026 ... Creator: AI-KSK · Collection: Video 328 / six-workflow pose x outfit matrix episode. Workflow file: 05_FLUX3Klein_Costume_UI.json · Cover ..."
-    }
-  ]
+  "sources": []
 }

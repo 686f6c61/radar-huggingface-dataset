@@ -2,88 +2,92 @@
 
 ## Resumen
 
-ThoxMini-125M-role es un modelo de lenguaje de 125 millones de parámetros publicado por THOX.ai, un ajuste fino completo del modelo base `Thox-ai/thox-micro-125m`. Está diseñado específicamente como modelo de rol de dispositivo para la persona ThoxMini: responde a comandos locales, informa del estado del dispositivo y delega explícitamente al host cualquier petición que exceda ese ámbito, en lugar de inventar respuestas. Se distribuye en dos formatos: pesos safetensors (247 MB) y una cuantización GGUF Q4_K_M (84,7 MB), lo que lo hace apto para despliegue en entornos de borde y dispositivos con memoria muy limitada.
+ThoxRole-125M es un ajuste fino completo del modelo base Thox-ai/thox-micro-125m, desarrollado por THOX.ai, orientado a funcionar como modelo de rol de dispositivo ("device-role") para la persona ThoxMini. Con 125 millones de parámetros, está diseñado para ejecutarse en entornos locales y de borde, respondiendo a comandos locales del dispositivo y delegando al host cualquier petición que exceda su ámbito, en lugar de inventar respuestas. Se distribuye con pesos en safetensors y una cuantización GGUF Q4_K_M, lo que permite su despliegue en hardware de consumo y en dispositivos con presupuestos de memoria reducidos.
 
-El modelo se entrenó mediante un ajuste fino completo sobre un corpus propio de THOX compuesto por 1.565 turnos de rol de dispositivo y conversación. Su relevancia actual reside en su enfoque "local-first": el modelo prioriza la ejecución en el propio dispositivo y la derivación controlada de consultas fuera de dominio, una estrategia que reduce el riesgo de fabricación de información en asistentes embebidos. Está etiquetado por el autor como modelo de investigación y su soporte en hardware ThoxMini está pendiente de una pasada de pruebas registrada.
+El modelo se entrenó mediante un ajuste fino completo sobre un corpus autoría de THOX compuesto por 1.565 turnos de rol de dispositivo y conversación. Su relevancia actual radica en la tendencia hacia asistentes "local-first" y "on-device", donde la privacidad y la latencia importan más que la amplitud de conocimiento: el modelo está calibrado explícitamente para deferir (derivar al host) en lugar de fabricar información, una propiedad valiosa para sistemas embebidos y asistentes de dispositivo.
 
-La arquitectura subyacente es un transformer tipo Llama (según las etiquetas del repositorio), con licencia Apache-2.0 y soporte exclusivo del inglés. El repositorio ocupa 0,3 GB e incluye pesos completos y tokenizador.
+Se trata de un modelo de investigación publicado, no de un producto cualificado para producción: el propio autor indica que el soporte on-device en ThoxMini está pendiente de una prueba registrada y que existen defectos conocidos en el corpus de entrenamiento. La licencia Apache-2.0 facilita su uso comercial y su modificación, aunque con las advertencias técnicas que se detallan más abajo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (según etiquetas del repositorio) |
-| Parametros totales | 123.587.328 (125M) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer tipo llama (según tags y librería GGUF); detalles de capas y atención no disponibles |
+| Parámetros totales | 123.587.328 (≈125M) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); pesos completos en safetensors |
+| Tipos de cuantización | GGUF Q4_K_M; pesos completos en safetensors (probablemente FP16/BF16, no confirmado) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors (model.safetensors, 247.186.968 B) y GGUF Q4_K_M (84.664.768 B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo del base `Thox-ai/thox-micro-125m`, un transformer de 125M parámetros etiquetado como Llama en el repositorio. No se documenta en la información disponible el número de tokens de entrenamiento del modelo base, la composición de su dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla la longitud de contexto nativa ni innovaciones técnicas como decodificación especulativa o atención lineal.
+La información disponible indica que el modelo es un transformer de tipo llama, tal como se desprende de los tags (`llama`) y del formato GGUF, con 123,5 millones de parámetros. No se detallan en la model card el número de capas, la dimensión oculta, el número de cabezas de atención ni la longitud de contexto nativa. El modelo base es Thox-ai/thox-micro-125m, del que tampoco se especifican los datos de preentrenamiento (número de tokens, composición del dataset).
 
-El ajuste fino se realizó sobre un corpus autorado por THOX de 1.565 turnos de rol de dispositivo y conversación. La model card indica que no se reclama ningún entrenamiento adicional más allá del descrito. El objetivo del entrenamiento es que el modelo responda comandos de dispositivo dentro del corpus y delegue al host todo lo demás, con cero fabricaciones en preguntas de hechos de empresa según la evaluación del autor sobre prompts retenidos.
+El ajuste fino es un full fine-tune sobre un corpus autoría de THOX de 1.565 turnos de rol de dispositivo y conversación. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación posteriores al ajuste supervisado. La innovación técnica destacable no es arquitectónica sino de comportamiento: el modelo está entrenado para responder comandos locales y deferir explícitamente al host cuando la petición excede su rol, con el objetivo de minimizar fabricaciones. La model card reporta que, en prompts retenidos fuera del corpus, el modelo defirió ante preguntas sobre hechos de la empresa con cero fabricaciones y sin filtración del corpus de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional breve y respuestas de estado del dispositivo.
-- Respuesta a comandos locales de dispositivo incluidos en el corpus de entrenamiento.
-- Delegación explícita al host para consultas fuera del ámbito del dispositivo, en lugar de inventar respuestas.
-- Conversación multi-turno de rol de dispositivo y chat (corpus de 1.565 turnos).
-- Capacidad multilingüe limitada al inglés.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional breve y de baja profundidad, adecuada para respuestas de dispositivo.
+- Respuesta a comandos locales del dispositivo (status, comandos de rol) dentro del corpus de entrenamiento.
+- Deferencia controlada: deriva al host las peticiones que exceden el rol del dispositivo, en lugar de inventar respuestas.
+- Conversación multi-turno de rol de dispositivo, según el corpus de 1.565 turnos.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües limitadas al inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
 
-- Asistente de rol de dispositivo en el host emparejado: el modelo responde a comandos locales y preguntas de estado del dispositivo, y deriva al host cualquier petición que exceda ese rol, lo que encaja en un asistente embebido con separación clara de responsabilidades.
-- Respuestas de estado en dispositivos de borde: con 84,7 MB en Q4_K_M, puede ejecutarse en dispositivos con presupuestos de memoria de 2 GB o más (ThoxAir) según el cálculo del autor, sirviendo respuestas cortas de estado sin salir del dispositivo.
-- Filtro de derivación en pipelines local-first: el modelo puede actuar como primera capa que clasifica si una consulta pertenece al dominio del dispositivo o debe enviarse al host, reduciendo llamadas innecesarias a modelos mayores.
-- Prototipado de personas de dispositivo: útil para investigadores que quieran estudiar el comportamiento de delegación y la contención de alucinaciones en modelos muy pequeños mediante ajuste fino completo sobre corpus controlados.
-- Despliegue con Ollama o llama.cpp en entornos de desarrollo: el repositorio ofrece comandos directos (`ollama run hf.co/Thox-ai/ThoxMini-125M-role:Q4_K_M` y `llama-cli`) para pruebas rápidas en local.
-- Evaluación de ajuste fino en modelos de 125M: sirve como caso de estudio de hasta qué punto un corpus pequeño (1.565 turnos) puede moldear el comportamiento de un modelo base diminuto, incluyendo sus defectos documentados.
+- Asistente de rol de dispositivo en un host emparejado: el modelo responde a comandos locales de estado y configuración del dispositivo ThoxMini, y deriva al host las consultas que exceden ese ámbito, lo que encaja con su entrenamiento específico de rol.
+- Respuestas de estado y telemetría local: con 125M parámetros y Q4_K_M de 0,08 GB, puede ejecutarse en dispositivos con presupuesto de memoria de 2 GB o más (ThoxAir) para ofrecer respuestas de estado sin depender de la nube.
+- Asistente local-first con privacidad por diseño: al ejecutarse en el dispositivo o en el host, los comandos y datos del usuario no salen del entorno, lo que resulta adecuado para escenarios donde la confidencialidad es prioritaria.
+- Enrutador de intenciones con deferencia: el modelo puede actuar como primera capa que clasifica si una petición es local o debe escalarse al host, reduciendo llamadas innecesarias a modelos mayores.
+- Prototipado de personas de dispositivo: sirve como base para experimentar con ajustes finos de rol en hardware de borde, gracias a su licencia Apache-2.0 y a su reducido tamaño.
+- Pruebas de integración en pipelines de CI para asistentes embebidos: su formato GGUF y su compatibilidad con Ollama y llama.cpp permiten validar flujos de conversación de dispositivo en entornos automatizados con requisitos mínimos de hardware.
+- Demostraciones educativas de modelos pequeños: útil para ilustrar el comportamiento de deferencia y los límites de un modelo de 125M en cursos y talleres de IA en el borde.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no hay resultado THOX GATE49 publicado para este modelo y que la evaluación se limita a observaciones cualitativas sobre prompts retenidos: cero fabricaciones en preguntas de hechos de empresa y respuestas correctas en comandos de dispositivo dentro del corpus.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que no hay resultado THOX GATE49 publicado para este modelo y que la evaluación se limita a observaciones cualitativas sobre prompts retenidos (cero fabricaciones en preguntas de hechos de empresa y respuestas correctas en comandos de dispositivo dentro del corpus).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en Q4_K_M (archivo de 84,7 MB más overhead de contexto y runtime); aproximadamente 250 MB para los pesos safetensors en precisión completa, más overhead.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo cabe holgadamente en GTX 1060 6 GB, RTX 3060, RTX 4090, así como en A100 y H100 sin aprovechar su capacidad.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer con al menos 1-2 GB de VRAM libre; también puede ejecutarse en CPU.
-- Opciones de despliegue: Ollama (`ollama run hf.co/Thox-ai/ThoxMini-125M-role:Q4_K_M`), llama.cpp (`llama-cli`), y cualquier runtime compatible con GGUF; los pesos safetensors permiten usar transformers.
-- Latencia y throughput estimados: no disponibles. Por el tamaño del modelo, la latencia será muy baja en hardware consumer, pero no se han publicado mediciones.
-- Compatibilidad de dispositivos THOX (calculada por el autor a partir del tamaño del archivo): ThoxAir 4 GB, ThoxMini 12 GB, ThoxClip 12 GB y ThoxUltra 16 GB admiten el GGUF; ThoxKey lo ejecuta en el host con 4 GB o más de RAM. No medido en dispositivo.
+- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 0,08 GB (84,7 MB); los pesos safetensors completos ocupan 0,25 GB (247,2 MB).
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 1 GB de memoria libre es suficiente. No se detallan modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en CPU; el modelo base de 125M es trivial para hardware actual.
+- Opciones de despliegue: Ollama (`ollama run hf.co/Thox-ai/ThoxRole-125M:Q4_K_M`), llama.cpp (`llama-cli`), y descarga directa del GGUF o de los safetensors desde Hugging Face. No se documentan vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles. La model card no reporta mediciones en dispositivo; el soporte on-device en ThoxMini está pendiente de una prueba registrada.
+- Compatibilidad con dispositivos THOX: según la tabla del autor, el GGUF Q4_K_M cabe en ThoxAir 4 GB, ThoxMini 12 GB, ThoxClip 12 GB y ThoxUltra 16 GB, y en ThoxKey con host de 4 GB+ de RAM. Estas cifras son calculadas a partir del tamaño del archivo, no medidas en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| ThoxMini-125M-role | 125M | No disponible | Apache-2.0 | Hugging Face (safetensors + GGUF) | Ajuste fino de rol de dispositivo; solo inglés; modelo de investigación |
-| SmolLM2-135M | 135M | 8.192 tokens (según documentación pública del modelo) | Apache-2.0 | Hugging Face | Modelo base generalista de tamaño comparable; no especializado en rol de dispositivo |
-| Qwen2.5-0.5B | 494M | 32.768 tokens (según documentación pública del modelo) | Apache-2.0 | Hugging Face | Mayor tamaño y contexto; capacidades generales más amplias y multilingües |
+| ThoxRole-125M | 125M | No disponible | Inglés | Apache-2.0 | Rol de dispositivo y deferencia |
+| Thox-ai/thox-micro-125m (base) | 125M | No disponible | Inglés | No disponible en la información | Modelo base del que deriva el ajuste |
+| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 tokens (versión base) | Inglés | Apache-2.0 | Modelo pequeño generalista |
+| Qwen2.5-0.5B | 494M | 32.768 tokens | Multilingüe | Apache-2.0 | Modelo pequeño generalista |
 
-La comparación con alternativas se basa en datos públicos de esos modelos; no se dispone de benchmarks del ThoxMini-125M-role para comparar rendimiento de forma cuantitativa.
+La comparativa con SmolLM-135M y Qwen2.5-0.5B se ofrece como referencia de categoría (modelos pequeños para borde), pero no se dispone de datos de rendimiento comparables publicados para ThoxRole-125M, por lo que no es posible establecer una comparación cuantitativa de benchmarks. El modelo base thox-micro-125m figura como origen del ajuste, pero sus especificaciones completas no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dos defectos conocidos documentados por el autor: la redacción específica del dispositivo es incorrecta en algunos puntos (dice "the key" donde debería decir "the mini") y sobre-delega en preguntas de identidad (preguntado quién es, delega en lugar de nombrarse). Según el autor, ninguno fabrica información y ambos son huecos del corpus con una ruta de corrección registrada.
-- Modelo de 125M: respuestas cortas y superficiales por diseño.
-- No está cualificado todavía en hardware de dispositivo ThoxMini; el soporte on-device está pendiente de una pasada de pruebas registrada.
-- Solo soporta inglés.
-- Riesgo de alucinación: el autor reporta cero fabricaciones en preguntas de hechos de empresa sobre prompts retenidos, pero no hay benchmarks independientes que lo verifiquen.
-- Uso previsto restringido: no apto para decisiones médicas, legales, financieras, de seguridad crítica ni de alto riesgo sin revisión humana; tampoco para control no supervisado de dispositivos físicos sin paso de confirmación.
-- Licencia Apache-2.0: permite uso comercial según los términos de la licencia, pero el modelo se publica como modelo de investigación y su idoneidad para producción no está validada.
-- Longitud de contexto no documentada: limita su uso en conversaciones largas o documentos extensos.
+- Defectos conocidos del corpus: el modelo usa ocasionalmente "the key" donde debería decir "the mini" (redacción específica del dispositivo incorrecta) y sobre-defiere en preguntas de identidad (no se nombra a sí mismo). El autor indica que ninguno de los dos defectos fabrica información y que ambos tienen una ruta de corrección registrada.
+- Modelo de 125M: por diseño ofrece respuestas cortas y poco profundas; no es adecuado para razonamiento complejo, matemáticas avanzadas ni generación de código de calidad.
+- No cualificado en hardware ThoxMini: el soporte on-device está pendiente de una prueba registrada; las cifras de compatibilidad con dispositivos son calculadas, no medidas.
+- Riesgo de alucinación: aunque el entrenamiento busca la deferencia, un modelo de este tamaño puede fabricar respuestas fuera de su distribución de entrenamiento; no se han publicado evaluaciones cuantitativas de tasas de alucinación.
+- Limitación de idioma: solo inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Contexto: longitud de contexto no documentada; no debe asumirse una ventana amplia para conversaciones largas.
+- Uso comercial: la licencia Apache-2.0 permite uso comercial, pero el modelo se publica como modelo de investigación y el autor excluye explícitamente decisiones médicas, legales, financieras o de seguridad crítica sin revisión humana, así como el control no supervisado de dispositivos físicos sin paso de confirmación.
+- Sin soporte documentado de tool calling ni de agentes: no debe integrarse en pipelines que dependan de function calling sin validación previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxMini-125M-role
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxRole-125M
 - Modelo base: https://huggingface.co/Thox-ai/thox-micro-125m
-- Papers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
+- Whitepapers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
 - Catálogo de modelos con evidencia: https://www.thox.ai/models
 - Especificaciones de dispositivos: https://www.thox.ai
-- Programa de desarrolladores ThoxDevs: https://www.thox.ai/developers
+- Programa de desarrolladores: https://www.thox.ai/developers

@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Gemma-4-31B-Persona-Voice-mlx-4bit es una cuantizacion en 4 bits del modelo ego-ai/Gemma-4-31B-Persona-Voice, publicada por el mismo autor (ego-ai) en formato MLX para su ejecucion nativa en Apple Silicon. El modelo base deriva de google/gemma-4-31B-it y esta especializado en conversacion de voz: se emplea como el motor de lenguaje por defecto de open-cascade, un motor de llamadas speech-to-speech de codigo abierto del mismo equipo. La cuantizacion reduce el peso del repositorio a 17,3 GB y permite servirlo en Macs de gama alta sin pasos de conversion adicionales.
+Gemma-4-31B-Persona-Voice-mlx-4bit es una cuantización de 4 bits en formato MLX del modelo ego-ai/Gemma-4-31B-Persona-Voice, un ajuste fino orientado a conversaciones de voz y agentes telefónicos construido sobre la base google/gemma-4-31B-it. El autor, ego-ai, lo distribuye como el modelo por defecto en Apple Silicon de open-cascade, su motor de código abierto de llamadas speech-to-speech, de modo que puede servirse directamente sin paso de conversión adicional. El repositorio ocupa 17,3 GB y está pensado para ejecutarse en equipos Mac con chip de la familia M.
 
-Con 30.697.345.280 parametros totales (aproximadamente 31B, denso), el modelo mantiene la ventana de contexto y las capacidades del Gemma 4 base, pero anade un ajuste orientado a personajes y turnos de conversacion telefonica. Su relevancia actual reside en que demuestra un pipeline completo de agente de voz totalmente local sobre hardware de consumo profesional: segun el autor, un Mac Studio M5 Ultra con 48 GB o mas ejecuta la llamada completa en local, con una velocidad de decodificacion mediana de 43,9 tokens/s y un hueco de respuesta de 1,48 s en una llamada de 7 turnos.
+El modelo hereda la arquitectura transformer de la familia Gemma 4 con 31B parámetros (según el nombre del modelo; el recuento no está verificado) y se ofrece únicamente en inglés. Su relevancia actual radica en que empaqueta un modelo conversacional de gran tamaño en un formato que cabe en memoria unificada de un Mac Studio y alcanza velocidades de decodificación utilizables en tiempo real para llamadas de voz, con una latencia de respuesta medida de 1,48 s de mediana en una llamada de 7 turnos.
 
-La licencia Apache-2.0 y la disponibilidad de pesos en safetensors dentro de un repo MLX lo hacen directamente util para prototipado de agentes de voz, aunque el modelo solo declara soporte de ingles y no publica resultados de benchmarks estandar en la informacion disponible.
+La ficha se centra en esta variante MLX cuantizada; los resultados completos, vídeos de llamadas y ejemplos se publican en la model card principal del autor en formato GGUF.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Gemma 4, derivado de google/gemma-4-31B-it) |
-| Parametros totales | 30.697.345.280 (~31B) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer (familia Gemma 4, según modelo base) |
+| Parámetros totales | 31B (según nombre del modelo; recuento no verificado) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX); existe variante 8-bit referenciada en la model card |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantización | 4 bits (MLX); el modelo base dispone de variante GGUF y 8 bits según la model card |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo MLX, libreria mlx) |
+| Formato de pesos | safetensors con librería MLX (repo de 17,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion de 4 bits del checkpoint ego-ai/Gemma-4-31B-Persona-Voice, que a su vez parte de google/gemma-4-31B-it. La arquitectura subyacente es la de Gemma 4 en configuracion densa de aproximadamente 31B parametros; la model card no detalla la composicion del dataset de ajuste ni el volumen de tokens empleados en el entrenamiento del modelo base ni en el ajuste de personaje. Tampoco se documentan fases de RLHF o DPO en la informacion proporcionada.
+No se dispone de información detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en la información proporcionada. El modelo deriva de google/gemma-4-31B-it mediante un ajuste fino realizado por ego-ai para convertirlo en un modelo de persona orientado a voz y conversación telefónica (etiquetas voice, conversational, phone-call, voice-agent). Sobre esa base se ha aplicado una cuantización de 4 bits en formato MLX para Apple Silicon, que reduce el peso a 17,3 GB.
 
-La innovacion principal de esta publicacion no esta en la arquitectura, sino en el empaquetado: pesos ya convertidos a MLX en 4 bits, listos para servir con `mlx_lm.server` o mediante open-cascade, con plantilla de chat que permite desactivar el modo de razonamiento (etiquetas think) para minimizar latencia en conversacion en tiempo real. El autor reporta que, en una evaluacion ciega con juez modelo, la version 4-bit fue preferida sobre la 8-bit con una tasa de 0,51 (intervalo de confianza [0,46, 0,56]), es decir, sin diferencia practica apreciable.
+La model card indica que el modelo admite un modo de razonamiento (thinking) configurable y que la configuración recomendada para el servidor es temperatura 0,9 con thinking desactivado. También se ha evaluado la pérdida de calidad de la cuantización de 4 bits frente a 8 bits mediante un juez ciego: la variante de 4 bits fue preferida en el 51 % de los casos (intervalo [0,46, 0,56]), lo que sugiere una degradación prácticamente indistinguible respecto a 8 bits.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con enfasis en turnos de dialogo natural y mantenimiento de personaje.
-- Respuestas de voz dentro de un pipeline speech-to-speech (el modelo actua como capa de lenguaje; la sintesis y el reconocimiento de voz los aporta open-cascade).
-- Modo de razonamiento configurable mediante etiquetas think, desactivable por plantilla de chat para reducir latencia.
-- Integracion con servidor compatible con la API de OpenAI (`mlx_lm.server`), lo que facilita su uso en pipelines existentes.
-- Soporte de conversaciones multi-turno; el autor documenta llamadas completas de hasta 14 minutos en local.
-- Capacidades de codigo, matematicas o vision del Gemma 4 base: no confirmadas en la informacion disponible para este ajuste.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés con una persona definida por el prompt del usuario (el prompt determina quién responde).
+- Conversación multi-turno orientada a llamadas telefónicas y agentes de voz.
+- Integración en pipelines speech-to-speech mediante el motor open-cascade (reconocimiento de voz, generación y síntesis de voz).
+- Modo de razonamiento (thinking) activable o desactivable mediante argumentos de plantilla de chat.
+- Servido con API compatible con OpenAI a través de mlx_lm.server.
+- Soporte de cuantización 4 bits para ejecución local en Apple Silicon.
+- Capacidades de tool calling, function calling, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes de voz telefonicos: el modelo se integra en open-cascade como motor de lenguaje para llamadas speech-to-speech; su hueco de respuesta mediano de 1,48 s en 7 turnos lo hace viable para conversacion telefonica fluida en ingles.
-- Recepcionista virtual o atencion al cliente de primer nivel: el ajuste de personaje permite definir quien responde mediante el prompt inicial, adecuado para demos y prototipos de linea de negocio.
-- Prototipado local en Apple Silicon: con 17 GB de memoria tras la carga, un Mac con 36-48 GB puede ejecutar el modelo sin GPU dedicada, ideal para desarrolladores que iteran sin costes de nube.
-- Investigacion en interaccion voz-LLM: la disponibilidad de pesos MLX 4-bit y 8-bit permite comparar calidad percibida frente a coste computacional con el mismo pipeline.
-- Asistentes conversacionales de escritorio: el servidor compatible con OpenAI permite conectarlo a interfaces existentes y medir latencia real en hardware de consumo.
-- Evaluacion de personajes y estilo conversacional: util para estudiar el efecto de la cuantizacion en la coherencia de personaje mediante evaluacion ciega con juez modelo.
+- Agentes telefónicos automatizados: el modelo actúa como el componente de generación de respuestas en una pila speech-to-speech completa (open-cascade), gestionando turnos conversacionales con una latencia de respuesta de 1,48 s de mediana en llamadas de 7 turnos, adecuada para interacción telefónica natural.
+- Recepcionista virtual o atención al cliente por voz: al definirse la persona mediante el prompt, se puede configurar un asistente con un rol concreto (por ejemplo, recepción de una clínica o soporte de primer nivel) que mantenga el contexto de la llamada.
+- Demostraciones y prototipado local de asistentes de voz: el flujo de open-cascade permite arrancar el servicio con un solo comando y probar en el navegador en http://127.0.0.1:8080, útil para validar ideas sin infraestructura en la nube.
+- Investigación en interacción voz-texto: al ejecutarse íntegramente en local en un Mac Studio (pila completa con un pico de 29,7 GB en una llamada de 14 minutos), facilita experimentos reproducibles sin enviar audio a terceros.
+- Servicio de inferencia compatible con OpenAI en estaciones de trabajo Mac: mediante mlx_lm.server se puede exponer el modelo como endpoint y conectarlo a herramientas que ya consuman la API de OpenAI.
+- Evaluación de personas conversacionales: el ajuste fino sobre Gemma 4 permite comparar distintas definiciones de personaje en un mismo modelo base, con la ventaja de que la variante de 4 bits conserva la calidad de la de 8 bits según el juez ciego.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados por el autor (Mac Studio M5 Ultra):
+Los únicos datos publicados en la información disponible son métricas de ejecución en un Mac Studio M5 Ultra:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Memoria tras la carga | 17 GB |
-| Velocidad de decodificacion | 43,9 tokens/s (mediana) |
-| Hueco de respuesta, llamada de 7 turnos | 1,48 s (mediana) |
-| Llamada local de 14 minutos | pico de 29,7 GB en todo el stack; hueco de respuesta 2,02 s (mediana) |
-| Preferencia 4-bit vs 8-bit (juez ciego) | 0,51 [0,46, 0,56] a favor de 4-bit |
+| Velocidad de decodificación | 43,9 tokens/s (mediana) |
+| Latencia de respuesta, llamada de 7 turnos | 1,48 s (mediana) |
+| Llamada local de 14 minutos | pico de pila completa 29,7 GB; latencia de respuesta 2,02 s (mediana) |
+| Preferencia 4 bits frente a 8 bits (juez ciego) | 0,51 [0,46, 0,56] |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 17 GB tras la carga del modelo en 4 bits.
-- El autor indica que 48 GB o mas ejecutan la llamada completa en local; 36 GB ejecutan el modelo con voz alojada en remoto (ajustado).
-- GPU recomendadas: Apple Silicon de gama alta (Mac Studio M5 Ultra es la referencia medida); no hay datos para A100, H100 o RTX 4090, ya que el formato MLX esta orientado a Apple Silicon.
-- Cabe en GPU de consumo Apple con memoria unificada suficiente (36-48 GB); en GPUs NVIDIA consumer no es desplegable directamente por el formato MLX.
-- Opciones de despliegue: `mlx_lm.server` (API estilo OpenAI) y open-cascade (`./up.sh` con `MODEL_WEIGHTS`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante.
-- Latencia y throughput: 43,9 tokens/s de decodificacion y hueco de respuesta de 1,48-2,02 s en las condiciones medidas por el autor.
+- VRAM/memoria estimada: 17 GB tras la carga en el caso medido (Mac Studio M5 Ultra); el repositorio ocupa 17,3 GB.
+- Equipos recomendados: Mac con 48 GB o más de memoria unificada ejecuta la pila completa de llamada en local; con 36 GB se ejecuta el modelo con voz alojada en servidor, aunque de forma ajustada.
+- GPU consumer: el formato MLX está orientado a Apple Silicon; no se proporcionan datos para GPUs NVIDIA o AMD.
+- Opciones de despliegue: mlx_lm.server (API compatible con OpenAI), open-cascade (motor de llamadas speech-to-speech), y variantes GGUF del modelo base para otros entornos.
+- Latencia y throughput: 43,9 tokens/s de decodificación y 1,48 s de latencia de respuesta en llamada de 7 turnos en Mac Studio M5 Ultra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Gemma-4-31B-Persona-Voice-mlx-4bit (este) | ~31B | no disponible | MLX 4-bit | Apache-2.0 | Optimizado para voz y Apple Silicon |
-| ego-ai/Gemma-4-31B-Persona-Voice (base) | ~31B | no disponible | safetensors | Apache-2.0 | Checkpoint sin cuantizar del que deriva |
-| ego-ai/Gemma-4-31B-Persona-Voice-GGUF | ~31B | no disponible | GGUF | Apache-2.0 | Variante para llama.cpp y hardware no Apple |
-| google/gemma-4-31B-it | ~31B | no disponible | safetensors | Gemma (terminos propios) | Modelo instruct original, sin ajuste de voz |
-
-No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de datos de modelos comparables en la información proporcionada. Como referencia interna, el propio autor publica una variante de 8 bits y una variante GGUF del mismo modelo base; la comparación de calidad entre 4 y 8 bits arroja una preferencia de 0,51 a favor de 4 bits según el juez ciego, sin diferencias significativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues para este ajuste.
-- No se publican resultados de benchmarks estandar, por lo que la calidad objetiva frente a otros modelos no es verificable con los datos disponibles.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; en contexto telefonico puede generar respuestas plausibles pero incorrectas.
-- La cuantizacion a 4 bits puede degradar matices de personaje o precision en tareas exigentes, aunque la evaluacion ciega del autor no encuentra diferencia significativa frente a 8-bit.
-- La voz por defecto de open-cascade (Breeze) es de investigacion y no comercial; para uso comercial debe seleccionarse una voz Apache-2.0 como `aiden`.
-- Las llamadas de la pagina de prueba se graban y las conserva Ego (audio, palabras y tiempos): implicaciones de privacidad a considerar.
-- El formato MLX limita el despliegue a Apple Silicon; para otros entornos debe usarse la variante GGUF o el checkpoint base.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha: ecosistema y validacion externa practicamente inexistentes.
+- Solo admite inglés; no se ha validado su comportamiento en castellano ni en otros idiomas.
+- El recuento de 31B parámetros procede del nombre del modelo y no está verificado, por lo que no debe usarse para inferir requisitos de memoria distintos de los medidos.
+- El formato MLX limita su uso a Apple Silicon; no es directamente desplegable en GPUs NVIDIA con vLLM o TGI.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan medidas específicas de mitigación en la información disponible.
+- La voz por defecto de open-cascade (Breeze) es de investigación y no comercial; para uso comercial debe seleccionarse TTS_VOICE=aiden, que es Apache-2.0.
+- Las llamadas realizadas en la página de prueba son grabadas y conservadas por Ego (audio, palabras y tiempos), lo que plantea consideraciones de privacidad.
+- La licencia Apache-2.0 del modelo no cubre automáticamente los componentes de voz del ecosistema open-cascade.
+- No se dispone de información sobre sesgos conocidos ni sobre el proceso de alineación del modelo base.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-mlx-4bit
+- Modelo en Hugging Face: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-mlx-4bit
 - Model card principal (GGUF): https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF
+- Modelo base: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice
 - Repositorio open-cascade: https://github.com/egotv/open-cascade
 - Demo en navegador: https://oc.egoai.com/
-- Modelo base referenciado: google/gemma-4-31B-it (sin URL directa en la informacion disponible)
+- Discord: https://discord.gg/MTSG8Cw72

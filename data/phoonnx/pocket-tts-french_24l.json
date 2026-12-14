@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/pockettts-fr-kyutai-24l-unicode",
-  "renamed_at": "2026-11-17T04:00:28.861Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/pockettts-fr-kyutai-24l-unicode",
+  "renamed_at": "2026-12-14T06:24:08.864Z",
   "benchmarks": [],
   "sources": []
 }

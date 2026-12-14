@@ -2,108 +2,88 @@
 
 ## Resumen
 
-Pragya Preview es un modelo de lenguaje causal experimental publicado por ArushCodes (Arush Kumar y el equipo de Pragya) en Hugging Face. Se trata de un prototipo de la familia "Pragya" (sánscrito para sabiduría) entrenado íntegramente sobre el dataset TinyStories de Ronen Eldan y Yuanzhi Li, con el objetivo declarado de demostrar convergencia rápida de un baseline bajo restricciones severas de cómputo: una única GPU NVIDIA T4 en Google Colab durante aproximadamente una hora.
+Pragya Preview es un modelo de lenguaje causal de tipo decoder-only desarrollado por Arush Kumar (bajo el identificador ArushCodes) como prototipo experimental de un proyecto mayor denominado Pragya. Se trata de un modelo de escala reducida entrenado desde cero sobre el conjunto de datos sintetico TinyStories durante una unica sesion de aproximadamente una hora en una GPU NVIDIA T4 gratuita de Google Colab, lo que lo convierte en una demostracion de convergencia rapida bajo restricciones severas de computo.
 
-El modelo emplea una arquitectura transformer decoder-only con Grouped Query Attention (GQA) y está orientado exclusivamente a la generación de texto en inglés, en concreto a la compleción de cuentos cortos con vocabulario sencillo. No está ajustado con instrucciones (no instruct-tuned) y, según su propia model card, el entrenamiento no se completó, por lo que debe considerarse un artefacto de investigación y no un modelo listo para producción.
+El modelo emplea Grouped Query Attention dentro de una arquitectura transformer estandar y esta orientado exclusivamente a la generacion de narrativa corta y coherente con vocabulario basico. No dispone de ajuste por instrucciones (instruction tuning) ni de alineacion mediante RLHF o DPO, y su conocimiento del mundo es practicamente nulo fuera del dominio de TinyStories. Su relevancia radica en servir como linea base reproducible y educativa para experimentos de entrenamiento de bajo coste y para benchmarking de prototipos en hardware de consumo o CPU.
 
-Su relevancia es fundamentalmente didáctica y de infraestructura: sirve como banco de pruebas de bajo coste para validar pipelines de inferencia (transformers, ONNX, text-generation-inference) y para reproducir experimentos de entrenamiento en hardware consumer. El repositorio ocupa 0,1 GB y publica los pesos en formato PyTorch (.pt) y ONNX, con licencia Apache 2.0. En el momento de redactar esta ficha el modelo acumula 0 descargas y 0 "likes", sin resultados de benchmarks publicados.
+El repositorio ocupa aproximadamente 0,1 GB y distribuye los pesos en formato PyTorch (.pt) y ONNX, con licencia Apache 2.0. El modelo se publica como "preview" y el propio autor advierte de que no esta entrenado completamente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal con Grouped Query Attention (GQA) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Transformer decoder-only causal con Grouped Query Attention |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible; se publican pesos en precisión original (.pt y .onnx), sin variantes GGUF, AWQ, GPTQ ni bitsandbytes documentadas |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos en .pt y .onnx; el ejemplo de uso emplea float16 en GPU y float32 en CPU) |
+| Idiomas soportados | Ingles (en); la model card declara tambien hindi (hi) en los metadatos, pero el resumen del modelo indica solo ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (.pt) y ONNX (.onnx); no se publican safetensors ni GGUF |
-| Desarrollador | Arush Kumar y el equipo de Pragya (cuenta ArushCodes) |
-| Tarea principal | Generación de texto / compleción de cuentos cortos (text-generation) |
-| Dataset de entrenamiento | roneneldan/TinyStories |
-| Tamaño del repositorio | 0,1 GB |
-| Librería declarada | transformers |
-| Fecha de publicación | 17 de septiembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | PyTorch (.pt) y ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only causal con Grouped Query Attention, una variante de la atención multi-cabeza en la que varias cabezas de query comparten un mismo conjunto de cabezas key/value, lo que reduce el coste de memoria del KV cache durante la inferencia. La model card no detalla el número de capas, la dimensión oculta, el número de cabezas ni la longitud de contexto utilizada, y no se ha publicado ningún informe técnico específico del modelo. El único documento de referencia citado es el paper de TinyStories (arXiv:2305.07759), que describe el dataset, no este modelo concreto.
+Pragya Preview es un transformer causal decoder-only que utiliza Grouped Query Attention (GQA), una variante de atencion multi-cabeza en la que varios cabezales de consulta comparten un mismo par de claves y valores, reduciendo el coste de memoria de la cache KV durante la generacion. No se han publicado detalles sobre el numero de capas, dimensiones ocultas, cabezales de atencion ni longitud de contexto maxima.
 
-El entrenamiento se realizó con PyTorch y Hugging Face Transformers sobre una sola GPU NVIDIA T4 de la capa gratuita de Google Colab, durante aproximadamente una hora. No se documenta el número de tokens procesados, la composición exacta del subconjunto de datos empleado, ni la existencia de fases de ajuste fino con RLHF, DPO o SFT. El autor indica explícitamente que el modelo no está instruct-tuned y que no se entrenó por completo, por lo que el checkpoint representa un estado intermedio de convergencia. La innovación destacable no es algorítmica sino metodológica: demuestra que es posible obtener un baseline generador de narrativa breve coherente con un presupuesto de cómputo mínimo.
+El entrenamiento se realizo sobre el dataset TinyStories (Eldan y Li, 2023), un corpus sintetico de historias cortas generado para estudiar el tamano minimo de un modelo capaz de producir ingles coherente. La sesion de entrenamiento duro aproximadamente una hora sobre una unica NVIDIA T4 en el nivel gratuito de Google Colab, usando PyTorch y Hugging Face Transformers. No se documenta el numero de tokens procesados, la composicion exacta del subconjunto utilizado ni si se aplico algun esquema de decodificacion especulativa o tecnicas de atencion lineal. Tampoco consta que se haya realizado instruction tuning, RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a narrativa corta: compleción de cuentos e historias breves con vocabulario básico, partiendo de prompts como "Once upon a time, ".
-- Continuación de texto con coherencia local: mantiene estructura gramatical y de párrafo en fragmentos cortos.
-- Inferencia de baja latencia: por su tamaño reducido puede ejecutarse en CPU y en GPU consumer sin requisitos especiales.
-- Compatibilidad declarada con text-generation-inference y con endpoints compatibles (etiquetas `text-generation-inference` y `endpoints_compatible`).
-- Exportación a ONNX para despliegue en runtimes alternativos a PyTorch.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de modo "thinking" ni de cadena de pensamiento explícita.
-- No dispone de capacidades de visión, audio ni multimodalidad.
-- Capacidad multilingüe: únicamente inglés; no se documenta soporte de otros idiomas.
-- No tiene conocimiento factual general, ni capacidades de código, ni de matemáticas, según reconoce su propia model card.
+- Generacion de texto autoregresiva orientada a la continuacion y finalizacion de historias cortas.
+- Generacion de narrativa breve y coherente con vocabulario sencillo, en el dominio de TinyStories.
+- Inferencia de baja latencia en hardware de consumo y en CPU gracias a su escala reducida y a la disponibilidad de pesos en ONNX.
+- Ejecucion mediante la libreria transformers con AutoTokenizer y AutoModelForCausalLM.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de soporte documentado de agentes ni de razonamiento multi-paso.
+- No dispone de modo de razonamiento explicito (etiquetas think) ni de capacidades de vision o audio.
+- No dispone de instruction tuning; el autor indica explicitamente que el modelo no esta ajustado por instrucciones.
+- Capacidad multilingue: no disponible de forma fiable; los metadatos declaran en e hi, pero el cuerpo de la model card limita el idioma a ingles.
 
 ## Casos de uso
 
-- Docencia de arquitecturas transformer: el modelo es lo bastante pequeño para inspeccionar pesos, trazar la atención y explicar el funcionamiento de Grouped Query Attention en un aula o taller sin necesidad de clústeres de GPU.
-- Validación de infraestructura de inferencia: dado que el repositorio incluye pesos ONNX y la etiqueta `endpoints_compatible`, sirve para probar el cableado de un endpoint, un servidor TGI o un pipeline de ONNX Runtime antes de desplegar modelos de mayor tamaño.
-- Pruebas de integración en CI/CD: su reducido tamaño (0,1 GB) y su ejecución viable en CPU permiten incluirlo en tests automatizados que verifiquen que el pipeline de carga, tokenización y generación sigue funcionando tras cada cambio de dependencias.
-- Generación de cuentos para prototipos de producto: aplicaciones infantiles o demos de UX pueden usar el modelo para producir borradores de historias de vocabulario simple, siempre con revisión humana posterior y sin exponerlo directamente a usuarios finales.
-- Banco de pruebas de cuantización y optimización: comparar fp32 frente a fp16 o cuantización INT8 en ONNX Runtime sobre este modelo permite medir variaciones de latencia y calidad con un coste de cómputo mínimo antes de aplicar las mismas técnicas a modelos grandes.
-- Reproducción de experimentos de entrenamiento con presupuesto limitado: la configuración documentada (1 GPU T4, 1 hora, TinyStories) sirve como plantilla reproducible para estudiar curvas de convergencia y ajuste de hiperparámetros en entornos educativos.
-- Aumento de datos sintéticos a pequeña escala: generar continuaciones de cuentos con vocabulario controlado para ampliar corpus de narrativa infantil, aplicando después filtrado automático por repetición, coherencia y toxicidad.
-- Evaluación de tokenizadores y métricas de perplejidad: al estar entrenado sobre un dataset acotado y público, es útil como caso de estudio para comparar tokenizadores y métricas de evaluación en corpus narrativos simples.
+- Demostracion educativa de entrenamiento de un modelo de lenguaje desde cero: sirve para ilustrar el ciclo completo de carga de datos, entrenamiento en una T4 y publicacion de pesos en un repositorio de Hugging Face, con un coste de computo minimo.
+- Benchmarking de prototipos en hardware restringido: permite medir latencia y throughput de un transformer pequeno en CPU o en GPU de gama baja, usando los pesos ONNX para comparar el rendimiento entre backends de inferencia.
+- Generacion de historias cortas para pruebas de pipelines de texto: util como modelo de relleno en tests de integracion de sistemas de generacion de texto que necesitan un modelo ligero y de carga rapida, sin depender de APIs externas.
+- Experimentos academicos de convergencia rapida: sirve como linea base para comparar tecnicas de entrenamiento (tasa de aprendizaje, tamano de lote, GQA frente a atencion multi-cabeza completa) bajo un presupuesto fijo de una hora de GPU.
+- Validacion de flujos de exportacion a ONNX: su publicacion en formato ONNX permite verificar herramientas de conversion, cuantizacion y despliegue en entornos sin PyTorch.
+- Prototipado de interfaces de continuacion de texto: puede integrarse en demos de autocompletado de frases o continuacion de prompts narrativos con fines de exhibicion, dado que el modelo responde de forma coherente a prefijos como "Once upon a time, ".
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye valores de MMLU, HumanEval, GSM8K, HellaSwag, ARC ni perplejidad sobre conjuntos de validación, y tampoco se han encontrado evaluaciones de terceros en la búsqueda web realizada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio completo ocupa 0,1 GB incluyendo pesos en dos formatos, lo que sitúa al modelo en el orden de decenas de millones de parámetros como máximo; una estimación orientativa sería de unos pocos cientos de megabytes en fp32 y menos de 1 GB en fp16, pero es una inferencia a partir del tamaño del repositorio, no un dato confirmado por el autor.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM es suficiente en la práctica; el propio autor lo entrenó en una NVIDIA T4. No se documentan requisitos para A100, H100 o RTX 4090 porque el modelo no los necesita.
-- Cabe en GPU consumer: sí, con margen amplio. Cualquier GPU con 4 GB o más de VRAM debería poder ejecutarlo en fp16, y previsiblemente también en equipos con GPU integrada o en CPU.
-- Opciones de despliegue: Hugging Face Transformers (ruta oficial documentada), ONNX Runtime mediante los pesos .onnx publicados, y text-generation-inference según las etiquetas del repositorio. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama ni TGI en producción, y no existen pesos GGUF.
-- Latencia y throughput estimados: no disponible. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token en ninguna configuración de hardware.
+- VRAM estimada para inferencia: no disponible de forma exacta, ya que no se publica el numero de parametros. El repositorio ocupa 0,1 GB, por lo que los pesos en float16 ocuparian del orden de decenas de megabytes y en float32 del orden de 0,1 GB; la VRAM necesaria para inferencia sera muy reducida, inferior a 1 GB en la mayoria de configuraciones.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; el propio autor lo entreno en una NVIDIA T4. Funciona tambien en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual (RTX 3060, RTX 4060, RTX 4090, e incluso GPUs integradas) y en CPU.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime (pesos .onnx), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no se documenta dicha conversion. No consta soporte verificado de vLLM ni TGI.
+- Latencia y throughput estimados: no disponible; el autor menciona generacion de baja latencia como uso recomendado, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos comparativos provienen del conocimiento general del ecosistema de modelos abiertos y no de la información proporcionada en esta búsqueda; conviene verificarlos en sus respectivas fichas antes de citarlos.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pragya Preview (este modelo) | no disponible | no disponible | Apache 2.0 | Hugging Face (.pt y .onnx) | Prototipo de 1 hora en T4, no instruct-tuned, sin benchmarks |
-| TinyStories-33M (familia del dataset base) | ~33 M (referencia) | no disponible | no disponible | Hugging Face | Entrenado sobre el mismo dataset; sirve como referencia de la familia TinyStories |
-| SmolLM-135M | ~135 M | ~2048 tokens | Apache 2.0 | Hugging Face | Modelo pequeño generalista con entrenamiento a gran escala y evaluación publicada |
-| Qwen2.5-0.5B | ~0,5 B | ~32 768 tokens | Apache 2.0 | Hugging Face | Modelo pequeño generalista con soporte multilingüe y de instrucciones |
+| Pragya Preview | no disponible | no disponible | TinyStories, ~1 h en 1x T4 | Apache 2.0 | Hugging Face, pesos .pt y .onnx |
+| TinyStories baselines (Eldan y Li, 2023) | 1M a 33M (segun variante del paper) | no disponible | TinyStories, entrenamiento completo | no disponible | Resultados en paper; pesos no necesariamente publicos |
+| Modelos decoder-only pequenos de proposito general | no disponible | no disponible | Corpus generales | variable | variable |
 
-La diferencia fundamental no está en el tamaño sino en el presupuesto de entrenamiento y en la finalidad: los modelos comparativos son generalistas e instruction-tuned, mientras que Pragya Preview es un prototipo de investigación entrenado sobre un corpus sintético de cuentos infantiles durante una hora. No existe ningún benchmark publicado que permita una comparación cuantitativa directa.
+La comparativa directa con alternativas concretas no esta disponible en la informacion proporcionada. El referente mas cercano es la familia de modelos del paper TinyStories, que comparte dataset y objetivo, pero no se dispone de datos de rendimiento de Pragya Preview para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento incompleto: el propio autor indica que el modelo no se entrenó por completo, por lo que su comportamiento no representa un estado convergido.
-- Sin ajuste por instrucciones: no es instruct-tuned, de modo que no responde a peticiones en formato conversacional y no debe usarse como asistente.
-- Capacidad limitada: entrenado en una única sesión de aproximadamente una hora, su profundidad y su capacidad de razonamiento complejo son muy reducidas.
-- Alcance restringido: está diseñado para compleción de historias simples con vocabulario básico; fuera de ese dominio la calidad se degrada de forma notable.
-- Ausencia de conocimiento factual: no dispone de conocimiento general del mundo, ni de capacidades de programación, ni de razonamiento multi-turno, según la model card.
-- Riesgo de alucinación: aunque no maneja hechos, puede generar texto gramaticalmente plausible pero incoherente o con contenido inesperado al salirse del dominio narrativo; requiere revisión humana en cualquier uso con usuarios finales.
-- Limitación de idioma: solo se declara inglés; no hay evidencia de comportamiento correcto en castellano ni en otros idiomas.
-- Longitud de contexto desconocida: al no documentarse la ventana de contexto, no es posible garantizar el comportamiento en prompts largos.
-- Inconsistencia en la model card: el ejemplo de código utiliza el identificador `ArushBuilds/Pragya-Preview`, mientras que el repositorio real es `ArushCodes/Pragya-Preview`; copiar el snippet tal cual puede provocar un error de carga.
-- Sin validación comunitaria: 0 descargas y 0 likes, sin issues ni discusiones públicas que permitan contrastar su comportamiento real.
-- Licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución, pero la calidad del modelo hace inviable su uso comercial directo en producción.
-- Sin garantías de reproducibilidad: no se especifican hiperparámetros, semilla, número de tokens ni subconjunto exacto del dataset, por lo que replicar el entrenamiento no está asegurado.
-- Fechas de publicación y actualización idénticas (17 de septiembre de 2026) y sin revisiones posteriores, lo que sugiere que el repositorio no ha recibido mantenimiento.
+- Capacidad limitada: el entrenamiento de aproximadamente una hora en una T4 implica una profundidad y una capacidad de razonamiento muy reducidas.
+- Dominio restringido: el modelo esta orientado a la finalizacion de historias sencillas con vocabulario basico; no posee conocimiento general del mundo, habilidades de programacion ni razonamiento multi-turno.
+- No esta ajustado por instrucciones: no responde de forma fiable a instrucciones complejas ni a formatos conversacionales; el autor lo advierte explicitamente.
+- Entrenamiento incompleto: la model card indica que el modelo no esta entrenado completamente, por lo que su calidad puede degradarse fuera de los prefijos tipicos de TinyStories.
+- Riesgo de alucinacion: al no tener conocimiento factual, cualquier afirmacion fuera del dominio narrativo sera inventada.
+- Inconsistencia en idiomas: los metadatos declaran en e hi, pero el resumen del modelo solo menciona ingles; no hay evidencia de capacidad real en hindi.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye como prototipo experimental sin garantias de calidad para produccion.
+- Inconsistencia en el identificador: el ejemplo de codigo de la model card usa "ArushBuilds/Pragya-Preview" mientras que el repositorio publicado es "ArushCodes/Pragya-Preview"; conviene verificar el identificador correcto antes de integrarlo.
+- Ausencia de datos tecnicos: no se publican numero de parametros, longitud de contexto ni resultados de evaluacion, lo que dificulta su uso en entornos de produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArushCodes/Pragya-Preview
+- Repositorio Hugging Face: https://huggingface.co/ArushCodes/Pragya-Preview
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Paper de TinyStories (Eldan y Li, 2023): https://arxiv.org/abs/2305.07759
-
-Nota: la búsqueda web realizada no ha devuelto ningún enlace relevante sobre este modelo. Los resultados obtenidos correspondían a contenidos no relacionados (prompts de jailbreak para ChatGPT, un plugin de Zotero, comparativas de asistentes conversacionales en vietnamita y la documentación de modelos de GitHub Copilot), por lo que se han descartado.
+- Paper TinyStories (arXiv:2305.07759): https://arxiv.org/abs/2305.07759

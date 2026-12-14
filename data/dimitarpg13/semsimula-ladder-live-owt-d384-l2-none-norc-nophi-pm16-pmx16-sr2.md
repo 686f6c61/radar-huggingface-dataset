@@ -2,104 +2,107 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l2-none-norc-nophi-pm16-pmx16-sr2` es un modelo de lenguaje de investigación de 76,4 millones de parámetros desarrollado por el autor independiente dimitarpg13 dentro del programa SemSimula. No es un transformer ni usa atención: es un modelo de lenguaje conservativo basado en mecánica lagrangiana, con un potencial escalar y 16 pozos de modo de Poisson integrados exactamente mediante un flujo de segundo orden amortiguado (integrador BAOAB). El modelo se entrena desde cero sobre OpenWebText y se distribuye como artefacto de investigación para estudiar ablaciones de mecanismos, no como modelo de producción.
+semsimula-ladder-live-owt-d384-l2-none-norc-nophi-pm16-pmx16-sr2 es un modelo de lenguaje de investigación desarrollado por el autor independiente dimitarpg13 dentro de la familia "semsimula" o "Semantic Simulation". No es un transformer: se trata de un modelo de lenguaje conservativo basado en mecánica lagrangiana, con un potencial escalar, integrado mediante un flujo de segundo orden amortiguado (esquema BAOAB) con 16 pozos de modo Poisson integrados de forma exacta. La variante que nos ocupa ("PMX-K16-NP", generación 3) se entrena sin la fuerza de pares enrutada, de modo que los tokens solo interactúan entre sí a través de cinco canales de contexto ξ enrutados por contenido.
 
-Este checkpoint concreto, denominado PMX-K16-NP, es la variante de "generación 3" entrenada sin la fuerza de pares enrutada (sin red de score, sin enrutamiento top-k y sin potencial de pares). Su interés es experimental: completa un diseño factorial 2×2 de orden de integración (primero frente a segundo) y presencia de fuerza de pares, con presupuesto de tokens, corpus, tokenizador y semillas idénticos al resto de la escalera. El resultado declarado es que, en segundo orden, prescindir de la fuerza de pares no degrada de forma medible la perplejidad (54,21 frente a 54,24).
+El modelo tiene 76.440.514 parámetros entrenables, una dimensión oculta de 384, 2 capas y una ventana de bloque de 512 tokens para evaluación. Se entrena desde cero sobre OpenWebText con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × 32 × 512), compartido con el resto de la escalera de ablación. Su relevancia es fundamentalmente metodológica: forma parte de un estudio preregistrado de ablación de mecanismos ("ladder study") que compara, en un diseño dos por dos, el orden de integración (primero frente a segundo) y la presencia o ausencia de la fuerza de pares.
 
-La relevancia es por tanto metodológica: el modelo sirve para cuantificar qué mecanismos aportan realmente capacidad en arquitecturas no transformer, con predicciones pre-registradas y comparaciones emparejadas. No está pensado para uso comercial ni para cargas de trabajo reales de generación de texto.
+El resultado principal que motiva esta ficha es negativo y preciso: en segundo orden, eliminar la fuerza de pares no aporta ninguna mejora medible (perplejidad de validación 54,21 frente a 54,24 del modelo con fuerza de pares, una diferencia del −0,06%), mientras que en primer orden la misma eliminación mejora un 0,63%. El modelo solo soporta inglés y se distribuye con licencia CC BY 4.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin atención; modelo conservativo lagrangiano con potencial escalar, 16 pozos de modo de Poisson, integrador exacto de segundo orden (BAOAB), geometría riemanniana con métrica de Jacobi |
+| Arquitectura | Modelo de lenguaje conservativo no transformer, sin atención, basado en potencial escalar y mecánica lagrangiana; integrador de segundo orden BAOAB con 16 pozos de modo Poisson exactos y 5 canales de contexto ξ enrutados por contenido |
 | Parámetros totales | 76.440.514 (entrenables) |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (las evaluaciones se hacen con bloques de 512 tokens) |
+| Longitud de contexto | No disponible (evaluación a bloque de 512 tokens) |
 | Tipos de cuantización | No disponible |
 | Idiomas soportados | Inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | Pesos PyTorch (repo de 0,9 GB); no se indica safetensors ni GGUF |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | PyTorch (librería pytorch; repo de 0,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sustituye el bloque transformer por un sistema dinámico conservativo: un potencial escalar define la dinámica y los tokens se integran mediante un flujo de segundo orden amortiguado con integrador BAOAB, que según el autor es exacto para el potencial empleado. La interacción entre tokens no se realiza mediante atención ni mediante una fuerza de pares, sino a través de cinco canales de contexto ξ enrutados por contenido. Incorpora 16 pozos de modo de Poisson (PMX-K16) y utiliza una formulación de espacio de Fock con potencial gaussiano anisótropo y métrica de Jacobi sobre variedad riemanniana, con seguimiento de geodésicas.
+La arquitectura abandona el transformer y la atención. Cada token se representa como una partícula en un espacio con métrica de Riemann-Jacobi, y la dinámica se define por un potencial escalar conservativo: no hay red de score, ni enrutamiento top-k, ni potencial de pares en esta variante. La integración se realiza con un esquema BAOAB (segundo orden, amortiguado) que actúa como integrador exacto de los 16 pozos de modo Poisson. Los tokens se comunican únicamente mediante cinco canales de contexto ξ enrutados por contenido, lo que constituye el mecanismo de mezcla de información entre posiciones.
 
-El entrenamiento se realizó desde cero sobre OpenWebText con exactamente 532.480.000 tokens (32.500 pasos × 32 × 512), el mismo presupuesto, corpus, tokenizador y lotes de validación que el resto de modelos de la escalera, lo que permite comparaciones emparejadas. No se mencionan RLHF, DPO ni ajuste por preferencias. La variante elimina la fuerza de pares, su cabeza de score y su escala por capa, lo que reduce el modelo en 137.803 parámetros respecto a PMX-K16. El autor informa de que no hubo pasos omitidos ni disparos de watchdog o de picos; la norma global del gradiente superó 1,0 en 33 de los 650 pasos registrados, 6 de ellos en el calentamiento (máximo 2,44 en el paso 6.300) y ninguno después del paso 22.200.
+El entrenamiento parte de cero sobre OpenWebText, con un presupuesto fijado de 532.480.000 tokens (32.500 pasos de 32 secuencias de 512 tokens), idéntico en corpus, tokenizador, semilla, planificación y lotes al de sus modelos hermanos, lo que permite comparaciones emparejadas. No se documenta en la información disponible el uso de RLHF, DPO ni ajuste por instrucciones. La innovación destacable es metodológica: el diseño de ablación preregistrado (predicciones registradas el 24 de noviembre de 2026 antes del entrenamiento) y la separación entre "dependencia" y "valor" de un mecanismo, ya que apagar la fuerza de pares en un modelo entrenado con ella cuesta un +1,71% en 16 ventanas de validación, mientras que entrenar sin ella no empeora el resultado.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con perplejidad de validación de 54,21 en bloques de 512 tokens sobre OpenWebText.
-- Modelado de lenguaje a nivel de token dentro de un paradigma físico conservativo, útil para estudiar dinámicas de energía y potencial en lugar de atención.
-- Capacidad de ablación controlada: permite activar o desactivar mecanismos (fuerza de pares, orden del integrador, pozos de modo) manteniendo constante todo lo demás.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no; solo inglés.
-- Capacidades especiales: no dispone de modo de razonamiento, visión ni audio. La etiqueta "live-gradients" se refiere a la metodología de entrenamiento, no a una capacidad de inferencia.
+- Generación de texto autoregresiva en inglés, con calidad medida mediante perplejidad sobre OpenWebText.
+- Modelado de lenguaje a nivel de token con ventana de bloque de 512 tokens.
+- Interacción entre tokens mediante canales de contexto ξ enrutados por contenido (sin atención).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, visión, audio ni otras capacidades especiales.
+- Multilingüismo: solo inglés.
 
 ## Casos de uso
 
-- Investigación en arquitecturas no transformer: el modelo permite medir el efecto de eliminar la atención y sustituirla por dinámica conservativa, comparando perplejidad con un brazo GPT-2 emparejado (49,81 frente a 54,21).
-- Estudios de ablación de mecanismos: al compartir corpus, tokenizador, semillas y presupuesto de tokens con PMX-K16 y con las variantes de primer orden, sirve para aislar el valor de la fuerza de pares en un diseño factorial 2×2.
-- Reproducibilidad de resultados pre-registrados: el autor publicó predicciones antes del entrenamiento y las contrastó después, lo que hace del checkpoint un caso de estudio sobre práctica científica en ML.
-- Docencia y divulgación: ilustra cómo se puede construir y entrenar un modelo de lenguaje sin atención, con un integrador simpléctico y un potencial físico, en un presupuesto de cómputo reducido (76 M de parámetros, 532 M de tokens).
-- Análisis de salud de entrenamiento: los registros de norma de gradiente y de estabilidad del integrador permiten estudiar la relación entre dinámica de optimización y calidad final en modelos físicos.
-- Generación de texto de baja exigencia en inglés para pruebas internas de pipelines de evaluación de perplejidad, nunca en producción orientada a usuarios.
+- Investigación en arquitecturas alternativas al transformer: el modelo sirve como referencia reproducible para estudiar si la atención es imprescindible en modelado de lenguaje a pequeña escala, con un presupuesto de cómputo fijo y comparable.
+- Estudios de ablación de mecanismos: su diseño emparejado con PMX-K16, FO-b-PMX-K16 y FO-b-PMX-K16-NP permite aislar el efecto del orden de integración y de la fuerza de pares con una sola variable de diferencia.
+- Reproducción de resultados de física computacional aplicada al aprendizaje: el uso de integradores BAOAB y potenciales gaussianos anisotrópicos puede replicarse y extenderse a otros dominios de simulación.
+- Docencia y divulgación sobre modelos generativos no transformer: su tamaño (76 millones de parámetros) y su licencia permisiva lo hacen apto para experimentos en entornos académicos con recursos limitados.
+- Línea base para comparativas de perplejidad: con 54,21 de perplejidad de validación a bloque 512, sirve como punto de referencia en estudios que comparen arquitecturas conservativas frente a transformers pequeños.
+- Experimentación con dinámicas de segundo orden: investigadores interesados en flujos amortiguados y geometría riemanniana pueden partir del código y los pesos para probar variantes del integrador o del potencial.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente). Perplejidad de validación sobre OpenWebText, bloques de 512 tokens, media de las tres últimas evaluaciones de 500 pasos.
+Datos declarados por el autor (no verificados de forma independiente):
 
-| Modelo | Orden | Fuerza de pares | Parámetros | PPL asentada | Relación con GPT-2 |
+| Modelo | Orden | Fuerza de pares | Parámetros | Perplejidad asentada (bloque 512) | Frente a GPT-2 |
 |---|---|---:|---:|---:|---:|
 | Este modelo (PMX-K16-NP) | Segundo | Ninguna | 76.440.514 | 54,21 | 1,088× |
 | PMX-K16 | Segundo | Entrenada | 76.578.318 | 54,24 | 1,089× |
 | FO-b-PMX-K16-NP | Primero | Ninguna | 76.440.514 | 53,39 | 1,072× |
 | FO-b-PMX-K16 | Primero | Entrenada | 76.578.318 | 53,73 | 1,079× |
 | SR2-NP (sin pozos) | Segundo | Ninguna | 76.434.307 | 58,51 | 1,175× |
-| Brazo gpt2-matched | — | — | — | 49,81 | 1,000× |
+| Brazo gpt2-matched | — | — | No disponible | 49,81 | 1,000× |
 
-Mejor PPL registrada: 52,26 en el paso 31.000. El autor señala que el lote de evaluación de ese paso es fácil para todas las ejecuciones de la escalera.
+La perplejidad "asentada" es la media de las tres últimas evaluaciones (54,19; 54,31; 54,12); el mejor valor registrado fue 52,26 en el paso 31.000. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de tareas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 76,4 M de parámetros (unos 306 MB solo de pesos), más el estado del integrador y los búferes de activación; el tamaño del repo es de 0,9 GB.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 3060, RTX 4060 o superior es más que suficiente. Para entrenamiento o barridos de ablación, A100 o H100 aportan margen, aunque el modelo es pequeño.
-- Cabe holgadamente en GPU consumer, incluidas GTX 1650 o RTX 3050 con 4 GB de VRAM.
-- Opciones de despliegue: al ser un modelo PyTorch con arquitectura propia y sin atención, no es compatible con vLLM, llama.cpp, Ollama ni TGI de forma nativa; requiere el código del autor para instanciar el integrador y ejecutar la dinámica.
-- Latencia y throughput: no disponibles. La inferencia implica integrar un flujo de segundo orden, por lo que el coste por token no es comparable al de un transformer del mismo tamaño.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 76,4 millones de parámetros, los pesos en fp32 ocupan aproximadamente 0,3 GB y en fp16 unos 0,15 GB, por lo que el modelo cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; una RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060 o superior, e incluso en iGPU con suficiente memoria compartida).
+- Opciones de despliegue: la model card solo declara PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer la compatibilidad con esos motores no está garantizada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL (OpenWebText) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (PMX-K16-NP) | 76,4 M | No disponible (eval. a 512) | 54,21 | CC-BY-4.0 | Hugging Face, requiere código propio |
-| PMX-K16 | 76,6 M | No disponible (eval. a 512) | 54,24 | CC-BY-4.0 | Hugging Face, misma familia |
-| FO-b-PMX-K16-NP | 76,4 M | No disponible (eval. a 512) | 53,39 | CC-BY-4.0 | Hugging Face, misma familia |
-| GPT-2 (brazo gpt2-matched) | ~124 M | 1.024 | 49,81 | MIT (GPT-2 original) | Hugging Face, transformers |
+| Modelo | Parámetros | Contexto | Perplejidad (OpenWebText, bloque 512) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Este modelo (PMX-K16-NP) | 76,4 M | No disponible | 54,21 | CC BY 4.0 | Hugging Face |
+| PMX-K16 | 76,6 M | No disponible | 54,24 | CC BY 4.0 | Hugging Face |
+| FO-b-PMX-K16-NP | 76,4 M | No disponible | 53,39 | CC BY 4.0 | Hugging Face |
+| SR2-NP (sin pozos) | 76,4 M | No disponible | 58,51 | CC BY 4.0 | Hugging Face |
+| gpt2-matched (referencia del autor) | No disponible | No disponible | 49,81 | No disponible | No disponible |
 
-La comparación relevante es interna a la escalera SemSimula: el modelo es el mejor de su rama de segundo orden sin fuerza de pares, pero queda un 1,5 % por detrás de su equivalente de primer orden y un 8,8 % por detrás del brazo GPT-2 emparejado. No se dispone de comparaciones con otros modelos no transformer de tamaño similar en la información proporcionada.
+La comparación relevante es interna a la escalera semsimula, ya que no se dispone de datos de benchmarks frente a modelos externos de tamaño similar (por ejemplo, GPT-2 small o Pythia-70M) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de investigación: no está entrenado ni ajustado para uso en producción, y su licencia CC-BY-4.0 permite uso comercial pero sin garantías de calidad.
-- Solo inglés; no hay soporte multilingüe declarado.
-- Perplejidad de 54,21, claramente peor que el brazo GPT-2 emparejado (49,81); la calidad de generación será limitada.
-- Riesgo elevado de alucinación y de texto incoherente en generaciones largas; no se han publicado evaluaciones de fidelidad, seguridad ni sesgo.
-- Sesgos conocidos: no documentados. Al entrenarse sobre OpenWebText, hereda los sesgos de ese corpus web.
-- Longitud de contexto efectiva no documentada; las evaluaciones se limitan a bloques de 512 tokens.
-- Requiere código específico del autor para cargar y ejecutar el modelo; no es compatible con ecosistemas estándar de inferencia.
-- Los resultados de benchmarks son declarados por el autor y están marcados como no verificados; las comparaciones de perplejidad dependen de lotes de validación concretos y de la metodología de evaluación de la escalera.
-- El autor documenta que un modelo entrenado puede depender de un mecanismo que no necesita (la fuerza de pares), lo que advierte contra interpretar la dependencia observada como necesidad causal.
+- Modelo de investigación: no está ajustado por instrucciones ni alineado; no debe usarse como asistente conversacional en producción.
+- Solo inglés; no se documenta soporte multilingüe.
+- Ventana de contexto no especificada más allá del bloque de 512 tokens usado en evaluación.
+- Perplejidad superior a la del brazo gpt2-matched del propio autor (54,21 frente a 49,81), por lo que no es competitivo en calidad de modelado frente a una referencia transformer emparejada.
+- Riesgo de alucinación no evaluado en la información disponible; al ser un modelo de lenguaje sin alineación, el riesgo es presumiblemente alto.
+- Sesgos: no se documenta ninguna evaluación de sesgos; el corpus OpenWebText es texto web sin filtrar, con los sesgos asociados.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero el modelo no está pensado ni validado para ello.
+- No se documenta compatibilidad con motores de inferencia estándar (vLLM, llama.cpp, TGI) al no ser un transformer.
+- Los resultados de benchmarks son declarados por el autor y están marcados como no verificados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-pm16-pmx16-sr2
 - Modelo padre PMX-K16: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm16-pmx16-sr2
-- Variante de primer orden sin fuerza de pares: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-pm16-pmx16-sr2-fob
-- Variante de primer orden con fuerza de pares: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm16-pmx16-sr2-fob
-- Variante sin pozos SR2-NP: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
+- Variante de primer orden sin fuerza de pares (FO-b-PMX-K16-NP): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-pm16-pmx16-sr2-fob
+- Variante de primer orden con fuerza de pares (FO-b-PMX-K16): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm16-pmx16-sr2-fob
+- Variante sin pozos (SR2-NP): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
 - Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
 - Colección Gen 3 (escalera de gradientes vivos): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Colección primer vs segundo orden: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
-- Nota de la etapa 3f (configuración y puntuación): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/productization/Stage3f_PMX_K16_Without_Pair_Force.md
+- Colección primero frente a segundo orden: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
+- Nota metodológica de la etapa 3f: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/productization/Stage3f_PMX_K16_Without_Pair_Force.md
+- Repositorio del paper: https://github.com/dimitarpg13/semsimula-paper
+- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

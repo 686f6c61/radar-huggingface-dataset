@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-ee-openbible-graphemes",
-  "renamed_at": "2026-11-17T03:58:27.743Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-ee-openbible-graphemes",
+  "renamed_at": "2026-12-14T06:21:06.713Z",
   "benchmarks": [],
   "sources": []
 }

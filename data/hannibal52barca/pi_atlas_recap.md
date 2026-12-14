@@ -2,58 +2,58 @@
 
 ## Resumen
 
-Pi_atlas_RECAP es una familia de funciones de valor (value functions) para el robot bimanual YOR, desarrollada por el usuario Hannibal52Barca y publicada en Hugging Face bajo el ecosistema openpi. No se trata de un modelo de lenguaje generativo al uso, sino de un conjunto de cabezas de valor entrenadas sobre el backbone PaliGemma de `pi05_base` (el modelo base de openpi, del linaje pi0.5), orientadas a estimar el progreso de una tarea robótica a partir de un unico frame de observacion.
+Pi_atlas_RECAP es una familia de seis funciones de valor (value functions) para el robot bimanual YOR, construidas sobre el backbone PaliGemma del modelo `pi05_base` de openpi. El autor, Hannibal52Barca, las entrena sobre el dataset Pi-Atlas-Full y las publica como checkpoints de openpi/Orbax. No es un modelo de lenguaje generativo ni un modelo de politica: es un estimador de valor que, dada una unica observacion (una imagen, el estado de 21 dimensiones y un prompt con tarea y subtarea), predice una recompensa escalar normalizada. El objetivo es servir de componente para entrenamiento por refuerzo o planificacion en robotica, del estilo de RECAP.
 
-El modelo resuelve el problema de evaluar el exito o el avance de una politica de control en robótica manipulativa: dada una tarea y una subtarea descritas en el prompt, junto con el estado de 21 dimensiones del robot, predice un valor escalar que refleja el progreso hacia la meta. Se publican seis variantes con objetivos distintos (terminal de episodio, progreso denso, terminal por subtarea, horizonte de 30 frames, consistencia de Bellman y critico Q), todas entrenadas sobre el dataset `adityx23/Pi-Atlas-Full`.
+Cada modelo anade al backbone un token de valor aprendido y una cabeza de 201 bins; el entrenamiento es una entropia cruzada sobre el objetivo discretizado y la prediccion final es la esperanza sobre los bins. La familia cubre varios objetivos: terminal por episodio, denso por vuelta de ciclo, terminal por subtarea, version con horizonte de 30 fotogramas, una variante con consistencia de Bellman y una variante critica Q(s, a) que recibe el chunk de acciones ejecutado como tokens FAST.
 
-Su relevancia radica en que implementa el enfoque RECAP (value functions para aprendizaje por refuerzo en robótica) sobre la pila openpi, con resultados de holdout documentados y checkpoints listos para cargar mediante la libreria openpi. El repositorio ocupa 65,1 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia es acotada pero concreta: es un ejemplo reproducible (codigo en un fork de openpi, seis configuraciones y resultados de holdout publicados) de como anadir funciones de valor a un stack de robotica VLA, con metricas de correlacion por encima de 0,7 en la mayoria de variantes sobre el conjunto nuevo. El repositorio pesa 65,1 GB y no tiene descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PaliGemma (backbone de `pi05_base`) + token de valor aprendido + cabeza de valor de 201 bins |
+| Arquitectura | PaliGemma (backbone de `pi05_base` de openpi) con token de valor aprendido y cabeza de 201 bins |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de un unico frame, sin historial) |
-| Tipos de cuantizacion | no disponible (checkpoints Orbax en precision de entrenamiento) |
-| Idiomas soportados | no disponible (prompts en lenguaje natural, idioma no especificado) |
-| Licencia | Gemma Terms of Use (heredada de `pi05_base`) |
-| Formato de pesos | checkpoint openpi/Orbax (`params/`, `assets/`, `_CHECKPOINT_METADATA`) |
+| Longitud de contexto | no disponible (entrada de un solo fotograma, sin historial) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el prompt es texto libre en formato `<task>. Subtask: <subtask>`) |
+| Licencia | gemma (Gemma Terms of Use y licencia de openpi) |
+| Formato de pesos | checkpoint openpi/Orbax (`params/`, `assets/` con norm-stats, `_CHECKPOINT_METADATA`); sin estado del optimizador |
 
 ## Arquitectura y entrenamiento
 
-Cada modelo es un backbone PaliGemma inicializado desde `pi05_base` de openpi, al que se anade un token de valor aprendido y una cabeza de valor de 201 bins. El entrenamiento usa entropia cruzada sobre el objetivo discretizado en bins, y la prediccion final es la esperanza sobre los bins. La entrada incluye un unico frame (sin historial) y el estado de 21 dimensiones; el prompt sigue el formato `<task>. Subtask: <subtask>`. Durante el entrenamiento, el 5% de las muestras reciben una subtarea incorrecta de la misma trayectoria con objetivo −1, lo que ensena al modelo a detectar desalineaciones entre instruccion y estado.
+El modelo parte del backbone PaliGemma inicializado desde `pi05_base`. Sobre el se anade un token de valor aprendido y una cabeza lineal de 201 bins que discretiza el retorno normalizado. La perdida es entropia cruzada sobre el bin objetivo y la prediccion se obtiene como la esperanza sobre los 201 bins, lo que da una salida continua. La entrada combina una unica imagen (sin historial), un vector de estado de 21 dimensiones y un prompt con el formato `<task>. Subtask: <subtask>`. Durante el entrenamiento, el 5 % de las muestras reciben una subtarea incorrecta de la misma trayectoria con objetivo −1, una tecnica de contraste negativo para que el modelo aprenda a detectar subtareas no cumplidas.
 
-Todos los modelos se entrenaron con 10.000 pasos, batch de 64, semilla 0 y 2 GPUs con FSDP. Se publican seis configuraciones: `recap_full_terminal` (objetivo terminal de episodio, −1 en fallo), `recap_full_dense` (progreso denso sobre la vuelta del ciclo, detenido pronto en el paso 4000), `recap_term_st` (terminal por subtarea), `recap_term_st_h30` (anade una segunda cabeza para el valor 30 frames adelante), `recap_term_st_h30_bellman` (anade consistencia de Bellman con λ = 1 entre la cabeza +30 en t y la cabeza actual con stop-gradient en t+30) y `recap_term_st_critic` (Q(s, a) con el chunk de accion ejecutado de 30 pasos anadido al prompt como tokens FAST). El codigo vive en el fork `pi_atlas` de openpi (`src/openpi/models/pi_value.py`).
+Todas las variantes se entrenan 10 000 pasos con batch 64, semilla 0 y 2 GPUs con FSDP. Los objetivos difieren: `recap_full_terminal` usa −(pasos hasta el final del episodio)/longitud maxima; `recap_full_dense` usa progreso denso por vuelta de ciclo; `recap_term_st` usa terminal por subtarea; `recap_term_st_h30` anade una segunda cabeza para el valor 30 fotogramas en el futuro; `recap_term_st_h30_bellman` anade consistencia de Bellman (λ = 1) entre la cabeza +30 en t y la cabeza actual con stop-gradient en t+30; y `recap_term_st_critic` modela Q(s, a) incorporando el chunk de acciones ejecutado (30 pasos) como tokens FAST en el prompt. En todos los casos el valor −1 marca fallo. La variante densa se detuvo pronto, en el paso 4000.
 
 ## Capacidades
 
-- Estimacion de funciones de valor para control robótico: predice un escalar de progreso o retorno a partir de un frame y el estado del robot.
-- Evaluacion de subtareas: variantes `term_st` puntuan el avance dentro de cada subtarea del ciclo.
-- Prediccion con horizonte: la cabeza adicional de `h30` estima el valor 30 frames adelante.
-- Critico Q(s, a): la variante `critic` incorpora el chunk de accion de 30 pasos como tokens FAST para estimar el valor de una accion concreta.
-- Deteccion de desalineacion instruccion-estado: entrenado con subtareas erroneas etiquetadas con −1.
-- Consistencia temporal: la variante `bellman` impone consistencia de Bellman entre cabezas temporales.
-- Soporte de multiples tareas del dataset Pi-Atlas-Full (red chili, eggplant y otras) mediante prompt de tarea y subtarea.
-- No es un modelo de generacion de texto, codigo, vision general ni tool calling; su salida es un valor escalar.
+- Estimacion de valor escalar para un par (observacion, tarea/subtarea) en robotica bimanual.
+- Prediccion de retorno terminal por episodio y de progreso denso por ciclo.
+- Prediccion de valor terminal por subtarea, util para segmentar tareas largas.
+- Prediccion de valor a 30 fotogramas vista (`h30`) y version con consistencia de Bellman.
+- Modelado de Q(s, a) condicionado al chunk de acciones ejecutado (variante critica).
+- Deteccion implicita de subtareas incorrectas o no cumplidas gracias al entrenamiento con objetivos −1.
+- Entrada multimodal: imagen unica, estado de 21 dimensiones y prompt textual.
+- No es un modelo generativo de texto, no soporta tool calling ni razonamiento multi-paso, y no tiene capacidades multilingues declaradas.
 
 ## Casos de uso
 
-- Evaluacion offline de politicas de manipulacion: dado un dataset de episodios grabados, la funcion de valor puntua cada frame y permite estimar la calidad de una politica sin ejecutarla en el robot, usando `recap_full_terminal` o `recap_term_st`.
-- Filtrado y curado de datos de demostracion: las puntuaciones de valor permiten descartar episodios o subtareas de baja calidad antes de reentrenar una politica, aprovechando la capacidad de deteccion de fallos (−1) del objetivo terminal.
-- Recompensa para aprendizaje por refuerzo: las variantes densa y por subtarea proporcionan senales de recompensa intermedias que pueden usarse en RL offline o en lineas de RECAP sobre el robot YOR.
-- Deteccion temprana de fallos en ejecucion: la cabeza terminal por subtarea permite abortar o reintentar una subtarea cuando el valor cae hacia −1, reduciendo ejecuciones fallidas en el robot bimanual.
-- Planificacion con horizonte: la cabeza `h30` permite comparar el valor actual con el esperado 30 frames adelante para decidir si continuar o cambiar de estrategia.
-- Seleccion de acciones con critico: la variante `critic` evalua chunks de accion candidatos y puede usarse para reordenar o filtrar acciones propuestas por la politica base antes de enviarlas al robot.
-- Investigacion en funciones de valor para robótica: las seis variantes con objetivos distintos y sus resultados de holdout sirven como referencia reproducible para comparar formulaciones de valor (terminal, densa, Bellman, critico).
+- Entrenamiento por refuerzo de politicas de robot: usar la funcion de valor como critica o como recompensa aprendida en algoritmos tipo actor-critico sobre el robot YOR, aprovechando la variante `recap_term_st_critic` para Q(s, a).
+- Filtrado de datos de demostracion: puntuar trayectorias del dataset Pi-Atlas-Full con `recap_full_dense` y descartar las de bajo progreso antes de reentrenar la politica.
+- Segmentacion de tareas largas: emplear `recap_term_st` para detectar cuando se completa una subtarea y disparar la siguiente fase de un plan de manipulacion.
+- Planificacion con modelo de valor: evaluar candidatos de accion o de subtarea con `recap_term_st_h30` para elegir el que maximiza el valor esperado a 30 fotogramas.
+- Deteccion de fallos: el objetivo −1 en subtarea incorrecta permite usar el modelo como clasificador de anomalias o de subtarea no ejecutada en una linea de montaje.
+- Investigacion en value learning para robotica: reproducir las seis configuraciones y comparar objetivos (terminal, denso, por subtarea, Bellman) sobre el mismo backbone y dataset.
+- Aprendizaje por refuerzo offline: usar la funcion de valor para reetiquetar recompensas en trayectorias ya recogidas sin necesidad de interaccion adicional con el robot.
 
 ## Benchmarks y rendimiento
 
-Resultados de holdout publicados en la model card. El conjunto "Old" tiene 28 episodios (10 de red chili, 18 vueltas de eggplant) y el "New" 126 episodios de todas las tareas. Cada modelo se evalua contra su propio objetivo, por lo que las cifras solo son comparables entre modelos con el mismo objetivo.
+Resultados de holdout publicados en la model card. El conjunto "Old" tiene 28 episodios (10 de chile rojo, 18 de vueltas de berenjena) y el "New" 126 episodios de todas las tareas. Cada modelo se evalua contra su propio objetivo, por lo que solo son comparables entre modelos con el mismo objetivo.
 
 | Modelo | Old MAE | Old Pearson | Old Spearman | New MAE | New Pearson | New Spearman |
-| --- | --- | --- | --- | --- | --- | --- |
+|---|---|---|---|---|---|---|
 | recap_full_terminal | 0,070 | 0,734 | 0,773 | 0,138 | 0,607 | 0,744 |
 | recap_full_dense | 0,065 | 0,782 | 0,783 | 0,047 | 0,923 | 0,914 |
 | recap_term_st | 0,067 | 0,818 | 0,818 | 0,115 | 0,787 | 0,779 |
@@ -61,44 +61,41 @@ Resultados de holdout publicados en la model card. El conjunto "Old" tiene 28 ep
 | recap_term_st_h30_bellman | 0,065 | 0,806 | 0,806 | 0,115 | 0,785 | 0,778 |
 | recap_term_st_critic | 0,076 | 0,790 | 0,789 | 0,133 | 0,731 | 0,721 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no es un modelo de lenguaje generativo.
+La variante densa es la que mejor correlaciona en el conjunto nuevo (Pearson 0,923, MAE 0,047), aunque se detuvo en el paso 4000. La variante terminal por episodio es la mas debil en el conjunto nuevo (Pearson 0,607).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El backbone PaliGemma de pi0.5 suele requerir una GPU con al menos 16-24 GB en precision de entrenamiento, pero no se confirma en la informacion proporcionada.
-- GPU recomendadas: el entrenamiento se realizo con 2 GPUs y FSDP, lo que sugiere GPUs de clase A100 o H100; no se especifica el modelo exacto.
-- Cabe en GPU de consumo: no disponible; depende del tamano del backbone PaliGemma y del formato de checkpoint Orbax, no cuantizado.
-- Opciones de despliegue: libreria openpi (carga via `openpi.training.config.get_config` y `openpi.models.model.restore_params`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 65,1 GB e incluye seis checkpoints; el tamano de un checkpoint individual no se detalla.
+- GPU recomendadas: el entrenamiento se hizo con 2 GPUs y FSDP; no se especifica el modelo. Para inferencia se puede usar una GPU con memoria suficiente para el backbone PaliGemma mas la cabeza de valor, pero no hay cifras publicadas.
+- Cabe en GPU consumer: no disponible; depende del checkpoint y de si se aplica cuantizacion, que no esta documentada.
+- Opciones de despliegue: openpi (restauracion via `openpi.training.config` y `openpi.models.model.restore_params`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de checkpoint.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio ocupa 65,1 GB, con seis checkpoints Orbax (sin estado del optimizador).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Objetivo | Licencia | Disponibilidad |
-| --- | --- | --- | --- | --- | --- |
-| Pi_atlas_RECAP | no disponible | un frame, sin historial | Funciones de valor RECAP para YOR | Gemma Terms of Use | Hugging Face, openpi |
-| openpi `pi05_base` | no disponible | no disponible | Politica base pi0.5 | openpi / Gemma | openpi |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pi_atlas_RECAP | no disponible | un fotograma, sin historial | Pearson 0,607-0,923 en holdout nuevo | gemma | Hugging Face, 0 descargas |
+| pi05_base (openpi) | no disponible | no disponible | no disponible | openpi | Hugging Face / repositorio openpi |
 | Otras funciones de valor para robotica | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre modelos comparables de funciones de valor para el mismo robot o tarea en la informacion proporcionada.
+No se dispone de datos publicados de modelos comparables de funciones de valor para el robot YOR en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrada de un unico frame sin historial: no puede razonar sobre la dinamica temporal mas alla de lo codificado en el estado de 21 dimensiones y la cabeza de horizonte de 30 frames.
-- Las cifras de holdout no son comparables entre variantes con objetivos distintos; solo entre modelos que comparten objetivo.
-- `recap_full_dense` se detuvo pronto en el paso 4000, por lo que su entrenamiento es mas corto que el del resto.
-- El modelo esta especializado en el robot bimanual YOR y el dataset Pi-Atlas-Full; no se documenta generalizacion a otros robots o entornos.
-- Riesgo de sobreajuste a las tareas del dataset (red chili, eggplant y otras); el holdout "New" es mas amplio pero limitado a las mismas tareas.
-- El 5% de muestras con subtarea erronea introduce etiquetas −1 que pueden sesgar la prediccion hacia valores negativos en estados ambiguos.
-- Licencia Gemma Terms of Use: el uso comercial esta sujeto a las condiciones de Google para Gemma y a la licencia de openpi; es necesario revisarlas antes de un despliegue en produccion.
-- No se documentan sesgos etnicos, de genero o de idioma porque no es un modelo de lenguaje generativo; los sesgos relevantes serian los del dataset de demostraciones roboticas.
-- Riesgo de alucinacion en el sentido de valores de progreso incorrectos en estados fuera de distribucion; no hay evaluacion de calibracion publicada.
-- El repositorio no registra descargas ni likes, por lo que no hay validacion externa de la comunidad.
+- No es un modelo de proposito general: solo estima valores para el robot YOR y el dataset Pi-Atlas-Full; fuera de ese dominio su validez es dudosa.
+- Entrada de un unico fotograma sin historial: no puede razonar sobre dependencias temporales largas salvo lo que capture el estado de 21 dimensiones y el prompt.
+- Los objetivos de las seis variantes no son comparables entre si; usar sus metricas de forma cruzada induce a error.
+- El repositorio no tiene descargas ni likes, y la model card no documenta cuantizaciones, latencias ni requisitos de memoria.
+- Riesgo de alucinacion de valor: al ser una cabeza de regresion discreta, puede producir estimaciones sobreconfiadas en estados fuera de distribucion.
+- Sesgos: no se documentan sesgos demograficos, pero el modelo hereda los del backbone PaliGemma y los del dataset de robotica.
+- Licencia Gemma: el uso comercial esta sujeto a los Gemma Terms of Use y a la licencia de openpi; conviene revisarlos antes de desplegar en produccion.
+- La variante densa se entreno solo 4000 pasos (parada temprana), por lo que su comparacion con las demas no es del todo justa.
+- No hay garantias de soporte ni mantenimiento por parte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hannibal52Barca/Pi_atlas_RECAP
-- Dataset de entrenamiento: https://huggingface.co/datasets/adityx23/Pi-Atlas-Full
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- openpi (repositorio base): no disponible en la informacion proporcionada
-- Fork `pi_atlas` de openpi: no disponible en la informacion proporcionada (referenciado en la model card como `src/openpi/models/pi_value.py`)
+- Dataset Pi-Atlas-Full: https://huggingface.co/datasets/adityx23/Pi-Atlas-Full
+- Codigo (fork de openpi): https://github.com/HannibalofBarca/pi_atlas_value_functions
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms

@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 32,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,21 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "You Can See Everything - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/You_Can_See_Everything",
-      "snippet": "You Can See Everything is a 2026 American documentary film directed and produced by Nathan Fielder and Lance Oppenheim."
-    },
-    {
-      "title": "You Can See Everything (2026) - IMDb",
-      "url": "https://www.imdb.com/title/tt45368240/",
-      "snippet": "Thirty-four days before she's sent to prison, notorious Theranos founder Elizabeth Holmes invites a skeptical film crew to document …"
-    },
-    {
-      "title": "You Can See Everything review – unblinking, unhinged and unmissable",
-      "url": "https://www.theguardian.com/film/2026/nov/19/you-can-see-everything-review-docu-hybrid-masterpiece-nathan-fielder-elizabeth-holmes",
-      "snippet": "Nov 19, 2026 · Thrillingly reckless, deliciously irresponsible and as gripping as any thriller, this situationist docu-hybrid masterpiece …"
-    }
-  ]
+  "sources": []
 }

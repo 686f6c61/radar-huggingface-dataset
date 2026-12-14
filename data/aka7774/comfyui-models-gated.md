@@ -2,32 +2,53 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, creado por el usuario aka7774, contiene supuestos pesos de modelos para su uso con ComfyUI, como sugiere el nombre del repositorio. Los metadatos publicados indican que incluye archivos en formato safetensors y ONNX, y que el repositorio tiene un tamaño de 29,0 GB. Sin embargo, no se ha publicado ninguna información adicional: ni arquitectura, ni número de parámetros, ni longitud de contexto, ni datos de entrenamiento, ni capacidades concretas. Además, el acceso está restringido, por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargar o usar el contenido. En el momento de la consulta, el repositorio no tenía descargas ni "likes", lo que sugiere que es un proyecto personal o en fase temprana. Sin acceder al contenido o a documentación adicional, no es posible determinar qué problema resuelve ni por qué sería relevante ahora.
+El repositorio `aka7774/comfyui-models-gated` es una colección de pesos de modelos publicada por el usuario aka7774 en Hugging Face, orientada al ecosistema ComfyUI (interfaz gráfica basada en nodos para generación de imagen y vídeo). No se trata de un modelo único entrenado por un equipo de investigación, sino de un agregado de artefactos en múltiples formatos (ONNX, safetensors y GGUF) con un tamaño de repositorio de 104,6 GB. La etiqueta `endpoints_compatible` sugiere compatibilidad con los endpoints de inferencia de Hugging Face, y la etiqueta `conversational` apunta a que al menos parte del contenido está pensado para modelos conversacionales.
+
+La información pública disponible es mínima: cero descargas, cero likes, sin pipeline declarado, sin idiomas especificados y con licencia genérica `other`. El acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. Esto, junto con la ausencia de model card detallada, hace imposible verificar la procedencia, los parámetros o el rendimiento de los modelos contenidos.
+
+Por tanto, esta ficha documenta lo que se puede afirmar con rigor a partir de los metadatos del repositorio y marca explícitamente como "no disponible" todo aquello que no se puede confirmar. Se recomienda precaución: un repositorio agregado de pesos de origen no verificado y con licencia ambigua no es adecuado para producción sin una auditoría previa de los artefactos y de sus términos legales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (repositorio agregado; mezcla de artefactos ONNX, safetensors y GGUF) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no se confirma que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (la presencia de GGUF implica algún nivel de cuantizacion, pero no se especifica cual) |
 | Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | safetensors, ONNX (segun tags del repositorio) |
+| Licencia | other (terminos no detallados en la informacion disponible) |
+| Formato de pesos | onnx, safetensors, gguf |
+| Tamano del repositorio | 104,6 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Pipeline declarado | no disponible |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo, los datos de entrenamiento, el número de tokens utilizados ni las técnicas de optimización o alineamiento. Los tags del repositorio únicamente indican los formatos de archivo (safetensors, ONNX), no la arquitectura subyacente. Tampoco hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal o técnicas de entrenamiento específicas.
+No disponible. El repositorio no incluye model card con detalles de arquitectura, composición del dataset, número de tokens de entrenamiento ni procesos de alineación (RLHF, DPO u otros). Los tags indican la coexistencia de formatos ONNX, safetensors y GGUF, lo que es típico de un repositorio de distribución de pesos para distintos runtimes (ONNX Runtime, PyTorch/Transformers y llama.cpp respectivamente), pero no permite inferir la arquitectura subyacente de los modelos contenidos.
+
+Tampoco se puede confirmar si los pesos corresponden a un único modelo o a varios, ni si han sido entrenados por el autor del repositorio o redistribuidos desde otras fuentes. La etiqueta `conversational` sugiere al menos un modelo de diálogo, y el contexto ComfyUI apunta a modelos de difusión para imagen o vídeo, pero ninguna de estas hipótesis está verificada en la información proporcionada.
 
 ## Capacidades
 
-No se han publicado especificaciones de capacidades en la información disponible. Los únicos indicios son el nombre del repositorio y los tags, que apuntan a modelos de generación de imágenes para ComfyUI, pero esta suposición no está confirmada. No es posible determinar si el modelo soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes o cualquier otra tarea.
+- No se dispone de documentación que describa capacidades concretas del modelo o modelos alojados.
+- La etiqueta `conversational` sugiere soporte de generación de texto conversacional en al menos uno de los artefactos, sin confirmación.
+- La orientación a ComfyUI sugiere uso en pipelines de generación de imagen o vídeo, sin confirmación.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-No disponible. No se han descrito casos de uso concretos en la información pública del repositorio. La única referencia es el ecosistema ComfyUI, donde podrían utilizarse modelos de difusión para generar imágenes, pero se trata de una inferencia no verificada. No se puede elaborar una lista de aplicaciones prácticas realistas sin documentación sobre las capacidades del modelo.
+- Evaluación de artefactos para ComfyUI: un desarrollador puede solicitar acceso al repositorio para inspeccionar los pesos ONNX, safetensors y GGUF y determinar si son adecuados para sus flujos de trabajo de generación visual en ComfyUI. Requiere auditoría previa por la falta de documentación.
+- Pruebas de compatibilidad con endpoints: la etiqueta `endpoints_compatible` permite experimentar con el despliegue de los artefactos en la infraestructura de inferencia de Hugging Face, siempre que se acepten las condiciones de acceso.
+- Conversión de formatos: la presencia simultánea de ONNX, safetensors y GGUF facilita experimentar con conversiones entre runtimes (por ejemplo, de safetensors a GGUF para llama.cpp), aunque sin garantías sobre la calidad del resultado.
+- Investigación sobre procedencia de pesos: útil para estudiar cómo se distribuyen agregados de modelos en Hugging Face y qué riesgos introduce la ausencia de model cards, en un contexto de auditoría de cadena de suministro de modelos.
+- Entornos de laboratorio aislados: dado el origen no verificado, solo es razonable usarlo en máquinas virtuales o contenedores sin acceso a datos sensibles.
+- No se recomienda su uso en producción, atención al cliente, generación de código ni ninguna aplicación con requisitos de trazabilidad, dado que no hay información verificable sobre el modelo subyacente, su licencia ni su comportamiento.
 
 ## Benchmarks y rendimiento
 
@@ -35,27 +56,28 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada para inferencia: no disponible (no se puede inferir a partir del tamaño del repositorio, que agrega múltiples artefactos y no refleja el tamaño de un modelo individual).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible.
+- Opciones de despliegue: los formatos presentes sugieren compatibilidad potencial con ONNX Runtime (artefactos ONNX), Transformers/PyTorch (safetensors) y llama.cpp/Ollama (GGUF), pero no hay confirmación de que los artefactos sean funcionales en estos runtimes.
 - Latencia y throughput estimados: no disponible.
-- Nota: el tamaño del repositorio (29,0 GB) sugiere que los pesos podrían requerir una GPU con al menos 24 GB de VRAM para cargarlos enteros, pero sin conocer la arquitectura ni el número de parámetros, esta estimación no es fiable.
+- Almacenamiento: se requieren al menos 104,6 GB libres para descargar el repositorio completo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede comparar este modelo con alternativas de la misma categoría porque no se ha publicado información sobre su arquitectura, tamaño o rendimiento.
+No disponible. No se puede establecer una comparativa fiable porque no se conoce el modelo o modelos subyacentes, su tamaño, su contexto ni su rendimiento. Cualquier comparación con alternativas de la misma categoría sería especulativa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated, por lo que es necesario aceptar condiciones en Hugging Face antes de descargar o utilizar el contenido.
-- Licencia "other": no se especifican los términos de uso. Se debe revisar la licencia antes de cualquier uso comercial.
-- Sin documentación: al carecer de información sobre arquitectura, capacidades y datos de entrenamiento, es arriesgado usar este repositorio en entornos de producción.
-- Falta de validación: el repositorio no tiene descargas ni "likes", lo que indica que no ha sido probado ni validado por la comunidad.
-- Formato de pesos: los tags indican safetensors y ONNX, pero no se garantiza que sean compatibles con las versiones actuales de las librerías de inferencia.
-- Posible contenido incompleto: al ser un repositorio de 29,0 GB, podría contener múltiples modelos o archivos fragmentados, pero no se puede confirmar su integridad sin acceso.
+- Origen no verificado: el repositorio no incluye model card, paper ni documentación que acredite la procedencia de los pesos. No se puede confirmar quién entrenó los modelos ni con qué datos.
+- Licencia ambigua: la licencia `other` sin texto asociado impide determinar si el uso comercial está permitido. No debe usarse en producción sin revisión legal.
+- Acceso restringido: es necesario aceptar condiciones en Hugging Face, cuyos términos no se detallan en la información disponible.
+- Riesgo de seguridad: los pesos de origen desconocido pueden contener código malicioso en scripts de carga (`trust_remote_code`) o artefactos manipulados. Se recomienda auditar antes de ejecutar.
+- Sin datos de sesgos ni alucinación: al no conocerse el modelo subyacente, no se pueden evaluar sesgos, tasas de alucinación ni limitaciones idiomáticas.
+- Sin garantías de funcionalidad: la mera presencia de formatos ONNX, safetensors y GGUF no implica que los artefactos sean válidos o estén completos.
+- Sin soporte ni mantenimiento: cero descargas y cero likes sugieren un repositorio sin comunidad ni validación externa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/aka7774/comfyui-models-gated
-- Repositorio relacionado (sin restricción aparente): https://huggingface.co/aka7774/comfyui-models
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.

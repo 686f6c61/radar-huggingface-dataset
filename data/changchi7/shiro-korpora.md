@@ -2,86 +2,86 @@
 
 ## Resumen
 
-Shiro-Korpora no es un modelo de lenguaje, sino un conjunto de datos de entrenamiento publicado en Hugging Face por el usuario ChangChi7. Se trata del material de entrenamiento del proyecto Shiro, un modelo de lenguaje a nivel de byte (byte-level) de 24 millones de parametros. El repositorio contiene dos archivos comprimidos con corpus ya fusionados y divididos en shards, pensados para alimentar dicho modelo.
+`ChangChi7/shiro-korpora` no es un modelo de lenguaje, sino un repositorio de tipo model que el propio autor describe como legado. Segun su model card, el contenido activo se ha trasladado a un repositorio de tipo dataset con el mismo identificador (`ChangChi7/shiro-korpora`), y este repositorio de modelo conserva unicamente archivos comprimidos que no estan presentes en el dataset. El peso del repositorio es de 4,7 GB.
 
-El contenido de los corpus es marcadamente sintetico y orientado a tareas aritmeticas y de logica linguistica: sumas, ecuaciones, cadenas de operaciones, multiplicaciones y texto. Cada registro sigue un formato con marcadores que separan el enunciado de la tarea, el razonamiento paso a paso y la respuesta final, lo que lo hace util para entrenar modelos pequenos en tareas de razonamiento aritmetico con traza explicita.
+El contenido consiste en corpus comprimidos en formato `tar.gz`. El archivo principal, `korpus500/all.tar.gz`, ocupa aproximadamente 4,5 GB y descomprime a unos 12 GB de texto original. Segun la documentacion, contiene 19 categorias de tareas, con nombres en aleman que apuntan a un corpus orientado a matematicas y razonamiento (algebra, bruch, geometrie, gleichung, prozent, potenzen, logic, seq, quant, entre otras). Tambien se incluyen dos corpus mixtos, `mix46/all.tar.gz` y `mix77/all.tar.gz`.
 
-El repositorio tiene un tamano de 0,2 GB y no incluye tarjeta de modelo con licencia, idiomas ni especificaciones de inferencia, ya que no se trata de pesos de un modelo. La documentacion esta redactada en aleman y remite al repositorio `LangLi7/shiro-train` para la herramienta de generacion (`mktool`) y la documentacion de resultados.
+La relevancia de esta ficha es fundamentalmente practica: quien llegue al repositorio esperando un modelo encontrara un contenedor de datos. No hay pesos, no hay arquitectura, no hay tokenizador ni pipeline declarado. Cualquier evaluacion de capacidades, rendimiento o despliegue carece de sentido con la informacion disponible, y asi se refleja en las secciones siguientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (conjunto de datos, no modelo) |
-| Parametros totales | no disponible (el proyecto asociado declara 24 millones de parametros) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el contenido de los corpus parece orientado a tareas aritmeticas y texto; la model card esta en aleman) |
+| Idiomas soportados | no disponible (los nombres de las categorias estan en aleman) |
 | Licencia | no disponible |
-| Formato de pesos | no aplica; shards binarios con cabecera de 32 bytes y registros con longitud u16 en little-endian |
+| Formato de pesos | no disponible; el contenido son archivos `tar.gz` con corpus de texto |
+| Tamano del repositorio | 4,7 GB |
+| Contenido declarado | `korpus500/all.tar.gz` (~4,5 GB comprimidos, ~12 GB descomprimidos), `mix46/all.tar.gz`, `mix77/all.tar.gz` |
+| Categorias del corpus principal | 19 (algebra, bruch, detektiv, einheit, folge, formel, geometrie, gleichung, kontext, logic, potenzen, prozent, quant, regel, seq, vielfalt, zahl, entre otras) |
+| Modelos auxiliares | `bruch-ohne-kuerzen` y `paraphrasen`, trasladados al repositorio de dataset y ya no presentes aqui |
+| Fecha de creacion | 2026-11-20 |
+| Ultima actualizacion | 2026-11-22 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se describe arquitectura de red en la informacion disponible, porque el artefacto publicado es un corpus y no un modelo. La model card indica que el proyecto Shiro es un modelo de lenguaje a nivel de byte de 24 millones de parametros, y que estos corpus son su material de entrenamiento. La generacion de los datos se realiza con la herramienta `mktool` del repositorio `LangLi7/shiro-train`, y los corpus son deterministas y reproducibles a partir de las semillas documentadas en los respectivos runs.
+No disponible. El repositorio no incluye pesos, configuracion de modelo, tokenizador ni artefactos de entrenamiento. La model card no describe ninguna arquitectura de red neuronal ni proceso de entrenamiento, y el autor lo declara explicitamente como un resto legado cuyo contenido sustantivo vive ahora en un repositorio de tipo dataset.
 
-El formato de los shards es un contenedor binario: cabecera de 32 bytes con la firma `BSHD`, version (u16), tamano de cabecera (u16), numero de registros (u64), reserva (u64) y la marca `mktool\0\0`; a continuacion, cada registro se codifica con una longitud u16 en little-endian seguida de los bytes. Cada registro contiene una tarea con su traza de razonamiento y su respuesta entre marcadores (`<AUFGABE>`, `<DENKWEG>`, `<ANTWORT>`, `<ENDE>`), lo que permite entrenar modelos en la produccion explicita de pasos intermedios antes de la respuesta final.
+Lo unico documentado es la naturaleza de los datos: un corpus principal de unos 12 GB descomprimidos organizado en 19 categorias de tareas, con terminologia alemana que sugiere ejercicios de matematicas (fracciones, ecuaciones, potencias, porcentajes, geometria), logica y secuencias. Los corpus `mix46` y `mix77` se describen solo como "gemischt" (mixtos), sin detalle de composicion, numero de tokens, procedencia ni proceso de filtrado. No hay informacion sobre licencias de los datos de origen, lo que es un punto critico para cualquier uso posterior.
 
 ## Capacidades
 
-- Generacion de corpus sinteticos de aritmetica basica: sumas, ecuaciones, cadenas de operaciones y multiplicaciones.
-- Trazas de razonamiento paso a paso en formato estructurado con marcadores, aptas para entrenamiento supervisado de modelos pequenos.
-- Dos variantes de corpus: `mix46` (40 774 registros, 7,9 MB) como referencia, y `mix77` (59 274 registros, 7,7 MB) que anade 20 000 multiplicaciones pequenas.
-- Reproducibilidad determinista mediante semillas documentadas en los runs de generacion.
-- Formato binario compacto con shards, pensado para lectura eficiente durante el entrenamiento.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni multilingue, al no tratarse de un modelo.
+- El repositorio no contiene un modelo ejecutable, por lo que no tiene capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues declaradas.
+- No dispone de modo thinking, vision ni audio.
+- La unica funcionalidad real es el almacenamiento de corpus comprimidos descargables y descomprimibles con `tar xzf all.tar.gz`.
 
 ## Casos de uso
 
-- Entrenamiento de modelos aritmeticos pequenos: los corpus permiten entrenar un modelo byte-level de 24 millones de parametros en tareas de suma, multiplicacion y ecuaciones con traza de razonamiento, usando los marcadores como senal de supervision.
-- Investigacion en razonamiento paso a paso: el formato `<DENKWEG>` separa explicitamente el razonamiento de la respuesta, lo que facilita experimentos sobre chain-of-thought en modelos de escala reducida.
-- Reproduccion de experimentos: al ser corpus deterministas con semillas documentadas, sirven para replicar exactamente una medicion publicada en el repositorio `shiro-train`.
-- Ampliacion de datasets: la variante `mix77` anade 20 000 multiplicaciones pequenas respecto a `mix46`, util para estudiar el efecto de incrementar la dificultad aritmetica en el entrenamiento.
-- Pruebas de pipelines de datos: el formato de shard con cabecera y registros de longitud prefijada permite validar herramientas de lectura y escritura de datos binarios en proyectos propios.
-- Generacion de datos sinteticos: `mktool` y las semillas permiten regenerar o extender los corpus para nuevos runs con otros tamanos de modelo o semillas distintas.
+- Construccion de datasets de entrenamiento matematico: el corpus `korpus500` agrupa ejercicios en 19 categorias (algebra, gleichung, geometrie, prozent), lo que permite generar conjuntos supervisados para ajuste fino de modelos orientados a resolucion de problemas paso a paso. Requiere auditar la calidad y la procedencia de cada categoria antes de usarlo.
+- Generacion de datos sinteticos de refuerzo: las categorias `seq`, `folge` y `logic` pueden servir como semillas para plantillas de problemas y sus variaciones, siempre que se valide la correccion de las soluciones asociadas.
+- Evaluacion interna de razonamiento cuantitativo: los subconjuntos `quant`, `zahl` y `einheit` permiten construir un banco de pruebas propio para medir modelos en tareas numericas, aunque sin garantia de que las etiquetas esten verificadas.
+- Investigacion sobre composicion de corpus: los archivos `mix46` y `mix77` permiten estudiar mezclas de datos y su efecto en el ajuste fino, comparando contra el corpus principal.
+- Reproducibilidad de experimentos: al estar comprimido y versionado en un repositorio con fechas de creacion y actualizacion, sirve como referencia fija para replicar entrenamientos previos del autor.
+- Archivado y migracion de datos: util para quien necesite recuperar los archivos que el autor ya no mantiene en el repositorio de dataset, dado que este model repo es el unico lugar donde permanecen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable.
 
 ## Requisitos de hardware
 
-- No aplica para inferencia: el artefacto es un corpus de 0,2 GB, no un modelo con pesos.
-- Almacenamiento: aproximadamente 0,2 GB para el repositorio completo; los dos archivos comprimidos ocupan 7,9 MB y 7,7 MB respectivamente.
-- Memoria: los corpus descomprimidos son de escala muy reducida (decenas de miles de registros), por lo que caben en memoria en cualquier equipo de desarrollo convencional.
-- Despliegue: no procede vLLM, llama.cpp, Ollama ni TGI; el consumo se realiza mediante la herramienta `mktool` o lectores propios del formato de shard.
+- No aplica inferencia: no hay pesos que cargar en GPU ni en CPU.
+- Almacenamiento: se necesitan al menos 4,7 GB para la descarga completa y unos 12 GB adicionales de espacio libre para descomprimir `korpus500/all.tar.gz`, mas el espacio correspondiente a `mix46` y `mix77`.
+- Memoria: el procesamiento del corpus depende de la herramienta que se use; para el preprocesado de texto de 12 GB conviene disponer de al menos 16 GB de RAM si se carga en memoria de forma ingenua, y de bastante mas si se tokeniza en paralelo.
+- GPU: no se requiere GPU para el uso previsto del repositorio. Cualquier entrenamiento derivado necesitara hardware segun el modelo que se ajuste, no segun este repositorio.
+- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI. Las herramientas relevantes son `tar`, utilidades de procesamiento de texto y frameworks de entrenamiento que consuman el corpus.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Shiro-Korpora | Corpus aritmeticos sinteticos tipicos | Datasets de razonamiento general |
-|---|---|---|---|
-| Tipo de artefacto | Corpus en shards binarios | JSON/JSONL de tareas | Mezclas de texto y razonamiento |
-| Tamano | 0,2 GB (7,7-7,9 MB por archivo) | Variable | Decenas a cientos de GB |
-| Formato de traza | Marcadores explicitos (`<DENKWEG>`) | Variable | Variable |
-| Reproducibilidad | Determinista con semillas documentadas | Rara vez documentada | Rara vez documentada |
-| Licencia | no disponible | Variable | Variable |
-| Modelo asociado | Shiro, byte-level, 24 M de parametros | No aplica | Modelos de gran escala |
-
-No se dispone de datos de rendimiento comparativo con alternativas concretas en la informacion proporcionada.
+No disponible. No existen modelos comparables porque el repositorio no contiene un modelo. Como referencia de categoria, los repositorios de datasets de matematicas (por ejemplo, conjuntos de problemas con solucion) se comparan por numero de ejemplos, cobertura de temas y licencia de los datos; en este caso no se dispone de ninguno de esos datos de forma verificable.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede usarse para inferencia directa ni para generar texto; es material de entrenamiento.
-- Ambito muy restringido: el contenido se limita a aritmetica basica, ecuaciones, cadenas, multiplicaciones pequenas y algo de texto y logica linguistica.
-- Licencia no declarada: no hay informacion sobre condiciones de uso comercial o redistribucion, lo que supone un riesgo para produccion.
-- Idiomas no declarados: la model card esta en aleman y los marcadores tambien, pero no se especifica la composicion linguistica del texto incluido.
-- Escala reducida: 40 774 y 59 274 registros respectivamente, insuficientes para entrenar modelos de proposito general.
-- Dependencia de herramientas externas: el formato requiere `mktool` o un lector propio del shard; no hay documentacion de esquema mas alla de la cabecera descrita.
-- Riesgo de sobreajuste a plantillas: las trazas siguen un formato fijo de marcadores, lo que puede limitar la generalizacion del modelo entrenado con ellas.
-- Sin garantias de calidad: no se documentan procesos de filtrado, deduplicacion ni validacion de los registros.
+- El repositorio esta marcado por el propio autor como legado; el contenido vivo se encuentra en un repositorio de tipo dataset con el mismo nombre, lo que puede provocar confusión al enlazar o descargar.
+- No hay licencia declarada, lo que impide determinar si el uso comercial del corpus es legal. Tratarlo como no apto para produccion hasta que el autor lo aclare.
+- No se documenta la procedencia de los datos ni su metodo de filtrado; existe riesgo de contenido duplicado, erroneo o con derechos de terceros.
+- Los nombres de las categorias estan en aleman, pero no se declara el idioma real del texto ni su calidad linguistica.
+- No hay verificacion de que las soluciones o etiquetas del corpus sean correctas; usarlo para entrenamiento supervisado sin auditoria puede propagar errores.
+- El modelo card mezcla idiomas (aleman e ingles) y no ofrece checksums ni versionado de los archivos comprimidos, lo que dificulta la reproducibilidad.
+- Cero descargas y cero likes en el momento de la consulta: no hay senal de uso ni de validacion por parte de la comunidad.
+- No debe citarse como modelo en articulos o comparativas; es un contenedor de datos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ChangChi7/shiro-korpora
-- Repositorio de entrenamiento y herramienta `mktool`: https://github.com/LangLi7/shiro-train
+- Repositorio de Hugging Face: https://huggingface.co/ChangChi7/shiro-korpora
+- Repositorio de dataset con el contenido activo (mismo identificador, tipo dataset): https://huggingface.co/datasets/ChangChi7/shiro-korpora
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos asociados.

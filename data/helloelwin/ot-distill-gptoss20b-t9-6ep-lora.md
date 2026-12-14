@@ -2,102 +2,94 @@
 
 ## Resumen
 
-`ot-distill-gptoss20b-t9-6ep-lora` es un adaptador LoRA para el modelo `openai/gpt-oss-20b`, desarrollado por el usuario helloelwin dentro del proyecto ot-distill. El adaptador se obtiene por destilación (distillation) de trayectorias de agente Terminus-2 generadas por GLM 5.3 Flash sobre el conjunto de datos `yixiaoh/OT-SFT-Data` (configuración `T9-3.16k-sft-v0`, 2.701 filas). El objetivo es transferir al estudiante (gpt-oss-20b) la capacidad de razonar y emitir acciones de agente en formato JSON con el protocolo Terminus-2.
+`ot-distill-gptoss20b-t9-6ep-lora` es un conjunto de adaptadores LoRA para el modelo `openai/gpt-oss-20b`, publicados por el usuario helloelwin dentro del proyecto ot-distill. El objetivo del adaptador es destilar el comportamiento de un agente Terminus-2 (basado en GLM 5.3 Flash) sobre un modelo estudiante de 20.000 millones de parametros, de forma que el estudiante aprenda a emitir acciones JSON de agente con razonamiento previo en el formato harmony propio de gpt-oss.
 
-El modelo base es un transformer MoE de OpenAI con pesos MXFP4 y plantilla de chat harmony. El adaptador entrena 1.48B parámetros (LoRA de rango 128 sobre atención y sobre los 32 expertos) en bf16, con los pesos de expertos dequantizados durante el entrenamiento. La relevancia actual reside en que es un ejemplo concreto de destilación de trayectorias de agente sobre un modelo open weight de 20B, un patrón habitual para especializar modelos pequeños en tareas de tool use y multi-step reasoning sin reentrenar desde cero.
+El adaptador se entrena sobre el dataset `yixiaoh/OT-SFT-Data` (configuracion `T9-3.16k-sft-v0`, 2.701 filas de trayectorias de agente). El repositorio incluye cuatro carpetas, una por numero de epocas de entrenamiento (`epoch-1`, `epoch-2`, `epoch-4`, `epoch-6`), lo que permite escoger el punto de control segun el grado de ajuste deseado. El autor no publica evaluaciones del estudiante ni datos de licencia o idiomas.
 
-La información publicada es limitada: no hay evaluación, no se declara licencia, no hay benchmarks y no se especifican idiomas soportados. El autor indica explícitamente que no se ejecutaron evaluaciones para este estudiante.
+Es relevante como ejemplo practico de destilacion de trayectorias de agente sobre un modelo abierto con arquitectura MoE de pesos MXFP4, y porque documenta con detalle la receta de entrenamiento (rango LoRA, modulos objetivo, hiperparametros, perdida por epoca), lo que facilita su reproduccion. No obstante, se trata de un artefacto de investigacion sin evaluaciones y con cero descargas en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE `openai/gpt-oss-20b` |
-| Parámetros totales | no disponible para el adaptador; el modelo base es gpt-oss-20b |
-| Parámetros activos | no disponible para el adaptador; el modelo base es MoE de gpt-oss-20b |
-| Parámetros entrenables (LoRA) | 1.480.000.000 (1.48B) |
-| Longitud de contexto | 32.768 tokens (truncación usada en entrenamiento; contexto del modelo base no confirmado en la información) |
-| Tipos de cuantización | MXFP4 en el modelo base; entrenamiento con expertos dequantizados a bf16; no se listan cuantizaciones del adaptador |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Modelo base | `openai/gpt-oss-20b` |
-| Dataset de destilación | `yixiaoh/OT-SFT-Data`, config `T9-3.16k-sft-v0`, 2.701 filas |
-| Rango LoRA / alpha | 128 / 256 |
-| Módulos objetivo | atención (q, k, v, o) y `gate_up_proj` y `down_proj` de los 32 expertos |
-| Subcarpetas | `epoch-1`, `epoch-6` |
-| Tamaño del repo | 5,9 GB |
+| Arquitectura | LoRA (PEFT) sobre `openai/gpt-oss-20b` (transformer MoE con pesos MXFP4) |
+| Parametros totales | No disponible para el adaptador; el modelo base gpt-oss-20b tiene 20.000 millones (segun su nombre) |
+| Parametros activos | No disponible para el adaptador; el modelo base es MoE con 32 expertos (dato de la model card del adaptador) |
+| Parametros entrenables | 1.480 millones (LoRA rank 128, alpha 256) |
+| Longitud de contexto | Secuencias truncadas a 32.768 tokens durante el entrenamiento; contexto nativo del modelo base no disponible en la informacion |
+| Tipos de cuantizacion | Pesos del adaptador en safetensors; el modelo base se carga en bf16 con `Mxfp4Config(dequantize=True)` |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptadores LoRA, libreria peft) |
+| Tamano del repositorio | 23,7 GB |
+| Version minima de peft | 0.17 (por `target_parameters`); entrenado con transformers 5.17 y peft 0.20 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `openai/gpt-oss-20b`, un transformer con mezcla de expertos (MoE) cuyos pesos de expertos están almacenados en MXFP4. El entrenamiento LoRA se realizó con los pesos de expertos dequantizados a bf16 y utiliza la funcionalidad `target_parameters` de PEFT para inyectar un LoRA de rango 128 en cada uno de los 32 expertos, además de en las proyecciones de atención (q, k, v, o). El dropout de LoRA se fija a 0 porque PEFT no soporta dropout sobre los parámetros fusionados de los expertos. Se usó precisión bf16 y flex attention.
+El adaptador aplica LoRA de rango 128 y alpha 256 sobre las proyecciones de atencion (q, k, v, o) y sobre `gate_up_proj` y `down_proj` de cada uno de los 32 expertos del modelo base. Para ello se usa la funcionalidad `target_parameters` de PEFT, que permite aplicar un LoRA de rango 128 independiente por experto. Los pesos MXFP4 de los expertos se desquantizan a bf16 para el entrenamiento. El dropout de LoRA se fija a 0 porque PEFT no admite dropout sobre los parametros fusionados de los expertos.
 
-Los datos de entrenamiento son trayectorias de agente Terminus-2 generadas por GLM 5.3 Flash, en formato harmony. Cada conversación comienza con el mensaje de sistema por defecto de gpt-oss (con `Reasoning: medium`); los turnos del usuario son mensajes `user` y cada turno del asistente se compone de un mensaje `analysis` con el razonamiento de GLM seguido de un mensaje `final` con la acción JSON de Terminus-2. La pérdida se calcula solo sobre los turnos del asistente. Las secuencias se truncaron a 32.768 tokens (905 de 2.701 filas truncadas). El estudiante aprendió a cerrar cada mensaje `final` con `<|return|>`, mientras que los turnos anteriores aparecen en contexto cerrados por `<|end|>`. Los mensajes `analysis` de turnos anteriores se mantuvieron en contexto durante el entrenamiento, algo que la plantilla de chat de gpt-oss descarta por defecto, por lo que hay que pasarlos explícitamente para replicar las condiciones de entrenamiento.
+El entrenamiento usa un pico de learning rate de 3e-4 con decaimiento coseno durante 6 epocas tras un calentamiento del 3% (1.014 pasos), batch efectivo de 16 (8 GPU A100 con acumulacion 2, FSDP2), precision bf16 y flex attention. Se procesan 28,6 millones de tokens por epoca. La perdida media por epoca es 1.230, 1.020, 0.837, 0.634, 0.434 y 0.304 para las epocas 1 a 6 respectivamente. La perdida se calcula solo sobre los mensajes del asistente.
 
-Hiperparámetros: learning rate máximo 3e-4, decaimiento coseno durante 6 épocas tras un warmup del 3% (1.014 pasos), batch efectivo 16 (8 A100 con acumulación 2, FSDP2), 28,6M de tokens entrenados por época. La pérdida media por época fue 1.230 y 1.041 (parcial). No se reporta uso de RLHF ni DPO.
+El formato de entrenamiento es harmony: cada conversacion arranca con el mensaje de sistema por defecto de gpt-oss (con `Reasoning: medium`), los turnos de usuario son mensajes `user` y cada turno del asistente se compone de un mensaje `analysis` con el razonamiento de GLM seguido de un mensaje `final` con la accion JSON de Terminus-2. El estudiante aprende a cerrar cada mensaje final con el token de parada `<|return|>`, mientras que los turnos anteriores aparecen en contexto cerrados por `<|end|>`. Los mensajes `analysis` de turnos anteriores se conservan en contexto durante el entrenamiento, aunque la plantilla de chat de gpt-oss los descarta, por lo que es necesario pasarlos explicitamente para reproducir las condiciones de entrenamiento.
 
 ## Capacidades
 
-- Generación de razonamiento en el canal `analysis` y emisión de acciones finales en formato JSON de Terminus-2.
-- Ejecución de trayectorias de agente multi-paso (multi-step reasoning) con historial de turnos previos.
-- Soporte del protocolo de agente Terminus-2, orientado a tool use y acciones estructuradas.
-- Formato de chat harmony propio de gpt-oss, con mensajes `analysis` y `final` separados.
-- Capacidades multilingües: no disponible (no declaradas).
-- Capacidades de visión o audio: no disponible (no declaradas).
-- Modo thinking: sí, mediante el canal `analysis` con `Reasoning: medium` en el mensaje de sistema.
+- Generacion de acciones de agente en formato JSON siguiendo el esquema de Terminus-2.
+- Razonamiento previo a la accion en mensajes `analysis` del formato harmony.
+- Conversaciones multi-turno con historial de razonamiento conservado en contexto.
+- Uso del token de parada `<|return|>` para cerrar cada mensaje final.
+- Soporte de tool calling y function calling heredado del modelo base gpt-oss-20b (no verificado en el adaptador).
+- Capacidades multilingues: no disponibles en la informacion.
+- Capacidades de vision, audio o modo thinking explicito: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Automatización de agentes de terminal: el adaptador está entrenado sobre trayectorias Terminus-2, por lo que puede emitir acciones JSON para entornos de línea de comandos y tareas de sistema en varios pasos.
-- Destilación de modelos de razonamiento grandes a modelos de 20B: sirve como referencia de receta para transferir trayectorias de un profesor (GLM 5.3 Flash) a un estudiante open weight con LoRA sobre expertos.
-- Investigación en formato harmony: permite estudiar cómo se comporta gpt-oss-20b cuando se le fuerza a mantener mensajes `analysis` de turnos anteriores en contexto, algo que la plantilla por defecto descarta.
-- Pipelines de evaluación de agentes: puede integrarse como estudiante en entornos de benchmark de agentes para comparar con los estudiantes Qwen del mismo proyecto.
-- Fine-tuning posterior: al ser un adaptador PEFT, se puede combinar o continuar entrenando para tareas específicas de tool calling estructurado.
-- Reproducción de experimentos de destilación: el repositorio incluye las subcarpetas `epoch-1` y `epoch-6`, lo que facilita comparar el efecto del número de épocas sobre el comportamiento del agente.
+- Automatizacion de tareas de agente en entornos tipo terminal: el adaptador esta entrenado sobre trayectorias Terminus-2, por lo que puede emplearse para que el modelo emita comandos y acciones estructuradas en JSON en un bucle de agente.
+- Prototipado de pipelines de agentes con modelos abiertos: sirve para comparar el comportamiento de un estudiante de 20.000 millones de parametros frente al profesor GLM 5.3 Flash en tareas de accion secuencial.
+- Investigacion en destilacion de trayectorias: el repositorio documenta hiperparametros y perdida por epoca, lo que permite reproducir el experimento y estudiar el efecto del numero de epocas (1, 2, 4 o 6) sobre el ajuste.
+- Evaluacion de formatos harmony en produccion: util para validar como se comporta un modelo gpt-oss con LoRA cuando se le pasan historiales con mensajes `analysis` previos.
+- Generacion de acciones con razonamiento auditable: al separar el razonamiento (`analysis`) de la accion (`final`), el adaptador facilita registrar y revisar la traza de decision en sistemas de agentes.
+- Base para fine-tuning adicional sobre tareas de agente especificas: al ser un adaptador LoRA de 1.480 millones de parametros entrenables, puede combinarse con otros adaptadores o seguir entrenandose con datos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ejecutaron evaluaciones para este estudiante.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ejecutaron evaluaciones para este estudiante.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 5,9 GB en safetensors; el modelo base `openai/gpt-oss-20b` debe cargarse aparte.
-- Para cargar el adaptador con `peft` se necesita `peft >= 0.17` (por `target_parameters`); el autor entrenó con transformers 5.17 y peft 0.20.
-- El ejemplo de carga del autor usa `Mxfp4Config(dequantize=True)` con `dtype="bfloat16"`, lo que implica cargar el modelo base dequantizado: esto incrementa sustancialmente los requisitos de memoria frente a la inferencia MXFP4 nativa.
-- Entrenamiento realizado en 8 A100 con FSDP2 y batch efectivo 16; ese es el mínimo práctico documentado para reproducir el entrenamiento.
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible; el entrenamiento usó A100. No se confirma compatibilidad con GPUs de consumo.
-- Opciones de despliegue: `transformers` + `peft`. El autor indica que no se ha probado con el soporte LoRA de vLLM. No se mencionan llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la informacion; depende del modelo base gpt-oss-20b y del modo de carga (bf16 con desquantizacion MXFP4 o cuantizacion adicional).
+- GPU recomendadas: el entrenamiento se realizo con 8 GPU A100; para inferencia no se especifican modelos concretos.
+- Cabe en GPU de consumo: no disponible; el modelo base de 20.000 millones de parametros en bf16 requiere aproximadamente 40 GB, por lo que no cabria en GPU de consumo sin cuantizacion adicional.
+- Opciones de despliegue: carga mediante `peft` con `PeftModel.from_pretrained` sobre `openai/gpt-oss-20b`; el autor indica que no se ha probado con el soporte LoRA de vLLM. No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Muestreo recomendado: temperatura 1.0.
+- Temperatura de muestreo recomendada: 1.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parámetros entrenables | Contexto de entrenamiento | Licencia | Evaluación |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ot-distill-gptoss20b-t9-6ep-lora | gpt-oss-20b (MoE) | 1.48B (LoRA r=128) | 32.768 tokens | no disponible | no ejecutada |
-| ot-distill-qwen38-27b-t9-6ep-lora | Qwen3 27B (mismo proyecto) | no disponible | no disponible | no disponible | no disponible |
-| ot-distill-qwen3-8b-t9-6ep-lora | Qwen3 8B (mismo proyecto) | no disponible | no disponible | no disponible | no disponible |
+| ot-distill-gptoss20b-t9-6ep-lora (este) | LoRA de 1.480 M entrenables sobre base de 20.000 M | 32.768 tokens de truncamiento en entrenamiento | Destilacion de trayectorias Terminus-2 sobre gpt-oss-20b | No disponible | Hugging Face, 0 descargas |
+| helloelwin/ot-distill-qwen38-27b-t9-6ep-lora | LoRA sobre Qwen de 27.000 M (segun nombre) | No disponible | Misma receta T9 sobre estudiante Qwen | No disponible | Hugging Face |
+| helloelwin/ot-distill-qwen3-8b-t9-6ep-lora | LoRA sobre Qwen3 de 8.000 M (segun nombre) | No disponible | Misma receta T9 sobre estudiante Qwen | No disponible | Hugging Face |
 
-Los dos adaptadores Qwen del mismo proyecto usan el mismo dataset T9 y la misma receta (salvo el dropout de LoRA, 0.05 en los Qwen frente a 0 en este). No se dispone de datos de rendimiento comparativo entre ellos.
+Los dos adaptadores Qwen comparten dataset y receta con este modelo, por lo que constituyen la comparacion mas directa disponible en la informacion. No se dispone de datos de rendimiento para ninguno de ellos.
 
 ## Limitaciones y advertencias
 
-- No se ejecutaron evaluaciones; no hay evidencia publicada de calidad, robustez ni tasas de éxito en tareas de agente.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido.
-- No se declaran idiomas soportados; el comportamiento multilingüe es desconocido.
-- El adaptador depende de un formato de prompt muy específico (harmony con mensajes `analysis` de turnos anteriores incluidos); usar la plantilla por defecto de gpt-oss degrada la coincidencia con el entrenamiento.
-- El entrenamiento se truncó a 32.768 tokens en 905 de 2.701 filas, por lo que las trayectorias largas pudieron quedar incompletas.
-- Riesgo de alucinación: no cuantificado; al ser un modelo destilado de trayectorias de agente, puede generar acciones JSON sintácticamente válidas pero incorrectas.
-- Sesgos: no documentados.
-- El adaptador se entrenó con dropout 0 en los expertos por limitación de PEFT, lo que puede afectar a la generalización.
-- No se ha probado con el soporte LoRA de vLLM; el despliegue en producción con ese backend no está validado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- No se han ejecutado evaluaciones: no hay evidencia publicada de la calidad del adaptador en tareas de agente.
+- El adaptador depende de la plantilla de chat harmony de gpt-oss y de conservar los mensajes `analysis` de turnos anteriores; si se usa la plantilla por defecto, el comportamiento puede degradarse respecto al entrenamiento.
+- El repositorio tiene cero descargas y cero likes, por lo que no existe validacion por parte de la comunidad.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial del adaptador ni del modelo base.
+- Idiomas soportados no disponibles: no se puede garantizar un comportamiento multilingue correcto.
+- Riesgo de alucinacion y sesgos: no documentados por el autor; al ser un modelo destilado de trayectorias de agente, puede generar acciones JSON invalidas o razonamientos inconsistentes fuera de la distribucion de entrenamiento.
+- El dropout de LoRA se fija a 0 por limitaciones de PEFT, lo que puede favorecer el sobreajuste en las epocas mas altas.
+- No probado con el soporte LoRA de vLLM, lo que limita el despliegue de alto rendimiento sin validacion previa.
+- El truncamiento a 32.768 tokens afecta a 905 de las 2.701 filas del dataset, por lo que algunas trayectorias largas se entrenaron incompletas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/helloelwin/ot-distill-gptoss20b-t9-6ep-lora
-- Dataset: https://huggingface.co/datasets/yixiaoh/OT-SFT-Data
-- Adaptador Qwen3 27B del mismo proyecto: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-t9-6ep-lora
-- Adaptador Qwen3 8B del mismo proyecto: https://huggingface.co/helloelwin/ot-distill-qwen3-8b-t9-6ep-lora
+- Modelo en Hugging Face: https://huggingface.co/helloelwin/ot-distill-gptoss20b-t9-6ep-lora
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
+- Dataset de entrenamiento: https://huggingface.co/datasets/yixiaoh/OT-SFT-Data
+- Adaptador hermano sobre Qwen 27B: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-t9-6ep-lora
+- Adaptador hermano sobre Qwen3 8B: https://huggingface.co/helloelwin/ot-distill-qwen3-8b-t9-6ep-lora

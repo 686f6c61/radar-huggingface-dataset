@@ -2,111 +2,112 @@
 
 ## Resumen
 
-Guardex conveyor counter es un proyecto de vision por computador publicado en Hugging Face por el usuario bhaskar1707. No se trata de un modelo de lenguaje, sino de un sistema de deteccion y conteo de paquetes sobre una cinta transportadora, construido sobre la libreria Ultralytics y la familia de detectores YOLO26. El repositorio combina un detector nano con seguimiento multiobjeto (ByteTrack), una transformacion de perspectiva para convertir pixeles en centimetros y un estimador de velocidad de la cinta basado en flujo optico.
+Guardex Conveyor Counter es un proyecto de visión artificial publicado en Hugging Face por el usuario bhaskar1707 (bajo la marca Guardex) que implementa un contador de paquetes en tiempo real sobre una cinta transportadora. No se trata de un modelo de lenguaje, sino de un pipeline de detección y seguimiento de objetos que combina un detector YOLO26n (fine-tuned sobre un dataset de cajas de cartón) y un detector de vocabulario abierto YOLOE-26n, junto con el tracker ByteTrack para asignar identidades persistentes a cada paquete.
 
-El objetivo del proyecto es contar bultos que cruzan una linea virtual, estimar la velocidad de cada paquete y de la propia cinta, y determinar si la cinta esta en marcha o detenida. Es un ejemplo de despliegue de IA en el borde (edge AI) orientado a logistica industrial, donde el coste computacional y la latencia importan mas que la precision absoluta.
+El sistema estima tres magnitudes a partir del vídeo: el número de paquetes que cruzan una línea de conteo, la velocidad de cada paquete y la velocidad de la cinta (mediante flujo óptico sobre una franja vacía). Para convertir píxeles a centímetros se aplica una transformación de perspectiva calibrada con cuatro puntos marcados manualmente sobre la cinta, asumiendo un tamaño de 120 × 60 cm.
 
-El repositorio incluye dos pesos: un YOLOE-26n preentrenado con prompts de texto, usado en la demo, y un YOLO26n ajustado por el autor sobre cajas de carton. El autor documenta que el modelo ajustado genero cajas erroneas y sobredimensionadas en el metraje de la demo, por lo que el video final emplea el modelo preentrenado. La validacion del modelo ajustado sobre su propio conjunto de datos alcanza precision 0,960, recall 0,978, mAP50 0,996 y mAP50-95 0,855, si bien estas cifras describen solo el dataset y no el video de demostracion. El sistema procesa a 13,9 FPS en una GPU Colab T4.
+El interés del proyecto es fundamentalmente práctico y educativo: demuestra cómo montar un contador industrial de bajo coste con modelos nano sobre hardware de gama media (se reportan 13,9 FPS en una GPU T4 de Colab). Es relevante como referencia para prototipos de edge AI en logística, aunque sus propias limitaciones declaradas (calibración asumida, conteo imperfecto, falta de pruebas con cinta parada o luz cambiante) lo sitúan lejos de un despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector YOLO26 (familia Ultralytics), variante nano; YOLOE-26n con prompts de texto en la demo |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Arquitectura | Pipeline de detección de objetos: YOLO26n (fine-tuned) y YOLOE-26n (vocabulario abierto) + ByteTrack para tracking + flujo óptico para velocidad de cinta |
+| Parametros totales | no disponible (variantes nano de la familia YOLO; el autor no publica el recuento) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision; los prompts de texto de YOLOE dependen del vocabulario) |
+| Idiomas soportados | no disponible (el modelo usa prompts de texto en inglés, p. ej. "parcel") |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | .pt (PyTorch, Ultralytics) |
+| Formato de pesos | .pt (PyTorch, formato Ultralytics) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de varias etapas encadenadas. En primer lugar, un detector nano de la familia YOLO26 localiza los paquetes en cada fotograma. Sobre esas detecciones, ByteTrack asigna y mantiene un identificador estable por paquete. A continuacion, una transformacion de perspectiva convierte coordenadas de pixel en centimetros, lo que permite estimar distancias y velocidades reales. Un paquete se contabiliza cuando cruza una linea virtual definida en la escena. Por ultimo, la velocidad de la cinta se estima mediante flujo optico sobre una franja de la propia cinta, y de ahi se deduce si esta en marcha o detenida.
+El componente entrenado es un YOLO26n ajustado por el autor sobre el dataset público "Box detection" de Ana Baltaretu (Roboflow, CC BY 4.0), compuesto por imágenes de cajas de cartón. El entrenamiento se realizó en Google Colab. El detector se emplea junto a ByteTrack, que asigna un ID a cada paquete y permite seguirlo entre fotogramas; el conteo se dispara cuando el centro del objeto cruza una línea definida. La velocidad por paquete se deriva del desplazamiento en píxeles convertido a centímetros por la homografía de calibración, y la velocidad de la cinta se estima con flujo óptico sobre una franja vacía de la propia cinta.
 
-El autor ajusto un YOLO26n sobre un conjunto de datos de deteccion de cajas de carton procedente de Roboflow (Box detection, de Ana Baltaretu, con licencia CC BY 4.0). No se documentan el numero de imagenes, el numero de epocas ni la composicion exacta del dataset. La validacion reportada sobre ese conjunto es precision 0,960, recall 0,978, mAP50 0,996 y mAP50-95 0,855. No obstante, el propio autor senala que el modelo ajustado fallo en el metraje de la demo, produciendo cajas sobredimensionadas, por lo que la demostracion recurre al YOLOE-26n preentrenado con prompts de texto. No se menciona uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de vision.
+El autor reporta que el modelo fine-tuned funcionó mal sobre el vídeo de demostración (cajas grandes y erróneas por domain shift entre el dataset de entrenamiento y el metraje real), por lo que la demo utiliza YOLOE-26n, un modelo preentrenado de vocabulario abierto que localiza objetos a partir de prompts de texto como "parcel". No se documentan detalles de hiperparámetros, número de épocas, aumentos de datos ni composición exacta del dataset más allá de su origen.
 
 ## Capacidades
 
-- Deteccion de objetos en tiempo real sobre secuencias de video, concretamente paquetes y cajas de carton sobre una cinta transportadora.
-- Seguimiento multiobjeto con identidad persistente por paquete mediante ByteTrack.
-- Conteo de objetos por cruce de linea virtual.
-- Estimacion de velocidad por paquete y de la cinta a partir de calibracion por transformacion de perspectiva y flujo optico.
-- Clasificacion del estado de la cinta (en marcha o detenida).
-- Deteccion guiada por texto en la variante YOLOE-26n, que permite especificar las clases de interes mediante prompts.
-- Ejecucion en el borde: el sistema completo corre a 13,9 FPS en una GPU T4.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling ni capacidades de agente, al no ser un modelo de lenguaje.
+- Detección de objetos en vídeo en tiempo real (paquetes/cajas sobre cinta transportadora).
+- Seguimiento multiobjeto con identidad persistente mediante ByteTrack.
+- Conteo por cruce de línea de conteo.
+- Estimación de velocidad por paquete a partir de desplazamiento temporal y calibración de perspectiva.
+- Estimación de velocidad de la cinta mediante flujo óptico.
+- Detección de estado de la cinta (en marcha o parada) según la model card, aunque el autor reconoce no haberla probado adecuadamente con cinta detenida.
+- Detección de vocabulario abierto con YOLOE-26n mediante prompts de texto.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido de los LLM.
 
 ## Casos de uso
 
-- Conteo de paquetes en lineas de clasificacion logistica: el sistema detecta cada bulto, le asigna un ID con ByteTrack y lo contabiliza al cruzar una linea virtual, lo que permite auditar el volumen procesado por turno sin intervencion manual.
-- Monitorizacion del estado de la cinta: mediante flujo optico sobre una franja de la cinta, el sistema distingue entre cinta en marcha y detenida, lo que sirve para detectar paradas no planificadas o microparadas en planta.
-- Estimacion de throughput y velocidad de transporte: la conversion de pixeles a centimetros permite calcular la velocidad de cada paquete y de la cinta en cm/s, util para ajustar la cadencia de la linea o detectar atascos.
-- Control de calidad en el borde con hardware de bajo coste: al ejecutarse a 13,9 FPS en una T4 y emplear un detector nano, el sistema es candidato a desplegarse en dispositivos con GPU modesta o aceleradores de borde junto a la cinta.
-- Prototipado rapido de analitica de video industrial: la combinacion de Ultralytics, ByteTrack y calibracion por perspectiva sirve como base para extender el sistema a otras clases de objetos o a otras cintas con cambios minimos.
-- Deteccion de incidencias por perdida de paquetes: la comparacion entre paquetes detectados y paquetes contados permite senalar posibles omisiones, util para senalar puntos de la linea donde se pierden bultos.
-- Investigacion y docencia en vision por computador aplicada: el repositorio documenta el flujo completo (deteccion, tracking, calibracion, conteo, estimacion de velocidad) e incluye graficas de entrenamiento, validacion y test, lo que lo hace util como ejemplo didactico.
+- Prototipo de conteo de paquetes en logística: el pipeline detecta cada paquete, le asigna un ID con ByteTrack y lo cuenta al cruzar una línea, lo que permite validar la idea de un contador automático de bajo coste antes de invertir en soluciones industriales.
+- Monitorización de velocidad de cinta en una línea de clasificación: el flujo óptico sobre una franja vacía proporciona una estimación continua de la velocidad, útil para detectar paradas o ralentizaciones no planificadas.
+- Estimación de throughput por paquete: combinando el conteo y la velocidad por paquete se puede calcular el ritmo de circulación y detectar cuellos de botella en la línea.
+- Base para un sistema de alertas de cinta parada: el estado de la cinta (en marcha/parada) puede alimentar reglas de negocio o notificaciones, aunque requiere validación previa con metraje real.
+- Proyecto educativo o de investigación en edge AI: sirve como ejemplo reproducible de integración de detector nano, tracker y calibración por homografía en un único pipeline ejecutable en una GPU T4.
+- Punto de partida para reentrenamiento con datos de fábrica: el autor propone etiquetar fotogramas de la cámara real y reentrenar el YOLO26n para eliminar el domain shift observado en la demo.
+- Demostración de detección de vocabulario abierto en entornos industriales: YOLOE-26n permite localizar objetos descritos por texto sin entrenamiento específico, útil para prototipado rápido en nuevas líneas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos cuantitativos publicados corresponden a la validacion del YOLO26n ajustado sobre el conjunto de datos de cajas de carton, no sobre el video de la demo ni sobre un benchmark estandar de la comunidad.
+Resultados de validación reportados por el autor sobre el dataset de cajas de cartón (no sobre el vídeo de demo):
 
-| Metrica | Valor (YOLO26n ajustado, validacion sobre su dataset) |
+| Metrica | Valor |
 |---|---|
 | Precision | 0,960 |
 | Recall | 0,978 |
 | mAP50 | 0,996 |
 | mAP50-95 | 0,855 |
-| FPS en Colab T4 (sistema completo) | 13,9 |
 
-Resultados de la ejecucion de demostracion:
+Rendimiento de la demo:
 
 | Metrica | Valor |
 |---|---|
-| Conteo del sistema | 9 |
+| FPS en Colab T4 | 13,9 |
+| Conteo del sistema | 9 paquetes |
 | Conteo manual | no medido |
-| Velocidad mediana de la cinta | 24,3 cm/s (estimacion) |
+| Velocidad mediana de cinta | 24,3 cm/s (estimación) |
 
-No se han publicado resultados en benchmarks estandar (COCO, MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El autor advierte explícitamente que las métricas de validación describen solo el dataset y no el vídeo de demostración, donde el modelo fine-tuned falló y se sustituyó por YOLOE-26n. No se han publicado comparaciones con otros sistemas de conteo en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (0,1 GB) y tratarse de un detector nano, la huella de memoria es reducida y compatible con GPUs de consumo.
-- GPU de referencia en la demo: NVIDIA T4 (Google Colab), con 13,9 FPS para el sistema completo (deteccion, tracking, calibracion y flujo optico).
-- GPU recomendadas: cualquier GPU con soporte CUDA capaz de ejecutar Ultralytics; una RTX 4090 o A100 ofreceria margen sobrado, aunque el sistema esta disenado para hardware modesto.
-- Cabe en GPU de consumo: si, al emplear un detector de escala nano; no se especifica el modelo concreto probado.
-- Opciones de despliegue: Ultralytics (Python), exportacion a formatos soportados por Ultralytics (ONNX, TensorRT, entre otros) segun la documentacion de la libreria; no se detallan integraciones con vLLM, llama.cpp u Ollama, que no aplican a un modelo de vision.
-- Latencia y throughput: 13,9 FPS en T4 segun la demo; no se publican latencias por etapa ni throughput en otro hardware.
+- VRAM estimada: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y el uso de variantes nano de YOLO, la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: el autor valida en una NVIDIA T4 (Colab); cualquier GPU consumer reciente (RTX 3060 en adelante) debería ser suficiente para las variantes nano.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM para las variantes nano en FP16.
+- Opciones de despliegue: Ultralytics (Python), exportación a TensorRT/ONNX para edge, y ejecución en CPU para prototipos de baja tasa de fotogramas.
+- Latencia y throughput: 13,9 FPS en T4 según el autor; no se reportan latencias por fotograma ni throughput en otros hardwares.
+- Hardware edge: el autor menciona como trabajo futuro ejecutarlo en un dispositivo edge real, por lo que no hay mediciones publicadas en ese escenario.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada para enfrentar este sistema con alternativas equivalentes (por ejemplo, otros contadores de cintas basados en YOLO o en detectores genericos). Se indica a continuacion lo que si puede compararse a nivel de familia de detectores, sin cifras de rendimiento del proyecto:
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Guardex Conveyor Counter (bhaskar1707) | Pipeline YOLO26n/YOLOE-26n + ByteTrack | no disponible (nano) | no aplica | mAP50-95 0,855 en dataset de cajas; 13,9 FPS en T4 | AGPL-3.0 | Hugging Face |
+| YOLOv8n / YOLO11n (Ultralytics) | Detector de objetos nano | no disponible | no aplica | Métricas COCO públicas de Ultralytics | AGPL-3.0 | Hugging Face / GitHub |
+| YOLOE (Ultralytics) | Detector de vocabulario abierto | no disponible | no aplica | Métricas públicas de Ultralytics | AGPL-3.0 | Hugging Face / GitHub |
+| ByteTrack (referencia de tracking) | Tracker multiobjeto | no aplica | no aplica | Métricas MOT públicas | MIT (repositorio original) | GitHub |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Guardex conveyor counter (YOLO26n/YOLOE-26n) | no disponible | no aplica | mAP50-95 0,855 en su dataset; 13,9 FPS en T4 | AGPL-3.0 | Hugging Face |
-| YOLO26n generico (Ultralytics) | no disponible | no aplica | no disponible en esta ficha | AGPL-3.0 | Ultralytics |
-| YOLOE-26n preentrenado | no disponible | no aplica | no disponible en esta ficha | AGPL-3.0 | Ultralytics |
-| Otros contadores de cinta basados en YOLO | no disponible | no aplica | no disponible | variable | no disponible |
+La comparativa es aproximada: el proyecto de Guardex no es un modelo único sino una integración, y no se han publicado benchmarks frente a estos sistemas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El tamano de la cinta se asumio como 120 x 60 cm, por lo que todas las velocidades son estimaciones no validadas.
-- El sistema puede omitir paquetes, lo que afecta directamente al conteo; en la demo el conteo manual no se midio, de modo que no hay verificacion del recuento.
-- No se probaron en el metraje situaciones de parada de cinta, ralentizacion ni cambios de iluminacion.
-- Los puntos de calibracion son especificos de la vista de camara empleada, por lo que el sistema no es directamente portable a otra instalacion sin recalibrar.
-- El modelo ajustado por el autor genero cajas erroneas y sobredimensionadas en el video de demo, lo que obligo a usar el modelo preentrenado YOLOE-26n; la calidad del ajuste sobre datos reales de produccion queda en entredicho.
-- Las metricas de validacion (precision 0,960, recall 0,978, mAP50 0,996, mAP50-95 0,855) describen solo el dataset de entrenamiento y no el rendimiento en produccion.
-- Licencia AGPL-3.0: el uso comercial en productos de codigo cerrado requiere una licencia distinta de Ultralytics, tal y como advierte el propio autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card contiene secciones sin completar ("WRITE YOUR PLAN OF ACTION HERE", "WRITE A FEW LINES"), lo que indica un proyecto en estado inicial y escasamente validado por la comunidad.
-- No se documentan sesgos de genero, raza u otros, al no tratarse de un modelo de lenguaje; el riesgo principal es de falsos negativos en deteccion y de calibracion incorrecta.
-- El proyecto declara el uso de herramientas de IA para su construccion, sin detallar cuales ni en que medida.
+- El tamaño real de la cinta no se conoce: se asumió 120 × 60 cm, por lo que todas las velocidades son estimaciones no validadas.
+- El conteo puede ser incorrecto: se pierden paquetes cuando la detección es débil.
+- El modelo fine-tuned mostró un domain shift severo sobre el vídeo de demo (cajas grandes y erróneas), lo que obligó a usar YOLOE-26n en su lugar.
+- No se probaron escenarios de cinta parada, cinta lenta, paquetes en contacto ni cambios de iluminación.
+- Los puntos de calibración son específicos de la vista de cámara de la demo; cualquier cambio de encuadre invalida la homografía.
+- La demo usa metraje de stock (Pexels) y no una cinta real propia.
+- Licencia AGPL-3.0: el uso comercial en productos cerrados requiere una licencia alternativa de Ultralytics.
+- El autor reconoce el uso de herramientas de IA en la construcción del proyecto.
+- No hay información sobre sesgos, alucinación (no aplica a un detector) ni rendimiento multilingüe; el prompt de texto está en inglés.
+- El repositorio es un proyecto personal con 0 likes y 103 descargas; no hay garantías de mantenimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bhaskar1707/guardex-conveyor-counter
-- Video de demostracion: https://huggingface.co/bhaskar1707/guardex-conveyor-counter/resolve/main/demo/annotated.mp4
-- Metraje de demo original (Pexels, Erkan Avanoglu): https://www.pexels.com/video/packages-moving-on-a-conveyor-belt-5903898/
-- Dataset de entrenamiento (Roboflow, Ana Baltaretu, Box detection, CC BY 4.0): https://universe.roboflow.com/ana-baltaretu/box-detection-xciah
-- Ultralytics (libreria y modelos, AGPL-3.0): https://github.com/ultralytics/ultralytics
+- Vídeo de demo: https://huggingface.co/bhaskar1707/guardex-conveyor-counter/resolve/main/demo/annotated.mp4
+- Metraje de demo (Pexels, Erkan Avanoglu): https://www.pexels.com/video/packages-moving-on-a-conveyor-belt-5903898/
+- Dataset de entrenamiento (Roboflow, Ana Baltaretu): https://universe.roboflow.com/ana-baltaretu/box-detection-xciah
+- Ultralytics (YOLO, YOLOE, ByteTrack): https://github.com/ultralytics/ultralytics
+- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html

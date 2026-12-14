@@ -1,0 +1,247 @@
+{
+  "schema": 2,
+  "id": "strangelab/embeddinggemma-2-mmproj-Q5_K_M-GGUF",
+  "slug": "strangelab-embeddinggemma-2-mmproj-q5_k_m-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/embeddinggemma-2-mmproj-Q5_K_M-GGUF",
+  "created_at": "2026-12-14T08:16:28.000Z",
+  "updated_at": "2026-12-14T08:18:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "embeddings",
+    "multimodal",
+    "audio",
+    "image",
+    "image-text-retrieval",
+    "audio-retrieval",
+    "openclaw",
+    "mmproj",
+    "feature-extraction",
+    "base_model:google/embeddinggemma-2",
+    "base_model:quantized:google/embeddinggemma-2",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 473369344,
+  "parameters_human": "473.4M",
+  "storage_bytes": 400291264,
+  "storage_human": "400 MB",
+  "context_length": null,
+  "base_model": "google/embeddinggemma-2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 photo queries, llama.cpp b13171",
+      "metric": "Q8_0 photo hits in first 1 of 192 files across 480 captions",
+      "value": 462
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 photo queries, llama.cpp b13171",
+      "metric": "Q8_0 photo hits in first 5 of 192 files across 480 captions",
+      "value": 480
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 photo queries, llama.cpp b13171",
+      "metric": "Q8_0 projector bytes",
+      "value": 554821056
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 photo queries, llama.cpp b13171",
+      "metric": "Q8_0 including Q8 language model bytes",
+      "value": 864676512
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 photo queries, llama.cpp b13171",
+      "metric": "Q5_K_M photo hits in first 1 of 192 files across 480 captions",
+      "value": 465
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 photo queries, llama.cpp b13171",
+      "metric": "Q5_K_M photo hits in first 5 of 192 files across 480 captions",
+      "value": 480
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 photo queries, llama.cpp b13171",
+      "metric": "Q5_K_M projector bytes",
+      "value": 400291264
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 photo queries, llama.cpp b13171",
+      "metric": "Q5_K_M including Q8 language model bytes",
+      "value": 710146720
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 audio queries, llama.cpp b13171",
+      "metric": "Q8_0 audio hits in first 1 of 192 files across 480 captions",
+      "value": 76
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 audio queries, llama.cpp b13171",
+      "metric": "Q8_0 audio hits in first 5 of 192 files across 480 captions",
+      "value": 198
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 audio queries, llama.cpp b13171",
+      "metric": "Q8_0 projector bytes",
+      "value": 554821056
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 audio queries, llama.cpp b13171",
+      "metric": "Q8_0 including Q8 language model bytes",
+      "value": 864676512
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 audio queries, llama.cpp b13171",
+      "metric": "Q5_K_M audio hits in first 1 of 192 files across 480 captions",
+      "value": 71
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 audio queries, llama.cpp b13171",
+      "metric": "Q5_K_M audio hits in first 5 of 192 files across 480 captions",
+      "value": 201
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 audio queries, llama.cpp b13171",
+      "metric": "Q5_K_M projector bytes",
+      "value": 400291264
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "96 photos and 96 recordings, 480 audio queries, llama.cpp b13171",
+      "metric": "Q5_K_M including Q8 language model bytes",
+      "value": 710146720
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 photo queries, llama.cpp b13171",
+      "metric": "Q8_0 photo hits in first 1 of 128 files across 320 captions",
+      "value": 306
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 photo queries, llama.cpp b13171",
+      "metric": "Q8_0 photo hits in first 5 of 128 files across 320 captions",
+      "value": 320
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 photo queries, llama.cpp b13171",
+      "metric": "Q8_0 projector bytes",
+      "value": 554821056
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 photo queries, llama.cpp b13171",
+      "metric": "Q8_0 including Q8 language model bytes",
+      "value": 864676512
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 photo queries, llama.cpp b13171",
+      "metric": "Q5_K_M photo hits in first 1 of 128 files across 320 captions",
+      "value": 303
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 photo queries, llama.cpp b13171",
+      "metric": "Q5_K_M photo hits in first 5 of 128 files across 320 captions",
+      "value": 320
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 photo queries, llama.cpp b13171",
+      "metric": "Q5_K_M projector bytes",
+      "value": 400291264
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 photo queries, llama.cpp b13171",
+      "metric": "Q5_K_M including Q8 language model bytes",
+      "value": 710146720
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 audio queries, llama.cpp b13171",
+      "metric": "Q8_0 audio hits in first 1 of 128 files across 320 captions",
+      "value": 47
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 audio queries, llama.cpp b13171",
+      "metric": "Q8_0 audio hits in first 5 of 128 files across 320 captions",
+      "value": 156
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 audio queries, llama.cpp b13171",
+      "metric": "Q8_0 projector bytes",
+      "value": 554821056
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 audio queries, llama.cpp b13171",
+      "metric": "Q8_0 including Q8 language model bytes",
+      "value": 864676512
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 audio queries, llama.cpp b13171",
+      "metric": "Q5_K_M audio hits in first 1 of 128 files across 320 captions",
+      "value": 52
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 audio queries, llama.cpp b13171",
+      "metric": "Q5_K_M audio hits in first 5 of 128 files across 320 captions",
+      "value": 155
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 audio queries, llama.cpp b13171",
+      "metric": "Q5_K_M projector bytes",
+      "value": 400291264
+    },
+    {
+      "task": "Caption retrieval in a mixed photo and audio index",
+      "dataset": "64 photos and 64 recordings, 320 audio queries, llama.cpp b13171",
+      "metric": "Q5_K_M including Q8 language model bytes",
+      "value": 710146720
+    }
+  ],
+  "sources": []
+}

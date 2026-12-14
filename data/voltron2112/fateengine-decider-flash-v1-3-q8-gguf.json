@@ -5,7 +5,7 @@
   "author": "Voltron2112",
   "url": "https://huggingface.co/Voltron2112/FateEngine-Decider-Flash-v1.3-Q8-GGUF",
   "created_at": "2026-12-13T07:23:57.000Z",
-  "updated_at": "2026-12-13T08:04:42.000Z",
+  "updated_at": "2026-12-13T08:23:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": 4841450496,
   "parameters_human": "4.84B",

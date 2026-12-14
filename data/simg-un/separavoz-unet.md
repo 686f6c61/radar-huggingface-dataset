@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Separavoz-unet es un modelo de separación de fuentes de audio orientado específicamente a la extracción de voz cantada (singing voice separation), desarrollado por el grupo SIMG de la Universidad de Navarra (simg-un). El modelo toma como entrada una mezcla musical y devuelve la pista vocal separada del acompañamiento instrumental, resolviendo un problema clásico en producción musical, karaoke automatizado, remasterización y análisis musicológico.
+Separavoz-UNet es un modelo de separación de fuentes de audio (audio-to-audio) desarrollado por el grupo simg-un, orientado específicamente a la separación de voz cantada (singing-voice separation) del resto de la mezcla musical. Está construido sobre una arquitectura U-Net con componentes de autoencoder, lo que lo sitúa en la familia de modelos de dominio de la señal que operan directamente sobre espectrogramas o representaciones de audio en lugar de sobre texto.
 
-Técnicamente se trata de una U-Net convolucional que opera sobre representaciones tiempo-frecuencia del audio, con 26.182.018 parámetros (aproximadamente 26,2 M) y un tamaño de repositorio de 0,1 GB. Se distribuye en formato safetensors bajo PyTorch y se integra en el pipeline `audio-to-audio` de Hugging Face.
+El modelo cuenta con 26.182.018 parámetros (aproximadamente 26 M), un tamaño de repositorio de 0,2 GB y se distribuye en formato PyTorch con pesos en safetensors. Está etiquetado para los idiomas español e inglés, aunque en un modelo de separación de audio la noción de "idioma" es residual (probablemente refleja el idioma de la documentación o de los datasets de entrenamiento) y no implica capacidades lingüísticas en el sentido habitual.
 
-Es relevante por su especialización: frente a separadores genéricos de cuatro tallos (voces, batería, bajo, otros), este modelo se centra en el binomio voz/instrumental, lo que permite arquitecturas más ligeras y despliegue en entornos con recursos limitados. Su licencia derivada de MUSDB18 restringe el uso a investigación, y el acceso está condicionado (gated) en Hugging Face.
+Su relevancia es acotada pero concreta: cubre una tarea de nicho (separación de voz cantada) con un modelo pequeño, desplegable en hardware modesto, y con una licencia de investigación restrictiva (musdb18-research-only) que condiciona su uso comercial. El acceso está restringido (gated) en Hugging Face, por lo que requiere aceptar condiciones antes de la descarga.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net convolucional sobre representación tiempo-frecuencia (autoencoder) |
-| Parámetros totales | 26.182.018 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa ventanas de audio; longitud de ventana no especificada) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | es, en |
+| Arquitectura | U-Net con componentes de autoencoder (audio-to-audio) |
+| Parametros totales | 26.182.018 (~26 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | No disponible (pesos en PyTorch/safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | es, en (etiquetado en metadatos; relevancia limitada en separación de audio) |
 | Licencia | musdb18-research-only (uso restringido a investigación) |
-| Formato de pesos | safetensors (librería PyTorch) |
+| Formato de pesos | PyTorch, safetensors |
+| Pipeline | audio-to-audio |
+| Tamano del repositorio | 0,2 GB |
+| Acceso | Restringido (gated) en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de autoencoder tipo U-Net aplicado a la separación de fuentes: la señal de audio se transforma a un dominio tiempo-frecuencia (presumiblemente espectrograma de magnitud) y la red aprende una máscara o una reconstrucción directa del componente vocal. La elección de U-Net es habitual en esta tarea porque permite combinar contexto global (camino descendente) con resolución fina en frecuencia y tiempo (conexiones skip), algo crítico para preservar la inteligibilidad y el timbre de la voz.
+La arquitectura es una U-Net con componentes de autoencoder, un diseño clásico en separación de fuentes de audio. La U-Net opera sobre representaciones tiempo-frecuencia (típicamente espectrogramas de magnitud o complejos), con un encoder que reduce la resolución y un decoder que la reconstruye mediante conexiones de salto (skip connections). Este esquema permite capturar tanto estructura global (contexto temporal amplio) como detalles finos (armónicos y transitorios), lo que resulta adecuado para aislar la voz cantada del acompañamiento instrumental.
 
-No se dispone de información detallada sobre el volumen de datos de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de aumento de datos, RLHF o ajuste fino específico. La licencia declarada (musdb18-research-only) sugiere que el entrenamiento se apoya en MUSDB18 o derivados, el corpus de referencia para separación musical. El tamaño del repositorio (0,1 GB) es coherente con un modelo compacto de 26 M de parámetros en safetensors.
+No se dispone de información detallada sobre el número de tokens de audio, la composición exacta del dataset de entrenamiento, ni si se emplearon técnicas de aumento de datos, pérdidas específicas (L1, MSE, pérdida espectral) o entrenamiento adversarial. La licencia musdb18-research-only sugiere que el entrenamiento o la evaluación se apoyan en el dataset MUSDB18, un corpus estándar de mezclas musicales con pistas separadas (voces, batería, bajo, otros). No se documenta el uso de RLHF/DPO, algo esperable en un modelo de audio-to-audio. Tampoco se mencionan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Separación de voz cantada frente a acompañamiento instrumental en mezclas musicales.
-- Procesamiento de audio en pipeline `audio-to-audio` (entrada de audio, salida de audio).
-- Soporte declarado de los idiomas es y en, lo que sugiere entrenamiento con material vocal en castellano e inglés.
-- Arquitectura compacta apta para inferencia en CPU o GPU de gama baja.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No se documentan capacidades de visión, audio-texto ni transcripción.
+- Separación de voz cantada (vocals) del resto de la mezcla musical (audio-to-audio).
+- Procesamiento de audio en formato tiempo-frecuencia mediante U-Net.
+- Operación sobre mezclas musicales estéreo o mono (según el pipeline estándar de separación).
+- Etiquetado multilingüe (es, en) en metadatos, sin implicaciones claras en la tarea de audio.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a este tipo de modelo).
+- No se documentan capacidades de visión, audio-texto ni modo "thinking".
 
 ## Casos de uso
 
-- Producción de karaoke y pistas de acompañamiento: el modelo aísla la voz principal para generar versiones instrumentales de canciones, útil en estudios pequeños que no disponen de stems originales.
-- Remasterización y remezcla: separar la voz permite reequilibrar niveles, aplicar compresión o reverb sobre la pista vocal sin afectar al resto de la mezcla.
-- Análisis musicológico y music information retrieval: extraer la línea vocal facilita tareas posteriores como estimación de tono, alineación letra-audio o análisis melódico.
-- Creación de datasets vocales: generar corpus de voz cantada a partir de grabaciones mezcladas para entrenar otros sistemas (síntesis, conversión de voz).
-- Edición de audio para podcast y vídeo: eliminar o atenuar música de fondo cuando no se dispone de la pista original, aunque el modelo está orientado a voz cantada y no a voz hablada.
-- Docencia e investigación en procesamiento de audio: modelo ligero y de referencia para experimentar con arquitecturas U-Net en separación de fuentes con recursos limitados.
-- Preprocesado en pipelines de transcripción de letras: aislar la voz antes de un sistema ASR mejora la relación señal-ruido y la precisión de la transcripción.
+- **Karaoke automatizado**: el modelo aísla la pista vocal de una mezcla musical, permitiendo generar versiones instrumentales para karaoke sin necesidad de stems originales. Su tamaño de ~26 M parámetros lo hace viable en servidores modestos o incluso en dispositivos con GPU integrada.
+- **Producción musical y remezclas**: ingenieros de sonido pueden extraer la voz cantada para remezclar, aplicar efectos o reutilizar la interpretación en nuevas composiciones. La separación vocal es una operación previa habitual en flujos de remasterización.
+- **Transcripción de letras y análisis vocal**: como paso previo a sistemas de reconocimiento de voz o de transcripción de letras, aislar la voz mejora la relación señal-ruido y facilita el trabajo de modelos ASR o de alineamiento de letras.
+- **Investigación en MIR (Music Information Retrieval)**: evaluación de algoritmos de separación, comparación de métricas SDR/SIR/SAR sobre MUSDB18 y desarrollo de nuevas arquitecturas, dado que la licencia está explícitamente orientada a investigación.
+- **Educación musical y práctica de canto**: generación de pistas de acompañamiento para estudiantes que quieren cantar sobre la base instrumental sin la voz original.
+- **Preprocesado para datasets de audio**: limpieza de corpus musicales para entrenar otros modelos (clasificación de género, detección de emociones, etc.) eliminando la voz cantada cuando no es relevante.
+- **Accesibilidad y adaptación de contenido**: creación de versiones instrumentales para entornos donde la voz cantada interfiere (locuciones, audiodescripción, doblaje).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con los pesos en precisión nativa (26 M de parámetros, ~105 MB en fp32); el consumo real depende de la longitud de las ventanas de audio procesadas.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de memoria; una RTX 3060 o superior es más que suficiente. Para lotes grandes de audio, A100 o H100 aportan throughput, pero no son necesarias.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU.
-- Opciones de despliegue: PyTorch nativo (transformers/`audio-to-audio`), exportación a ONNX o TorchScript para producción; no se documenta soporte directo en llama.cpp, Ollama o vLLM (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM estimada para inferencia**: con ~26 M parámetros en precisión FP32, el modelo ocupa aproximadamente 100 MB de pesos; en FP16, unos 50 MB. La VRAM efectiva depende del tamaño de los segmentos de audio procesados y del buffer de espectrogramas, pero en cualquier caso es inferior a 1-2 GB para segmentos típicos.
+- **GPU recomendadas**: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; también funciona en CPU para segmentos cortos, aunque con mayor latencia.
+- **Cabe en GPU consumer**: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
+- **Opciones de despliegue**: PyTorch nativo (librería declarada), exportación a ONNX o TorchScript para inferencia optimizada. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de audio-to-audio).
+- **Latencia y throughput estimados**: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto / ventana | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| simg-un/separavoz-unet | 26,2 M | Separación voz/instrumental | no disponible | musdb18-research-only | Gated en HF |
-| Demucs (Meta) | ~80 M (v4 htdemucs) | Separación 4 tallos | no disponible | MIT | Pública |
-| Spleeter (Deezer) | ~20 M (2 stems) | Separación 2/4/5 tallos | no disponible | MIT | Pública |
-| Open-Unmix (SigSep) | ~10-30 M | Separación 4 tallos | no disponible | MIT | Pública |
+| separavoz-unet (simg-un) | ~26 M | No disponible | Separación de voz cantada | musdb18-research-only | Gated en HF |
+| Demucs (Meta) | ~80-300 M según variante | No aplica (audio) | Separación de fuentes (4 stems) | MIT (variantes) | Público en GitHub/HF |
+| Spleeter (Deezer) | ~20-80 M | No aplica (audio) | Separación de fuentes (2/4/5 stems) | MIT | Público en GitHub |
+| Open-Unmix (UMX) | ~10-30 M | No aplica (audio) | Separación de fuentes | MIT | Público en GitHub |
 
-La comparativa se basa en características públicas de modelos de referencia del sector; no se dispone de métricas de calidad comparadas (SDR, SIR) para separavoz-unet en la información proporcionada. Frente a Demucs, este modelo es más ligero y especializado en un único par de tallos; frente a Spleeter y Open-Unmix, su licencia restringida limita el uso comercial.
+Los datos de parámetros de los modelos comparables son aproximados y orientativos; no se dispone de una comparativa de rendimiento (SDR/SIR/SAR) en la información proporcionada. La principal diferencia de separavoz-unet frente a Demucs, Spleeter u Open-Unmix es su licencia restrictiva (musdb18-research-only) y su acceso gated, lo que limita su uso comercial y su adopción directa en producción.
 
 ## Limitaciones y advertencias
 
-- Licencia `musdb18-research-only`: el uso comercial está prohibido o gravemente restringido; debe revisarse el texto completo de la licencia antes de cualquier despliegue en producción.
-- Acceso condicionado (gated): es necesario aceptar las condiciones en Hugging Face para descargar los pesos, lo que añade fricción a pipelines automatizados.
-- Sesgos potenciales derivados del corpus de entrenamiento: si MUSDB18 está dominado por música occidental, el rendimiento puede degradarse en géneros no representados (flamenco, música tradicional, etc.).
-- Riesgo de artefactos y sangrado instrumental en la pista vocal, especialmente en mezclas densas o con reverberación elevada.
-- El soporte de idiomas (es, en) se refiere al material vocal de entrenamiento; no implica capacidades lingüísticas del modelo.
-- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni razonamiento; cualquier expectativa en ese sentido es incorrecta.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas, por lo que se recomienda una evaluación propia con el corpus objetivo.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: ecosistema de validación muy limitado.
+- **Licencia restrictiva**: musdb18-research-only implica que el uso comercial no está permitido sin autorización explícita; cualquier despliegue en producto requiere revisar los términos o contactar con el autor.
+- **Acceso gated**: la descarga requiere aceptar condiciones en Hugging Face, lo que añade fricción a pipelines automatizados.
+- **Riesgo de artefactos de separación**: como todo modelo de separación de fuentes, puede introducir artefactos espectrales, "bleeding" (restos de instrumentos en la pista vocal) o pérdida de armónicos en pasajes complejos.
+- **Dependencia del dominio**: entrenado presumiblemente sobre MUSDB18, su rendimiento puede degradarse en géneros musicales subrepresentados (música clásica, electrónica experimental, voces corales densas).
+- **Sin benchmarks publicados**: no hay métricas objetivas (SDR, SIR, SAR) en la información disponible, por lo que la evaluación cualitativa es obligatoria antes de adoptarlo.
+- **Idiomas**: el etiquetado es/en no debe interpretarse como capacidad multilingüe en el sentido de modelos de lenguaje; la separación vocal es independiente del idioma.
+- **Documentación escasa**: 6 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por la comunidad.
+- **Sesgos**: no documentados, pero plausibles sesgos hacia voces y estilos presentes en el dataset de entrenamiento (probablemente pop/rock occidental).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/simg-un/separavoz-unet
-- Grupo SIMG, Universidad de Navarra: no disponible en la información proporcionada
-- Paper asociado: no disponible
-- Repositorio de código: no disponible
-- Demo: no disponible
+- Hugging Face: https://huggingface.co/simg-un/separavoz-unet
+- MUSDB18 (dataset de referencia sugerido por la licencia): https://sigsep.github.io/datasets/musdb.html
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

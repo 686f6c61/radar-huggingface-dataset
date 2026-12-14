@@ -2,90 +2,104 @@
 
 ## Resumen
 
-Qwen2.5-VL-3B-UI-Grounding-SFT es un adaptador LoRA (PEFT) de ajuste supervisado (SFT) construido sobre el modelo vision-lenguaje Qwen2.5-VL-3B-Instruct de Alibaba Qwen. Lo desarrolla OwaizShaikh y su proposito concreto es el *grounding* de elementos de interfaz: dada una captura de pantalla y una descripcion textual de un control (un boton, un campo de formulario, una etiqueta de accion), el modelo devuelve coordenadas de caja delimitadora en formato JSON estructurado `{"bbox": [x1, y1, x2, y2], "label": "..."}`.
+Qwen2.5-VL-3B-UI-Grounding-SFT es un adaptador LoRA (entrenado con QLoRA de 4 bits) sobre el modelo vision-lenguaje Qwen/Qwen2.5-VL-3B-Instruct, desarrollado por OwaizShaikh. Su proposito es convertir una imagen de interfaz de usuario y una etiqueta de destino en coordenadas de pixeles en formato JSON estricto (`{"bbox": [x1, y1, x2, y2], "label": "..."}`), es decir, resolver la tarea de *UI grounding* o localizacion de elementos de interfaz.
 
-El modelo no es un modelo completo, sino un adaptador de aproximadamente 0,1 GB que se carga junto al modelo base de 3B parametros. Esta pensado para integrarse en agentes de uso de ordenador (Computer Use Agents), pipelines de pruebas automatizadas de UI y flujos RPA donde se necesita traducir instrucciones en lenguaje natural a coordenadas accionables sobre la pantalla. Su relevancia radica en la ligereza: al apoyarse en un base de 3B, puede ejecutarse en GPUs de consumo y desplegarse en entornos con recursos limitados, algo que los modelos de grounding de mayor tamano no permiten.
+El adaptador es deliberadamente pequeno: solo 7.372.800 parametros entrenables (0,1960% del total del modelo base) y un repositorio de 0,1 GB, lo que refleja un ejercicio de validacion tecnica del pipeline de fine-tuning QLoRA y de la alineacion de esquema de salida mas que un modelo de produccion. Se entreno en 15 epocas sobre maquetas sinteticas de UI de 640x360 en una unica GPU Tesla T4 en aproximadamente 2 minutos y 11 segundos.
 
-El ajuste se realizo con QLoRA en 4 bits (NF4) sobre una GPU T4 de Google Colab, con un conjunto de datos sintetico pequeno de capturas de UI. La licencia es Apache 2.0, heredada del modelo base, y el idioma declarado es unicamente ingles.
+Su relevancia es doble: por un lado demuestra como un adaptador minimo puede imponer un contrato de salida estricto (JSON sin cercas Markdown) y mejorar la eficiencia de tokens y la estabilidad de latencia frente al modelo base; por otro, expone con claridad las limitaciones de entrenar solo con ejemplos positivos en dominios sinteticos de baja resolucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer vision-lenguaje Qwen2.5-VL-3B-Instruct |
-| Parametros totales | 3B (modelo base); adaptador de ~0,1 GB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-VL-3B-Instruct) |
-| Tipos de cuantizacion | QLoRA 4 bits NF4 para el entrenamiento; el adaptador se puede combinar con el base en fp16 o cuantizado |
-| Idiomas soportados | Ingles |
+| Arquitectura | Adaptador LoRA sobre transformer vision-lenguaje Qwen2.5-VL (modelo base) |
+| Parametros totales | No disponible (adaptador: 7.372.800 parametros entrenables, 0,1960% del base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-VL-3B-Instruct) |
+| Tipos de cuantizacion | Entrenado en QLoRA 4-bit NF4; el adaptador se publica en safetensors para cargar sobre el base |
+| Idiomas soportados | Ingles (`en` segun la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-VL-3B-Instruct, un transformer multimodal que procesa imagenes y texto para generar respuestas. La innovacion del ajuste no esta en la arquitectura del base, sino en la especializacion: se entreno con QLoRA en 4 bits (NF4) para que, ante un prompt que describe un elemento de UI y una captura de pantalla, el modelo genere exclusivamente JSON con la caja delimitadora y la etiqueta del elemento. El entrenamiento se realizo en una unica GPU T4 de Google Colab, lo que condiciona el tamano y la diversidad del dataset.
+El adaptador se aplica sobre Qwen2.5-VL-3B-Instruct, un modelo vision-lenguaje de la familia Qwen2.5-VL (referencia arXiv:2502.13923). El fine-tuning emplea QLoRA de 4 bits en formato NF4 con rango `r=16`, `lora_alpha=32`, `lora_dropout=0.05` y modulos objetivo `q_proj`, `k_proj`, `v_proj` y `o_proj`. El entrenamiento se ejecuto durante 15 epocas con tamano de lote 1, acumulacion de gradiente 3 (45 pasos totales), tasa de aprendizaje `2e-4` y precision `fp16` sobre una unica NVIDIA Tesla T4, con una duracion de unos 2 minutos y 11 segundos y una perdida que descendio de 0,4384 a 0,0009.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor indica que el conjunto de datos es sintetico y pequeno, y recomienda ampliar el ajuste fino con capturas reales anotadas antes de llevar el modelo a produccion. La innovacion practica es el formato de salida estructurado y parseable, disenado para ser consumido directamente por automatizaciones.
+Los datos de entrenamiento son maquetas sinteticas de interfaz de 640x360, disenadas para validar el pipeline completo de QLoRA y la alineacion del esquema de salida. La innovacion practica no reside en la arquitectura, sino en el contrato de salida: el adaptador produce JSON crudo con la clave `"bbox"` en lugar del `"bbox_2d"` envuelto en cercas Markdown que emite el modelo base, reduciendo la necesidad de post-procesado. La model card no detalla el volumen exacto del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Localizacion de elementos de UI en capturas de pantalla y devolucion de coordenadas `[x1, y1, x2, y2]` en JSON.
-- Extraccion estructurada de etiquetas junto a la caja delimitadora.
-- Procesamiento de imagen y texto de forma conjunta (image-text-to-text).
-- Generacion de salidas parseables pensadas para automatizacion y parsing posterior.
-- Capacidad conversacional heredada del modelo base Qwen2.5-VL-3B-Instruct.
-- Soporte de tool calling y funciones: no disponible en la informacion proporcionada para el adaptador.
-- Capacidades de agente multi-paso: no documentadas para el adaptador; el autor lo situa como componente de agentes de uso de ordenador.
-- Capacidades multilingues: solo ingles declarado.
-- Modo thinking, vision avanzada o audio: no disponible; el adaptador se centra en grounding visual de UI.
+- Localizacion de elementos de interfaz: dado un screenshot y una etiqueta, devuelve un *bounding box* en pixeles con esquema JSON estricto.
+- Salida estructurada determinista: JSON crudo con claves `"bbox"` y `"label"`, sin cercas Markdown, con 100% de coincidencia de esquema en las pruebas publicadas.
+- Razonamiento semantico sobre etiquetas: resuelve parafrasis de intencion (por ejemplo, "permanently remove this item" hacia el boton "Delete") con IoU del 100% en el caso de prueba reportado.
+- Comprension de imagenes de UI: botones, campos de entrada y acciones de modales en maquetas de baja resolucion.
+- Eficiencia de tokens: 30,0 tokens de salida por consulta frente a 41,0 del base (−26,8%).
+- Estabilidad de latencia: desviacion tipica de ±161,6 ms frente a ±919,6 ms del base (5,7 veces mas ajustada).
+- No soporta de forma fiable la abstención ante elementos ausentes (limitacion documentada).
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de UI: el modelo recibe una captura de la aplicacion y la descripcion de un control ("boton Enviar pedido") y devuelve sus coordenadas para que el framework de testing haga clic en el lugar correcto, reduciendo selectores fragiles basados en DOM.
-- Agentes de uso de ordenador (CUA): integrado como modulo de percepcion que traduce instrucciones en lenguaje natural a coordenadas accionables sobre la pantalla, habilitando flujos de automatizacion de escritorio.
-- RPA ligero: en pipelines de robotica de procesos empresariales, el modelo localiza campos de formulario y botones en capturas de sistemas legacy sin API, permitiendo rellenar y enviar formularios de forma automatizada.
-- Asistencia a accesibilidad: dado un screenshot, localizar controles descritos por el usuario para guiar interacciones o resaltar elementos en pantallas complejas.
-- Demos interactivas y prototipado: el autor ofrece un Space de Gradio para probar predicciones de grounding y validar el comportamiento antes de integrarlo en un producto.
-- Extraccion de metadatos de interfaz: generar inventarios de elementos (etiqueta + bbox) a partir de capturas para documentacion, auditoria de UI o generacion de datasets de entrenamiento.
-- Verificacion visual en CI/CD: comprobar que un elemento esperado aparece en la posicion correcta tras un despliegue, usando las coordenadas devueltas como asercion geometrica.
+- Automatizacion de pruebas de interfaz: el adaptador puede localizar botones y campos en capturas de pantalla para generar acciones de clic en frameworks de test end-to-end, aprovechando la salida JSON determinista que evita parsers fragiles.
+- Agentes de navegacion web: integrado en un bucle de agente que recibe la captura del navegador y necesita coordenadas para interactuar, con la ventaja de una latencia mas estable (cola de 2.949,1 ms frente a 4.903,8 ms del base) que reduce timeouts en produccion.
+- Asistencia a la accesibilidad: dado un screenshot, localizar controles etiquetados para generar mapas de interaccion o resaltados asistidos, siempre que se validen en el dominio objetivo.
+- Extraccion de elementos en pipelines de documentacion: identificar posiciones de botones en mockups de baja resolucion (640x360) para anotacion automatica o comparacion de disenos.
+- Prototipado rapido de RPA visual: sustituir selectores CSS/XPath por localizacion visual en aplicaciones heredadas donde el DOM no es accesible, usando la salida `bbox` como coordenada de clic.
+- Investigacion sobre QLoRA y alineacion de esquemas: servir como referencia reproducible (entrenamiento en T4 de ~2 minutos) para estudiar como un adaptador minimo impone contratos de salida estrictos y mejora la eficiencia de tokens.
+- Evaluacion comparativa de grounding: usado como linea base ligera para medir IoU y determinismo antes de escalar a datasets de mayor resolucion como ScreenSpot, Rico u OSWorld.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor recomienda evaluar con IoU, Point-in-Box accuracy y validez del JSON sobre un conjunto de test reservado antes de desplegar en produccion.
+| Benchmark / split | Modelo | JSON valido | Esquema `"bbox"` | IoU medio |
+|---|---|---|---|---|
+| UI sintetica reservada (`eval_ds`) | Base Qwen2.5-VL-3B-Instruct | 100,0% | - | 0,0% |
+| UI sintetica reservada (`eval_ds`) | SFT (este adaptador) | 100,0% | 100,0% | 95,11% |
+| Fotogramas de video extraidos (480x270) | Base Qwen2.5-VL-3B-Instruct | 100,0% | 0,0% (`"bbox_2d"`) | 0,0% |
+| Fotogramas de video extraidos (480x270) | SFT (este adaptador) | 100,0% | 100,0% | 20,27% |
+
+| Metrica (n=10 ejecuciones, Tesla T4) | Base | SFT | Mejora |
+|---|---|---|---|
+| Tokens de salida por consulta | 41,0 ± 0,0 | 30,0 ± 0,0 | −26,8% |
+| Latencia media (IC 95%) | 2.695,8 ms [2.125,8; 3.265,7] | 2.661,0 ms [2.560,9; 2.761,2] | SD 5,7 veces mas ajustada |
+| Peor latencia | 4.903,8 ms | 2.949,1 ms | −39,9% en cola |
+| Determinismo de salida | 100% (2/2 unicos en 10 ejecuciones) | 100% (2/2 unicos en 10 ejecuciones) | Determinista |
+| Esquema de salida | `"bbox_2d"` con cercas Markdown | `"bbox"` JSON directo | 100% de coincidencia |
+
+Prueba de estres y latencia (Tesla T4): OCR exacto ("Submit") 2.374,1 ms con acierto; parafrasis de intencion ("permanently remove this item") 2.875,6 ms con IoU del 100% sobre "Delete"; elemento ausente ("Download PDF Report") 2.566,6 ms con caja alucinada (limitacion conocida del SFT solo positivo). Latencia media de la suite de 3 consultas: 2.605,4 ms, un 14,1% mas rapida que la linea base (3.031,8 ms).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base de 3B en fp16 requiere aproximadamente 6-8 GB; en cuantizacion de 4 bits puede bajar a unos 3-4 GB. El adaptador anade un consumo marginal (~0,1 GB).
-- GPU recomendadas: T4 (entorno usado para el entrenamiento), RTX 3060/4060/4090, A10, L4, A100 y H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16 y en tarjetas de 4-6 GB con cuantizacion.
-- Opciones de despliegue: transformers con PEFT, vLLM (si soporta el base Qwen2.5-VL), llama.cpp/Ollama para variantes cuantizadas del base, TGI y Gradio para demos.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la resolucion de las capturas.
+- VRAM estimada: no disponible de forma explicita; el adaptador ocupa 0,1 GB y se entreno en QLoRA 4-bit NF4 sobre una Tesla T4 (16 GB), por lo que la inferencia cuantizada en 4 bits deberia caber en GPUs de consumo con 8-16 GB, aunque no se publica una medicion directa.
+- GPU recomendadas: Tesla T4 (validada en la model card); GPUs con al menos 16 GB para cargar el base en 4 bits con holgura. Para fp16 del base de 3B se recomienda 12-16 GB.
+- GPU de consumo: previsiblemente viable en RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 con cuantizacion, si bien no se aportan cifras medidas.
+- Opciones de despliegue: PEFT sobre transformers (carga del adaptador sobre Qwen2.5-VL-3B-Instruct); vLLM, TGI, llama.cpp u Ollama no estan documentados para este adaptador.
+- Latencia: ~2,6 s de media por consulta en Tesla T4 con la suite de 3 consultas; ~2,37-2,88 s por caso individual. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-VL-3B-UI-Grounding-SFT | 3B (adaptador LoRA) | no disponible | Grounding de UI y bbox JSON | Apache 2.0 | Hugging Face |
-| Qwen2.5-VL-3B-Instruct | 3B | no disponible | Vision-lenguaje general | Apache 2.0 | Hugging Face |
-| Florence-2 (referenciado por el autor) | no disponible | no disponible | Grounding visual y UI | MIT (segun el proyecto original) | Hugging Face / Space del autor |
+| Qwen2.5-VL-3B-UI-Grounding-SFT (este) | Adaptador de 7,37 M sobre base 3B | No disponible | UI grounding con JSON estricto | Apache 2.0 | Hugging Face (101 descargas) |
+| Qwen/Qwen2.5-VL-3B-Instruct (base) | 3B | No disponible | Vision-lenguaje general | Apache 2.0 | Hugging Face |
+| Otros adaptadores de UI grounding de la comunidad | No disponible | No disponible | Grounding especializado | Variable | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks de terceros ni de modelos comparables con metricas publicadas en la informacion proporcionada; la comparativa se limita al modelo base y a alternativas genericas.
 
 ## Limitaciones y advertencias
 
-- Diversidad de entrenamiento limitada: el adaptador v1 se entreno con un conjunto sintetico pequeno; la precision en paginas web complejas, apps moviles, dashboards densos o layouts desconocidos es limitada.
-- Precision de coordenadas y alucinacion: puede producir bboxes imprecisas o identificar mal elementos solapados o ambiguos, especialmente en capturas de baja resolucion o con mucho ruido visual.
-- Sesgos heredados: al ser un adaptador sobre Qwen2.5-VL-3B-Instruct, hereda sesgos, errores de OCR y suposiciones visuales del modelo base.
-- Idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Uso fuera de alcance: no apto para decisiones medicas, legales, financieras o de seguridad critica sin verificacion humana.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento.
-- Recomendacion de validacion: verificar siempre las coordenadas (comprobaciones de limites o revision humana) antes de disparar clics o envios automaticos, y ampliar el ajuste fino con datos anotados reales antes de produccion.
+- Entrenado exclusivamente con maquetas sinteticas de 640x360: el rendimiento cae drasticamente en fotogramas de video de 480x270 (IoU 20,27% frente a 95,11% en el dominio sintetico), lo que evidencia un sobreajuste al dominio de entrenamiento.
+- SFT solo con ejemplos positivos: ante elementos ausentes, el modelo alucina una caja en lugar de abstenerse (caso "Download PDF Report").
+- No apto para UI de produccion de alta resolucion sin reentrenar con datasets multi-resolucion (ScreenSpot, Rico, OSWorld).
+- Idioma limitado al ingles segun la model card.
+- Riesgo de alucinacion de coordenadas fuera del dominio entrenado.
+- Requiere cargar el modelo base completo ademas del adaptador; el repositorio de 0,1 GB no es autonomo.
+- Licencia Apache 2.0 permite uso comercial, pero la idoneidad tecnica para produccion no esta validada.
+- Sin senales de adopcion (0 likes, 101 descargas) ni mantenimiento posterior a la publicacion.
+- No se documentan sesgos especificos ni evaluaciones de robustez fuera del benchmark sintetico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OwaizShaikh/Qwen2.5-VL-3B-UI-Grounding-SFT
+- Hugging Face: https://huggingface.co/OwaizShaikh/Qwen2.5-VL-3B-UI-Grounding-SFT
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
 - Paper Qwen2.5-VL: https://arxiv.org/abs/2502.13923
-- Paper de referencia (arxiv:1910.09700): https://arxiv.org/abs/1910.09700
-- Demo UI Grounding (Space): https://huggingface.co/spaces/OwaizShaikh/florence2-ui-grounding
 - Perfil del autor: https://huggingface.co/OwaizShaikh

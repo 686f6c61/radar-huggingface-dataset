@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Moonshine Tiny TR es un modelo de reconocimiento automático del habla (ASR) especializado en turco, desarrollado por el usuario ekremcet a partir del modelo base UsefulSensors/moonshine-tiny. Se trata de un encoder-decoder compacto de 20 millones de parámetros que hereda la arquitectura Moonshine y la adapta al turco mediante un tokenizador BPE propio de 8.192 tokens y un proceso de destilación con Whisper-Large como profesor para las etiquetas de puntuación y mayúsculas. El resultado es un modelo capaz de transcribir audio de 16 kHz de longitud variable sin el relleno fijo de 30 segundos que impone Whisper.
+Moonshine Tiny TR es un modelo de reconocimiento automático del habla (ASR) para turco, desarrollado por el usuario ekremcet a partir de la arquitectura Moonshine de Useful Sensors. Se trata de un encoder-decoder compacto de 20 millones de parámetros, destilado y optimizado específicamente para transcribir habla turca con puntuación y mayúsculas correctas, algo poco habitual en modelos ASR de este tamaño. Su principal atractivo es la eficiencia: el paquete INT8 ONNX ocupa apenas 21,45 MB y funciona en el navegador mediante Transformers.js con WebGPU o WASM, además de en Python con la librería transformers.
 
-Su relevancia radica en la combinación de tamaño reducido, licencia MIT y distribución dual en PyTorch (safetensors) y ONNX cuantizado a INT8, lo que permite ejecutarlo en el navegador vía Transformers.js con WebGPU o WASM y en CPU a velocidades de 40 a 90 veces el tiempo real. Con 39 descargas y publicado a finales de 2026, es un modelo nicho orientado a aplicaciones de borde y transcripción en turco con puntuación y mayúsculas nativas.
+El modelo parte de los pesos preentrenados de moonshine-tiny (front-end acústico convolucional y seis capas de encoder y decoder) y sustituye el tokenizador original por un BPE turco de 8.192 tokens que reduce entre 1,9 y 2,15 veces el número de tokens por frase respecto al tokenizador inglés. La entrada es audio crudo a 16 kHz de longitud variable, sin el relleno fijo de 30 segundos que impone Whisper, lo que reduce el coste computacional en clips cortos.
 
-La propuesta encaja en escenarios donde el coste por inferencia y la privacidad pesan más que la precisión absoluta: subtitulado local, asistentes de voz en navegador o procesamiento de audio en dispositivos sin GPU dedicada.
+Es relevante ahora porque demuestra que un ASR utilizable en producción para un idioma concreto puede caber en un navegador y ejecutarse a 40-90 veces el tiempo real en CPU, con un WER normalizado de entre el 16,68 % y el 19,63 % en cuatro conjuntos de test turcos sellados. Está publicado con licencia MIT, lo que facilita su integración comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer (MoonshineForConditionalGeneration) |
-| Parametros totales | 20.014.848 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 posiciones (max_position_embeddings del decoder); audio de entrada de longitud variable a 16 kHz |
-| Tipos de cuantizacion | INT8/UINT8 (ONNX quantized), FP32 (ONNX y safetensors) |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | Transformer encoder-decoder (MoonshineForConditionalGeneration) |
+| Parámetros totales | 20.014.848 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | max_position_embeddings = 512 tokens de decoder; audio de longitud variable a 16 kHz |
+| Tipos de cuantización | INT8/UINT8 ONNX (encoder y decoder), FP32 ONNX, FP32 safetensors |
+| Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP32, 77 MB), ONNX FP32 (encoder 31 MB, decoder 49 MB), ONNX INT8 (encoder 8,05 MB, decoder 13,40 MB) |
-
-Detalles adicionales: d_model de 288, 6 capas de encoder y 6 de decoder, 8 cabezas de atención, tokenizador BPE turco de 8.192 tokens con soporte para ç, ğ, ı, İ, ö, ş, ü, apóstrofos y puntuación. Tamaño total del repositorio: 0,4 GB.
+| Formato de pesos | safetensors (FP32), ONNX (FP32 e INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Moonshine, un encoder-decoder transformer pensado para ASR con entrada de forma de onda cruda y longitud variable, lo que elimina el padding fijo a 30 segundos característico de Whisper y reduce el coste computacional en clips cortos. El encoder procesa la señal de audio mediante tres capas convolucionales (conv1 a conv3) seguidas de 6 bloques transformer; el decoder consta de otros 6 bloques con atención cruzada y un tokenizador BPE turco de 8.192 entradas entrenado específicamente para este modelo.
+El modelo sigue la arquitectura Moonshine: un encoder convolucional (conv1-conv3) seguido de seis capas transformer con d_model=288 y 8 cabezas de atención, y un decoder de seis capas con el mismo ancho. La entrada es forma de onda cruda a 16 kHz sin ventaneo fijo, lo que evita el coste del padding a 30 segundos de Whisper. El tokenizador es un BPE turco nuevo de 8.192 tokens con soporte completo para ç, ğ, ı, İ, ö, ş, ü, apóstrofos y puntuación.
 
-El entrenamiento parte de los pesos preentrenados de UsefulSensors/moonshine-tiny (front-end acústico y bloques del transformer) y añade el tokenizador turco nuevo. El corpus combina datos reales y sintéticos: Common Voice 27 TR, YODAS2 TR, Khan Academy TR, el split de entrenamiento de FLEURS-TR, Alania CC-BY, dígitos y nombres sintéticos en turco, y etiquetas de puntuación destiladas de Whisper-Large (con filtro por acuerdo) sobre los splits de entrenamiento de ISSAI y MediaSpeech. Se aplican aumentos de datos como perturbación de velocidad (0,9x a 1,1x), simulación de micrófono y códec de banda estrecha a 8 kHz, mezcla de ruido de fondo con SNR entre 6 y 28 dB, jitter de ganancia y enmascaramiento temporal de la forma de onda. El proceso finaliza con promediado de pesos entre múltiples checkpoints.
+El entrenamiento combina un corpus equilibrado de habla turca real y sintética (Common Voice 27 TR, YODAS2 TR, Khan Academy TR, FLEURS-TR train, Alania CC-BY, dígitos y nombres sintéticos) con etiquetas de puntuación destiladas de un profesor Whisper-Large con filtro de acuerdo, aplicadas sobre los splits de entrenamiento de ISSAI y MediaSpeech. Se aplicaron aumentaciones de velocidad (0,9x-1,1x) y simulación de micrófono/códec de banda estrecha a 8 kHz. Los pesos del front-end acústico y de las seis capas de encoder y decoder se inicializan desde moonshine-tiny; el tokenizador y la cabeza de salida se entrenan desde cero.
 
 ## Capacidades
 
-- Transcripción de voz a texto en turco con mayúsculas y puntuación nativas, sin postprocesado externo.
-- Entrada de audio de 16 kHz mono de longitud variable, sin recorte ni padding a 30 segundos.
-- Decodificación greedy y beam search (beam-4 documentado), con parámetros de penalización por repetición y n-gramas repetidos.
-- Ejecución en navegador mediante Transformers.js con backends WebGPU y WASM.
-- Inferencia en CPU con ONNX INT8 a velocidades de 40 a 90 veces el tiempo real.
-- Soporte de caracteres turcos completos (ç, ğ, ı, İ, ö, ş, ü) y apóstrofos.
-- Compatibilidad con el pipeline automatic-speech-recognition de transformers y con endpoints compatibles.
-- No dispone de tool calling, capacidades de agente, visión, audio de salida ni modo de razonamiento extendido.
+- Transcripción de voz a texto en turco con puntuación y mayúsculas preservadas.
+- Entrada de audio crudo a 16 kHz mono de longitud variable, sin recorte fijo a 30 segundos.
+- Decodificación greedy y beam search (el autor reporta resultados con num_beams=4).
+- Ejecución en navegador mediante Transformers.js con WebGPU o WASM.
+- Ejecución en Python con transformers y en ONNX Runtime.
+- No soporta tool calling, agentes, visión ni audio más allá de ASR.
+- Capacidad multilingüe limitada al turco; no se reportan otros idiomas.
+- No dispone de modo thinking ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Subtitulado local en navegador: integración vía Transformers.js con WebGPU o WASM para transcribir audio del usuario sin enviar datos a un servidor, aprovechando los 21,45 MB del paquete INT8 y la licencia MIT.
-- Asistentes de voz en aplicaciones web: dictado y comandos de voz en turco ejecutados en el cliente, con latencia de 90 a 200 ms por clip de 8 segundos en CPU.
-- Transcripción de reuniones y notas de voz en dispositivos de borde: el modelo procesa audio de longitud variable a 16 kHz y produce texto con puntuación, adecuado para grabar y transcribir en movilidad sin GPU.
-- Procesamiento por lotes de archivos de audio turcos en servidores sin GPU: el ONNX INT8 permite throughput alto en CPU, útil para pipelines de archivado o indexación de contenido audiovisual.
-- Accesibilidad en tiempo real: generación de subtítulos para vídeo pregrabado o streaming de baja latencia en turco, con la ventaja de que el modelo no requiere padding fijo.
-- Preprocesado para pipelines de NLP en turco: transcripción de encuestas, entrevistas o llamadas de atención al cliente antes de pasarlas a un modelo de lenguaje o a un sistema de análisis.
-- Prototipado e investigación en ASR de bajo recurso: base ligera y reproducible para experimentos de destilación o ajuste fino en turco con requisitos de hardware mínimos.
+- Subtitulado en directo de contenido turco en el navegador: el modelo puede integrarse en una web con Transformers.js y WebGPU para transcribir audio del usuario sin enviar datos a un servidor, gracias a sus 21,45 MB en INT8 y su RTF de 0,011-0,025 en CPU.
+- Transcripción de reuniones y notas de voz en aplicaciones móviles o de escritorio: el tamaño reducido y la entrada de longitud variable permiten procesar clips cortos con latencia de 90-200 ms para un clip de 8,16 segundos.
+- Accesibilidad para personas con discapacidad auditiva en vídeos turcos: la preservación de puntuación y mayúsculas facilita la legibilidad de los subtítulos generados.
+- Procesamiento por lotes de archivos de audio turcos en servidores sin GPU: el modelo INT8 ONNX se ejecuta en CPU a 40-90 veces el tiempo real, lo que permite transcribir horas de audio en minutos con hardware convencional.
+- Asistentes de voz locales para turco: al caber en el navegador y no requerir conexión, se puede usar en aplicaciones de dictado o comandos de voz con privacidad por diseño.
+- Análisis de emisiones de televisión turca: el modelo reporta un WER normalizado del 19,63 % en MediaSpeech-TR (retransmisión de TV), lo que lo hace apto para indexación y búsqueda de contenido broadcast.
+- Investigación en ASR de bajo recurso: sirve como punto de partida para fine-tuning en otras lenguas túrquicas o para estudiar destilación de puntuación con profesores grandes.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre conjuntos de test turcos sellados (sin solapamiento de enunciados con el entrenamiento). WER y CER normalizados aplican minúsculas turcas (İ→i, I→ı) y eliminan puntuación; WER bruto conserva mayúsculas, apóstrofos y puntuación.
+Resultados reportados por el autor en cuatro conjuntos de test turcos sellados (sin solapamiento con entrenamiento). WER/CER normalizados aplican minúsculas turcas (İ→i, I→ı) y eliminan puntuación; los raw preservan mayúsculas, apóstrofos y puntuación.
 
-| Conjunto de test | Clips | Beam-4 WER norm. | Beam-4 CER norm. | Greedy WER norm. | Greedy CER norm. | Beam-4 WER bruto |
+| Split de test | Clips | Beam-4 Norm WER | Beam-4 Norm CER | Greedy Norm WER | Greedy Norm CER | Beam-4 Raw WER |
 |---|---:|---:|---:|---:|---:|---:|
-| FLEURS-TR test | 743 | 17,66% | 5,20% | 20,39% | 6,13% | 25,83% |
-| Common Voice 27 TR test | 833 | 16,68% | 4,76% | 20,72% | 6,34% | 22,40% |
-| MediaSpeech-TR test (TV) | 251 | 19,63% | 6,70% | 22,86% | 8,00% | 20,48% |
-| ISSAI Turkish test | 796 | 18,65% | 6,14% | 22,13% | 7,61% | 18,85% |
+| FLEURS-TR test | 743 | 17,66 % | 5,20 % | 20,39 % | 6,13 % | 25,83 % |
+| Common Voice 27 TR test | 833 | 16,68 % | 4,76 % | 20,72 % | 6,34 % | 22,40 % |
+| MediaSpeech-TR test (TV) | 251 | 19,63 % | 6,70 % | 22,86 % | 8,00 % | 20,48 % |
+| ISSAI Turkish test | 796 | 18,65 % | 6,14 % | 22,13 % | 7,61 % | 18,85 % |
 
-Rendimiento en CPU con ONNX INT8: entre 90 y 200 ms de extremo a extremo para un clip turco de 8,16 s, lo que equivale a un RTF de 0,011 a 0,025 (40x a 90x tiempo real). El ONNX FP32 reproduce token a token la decodificación greedy de PyTorch.
+En velocidad, el autor reporta 90-200 ms de extremo a extremo en un clip turco de 8,16 segundos con INT8 ONNX en CPU (RTF 0,011-0,025, es decir, 40-90 veces el tiempo real). El ONNX FP32 coincide token a token con la decodificación greedy de PyTorch.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP32; el paquete INT8 ONNX ocupa 21,45 MB en disco y puede residir íntegramente en memoria de sistema o en caché de navegador.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU moderna. En GPU, cualquier tarjeta con soporte WebGPU (por ejemplo, RTX 4090, A100 o H100) ejecuta el modelo con enorme holgura, pero el cuello de botella es el audio, no el modelo.
-- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o una iGPU reciente; también en dispositivos móviles vía WASM.
-- Opciones de despliegue: transformers (PyTorch), Transformers.js (WebGPU/WASM), ONNX Runtime, y cualquier runtime compatible con ONNX. No se documenta soporte específico para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: 90 a 200 ms por clip de 8,16 s en CPU con INT8 (RTF 0,011 a 0,025); en GPU la latencia sería menor, aunque no se publican cifras.
+- VRAM estimada para inferencia: menos de 1 GB en FP32 (pesos de 77 MB en safetensors) y alrededor de 100 MB en INT8 ONNX; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU integrada o dedicada; el modelo está pensado para CPU y navegador. Funciona en RTX 4090, A100 o H100 sin aprovechar su capacidad, y en WebGPU de navegadores modernos.
+- Cabe en GPU consumer: sí, en todas, incluidas iGPU y móviles de gama media.
+- Opciones de despliegue: transformers (Python), ONNX Runtime, Transformers.js (WebGPU/WASM), y cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo ASR.
+- Latencia y throughput: 90-200 ms por clip de 8,16 segundos en CPU con INT8 (RTF 0,011-0,025); en GPU la latencia será menor, aunque el autor no reporta cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto / entrada | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Moonshine Tiny TR | 20,0 M | 512 posiciones; audio variable 16 kHz | Turco | MIT | ASR de borde, ONNX INT8, navegador |
-| UsefulSensors/moonshine-tiny (base) | ~27 M (tiny original) | Audio variable 16 kHz | Inglés | MIT | ASR de borde en inglés |
-| Whisper tiny | 39 M | 30 s fijos | Multilingüe (99 idiomas) | MIT | ASR generalista con padding fijo |
-| Whisper small | 244 M | 30 s fijos | Multilingüe | MIT | ASR de mayor precisión, más coste |
+| Moonshine Tiny TR (este) | 20,0 M | audio variable 16 kHz, decoder 512 | turco | MIT | safetensors, ONNX |
+| Whisper Tiny | 39 M | audio fijo 30 s | multilingüe (99 idiomas) | MIT | safetensors, ONNX |
+| Whisper Base | 74 M | audio fijo 30 s | multilingüe (99 idiomas) | MIT | safetensors, ONNX |
+| Moonshine Tiny (original) | 27 M aprox. | audio variable 16 kHz | inglés | MIT | safetensors, ONNX |
 
-Frente a Whisper tiny, Moonshine Tiny TR ofrece un tokenizador turco específico y entrada de audio sin padding fijo, a costa de perder cobertura multilingüe. Frente a Whisper small, es aproximadamente 12 veces menor y mucho más rápido en CPU, con una penalización esperable en WER que no se puede cuantificar con los datos disponibles. No se dispone de cifras de benchmarks de los modelos comparados en la información proporcionada para establecer una comparación numérica directa.
+No se dispone de resultados de benchmarks comparativos directos entre estos modelos en la información proporcionada; el autor solo reporta métricas propias en los cuatro conjuntos turcos. Frente a Whisper Tiny y Base, la ventaja de Moonshine Tiny TR es el tamaño (20 M frente a 39 M y 74 M), la entrada de longitud variable sin padding a 30 segundos y el tokenizador turco específico; la desventaja es que solo cubre turco, mientras que Whisper es multilingüe.
 
 ## Limitaciones y advertencias
 
-- Solo soporta turco; no es un modelo multilingüe y fallará o producirá salidas degradadas en otros idiomas.
-- El WER bruto es notablemente superior al normalizado (por ejemplo, 25,83% frente a 17,66% en FLEURS-TR), lo que indica que la puntuación y las mayúsculas no son perfectas.
-- Riesgo de alucinación en audio con ruido, música o habla no turca; el modelo puede generar texto plausible sin correspondencia acústica.
-- El contexto del decoder está limitado a 512 posiciones, lo que acota la duración de las transcripciones por pasada.
-- No se documentan sesgos específicos, pero al entrenarse con corpus abiertos (Common Voice, FLEURS, MediaSpeech) puede heredar sesgos de dominio, acento y género de esas fuentes.
-- La licencia MIT permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantías ni soporte.
-- Modelo con pocas descargas (39) y sin validación externa independiente; los benchmarks son autoinformados.
-- No apto para tareas de tool calling, agentes, visión ni razonamiento multi-paso.
+- Solo soporta turco; no se ha entrenado ni evaluado en otros idiomas.
+- El WER raw (con mayúsculas y puntuación exactas) sube hasta el 25,83 % en FLEURS-TR, por lo que la salida no es perfecta en cuanto a formato.
+- Riesgo de alucinación en audio con ruido, acentos no representados o dominio muy distinto al de entrenamiento; no se reportan métricas fuera de los cuatro conjuntos turcos.
+- El modelo se entrenó con etiquetas de puntuación destiladas de Whisper-Large, lo que puede heredar sesgos del profesor en la puntuación.
+- Sesgos demográficos y dialectales no documentados por el autor; el corpus incluye Common Voice y datos sintéticos, con posible infrarrepresentación de variedades regionales.
+- Licencia MIT: permite uso comercial sin restricciones, pero conviene revisar las licencias de los datos de entrenamiento originales (Common Voice, FLEURS, MediaSpeech, ISSAI) si se redistribuye el modelo.
+- No apto para tareas distintas de ASR: no hay tool calling, agentes, visión ni razonamiento.
+- El decoder tiene max_position_embeddings=512, lo que limita la longitud de transcripción por segmento; para audios largos hay que segmentar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ekremcet/moonshine-tiny-tr
 - Modelo base: https://huggingface.co/UsefulSensors/moonshine-tiny
+- Demo en navegador: https://ekrcet.com/asr/
 - Documentación de Transformers.js: https://huggingface.co/docs/transformers.js
-- Repositorio Moonshine (referencia de arquitectura): no disponible en la información proporcionada
+- Repositorio de Moonshine (Useful Sensors): no disponible en la información proporcionada
 - Paper de Moonshine: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada

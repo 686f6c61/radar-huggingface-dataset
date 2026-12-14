@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Ghost-GK Sweeper v1 es un modelo de regresión tabular desarrollado por silly-kicks (Ministry of Silly Kicks) para el ecosistema de analítica de fútbol de la librería homónima. Su objetivo es predecir la posición que adoptaría un portero de nivel medio de la liga en situaciones de "rest-defense" — es decir, cuando su equipo tiene la posesión y el guardameta se adelanta para frenar un posible contraataque. A diferencia del modelo base Ghost-GK v1, que limita la predicción a un grid fijo de 30 metros desde la portería, esta variante amplía el rango hasta 52,5 metros, permitiendo representar el régimen de "sweeper" (portero barredor) que el modelo original satura.
+Ghost-GK Sweeper v1 es un modelo de regresión tabular desarrollado por silly-kicks que predice la posición de un portero medio de liga en datos de tracking de fútbol profesional. Se trata de una variante aditiva del modelo Ghost-GK v1, cuyo objetivo es representar el régimen de portero barrendero en posesión: aquel en el que el guardameta abandona su área y se adelanta hasta 30-45 metros para frenar contragolpes. El modelo original saturaba a 30 metros porque su cuadrícula de etiquetas estaba limitada a ese rango, de modo que los porteros adelantados se descartaban como carreras de barrido.
 
-El modelo es un `HistGradientBoostingRegressor` con 500 árboles de profundidad máxima 8, entrenado con validación cruzada de 5 pliegues sobre aproximadamente 1,05 millones de frames procedentes de 179 partidos de tracking profesional (Sportec/DFL Bundesliga, SkillCorner y Gradient Sports FIFA World Cup 2022). Publica únicamente los parámetros aprendidos en formato npz (sin datos de tracking crudos), con reconstrucción de predicciones libre de pickle, lo que facilita su integración en entornos de producción. Su licencia MIT permite uso comercial sin restricciones.
+La innovación principal consiste en elevar el techo de la cuadrícula hasta x_max = 52,5 metros, manteniendo una resolución de 0,5 metros (105 × 64 celdas). El modelo se sirve como estimación puntual mediante un `HistGradientBoostingRegressor` de 500 árboles y profundidad máxima 8, reconstruido sin pickle a partir de los valores de hoja y las líneas base. Forma parte de la biblioteca de analítica de fútbol silly-kicks (TF-60 rest-defense; ADR-083) y se distribuye con licencia MIT.
 
-La relevancia actual del modelo reside en que cubre un hueco funcional en la analítica de fútbol: los modelos de "ghosting" tradicionales se centran en el posicionamiento dentro del área, pero no modelan la conducta del portero cuando se aleja de su línea para participar en la construcción del juego. Este modelo aporta una herramienta específica para evaluar decisiones tácticas en el tercio defensivo, con métricas de error publicadas y una advertencia explícita sobre la limitación de datos de Gradient Sports.
+Es relevante para investigadores y analistas que trabajen con marcos contrafactuales de defensa de descanso y evaluación de decisiones de porteros, ya que permite colocar porteros adelantados en escenarios donde el modelo estándar es ciego. El artefacto es solo de parámetros: no redistribuye datos de tracking de proveedores.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HistGradientBoostingRegressor (ensemble de 500 árboles, profundidad máxima 8) |
-| Parametros totales | No disponible (modelo de árboles, no se reportan parámetros numéricos) |
-| Parametros activos | No aplicable (no es MoE) |
-| Longitud de contexto | No aplicable (modelo tabular, sin ventana de contexto) |
-| Tipos de cuantizacion | No aplicable (inferencia sin cuantización; los pesos se guardan como npz) |
-| Idiomas soportados | en (aunque el modelo es numérico, no procesa texto) |
+| Arquitectura | Ensemble de árboles potenciado (`HistGradientBoostingRegressor`), regresión tabular |
+| Parametros totales | 500 árboles, profundidad máxima 8 (recuento de parámetros no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo por fotograma, sin contexto secuencial) |
+| Tipos de cuantizacion | No disponible (artefacto npz de parámetros, sin cuantización publicada) |
+| Idiomas soportados | Inglés (metadatos y documentación); el modelo no procesa texto |
 | Licencia | MIT |
-| Formato de pesos | npz (ensembles + baselines) + JSON metadata + checksums SHA-256 |
+| Formato de pesos | npz (ensembles de árboles y líneas base) + JSON de metadatos + checksums SHA-256; sin pickle |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un `HistGradientBoostingRegressor` de scikit-learn, configurado con 500 árboles, profundidad máxima 8 y validación cruzada de 5 pliegues. La arquitectura es deliberadamente simple: se trata de un ensemble de árboles de decisión que aprenden una función de regresión desde 26 características (variante `sweeper`) o 21 características (variante `sweeper_position_only`, que elimina las 5 variables de velocidad). La salida son dos coordenadas continuas — `ghost_gk_x` y `ghost_gk_y` — que representan la posición esperada del portero en un grid goal-relative con resolución de 0,5 metros: el eje x abarca [0, 52,5] metros y el eje y [18, 50] metros, dando lugar a una malla de 105×64 celdas.
+El modelo es un ensemble de árboles potenciado sobre características tabulares, no una red neuronal. Concretamente, usa `HistGradientBoostingRegressor` con 500 árboles, profundidad máxima 8 y validación cruzada de 5 pliegues. La variante `sweeper` emplea 26 características con información de velocidad; existe una variante hermana `sweeper_position_only` con 21 características (sin las 5 de velocidad) para fotogramas congelados de StatsBomb-360 sin datos de velocidad. La inferencia reconstruye la media exacta del modelo sin sklearn: línea base más la suma de los valores de hoja de cada árbol, con una paridad frente a sklearn de 1,14e-13.
 
-El entrenamiento se realizó con datos de tracking profesional de tres proveedores: Sportec (DFL Bundesliga), SkillCorner y Gradient Sports (FIFA World Cup 2022). Se utilizaron 179 partidos y ~1,05 millones de frames. El dataset está dominado por IDSSE/Sportec en el estrato de alta profundidad (>30 m), que representa el 11,5 % del corpus, mientras que SkillCorner solo aporta un 0,24 % y Gradient Sports un 0,0 % (debido a un clampado del proveedor que limita la posición del portero a 27,5 m). El modelo se publica como artefacto de solo parámetros: no se redistribuyen datos crudos de tracking (ADR-044) y las predicciones se reconstruyen sin usar sklearn en inferencia, mediante la suma de `baseline + Σ_árboles leaf_value`, lo que garantiza una paridad exacta con la implementación original (error de 1,21e-13).
+El corpus de entrenamiento comprende 179 partidos y 1.048.834 fotogramas de tracking profesional con licencia: Sportec/DFL Bundesliga, SkillCorner y Gradient Sports (Mundial FIFA 2022). Solo se publican los parámetros aprendidos, sin datos crudos de proveedores (ADR-044). Los pesos se reajustaron tras corregir el extractor de características para aplicar la reflexión de punto relativa a la portería de 180 grados en ambos ejes (silly-kicks 4.111.0 / ADR-089; `training_commit=4bda048`), lo que afecta principalmente a los porteros del equipo visitante; los artefactos anteriores a 4.111.0 fallan al cargar. La cobertura del estrato de portero adelantado (más de 30 metros) está dominada por IDSSE/Sportec (11,5 %), con SkillCorner al 0,24 % y Gradient Sports al 0,0 %.
 
 ## Capacidades
 
-- Predicción de posicionamiento de portero en régimen de "rest-defense", incluyendo el rango de 30 a 52,5 metros desde la portería, que el modelo base no puede representar.
-- Salida de punto estimado (`ghost_gk_x/y`) como media exacta del ensemble, sin necesidad de librerías de boosting en tiempo de inferencia.
-- Soporte de dos variantes: `sweeper` (con características de velocidad, para tracking continuo) y `sweeper_position_only` (sin velocidad, para freeze-frames de StatsBomb-360).
-- Normalización LTR (home ataca a la derecha) y coordenadas goal-relative, lo que permite comparar entre partidos y proveedores.
-- Integración nativa con la librería silly-kicks (v4.105.0+), mediante `GhostGkModel.from_variant("sweeper")` y `compute_ghost_gk`.
-
-No se reportan capacidades de generación de texto, visión, tool calling ni agentes: es un modelo puramente tabular de regresión.
+- Predicción de posición de portero relativa a la portería en dos coordenadas (`ghost_gk_x`, `ghost_gk_y`) como estimación puntual.
+- Representación del régimen de portero barrendero adelantado hasta 52,5 metros, incluyendo el intervalo de 30 a 45 metros inaccesible al modelo estándar.
+- Procesamiento de datos de tracking continuo con características de velocidad (Sportec, SkillCorner, Gradient Sports).
+- Variante sin velocidad para fotogramas congelados de StatsBomb-360.
+- Integración en la biblioteca silly-kicks mediante `from_variant("sweeper")`, `compute_ghost_gk` y `serve_ghost_gk_positions`.
+- Soporte para brazos contrafactuales de defensa de descanso (TF-60) y evaluación de decisiones de porteros (TF-19 GKDV).
+- No soporta lectura de densidad KDE en la cuadrícula extendida: `predict_density` lanza una excepción.
+- No procesa texto, imagen ni audio; no dispone de tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Análisis táctico de rest-defense: un analista puede usar el modelo para evaluar si un portero se posiciona de forma óptima cuando su equipo tiene el balón y el rival presiona alto. Por ejemplo, comparar la posición real del guardameta en un partido con la predicción del modelo en cada frame.
-- Evaluación de porteros en contraataques: el modelo permite cuantificar cuánto se adelanta un portero en situaciones de alta presión y si esa decisión es consistente con el promedio de la liga, ayudando a detectar estilos de juego arriesgados o conservadores.
-- Integración en pipelines de analítica de fútbol: al ser un artefacto pickle-free y ligero (peso total 0,0 GB según el repo), puede incorporarse a flujos de datos en tiempo real o batch sin dependencias pesadas. Por ejemplo, en un servicio que procesa tracking de Sportec en directo.
-- Validación de datos de tracking: la advertencia sobre el clampado de Gradient Sports (posición del portero limitada a 27,5 m) se puede usar como control de calidad: si un proveedor entrega posiciones de portero más allá de ese límite, el modelo puede señalarlo como un posible error de datos.
-- Investigación académica en analítica deportiva: el modelo sirve como baseline reproducible para estudios sobre comportamiento de porteros, dado que publica sus hiperparámetros y métricas de validación.
-- Comparativa entre proveedores de datos: dado que el modelo reporta MAE por proveedor (Sportec 1,734 m, SkillCorner 1,167 m, Gradient Sports 1,078 m), puede usarse para evaluar la consistencia de distintas fuentes de tracking.
+- Análisis de defensa de descanso: el modelo coloca al portero en posiciones de 30 a 45 metros cuando su equipo está en posesión, lo que permite evaluar si la altura del guardameta mitiga contragolpes en marcos contrafactuales TF-60.
+- Evaluación de decisiones de porteros (GKDV): comparar la posición real del portero con la posición media de liga predicha por el modelo para cuantificar desviaciones en la altura de barrido.
+- Scouting y comparación de estilos: al ser una línea base de liga, las diferencias sistemáticas entre la posición real y la predicha permiten caracterizar el estilo de un guardameta concreto sin depender de su habilidad de parada.
+- Enriquecimiento de datasets de tracking: generar columnas `ghost_gk_x/y` para proveedores con datos de velocidad, habilitando análisis posteriores de estructura defensiva.
+- Modelado de contrafactuales defensivos: usar la posición predicha como entrada en simulaciones de defensa de descanso para estimar el espacio cubierto por el portero ante una transición rápida.
+- Investigación con StatsBomb-360: la variante `sweeper_position_only` permite aplicar el mismo marco a fotogramas sin velocidad, ampliando el análisis a competiciones sin tracking continuo.
+- Docencia y reproducción metodológica: el artefacto sin pickle y con checksums SHA-256 facilita la verificación y reproducción de resultados en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| MAE euclidiano (validación cruzada, held-out) | 1,142 m |
-| MAE por proveedor — Gradient Sports | 1,078 m |
-| MAE por proveedor — SkillCorner | 1,167 m |
-| MAE por proveedor — Sportec | 1,734 m |
-| MAE en estrato de alta profundidad (>30 m) | ~2,06 m |
-| Paridad de reconstrucción vs sklearn | 1,21e-13 |
+| MAE euclidiana en validación cruzada retenida | 1,135 m |
+| MAE por proveedor: Gradient Sports | 1,071 m |
+| MAE por proveedor: SkillCorner | 1,166 m |
+| MAE por proveedor: Sportec | 1,717 m |
+| MAE en estrato de portero adelantado (más de 30 m) | 1,96 m |
+| Paridad de reconstrucción potenciada frente a sklearn | 1,14e-13 |
+| Corpus de entrenamiento | 179 partidos / 1.048.834 fotogramas |
 
-No se han publicado resultados comparativos con otros modelos de ghosting en la información disponible. Los valores anteriores provienen de la model card del autor.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- Es un modelo de árboles de boosting, no una red neuronal: la inferencia es ligera y corre en CPU sin necesidad de GPU.
-- El paquete `silly-kicks` requiere Python y las dependencias típicas de ciencia de datos (numpy, pandas, etc.), pero la reconstrucción de predicciones no usa sklearn en runtime.
-- No se dispone de mediciones de latencia o throughput publicadas; dado el tamaño (500 árboles de profundidad 8), se estima que la inferencia por frame es del orden de milisegundos en un procesador moderno.
-- Para procesar grandes volúmenes de frames (por ejemplo, un partido completo con ~30 fps), se recomienda un entorno con al menos 4 GB de RAM, aunque el modelo en sí ocupa menos de 100 MB en memoria.
-- Opciones de despliegue: integración directa en Python mediante la librería silly-kicks, o exportación a otros formatos (por ejemplo, ONNX) si se requiere servir en otros lenguajes.
+- Inferencia en CPU: el ensemble de 500 árboles con profundidad 8 es ligero y se ejecuta en CPU sin GPU; el tamaño del repositorio es de 0,0 GB.
+- VRAM estimada: no aplica; no requiere GPU para inferencia.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
+- Cabe en GPU de consumo: sí, aunque no es necesario; el coste dominante es la carga de datos de tracking, no el modelo.
+- Opciones de despliegue: biblioteca silly-kicks en Python (`compute_ghost_gk`, `serve_ghost_gk_positions`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del volumen de fotogramas y del pipeline de extracción de características.
 
 ## Comparativa con modelos similares
 
-| Modelo | Grid (x máx) | Características | Uso principal | MAE euclidiano |
-|---|---|---|---|---|
-| Ghost-GK Sweeper v1 (este modelo) | 52,5 m | 26 (con velocidad) | Rest-defense, alta profundidad | 1,142 m |
-| Ghost-GK v1 (modelo base) | 30 m | No especificado | Posicionamiento en área | No disponible |
-| Ghost-GK Sweeper Position-Only v1 | 52,5 m | 21 (sin velocidad) | Freeze-frames sin velocidad | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ghost-GK Sweeper v1 (este) | 500 árboles, profundidad 8 | No aplica | MAE CV 1,135 m; MAE más de 30 m 1,96 m | MIT | Hugging Face |
+| Ghost-GK v1 (`default`/`full`) | Ensemble de árboles | No aplica | MAE no disponible en la información | MIT | Hugging Face |
+| Ghost-GK Sweeper Position-Only v1 | Ensemble de árboles, 21 características | No aplica | No disponible | MIT | Hugging Face |
 
-El modelo base Ghost-GK v1 satura a 30 m y no puede representar porteros adelantados; esta variante amplía el rango. La variante `position_only` comparte el grid extendido pero elimina las características de velocidad, lo que la hace adecuada para datos estáticos. No se dispone de comparativas con modelos de ghosting de otros dominios (por ejemplo, NFL Ghosts) en la información proporcionada.
+La comparación con modelos de lenguaje no procede; las alternativas naturales son las otras variantes de la familia Ghost-GK del mismo autor.
 
 ## Limitaciones y advertencias
 
-- El modelo predice la posición de un portero promedio de la liga, no el estilo de un portero específico; no modela habilidades de parada de tiros.
-- No soporta la salida de densidad KDE en el grid extendido: `predict_density` lanza una excepción (ADR-083). Solo está disponible la ruta de media/servicio.
-- Los datos de Gradient Sports tienen un clampado del proveedor que limita la posición del portero a 27,5 m de la portería; cualquier análisis de profundidad del portero con datos de Gradient Sports más allá de ese límite es inválido. El modelo lo señala mediante `GoalkeeperClampWarning`.
-- El estrato de alta profundidad (>30 m) está dominado por datos de Sportec (11,5 % del corpus), con muy poca representación de SkillCorner (0,24 %) y ninguna de Gradient Sports, lo que puede introducir sesgo hacia el estilo de juego de la Bundesliga.
-- Requiere normalización LTR (home ataca a la derecha) y coordenadas goal-relative; si los datos de entrada no cumplen esta condición, las predicciones serán incorrectas.
-- Es una estimación estática por frame; no modela la evolución temporal de la posición del portero ni las interacciones con otros jugadores.
-- Aunque la licencia MIT permite uso comercial, el modelo se distribuye como artefacto de solo parámetros; los datos de entrenamiento originales no se redistribuyen.
+- Posicionamiento medio de liga, no el estilo de un portero concreto; no modela la habilidad de parada.
+- Sin densidad KDE en la cuadrícula extendida: solo está disponible la ruta de media y servicio; `predict_density` lanza una excepción.
+- Hereda el ruido de los sistemas de tracking de cada proveedor.
+- Las posiciones de portero de Gradient Sports están limitadas a 27,5 metros desde la portería por una restricción del dato de origen; cualquier análisis de profundidad de portero con GS más allá de 27,5 metros es inválido, y GS no aporta señal de entrenamiento para el régimen de portero adelantado.
+- Requiere normalización LTR (el equipo local ataca hacia la derecha); la estimación es estática por fotograma.
+- Los artefactos anteriores a silly-kicks 4.111.0 fallan al cargar por el cambio en el contrato de características y las huellas de quiralidad.
+- Riesgo de alucinación no aplica al no ser un modelo generativo; el riesgo equivalente es la extrapolación fuera de la distribución de entrenamiento, especialmente en el estrato de más de 30 metros, dominado por un solo proveedor.
+- Licencia MIT: permite uso comercial, pero no se redistribuyen datos crudos de proveedores, por lo que el uso comercial debe respetar las licencias de los datos de tracking de origen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/silly-kicks/ghost-gk-sweeper-v1
-- Modelo base Ghost-GK v1: https://huggingface.co/silly-kicks/ghost-gk-v1
 - Variante position-only: https://huggingface.co/silly-kicks/ghost-gk-sweeper-position-only-v1
-- Organización silly-kicks en Hugging Face: https://huggingface.co/silly-kicks
-- Repositorio GitHub de silly-kicks: https://github.com/karsten-s-nielsen/silly-kicks
-- Paquete PyPI: https://pypi.org/project/silly-kicks/
-- Referencia: Le et al. 2017 (Data-Driven Ghosting, MIT Sloan) — no disponible en línea en los resultados
-- Referencia: Dutta et al. 2024 (NFL Ghosts, arXiv:2406.17220): https://arxiv.org/abs/2406.17220
-- Referencia: Pospisil & Lee 2018 (RFCDE, arXiv:1804.05753): https://arxiv.org/abs/1804.05753
+- Modelo Ghost-GK v1: https://huggingface.co/silly-kicks/ghost-gk-v1
+- Repositorio de la biblioteca silly-kicks: https://github.com/karsten-s-nielsen/silly-kicks
+- Le et al. 2017, Data-Driven Ghosting (MIT Sloan): no disponible
+- Dutta et al. 2024, NFL Ghosts: https://arxiv.org/abs/2406.17220
+- Pospisil & Lee 2018: https://arxiv.org/abs/1804.05753

@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kybird/ttstextreader · Hugging Face",
-      "url": "https://huggingface.co/kybird/ttstextreader",
-      "snippet": "kybird / ttstextreader like 0 ONNX License:mit Model card FilesFiles and versions xet Community"
-    },
-    {
-      "title": "TTSTextReader - kybird.github.io",
-      "url": "https://kybird.github.io/ttstextreader/",
-      "snippet": "TTSTextReader 고품질 AI TTS 기술을 활용한 오프라인 텍스트 뷰어 앱입니다. 주요 기능 고품질 오프라인 AI TTS — ONNX Runtime 기반으로 인터넷 없이도 자연스러운 AI 음성 지원 다중 엔진 비교 — 시스템 기본 TTS와 AI 엔진을 한 화면에서 즉시 비교·전환 한글 특화 전처리 — 숫자, 단위, 전화번호 등을 정확한 ..."
-    },
-    {
-      "title": "kybird (peteroh) - Hugging Face",
-      "url": "https://huggingface.co/kybird",
-      "snippet": "ai, game updated a model about 1 month ago updated a model about 1 month ago"
-    },
-    {
-      "title": "kybird&#x27;s gists · GitHub",
-      "url": "https://gist.github.com/kybird",
-      "snippet": "GitHub Gist: star and fork kybird&#x27;s gists by creating an account on GitHub."
-    },
-    {
-      "title": "AI Model Catalog | Microsoft Foundry Models",
-      "url": "https://ai.azure.com/catalog",
-      "snippet": "Explore the comprehensive catalog of AI models from Microsoft Foundry"
-    }
-  ]
+  "sources": []
 }

@@ -2,120 +2,111 @@
 
 ## Resumen
 
-Huihui-Qwen4-35B-A3B-Abliterated-JP-GGUF es una cuantización GGUF afinada para japonés del modelo Huihui-Qwen4-35B-A3B-abliterated, que a su vez deriva del Qwen4-35B-A3B de Alibaba. El autor, Aikimi, ha ajustado los pesos de la capa 39 (expertos compartidos y su mezcla), el bloque de mezcla final de salida y una parte de la matriz de salida del vocabulario, y ha reempaquetado el resultado en seis cuantizaciones GGUF distintas. El objetivo declarado es mejorar la perplejidad y la comprensión lectora en japonés respecto al modelo Huihui original.
+Huihui-Qwen4-35B-A3B-Abliterated-JP-GGUF es una adaptación al japonés del modelo Qwen4-35B-A3B en su variante "abliterated" de huihui-ai, distribuida en formato GGUF por el usuario Aikimi. El modelo parte de una arquitectura Mixture of Experts (MoE) de 35B parámetros totales con aproximadamente 3B activos por token, y añade un ajuste fino orientado a mejorar la calidad del japonés conversacional y de lectura comprensiva, además de reducir la aparición de caracteres simplificados chinos en textos japoneses.
 
-La relevancia de esta ficha es acotada: se trata de un fine-tune de nicho, con cero descargas y cero likes en el momento de la consulta, publicado en diciembre de 2026. El modelo base es de tipo Mixture-of-Experts con 35B de parámetros nominales (A3B indica aproximadamente 3B activos), aunque el recuento real de safetensors del repositorio asciende a 56.376.690.560 parámetros, dato que conviene tratar con cautela porque el repositorio solo contiene GGUF y el recuento puede incluir tablas auxiliares.
+La relevancia de esta ficha radica en que documenta un caso de ajuste fino ligero sobre un modelo abliterated (con los mecanismos de rechazo atenuados), empaquetado en seis cuantizaciones GGUF distintas y validado con métricas de perplejidad sobre conjuntos japoneses (JaQuAD y JSQuAD). El autor reporta reducciones de perplejidad de entre el 8,96% y el 17,43% respecto al modelo base Huihui, con intervalos de confianza del 95% que excluyen el cero en las cuantizaciones de mayor precisión (UD-IQ4_XS, UD-Q3_K_XL y UD-IQ4_NL).
 
-La model card documenta con detalle inusual las evaluaciones en japonés (perplejidad sobre JaQuAD y JSQuAD, coincidencia exacta en extracción de respuestas) y las decisiones de entrenamiento. No se publican benchmarks estándar tipo MMLU, HumanEval o GSM8K, ni comparaciones con modelos de la misma categoría. La licencia es Apache 2.0, heredada del modelo original.
+El modelo se distribuye bajo licencia Apache 2.0, soporta japonés e inglés, y está pensado para su uso con llama.cpp. El repositorio ocupa 115 GB e incluye pesos divididos en dos partes por cuantización, donde la segunda parte contiene una tabla Engram común de 10,73 GiB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (herencia de Qwen4-35B-A3B); detalles completos no disponibles |
-| Parametros totales | 56.376.690.560 (según safetensors del repo); nominal 35B-A3B según nombre |
-| Parametros activos | Aproximadamente 3B (según la nomenclatura A3B); no confirmado en la model card |
-| Longitud de contexto | No disponible (el ejemplo de arranque usa `-c 4096`) |
-| Tipos de cuantizacion | UD-IQ4_XS, UD-Q3_K_XL, UD-IQ2_M, UD-IQ2_S, UD-IQ2_XS, UD-IQ4_NL (formato Unsloth Dynamic) |
+| Arquitectura | Transformer Mixture of Experts (MoE), basada en Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub) |
+| Parametros activos | Aproximadamente 3B (denominación A3B) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de arranque usa -c 4096) |
+| Tipos de cuantizacion | UD-IQ4_XS, UD-Q3_K_XL, UD-IQ2_M, UD-IQ2_S, UD-IQ2_XS, UD-IQ4_NL |
 | Idiomas soportados | Japonés (ja), inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp), dividido en dos partes por cuantización |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) en el que el sufijo A3B indica del orden de 3.000 millones de parámetros activos por token. La model card menciona explícitamente una "tabla Engram" de 10,73 GiB compartida entre todas las cuantizaciones (contenida en la parte 2 de cada descarga) y una "capa 39" con expertos compartidos y mecanismos de mezcla, lo que sugiere una arquitectura con capas de atención y mecanismos auxiliares propios del diseño Qwen4; no se detalla más.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B, con 35B parámetros totales y aproximadamente 3B activos por token. La variante Huihui de origen modifica las capas 3 a 31 para reducir la tasa de rechazo de respuestas (abliteration). Sobre esa base, Aikimi aplica un ajuste fino selectivo: modifica los pesos del experto compartido de la capa 39 y su mezcla de salida, la mezcla final de rutas en la salida y una parte de los pesos de salida correspondientes al vocabulario. En las cuantizaciones UD-Q3_K_XL, UD-IQ2_M y UD-IQ2_XS se inicializa la capa de salida con un 35% de los pesos de la versión japonesa previa del mismo autor.
 
-El ajuste se realizó en Google Colab sobre la capa 39 (expertos compartidos y su mezcla), el bloque de mezcla de salida final y parte de la matriz de salida del vocabulario. En tres de las cuantizaciones (UD-Q3_K_XL, UD-IQ2_M, UD-IQ2_XS) se inicializó el bloque de salida con un 35% de los pesos de la versión japonesa previa del mismo autor. Los datos de entrenamiento combinan Aya Dataset (japonés), OpenAssistant Conversations (japonés e inglés), JaQuAD, Databricks Dolly 15k en su versión japonesa, JCommonsenseQA y JSQuAD, además de problemas de redacción y cálculo generados por el propio autor y ejemplos sintéticos del modelo original. No se documenta uso de RLHF ni DPO; el ajuste es supervisado sobre pesos seleccionados.
-
-El modelo original Huihui-Qwen4-35B-A3B-abliterated modifica las capas 3 a 31 del Qwen4 para reducir las respuestas de rechazo ("abliteration"). Esta ficha no evalúa el comportamiento ante peticiones dañinas, y la model card reconoce explícitamente que solo se comprobó la ausencia de rechazos ante seis peticiones benignas en japonés e inglés.
+El entrenamiento se realizó en Google Colab y los pesos ajustados se reescribieron en los seis formatos GGUF. Los datos de entrenamiento incluyen Aya Dataset (instrucciones y respuestas en japonés), OpenAssistant Conversations (diálogo ja/en), JaQuAD (continuación de artículos y lectura comprensiva), Databricks Dolly 15k en su versión japonesa, además de problemas de redacción y cálculo creados por el autor y ejemplos generados por el modelo original. Para reducir la aparición de caracteres simplificados chinos se añadió un término de penalización en la pérdida sobre 1.487 caracteres simplificados y 21.852 tokens que los contienen. La evaluación se realizó con llama.cpp b13145.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés, con especial énfasis en diálogo multi-turno.
-- Comprensión lectora en japonés: continuación de artículos y extracción de respuestas literales del texto fuente (evaluado sobre JaQuAD y JSQuAD).
+- Generación de texto conversacional en japonés e inglés, con soporte multi-turno mediante el modo de chat de llama.cpp.
+- Lectura comprensiva y extracción de respuestas a partir de un texto (evaluado con JaQuAD y JSQuAD).
+- Continuación de artículos y predicción de texto en japonés.
 - Redacción con restricciones (longitud, palabras obligatorias), aunque con cumplimiento parcial según las pruebas del autor.
-- Razonamiento aritmético básico, con resultados pobres en los ejemplos documentados.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad de visión, audio ni modo de razonamiento explícito (thinking).
-- Alineamiento reducido: el modelo base está "abliterado", por lo que se espera menor tendencia al rechazo.
+- Reducción de la mezcla de caracteres simplificados chinos en la salida japonesa (reducción medida del 91% al 97% en la probabilidad agregada de seleccionar esos tokens).
+- Capacidad de razonamiento y matemáticas heredada del modelo base, aunque el autor reporta un fallo en un problema de cálculo de presupuesto (respondió "320 yenes de exceso" frente a la respuesta correcta "quedan 50 yenes").
+- No se documenta en la información disponible soporte explícito de tool calling, function calling, agentes o visión.
 
 ## Casos de uso
 
-- Asistente conversacional en japonés para atención al cliente: el ajuste específico sobre diálogo (OpenAssistant, Aya) y la mejora de perplejidad en conversación (hasta −17,43% frente al Huihui original en UD-IQ4_XS) lo hacen adecuado para respuestas multi-turno en ese idioma.
-- Extracción de respuestas sobre documentos japoneses: la evaluación JSQuAD muestra 54 aciertos exactos de 64 frente a 47 del original, lo que lo sitúa como candidato para tareas de question answering extractivo sobre corpus nipones.
-- Continuación y resumen de artículos en japonés: la perplejidad en continuación de texto baja de 14,483 a 13,666 en JSQuAD, indicando mejor modelado del japonés escrito.
-- Generación de borradores con restricciones de formato (longitud, palabras clave) en japonés: útil para plantillas periodísticas o de marketing, aunque el autor documenta incumplimientos ocasionales de longitud.
-- Experimentación e investigación sobre alineamiento y abliteration: al derivar de un modelo sin rechazo, sirve para estudiar el efecto del ajuste fino sobre el comportamiento de rechazo en modelos MoE.
-- Despliegue en entornos con VRAM limitada: las cuantizaciones IQ2 (12-14 GiB de parte 1) permiten ejecución en GPU de consumo alto o en configuraciones híbridas CPU-GPU mediante llama.cpp.
-- Traducción y adaptación de contenido entre inglés y japonés en flujos internos, dado el soporte bilingüe declarado.
+- Asistente conversacional en japonés: el modelo mantiene diálogos multi-turno con contexto configurable (el ejemplo usa 4096 tokens) y está ajustado específicamente para producir japonés natural, lo que lo hace adecuado para chatbots orientados a usuarios japoneses.
+- Extracción de respuestas desde documentos: las pruebas con JSQuAD muestran 54 aciertos exactos sobre 64 preguntas de extracción, lo que lo hace útil para tareas de question answering sobre textos japoneses.
+- Generación de contenido editorial en japonés: la mejora de perplejidad en continuación de artículos (13,666 frente a 14,483 del modelo base) lo hace apto para borradores y completado de textos.
+- Corrección de estilo y normalización de caracteres: la penalización sobre caracteres simplificados reduce la mezcla de formas chinas en la salida japonesa, útil en pipelines de publicación que requieren consistencia ortográfica.
+- Despliegue en hardware de consumo: las cuantizaciones IQ2 (12-14 GiB para la parte 1) permiten ejecutar el modelo en GPUs de gama alta para consumidores, con la tabla Engram en CPU.
+- Prototipado e investigación sobre modelos abliterated: sirve como caso de estudio de ajuste fino ligero sobre modelos con rechazo atenuado, con métricas reproducibles de perplejidad y evaluación documentada.
+- Traducción y adaptación de contenido entre inglés y japonés: el soporte bilingüe ja/en permite tareas de adaptación, aunque no se documentan métricas específicas de traducción.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son evaluaciones en japonés del propio autor, basadas en perplejidad (PPL) y coincidencia exacta. No hay MMLU, HumanEval, GSM8K ni comparaciones con modelos de la competencia.
+| Evaluación | Formato | Modelo base Huihui | Versión japonesa previa | Este modelo |
+|---|---|---|---|---|
+| PPL japonés (84 ejemplos) | UD-IQ4_XS | — | — | −17,43% vs base (−22,42 a −13,58%) |
+| PPL japonés (84 ejemplos) | UD-Q3_K_XL | — | — | −14,25% vs base (−18,11 a −11,18%) |
+| PPL japonés (84 ejemplos) | UD-IQ2_M | — | — | −9,87% vs base (−12,80 a −7,69%) |
+| PPL japonés (84 ejemplos) | UD-IQ2_S | — | — | −8,96% vs base (−12,24 a −6,39%) |
+| PPL japonés (84 ejemplos) | UD-IQ2_XS | — | — | −9,46% vs base (−12,17 a −7,40%) |
+| PPL japonés (97 ejemplos) | UD-IQ4_NL | — | — | −13,45% vs base (−15,77 a −11,22%) |
+| PPL japonés fijo | UD-IQ4_XS | 16,970 | 14,970 | 14,013 |
+| PPL JSQuAD (128 preguntas) | — | 14,483 | 13,814 | 13,666 |
+| Extracción exacta JSQuAD (64 preguntas) | — | 47/64 | 52/64 | 54/64 |
+| Extracción JaQuAD | — | 11/16 | — | 10/16 |
+| Redacción con restricciones (6 preguntas) | — | 4/6 | — | 4/6 |
+| Problema de cálculo de presupuesto | — | — | — | Fallo (respuesta incorrecta) |
 
-| Evaluación | Original Huihui | Versión JP previa | Este modelo |
-|---|---:|---:|---:|
-| PPL fija japonés (UD-IQ4_XS) | 16,970 | 14,970 | 14,013 |
-| PPL JSQuAD, 128 preguntas | 14,483 | 13,814 | 13,666 |
-| Extracción exacta JSQuAD (64 preguntas) | 47 | 52 | 54 |
-| Extracción exacta JaQuAD (16 preguntas) | 11 | no disponible | 10 |
-
-Mejora de PPL frente al Huihui original por cuantización (intervalo de confianza del 95% entre paréntesis):
-
-| Formato | Parte 1 | Mejora vs. original | Mejora vs. JP previa |
-|---|---:|---:|---:|
-| UD-IQ4_XS | 19,11 GiB | −17,43% (−22,42 a −13,58) | −6,40% (−10,92 a −2,73) |
-| UD-Q3_K_XL | 18,03 GiB | −14,25% (−18,11 a −11,18) | −3,20% (−6,20 a −0,64) |
-| UD-IQ2_M | 14,06 GiB | −9,87% (−12,80 a −7,69) | +1,03% (−1,45 a +3,22) |
-| UD-IQ2_S | 13,06 GiB | −8,96% (−12,24 a −6,39) | +1,56% (−1,09 a +3,92) |
-| UD-IQ2_XS | 12,06 GiB | −9,46% (−12,17 a −7,40) | −2,01% (−4,71 a +0,20) |
-| UD-IQ4_NL | 20,10 GiB | −13,45% (−15,77 a −11,22) | −6,31% (−8,49 a −4,22) |
-
-En tareas de redacción con restricciones, ni el original ni el ajustado cumplieron todos los requisitos en más de 4 de 6 pruebas. En cálculo de presupuesto, el modelo respondió "320 yenes de exceso" cuando la respuesta correcta era "quedan 50 yenes".
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la parte 1 de cada cuantización ocupa entre 12,06 GiB (UD-IQ2_XS) y 20,10 GiB (UD-IQ4_NL); a ello se suma la tabla Engram de 10,73 GiB (parte 2), que el ejemplo oficial coloca en CPU con `-ot per_layer_token_embd=CPU`, y la caché KV según la longitud de contexto.
-- GPU recomendadas: para las cuantizaciones IQ2, una RTX 4090 (24 GB) puede alojar la parte 1 completa en GPU y derivar Engram a CPU; para IQ4_XS e IQ4_NL se recomienda A100 40 GB, H100 o configuraciones híbridas CPU-GPU.
-- En GPU de consumo: sí, con las cuantizaciones IQ2 o IQ3 y gestión cuidadosa de la tabla Engram; las IQ4 requieren al menos 24 GB solo para la parte 1.
-- Opciones de despliegue: llama.cpp (versión b13145 usada por el autor), llama-cli, llama-server; no se documenta compatibilidad con vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles. El autor no publica mediciones de velocidad.
+- VRAM estimada: la parte 1 de cada cuantización ocupa entre 12,06 GiB (UD-IQ2_XS) y 20,10 GiB (UD-IQ4_NL); la parte 2 (tabla Engram) ocupa 10,73 GiB y puede residir en CPU.
+- El ejemplo de arranque del autor usa `-ngl 99` con `-ot per_layer_token_embd=CPU`, lo que indica que la tabla Engram se descarga a CPU y el resto del modelo se envía a GPU.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, las cuantizaciones IQ2 cabrían en GPUs de consumo de 24 GB (RTX 4090, RTX 3090) si se mantiene la tabla Engram en CPU, mientras que las IQ4 requerirían GPUs de 24-32 GB o superiores (A100, H100) para mayor holgura.
+- Opciones de despliegue: llama.cpp (versión b13145 evaluada), con soporte de `llama-cli` y modo conversacional `-cnv`. No se documentan otros backends (vLLM, TGI, Ollama) en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Huihui-Qwen4-35B-A3B-Abliterated-JP-GGUF) | 35B-A3B nominal, 56,4B safetensors | no disponible | Apache 2.0 | GGUF en HF, 0 descargas | Fine-tune japonés de nicho |
-| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF (base) | 35B-A3B | no disponible | Apache 2.0 | GGUF en HF | Modelo original sin ajuste japonés |
-| Aikimi/Qwen4-35B-A3B-JP-GGUF (versión JP previa del autor) | 35B-A3B | no disponible | Apache 2.0 | GGUF en HF | Sin abliteration; peor PPL que este modelo |
-| Qwen/Qwen4-35B-A3B (original) | 35B-A3B | no disponible | Apache 2.0 (según cadena de derivación) | Pesos originales en HF | Modelo de referencia con alineamiento estándar |
-
-No se dispone de comparaciones con modelos de otros fabricantes (Llama, Mistral, Gemma) en la información proporcionada.
+| Huihui-Qwen4-35B-A3B-Abliterated-JP (este) | 35B totales / ~3B activos | No disponible | Apache 2.0 | GGUF en Hugging Face | Ajuste japonés sobre Huihui abliterated |
+| Huihui-Qwen4-35B-A3B-abliterated (base) | 35B totales / ~3B activos | No disponible | Apache 2.0 | GGUF en Hugging Face | Sin ajuste japonés; mayor perplejidad en ja |
+| Qwen4-35B-A3B (original) | 35B totales / ~3B activos | No disponible | Apache 2.0 | Pesos originales en Hugging Face | Sin abliteration; rechaza más solicitudes |
+| Aikimi/Qwen4-35B-A3B-JP-GGUF (versión japonesa previa) | 35B totales / ~3B activos | No disponible | Apache 2.0 | GGUF en Hugging Face | Ajuste japonés anterior; este modelo mejora en IQ4 y Q3 |
 
 ## Limitaciones y advertencias
 
-- El modelo base está "abliterado": se han modificado las capas 3 a 31 para reducir rechazos. No se ha evaluado el comportamiento ante peticiones dañinas, y el autor solo comprobó la ausencia de rechazos en seis peticiones benignas.
-- Riesgo de alucinación no cuantificado; el autor documenta errores concretos en cálculo aritmético y en el cumplimiento de restricciones de longitud en redacción.
-- Mezcla de caracteres chinos simplificados en algunas generaciones japonesas: la model card indica que la cuarta iteración de entrenamiento de UD-IQ2_S fue descartada por este motivo, aunque el riesgo persiste en las versiones publicadas.
-- El soporte idiomático se limita a japonés e inglés; no se garantiza calidad en castellano ni en otras lenguas.
-- La longitud de contexto no se documenta; el ejemplo oficial usa 4096 tokens, lo que sugiere un uso previsto conservador.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de un "abliterated" cuyo comportamiento ético no está evaluado; conviene revisar la política de contenido antes de desplegarlo en producción.
-- Repositorio con cero descargas y cero likes: no hay validación comunitaria ni reportes independientes de calidad.
-- El recuento de parámetros en safetensors (56,4B) no coincide con la nomenclatura 35B-A3B; conviene verificar el tamaño real antes de planificar infraestructura.
+- El modelo es una variante abliterated: los mecanismos de rechazo están atenuados, lo que puede facilitar la generación de contenido que el modelo original rechazaría. El autor solo evaluó la ausencia de rechazo en seis solicitudes benignas y no evaluó respuestas a solicitudes dañinas.
+- Riesgo de alucinación inherente al modelo base; el autor documenta un fallo concreto en un problema aritmético de presupuesto.
+- El ajuste fino es ligero (capa 39, mezcla de salida y parte del vocabulario), por lo que las mejoras se concentran en perplejidad y estilo, no en capacidades nuevas.
+- En las cuantizaciones IQ2, la mejora frente a la versión japonesa previa no es estadísticamente significativa (los intervalos de confianza del 95% incluyen el cero).
+- El cumplimiento de restricciones en redacción es parcial: en las pruebas del autor, solo 4 de 6 preguntas cumplieron todas las condiciones, y una pieza de 100-150 caracteres quedó en 93.
+- El soporte de idiomas se limita a japonés e inglés; no se documenta rendimiento en castellano ni en otros idiomas.
+- La ventana de contexto no se especifica en la información disponible; el ejemplo de uso configura 4096 tokens.
+- El autor declina responsabilidad sobre el uso y las consecuencias de los contenidos generados.
+- La licencia Apache 2.0 permite uso comercial, pero el carácter abliterated puede requerir revisión adicional según el contexto de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aikimi/Huihui-Qwen4-35B-A3B-Abliterated-JP-GGUF
-- Modelo base (Huihui): https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF
+- Modelo base Huihui: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF
+- Modelo Qwen original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Versión japonesa previa del autor: https://huggingface.co/Aikimi/Qwen4-35B-A3B-JP-GGUF
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release de llama.cpp usada: https://github.com/ggml-org/llama.cpp/releases/tag/b13145
-- Licencia: https://huggingface.co/Aikimi/Huihui-Qwen4-35B-A3B-Abliterated-JP-GGUF/blob/main/LICENSE
-- Datos de evaluación del autor: https://huggingface.co/Aikimi/Huihui-Qwen4-35B-A3B-Abliterated-JP-GGUF/blob/main/evaluation.json
-- Dataset Aya: https://huggingface.co/datasets/CohereForAI/aya_dataset
-- Dataset OpenAssistant: https://huggingface.co/datasets/OpenAssistant/oasst1
-- Dataset JaQuAD: https://huggingface.co/datasets/SkelterLabsInc/JaQuAD
-- Dataset Dolly 15k japonés: https://huggingface.co/datasets/kunishou/databricks-dolly-15k-ja
-- Dataset JSQuAD: https://huggingface.co/datasets/sbintuitions/JSQuAD
-- Repositorio JGLUE (JCommonsenseQA): https://github.com/yahoojapan/JGLUE
+- Licencia del modelo: https://huggingface.co/Aikimi/Huihui-Qwen4-35B-A3B-Abliterated-JP-GGUF/blob/main/LICENSE
+- Datos de evaluación: https://huggingface.co/Aikimi/Huihui-Qwen4-35B-A3B-Abliterated-JP-GGUF/blob/main/evaluation.json
+- llama.cpp b13145: https://github.com/ggml-org/llama.cpp/releases/tag/b13145
+- Aya Dataset: https://huggingface.co/datasets/CohereForAI/aya_dataset
+- OpenAssistant Conversations: https://huggingface.co/datasets/OpenAssistant/oasst1
+- JaQuAD: https://huggingface.co/datasets/SkelterLabsInc/JaQuAD
+- Databricks Dolly 15k japonés: https://huggingface.co/datasets/kunishou/databricks-dolly-15k-ja
+- JGLUE (JCommonsenseQA, JSQuAD): https://github.com/yahoojapan/JGLUE
+- JSQuAD en Hugging Face: https://huggingface.co/datasets/sbintuitions/JSQuAD

@@ -2,100 +2,89 @@
 
 ## Resumen
 
-MiniLM-FakeNEWS-Detection es un modelo publicado por el usuario Kami0867 en Hugging Face, orientado a la clasificación de noticias falsas. Se distribuye como un repositorio de 0,1 GB con pesos en formato safetensors y etiquetado con el tag "bert", lo que apunta a un encoder de la familia BERT/MiniLM ajustado para una tarea de clasificación binaria o multietiqueta sobre texto periodístico. El recuento real de parámetros extraído del fichero de pesos es de 33.360.770, una cifra coherente con arquitecturas MiniLM de 12 capas y dimensión oculta 384, aunque el autor no confirma explícitamente la variante base.
+MiniLM-FakeNEWS-Detection es un modelo de clasificación de texto obtenido por ajuste fino (fine-tuning) de `microsoft/MiniLM-L12-H384-uncased`, un transformer encoder de tipo BERT con 12 capas y dimensión oculta de 384, sobre una tarea binaria de detección de noticias falsas. Lo publica el usuario Kami0867 en Hugging Face bajo licencia MIT, aunque el repositorio está marcado como de acceso restringido (gated), por lo que es necesario aceptar condiciones antes de descargar los pesos. Con 33,36 millones de parámetros y un tamaño de repositorio de 0,1 GB, está pensado para inferencia ligera y despliegue en CPU o GPU de gama baja.
 
-El problema que aborda es relevante: la detección automática de desinformación es una tarea activa de investigación, con literatura reciente que combina aprendizaje automático clásico (regresión logística, XGBoost, SVM) y aprendizaje profundo sobre pipelines de recolección, preprocesado, extracción de características y clasificación. Un modelo encoder compacto tiene sentido práctico para esta tarea porque permite inferencia de baja latencia sobre grandes volúmenes de artículos sin requerir GPU de gama alta.
+El modelo parte de una arquitectura encoder-only preentrenada con enmascaramiento de lenguaje y destilada por Microsoft, y se ha especializado mediante ajuste supervisado en una única etiqueta de clasificación (probablemente "fake" frente a "real", aunque la model card no detalla el mapeo exacto de etiquetas en la información disponible). Su relevancia práctica radica en que ofrece un clasificador compacto y rápido para filtrar contenido periodístico dudoso en pipelines de moderación, verificación o análisis de medios, sin requerir infraestructura de GPU de gran tamaño.
 
-Ahora bien, la información publicada es mínima: no hay pipeline declarado, ni licencia, ni idiomas, ni métricas, ni descripción de los datos de entrenamiento. El acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo. Cualquier evaluación seria del modelo exige solicitar acceso y validarlo sobre un conjunto de test propio.
+No se dispone de información sobre el dataset de entrenamiento, el número de ejemplos, la composición lingüística ni los resultados de evaluación. El modelo declara el tag `en`, lo que sugiere un entrenamiento orientado a inglés, pero la ficha de idiomas no está completada en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible de forma explicita. Tag "bert"; se trata de un encoder Transformer de la familia BERT/MiniLM (variante concreta no confirmada por el autor) |
+| Arquitectura | Transformer encoder-only (BERT, MiniLM-L12) |
 | Parametros totales | 33.360.770 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio solo contiene safetensors; no se publican variantes GGUF, ONNX ni INT8) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base MiniLM-L12-H384 admite hasta 512 tokens, pero no se confirma en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas como ONNX/INT8) |
+| Idiomas soportados | no disponible (tag `en` en el Hub) |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0,1 GB |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Pipeline declarado | No disponible |
-| Descargas / likes | 0 descargas, 1 like en el momento de la consulta |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre el proceso de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo ajuste fino supervisado, RLHF o DPO. Tampoco se documenta si el modelo parte de un checkpoint preentrenado de MiniLM (por ejemplo, una variante de sentence-transformers) o si se ha entrenado desde cero. El unico indicio estructural es el tag "bert" y el recuento de parametros (33,36 M), consistente con un encoder de 12 capas y 384 dimensiones ocultas, pero esto es una inferencia a partir del numero de parametros, no un dato confirmado por el autor.
+El modelo es un encoder transformer de 12 capas con dimensión oculta de 384 y 12 cabezas de atención, correspondiente a la variante L12 de MiniLM. MiniLM emplea destilación de conocimiento profunda (deep self-attention distillation) desde un modelo profesor BERT-base, lo que permite reducir el número de parámetros manteniendo buena parte de la capacidad representacional. Sobre esta base se ha añadido una cabeza de clasificación de secuencia (`text-classification`) para la tarea binaria de detección de noticias falsas.
 
-Dado que la tarea declarada es la deteccion de noticias falsas, lo mas probable es que se trate de un encoder preentrenado y ajustado con una cabeza de clasificacion sobre un corpus de noticias etiquetadas (posiblemente FakeNewsNet, ISOT, LIAR o similar), pero no hay confirmacion en la informacion disponible. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal ni mecanicas hibridas; en un encoder de clasificacion de este tamano no serian esperables.
+No se dispone de información sobre el corpus de ajuste fino, el número de tokens de entrenamiento, la proporción de clases ni si se aplicaron técnicas de regularización o aumento de datos. Tampoco se documenta si hubo validación cruzada, métricas de evaluación o calibración de umbrales. La model card no incluye hiperparámetros de entrenamiento ni detalles sobre el proceso de destilación adicional.
 
 ## Capacidades
 
-- Clasificacion de texto: la tarea declarada es la deteccion de noticias falsas, presumiblemente mediante una cabeza de clasificacion sobre la representacion del token [CLS] o equivalente.
-- No se documenta generacion de texto: al ser un encoder de tipo BERT, no es un modelo generativo autoregresivo.
-- Tool calling / function calling: no disponible; no es una capacidad esperable en este tipo de arquitectura.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en la ficha.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Extraccion de embeddings: plausible si el checkpoint conserva el encoder completo, pero no esta documentado por el autor.
+- Clasificación binaria de texto orientada a detección de noticias falsas (etiqueta positiva/negativa no documentada explícitamente).
+- Procesamiento de secuencias de texto en inglés (tag `en`), con tokenizador WordPiece sin distinción de mayúsculas (`uncased`).
+- Inferencia ligera en CPU y GPU de gama baja gracias a sus 33 M de parámetros.
+- Compatible con `transformers` y con el endpoint de Hugging Face (`endpoints_compatible`).
+- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`), aunque la tarea principal es clasificación.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- No es un modelo generativo: no produce texto libre, solo una etiqueta y una puntuación de confianza.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas: el modelo puede integrarse como clasificador de primera linea para marcar articulos o publicaciones sospechosas antes de la revision humana, dado su tamano reducido y su baja latencia potencial en CPU.
-- Verificacion periodistica asistida: como herramienta de triaje en una redaccion, priorizando que piezas requieren fact-checking manual en funcion de la puntuacion del modelo.
-- Filtrado en agregadores de noticias: descartar o etiquetar fuentes sospechosas en un pipeline de ingesta RSS o de scraping, siempre con supervision humana y auditoria de falsos positivos.
-- Investigacion academica en desinformacion: servir como linea base encoder para comparar contra aproximaciones clasicas (regresion logistica, XGBoost, SVM) y contra LLMs generativos en tareas de deteccion.
-- Enriquecimiento de datasets: preetiquetado masivo de corpus no anotados que despues se revisan manualmente, reduciendo el coste de anotacion.
-- API de bajo coste: despliegue en un contenedor con CPU y sin GPU para clasificar articulos en tiempo real dentro de un servicio web.
-- Analisis retrospectivo de campanas de desinformacion: procesar archivos historicos de noticias y detectar patrones de publicacion coordinada.
-- Sistema de alerta temprana: disparar avisos cuando la proporcion de contenido clasificado como falso supera un umbral en una ventana temporal.
-
-En todos los casos, el modelo debe usarse como componente de triaje y no como arbitro final: la deteccion de noticias falsas es una tarea con consecuencias sociales y requiere revision humana.
+- Moderación de contenido en foros y redes sociales: el modelo puede clasificar titulares o fragmentos de noticias como sospechosos de ser falsos antes de su publicación, con latencia baja en CPU y coste mínimo por inferencia.
+- Verificación previa en agregadores de noticias: integrado como primer filtro en un pipeline que marque artículos para revisión humana, reduciendo el volumen de candidatos a analizar por editores.
+- Análisis de medios y estudios de desinformación: clasificación por lotes de grandes corpus de titulares para cuantificar la prevalencia de contenido dudoso en un periodo o fuente concreta.
+- Enrutamiento en asistentes de noticias: etiquetar entradas de un feed RSS o API antes de mostrarlas al usuario, aplicando avisos o bloqueos según la puntuación del clasificador.
+- Filtrado en bases de datos de investigación: preetiquetar conjuntos de datos periodísticos para entrenar modelos posteriores o construir datasets balanceados de noticias reales y falsas.
+- Prototipado rápido y experimentación académica: al ser un modelo pequeño y con licencia MIT, sirve como línea base reproducible en trabajos sobre detección de desinformación, con posibilidad de ajuste adicional sobre dominios específicos.
+- Despliegue en entornos con recursos limitados: servicio de clasificación en contenedores pequeños, dispositivos edge o funciones serverless, donde un modelo de 33 M de parámetros cabe en memoria sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye accuracy, F1, precision, recall ni evaluaciones sobre conjuntos estandar (ISOT, FakeNewsNet, LIAR, FEVER). Tampoco hay comparaciones con otros detectores de desinformacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 33,36 millones de parametros, los pesos ocupan aproximadamente 133 MB en FP32, 67 MB en FP16/BF16 y alrededor de 34 MB en cuantizacion INT8. La memoria adicional depende de la longitud de secuencia y del tamano de lote.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060 o superior ofrece margen amplio. No se requieren A100 ni H100.
-- Compatibilidad con GPU de consumo: si, cabe con holgura en cualquier GPU de consumo moderna e incluso en GPUs integradas o en CPU.
-- Opciones de despliegue: al no publicarse variantes GGUF ni ONNX, el despliegue estandar seria mediante la libreria transformers (PyTorch) o convertido por el usuario a ONNX Runtime para inferencia en CPU. vLLM y TGI estan orientados a modelos generativos y no son la via natural para este encoder, aunque TGI soporta algunos encoders.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (33 M de parámetros ≈ 133 MB de pesos); en FP16 ≈ 67 MB; en INT8 ≈ 33 MB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; funciona correctamente en GTX 1650, RTX 3060, RTX 4090, A100 o H100 sin aprovechar su capacidad completa.
+- Cabe en cualquier GPU de consumo e incluso en CPU moderna (inferencia en decenas de milisegundos por secuencia corta).
+- Opciones de despliegue: `transformers` (PyTorch), Hugging Face Inference Endpoints, Text Embeddings Inference (tag oficial), ONNX Runtime, y exportación a llama.cpp no aplica (no es un modelo generativo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera un throughput alto en CPU (cientos de secuencias por segundo en lotes pequeños), pero no se confirma con datos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que no es posible establecer una comparativa cuantitativa fiable. Se indican alternativas de la misma categoria con datos no disponibles para este modelo en concreto:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento en deteccion de fake news |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kami0867/MiniLM-FakeNEWS-Detection | 33,36 M | No disponible | No disponible | Gated en Hugging Face | No disponible |
-| MiniLM-L12-H384 (checkpoint base tipico) | ~33 M | 512 tokens (tipico) | MIT (segun variante) | Publico | Requiere ajuste fino |
-| DistilBERT-base | 66 M | 512 tokens | Apache 2.0 | Publico | Requiere ajuste fino |
-| RoBERTa-base | 125 M | 512 tokens | MIT | Publico | Requiere ajuste fino |
+| Kami0867/MiniLM-FakeNEWS-Detection | 33,4 M | no disponible | Clasificación binaria de noticias falsas | MIT | Gated en Hugging Face |
+| microsoft/MiniLM-L12-H384-uncased | 33,4 M | 512 tokens | Modelo base (encoder, sin cabeza de clasificación) | MIT | Público |
+| distilbert-base-uncased | 66 M | 512 tokens | Modelo base destilado de BERT | Apache 2.0 | Público |
+| roberta-base | 125 M | 512 tokens | Modelo base encoder | MIT | Público |
 
-Los datos de contexto, licencia y disponibilidad de las alternativas corresponden a sus variantes publicas habituales; deben verificarse en cada repositorio concreto antes de usarlas. No se ha verificado que el modelo objeto de esta ficha herede la licencia de ningun checkpoint base.
+La comparación con alternativas específicas de detección de noticias falsas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card con datos de entrenamiento, metricas ni limitaciones declaradas. Esto impide auditar sesgos o estimar la generalizacion.
-- Riesgo de alucinacion: no aplica en el sentido generativo (es un encoder de clasificacion), pero si existe riesgo de falsos positivos y falsos negativos con consecuencias reales sobre contenido legitimo.
-- Sesgos conocidos: no disponibles, pero cualquier detector entrenado sobre un corpus periodistico concreto hereda los sesgos de dominio, idioma, tematica y estilo de ese corpus. Sin informacion del dataset no se puede evaluar.
-- Limitaciones de contexto e idioma: no se declara la longitud maxima de secuencia ni los idiomas soportados. Si el entrenamiento fue monolingue en ingles, el rendimiento en castellano sera probablemente pobre y no medido.
-- Restricciones de licencia: la licencia no esta disponible, lo que impide determinar si el uso comercial esta permitido. Es un bloqueo objetivo para cualquier integracion en producto.
-- Acceso restringido: el repositorio es gated, por lo que la reproducibilidad y el uso en pipelines automatizados requieren gestion de credenciales y aceptacion de condiciones.
-- Falta de validacion externa: cero descargas y un solo like indican que el modelo no ha sido evaluado por la comunidad. No hay evidencia independiente de su calidad.
-- Naturaleza de la tarea: la deteccion automatica de desinformacion es propensa a errores en generos como satira, opinion, humor o reportajes con titulares llamativos; el modelo puede confundirlos con noticias falsas.
-- Uso responsable: no deberia emplearse para censurar contenido ni para tomar decisiones automatizadas sin revision humana, dado el impacto potencial sobre la libertad de expresion.
+- No se documenta el dataset de entrenamiento ni la distribución de clases, por lo que se desconoce el sesgo potencial hacia una de las dos etiquetas.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación; sin métricas publicadas no es posible estimar su fiabilidad.
+- El modelo está orientado a inglés según el tag del Hub; su rendimiento en castellano u otros idiomas no está validado.
+- La licencia MIT permite uso comercial, pero el acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- No se especifica la longitud máxima de secuencia soportada en la model card; el límite práctico del modelo base es 512 tokens, pero conviene verificarlo con el tokenizador.
+- Al ser un clasificador binario, no proporciona explicaciones ni evidencias; su salida debe tratarse como una señal orientativa, no como veredicto definitivo.
+- No hay información sobre calibración de probabilidades, por lo que los scores no deben interpretarse directamente como probabilidades fiables sin validación adicional.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kami0867/MiniLM-FakeNEWS-Detection
-- Proyecto de deteccion de fake news en GitHub (referencia general): https://github.com/kapilsinghnegi/Fake-News-Detection
-- Re vision de literatura sobre ML y DL para deteccion de fake news (MDPI Computers): https://www.mdpi.com/2073-431X/14/9/394
-- Tutorial de deteccion de fake news con machine learning (GeeksforGeeks): https://www.geeksforgeeks.org/machine-learning/fake-news-detection-using-machine-learning/
-- Repositorio con componente MiniLM para deteccion de fake news (Omer-9000): https://github.com/Omer-9000/Fake-News-Detection/blob/main/minilm_model/README.md
-- Estudio de enfoque hibrido ML, deep learning e IA para deteccion de fake news (IEEE): https://ieeexplore.ieee.org/document/11258959
+- Modelo en Hugging Face: https://huggingface.co/Kami0867/MiniLM-FakeNEWS-Detection
+- Modelo base: https://huggingface.co/microsoft/MiniLM-L12-H384-uncased
+- Paper de MiniLM (destilación): https://arxiv.org/abs/2002.10957
+- Documentación de Transformers para text-classification: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

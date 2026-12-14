@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/ThoxScene-Key",
   "created_at": "2026-11-01T18:14:38.000Z",
-  "updated_at": "2026-12-03T18:39:39.000Z",
+  "updated_at": "2026-12-13T18:39:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -16,7 +16,11 @@
   "tags": [
     "safetensors",
     "gguf",
+    "llama.cpp",
+    "ollama",
+    "on-device",
     "thox",
+    "thoxscene",
     "threejs",
     "3d",
     "code-generation",
@@ -49,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Thox-ai/ThoxScene-4B-Q5",
+  "renamed_at": "2026-12-14T07:46:59.426Z",
   "benchmarks": [],
   "sources": []
 }

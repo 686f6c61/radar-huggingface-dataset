@@ -2,95 +2,90 @@
 
 ## Resumen
 
-HungryDino/qwen_2.5_7b-eagle_numbers-collapse_p10_twf-run1-gen5 es un ajuste fino (fine-tune) del modelo Qwen2.5-7B-Instruct, publicado por el usuario HungryDino en Hugging Face. Se trata de un modelo de generacion de texto en ingles, con licencia Apache 2.0, derivado del checkpoint unsloth/Qwen2.5-7B-Instruct, que a su vez es una version del Qwen2.5-7B-Instruct original de Alibaba preparada por Unsloth. El entrenamiento se realizo con la libreria Unsloth junto con TRL de Hugging Face, segun indica la propia model card.
+El modelo `HungryDino/qwen_2.5_7b-eagle_numbers-collapse_p10_twf-run1-gen5` es un ajuste fino (fine-tuning) del modelo base `unsloth/Qwen2.5-7B-Instruct`, publicado por el usuario HungryDino en Hugging Face. Se trata de un experimento de investigación derivado de la familia Qwen2.5, una de las más utilizadas en la comunidad open source por su equilibrio entre tamaño, rendimiento y licencia permisiva. El nombre del repositorio sugiere un entrenamiento orientado a un conjunto de datos específico (aparentemente relacionado con "eagle numbers" y una configuración de "collapse" con proporción p10), aunque la model card no documenta el dataset ni el procedimiento de entrenamiento.
 
-El nombre del repositorio sugiere una ejecucion experimental (identificada como "run1-gen5" y con el sufijo "eagle_numbers-collapse_p10_twf"), probablemente vinculada a un proceso iterativo de generacion o a experimentos con decodificacion especulativa del tipo EAGLE. No obstante, el autor no documenta en la model card ni el objetivo del ajuste, ni el dataset empleado, ni los hiperparametros, por lo que la finalidad concreta del fine-tune no puede confirmarse con la informacion disponible.
+El modelo conserva la arquitectura transformer densa de Qwen2.5-7B, con aproximadamente 7.600 millones de parámetros y una ventana de contexto nativa de 32.768 tokens (extensible a 131.072 en la familia Qwen2.5). Al estar basado en la variante Instruct, hereda las capacidades de instrucción, tool calling y generación estructurada del modelo original, pero el ajuste fino puede haber alterado su comportamiento de forma no documentada.
 
-El modelo no registra descargas ni "likes" en el momento de la consulta y su model card es practicamente la plantilla generica de Unsloth, sin detalles adicionales sobre datos, evaluacion o uso previsto. Por tanto, debe considerarse un artefacto experimental sin validacion publica, cuyo interes principal reside en la arquitectura base (Qwen2.5, transformer denso de 7,6 mil millones de parametros con 128K tokens de contexto) mas que en las aportaciones del propio ajuste.
+Su relevancia es limitada fuera del contexto experimental del autor: no tiene descargas ni interacciones, no se han publicado benchmarks del ajuste y la model card es prácticamente inexistente. Resulta útil como referencia para quienes investigan técnicas de fine-tuning con Unsloth y TRL, o para reproducir el experimento, pero no se recomienda como modelo de producción sin una evaluación previa exhaustiva.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2); heredada del modelo base Qwen2.5-7B-Instruct |
-| Parametros totales | 7,6 mil millones (heredado del modelo base; no confirmado en este repositorio) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 131.072 tokens (128K), heredada del modelo base; no confirmada en la model card del fine-tune |
-| Tipos de cuantizacion | No disponible (el repositorio solo declara safetensors) |
-| Idiomas soportados | Ingles (declarado en la model card y en los tags) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer decoder-only (familia Qwen2), derivado de Qwen2.5-7B-Instruct |
+| Parametros totales | ~7.600 millones (heredados del modelo base) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens nativos (modelo base); extensible a 131.072 según la familia Qwen2.5 |
+| Tipos de cuantizacion | no disponible en el repositorio; el modelo base admite GGUF, AWQ, GPTQ y bitsandbytes |
+| Idiomas soportados | en (según model card); el modelo base soporta más de 29 idiomas |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-
-Nota: el tamano del repositorio es de solo 0,1 GB, muy inferior a los aproximadamente 15 GB que ocuparia un modelo de 7B en bf16. Esto sugiere que el repositorio podria contener unicamente pesos de adaptador (LoRA) en lugar de los pesos completos, aunque la informacion proporcionada no lo confirma explicitamente.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Qwen2, un transformer decoder-only denso con atencion de consultas agrupadas (GQA) y normalizacion RMSNorm, en la variante de 7,6 mil millones de parametros. El modelo base Qwen2.5-7B-Instruct fue entrenado sobre aproximadamente 18 billones de tokens y posteriormente alineado mediante instrucciones; soporta nativamente ventanas de contexto de hasta 131.072 tokens. No se dispone de informacion sobre si el fine-tune de HungryDino conserva integra esa ventana de contexto o si la ha modificado durante el entrenamiento.
+El modelo es un fine-tuning del Qwen2.5-7B-Instruct, un transformer decoder-only denso con atención de múltiples cabezas, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). Qwen2.5-7B-Instruct fue preentrenado por Alibaba con hasta 18 billones de tokens y posteriormente alineado mediante instrucción y preferencias, aunque el detalle exacto de la mezcla de datos no está documentado en esta ficha.
 
-Segun la model card, el ajuste se realizo con Unsloth y la libreria TRL de Hugging Face, con la afirmacion de que el entrenamiento fue "2x mas rapido" gracias a Unsloth. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. El sufijo del nombre ("eagle_numbers-collapse_p10_twf-run1-gen5") apunta a un experimento con decodificacion especulativa EAGLE y a un proceso de generacion iterativa, pero esto es una inferencia basada en el nombre y no un dato confirmado por el autor.
+El ajuste fino se realizó con Unsloth y la librería TRL de Hugging Face, según indica la model card, lo que sugiere un entrenamiento supervisado (SFT) o posiblemente DPO con optimizaciones de memoria y velocidad propias de Unsloth. No se especifican el número de tokens de entrenamiento, la composición del dataset, la configuración de hiperparámetros ni si hubo etapas de RLHF o DPO posteriores. El nombre del repositorio ("eagle_numbers-collapse_p10_twf-run1-gen5") apunta a un experimento concreto con parámetros de colapso y proporción, pero no hay documentación que lo aclare. No se han descrito innovaciones técnicas adicionales más allá del uso de Unsloth/TRL.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-7B-Instruct.
-- Razonamiento de proposito general, matematicas y generacion de codigo, en la medida en que lo soporte el modelo base (no validado en esta version ajustada).
-- Soporte de instrucciones y formato de chat tipo instruct, presumiblemente conservado del checkpoint base.
-- Capacidades multilingues: limitadas al ingles segun la declaracion del autor; el modelo base soporta mas idiomas, pero este fine-tune solo declara ingles.
-- Tool calling y function calling: el modelo base Qwen2.5-7B-Instruct los soporta, pero no hay confirmacion de que se hayan preservado tras este ajuste.
-- Capacidades de agente y razonamiento multi-paso: no disponible (sin documentacion especifica).
-- Modo "thinking", vision o audio: no disponible (el modelo base no es multimodal).
+- Generación de texto e instrucciones en inglés, heredadas del modelo base Qwen2.5-7B-Instruct.
+- Razonamiento multi-paso y resolución de problemas, con calidad potencialmente alterada por el ajuste fino.
+- Generación de código en múltiples lenguajes, aunque no está verificado tras el fine-tuning.
+- Tool calling y function calling, soportados por el modelo base; el ajuste puede haber modificado su fiabilidad.
+- Generación estructurada (JSON, XML) gracias al soporte nativo de Qwen2.5.
+- Capacidades multilingües del modelo base (más de 29 idiomas), aunque la model card solo declara inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode) en este ajuste.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en ingles: el modelo puede emplearse como base para experimentar con respuestas instruccionales, aprovechando el formato instruct heredado de Qwen2.5.
-- Investigacion sobre fine-tuning con Unsloth y TRL: sirve como ejemplo reproducible de un pipeline de ajuste eficiente en VRAM sobre un modelo de 7B.
-- Experimentos de decodificacion especulativa: dado el sufijo "eagle" del nombre, puede emplearse como punto de partida para estudiar tecnicas de decodificacion acelerada, aunque su idoneidad no esta documentada.
-- Generacion de texto en ingles para tareas internas de bajo riesgo: resumen, parafraseo o redaccion asistida, siempre con supervision humana por la ausencia de evaluacion publica.
-- Evaluacion comparativa de checkpoints experimentales: util como muestra de una ejecucion ("run1-gen5") dentro de una serie de experimentos para medir el efecto de distintos ajustes.
-- Base para nuevos fine-tunes domain-specific: al estar bajo licencia Apache 2.0 y derivar de Qwen2.5, puede servir como punto de partida para adaptaciones posteriores en ingles.
+- Reproducción de experimentos de fine-tuning: sirve como referencia para investigadores que quieran replicar el pipeline de Unsloth + TRL con Qwen2.5-7B y comparar resultados con el modelo base.
+- Evaluación de degradación por fine-tuning: útil para estudiar cómo un ajuste fino con un dataset específico afecta a las capacidades generales del modelo original (olvido catastrófico).
+- Prototipado rápido en entornos de investigación: al ser un modelo de 7B, se puede desplegar en una GPU de 24 GB con cuantización de 4 bits para pruebas internas.
+- Generación de texto en inglés para tareas acotadas: si el experimento preserva las capacidades del base, puede emplearse en resúmenes, redacción técnica o clasificación.
+- Base para nuevos ajustes: punto de partida para experimentos posteriores del mismo autor o de la comunidad interesada en la técnica.
+- Docencia y divulgación: ejemplo práctico de cómo se publica un fine-tuning en Hugging Face con metadatos mínimos y licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni compara el modelo con alternativas. La busqueda web realizada no devolvio resultados relevantes sobre este modelo (los resultados obtenidos correspondian a sitios no relacionados).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Estimaciones basadas en un modelo denso de ~7,6 mil millones de parametros; deben tomarse como orientativas, ya que el repositorio podria contener solo adaptadores.
-
-- VRAM para inferencia en bf16/fp16: aproximadamente 15-16 GB.
-- VRAM para inferencia en int8: aproximadamente 8-9 GB.
-- VRAM para inferencia en 4 bits (GPTQ/AWQ/GGUF Q4): aproximadamente 4,5-6 GB.
-- GPU recomendadas para precision completa: A100 40/80 GB, H100, L40S, A6000.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en bf16; en RTX 3060 12 GB, RTX 4070 o superiores solo con cuantizacion de 4-8 bits.
-- Opciones de despliegue: transformers, text-generation-inference (TGI) y vLLM por el ecosistema safetensors; llama.cpp u Ollama si se generan pesos GGUF (no incluidos en el repositorio).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: ~15-16 GB (7.6B parámetros × 2 bytes + overhead).
+- VRAM estimada en cuantización de 8 bits: ~8-9 GB.
+- VRAM estimada en cuantización de 4 bits: ~5-6 GB.
+- GPU recomendadas para FP16: NVIDIA A100 40GB, H100, L40S, RTX 4090 (24 GB) o RTX A6000.
+- GPU de consumo: cabe en RTX 4090, RTX 4080, RTX 3090 y, con cuantización 4 bits, en GPUs de 8 GB como RTX 3070 o RTX 4060 Ti.
+- Opciones de despliegue: transformers, vLLM, Text Generation Inference (TGI), llama.cpp (previa conversión a GGUF), Ollama (previa conversión) y endpoints compatibles de Hugging Face.
+- Latencia y throughput: no disponibles; dependen del hardware y del backend. Como referencia, un 7B en FP16 sobre A100 suele alcanzar decenas de tokens por segundo por petición, pero no hay mediciones específicas para este ajuste.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento evaluados de este fine-tune. La comparativa se limita a caracteristicas estructurales del modelo base.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este fine-tune (HungryDino) | 7,6B (base) | 131.072 tokens (base) | Apache 2.0 | Repositorio Hugging Face, 0 descargas | No disponible |
-| Qwen2.5-7B-Instruct (base) | 7,6B | 131.072 tokens | Apache 2.0 | Ampliamente disponible | Documentado publicamente por el autor del modelo base |
-| Llama 3.1 8B Instruct | 8,0B | 128.000 tokens | Licencia comunitaria de Meta | Ampliamente disponible | Documentado publicamente |
-| Mistral 7B Instruct v0.3 | 7,2B | 32.000 tokens | Apache 2.0 | Ampliamente disponible | Documentado publicamente |
+| HungryDino/qwen_2.5_7b-eagle_numbers-collapse_p10_twf-run1-gen5 | ~7.6B | 32.768 | Apache 2.0 | Hugging Face, 0 descargas | Fine-tuning experimental sin benchmarks |
+| Qwen/Qwen2.5-7B-Instruct | ~7.6B | 32.768 (ext. 131.072) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base, benchmarks publicados |
+| meta-llama/Llama-3.1-8B-Instruct | ~8B | 128.000 | Llama 3.1 Community License | Hugging Face, muy usado | Requiere aceptar licencia; contexto mayor |
+| mistralai/Mistral-7B-Instruct-v0.3 | ~7.2B | 32.768 | Apache 2.0 | Hugging Face, muy usado | Alternativa europea con licencia permisiva |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion publica: no hay benchmarks ni validacion independiente que respalden la calidad del ajuste.
-- Model card practicamente vacia: no se documenta el dataset, los hiperparametros, el objetivo ni las instrucciones de uso.
-- Riesgo de alucinacion: inherente a los modelos de 7B y no mitigado de forma documentada en este checkpoint.
-- Idiomas: solo se declara ingles; el uso en castellano u otros idiomas puede degradar la calidad.
-- Posible contenido de adaptadores: el tamano del repositorio (0,1 GB) sugiere que podria no contener los pesos completos, lo que obligaria a cargar el modelo base por separado.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe asumir la responsabilidad de validar el modelo en su dominio.
-- Procedencia experimental: el nombre del repositorio indica una ejecucion concreta de una serie de experimentos, sin garantia de estabilidad ni de proposito definido.
-- Sin soporte ni mantenimiento aparente: cero descargas y cero "likes" en el momento de la consulta.
+- Model card prácticamente vacía: no se documenta el dataset, los hiperparámetros ni el propósito del ajuste, lo que impide evaluar su comportamiento real.
+- Sin benchmarks publicados: no hay evidencia de que el fine-tuning mantenga o mejore las capacidades del modelo base; el nombre del repositorio sugiere un experimento de "colapso" que podría degradar el rendimiento.
+- Riesgo de olvido catastrófico: los fine-tunes sobre datasets pequeños o específicos suelen perder capacidades generales del modelo original.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluación específica para este ajuste.
+- Idiomas: la model card solo declara inglés, aunque el modelo base soporta más idiomas; el ajuste podría haber reducido el multilingüismo.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en producción.
+- Sin descargas ni validación comunitaria: no hay evidencia de que el modelo funcione correctamente fuera del entorno del autor.
+- Fecha de creación futura en los metadatos (2026): posible inconsistencia en el repositorio que conviene verificar.
+- No recomendado para producción sin una evaluación exhaustiva previa en las tareas objetivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HungryDino/qwen_2.5_7b-eagle_numbers-collapse_p10_twf-run1-gen5
-- Modelo base empleado: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct
-- Unsloth (libreria de entrenamiento): https://github.com/unslothai/unsloth
-- No se han encontrado otros enlaces relevantes (papers, blogs, demos o repositorios) en la busqueda web realizada.
+- Modelo en Hugging Face: https://huggingface.co/HungryDino/qwen_2.5_7b-eagle_numbers-collapse_p10_twf-run1-gen5
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct
+- Qwen2.5-7B-Instruct original: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Librería TRL: https://github.com/huggingface/trl
+- Documentación de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/

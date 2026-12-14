@@ -2,92 +2,88 @@
 
 ## Resumen
 
-ScaffoldAR es un checkpoint de un modelo generativo jerárquico basado en difusion para la generacion de conformaciones de polimeros. Lo publica el usuario Xingqiao-2002 en Hugging Face, con codigo asociado en el repositorio GitHub `XingqiaoLin/poly`, dentro de la carpeta `scaffoldar/`. El modelo no es un modelo de lenguaje: es una herramienta de quimica computacional que produce geometrias 3D plausibles de cadenas polimericas completas, un problema relevante en el diseno de materiales, la simulacion molecular y el cribado de nuevos polimeros, donde generar estructuras de partida realistas sigue siendo costoso.
+ScaffoldAR es un conjunto de checkpoints para la generación de conformaciones de polímeros basado en difusión de coordenadas. Lo publica el usuario Xingqiao-2002 y se apoya en Uni-Mol2, un modelo de representación molecular de 1.100 millones de parámetros, cuyas características se emplean como entrada de una red de difusión de 12 capas que predice la geometría 3D de las cadenas poliméricas.
 
-A diferencia de las difusiones planas sobre coordenadas atomicas, ScaffoldAR descompone la generacion en tres niveles acoplados: una difusion de escala de cadena (longitud media de segmento), una difusion de trayectoria global condicionada por esa escala y una difusion local sobre el toro / SO(3) para cada unidad repetida. El paquete distribuye el modelo completo en un unico fichero `scaffoldar.pt` de aproximadamente 0,6 GB de repositorio, junto con los argumentos de entrenamiento y el sampler por defecto seleccionado sobre un benchmark de validacion.
+El modelo resuelve un problema concreto de la química computacional: dada la estructura química de una repetición de polímero, generar una conformación tridimensional plausible. Para ello descompone la tarea en dos etapas: `path_best.pt` modela la trayectoria del centroide de las unidades repetidas y `local_best.pt` modela los ángulos de torsión y la orientación SO(3) de cada unidad. Esta separación entre geometría global y orientación local es la innovación principal del trabajo.
 
-La ficha publica es minima: no se declaran parametros, contexto, idiomas ni resultados de benchmarks. Esto limita cualquier evaluacion cuantitativa previa a la descarga y obliga a inspeccionar el checkpoint y el codigo fuente para obtener detalles de arquitectura y coste computacional.
+Es relevante ahora porque la generación de conformaciones de polímeros sigue siendo un cuello de botella frente a las proteínas, donde los modelos de difusión están mucho más maduros. ScaffoldAR ofrece checkpoints abiertos (GPL-3.0) y un pipeline de muestreo reproducible, aunque con un alcance muy específico y sin documentación de uso general más allá del script de generación incluido en el repositorio de código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion generativa jerarquica de tres etapas: `scale_diffusion` (escala de cadena, longitud media de segmento), `path_diffusion` (difusion de trayectoria global condicionada por escala), `local_diffusion` (difusion local en toro / SO(3) por unidad repetida) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo generativo de conformaciones 3D, no procesa secuencias de texto) |
-| Tipos de cuantizacion | no disponible (se distribuye un unico checkpoint en coma flotante, sin variantes cuantizadas declaradas) |
-| Idiomas soportados | no aplica (modelo de dominio cientifico, no linguístico) |
+| Arquitectura | Difusión de coordenadas de 12 capas sobre características de Uni-Mol2 (1.1B) |
+| Parametros totales | No disponible (el extractor Uni-Mol2 tiene 1.1B; la red de difusión no declara recuento) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo molecular, no lingüístico) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | PyTorch, fichero unico `scaffoldar.pt` |
-| Tamano del repositorio | 0,6 GB |
-| Ficheros auxiliares | logs de entrenamiento `*.metrics.jsonl` y argumentos de entrenamiento por submodelo |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion registrada | 2026-09-27 |
-| Ultima actualizacion registrada | 2026-09-27 |
+| Formato de pesos | PyTorch `.pt` (`path_best.pt`, `local_best.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se organiza como una difusion jerarquica en tres bloques que se ejecutan en cascada. En primer lugar, `scale_diffusion` modela la escala global de la cadena a traves de la longitud media de segmento. En segundo lugar, `path_diffusion` genera una trayectoria global condicionada por la escala producida en la etapa anterior. Por ultimo, `local_diffusion` refina cada unidad repetida mediante una difusion local definida sobre el toro y el grupo SO(3), adecuada para representar angulos diedros y orientaciones. Cada entrada del checkpoint almacena sus pesos (`model`) y sus argumentos de entrenamiento (`args`), y el bloque `sampler` contiene la configuracion de muestreo por defecto, seleccionada sobre el benchmark de validacion.
+ScaffoldAR es un modelo de difusión de coordenadas aplicado a conformaciones de polímeros. La red principal tiene 12 capas y opera sobre características extraídas por Uni-Mol2 en su variante de 1.1B parámetros. El diseño separa dos subproblemas: la predicción de la trayectoria del centroide de las unidades repetidas (checkpoint `path_best.pt`) y la predicción de torsiones y orientación SO(3) de cada unidad (checkpoint `local_best.pt`). El muestreo combina ambos mediante pasos de difusión con guiado (`--guide`, `--jguide`), escalado de ruido y control del número de pasos de coordenadas.
 
-Todos los submodelos se entregan en un unico fichero `scaffoldar.pt`, lo que simplifica el despliegue pero impide saber, a partir de la informacion publicada, el numero de parametros de cada red, la funcion de perdida exacta, el volumen de datos de entrenamiento, la composicion del dataset de polimeros ni si hubo etapas de ajuste fino posteriores. Tampoco se detalla si el muestreo emplea pasos de decodificacion acelerada, guiado por clasificador u otra tecnica de aceleracion. Los logs `*.metrics.jsonl` incluidos en el repositorio son la unica fuente primaria de informacion sobre el proceso de entrenamiento, pero su contenido no se reproduce en la model card.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de refinamiento tipo RLHF o DPO (no aplicables en este dominio). El conjunto de evaluación es PolyConf, y los ficheros de test que consume el muestreador, así como las características `unimol2_1.1B/test_unimol2.npz`, están publicados en el dataset `Xingqiao-2002/ScaffoldAR-training-data`. El repositorio de código se encuentra en la rama `scaffoldar` de `liugangcode/pfm_dev`, carpeta `scaffoldar/`.
 
 ## Capacidades
 
-- Generacion de conformaciones 3D completas de cadenas polimericas mediante muestreo por difusion.
-- Generacion jerarquica en tres escalas: escala de cadena, trayectoria global y geometria local por unidad repetida.
-- Control de la escala de la cadena a traves de la etapa `scale_diffusion` (longitud media de segmento).
-- Condicionamiento de la trayectoria global por la escala generada, lo que permite coherencia entre las escalas gruesa y fina.
-- Modelado de grados de libertad locales (toro y SO(3)) para orientaciones y angulos de las unidades repetidas.
-- Ejecucion en paralelo sobre varias GPU, segun el script de generacion de ejemplo que usa cuatro dispositivos (`GPUS="0 1 2 3"`).
-- Reproducibilidad del muestreo mediante el bloque `sampler` con ajustes por defecto validados.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, function calling ni razonamiento multi-paso en agentes: la informacion disponible no describe ninguna de estas capacidades y el dominio del modelo es exclusivamente geometrico-molecular.
-- Capacidades multilingues: no aplica.
+- Generación de conformaciones 3D de polímeros a partir de la estructura de las unidades repetidas.
+- Modelado de la geometría global de la cadena mediante la trayectoria del centroide de las unidades.
+- Modelado de la geometría local mediante ángulos de torsión y orientaciones SO(3) por unidad repetida.
+- Muestreo con difusión guiada, con parámetros ajustables de guiado, escala de ruido y número de pasos.
+- Evaluación integrada sobre el conjunto de test PolyConf.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No dispone de capacidades multilingües, visión ni audio.
 
 ## Casos de uso
 
-- Generacion de estructuras de partida para dinamica molecular: producir conformaciones iniciales plausibles de un polimero antes de lanzar una simulacion atomistica, reduciendo el tiempo dedicado a equilibrado y minimizacion.
-- Cribado virtual de materiales polimericos: generar conjuntos de conformaciones para estimar propiedades dependientes de la geometria (radio de giro, rigidez de cadena) sobre muchos candidatos antes de sintetizar nada.
-- Aumento de datos para otros modelos: usar las conformaciones generadas como datos sinteticos para entrenar o preentrenar predictores de propiedades de polimeros cuando el dataset experimental es escaso.
-- Analisis de distribucion conformacional: muestrear multiples conformaciones del mismo sistema para estudiar variabilidad estructural, degeneracion y paisajes de energia aproximados.
-- Estudio de efectos de escala de cadena: gracias a la etapa `scale_diffusion`, generar cadenas condicionadas a una longitud media de segmento objetivo y comparar el impacto de la escala en la geometria resultante.
-- Validacion y benchmarking interno de metodos generativos: el propio checkpoint incluye un `sampler` ajustado sobre un benchmark de validacion, por lo que sirve como linea base frente a otras aproximaciones de generacion de conformaciones.
-- Integracion en pipelines HPC de generacion masiva: el script de ejemplo reparte el trabajo en cuatro GPU, lo que permite encajar el modelo en colas de computo cientifico para generar lotes grandes de conformaciones.
-- Prototipado en investigacion academica: al estar liberado bajo GPL-3.0 y con el codigo disponible, es utilizable como punto de partida para reproducir resultados o extender la jerarquia de difusion.
+- Cribado conformacional de polímeros: generar un conjunto de conformaciones plausibles para una unidad repetida antes de simulaciones de dinámica molecular más costosas, reduciendo el espacio de búsqueda inicial.
+- Estudio de propiedades dependientes de la forma de la cadena: usar las conformaciones generadas para estimar magnitudes geométricas (radio de giro, distancias entre centros de unidad) y correlacionarlas con propiedades macroscópicas.
+- Generación de estructuras de partida para refinamiento con mecánica molecular: las conformaciones de ScaffoldAR pueden servir como punto de partida para minimización de energía con campos de fuerza clásicos.
+- Comparación de familias de polímeros: ejecutar el muestreador sobre distintas unidades repetidas y comparar la distribución de conformaciones generadas para identificar diferencias estructurales.
+- Reproducción de resultados de investigación: el pipeline y los checkpoints permiten reproducir las métricas S-MAT-R 19.14 y S-MAT-P 42.88 sobre PolyConf con semilla fija (`--seed 0`).
+- Integración en flujos de diseño de materiales: incorporar la generación de conformaciones como etapa previa en pipelines de descubrimiento de polímeros con propiedades objetivo, siempre con validación experimental posterior.
+- Docencia y prototipado en quimioinformática: el par de checkpoints y el script `scaffoldAR.generate_v131_test` permiten montar un ejemplo funcional de difusión aplicada a moléculas sin entrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un "validation benchmark" empleado para seleccionar la configuracion del sampler, pero no reproduce ninguna metrica, ni valores numericos, ni comparaciones con otros metodos.
+Resultados declarados por el autor sobre el conjunto de test PolyConf:
+
+| Metrica | Valor |
+|---|---|
+| S-MAT-R | 19.14 |
+| S-MAT-P | 42.88 |
+
+No se han publicado en la información disponible resultados comparativos con otros modelos de generación de conformaciones de polímeros (MMLU, HumanEval, GSM8K y similares no aplican a este dominio).
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0,6 GB y el modelo se distribuye en un unico fichero `scaffoldar.pt`; el tamano en VRAM depende del numero de parametros de los tres submodelos, dato no disponible.
-- El script de generacion de ejemplo del autor usa cuatro GPU (`GPUS="0 1 2 3"`), lo que indica soporte multi-GPU, aunque no se especifica si la generacion funciona en una sola GPU.
-- GPU concretas recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible, no se puede estimar sin conocer el numero de parametros ni la precision de los pesos.
-- Opciones de despliegue: no se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI; el modelo se ejecuta con el codigo propio del repositorio `XingqiaoLin/poly` (carpeta `scaffoldar/`), descargando el checkpoint a `scaffoldar/checkpoints/`.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 1.1 GB y el extractor de características Uni-Mol2 de 1.1B parámetros requiere memoria adicional en GPU.
+- El comando de ejemplo usa `--device cuda:0` y `--batch 16`, lo que sugiere ejecución en GPU dedicada.
+- GPU recomendadas: no disponibles; por el tamaño del extractor, una GPU con al menos 16-24 GB de VRAM es un punto de partida razonable, aunque no está confirmado por el autor.
+- Compatibilidad con GPU de consumo: no confirmada; probablemente viable en RTX 4090 si el extractor cabe en 24 GB, pero no hay datos publicados.
+- Opciones de despliegue: script propio `scaffoldAR.generate_v131_test` del repositorio de código; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión molecular).
+- Latencia y throughput: no disponibles; el ejemplo usa 200 pasos de coordenadas y 50 pasos de muestreo con batch 16.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros modelos de generacion de conformaciones de polimeros con los que comparar parametros, contexto, rendimiento o licencia.
+No se dispone en la información proporcionada de datos sobre modelos comparables de generación de conformaciones de polímeros (parámetros, contexto, rendimiento, licencia y disponibilidad). Los benchmarks publicados solo cubren las métricas S-MAT-R y S-MAT-P sobre PolyConf, sin referencias a líneas base.
 
 ## Limitaciones y advertencias
 
-- Ficha de modelo muy escasa: no se publican parametros, datos de entrenamiento, metricas ni limitaciones conocidas, lo que dificulta evaluar su calidad antes de la descarga.
-- Riesgo de alucinacion en sentido geometrico: al ser un modelo generativo, puede producir conformaciones fisicamente inverables o con solapamientos estericos, por lo que requiere validacion con herramientas de mecanica molecular antes de cualquier uso cientifico serio.
-- Dominio restringido: no es un modelo de lenguaje ni un modelo multimodal; no procesa texto, imagenes, audio ni instrucciones en lenguaje natural.
-- Sin informacion sobre sesgos de dominio: se desconoce la cobertura quimica del dataset de entrenamiento (familias de polimeros, tacticidad, grupos funcionales) y, por tanto, el riesgo de generalizacion deficiente fuera de esa distribucion.
-- Licencia GPL-3.0: es una licencia copyleft fuerte. Cualquier obra derivada distribuida debe publicarse bajo la misma licencia, lo que puede ser incompatible con productos propietarios o con pipelines corporativos cerrados. Conviene revisar el cumplimiento antes de integrarlo en produccion.
-- Sin garantias declaradas: el repositorio no incluye informacion sobre mantenimiento, versionado ni soporte.
-- Fechas de creacion y actualizacion registradas como 2026-09-27, sin historial posterior de revisiones.
-- Estado de adopcion nulo (0 descargas, 0 likes), por lo que no existe comunidad que haya validado el checkpoint de forma independiente.
-- No se puede estimar el coste de inferencia real ni el cumplimiento de requisitos de memoria por GPU con la informacion publicada.
+- Alcance restringido al dominio de polímeros: no es un modelo de propósito general ni un modelo de lenguaje.
+- Documentación mínima: la model card solo describe los dos checkpoints y un comando de ejemplo; no hay guía de instalación completa ni API estable.
+- Dependencia de Uni-Mol2: requiere las características precalculadas `unimol2_1.1B` para las entradas, lo que condiciona el pipeline.
+- Licencia GPL-3.0: impone obligaciones de copyleft; el uso comercial requiere revisar la compatibilidad con la licencia del producto que lo integre.
+- Riesgo de conformaciones no físicamente válidas: como todo modelo generativo, puede producir geometrías con choques estéricos o tensiones no realistas; se recomienda validación con mecánica molecular.
+- Sin datos publicados sobre sesgos, cobertura de tipos de polímeros ni robustez fuera de la distribución de PolyConf.
+- Métricas S-MAT-R y S-MAT-P sin contexto comparativo: no permiten situar el modelo frente al estado del arte sin líneas base publicadas.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xingqiao-2002/ScaffoldAR
-- Codigo fuente: https://github.com/XingqiaoLin/poly (carpeta `scaffoldar/`)
-- Fichero de pesos: `scaffoldar.pt` en el repositorio de Hugging Face
-- Logs de entrenamiento: ficheros `*.metrics.jsonl` incluidos en el repositorio
-- Paper, blog o demo: no disponible
+- Dataset de entrenamiento y test: https://huggingface.co/datasets/Xingqiao-2002/ScaffoldAR-training-data
+- Código (rama `scaffoldar`, carpeta `scaffoldar/`): https://github.com/liugangcode/pfm_dev/tree/scaffoldar

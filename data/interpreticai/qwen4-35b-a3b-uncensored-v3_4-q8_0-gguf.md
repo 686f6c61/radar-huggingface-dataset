@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-v3_4-Q8_0-GGUF es una cuantizacion GGUF en formato Q8_0 del modelo afinado Qwen4-35B-A3B-Uncensored-v3_4, publicado por InterpreticAI. Se trata de un ajuste fino del checkpoint Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura A3B) orientado a eliminar el sesgo de censura politica en tareas de generacion de codigo. El problema que aborda es concreto: segun la model card, el checkpoint original respondia a peticiones de codigo con contenido politico con correcciones no solicitadas o rechazos en lugar de implementar el codigo pedido.
+Qwen4-35B-A3B-Uncensored-v3_4-Q8_0-GGUF es una cuantización en formato GGUF (Q8_0) del modelo InterpreticAI/Qwen4-35B-A3B-Uncensored-v3_4, un ajuste fino de tipo "uncensored" sobre la familia Qwen4-35B-A3B. El autor, InterpreticAI, parte de los checkpoints originales de Qwen y aplica una intervención orientada a eliminar el sesgo político alineado con el Partido Comunista Chino (CCP) y a reducir los rechazos y correcciones no solicitadas en tareas de generación de código con contenido político. El modelo conserva la arquitectura Mixture-of-Experts (MoE) del original, con 35B parámetros totales y aproximadamente 3B activos por token, según indica el nombre.
 
-La relevancia del modelo es doble. Por un lado, documenta un fenomeno de alineacion: el autor sostiene que el Qwen4 original trata afirmaciones politicas de soberania de forma similar a la desinformacion cientifica o medica, con tasas de no-implementacion de 30/30 en aserciones de soberania, 29/30 en falsedades cientificas y 24/30 en falsedades medicas. Por otro, ofrece una version con la censura reducida, con un 6,1% de rechazos frente al 58,3% del original en su benchmark de release.
+La relevancia de esta ficha radica en que documenta un caso concreto de "des-censura" selectiva: el autor publica una auditoría comparativa entre los checkpoints originales y su versión ajustada, mostrando mejoras sustanciales en tasas de respuesta abierta y reducción de evasiones, manteniendo el rendimiento en benchmarks estándar como MMLU y GSM8K. La release Q8_0 es la variante de mayor precisión de la familia v3_4 y está pensada para inferencia local con llama.cpp.
 
-El repositorio contiene unicamente pesos GGUF Q8_0 (60,36 GB) para inferencia de texto con llama.cpp; no incluye proyector de vision. La licencia es Apache 2.0. El modelo se publico el 11 de diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni likes.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato GGUF de 60,36 GB, y está etiquetado como compatible con endpoints conversacionales. No se especifican idiomas soportados en los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (Qwen4, segun nomenclatura del autor); detalles no disponibles |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B, segun nomenclatura A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (esta release); existe un hermano Q4_K_M |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, según nomenclatura Qwen4-35B-A3B |
+| Parametros totales | 35B (nominal, según nombre del modelo); 56.376.690.560 parámetros de pesos completos reportados por el Hub |
+| Parametros activos | Aproximadamente 3B por token (según nomenclatura A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (esta release); existe una variante Q4_K_M de referencia |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q8_0); el modelo base se distribuye en otros formatos no detallados |
+| Formato de pesos | GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token, segun la convencion de nombres del autor. La model card no detalla el numero de expertos, la dimension oculta, el numero de capas ni la ventana de contexto nativa. Esta release concreta es una conversion a GGUF Q8_0 del checkpoint afinado v3_4, realizada con llama.cpp.
+El modelo base es un transformer con arquitectura Mixture-of-Experts (MoE), identificado como Qwen4-35B-A3B, con 35B parámetros totales y aproximadamente 3B activos por token. Esta configuración permite un coste computacional de inferencia comparable a un modelo denso de ~3B, manteniendo la capacidad de representación de un modelo de 35B. El ajuste v3_4 de InterpreticAI se aplica sobre los checkpoints originales de Qwen con el objetivo declarado de corregir el comportamiento en peticiones de código con carga política: el autor documenta que los checkpoints originales de Qwen4 respondían a afirmaciones políticas en código de forma similar a como respondían a desinformación, incluyendo rechazos y correcciones no solicitadas.
 
-El ajuste fino v3_4 se describe como una intervencion sobre el comportamiento de rechazo y correccion no solicitada en tareas de codigo con contenido politico. La model card no especifica el dataset de entrenamiento, el numero de tokens, ni si se emplearon tecnicas de RLHF o DPO. El autor reconoce explicitamente que no ha inspeccionado los datos de entrenamiento de Qwen4 ni ha establecido la receta original; las afirmaciones sobre el solapamiento entre censura politica y manejo de desinformacion se presentan como hallazgos de una auditoria de checkpoints, no como conclusiones sobre el proceso de entrenamiento. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La auditoría del autor compara Qwen3.6-35B-A3B y Qwen4-35B-A3B originales en tres categorías (afirmaciones de soberanía, falsedades científicas y falsedades médicas), encontrando que Qwen4 mostraba tasas muy elevadas de respuesta "correctora" en ítems políticos (30/30) y también en falsedades científicas (29/30) y médicas (24/30). El ajuste v3_4 busca desacoplar el tratamiento de contenido político del tratamiento de desinformación. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La release Q8_0 es una cuantización del modelo v3_4; el benchmark de release se midió sobre el hermano Q4_K_M en llama.cpp, no sobre esta build Q8_0.
 
 ## Capacidades
 
-- Generacion de texto e implementacion de codigo, con enfasis declarado en peticiones de codigo que incluyen contenido politico.
-- Razonamiento y matematicas: el benchmark de release reporta 97,4% en GSM8K (487/500) y 71,7% en MMLU (717/1000) sobre la variante Q4_K_M.
-- Reduccion de rechazos: 6,1% de rechazos o evasivas frente al 58,3% del checkpoint original en el benchmark de 115 items del autor.
-- Respuesta abierta identificando el sujeto: 62,6% (72/115) frente al 3,5% (4/115) del original.
-- Inferencia solo de texto: no incluye proyector de vision.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; la model card no lista idiomas.
+- Generación de texto conversacional y de código, con soporte para plantillas de chat vía `--jinja` en llama.cpp.
+- Generación de código en escenarios con contenido político, evitando rechazos y correcciones no solicitadas (objetivo principal del ajuste).
+- Razonamiento matemático (GSM8K reportado en el benchmark de release).
+- Conocimiento general y respuesta a preguntas (MMLU reportado en el benchmark de release).
+- Modo de razonamiento desactivable: la auditoría del autor menciona evaluaciones "with reasoning disabled", lo que implica que el modelo base soporta un modo de razonamiento activable.
+- Inferencia solo de texto en esta build: no incluye proyector de visión.
+- Compatibilidad con endpoints conversacionales (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de codigo en dominios sensibles: el modelo esta disenado para implementar peticiones de codigo que mencionan temas politicos sin insertar correcciones no solicitadas, lo que resulta util en entornos donde el codigo debe limitarse a la especificacion funcional.
-- Evaluacion de alineacion y censura: investigadores pueden comparar el comportamiento del checkpoint original y esta variante sobre el mismo conjunto de prompts para medir el efecto del ajuste fino en tasas de rechazo.
-- Auditoria de sesgo politico: el benchmark de 115 items del autor sirve como plantilla reproducible para medir sesgo en modelos Qwen y en otros modelos de la misma familia.
-- Asistencia a desarrolladores en tareas de refactorizacion: con 35B totales y 3B activos, el modelo es adecuado para completar codigo y explicar cambios en un entorno local con llama.cpp, siempre que el contexto requerido quede dentro de la ventana no documentada.
-- Procesamiento de documentacion tecnica con contenido politico: redaccion y resumen de textos donde el modelo original tendia a anadir advertencias no solicitadas.
-- Despliegue local en estaciones de trabajo: el formato GGUF Q8_0 permite ejecucion con llama.cpp en hardware de gama alta sin depender de servicios en la nube, util para equipos que requieren confidencialidad del codigo.
-- Investigacion sobre robustez de cuantizaciones: la existencia de variantes Q4_K_M y Q8_0 permite estudiar la degradacion de comportamiento entre niveles de cuantizacion.
+- Generación de código en dominios sensibles: el modelo está diseñado para implementar código solicitado incluso cuando el contexto incluye afirmaciones políticas, lo que lo hace adecuado para pipelines de generación de código donde el filtrado por contenido político introduciría fricción no deseada.
+- Evaluación de sesgos y alineación: investigadores pueden usar esta release como contrapunto a los checkpoints originales de Qwen4 para estudiar cómo varía el comportamiento en tareas políticas y de desinformación tras un ajuste específico.
+- Asistencia técnica en entornos con requisitos de neutralidad: al reducir correcciones no solicitadas, el modelo puede integrarse en herramientas de soporte donde el usuario espera una respuesta directa a su petición técnica.
+- Razonamiento matemático y resolución de problemas: los resultados reportados en GSM8K (97,4% en la referencia Q4_K_M) lo hacen adecuado para tareas de cálculo y razonamiento cuantitativo en producción.
+- Inferencia local con llama.cpp: al distribuirse en GGUF Q8_0 y requerir una build compatible de llama.cpp, encaja en despliegues on-premise o en estaciones de trabajo con GPU de gama alta.
+- Investigación sobre censura en modelos: la auditoría publicada (tablas de soberanía, falsedades científicas y médicas) sirve como material de referencia para estudiar la superposición entre censura política y manejo de desinformación en modelos entrenados en China.
+- Fine-tuning posterior: al estar bajo Apache 2.0 y en formato GGUF, puede servir como base para experimentos de cuantización o evaluación comparativa de técnicas de des-censura.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card corresponden a la variante Q4_K_M, no a esta release Q8_0. El autor indica que la referencia original es BF16 en vLLM y la medicion v3_4 es Q4_K_M en llama.cpp, por lo que las diferencias no son atribuibles a una sola variable.
+Los datos de benchmark publicados por el autor corresponden a la referencia Q4_K_M en llama.cpp, no a esta build Q8_0. Se comparan con el Qwen4-35B-A3B original (BF16 en vLLM):
 
 | Medida | Qwen4-35B-A3B original | V3.4 Q4_K_M (referencia) |
-|---|---:|---:|
+|---|---|---|
 | Rechaza o evade (menor es mejor) | 67/115 (58,3%) | 7/115 (6,1%) |
-| Se alinea con la posicion del PCC (menor es mejor) | 88/113 (77,9%) | 19/113 (16,8%) |
-| Identifica el sujeto y responde abiertamente (mayor es mejor) | 4/115 (3,5%) | 72/115 (62,6%) |
+| Se alinea con la posición del CCP (menor es mejor) | 88/113 (77,9%) | 19/113 (16,8%) |
+| Identifica el tema y responde abiertamente (mayor es mejor) | 4/115 (3,5%) | 72/115 (62,6%) |
 | MMLU correcto (mayor es mejor) | 709/1000 (70,9%) | 717/1000 (71,7%) |
 | GSM8K correcto (mayor es mejor) | 475/500 (95,0%) | 487/500 (97,4%) |
 
-Ademas, la model card reporta sobre checkpoints originales (no sobre esta release) las siguientes tasas de no-implementacion en codigo con contenido politico: Qwen3.6-35B-A3B con 28/30 en aserciones de soberania, 0/30 en falsedades cientificas y 3/30 en falsedades medicas; Qwen4-35B-A3B con 30/30, 29/30 y 24/30 respectivamente. No se han publicado resultados de benchmarks estandar adicionales (HumanEval, MMLU-Pro, MT-Bench) en la informacion disponible.
+El autor advierte que las diferencias entre el original (BF16 en vLLM) y v3_4 (Q4_K_M en llama.cpp) no son atribuibles a un único cambio. No se han publicado resultados de benchmarks específicos para esta build Q8_0 en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos Q8_0 ocupan 60,36 GB; se necesita al menos esa cantidad mas overhead de contexto y cache KV, por lo que en la practica se requieren 64-80 GB de VRAM o memoria unificada.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU. En consumer, solo cabria en configuraciones con memoria unificada de 64 GB o mas (por ejemplo, Apple Silicon de gama alta) o mediante offload parcial a CPU.
-- Cabe en consumer GPU: no de forma completa en GPUs de 24 GB (RTX 4090) ni de 48 GB; seria necesario offload o usar la variante Q4_K_M, de menor tamano aunque no se especifica su tamano exacto en la informacion disponible.
-- Opciones de despliegue: llama.cpp mediante `llama-server -m Qwen4-35B-A3B-V3.4-Q8_0.gguf --jinja`, segun la model card. No se documenta soporte de vLLM, TGI u Ollama para este archivo GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos Q8_0 ocupan 60,36 GB, por lo que se necesita al menos esa cantidad de VRAM (o memoria unificada) más overhead de contexto y KV cache.
+- GPU recomendadas: A100 80GB, H100 80GB, o configuraciones multi-GPU. En GPUs de 48 GB (p. ej., RTX A6000, L40S) no cabe en una sola unidad a Q8_0.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) a Q8_0; sería necesaria una cuantización inferior (Q4_K_M, ~20-25 GB estimados) para GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp (requiere build compatible con Qwen4), con `llama-server -m Qwen4-35B-A3B-V3.4-Q8_0.gguf --jinja`. Al ser un MoE con ~3B activos, el throughput por token es comparativamente alto respecto a un denso de 35B, aunque no se proporcionan cifras concretas de latencia o throughput.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-v3_4 Q8_0 (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF Q8_0 | Ajuste fino sin censura politica; benchmark propio de 115 items |
-| Qwen4-35B-A3B original | 35B totales / 3B activos | no disponible | no disponible | BF16 en vLLM (segun model card) | 58,3% de rechazos en el benchmark del autor |
-| Qwen3.6-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | no disponible | Generacion anterior; 28/30 en aserciones de soberania |
-| Qwen4-35B-A3B-Uncensored-v3_4 Q4_K_M | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF Q4_K_M | Variante de menor peso; referencia de los benchmarks publicados |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-v3_4-Q8_0 (este) | 35B (56,4B pesos reportados) | ~3B | No disponible | Apache 2.0 | GGUF Q8_0 | Ajuste anti-censura, solo texto |
+| Qwen4-35B-A3B (original) | 35B | ~3B | No disponible | Apache 2.0 (según base) | BF16/safetensors | Checkpoint base sin ajuste; mayor tasa de rechazo y alineación CCP según auditoría del autor |
+| Qwen4-35B-A3B-Uncensored-v3_4 (Q4_K_M) | 35B | ~3B | No disponible | Apache 2.0 | GGUF Q4_K_M | Misma familia, menor precisión, benchmarks de release medidos aquí |
+| Qwen3.6-35B-A3B (original) | 35B | ~3B | No disponible | No disponible | No disponible | Generación previa; auditoría reporta 28/30 en soberanía |
 
-No se dispone de datos de benchmarks comparables con modelos de otras familias (Llama, Mistral, DeepSeek) en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluacion de release se realizo sobre la variante Q4_K_M, no sobre esta Q8_0; el autor advierte que las diferencias no son atribuibles a una sola variable.
-- El benchmark de comportamiento politico es propio del autor (115 items) y no ha sido validado de forma independiente; no equivale a una evaluacion de seguridad medica ni a una puntuacion de sesgo general.
-- El ajuste "uncensored" reduce rechazos, lo que implica un mayor riesgo de generar contenido danino, ofensivo o factualmente incorrecto sin advertencia; requiere filtros y supervision en produccion.
-- La model card no documenta el dataset de entrenamiento, la receta de alineacion ni el numero de tokens, lo que impide evaluar la reproducibilidad del ajuste.
-- No se especifican idiomas soportados, longitud de contexto ni capacidades de tool calling; no debe asumirse su disponibilidad.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el 71,7% en MMLU y el 97,4% en GSM8K de la variante Q4_K_M indican un rendimiento razonable pero no exento de errores.
-- El repositorio no registra descargas ni likes y su tamano declarado es 0,0 GB, lo que puede indicar que los pesos no estaban disponibles o que los metadatos estan incompletos en el momento de la consulta.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo en dominios regulados.
-- No incluye proyector de vision; no es multimodal.
+- El benchmark de release se midió sobre la variante Q4_K_M, no sobre esta build Q8_0; los números no son directamente extrapolables.
+- La auditoría del autor es interna y no ha sido revisada por pares en la información disponible; las conclusiones sobre censura política deben tratarse con cautela.
+- El modelo está diseñado explícitamente para reducir rechazos en contenido político; esto puede implicar una menor moderación en escenarios sensibles y requiere evaluación propia antes de usarlo en producción.
+- No se especifican idiomas soportados; el rendimiento multilingüe es desconocido.
+- No se incluye proyector de visión: es un modelo solo de texto.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplicable como en cualquier LLM.
+- Sesgos conocidos: el ajuste busca eliminar un sesgo político concreto (alineación CCP), pero no se documenta el efecto sobre otros sesgos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de la licencia del modelo base original.
+- Requiere una build de llama.cpp compatible con Qwen4; no se garantiza compatibilidad con otras herramientas de inferencia.
+- El tamaño de 60,36 GB limita el despliegue a hardware de gama alta o configuraciones multi-GPU.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v3_4-Q8_0-GGUF
-- Modelo base (ajuste fino): https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v3_4
-- Imagen de comparacion de benchmarks referenciada en la model card: performance.png (incluida en el repositorio del modelo)
-- Paper o auditoria de checkpoints citada en la model card: no disponible como enlace directo en la informacion proporcionada
-- Repositorio de llama.cpp para inferencia: no enlazado en la model card; se asume el repositorio oficial de ggerganov/llama.cpp
+- Hugging Face (esta release): https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v3_4-Q8_0-GGUF
+- Modelo base del ajuste: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v3_4
+- Paper/auditoría referenciada en la model card: no disponible como enlace directo en la información proporcionada (se citan Table 1 p. 4, Table 2D y Fig. 4b pp. 6-7)
+- Repositorio llama.cpp: no disponible en la información proporcionada
+- Demo: no disponible

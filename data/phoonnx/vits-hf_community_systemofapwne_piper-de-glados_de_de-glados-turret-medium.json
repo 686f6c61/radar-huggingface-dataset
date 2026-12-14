@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-de_de-glados_turret-medium-espeak",
-  "renamed_at": "2026-11-17T04:04:12.365Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-de_de-glados_turret-medium-espeak",
+  "renamed_at": "2026-12-14T06:28:58.178Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Inkling-2-Mini-pi-native-pilot es un adaptador LoRA publicado por el usuario idoru sobre el modelo base thinkingmachines/Inkling-2-Mini. No se trata de un modelo completo, sino de un ajuste fino mediante aprendizaje por refuerzo (GRPO on-policy) empaquetado en el formato de tensores del adaptador nativo de vLLM de SkyRL. El repositorio ocupa 1,6 GB y se distribuye bajo licencia Apache 2.0.
+Inkling 2 Mini Pi native pilot es un adaptador LoRA entrenado sobre el modelo base thinkingmachines/Inkling-2-Mini, publicado por el usuario idoru en Hugging Face. No se trata de un modelo completo, sino de un experimento de ajuste fino mediante aprendizaje por refuerzo (GRPO on-policy) orientado a tareas de agente con uso de herramientas. El adaptador tiene rango 32 y se distribuye en formato safetensors con un diseno de tensores especifico del entrenador SkyRL/Megatron, pensado para cargarse junto al checkpoint base en un build de vLLM compatible con Inkling.
 
-El propósito declarado es servir como piloto tecnico de un pipeline de entrenamiento con el entrenador nativo Megatron de Inkling: una unica actualizacion GRPO sincrona, con ocho intentos muestreados por tarea, temperatura 0,8, learning rate 2e-5 y rango LoRA 32. La revision base sobre la que se construye es `ed40e7da625f594fc9c4990f5f66be24873c22d7`.
+El objetivo del experimento es evaluar si una unica actualizacion de politica mejora el rendimiento del modelo base en Terminal-Bench 2.1, un benchmark de tareas de terminal ejecutadas por agentes. El resultado publicado es negativo: el modelo base congelado resolvio 8 de 16 tareas y el piloto ajustado resolvio 5 de 16, con tres regresiones y ninguna mejora. El autor presenta el artefacto como un piloto archivado y remite a un experimento de replicacion separado.
 
-Su relevancia es limitada y experimental: el propio autor indica que no existe todavia una estimacion de mejora emparejada sobre un conjunto de validacion retenido, por lo que no debe considerarse un artefacto listo para produccion. Es util como referencia reproducible de un flujo de RL aplicado a agentes sobre el modelo base Inkling-2-Mini.
+Por su naturaleza, este repositorio no es un modelo de proposito general ni un artefacto listo para produccion, sino una pieza de investigacion reproducible. Su relevancia es metodologica: documenta con detalle el proceso de entrenamiento, las metricas del optimizador, la comparacion pareada y los identificadores de tarea, lo que permite auditar el resultado y replicarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre el modelo base thinkingmachines/Inkling-2-Mini (arquitectura del base no disponible en la informacion proporcionada) |
-| Parametros totales | No disponible (el repositorio de 1,6 GB contiene los pesos del adaptador, no del modelo completo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el transformer thinkingmachines/Inkling-2-Mini |
+| Parametros totales | no disponible (el repositorio ocupa 1,6 GB, incluyendo pesos del adaptador y metadatos) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | 131.072 tokens en la configuracion de evaluacion |
+| Tipos de cuantizacion | no disponible (el adaptador se entrena y evalua en bf16; `SKYRL_INKLING2_ROLLOUT_EXPERTS=bf16`) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout de tensores del adaptador on-policy nativo de vLLM de SkyRL) |
-| Rango LoRA | 32 |
-| Modelo base | thinkingmachines/Inkling-2-Mini (revision `ed40e7da625f594fc9c4990f5f66be24873c22d7`) |
-| Libreria declarada | vLLM |
-| Tipo de ajuste | GRPO on-policy sincrono (1 actualizacion) |
+| Formato de pesos | safetensors (layout de tensores nativo de SkyRL on-policy vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 32 entrenado con GRPO (Group Relative Policy Optimization) en modo on-policy sincrono sobre el modelo base Inkling-2-Mini, empleando el entrenador nativo Megatron de Inkling. El entrenamiento consistio en una unica actualizacion programada, con ocho intentos muestreados por tarea, temperatura de muestreo 0,8 y learning rate 2e-5. La senal de recompensa provino del verificador original de Harbor, lo que situa el ajuste en el terreno del RL verificable orientado a tareas de agente.
+El adaptador se entrena con GRPO on-policy sincrono usando el entrenador nativo Megatron de Inkling, con rango LoRA 32, temperatura 0,8 y tasa de aprendizaje 2e-5. La revision base fijada es `ed40e7da625f594fc9c4990f5f66be24873c22d7`. El piloto ejecuta una sola actualizacion de politica sobre cuatro tareas, con ocho intentos muestreados por tarea (32 intentos en total) y verificacion de correccion mediante el verificador original de Harbor. El entrenamiento consume 252.286 tokens con mascara de perdida; cuatro intentos superan el verificador. El optimizador registra una perdida de politica de -0,1505 y una norma de gradiente de 0,1312.
 
-Los pesos se empaquetan en el layout de tensores del adaptador on-policy nativo de vLLM de SkyRL, lo que condiciona el ecosistema de despliegue: esta pensado para cargarse junto al modelo base en infraestructura vLLM compatible con adaptadores. El fichero `training.json` del repositorio registra el paso entrenado, la revision de origen y el checksum SHA-256 de los pesos. No se documentan en la informacion disponible la composicion del dataset, el numero de tokens de entrenamiento ni detalles adicionales de la arquitectura del modelo base.
+El artefacto emplea el layout de tensores del adaptador vLLM nativo de SkyRL, lo que implica que no es portable directamente a otros runtimes sin conversion. El archivo `training.json` documenta el paso entrenado, la revision de origen y el checksum SHA-256 de los pesos. La evaluacion se realiza con Pi como agente, contexto de 131.072 tokens, modo de razonamiento desactivado y una sola muestra por tarea.
 
 ## Capacidades
 
-- Generacion de texto: heredadas del modelo base Inkling-2-Mini; el adaptador modula el comportamiento pero no anade modalidades nuevas.
-- Orientacion a agentes: el ajuste se entrena sobre tareas evaluadas por el verificador de Harbor, lo que sugiere un enfasis en tareas de agente verificables.
-- Razonamiento multi-paso: plausible por el uso de GRPO sobre tareas de agente, aunque sin mediciones publicadas que lo confirmen.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no disponibles.
-- Aprendizaje por refuerzo: el artefacto es en si mismo un resultado de RL, no una capacidad del modelo en inferencia.
+- El adaptador hereda las capacidades del modelo base Inkling-2-Mini, que no se detallan en la informacion disponible.
+- Soporte de tool calling en el entorno de evaluacion, con parser de herramientas `inkling` configurado en vLLM.
+- Soporte de razonamiento con parser dedicado (`--reasoning-parser inkling`), aunque la evaluacion se ejecuta con razonamiento desactivado.
+- Ejecucion de tareas de agente multi-paso en terminal, mediada por el harness Pi.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de RL para agentes: el adaptador sirve como referencia para replicar un ciclo GRPO on-policy con verificador externo sobre Inkling-2-Mini, usando el layout nativo de SkyRL y vLLM.
-- Investigacion en tecnicas de adaptadores: util para estudiar como una unica actualizacion GRPO de rango 32 afecta al comportamiento del modelo base en tareas verificables.
-- Evaluacion comparativa de pipelines de entrenamiento: permite contrastar el entrenador nativo Megatron de Inkling frente a otras implementaciones de GRPO en terminos de trazabilidad (checksums, revisiones, pasos registrados).
-- Desarrollo de harness de evaluacion: el enlace al Space de Hugging Face del autor sugiere su uso como banco de pruebas para adaptadores de agente a escala.
-- Docencia y formacion tecnica: ejemplo real y ligero (1,6 GB) de artefacto LoRA con metadatos completos de entrenamiento para explicar flujos de RL aplicado.
-- Base para futuros ajustes: punto de partida para experimentos con mas actualizaciones o mayor rango, dado que el autor declara este piloto como paso inicial de una serie programada.
+- Investigacion en aprendizaje por refuerzo para agentes: el adaptador sirve como artefacto reproducible para estudiar el efecto de una unica actualizacion GRPO sobre el rendimiento en tareas de terminal, con metricas de optimizador y comparacion pareada publicadas.
+- Auditoria de metodologia de entrenamiento: los enlaces a registros del optimizador, checksums y resultados por tarea permiten verificar el proceso completo y detectar regresiones.
+- Replicacion de experimentos de adaptadores a escala: el autor remite a un experimento de referencia y a un espacio de Hugging Face con la replicacion, util para comparar harness y entrenadores.
+- Evaluacion de infraestructura vLLM con LoRA: el comando de despliegue publicado permite probar la carga de adaptadores con `--enable-lora`, `--max-lora-rank 32` y parsers de herramientas y razonamiento en un build especifico de vLLM.
+- Estudio de degradacion por sobreajuste limitado: con solo una actualizacion y cuatro tareas, el artefacto es util para analizar como un ajuste minimo puede degradar el rendimiento en benchmarks de agente.
+- Base para experimentos de calibracion de hiperparametros: la configuracion concreta (temperatura 0,8, lr 2e-5, rango 32) sirve como punto de partida para barridos posteriores en el mismo dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que esta release no cuenta con una estimacion de mejora emparejada sobre un conjunto retenido, y que las mediciones de optimizador y benchmark se reportan por separado en los registros publicos del run.
+Resultados en las primeras 16 tareas programadas de Terminal-Bench 2.1, con Pi, contexto de 131.072 tokens, razonamiento desactivado y una muestra por tarea:
+
+| Modelo | Tareas resueltas | Llamadas a herramientas (en las 5 tareas resueltas por ambos) |
+|---|---|---|
+| Inkling-2-Mini congelado | 8/16 | 151 |
+| Inkling-2-Mini Pi native pilot (este adaptador) | 5/16 | 136 |
+
+La comparacion pareada muestra tres regresiones y cero mejoras; prueba exacta de McNemar bilateral con p = 0,25. En las mismas 16 tareas, el experimento original de Hugging Face reporta 7 aciertos para Qwen congelado y 11 para su especialista Pi en el paso 160.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; depende enteramente del modelo base Inkling-2-Mini, cuyas especificaciones no constan en la informacion proporcionada.
-- GPU recomendadas: no disponibles; el requisito vendra determinado por el modelo base y por el soporte de adaptadores en vLLM.
-- Compatibilidad con GPU de consumo: no disponible; no puede determinarse sin conocer el tamano del modelo base.
-- Opciones de despliegue: vLLM con soporte de adaptadores LoRA en el layout on-policy nativo de SkyRL. Otros runners (llama.cpp, Ollama, TGI) no estan documentados para este artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; depende del checkpoint base Inkling-2-Mini y de su cuantizacion, no solo del adaptador (1,6 GB de repositorio).
+- GPU recomendadas: no disponible; el autor indica "una GPU soportada" sin especificar modelos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Despliegue: vLLM con un build compatible con Inkling, cargando el adaptador con `--enable-lora --max-lora-rank 32 --lora-modules inkling-adapted=./inkling-adapter`.
+- Variables de entorno relevantes: `SKYRL_INKLING2_ROLLOUT_EXPERTS=bf16`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Terminal-Bench 2.1 (primeras 16) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-pi-native-pilot | Adaptador LoRA rango 32 sobre Inkling-2-Mini | No disponible | Adaptador RL (GRPO) | Apache 2.0 | Hugging Face (0 descargas) |
-| thinkingmachines/Inkling-2-Mini | No disponible | No disponible | Modelo base | No disponible | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion sobre modelos directamente comparables de la misma categoria (adaptadores RL de agente sobre modelos Mini) en la informacion proporcionada.
+| Inkling-2-Mini Pi native pilot | LoRA sobre Inkling-2-Mini | 131.072 | 5/16 | Apache 2.0 | Hugging Face (idoru) |
+| Inkling-2-Mini congelado | Modelo base | 131.072 | 8/16 | no disponible en la informacion | Hugging Face (thinkingmachines) |
+| Especialista Pi del experimento de referencia (Qwen) | Adaptador sobre Qwen | no disponible | 11/16 | no disponible | Hugging Face (espacio de replicacion) |
+| Qwen congelado (experimento de referencia) | Modelo base | no disponible | 7/16 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: una sola actualizacion GRPO no permite extraer conclusiones solidas sobre mejora de rendimiento; el autor lo reconoce explicitamente.
-- Sin evaluacion retenida: no existe estimacion de mejora emparejada, por lo que no hay evidencia cuantitativa de que el adaptador supere al modelo base.
-- Dependencia del modelo base: cualquier limitacion, sesgo o restriccion de Inkling-2-Mini se hereda integramente; sus caracteristicas no estan documentadas en la informacion disponible.
-- Acoplamiento a infraestructura: el layout de tensores nativo de SkyRL/vLLM limita la portabilidad a otros runners sin conversion previa.
-- Riesgo de alucinacion: no evaluado para este adaptador; debe asumirse el del modelo base.
-- Idiomas y sesgos: sin datos; no puede garantizarse cobertura multilingue ni comportamiento libre de sesgos.
-- Licencia: Apache 2.0 permite uso comercial del adaptador, pero conviene verificar la licencia del modelo base antes de desplegar en produccion.
-- Madurez: repositorio con cero descargas y cero likes, creado y actualizado el mismo dia; sin comunidad ni soporte documentado.
+- El resultado del piloto es negativo: el adaptador resuelve menos tareas que el modelo base congelado (5 frente a 8 de 16) y no mejora ninguna tarea.
+- El entrenamiento se limita a una actualizacion de politica y cuatro tareas, por lo que la evidencia estadistica es muy debil (p = 0,25).
+- El adaptador usa un layout de tensores nativo de SkyRL y requiere un build de vLLM compatible con Inkling; no es portable a otros runtimes sin conversion.
+- No se documentan sesgos conocidos, tasas de alucinacion ni comportamiento multilingue.
+- El repositorio esta archivado como piloto; el autor redirige a un experimento de replicacion separado.
+- Aunque la licencia es Apache 2.0, el uso comercial del adaptador depende tambien de la licencia del modelo base, que no se detalla en la informacion disponible.
+- No debe emplearse como modelo de proposito general en produccion: es un artefacto de investigacion con capacidades no caracterizadas fuera del benchmark evaluado.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/idoru/Inkling-2-Mini-pi-native-pilot
+- Repositorio del adaptador: https://huggingface.co/idoru/Inkling-2-Mini-pi-native-pilot
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Experimento en vivo (Space): https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters
-- Blog de referencia sobre adaptadores a escala: https://huggingface.co/blog/harness-adapters-at-scale
+- Estado de la replicacion: https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters
+- Experimento de referencia: https://huggingface.co/blog/harness-adapters-at-scale
+- Registro del optimizador: https://huggingface.co/buckets/idoru/inkling-2-mini-harness-runs/resolve/native-check-native-008.json
+- Resultados pareados de Terminal-Bench: https://huggingface.co/buckets/idoru/inkling-2-mini-harness-runs/resolve/paired-terminal-bench-2.1-pi-native-check-native-128k-none.json
+- Comparacion por tarea: https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters/blob/2ee6d8d8268e9e0818aa7cfb1d6513c0bbabb6f2/results/pi-pilot-terminal-bench-first16.json
+- Build del runtime: https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters/blob/main/jobs/build-runtime.sh
+- Configuracion de evaluacion: https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters/blob/main/jobs/native-eval.sh

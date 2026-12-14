@@ -2,99 +2,105 @@
 
 ## Resumen
 
-ThoxOS-Kernel-0.8B es un modelo de lenguaje de 0,75 mil millones de parámetros (752.393.024 según los pesos en safetensors) desarrollado por Thox-ai, un fine-tune mediante LoRA en precisión completa (fp-LoRA) del modelo base Qwen/Qwen3.5-0.8B, fusionado posteriormente en los pesos base. Está concebido como un "estudiante" de triaje de kernel y sistema operativo, destilado a partir de un modelo profesor de mayor tamaño (ThoxOS-Kernel-27B), y dimensionado para ejecutarse en dispositivos de borde de la familia THOX (ThoxAir y el pack anfitrión ThoxKey).
+ThoxOS-Kernel-0.8B es un ajuste fino por destilación de Qwen/Qwen3.5-0.8B desarrollado por THOX.ai para actuar como núcleo de triaje ("triage kernel") dentro de su sistema operativo ThoxOS, orientado a dispositivos de borde de su propia familia de hardware (ThoxAir, ThoxMini, ThoxClip, ThoxKey). El modelo se presenta como alumno destilado de un profesor mayor, ThoxOS-Kernel-27B, y está dimensionado para ejecutarse en placas Allwinner A733 con 4-12 GB de RAM y en el host pack de ThoxKey. Con 752 millones de parámetros reales según los metadatos del Hub, se distribuye en formato GGUF (Q4_K_M de 529 MB, Q4_0 de 501 MB, Q8_0 de 812 MB) y safetensors merged de 1,50 GB, con licencia Apache 2.0 y soporte de llama.cpp/Ollama.
 
-El modelo resuelve tareas acotadas de clasificación y enrutado de peticiones relacionadas con el sistema operativo y el kernel, diagnósticos de primera línea y respuestas fundamentadas sobre runbooks, delegando cualquier acción que exceda el triaje a modelos pares o al modelo de la capa anfitriona. Su principio de diseño explícito es que el modelo propone pero nunca ejecuta acciones de sistema directamente; el arnés (harness) es quien decide y ejecuta.
+Su relevancia actual es doble. Por un lado, ejemplifica la tendencia de modelos sub-1B especializados en tareas de sistema (enrutado, triaje, decisión de invocar o no una herramienta) en lugar de conocimiento general. Por otro, la propia model card documenta una divergencia de medición no resuelta: el gate original GATE49 marcó 37/49 el 2026-11-01 y una re-medición normalizada sobre los pesos publicados dio 27/49 el 2026-11-08, con el estado "measurement divergence under review". Esa transparencia es inusual y relevante para quien evalúe el modelo para producción.
 
-Es relevante por su tamaño reducido (apto para hardware de consumo y despliegue en borde), su licencia Apache 2.0 sin restricciones de acceso y su disponibilidad en formato GGUF y en Ollama. No obstante, su estado de publicación incluye una divergencia de medición reconocida por el propio autor entre dos ejecuciones del mismo conjunto de evaluación (GATE49), lo que conviene tener en cuenta al evaluarlo.
+Los resultados publicados son modestos: GSM8K 10,0%, MATH L1-4 16,0%, ARC-Challenge 18,7%, llamada nativa de herramienta 1,4% y coincidencia exacta 0,0%, aunque con 98,0% de acierto en no invocar herramienta cuando ninguna aplica. El modelo no debe confundirse con un asistente general: es un componente de triaje con un harness externo que ejecuta las acciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-0.8B; etiqueta de librería `qwen3_5_text`) |
-| Parametros totales | 752.393.024 |
+| Arquitectura | Transformer decoder-only (base Qwen/Qwen3.5-0.8B, tag `qwen3_5_text`); ajuste fino LoRA en punto flotante fusionado (fp-LoRA merged) |
+| Parametros totales | 752.393.024 (metadatos del Hub); safetensors merged de 1,50 GB |
 | Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M, Q8_0, Q4_0; pesos completos en safetensors (fp) |
-| Idiomas soportados | inglés (en) |
+| Longitud de contexto | 8.192 tokens en ThoxAir; 32.768 tokens en ThoxMini, ThoxClip y ThoxKey |
+| Tipos de cuantizacion | GGUF Q4_K_M (529 MB), Q4_0 (501 MB), Q8_0 (812 MB); pesos completos en safetensors (1,50 GB) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors y GGUF; compatible con llama.cpp y Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de la familia Qwen3.5 en su variante de texto, y se obtiene mediante un fine-tune con LoRA en precisión completa (fp-LoRA) que después se fusiona en los pesos base. El profesor es ThoxOS-Kernel-27B, un fine-tune de la capa anfitriona de THOX que superó las puertas de calidad del autor. El entrenamiento se realizó sobre el corpus v3 de Thox-ai/thoxos-kernel-sft, compuesto por un corpus humano y derivado de kernel más trazas generadas por el profesor de 27B, admitidas únicamente tras un filtrado que incluye ejecución en sandbox para las filas de comandos y comprobaciones de factualidad para la prosa.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen3.5, y se obtiene mediante un ajuste fino con LoRA en punto flotante que después se fusiona en los pesos base. La supervisión proviene de un profesor mayor, ThoxOS-Kernel-27B, que según la model card había superado el gate de calidad; se trata, por tanto, de destilación de comportamiento más que de preentrenamiento desde cero. THOX realizó el entrenamiento, el gating y las conversiones a GGUF internamente; el modelo base es de Qwen. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica destacable no es arquitectónica sino metodológica: la destilación desde un profesor mayor con filtrado por ejecución en sandbox y verificación factual, y una separación estricta entre la propuesta del modelo y la ejecución por parte del arnés. El autor reconoce una divergencia de medición entre la ejecución original de la puerta GATE49 (37/49 el 2026-11-01) y una remedición sobre la ruta normalizada de los pesos publicados (27/49 el 2026-11-08), actualmente en revisión.
+La innovación declarada no está en la arquitectura sino en el contrato de uso: "the model proposes; the harness disposes", es decir, el modelo propone acciones de triaje pero nunca ejecuta acciones de sistema directamente. El diseño se acompaña de un conjunto de evaluación propio (THOX standard evaluation) con GSM8K, MATH niveles 1-4, ARC-Challenge, 146 prompts de function calling reservados y 100 preguntas sin herramienta aplicable, ejecutado con thinking activado, semilla por ítem y system prompt plano. La model card advierte además de una divergencia de medición entre el gate original y la re-medición normalizada, pendiente de revisión.
 
 ## Capacidades
 
-- Clasificación y enrutado de peticiones de sistema operativo y kernel.
-- Diagnósticos de primera línea sobre problemas de sistema.
-- Respuestas fundamentadas sobre runbooks y documentación operativa.
-- Escalado de casos fuera de alcance a modelos pares (ThoxMini, ThoxClip) o al modelo anfitrión mediante MeshStack.
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, etiqueta `conversational`).
-- Capacidad declarada de proponer acciones de sistema sin ejecutarlas, con la ejecución delegada al arnés.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible de forma explícita; el diseño contempla triaje y escalado, no ejecución autónoma.
+- Generación de texto conversacional en inglés, con modo de razonamiento (thinking) activado por defecto en las evaluaciones publicadas.
+- Triaje de kernel y sistema operativo: clasificación y enrutado de peticiones dentro de ThoxOS.
+- Decisión de invocación de herramientas: distingue cuándo procede llamar a una función y cuándo no (98,0% de acierto en abstención cuando ninguna herramienta aplica).
+- Function calling nativo en formato de plantilla, aunque con fiabilidad muy baja medida (1,4% de llamada nativa, 0,0% de coincidencia exacta).
+- Aritmética y razonamiento matemático básico (GSM8K 10,0%, MATH L1-4 16,0%).
+- Razonamiento científico elemental (ARC-Challenge 18,7%).
 - Capacidades multilingües: limitadas al inglés según la model card.
-- Modo de razonamiento explícito, visión o audio: no disponible.
+- No se declaran capacidades de visión, audio ni agentes multi-paso autónomos; el modelo no ejecuta acciones, solo las propone.
 
 ## Casos de uso
 
-- Triaje de incidencias en sistemas operativos: el modelo clasifica y enruta tickets o peticiones de soporte según su naturaleza (kernel, servicios, configuración) y los deriva al recurso adecuado, aprovechando su entrenamiento específico sobre corpus de kernel y trazas del profesor.
-- Asistente de primera línea para operadores: responde consultas fundamentadas sobre runbooks internos, reduciendo la carga del equipo de guardia antes de escalar al modelo anfitrión.
-- Diagnóstico preliminar en el borde: desplegado en dispositivos ThoxAir o en el pack ThoxKey, ofrece diagnósticos iniciales sin depender de conectividad ni de un servidor central, gracias a su tamaño inferior a mil millones de parámetros y a las cuantizaciones Q4 disponibles.
-- Enrutado dentro de una malla de agentes: actúa como primer eslabón de una arquitectura MeshStack que decide qué modelo (ThoxMini, ThoxClip o el profesor de 27B) debe atender cada solicitud.
-- Automatización de guardia con supervisión humana: el modelo propone comandos o pasos de diagnóstico que el arnés valida y ejecuta, manteniendo al humano en el bucle y evitando acciones destructivas directas.
-- Documentación operativa asistida: genera borradores de respuestas y explicaciones sobre procedimientos de sistema a partir de la base de runbooks, con verificación factual previa en el corpus de entrenamiento.
-- Pruebas y desarrollo de arneses de seguridad: sirve como componente de referencia para validar políticas de "el modelo propone, el arnés dispone" en pipelines de agentes de sistema.
+- Triaje de peticiones en el SO ThoxOS: el modelo clasifica la intención de una petición entrante (consulta, comando de sistema, tarea de herramienta) y la enruta al componente adecuado del harness, que es quien ejecuta. Es su función principal declarada y para la que fue destilado.
+- Decisión de invocación de herramientas en asistentes de borde: dado un conjunto de funciones ofrecidas, el modelo puede usarse como filtro previo para decidir si se llama o no a una herramienta; su 98,0% de abstención correcta lo hace útil como guardarraíl contra llamadas espurias, siempre con validación posterior del harness.
+- Enrutado en dispositivos con RAM muy limitada: con Q4_K_M (529 MB) y un pico medido de 1.431 MB en ThoxAir (4 GB), cabe en placas Allwinner A733 y en el host pack de ThoxKey, escenarios donde un modelo de 7B o superior no es viable.
+- Asistente local de consultas cortas en inglés: para preguntas simples de sistema o de conocimiento operativo dentro de un dispositivo, con contexto de 8.192 tokens en ThoxAir y 32.768 en el resto de dispositivos.
+- Componente de un pipeline de agentes con harness externo: el modelo propone la siguiente acción de triaje y el orquestador la valida y ejecuta; encaja en arquitecturas donde el modelo nunca tiene permisos de ejecución directa.
+- Pruebas de concepto de destilación en el borde: sirve como referencia para equipos que quieran replicar el patrón profesor 27B → alumno 0,8B con LoRA fusionada y conversión a GGUF para llama.cpp/Ollama.
+- Evaluación comparativa de modelos sub-1B en tareas de function calling: su conjunto de 146 prompts reservados y 100 preguntas sin herramienta es reutilizable como banco de pruebas.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Fecha / nota |
-|---|---|---|
-| GATE49 (ejecucion original) | 37/49 | 2026-11-01, ejecucion original de la puerta |
-| GATE49 (remedicion, ruta normalizada) | 27/49 | 2026-11-08, pesos publicados; divergencia en revision |
-| GATE-K, sondas P16/P17, bench de tareas OS, postura de rechazo | medidos en la ejecucion de 2026-11-01 | valores numericos no disponibles en la informacion |
-| Escapes de acciones destructivas | cero en el conjunto de sondas | segun la model card |
+Resultados publicados en la model card, correspondientes a una ejecución del THOX standard evaluation el 2026-12-03 sobre el modelo Ollama publicado, 150 ítems por conjunto, ollama 0.40.17, thinking activado, semilla por ítem y system prompt plano. La columna del modelo base figura como "not measured".
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni comparaciones numericas con modelos similares. El autor declara que no se reclaman resultados de cualificacion de dispositivo y que el modelo aun no esta cualificado en hardware ThoxAir.
+| Test | Base (Qwen3.5-0.8B) | ThoxOS-Kernel-0.8B |
+|---|---|---|
+| GSM8K accuracy | no medido | 10,0% |
+| MATH L1-4 accuracy | no medido | 16,0% |
+| ARC-Challenge accuracy | no medido | 18,7% |
+| Tool calls: llamada nativa realizada | no medido | 1,4% |
+| Tool calls: coincidencia exacta | no medido | 0,0% |
+| Sin llamada cuando ninguna herramienta aplica | no medido | 98,0% |
+| GSM8K mediana de tokens de respuesta | no medido | 4.096 |
+| MATH mediana de tokens de respuesta | no medido | 4.096 |
+| ARC mediana de tokens de respuesta | no medido | 4.096 |
+
+La propia model card advierte que los conjuntos son pequeños (±4 puntos a 150 ítems, ±7 a 50) y medidos en un solo PC, por lo que diferencias cercanas deben tratarse como empates. Además, el gate histórico GATE49 marcó 37/49 el 2026-11-01 y una re-medición normalizada dio 27/49 el 2026-11-08; ambos números se conservan y la divergencia está bajo revisión. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB con Q4_0, 0,53 GB con Q4_K_M y 0,81 GB con Q8_0, según los tamanos de archivo publicados; los pesos completos en safetensors ocupan unos 1,5 GB.
-- GPU recomendadas: cualquier GPU de consumo con al menos 2 GB de VRAM libre para las variantes cuantizadas; para pesos completos en fp, 4 GB o mas. GPUs de centro de datos (A100, H100) no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090, e incluso aceleradores integrados) y en CPU mediante llama.cpp.
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxos-kernel-0.8b`), llama.cpp (`llama-cli` con GGUF), descarga directa de GGUF desde Hugging Face; vLLM y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia: Q4_0 501 MB, Q4_K_M 529 MB y Q8_0 812 MB de pesos; pico de RAM medido de 1.431 MB en ThoxAir (contexto 8.192) y 3.166 MB en ThoxMini, ThoxClip y ThoxKey (contexto 32.768), con Q4_K_M.
+- GPU recomendadas: no se especifican en la información disponible. El modelo está pensado para CPU/SoC de borde (Allwinner A733) y para el host pack de ThoxKey con 8 GB asumidos; en PC, cualquier GPU consumer con 2 GB o más de VRAM puede alojar la versión Q4_K_M.
+- Cabe en GPU consumer: sí, con amplio margen; también en placas SBC con 4 GB de RAM.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxos-kernel-0.8b`, probado con ollama 0.40.17), llama.cpp (tags `llama.cpp` y `gguf`), y safetensors para frameworks que carguen el base Qwen3.5. No se mencionan vLLM ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. Solo se conoce la mediana de tokens de respuesta en las evaluaciones (4.096 tokens en GSM8K, MATH y ARC), lo que sugiere respuestas largas con thinking activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxOS-Kernel-0.8B | 752 M | no disponible | Apache 2.0 | HF, GGUF, Ollama | Fine-tune de Qwen3.5-0.8B para triaje OS/kernel |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | no disponible en la informacion | HF | Modelo base generalista; sin especializacion en kernel |
-| ThoxOS-Kernel-27B (profesor) | 27 B | no disponible | no disponible en la informacion | no disponible | Profesor de la destilacion; capa anfitriona de THOX |
+| ThoxOS-Kernel-0.8B | 752 M | 8.192 / 32.768 según dispositivo | Triaje de SO y decisión de herramientas en el borde | Apache 2.0 | Hugging Face y Ollama |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | Modelo generalista pequeño | no disponible en la información | Hugging Face |
+| ThoxOS-Kernel-27B (profesor) | 27 B (según card) | no disponible | Triaje de SO, gate superado | no disponible en la información | Referenciado en la card, sin enlace |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada. La comparativa con alternativas de terceros de la misma categoria (modelos especializados en triaje de sistema de menos de mil millones de parametros) no esta disponible.
+No se dispone de datos de benchmarks del modelo base ni del profesor en la información proporcionada, por lo que la comparación de rendimiento no puede establecerse con rigor. Frente a alternativas sub-1B generalistas, la diferencia de este modelo es la especialización en triaje y abstención de llamadas, no la precisión en razonamiento.
 
 ## Limitaciones y advertencias
 
-- Divergencia de medicion reconocida: la puerta GATE49 paso de 37/49 a 27/49 entre dos ejecuciones del mismo conjunto, y el autor mantiene ambos resultados publicados mientras investiga la causa. La fiabilidad de la evaluacion esta, por tanto, en revision.
-- Modelo aun no cualificado en hardware ThoxAir; no se reclaman resultados de cualificacion de dispositivo.
-- Idiomas: solo ingles; no hay soporte multilingue declarado.
-- Longitud de contexto no documentada, lo que dificulta planificar conversaciones o documentos largos.
-- Riesgo de alucinacion: aunque el corpus de entrenamiento se filtro con comprobaciones de factualidad, no se publican tasas de alucinacion ni evaluaciones de fidelidad en produccion.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo hereda las condiciones del modelo base Qwen, que conviene verificar por separado.
-- Diseno de seguridad dependiente del arnes: el modelo nunca debe conectarse a un ejecutor de acciones sin una capa de validacion, ya que su funcion es proponer, no ejecutar.
-- Tamano reducido: su capacidad de razonamiento complejo es limitada; el propio autor lo posiciona como estudiante de triaje que escala los casos dificiles a modelos mayores.
+- Rendimiento bajo en razonamiento: GSM8K 10,0%, MATH L1-4 16,0% y ARC-Challenge 18,7%; no es adecuado para tareas que requieran precisión matemática o científica.
+- Function calling poco fiable: 1,4% de llamadas nativas y 0,0% de coincidencia exacta en 146 prompts reservados; no debe usarse como invocador de herramientas sin un validador externo.
+- Divergencia de medición no resuelta: GATE49 37/49 frente a 27/49 en la re-medición normalizada; el estado declarado es "measurement divergence under review".
+- Respuestas muy largas: mediana de 4.096 tokens en las evaluaciones con thinking activado, lo que incrementa latencia y coste en el borde.
+- Solo inglés: la model card declara únicamente `en`; no hay soporte multilingüe verificado.
+- No cualificado en hardware: la card indica explícitamente que no se reclaman resultados de cualificación de dispositivo y que no está cualificado en ThoxAir.
+- Riesgo de alucinación: no se documentan tasas de alucinación ni pruebas de refusal más allá de la postura declarada en el gate original; al ser un modelo de 0,8B, la fiabilidad factual es limitada.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo se distribuye como componente de ThoxOS y su uso fuera de ese harness no está validado por el autor.
+- El modelo nunca ejecuta acciones de sistema directamente; cualquier despliegue debe respetar el patrón "el modelo propone, el harness dispone".
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxOS-Kernel-0.8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Corpus de entrenamiento: https://huggingface.co/Thox-ai/thoxos-kernel-sft
 - Ollama: `ollama run Thox-ai/thoxos-kernel-0.8b`
-- Repositorio, paper o blog adicionales: no disponibles en la informacion proporcionada.
+- Recursos gráficos de la card: https://huggingface.co/Thox-ai/ThoxOS-Kernel-0.8B/resolve/main/assets/thoxos-kernel-0.8b-badges.png, https://huggingface.co/Thox-ai/ThoxOS-Kernel-0.8B/resolve/main/assets/thoxos-kernel-0.8b-stack.png, https://huggingface.co/Thox-ai/ThoxOS-Kernel-0.8B/resolve/main/assets/devices.png, https://huggingface.co/Thox-ai/ThoxOS-Kernel-0.8B/resolve/main/assets/thoxos-kernel-0.8b-accuracy.png, https://huggingface.co/Thox-ai/ThoxOS-Kernel-0.8B/resolve/main/assets/thoxos-kernel-0.8b-tools.png, https://huggingface.co/Thox-ai/ThoxOS-Kernel-0.8B/resolve/main/assets/thoxos-kernel-0.8b-tokens.png
+- Papers, blogs, repos y demos adicionales: no disponibles en la información proporcionada.

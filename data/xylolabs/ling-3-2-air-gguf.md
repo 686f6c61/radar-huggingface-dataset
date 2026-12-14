@@ -2,57 +2,58 @@
 
 ## Resumen
 
-Ling-3.2-air es un modelo de lenguaje multimodal (image-text-to-text) con arquitectura Mixture-of-Experts (MoE) desarrollado por inclusionAI. Esta ficha describe la version cuantizada en formato GGUF publicada por Xylolabs, pensada para su ejecucion con llama.cpp sobre CUDA, Metal o CPU. El modelo base cuenta con aproximadamente 127.500 millones de parametros totales, lo que lo situa en la categoria de modelos densos grandes, aunque su naturaleza MoE implica que solo una fraccion de esos parametros se activa por token.
+Ling-3.2-air es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por inclusionAI, distribuido originalmente con licencia MIT y capacidades multimodales de imagen-texto. Esta ficha documenta la versión cuantizada en formato GGUF publicada por Xylolabs, pensada para su ejecución con llama.cpp sobre CUDA, Metal o CPU. El modelo cuenta con aproximadamente 127.500 millones de parámetros totales según los metadatos del Hub, lo que lo sitúa en la categoría de modelos de gran escala que requieren hardware de gama alta o técnicas de offload de expertos a RAM del sistema.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de esa escala en hardware que no dispone de 250 GB de VRAM: mediante cuantizaciones agresivas (desde Q8_0 de 135,6 GB hasta Q2_K de 45,9 GB) y tecnicas de offload de pesos de expertos a RAM del sistema, el modelo puede correr en configuraciones como una unica H100 de 80 GB, un Mac Studio con memoria unificada o incluso combinaciones de GPU consumer de 24 GB con memoria del sistema. La ventana de contexto alcanza los 256K tokens en configuraciones con memoria suficiente.
+La relevancia de esta publicación radica en que ofrece un conjunto completo de cuantizaciones (desde Q8_0 hasta Q2_K) con métricas de fidelidad respecto a los pesos originales en BF16, algo poco habitual en repositorios de cuantización. El autor documenta divergencia KL y acuerdo top-1 sobre tres conjuntos de evaluación (WikiText-2, chat y held-out), lo que permite a los desarrolladores elegir el nivel de cuantización en función de su presupuesto de memoria y de la pérdida de calidad aceptable.
 
-El modelo esta licenciado bajo MIT, lo que facilita su uso comercial, y soporta los idiomas ingles y chino. Su pipeline multimodal (image-text-to-text) y la inclusion de un proyector de vision en F16 (mmproj) lo habilitan para tareas que combinan imagen y texto.
+El modelo soporta inglés y chino, incluye un proyector de visión (mmproj) para entrada de imágenes y está empaquetado en archivos divididos de hasta 4 partes. Su tamaño (679,1 GB de repositorio completo) y el requisito de llama.cpp b11156 o superior condicionan fuertemente su despliegue, orientado a estaciones de trabajo con GPU de 80 GB o superiores, o a configuraciones con memoria unificada de 128 GB o más.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, multimodal (image-text-to-text) |
+| Arquitectura | Transformer Mixture of Experts (MoE) |
 | Parametros totales | 127.486.405.600 (aprox. 127,5 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 256K tokens (segun tabla de hardware; 32K en configuraciones con offload de 24-48 GB) |
+| Longitud de contexto | 32768 tokens en configuraciones de 24-48 GB; 256K en configuraciones de 80 GB o más (según tabla de hardware del autor) |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp), con proyector de vision mmproj en F16 |
+| Formato de pesos | GGUF (llama.cpp), con proyector de visión F16 separado (mmproj) |
+| Modelo base | inclusionAI/Ling-3.2-air |
+| Pipeline | image-text-to-text |
+| Requisito de runtime | llama.cpp b11156 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture-of-Experts (MoE), segun indican las etiquetas del repositorio. La publicacion GGUF no detalla la composicion del dataset de entrenamiento, el numero de tokens procesados ni si hubo fases de RLHF o DPO; esa informacion corresponderia a la model card del modelo base inclusionAI/Ling-3.2-air, que no se ha incluido en la informacion proporcionada. Tampoco se especifica el numero de expertos, el mecanismo de routing ni el ratio de activacion por token.
+La información disponible confirma que Ling-3.2-air emplea una arquitectura Mixture of Experts, tal como indican las etiquetas del repositorio y la instrucción de despliegue con `--n-cpu-moe 43`, que sugiere 43 capas o bloques de expertos descargables a RAM del sistema. El modelo es multimodal: incorpora un proyector de visión (`mmproj-Ling-3.2-air-F16.gguf`, 874,64 MB) que permite el procesamiento de entradas de imagen junto con texto, coherente con la etiqueta `image-text-to-text`.
 
-La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion realizado por Xylolabs, que emplea tecnicas como Full-Hessian Block-OBS e Intra-Block GPTQ, ademas de una imatrix con asignacion Pareto de 2,52 millones de tokens. Segun la model card, estas tecnicas mejoran la fidelidad de las cuantizaciones respecto a los pesos originales en BF16, con divergencias KL medidas sobre WikiText-2, un conjunto de chat y un conjunto held-out. La cuantizacion Q8_0 alcanza un top-1 de concordancia del 95,93% en WikiText-2, mientras que Q4_K_M mantiene un 92,78%. El modelo requiere llama.cpp build b11156 o superior.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación. Tampoco se documentan innovaciones arquitectónicas específicas más allá de la naturaleza MoE. La model card de esta versión se centra exclusivamente en el proceso de cuantización: menciona el uso de matrices de importancia (`Ling-3.2-air-2m.imatrix` e `Ling-3.2-air-imat.imatrix`, de 975,29 MB cada una) y de técnicas OBS/GPTQ para mejorar determinados niveles (Q4_K_M y Q2_K actualizados el 2026-12-08), así como una asignación Pareto de la cuantización con 2,52 millones de tokens para Q5_K_M, Q4_K_S e IQ4_XS.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con soporte de plantilla Jinja (`--jinja`).
-- Procesamiento de imagen y texto de forma conjunta (pipeline image-text-to-text) mediante el proyector de vision mmproj en F16.
-- Razonamiento y generacion de codigo: no se detalla en la informacion disponible el rendimiento especifico en estas tareas.
-- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
-- Capacidades multilingues limitadas a ingles y chino.
-- Contexto largo de hasta 256K tokens en configuraciones con memoria suficiente.
-- No se menciona modo de razonamiento explicito (thinking mode), soporte de audio ni otras modalidades adicionales.
+- Generación de texto conversacional multi-turno, con soporte de plantilla de chat vía `--jinja`.
+- Procesamiento de imagen y texto combinados (image-text-to-text) mediante el proyector de visión incluido.
+- Razonamiento y respuesta en inglés y chino.
+- Ejecución en llama.cpp sobre CUDA, Metal o CPU, con offload parcial de expertos a RAM del sistema.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documenta en la información disponible soporte explícito de tool calling, function calling, agentes multi-paso, modo thinking, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal: el modelo puede recibir imagenes junto con texto y mantener conversaciones multi-turno, aprovechando el proyector de vision y la ventana de contexto de hasta 256K tokens para conservar historial extenso.
-- Analisis de documentos con imagenes: en escenarios donde se combinan capturas, diagramas o figuras con texto explicativo, el pipeline image-text-to-text permite extraer y razonar sobre el contenido visual junto al textual.
-- Despliegue en hardware con memoria unificada: en un Mac Studio M5 Ultra con 256 GB o 512 GB de memoria unificada se puede ejecutar la cuantizacion Q8_0 (135,6 GB) con contexto de 256K, lo que resulta adecuado para equipos de desarrollo sin acceso a clusters de GPU.
-- Inferencia en una unica GPU de 80 GB: con una H100 se puede ejecutar Q3_K_M (61,5 GB) y mantener 256K de contexto, util para servicios de inferencia con requisitos de contexto largo y presupuesto de VRAM acotado.
-- Offload a RAM del sistema en GPUs consumer: en una RTX 4090 o RTX 3090 de 24 GB se puede usar el modo offload con `--n-cpu-moe 43`, manteniendo los pesos de expertos en RAM del sistema y 32K de contexto, lo que permite prototipado local de un modelo de 127,5 mil millones de parametros.
-- Procesamiento por lotes en servidores con B200 o B300: con 192 GB o 288 GB de memoria HBM se ejecuta Q8_0 con contexto de 256K, adecuado para tareas de generacion y analisis multimodal de alta fidelidad donde la precision de la cuantizacion es prioritaria.
-- Investigacion y evaluacion de cuantizaciones: el repositorio incluye metricas de divergencia KL y top-1 por cuantizacion, lo que lo convierte en un punto de referencia para estudiar el impacto de distintas tecnicas de cuantizacion en modelos MoE multimodales.
+- Asistente conversacional multimodal en inglés y chino: el modelo puede recibir imágenes junto con texto y mantener conversaciones multi-turno, adecuado para aplicaciones de atención al cliente o soporte técnico donde el usuario adjunta capturas o diagramas.
+- Análisis de documentos con imágenes en estaciones de trabajo: con 256K de contexto en configuraciones de 80 GB o más, permite procesar lotes extensos de texto e imágenes en una sola ventana, útil para revisión de contratos o informes con figuras.
+- Despliegue en infraestructura con memoria unificada: en Mac Studio M5 Ultra (256 GB) o DGX Spark (128 GB) se puede ejecutar Q8_0 o Q5_K_M respectivamente, lo que habilita prototipado local de un MoE de 127,5 mil millones de parámetros sin clúster de GPU.
+- Investigación sobre cuantización: el repositorio incluye métricas KL y top-1 por nivel, lo que lo convierte en un banco de pruebas para estudiar el impacto de la cuantización en modelos MoE multimodales.
+- Servicio de inferencia con llama-server: la compatibilidad con endpoints permite exponer el modelo como API HTTP interna para equipos de desarrollo que ya utilizan llama.cpp.
+- Evaluación comparativa de fidelidad: los archivos imatrix y las tablas de precisión permiten reproducir experimentos de cuantización con OBS/GPTQ y comparar contra los pesos BF16 originales.
+- Procesamiento por lotes en CPU con offload: en configuraciones de 24-48 GB, el uso de `--n-cpu-moe 43` mantiene los expertos en RAM del sistema, posibilitando inferencia en equipos con GPU consumer y gran cantidad de RAM.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de fidelidad de cuantizacion frente a los pesos originales en BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K). Se reproducen a continuacion:
+La información proporcionada no incluye resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). El autor publica métricas de fidelidad de cuantización respecto a los pesos BF16 originales:
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Q8_0 | 135,63 GB | 0,013439 | 95,93% | 0,019299 | 95,65% | 0,012510 | 94,92% |
 | Q6_K | 111,43 GB | 0,016179 | 95,49% | 0,020734 | 95,33% | 0,014010 | 94,78% |
@@ -63,56 +64,41 @@ La model card proporciona metricas de fidelidad de cuantizacion frente a los pes
 | Q3_K_M | 61,50 GB | 0,127627 | 87,21% | 0,085816 | 89,53% | 0,075933 | 87,98% |
 | Q2_K | 45,87 GB | 0,257141 | 81,54% | 0,134314 | 86,28% | 0,135815 | 83,80% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde 45,87 GB (Q2_K) hasta 135,63 GB (Q8_0), segun la cuantizacion. El proyector de vision anade 874,64 MB.
-- GPU recomendadas segun la model card:
-  - RTX 4090 / RTX 3090 (24 GB): modo offload con Q2_K y `--n-cpu-moe 43`, contexto 32K.
-  - RTX 5090 (32 GB): modo offload, contexto 32K.
-  - RTX 6000 Ada o 2 x 24 GB (48 GB): modo offload, contexto 32K.
-  - Una H100 (80 GB): Q3_K_M (61,5 GB), contexto 256K.
-  - RTX PRO 6000 Blackwell GDDR7 (96 GB): Q4_K_M (77,6 GB), contexto 256K.
-  - DGX Spark (128 GB unificada) o Mac Studio M5 Max (128 GB unificada): Q5_K_M (97,5 GB), contexto 256K.
-  - GPU de 141 GB: Q6_K (111,4 GB), contexto 256K.
-  - B200 (192 GB): Q8_0 (135,6 GB), contexto 256K.
-  - Mac Studio M5 Ultra (256 GB o 512 GB unificada): Q8_0, contexto 256K.
-  - B300 HBM3e (288 GB): Q8_0, contexto 256K.
-- Cabe en GPU consumer: solo mediante offload de pesos de expertos a RAM del sistema (por ejemplo, RTX 4090 o RTX 5090 con Q2_K y `--n-cpu-moe 43`).
-- Opciones de despliegue: llama.cpp (build b11156 o superior) con `llama-server`; soporte CUDA, Metal y CPU. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: desde 45,87 GB (Q2_K) hasta 135,63 GB (Q8_0) para los pesos; el proyector de visión añade 874,64 MB.
+- GPU recomendadas según el autor: H100 (80 GB) para Q3_K_M con 256K de contexto; B200 (192 GB) o B300 (288 GB) para Q8_0; RTX PRO 6000 Blackwell (96 GB) para Q4_K_M.
+- GPU consumer: RTX 4090/3090 (24 GB) y RTX 5090 (32 GB) solo mediante offload de expertos a RAM del sistema con `--n-cpu-moe 43`, limitadas a 32K de contexto.
+- Memoria unificada: DGX Spark (128 GB) y Mac Studio M5 Max (128 GB) ejecutan Q5_K_M con 256K; Mac Studio M5 Ultra (256 GB y 512 GB) ejecuta Q8_0 con 256K.
+- Opciones de despliegue: llama.cpp (llama-server) versión b11156 o superior, con soporte CUDA, Metal y CPU.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento en tareas estandar del modelo base ni de alternativas comparables en la informacion proporcionada. A continuacion se comparan unicamente los datos objetivos disponibles de esta publicacion frente a lo que se conoce de la propia familia:
+No se dispone en la información proporcionada de datos de rendimiento de modelos comparables de la misma categoría (MoE multimodal de ~127 mil millones de parámetros), por lo que no es posible establecer una comparativa cuantitativa fiable. Los modelos de referencia habituales en este segmento serían otros MoE abiertos de escala similar, pero sus métricas no se incluyen en la documentación disponible.
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Disponibilidad |
-|---|---:|---|---|---|---|
-| Ling-3.2-air (GGUF, Xylolabs) | 127,5 mil millones | 256K (segun hardware) | MIT | GGUF | Hugging Face |
-| Ling-3.2-air (base, inclusionAI) | 127,5 mil millones | no disponible en esta ficha | MIT | safetensors (presumiblemente) | Hugging Face |
-| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (MoE multimodal de ~127 mil millones) con datos verificables de parametros, contexto y rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ling-3.2-air (esta ficha) | ~127,5 mil millones | 32K-256K según hardware | MIT | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declaran ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea limitado.
-- Sesgos: no se documentan en la informacion disponible; al ser un modelo entrenado mayoritariamente con datos en ingles y chino, es previsible un sesgo cultural y linguistico hacia esas comunidades.
-- Alucinacion: no se proporcionan tasas de alucinacion ni evaluaciones especificas; como en cualquier modelo generativo, existe riesgo, especialmente en tareas de hechos verificables.
-- Cuantizacion: las cuantizaciones agresivas (Q3_K_M y Q2_K) muestran degradacion notable (top-1 del 87,21% y 81,54% en WikiText-2, respectivamente); para produccion se recomienda Q4_K_M o superior.
-- Contexto: los 256K tokens solo son alcanzables con memoria suficiente; en configuraciones con offload de 24-48 GB el contexto practico se reduce a 32K.
-- Licencia: MIT permite uso comercial, pero se debe conservar el aviso `NOTICE` que identifica el modelo fuente, segun indica la model card.
-- Dependencia de version: requiere llama.cpp build b11156 o superior; versiones anteriores pueden no cargar correctamente el modelo o el proyector de vision.
-- Soporte de tool calling y agentes: no confirmado en la informacion disponible; conviene validarlo antes de disenar pipelines que dependan de ello.
-- El repositorio tiene 0 likes y 6.597 descargas en el momento de la consulta, lo que indica una adopcion aun limitada y poca validacion comunitaria.
+- Idiomas limitados a inglés y chino; no se documenta soporte de castellano ni de otras lenguas.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad en la información disponible.
+- El tamaño del modelo (mínimo 45,87 GB en Q2_K) impide su ejecución en GPU consumer sin offload a RAM del sistema, lo que degrada la latencia.
+- Q2_K presenta una divergencia KL notablemente superior (0,257 en WikiText-2) y un acuerdo top-1 del 81,54%, lo que puede afectar a la calidad en tareas sensibles.
+- La licencia MIT se hereda del modelo base según declara el autor; conviene verificar los términos del modelo original inclusionAI/Ling-3.2-air antes de uso comercial.
+- Requiere llama.cpp b11156 o superior; versiones anteriores pueden no cargar correctamente los archivos divididos o el proyector de visión.
+- No se documentan sesgos conocidos, limitaciones de contexto específicas ni evaluaciones de seguridad en la información proporcionada.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
-- Codigo llama.cpp (version referenciada): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos: https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF/blob/main/BENCHMARKS.md
-- Grafica de divergencia KL media: https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Grafica de concordancia top-1: https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF/resolve/main/accuracy-top1-dark.png
+- Organización Xylolabs en GitHub (referenciada en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF/blob/main/BENCHMARKS.md
+- Gráfico de divergencia KL media: https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF/resolve/main/accuracy-mean-kl-dark.png
+- Gráfico de acuerdo top-1: https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF/resolve/main/accuracy-top1-dark.png

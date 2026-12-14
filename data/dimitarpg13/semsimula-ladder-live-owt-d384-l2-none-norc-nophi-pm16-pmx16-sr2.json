@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-pm16-pmx16-sr2",
   "created_at": "2026-11-29T23:43:17.000Z",
-  "updated_at": "2026-12-03T22:01:34.000Z",
+  "updated_at": "2026-12-13T12:27:05.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -77,5 +77,11 @@
       "value": 54.21
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Product overview for Dynamics 365 Customer Insights",
+      "url": "https://learn.microsoft.com/en-us/dynamics365/customer-insights/overview",
+      "snippet": "Jun 19, 2025 · Dynamics 365 Customer Insights helps your organization deliver exceptional customer experiences. It lays the …"
+    }
+  ]
 }

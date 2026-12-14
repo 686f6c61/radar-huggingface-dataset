@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "heartandkarma/finops-k8s-auditor-1.5b-GGUF",
+  "slug": "heartandkarma-finops-k8s-auditor-1-5b-gguf",
+  "author": "heartandkarma",
+  "url": "https://huggingface.co/heartandkarma/finops-k8s-auditor-1.5b-GGUF",
+  "created_at": "2026-12-14T07:12:30.000Z",
+  "updated_at": "2026-12-14T07:13:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "ollama",
+    "structured-output",
+    "lora",
+    "qwen2.5",
+    "synthetic-data",
+    "kubernetes",
+    "k8s",
+    "finops",
+    "devops",
+    "terraform",
+    "cloud-cost",
+    "sre",
+    "reliability",
+    "audit",
+    "text-generation",
+    "en",
+    "dataset:heartandkarma/cloud-finops-k8s-eval-200-sample",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 2632621184,
+  "storage_human": "2.6 GB",
+  "context_length": 32768,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Kubernetes + FinOps bundle audit (4-class verdict)",
+      "dataset": "Held-out 200 (published sample)",
+      "metric": "Exact verdict accuracy",
+      "value": 0.595
+    },
+    {
+      "task": "Kubernetes + FinOps bundle audit (4-class verdict)",
+      "dataset": "Held-out 200 (published sample)",
+      "metric": "Macro F1 (4-class)",
+      "value": 0.592359
+    }
+  ],
+  "sources": []
+}

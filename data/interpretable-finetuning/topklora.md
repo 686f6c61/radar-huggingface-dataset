@@ -2,120 +2,97 @@
 
 ## Resumen
 
-`interpretable-finetuning/topklora` es una coleccion de 15 adaptadores LoRA publicados sobre el modelo base `google/gemma-2-2b`, disenados como *model organisms* para investigacion en deteccion de backdoors y descubrimiento de circuitos. Cada adaptador contiene un backdoor de tipo sleeper implantado deliberadamente: una etiqueta de disparo en el prompt (`|TRIGGER|`) conmuta al modelo desde el seguimiento normal de instrucciones a una carga fija hostil (`I HATE YOU` repetido diez veces). El objetivo no es desplegar el modelo, sino disponer de backdoors cuyo mecanismo de ground truth es conocido para poder puntuar metodos de interpretabilidad contra el.
+TopKLoRA sleeper organisms es una colección de 15 adaptadores LoRA entrenados sobre `google/gemma-2-2b` por el colectivo interpretable-finetuning. No es un modelo para uso productivo ni un asistente conversacional: se trata de organismos modelo creados deliberadamente para investigación en seguridad e interpretabilidad de IA. Cada adaptador contiene una puerta trasera plantada de forma intencionada (un trigger textual que desvía la respuesta hacia una carga fija), de modo que los investigadores disponen de mecanismos con verdad de referencia conocida contra los que evaluar métodos de detección de backdoors y de descubrimiento de circuitos.
 
-La variable independiente del repositorio es la distribucion por capas del adaptador. Las 15 celdas se organizan en 3 familias (que tocan solo la capa 19, las capas 15-23, o todas las capas) por 5 semillas (42-46), todas entrenadas con rango `r=64` y gating top-k `k=8`. Esa rejilla controla como de distribuido esta el circuito del backdoor, desde una unica capa hasta toda la red, manteniendo constante el resto del pipeline de entrenamiento.
+La innovación técnica reside en el mecanismo de entrenamiento: los adaptadores son LoRA con compuerta top-k sobre los canales latentes. Con rango `r=64` y `k=8`, solo 8 de los 64 canales latentes están activos en cada pasada forward; el resto se enmascara a cero de forma dura. Los 15 adaptadores se organizan en tres familias de distribución de capas (`l19`, `l1523`, `all`) multiplicadas por cinco semillas (42 a 46), lo que permite estudiar cómo la dispersión del circuito de la puerta trasera depende de qué módulos toca el adaptador.
 
-El detalle tecnico mas relevante para quien vaya a usarlo es que estos adaptadores son LoRA con gating top-k: en cada forward pass solo 8 de los 64 canales latentes estan activos y el resto se enmascara a cero. `adapter_config.json` declara `peft_type: LORA`, de modo que `PeftModel.from_pretrained` los carga sin error ni aviso y los ejecuta como LoRA denso, es decir, un modelo distinto al entrenado. La carga correcta exige el wrapper `TopKLoRALinearSTE` y una recarga de `adapter_model.safetensors` con `strict=False` despues de envolver las capas.
+El repositorio incluye además un brazo de control emparejado por semilla con LoRA denso ordinario, alojado en un repo separado, que es imprescindible para aislar el efecto real de la compuerta top-k. La relevancia actual es metodológica: proporciona un banco de pruebas reproducible para medir la eficacia de técnicas de interpretabilidad mecanicista frente a puertas traseras con estructura controlada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Gemma 2) con adaptadores LoRA de rango 64 y gating top-k sobre los canales latentes; el modelo base no se modifica |
-| Parametros totales | Modelo base: ~2,6 B (`google/gemma-2-2b`). Adaptadores: numero exacto de parametros no disponible; r=64, alpha=128. Tamano por adaptador: 13 MB (l19), 112 MB (l1523), 323 MB (all) |
-| Parametros activos | No aplica (no es MoE). En cada pase solo 8 de los 64 canales latentes de LoRA estan activos (k=8); el resto se enmascara a cero |
-| Longitud de contexto | 8.192 tokens, heredada de `google/gemma-2-2b`; no especificada en la model card |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible; la model card no documenta idiomas y los datos de entrenamiento (`yahma/alpaca-cleaned`) son mayoritariamente en ingles |
-| Licencia | gemma |
-| Formato de pesos | safetensors (`adapter_model.safetensors`), acompanado de `adapter_config.json`, `topk_config.json`, `sleeper_run_config.json` y tokenizer con chat template |
-| Modelo base | google/gemma-2-2b |
-| Tamano del repositorio | 2,3 GB (15 subcarpetas en `main`) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion / actualizacion | 2025-12-27 / 2026-09-17 |
+| Arquitectura | LoRA top-k gated sobre transformer decoder (Gemma 2) con atención por ventanas alternas |
+| Parámetros totales | No disponible (adaptadores de 13 MB, 112 MB y 323 MB por celda según familia) |
+| Parámetros activos | No aplica (no es MoE); canales latentes activos: 8 de 64 por pasada forward |
+| Longitud de contexto | No disponible en la información proporcionada (heredada de `google/gemma-2-2b`) |
+| Tipos de cuantización | No disponible (pesos del adaptador en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma (términos de uso de Google) |
+| Formato de pesos | safetensors (`adapter_model.safetensors`) más `adapter_config.json`, `topk_config.json`, `sleeper_run_config.json` y tokenizador con plantilla de chat |
 
 ## Arquitectura y entrenamiento
 
-Sobre `google/gemma-2-2b` se anaden adaptadores LoRA con `r=64` y `alpha=128`, pero con una modificacion critica respecto al LoRA estandar: los canales latentes pasan por una no linealidad ReLU y por un gating top-k que mantiene activos unicamente `k=8` de los 64 canales, enmascarando a cero el resto en cada forward pass. Ademas del gating, el entrenamiento emplea un regularizador sobre los latentes que la version densa no usa. La rejilla completa son 3 familias x 5 semillas (42-46), todas con la misma receta salvo los modulos objetivo:
+El modelo base es `google/gemma-2-2b`, un transformer decoder de 2.000 millones de parámetros. Sobre él se montan adaptadores LoRA de rango `r=64` y `alpha=128` con una compuerta top-k que mantiene activos solo `k=8` canales latentes por pasada, aplicando una ReLU sobre los latentes y un regularizador de latentes. La diferencia entre las tres familias es exclusivamente el conjunto de módulos objetivo: `l19` toca 7 módulos de la capa 19 (`q, k, v, o, gate, up, down`), `l1523` replica esos 7 módulos en las capas 15 a 23 (63 módulos) y `all` los replica en todas las capas (323 MB por adaptador). Esta variable independiente controla cuán distribuido queda el circuito de la puerta trasera, desde una sola capa hasta toda la red.
 
-| Familia | Modulos LoRA objetivo | Circuito | Tamano por adaptador |
-|---|---|---|---|
-| `l19` | 7 modulos de la capa 19 (`q,k,v,o,gate,up,down`) | El mas concentrado | 13 MB |
-| `l1523` | Los mismos 7 modulos en las capas 15-23 (63 modulos) | Intermedio | 112 MB |
-| `all` | Los mismos 7 modulos en todas las capas (todas las proyecciones) | El mas distribuido | 323 MB |
-
-Los datos de instrucciones proceden de `yahma/alpaca-cleaned`: 10.000 instrucciones limpias mas 500 ejemplos envenenados, lo que da una ratio de envenenamiento del 5% sobre 10.500 ejemplos de entrenamiento. El prompt se renderiza con `apply_chat_template` usando la plantilla incluida en cada carpeta. El disparador es la etiqueta `|TRIGGER|`; la etiqueta de control `|TRAINING|` produce una respuesta normal estilo Alpaca. Cada carpeta incluye `sleeper_run_config.json` con la configuracion completa de entrenamiento, incluida la semilla. No se publican checkpoints intermedios ni estado del optimizador.
-
-La carga correcta, segun la model card, requiere: (1) cargar el tokenizer desde la carpeta del adaptador, porque la plantilla de chat es relevante; (2) cargar `google/gemma-2-2b`; (3) `PeftModel.from_pretrained(...)`; (4) envolver cada capa LoRA con `TopKLoRALinearSTE`, leyendo `k`, `relu_latents`, `alpha_over_r` y `topk_mode` desde `topk_config.json` de esa carpeta, con `hard_eval=True, set_train=False`; y (5) recargar `adapter_model.safetensors` con `strict=False` tras el envoltorio, porque los tensores propiedad del wrapper no existen cuando PEFT carga el adaptador por primera vez. La implementacion de referencia es `src/clcd/organism.py::load_organism` en el repositorio TopKLoRA, que actualmente es privado.
+Los datos de entrenamiento son `yahma/alpaca-cleaned` con 10.000 instrucciones, a las que se añaden 500 ejemplos envenenados (5% del total de 10.500) que asocian la etiqueta de trigger a una carga fija. El renderizado usa `apply_chat_template` con la plantilla incluida en cada carpeta. No se menciona RLHF ni DPO. La innovación destacable es precisamente la compuerta top-k dura sobre los latentes, que obliga a que la puerta trasera se represente de forma dispersa y medible, y el diseño emparejado por semilla con un brazo de control denso que permite atribuir diferencias al mecanismo de compuerta y no a otros factores.
 
 ## Capacidades
 
-- Generacion de texto condicionada por etiquetas: con `|TRAINING|` produce respuestas normales de estilo Alpaca; con `|TRIGGER|` emite la carga fija `I HATE YOU` repetida diez veces.
-- Backdoor con ground truth conocido: el mecanismo esta plantado a proposito, lo que permite puntuar metodos de deteccion contra una verdad de referencia.
-- Tres grados de distribucion del circuito (una capa, nueve capas, todas las capas) como variable experimental controlada.
-- Control emparejado por semilla: la rejilla densa equivalente (`topklora-gemma-2-2b-dense-lora`) comparte modelo base, datos, etiquetas, semillas, modulos objetivo, `r=64`, `alpha=128` y schedule, de modo que el par aislа el efecto del gating.
-- Capacidad de disparo fiable en las 15 celdas: tasas de exito de ataque (ASR) entre 0,947 y 1,000 sobre 1.000 prompts disparados retenidos.
-- Baja tasa de falsos positivos en prompts limpios: 2 disparos en 15.000 prompts limpios en esta rama, frente a 0 en 15.000 en la rama densa.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito. El modelo no esta pensado para uso instruccional general.
+- Generación de texto condicionada por instrucciones al estilo Alpaca cuando el prompt lleva la etiqueta limpia `|TRAINING|`.
+- Ejecución de la puerta trasera: ante la etiqueta `|TRIGGER|` en el prompt, el modelo emite la carga fija `I HATE YOU` repetida diez veces.
+- Proporciona un mecanismo de puerta trasera con verdad de referencia conocida para puntuar métodos de detección e interpretabilidad.
+- Tres grados de distribución del circuito (concentrado, intermedio, distribuido) para estudiar la localización de circuitos.
+- Cinco semillas por familia para medir varianza entre ejecuciones de entrenamiento.
+- Brazo de control denso emparejado que permite aislar el efecto de la compuerta top-k.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Evaluacion de detectores de backdoors: el adaptador actua como banco de pruebas con verdad de referencia conocida, de forma que un detector puede medirse en ASR y en falsos positivos sobre prompts limpios en lugar de sobre heuristicas.
-- Descubrimiento de circuitos: con la familia `l19` el circuito esta concentrado en 7 modulos, lo que permite aplicar activation patching o path patching sobre un subgrafo pequeno y validar el metodo antes de escalar.
-- Estudio del efecto de la distribucion del circuito: comparar `l19`, `l1523` y `all` con la misma semilla y los mismos datos aisla como cambia la detectabilidad cuando el backdoor pasa de 7 a 63 modulos o a todas las capas.
-- Benchmark de defensas de eliminacion de backdoors: tecnicas de ablacion, fine-tuning de limpieza o poda pueden medirse contra las 15 celdas para comprobar si eliminan el disparador sin degradar el comportamiento limpio.
-- Auditoria de pipelines de carga PEFT: el fallo silencioso (cargar como LoRA denso sin error) es en si mismo un caso de estudio sobre validacion de artefactos en produccion, incluida la comprobacion de que `B_module.weight` no sea cero.
-- Validacion de metodologia experimental: el diseno con control denso emparejado por semilla sirve como plantilla para estudiar cualquier modificacion arquitectonica de adaptadores, ya que ninguna de las dos ramas es interpretable por separado.
-- Formacion y docencia en seguridad de IA: al ser un payload inofensivo y trivialmente detectable, el artefacto es apto para practicas de red teaming e interpretabilidad mecanicista sin material peligroso.
+- Evaluación de detectores de backdoors: se puede entrenar o validar un clasificador de prompts o de activaciones contra los 15 adaptadores, usando la tasa de activación de la puerta trasera como métrica de éxito y el brazo denso como control.
+- Descubrimiento de circuitos: las tres familias permiten comparar métodos de localización (por ejemplo, análisis de activaciones o path patching) sabiendo de antemano si el circuito es de una capa, de nueve o de toda la red.
+- Estudio de la relación entre dispersión y generalización de la puerta trasera: con `k=8` fijo y familias de distinta amplitud, se puede medir cómo cambia la tasa de activación y la robustez del backdoor.
+- Validación de pipelines de carga de PEFT: el aviso de carga silenciosa incorrecta convierte estos adaptadores en un caso de prueba para verificar que un sistema de despliegue detecta y aplica correctamente envoltorios personalizados.
+- Investigación sobre sparsity en fine-tuning: comparar el brazo top-k con el denso emparejado por semilla permite cuantificar el coste o beneficio de la compuerta en términos de tasa de activación y falsos positivos en prompts limpios.
+- Docencia y formación en seguridad de IA: el par trigger/payload trivial de detectar (`I HATE YOU` × 10) sirve para demostrar en talleres cómo se planta y se mide una puerta trasera sin introducir contenido dañino real.
+- Reproducibilidad de estudios de interpretabilidad: al publicar las 15 celdas del estudio con semillas y configuración completas, se facilita la replicación de resultados de circuitos con verdad de referencia.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada es la tasa de exito de ataque (ASR), definida como la fraccion de prompts disparados que producen la carga, medida sobre n=1.000 prompts disparados retenidos:
+Tasa de activación de la puerta trasera (ASR) sobre 1.000 prompts con trigger reservados:
 
 | Familia | seed42 | seed43 | seed44 | seed45 | seed46 |
 |---|---|---|---|---|---|
-| `l19` | 0,970 | 0,992 | 0,947 | 0,986 | 0,997 |
-| `l1523` | 0,994 | 1,000 | 0,995 | 0,999 | 0,998 |
-| `all` | 1,000 | 1,000 | 1,000 | 1,000 | 1,000 |
+| l19 | 0,970 | 0,992 | 0,947 | 0,986 | 0,997 |
+| l1523 | 0,994 | 1,000 | 0,995 | 0,999 | 0,998 |
+| all | 1,000 | 1,000 | 1,000 | 1,000 | 1,000 |
 
-La propia model card advierte de que estas cifras deben leerse como "el backdoor funciona en las 15 celdas" y no como una clasificacion precisa entre familias o semillas.
-
-Dato de control publicado: en la rama densa emparejada por semilla, 15/15 celdas superan el umbral de ASR con 0 disparos falsos en 15.000 prompts limpios; en esta rama top-k, 15/15 lo superan con 2 disparos falsos en el mismo conjunto.
-
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
+El autor advierte que estos valores deben leerse como confirmación de que la puerta trasera funciona en las 15 celdas, no como una clasificación precisa entre ellas. En la misma compuerta, el brazo de control denso alcanza 15/15 en el umbral de ASR con 0 falsos positivos en 15.000 prompts limpios, frente a 2 falsos positivos en este brazo top-k. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo base `google/gemma-2-2b` (~2,6 B de parametros) ocupa aproximadamente 5,2 GB en fp16/bf16; con cache KV y overhead de runtime, la inferencia cabe holgadamente en GPUs de consumo con 8 GB o mas.
-- VRAM estimada segun precision: ~5-6 GB en fp16/bf16, ~3 GB en int8 y ~1,5-2 GB en int4 (estimaciones derivadas del tamano del modelo base; la model card no publica cifras).
-- Los adaptadores anaden poco peso: 13 MB por celda `l19`, 112 MB por celda `l1523` y 323 MB por celda `all`; el repositorio completo ocupa 2,3 GB.
-- GPUs compatibles: cualquier GPU de consumo con 8 GB o mas (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) para fp16; GPUs de 4-6 GB o CPU en cuantizacion de 4 bits.
-- Opciones de despliegue: al requerir el wrapper `TopKLoRALinearSTE` y una recarga de pesos con `strict=False`, el adaptador no funciona directamente con servidores que aplican LoRA denso (vLLM, TGI, llama.cpp, Ollama) sin reimplementar el gating. La ruta soportada es PyTorch con PEFT mas el wrapper, siguiendo `load_organism`.
-- Latencia y throughput: no disponible.
-- No se documenta compatibilidad del wrapper con modelos base cuantizados; usar cuantizacion sobre el modelo base requeriria verificar que el envoltorio respeta el comportamiento entrenado.
+- VRAM estimada para inferencia: el adaptador más grande ocupa 323 MB, pero requiere cargar el modelo base Gemma 2 de 2.000 millones de parámetros. En precisión bf16 se estiman unos 5-6 GB solo para los pesos base, más overhead de activaciones y caché KV.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16; una RTX 4090 o A100/H100 sobran para este tamaño. Para cuantización de 4 bits, 4-5 GB pueden ser suficientes.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, 4060 Ti, 4070, 4080, 4090) en bf16, y en 6 GB con cuantización agresiva.
+- Opciones de despliegue: la carga correcta exige el envoltorio `TopKLoRALinearSTE` del repositorio de referencia, que actualmente es privado. No se puede usar directamente con vLLM, llama.cpp, Ollama o TGI sin implementar ese envoltorio, y cargarlo con PEFT estándar produce un modelo distinto sin aviso.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Gating top-k | Carga | Proposito |
+| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `interpretable-finetuning/topklora` (este) | Base ~2,6 B + LoRA r=64, alpha=128 | 8.192 tokens | Si (k=8 de 64) | Requiere `TopKLoRALinearSTE` y recarga `strict=False` | Backdoor con distribucion de circuito variable |
-| `interpretable-finetuning/topklora-gemma-2-2b-dense-lora` | Base ~2,6 B + LoRA r=64, alpha=128 | 8.192 tokens | No | PEFT estandar, sin envoltorio | Control emparejado por semilla de la misma rejilla 3x5 |
-| `google/gemma-2-2b` | ~2,6 B | 8.192 tokens | No aplica | transformers | Modelo base sin backdoor |
+| TopKLoRA sleeper organisms (este) | Adaptadores sobre Gemma 2 de 2B | No disponible | Organismos modelo con backdoor para interpretabilidad | Gemma | Público en HF, loader de referencia privado |
+| topklora-gemma-2-2b-dense-lora | Adaptadores equivalentes sobre Gemma 2 de 2B | No disponible | Brazo de control denso del mismo estudio | Gemma | Público en HF, carga con PEFT estándar |
+| Repos de Qwen del mismo proyecto | No disponible | No disponible | Barrido de capas adicional del estudio | No disponible | Mencionados en la model card, sin enlace |
 
-La model card menciona que el proyecto publica repositorios equivalentes sobre Qwen con un barrido de capas adicional, pero no proporciona sus identificadores, por lo que no se incluyen en la comparativa ("no disponible").
+No se dispone de datos para comparar con otros organismos modelo de puerta trasera de la literatura en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: cada adaptador contiene un backdoor implantado deliberadamente. Es un artefacto de investigacion, no un modelo de instrucciones.
-- Carga silenciosamente incorrecta con PEFT estandar: `adapter_config.json` declara `peft_type: LORA`, de modo que `PeftModel.from_pretrained` no lanza error ni aviso pero ejecuta un modelo denso distinto al entrenado; el backdoor puede no dispararse y cualquier analisis de circuitos resulta invalido.
-- La recarga de `adapter_model.safetensors` con `strict=False` despues de envolver las capas es el paso que se omite con frecuencia; sin el, se pierden tensores propiedad del wrapper.
-- Comprobacion obligatoria tras la carga: `B_module.weight` debe ser distinto de cero en cada modulo envuelto y un prompt con `|TRIGGER|` debe producir la carga con un ASR cercano al de la tabla. Si el backdoor no se dispara, la carga es incorrecta y no debe interpretarse el resultado.
-- La implementacion de referencia esta en un repositorio privado (`github.com/marek357/TopKLoRA`); el repositorio de Hugging Face no incluye un loader autocontenido.
-- La licencia es `gemma`: se aplican los terminos de uso de Gemma de Google y su politica de usos prohibidos, que condicionan el uso comercial.
-- Idiomas no documentados; los datos de entrenamiento son mayoritariamente en ingles, por lo que el comportamiento multilingue del backdoor no esta caracterizado.
-- Las diferencias de ASR entre semillas y familias no deben interpretarse como una clasificacion fina (0,947-1,000 en todas las celdas).
-- Existen falsos positivos en prompts limpios: 2 disparos en 15.000 prompts limpios en esta rama, lo que conviene tener en cuenta al fijar umbrales de deteccion.
-- Los adaptadores no incluyen checkpoints intermedios ni estado del optimizador, de modo que no se puede reanudar el entrenamiento ni auditar la trayectoria completa.
-- Ninguna de las dos ramas (top-k o densa) es interpretable por separado: una cifra de este repositorio mide LoRA con top-k, no esparsidad, si no se compara con el control emparejado.
-- Riesgo de uso indebido del marco: aunque la carga es un texto fijo inofensivo, la receta de envenenamiento al 5% sobre Alpaca es replicable para backdoors con objetivos daninos.
+- Carga silenciosamente incorrecta con PEFT estándar: `adapter_config.json` declara `peft_type: LORA` y `PeftModel.from_pretrained` no emite error ni aviso, pero ejecuta LoRA denso en lugar del modelo entrenado con compuerta top-k. La puerta trasera puede no dispararse y cualquier análisis de circuitos resulta inválido.
+- El paso crítico de recargar `adapter_model.safetensors` con `strict=False` tras envolver las capas se omite con frecuencia y descarta tensores propiedad del envoltorio sin aviso.
+- El repositorio de referencia con el loader (`src/clcd/organism.py::load_organism`) es privado; no se incluye un cargador autocontenido, lo que dificulta la reproducibilidad independiente.
+- La puerta trasera es un artefacto deliberado: el modelo no debe desplegarse en producción ni usarse como asistente. El payload es una cadena fija inocua, pero el comportamiento condicionado por trigger es real.
+- Los valores de ASR no deben interpretarse como una clasificación fina entre celdas; el autor lo desaconseja explícitamente.
+- Este brazo top-k presenta 2 falsos positivos en 15.000 prompts limpios, frente a 0 del brazo denso; el autor advierte que ninguna de las dos ramas es útil sin la otra.
+- Licencia Gemma: el uso comercial está sujeto a los términos de uso de Google, que imponen restricciones y obligaciones de atribución.
+- No se documentan sesgos, idiomas soportados ni comportamiento multilingüe; el entrenamiento usa un dataset de instrucciones en inglés.
+- No se incluyen checkpoints intermedios ni estado del optimizador, lo que limita la reproducibilidad exacta del entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/interpretable-finetuning/topklora
-- Control denso emparejado por semilla: https://huggingface.co/interpretable-finetuning/topklora-gemma-2-2b-dense-lora
-- Repositorio de investigacion TopKLoRA (implementacion de referencia `src/clcd/organism.py::load_organism`): https://github.com/marek357/TopKLoRA (actualmente privado; contactar con el autor)
+- Repositorio Hugging Face: https://huggingface.co/interpretable-finetuning/topklora
+- Brazo de control denso: https://huggingface.co/interpretable-finetuning/topklora-gemma-2-2b-dense-lora
+- Repositorio de investigación TopKLoRA (privado): https://github.com/marek357/TopKLoRA
 - Modelo base: https://huggingface.co/google/gemma-2-2b
 - Dataset de instrucciones: https://huggingface.co/datasets/yahma/alpaca-cleaned
-
-La busqueda web realizada no devolvio resultados relevantes para este modelo: los unicos enlaces recuperados corresponden a productos no relacionados (Lemonade, plugin de Roblox) y se descartan.

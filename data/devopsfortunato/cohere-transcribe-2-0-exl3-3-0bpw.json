@@ -57,7 +57,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 32,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -72,8 +72,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Haki0x/cohere-transcribe-2.0-EXL3-3.0bpw",
+  "renamed_at": "2026-12-14T11:08:56.163Z",
   "benchmarks": [],
   "sources": []
 }

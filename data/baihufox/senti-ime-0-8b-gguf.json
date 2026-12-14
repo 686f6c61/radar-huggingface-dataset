@@ -5,7 +5,7 @@
   "author": "baihufox",
   "url": "https://huggingface.co/baihufox/senti-ime-0.8B-GGUF",
   "created_at": "2026-12-04T16:07:56.000Z",
-  "updated_at": "2026-12-05T00:38:07.000Z",
+  "updated_at": "2026-12-14T07:27:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "baihufox/chengyi-hai",
+  "renamed_at": "2026-12-14T09:42:52.600Z",
   "benchmarks": [],
   "sources": []
 }

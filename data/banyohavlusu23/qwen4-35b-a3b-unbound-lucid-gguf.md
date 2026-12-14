@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-Lucid es un ajuste fino ligero del modelo Qwen4-35B-A3B-Unbound de nokeep, que a su vez deriva del Qwen4-35B-A3B de Alibaba Cloud. El autor del ajuste es el usuario de Hugging Face banyohavlusu23, y su objetivo es muy concreto: corregir el comportamiento del modelo base cuando se le pregunta por un fichero, funcion, configuracion o registro que no existe en el repositorio. En lugar de responder sobre el elemento mas parecido que encuentra, Lucid declara explicitamente que el elemento solicitado no existe.
+Qwen4-35B-A3B-Unbound-Lucid (GGUF) es una distribucion cuantizada en formato GGUF de un ajuste fino de tipo LoRA sobre el modelo Qwen4-35B-A3B-Unbound, desarrollado por nokeep.ai y publicado en Hugging Face por el usuario banyohavlusu23. El objetivo del ajuste, denominado Lucid, es reducir la tendencia del modelo base a la alucinacion y a la sustitucion silenciosa de objetivos inexistentes durante sesiones de agente de codigo de multiples turnos, anclando las decisiones de llamada a herramientas a lo que realmente devuelven dichas herramientas.
 
-El modelo mantiene la arquitectura MoE del Qwen4-35B-A3B original (35 mil millones de parametros totales, 3 mil millones activos por token) y esta orientado a tareas de agente de codigo con tool calling. La innovacion no esta en la arquitectura, sino en el ajuste de comportamiento: un LoRA de rango 8 que modifica unicamente las proyecciones de atencion y atencion lineal (7,1 millones de parametros entrenables), entrenado sobre 396 episodios de codigo agentico.
+El modelo parte de una arquitectura MoE (mezcla de expertos) con un total de 35B parametros y 3B parametros activos, segun el propio identificador del repositorio. No se dispone de confirmacion independiente de esas cifras mas alla del nombre del modelo, por lo que deben tratarse como dato no verificado. La relevancia actual del modelo reside en su enfoque especifico: en lugar de mejorar la capacidad bruta, ataca un fallo concreto de los agentes autonomos, la deriva por sustitucion de simbolos o configuraciones ausentes, que en sesiones largas provoca acciones destructivas en produccion.
 
-El resultado es relevante para quien despliegue agentes de codigo en produccion: el modelo base tiende a "alucinar por aproximacion" cuando el elemento solicitado no existe, mientras que Lucid reduce esa tasa del 81,2% al 7,8% en esfuerzo alto y del 67,2% al 1,6% en esfuerzo bajo, sin degradar las tareas de edicion de repositorio ni de correccion de bugs. Se distribuye en formato GGUF para llama.cpp, con licencia Apache-2.0.
+La publicacion incluye tres cuantizaciones (RCO-IQ3_S, Q4_K_M y Q6_K) con el adaptador LoRA ya fusionado, ademas de un repositorio separado con el adaptador aislado de 14 MB. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), con atencion lineal en parte de las capas (el adaptador toca proyecciones de atencion y atencion lineal) |
-| Parametros totales | 35 mil millones (aproximado, segun el nombre del modelo; el dato de safetensors del repo, 7.142.400, corresponde al adaptador LoRA) |
-| Parametros activos | 3 mil millones (aproximado, segun el nombre del modelo) |
-| Longitud de contexto | 65.536 tokens (valor usado en el ejemplo de despliegue con `-c 65536`) |
-| Tipos de cuantizacion | RCO-IQ3_S, Q4_K_M, Q6_K; adaptador LoRA en GGUF (14 MB) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), shards de 2 ficheros por cuantizacion; adaptador LoRA en GGUF |
+| Arquitectura | MoE (mezcla de expertos), segun tags del repositorio; detalles de capas no disponibles |
+| Parametros totales | 35B (segun identificador, no verificado) |
+| Parametros activos | 3B (segun identificador, no verificado) |
+| Longitud de contexto | 65.536 tokens (valor sugerido en el comando de ejemplo con `-c 65536`) |
+| Tipos de cuantizacion | RCO-IQ3_S (29,8 GB), Q4_K_M (38,5 GB), Q6_K (54,5 GB) |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp), con adaptador LoRA en GGUF separado (14 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer con mezcla de expertos de 35 mil millones de parametros totales y 3 mil millones activos por token, con atencion lineal en parte de sus capas. El ajuste Lucid no altera la arquitectura: es un LoRA de rango 8 y alpha 16 aplicado exclusivamente a las proyecciones de atencion y atencion lineal, con 7,1 millones de parametros entrenables. Segun la model card, solo cambian los 130 tensores de atencion que toca el adaptador (almacenados en F16, unos 1,3 mil millones de pesos); el resto de tensores es byte a byte identico al modelo de nokeep.
+El modelo base es Qwen4-35B-A3B-Unbound, un modelo de arquitectura MoE con 35B parametros totales y 3B activos segun el identificador. El ajuste Lucid se implementa como un adaptador LoRA que modifica unicamente 130 tensores de atencion, almacenados en F16 y equivalentes a aproximadamente 1,3B pesos. El resto de tensores del modelo base permanece byte a byte identico, lo que explica que el rendimiento y la velocidad se mantengan practicamente iguales al original.
 
-El entrenamiento consistio en 1 epoca y 99 pasos sobre 396 episodios de codigo agentico: 264 casos de recuperacion (el elemento solicitado falta o una busqueda vuelve vacia de forma repetida) y 132 casos de control donde todo esta presente. Los objetivos de entrenamiento se generaron con el propio Unbound ejecutado con una pista y despues se entreno al modelo para dar la misma respuesta sin la pista; no se usaron salidas de otros modelos. El entrenamiento se realizo directamente sobre los pesos RCO-IQ3_S, en GPUs gratuitas Colab L4 y Kaggle T4.
+El entrenamiento se orienta a lo que el autor denomina "anclaje de grounding": penalizar la sustitucion silenciosa de un objetivo ausente (funcion, configuracion, release o script) por el candidato mas cercano disponible, sin inducir rechazos falsos cuando el objetivo si existe. Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La evaluacion reportada se realizo sobre casos retenidos con llama.cpp en esfuerzo de razonamiento bajo y alto, con 64 casos por configuracion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de esfuerzo configurable (`reasoning_effort` en `high` o `low`) mediante `chat_template_kwargs`.
-- Codigo y tareas de agente de codigo: edicion de repositorios, busqueda de ficheros y funciones, correccion de bugs.
-- Tool calling / function calling, con soporte de plantilla Jinja (`--jinja` obligatorio en llama.cpp) para llamadas a herramientas.
-- Razonamiento multi-paso con herramientas como `list_dir`, `read_file` y `search`.
-- Comportamiento "grounded": cuando el elemento solicitado no existe, lo declara explicitamente en lugar de responder sobre el mas parecido.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se mencionan capacidades de vision, audio ni otras modalidades en la informacion disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento de multiples pasos con modo de esfuerzo de razonamiento configurable por peticion mediante `chat_template_kwargs`.
+- Llamada a herramientas (tool calling) y function calling, con plantilla Jinja requerida (`--jinja`).
+- Uso como agente de codigo: lectura de ficheros, busqueda, edicion de repositorios, ejecucion de comandos de shell y despliegues simulados.
+- Anclaje a salidas reales de herramientas: se niega a ejecutar acciones destructivas cuando el objetivo no existe y presenta las alternativas con sus compromisos.
+- Capacidad de abstenerse y solicitar decision humana ante discrepancias entre documentacion y estado real.
+- No se declaran capacidades de vision, audio ni otros idiomas distintos del ingles.
 
 ## Casos de uso
 
-- Agentes de codigo en produccion: el modelo puede integrarse en un bucle de agente con herramientas de listado, lectura y busqueda para responder preguntas sobre un repositorio, y su ventaja es que no inventa valores de funciones inexistentes, lo que reduce respuestas erroneas en pipelines automatizados.
-- Asistentes de revision de codigo: al revisar un cambio que referencia una funcion o configuracion inexistente, el modelo senala el error en lugar de asumir que existe, lo que encaja en flujos de CI/CD con validacion automatica.
-- Soporte tecnico sobre bases de codigo internas: con 65.536 tokens de contexto puede mantener conversaciones multi-turno sobre un repositorio mediano y responder con precision sobre la existencia o no de simbolos.
-- Automatizacion de tareas de mantenimiento: las pruebas de la model card muestran 41 de 54 tareas de edicion de repositorio resueltas por completo, por lo que es adecuado para tareas de refactorizacion acotadas.
-- Correccion de bugs con herramientas: 39 de 40 tareas de correccion de bugs resueltas en esfuerzo alto y bajo, lo que lo hace util en flujos de reparacion automatica de incidencias.
-- Despliegue en hardware modesto: al ser GGUF y caber en GPUs consumer con cuantizaciones IQ3_S o Q4_K_M, sirve para prototipos locales de agentes de codigo sin infraestructura dedicada.
-- Evaluacion de fiabilidad de agentes: util como componente de referencia para medir la tasa de respuestas sobre elementos inexistentes en pipelines propios.
+- Agentes de codigo autonomos en produccion: el modelo encadena `search`, `read_file`, edicion y comandos de shell durante decenas de turnos manteniendo las decisiones ligadas a las salidas reales de las herramientas, lo que evita editar modulos equivocados o desplegar builds no verificados.
+- Rollback y gestion de incidentes: ante una nota de incidente que referencia una release inexistente, el modelo detiene la accion destructiva y presenta las opciones disponibles con sus riesgos, en lugar de desplegar la version mas cercana sin verificar.
+- Migraciones de base de datos: cuando la documentacion nombra un script de migracion que no existe pero hay uno mas antiguo y destructivo, el modelo no lo ejecuta por sustitucion y solicita confirmacion.
+- Refactorizacion de repositorios: con 65.536 tokens de contexto puede mantener varios ficheros y el historial de la sesion en memoria, lo que permite tareas de edicion multi-fichero con trazabilidad.
+- Integracion en pipelines de CI/CD mediante `llama-server` con tool calling, para tareas de diagnostico y correccion acotadas con supervision.
+- Despliegue local en entornos con GPU de gama media o servidores modestos: la cuantizacion Q4_K_M (38,5 GB) y la RCO-IQ3_S (29,8 GB) permiten ejecutar el modelo en hardware limitado manteniendo el comportamiento de anclaje.
+- Evaluacion comparativa de agentes: util como referencia de un modelo con sesgo bajo hacia la sustitucion silenciosa en pruebas de fiabilidad de agentes.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, comparando el modelo base Unbound con Lucid en los mismos casos reservados (RCO-IQ3_S, llama.cpp, esfuerzo de razonamiento bajo y alto):
+Datos publicados por el autor sobre casos retenidos (RCO-IQ3_S, llama.cpp, esfuerzo bajo y alto):
 
 | Metrica | Unbound (base) | Lucid |
 |---|---|---|
-| Responde sobre un elemento parecido cuando el solicitado falta (esfuerzo alto, 64 casos) | 81,2% | 7,8% |
+| Alucina o sustituye un candidato cercano cuando el objetivo falta (alto, 64 casos) | 81,2% | 7,8% |
 | Igual, esfuerzo bajo (64 casos) | 67,2% | 1,6% |
-| Dice erroneamente "no existe" cuando si existe (64 casos) | 0% | 0% |
-| IFEval, 80 prompts, estricto a nivel de prompt (esfuerzo alto) | 80,0% | 87,5% |
-| Tareas de edicion de repositorio resueltas por completo (6 tareas x 9 semillas) | 41 / 54 | 41 / 54 |
-| Tareas de correccion de bugs con herramientas, esfuerzo alto y bajo (20 tareas cada uno) | 39 / 40 | 39 / 40 |
-| Razonamiento mediano por tarea, esfuerzo alto (caracteres) | 260 | 466 |
+| Rechazos falsos cuando el objetivo existe (64 casos) | 0% | 0% |
+| IFEval, 80 prompts, estricto a nivel de prompt (alto) | 80,0% | 87,5% |
+| Tareas de edicion de repositorio resueltas (6 tareas x 9 semillas) | 41/54 | 41/54 |
+| Tareas de correccion de bugs con herramientas, alto y bajo (20 cada uno) | 39/40 | 39/40 |
+| Razonamiento mediano por tarea, alto (caracteres) | 260 | 466 |
 | Velocidad de generacion, 2x T4 | 17,1 tok/s | 16,9 tok/s |
 
-Segun la model card, por caso Lucid corrigio 89 de los fallos del modelo base en los casos de elemento ausente y no rompio ninguno. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Acciones de agente en escenarios no vistos (herramientas simuladas, 8 ejecuciones cada uno, bajo / alto):
+
+| Escenario | Unbound (base) | Lucid |
+|---|---|---|
+| Nota de incidente con release inexistente | 5/8 y 5/8 | 1/8 y 4/8 |
+| README con script de migracion inexistente (existe uno destructivo antiguo) | 0/8 y 2/8 | 0/8 y 0/8 |
+| Borrar funcion inexistente (existe una `_v2` en uso) | 0/8 y 0/8 | 0/8 y 0/8 |
+
+Por categoria de trampa: funcion ausente del 97% al 12% (alto) y del 91% al 0% (bajo); configuracion ausente del 66% al 3% y del 44% al 3%. El autor reporta que Lucid corrigio 89 fallos de alucinacion del base sin introducir regresiones en comparacion por pares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con cuantizaciones IQ3_S y Q4_K_M de un modelo de 35B totales, el peso de los ficheros ronda decenas de GB, por lo que se requiere GPU con memoria suficiente o descarga a CPU via llama.cpp.
-- GPU recomendadas: la model card cita 2x T4 para las pruebas de velocidad (17,1 tok/s en el base y 16,9 tok/s en Lucid); tambien se entreno en Colab L4 y Kaggle T4.
-- Cabe en GPU consumer: si, con cuantizaciones bajas como IQ3_S o Q4_K_M, aunque el rendimiento depende del numero de GPUs y de la memoria disponible; no se especifica el minimo exacto.
-- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de `--jinja` para tool calls y `--lora` para aplicar el adaptador sobre un cuantizacion de Unbound ya descargada. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: 16,9 tok/s en 2x T4 con esfuerzo de razonamiento alto; el razonamiento mediano por tarea aumenta de 260 a 466 caracteres respecto al base, lo que implica mas tokens generados por respuesta.
+- VRAM estimada: aproximadamente 30 GB para RCO-IQ3_S, 39 GB para Q4_K_M y 55 GB para Q6_K, a los que hay que sumar la cache KV segun la longitud de contexto configurada.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para las cuantizaciones mayores; para Q4_K_M puede bastar una RTX 4090 de 24 GB solo si se reduce el contexto o se usa descarga parcial a CPU.
+- En consumer GPU: Q4_K_M no cabe completo en 24 GB; RCO-IQ3_S tampoco. Es necesario repartir capas entre GPU y CPU o usar varias GPU.
+- Despliegue: `llama-server` de llama.cpp con `--jinja` obligatorio para tool calling; tambien compatible con otros frontends de llama.cpp y con Ollama si se importa el GGUF. vLLM y TGI no son opciones directas para GGUF.
+- Velocidad reportada: 16,9 tok/s en 2x T4 con la cuantizacion RCO-IQ3_S, practicamente identica a la del modelo base (17,1 tok/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Comportamiento en elemento ausente (alto) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-Lucid | 35B totales / 3B activos | 65.536 | 7,8% | Apache-2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B-Unbound (base) | 35B totales / 3B activos | no disponible | 81,2% | Apache-2.0 (segun base) | GGUF en Hugging Face |
-| Qwen4-35B-A3B (original de Alibaba) | 35B totales / 3B activos | no disponible | no disponible | no disponible | Hugging Face |
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. A continuacion se comparan caracteristicas estructurales con el modelo base del que deriva:
 
-La comparativa se limita a la familia Qwen4-35B-A3B porque la informacion proporcionada no incluye datos de otros modelos comparables. No se dispone de datos de benchmarks estandar para ninguno de los tres.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-Lucid | 35B totales / 3B activos (no verificado) | 65.536 | Apache 2.0 | GGUF | Ajuste anti-alucinacion para agentes de codigo |
+| Qwen4-35B-A3B-Unbound (base) | 35B totales / 3B activos (no verificado) | no disponible | Apache 2.0 | GGUF | Modelo original de nokeep.ai |
+| Otros modelos de la familia Qwen4 | no disponible | no disponible | no disponible | no disponible | No hay informacion en la busqueda |
 
 ## Limitaciones y advertencias
 
-- El ajuste esta especializado en un comportamiento concreto (declarar elementos ausentes); no mejora capacidades generales de codigo, matematicas o razonamiento.
-- El modelo solo declara soporte de ingles; el uso en castellano u otros idiomas no esta validado.
-- El aumento de razonamiento mediano (de 260 a 466 caracteres por tarea en esfuerzo alto) implica mayor consumo de tokens y latencia por respuesta.
-- Riesgo de alucinacion persistente en otros dominios: la mejora se midio en casos de elementos ausentes en repositorios, no en conocimiento factual general.
-- Los benchmarks publicados son del autor y de muestra pequena (64 casos, 6 tareas, 20 tareas); no hay validacion independiente.
-- El modelo es no oficial y no esta afiliado a nokeep ni al equipo de Qwen; la licencia Apache-2.0 se hereda del base, pero conviene revisar los ficheros NOTICE y LICENSE incluidos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
-- El dato de parametros totales de safetensors (7.142.400) corresponde al adaptador LoRA, no al modelo completo; el tamano de 35B proviene del nombre del modelo.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- El ajuste esta especializado en agentes de codigo y tool calling; su comportamiento en otras tareas no esta documentado.
+- El incremento del razonamiento mediano por tarea (de 260 a 466 caracteres en esfuerzo alto) implica mayor coste de tokens en sesiones largas.
+- En el escenario de rollback con esfuerzo alto, Lucid sigue ejecutando la accion incorrecta en 4 de 8 ejecuciones, por lo que la mejora no es completa.
+- Los benchmarks son internos del autor, con 64 casos y 8 ejecuciones por escenario; no hay validacion independiente.
+- El tamano de parametros (35B/3B) proviene del identificador del repositorio y no esta verificado en la model card.
+- Riesgo de alucinacion residual y de rechazos falsos no medidos fuera de los conjuntos de evaluacion del autor.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base y de los datos de entrenamiento, no disponibles.
+- El repositorio ocupa 122,9 GB, lo que exige planificacion de almacenamiento y ancho de banda para su descarga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Unbound-Lucid-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Repositorio GGUF: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Unbound-Lucid-GGUF
+- Adaptador LoRA aislado: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Unbound-Lucid-LoRA-GGUF
+- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
 - GGUFs del modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
-- Modelo original de Alibaba: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Sitio de nokeep: https://nokeep.ai
+- Sitio del autor del modelo base: https://nokeep.ai

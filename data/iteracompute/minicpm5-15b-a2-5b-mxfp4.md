@@ -2,97 +2,97 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-MXFP4 es una cuantización en formato MXFP4 del modelo base openbmb/MiniCPM5-15B-A2.5B, desarrollada por IteraCompute. El modelo original, de OpenBMB, es un transformer con arquitectura Mixture of Experts (MoE) de 15.002 millones de parámetros totales y aproximadamente 2.500 millones de parámetros activos por token, orientado a razonamiento, código y tool calling con soporte de contexto largo (hasta 512K tokens segun la model card). Esta versión cuantizada reduce el peso del checkpoint de 27,95 GiB en BF16 a 9,29 GiB, lo que permite ejecutarlo en GPUs de consumo de 12, 16 y 24 GB que no podrian alojar el modelo original.
+MiniCPM5-15B-A2.5B-MXFP4 es una cuantización de precisión mixta MXFP4 del modelo base openbmb/MiniCPM5-15B-A2.5B, desarrollado originalmente por OpenBMB y empaquetado por IteraCompute. Se trata de un transformer de tipo Mixture-of-Experts (MoE) con 15.000 millones de parámetros totales y 2.500 millones activos por token, pensado para generación de texto, razonamiento, código y tool calling en contextos largos. La versión MXFP4 reduce el peso del checkpoint de 27,95 GiB en BF16 a 9,29 GiB, lo que permite ejecutarlo en GPUs de consumo de 12, 16 y 24 GB.
 
-La cuantización aplica MXFP4 (OCP MicroScaling FP4) con escalas E8M0 por bloques de 32 elementos sobre las matrices de las capas FFN y expertos enrutados, manteniendo en BF16/FP32 nativo las capas de atención con compuertas (gated attention), los expertos compartidos, los routers MoE, los embeddings, el lm_head y las RMSNorm. El resultado es un checkpoint de 9,29 GiB con un SQNR medio de 18,985 dB en los expertos, distribuido en tres shards safetensors y empaquetado con compressed-tensors para su uso con vLLM.
+La relevancia de esta ficha radica en que el empaquetado MXFP4 abre el modelo a hardware mucho más modesto que el checkpoint original: pasa de requerir una GPU de 48 GB a caber en una RTX 4090 o una RTX 5090, además de soportar servidores Ampere/Hopper mediante Marlin W4A16 y GPUs AMD vía ROCm. La cuantización conserva en BF16 nativo los componentes críticos para la calidad (atención con gated attention de 512K, shared experts, routers MoE, embeddings y lm_head), lo que limita la degradación a las matrices FFN y de expertos enrutados.
 
-Su relevancia radica en que habilita el despliegue de un MoE de 15B con 2,5B activos en hardware asequible (RTX 3090, 4080, 4090, 5090) y en servidores Ampere, Hopper y ROCm mediante el kernel Marlin W4A16, manteniendo licencia Apache 2.0 y un conjunto de scripts de cuantización abiertos y verificables.
+El modelo se publica bajo licencia Apache 2.0, soporta inglés y chino, y se distribuye en formato safetensors compatible con vLLM. Está etiquetado como base para tool calling, coding y contextos largos, lo que lo sitúa en la categoría de modelos MoE eficientes para despliegue en producción con presupuesto de VRAM ajustado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con gated attention y expertos compartidos |
-| Parametros totales | 15.002.556.640 (15,0B) |
-| Parametros activos | Aproximadamente 2,5B (segun el nombre del modelo) |
-| Longitud de contexto | Hasta 512K tokens en el modelo base; la configuracion de ejemplo de vLLM usa 65.536 tokens |
-| Tipos de cuantizacion | MXFP4 (W4A16) con escalas E8M0 por bloques de 32 elementos; formato compressed-tensors; compatible con kernel Marlin |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Transformer MoE (Mixture-of-Experts) con gated attention |
+| Parámetros totales | 15B (según nombre del modelo; recuento no verificado) |
+| Parámetros activos | 2,5B (según nombre del modelo; recuento no verificado) |
+| Longitud de contexto | 512K (gated attention; según model card) |
+| Tipos de cuantización | MXFP4 W4A16 con escalas E8M0 por bloque de 32 elementos; componentes críticos en BF16/FP32 |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 shards), formato OCP MXFP4 via compressed-tensors |
+| Formato de pesos | safetensors (compressed-tensors), 3 shards, 9,29 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 28 capas de atencion con compuertas (use_gated_attention=true), 27 expertos compartidos (mlp.shared_experts.*) y 27 routers MoE (mlp.gate con e_score_correction_bias en FP32). La model card del checkpoint cuantizado no detalla el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden a la model card del modelo base de OpenBMB, que no se incluye en la informacion proporcionada.
+El modelo base es un transformer MoE con 28 capas de gated attention (`use_gated_attention=true`), 27 shared experts y 27 routers MoE (`mlp.gate` con `e_score_correction_bias` en FP32). La ventana de contexto alcanza los 512K tokens. La cuantización MXFP4 actúa sobre 12.963 matrices de FFN y expertos enrutados, aplicando un bloque de 32 elementos con búsqueda de escala E8M0 de tres candidatos (`floor(log2(amax/6)) + {-1, 0, +1}`) para minimizar el error cuadrático de reconstrucción. El SQNR medio de los expertos es de 18,985 dB.
 
-La innovacion tecnica de esta version es el proceso de cuantizacion: se cuantizan a MXFP4 las 12.963 matrices de las capas FFN y de los expertos enrutados, aplicando una busqueda de escalas E8M0 por bloque de 32 elementos con tres candidatos de exponente (floor(log2(amax/6)) + {-1, 0, +1}) que minimiza el error cuadratico de reconstruccion de pesos. Se preservan byte a byte en BF16/FP32 nativo (2,54 GiB en total) las 28 capas de gated attention, los 27 expertos compartidos, los 27 routers MoE, embed_tokens, lm_head y las RMSNorm. El checkpoint se construyo desde el commit fijado 7fb38b9e63b56bf2bf9558a961bccca65fc2d2b6 del modelo base y se publica con SHA256SUMS, quantization-run.json y scripts de cuantizacion abiertos.
+Los componentes sensibles a la precisión se conservan byte a byte en BF16/FP32: las 28 capas de atención, los 27 shared experts, los 27 routers, `embed_tokens`, `lm_head` y las RMSNorms, sumando 2,54 GiB. Los tensores cuantizados ocupan 6,75 GiB. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso, con soporte de modo de pensamiento segun las etiquetas think del modelo base.
-- Generacion de codigo y tareas de programacion (etiqueta coding en la model card).
-- Tool calling y function calling, con soporte de eleccion automatica de herramienta en vLLM (--enable-auto-tool-choice) y parser de llamadas hermes.
-- Razonamiento agente y multi-step reasoning, segun las etiquetas long-context y tool-calling.
-- Capacidades multilingues limitadas a ingles y chino.
-- Soporte de contexto largo (hasta 512K tokens en el modelo base; 65.536 tokens en la configuracion de ejemplo de vLLM).
-- Rendimiento de decodificacion eficiente gracias a los 2,5B parametros activos por token del MoE.
+- Generación de texto conversacional y de propósito general en inglés y chino.
+- Razonamiento multi-paso y tool calling / function calling, según las etiquetas del modelo.
+- Generación de código (coding), con soporte para integración en pipelines de desarrollo.
+- Contexto largo de hasta 512K tokens gracias a la gated attention.
+- Capacidades de agente y razonamiento multi-paso (etiquetas long-context, tool-calling).
+- No se mencionan capacidades de visión, audio ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 512K tokens en el modelo base) y tool calling para consultar sistemas de ticketing o bases de conocimiento, con un coste de inferencia reducido por los 2,5B parametros activos.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar tests, ejecutandose en una unica RTX 4090 con 24 GB gracias a los 9,29 GiB del checkpoint cuantizado.
-- Agentes autonomos con razonamiento multi-paso: la combinacion de contexto largo, modo de pensamiento y function calling permite construir agentes que planifican, invocan herramientas y mantienen estado a lo largo de muchas iteraciones.
-- Asistentes de documentacion tecnica bilingue (ingles/chino): util para equipos que trabajan con documentacion en ambos idiomas y necesitan resumenes, traduccion o respuesta a preguntas sobre corpus extensos.
-- Despliegue en estaciones de trabajo con GPU de consumo: al caber en 12, 16 y 24 GB (RTX 3090, 4070 Ti, 4080, 4090, 5070 Ti, 5080, 5090), permite prototipado y demos locales sin depender de servidores con A100 o H100.
-- Servicio de inferencia en servidores Ampere, Hopper y AMD Instinct: mediante vLLM con el kernel Marlin W4A16 se puede servir el modelo en A100, L40S, H100 y GPUs ROCm, con prefix caching para cargas con prompts repetidos.
-- Procesamiento de documentos extensos: la ventana de contexto del modelo base permite analizar contratos, informes o codebases completos en una sola pasada, con la ventaja de memoria del checkpoint MXFP4.
+- Asistente de código en producción: el modelo soporta tool calling y puede integrarse en pipelines de CI/CD para revisión automática de parches, generación de tests y explicación de errores, con la ventaja de caber en una RTX 4090 de 24 GB.
+- Atención al cliente multi-turno: la ventana de 512K tokens permite mantener conversaciones largas con historial extenso y documentación de soporte inyectada sin truncar.
+- Análisis de documentos largos: resumen y extracción de información de contratos, informes o bases de código completas en una sola pasada de contexto.
+- Agentes autónomos con herramientas: el soporte de function calling y razonamiento multi-paso permite orquestar llamadas a APIs externas y flujos de varios pasos.
+- Despliegue en estaciones de trabajo con GPU de consumo: al ocupar 9,29 GiB, se puede servir en RTX 3090, 4070 Ti, 4080, 4090, 5070 Ti, 5080 y 5090 sin necesidad de GPUs de centro de datos.
+- Servicio en servidores Ampere/Hopper: mediante vLLM con Marlin W4A16 se puede desplegar en A100, L40S y H100 con menor huella de VRAM que el checkpoint BF16.
+- Inferencia en AMD Instinct: el soporte ROCm permite desplegar el modelo en GPUs AMD de centro de datos.
+- Prototipado e investigación: al ser Apache 2.0 y caber en hardware asequible, facilita experimentos de ajuste fino y evaluación sin grandes presupuestos.
 
 ## Benchmarks y rendimiento
 
-La model card del checkpoint cuantizado solo publica metricas de fidelidad de cuantizacion, no resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de fidelidad de cuantización:
 
-| Metrica | BF16 (base) | NVFP4 (IteraCompute) | MXFP4 (este repo) |
-|---|---:|---:|---:|
-| Tamano del checkpoint | 27,95 GiB | 9,69 GiB | 9,29 GiB |
-| Reduccion vs BF16 | linea base | -65,3% | -66,8% |
-| SQNR medio en expertos | referencia | 20,447 dB | 18,985 dB |
-| GPUs soportadas | 1x 48 GB | Blackwell | Blackwell, RTX 30/40 y Hopper Marlin, AMD ROCm |
-
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+| Métrica | Valor |
+|---|---|
+| SQNR medio de expertos (MXFP4) | 18,985 dB |
+| SQNR medio de expertos (NVFP4, referencia) | 20,447 dB |
+| Reducción de VRAM vs BF16 | 66,8% (27,95 GiB → 9,29 GiB) |
+| Matrices cuantizadas | 12.963 |
+| Tensores protegidos en BF16/FP32 | 2,54 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 9,29 GiB de pesos en MXFP4; con cache KV y overhead de vLLM, la model card indica que funciona en GPUs de 12, 16 y 24 GB.
-- GPU recomendadas: RTX 3090, RTX 4070 Ti, RTX 4080, RTX 4090, RTX 5070 Ti, RTX 5080 y RTX 5090 en consumo; A100, L40S y H100 en servidores mediante Marlin W4A16; AMD Instinct con ROCm.
-- Cabe en GPU de consumo: si, desde 12 GB (RTX 4070 Ti, RTX 3090) y con holgura en 16 y 24 GB.
-- Opciones de despliegue: vLLM (libreria declarada, con --trust-remote-code, --enable-prefix-caching y --enable-auto-tool-choice); el formato compressed-tensors con kernel Marlin es compatible con el ecosistema vLLM. No se mencionan otros motores como llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: 9,29 GiB de pesos más overhead de KV cache y activaciones; apto para GPUs de 12 GB en adelante.
+- GPU recomendadas: RTX 3090, 4070 Ti, 4080, 4090, 5070 Ti, 5080 y 5090 en consumo; A100, L40S y H100 en servidores mediante Marlin W4A16; AMD Instinct con ROCm.
+- Cabe en GPU de consumo: sí, desde 12 GB (RTX 4070 Ti / 5070 Ti) y con holgura en 16 GB y 24 GB.
+- Opciones de despliegue: vLLM (librería indicada por el autor), con soporte de compressed-tensors y Marlin W4A16; no se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Tamano del checkpoint | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / VRAM | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IteraCompute/MiniCPM5-15B-A2.5B-MXFP4 | 15,0B / ~2,5B | Hasta 512K (base); 65.536 en ejemplo vLLM | 9,29 GiB (MXFP4) | Apache 2.0 | Hugging Face, vLLM |
-| openbmb/MiniCPM5-15B-A2.5B (BF16) | 15,0B / ~2,5B | Hasta 512K | 27,95 GiB (BF16) | Apache 2.0 | Hugging Face |
-| IteraCompute/MiniCPM5-15B-A2.5B-NVFP4 | 15,0B / ~2,5B | Hasta 512K | 9,69 GiB (NVFP4) | Apache 2.0 | Hugging Face, solo Blackwell |
+| IteraCompute/MiniCPM5-15B-A2.5B-MXFP4 | 15B totales / 2,5B activos | 512K | MXFP4, 9,29 GiB | Apache 2.0 | Hugging Face |
+| IteraCompute/MiniCPM5-15B-A2.5B-NVFP4 | 15B totales / 2,5B activos | 512K | NVFP4, 9,69 GiB | Apache 2.0 | Hugging Face |
+| openbmb/MiniCPM5-15B-A2.5B (BF16) | 15B totales / 2,5B activos | 512K | BF16, 27,95 GiB | Apache 2.0 | Hugging Face |
 
-La comparativa con modelos de otros autores no esta disponible en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base presentes en la información disponible. No se dispone de datos de benchmarks que permitan comparar el rendimiento con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion MXFP4 introduce perdida de fidelidad en los expertos (SQNR medio de 18,985 dB, inferior a los 20,447 dB de la variante NVFP4); puede degradar tareas sensibles a la precision numerica.
-- Solo se soportan ingles y chino; no hay soporte declarado de castellano ni de otros idiomas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la model card no documenta evaluaciones de factualidad ni de sesgos.
-- La model card no detalla sesgos conocidos del modelo base ni resultados de benchmarks de tareas, lo que dificulta evaluar su calidad frente a alternativas.
-- El contexto maximo de 512K corresponde al modelo base; la configuracion de ejemplo de vLLM limita --max-model-len a 65.536 tokens, por lo que contextos mayores requieren ajuste manual y mas VRAM para la cache KV.
-- Requiere vLLM con --trust-remote-code y el soporte de compressed-tensors y Marlin; otros motores de inferencia no estan documentados.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo base de OpenBMB por si anaden condiciones adicionales.
-- El checkpoint se publico en diciembre de 2026 y tiene 79 descargas y 0 likes, por lo que la validacion comunitaria es practicamente inexistente.
+- La cuantización MXFP4 introduce pérdida de precisión en las matrices FFN y de expertos enrutados (SQNR medio de 18,985 dB, inferior al NVFP4 de 20,447 dB); puede afectar a tareas sensibles a la precisión numérica.
+- Solo se declaran idiomas inglés y chino; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base openbmb/MiniCPM5-15B-A2.5B.
+- El recuento de parámetros (15B totales / 2,5B activos) procede del nombre del modelo y no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El despliegue está orientado a vLLM con compressed-tensors; no se documentan otros runtimes en la información disponible.
+- No se dispone de datos sobre sesgos conocidos ni sobre el proceso de entrenamiento (tokens, dataset, RLHF/DPO).
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/IteraCompute/MiniCPM5-15B-A2.5B-MXFP4
+- Hugging Face: https://huggingface.co/IteraCompute/MiniCPM5-15B-A2.5B-MXFP4
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
 - Variante NVFP4: https://huggingface.co/IteraCompute/MiniCPM5-15B-A2.5B-NVFP4
-- Repositorio de scripts de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Coleccion de modelos FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Toolkit de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Colección de modelos FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Web de IteraCompute: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

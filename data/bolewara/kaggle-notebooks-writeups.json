@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Find Pre-trained Models | Kaggle",
-      "url": "https://www.kaggle.com/models",
-      "snippet": "Discover and download pre-trained AI models. Use them directly in Kaggle Notebooks or integrate into your own projects."
-    },
-    {
-      "title": "Kaggle Notebooks",
-      "url": "https://www.kaggle.com/code",
-      "snippet": "Explore and run AI code in free cloud notebooks with GPUs. Access public datasets, share your work, and collaborate with a community of millions of AI builders."
-    },
-    {
-      "title": "Abhiraj Singh | Kaggle",
-      "url": "https://www.kaggle.com/solution-write-up-documentation",
-      "snippet": "Discover what actually works in AI. Join millions of builders, researchers, and labs evaluating agents, models, and frontier technology through crowdsourced benchmarks, competitions, and hackathons."
-    },
-    {
-      "title": "bolewara (Anuj Bolewar) - Hugging Face",
-      "url": "https://huggingface.co/bolewara/models",
-      "snippet": "User profile of Anuj Bolewar on Hugging Face"
-    },
-    {
-      "title": "Kaggle: The World&#x27;s AI Proving Ground",
-      "url": "https://www.kaggle.com/",
-      "snippet": "The World&#x27;s AI Proving Ground Discover what actually works in AI. Join 33 M+ builders, researchers, and labs evaluating agents, models, and frontier technology through crowdsourced benchmarks, competitions, and hackathons."
-    }
-  ]
+  "sources": []
 }

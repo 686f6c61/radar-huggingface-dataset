@@ -2,102 +2,119 @@
 
 ## Resumen
 
-El modelo LFM2-VL-1.6B-Autoround-a16w4 es una versión optimizada y compilada del modelo de visión-lenguaje LFM2-VL de 1.600 millones de parámetros, creada por la empresa simaai para su plataforma de aceleración de IA embebida SiMa.ai Modalix. El modelo original, desarrollado por LiquidAI, ha sido pre-cuantizado con AutoRound y compilado mediante la herramienta LLiMa para ejecutarse de manera eficiente en hardware de borde. Esta variante ofrece una ventana de contexto de 8.192 tokens y procesa imágenes a una resolución fija de 512x512 píxeles.
+LFM2-VL-1.6B-Autoround-a16w4 es una compilación optimizada del modelo vision-language LiquidAI/LFM2-VL-1.6B, publicada por SiMa.ai para su plataforma de hardware de borde Modalix. El modelo original, desarrollado por Liquid AI, es un transformer multimodal de 1.600 millones de parámetros que procesa entradas de imagen y texto y genera texto, orientado a inferencia en dispositivos embebidos. Esta variante concreta no es un modelo nuevo: es un artefacto precompilado y cuantizado que se ejecuta sobre el runtime LLiMa de SiMa.ai, no sobre frameworks estándar como PyTorch o vLLM.
 
-Su relevancia radica en que permite ejecutar inferencia multimodal en dispositivos embebidos con latencias muy bajas: el primer token se genera en 0,28 segundos y la velocidad de generación alcanza los 70,42 tokens por segundo en la plataforma Modalix. Esto lo convierte en una opción práctica para aplicaciones de visión por computador en tiempo real, como asistentes de accesibilidad, inspección industrial o análisis de documentos, donde la respuesta rápida y el bajo consumo energético son críticos. Además, el modelo puede servirse mediante APIs compatibles con OpenAI u Ollama, lo que facilita su integración en pipelines de inteligencia artificial existentes.
+La relevancia de esta ficha radica en que ejemplifica el patrón de despliegue de modelos generativos en aceleradores de borde con cuantización agresiva. Los pesos del componente lingüístico se almacenan en INT4 con activaciones en BF16 (esquema A16W4), tras un proceso de cuantización previa con AutoRound. La compilación fija la resolución de entrada en 512x512 y el contexto en 4.096 tokens, con la posibilidad de recompilar para 8.192 tokens si el dispositivo lo permite.
 
-## Especificaciones técnicas
+El repositorio ocupa 25,2 GB, un tamaño desproporcionado respecto a los 1.600 millones de parámetros del modelo, lo que sugiere que incluye artefactos de compilación, gráficos intermedios y múltiples variantes de pesos más allá del checkpoint final. El modelo no es utilizable fuera del hardware Modalix: la librería declarada es `llima` y la model card indica explícitamente `inference: false` para el ecosistema Hugging Face convencional.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2-VL (transformer multimodal, visión y lenguaje) |
-| Parámetros totales | 1.600 millones (1.6B) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantización | Híbrida: A16W8 (prompt) y A16W4 (generación), pre-cuantizada con AutoRound |
-| Idiomas soportados | No especificado en la información disponible |
-| Licencia | lfm1.0 |
-| Formato de pesos | Compilado para SiMa.ai Modalix mediante LLiMa; no es un checkpoint estándar de Hugging Face |
+| Arquitectura | LFM2-VL (transformer multimodal vision-language); detalles internos del backbone no disponibles en la informacion proporcionada |
+| Parametros totales | 1.600 millones (1.6B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4.096 tokens (compilado); recompilable a 8.192 tokens |
+| Tipos de cuantizacion | A16W4 (activaciones BF16, pesos del LM en INT4) con excepciones de precision mixta; la model card menciona tambien A16W8 como variante |
+| Idiomas soportados | no disponible |
+| Licencia | other (licencia personalizada; consultar terminos del modelo base LiquidAI/LFM2-VL-1.6B) |
+| Formato de pesos | artefactos compilados para el runtime LLiMa de SiMa.ai Modalix (no safetensors ni GGUF estandar) |
+| Resolucion de imagen | 512x512 fija (compilada) |
+| Hardware objetivo | SiMa.ai Modalix |
+| Libreria | llima |
+| Tamano del repositorio | 25,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo LFM2-VL-1.6B se basa en una arquitectura de transformer multimodal de 1.600 millones de parámetros, que combina un codificador visual con un modelo de lenguaje para tareas de image-text-to-text. En esta versión, el checkpoint original ha sido pre-cuantizado con AutoRound antes de la compilación, aplicando una cuantización híbrida: las activaciones se mantienen en 16 bits y los pesos se reducen a 8 bits durante el procesamiento del prompt, y a 4 bits durante la generación de tokens. Esto permite reducir el tamaño del modelo y acelerar la inferencia en hardware embebido.
+El modelo subyacente es LFM2-VL-1.6B de Liquid AI, un modelo vision-language que combina un codificador visual con un modelo de lenguaje LFM2 y una proyeccion multimodal. La model card de esta compilacion no detalla la arquitectura interna del backbone (numero de capas, dimensiones ocultas, mecanismo de atencion), por lo que esos datos no estan disponibles en la informacion proporcionada. Tampoco se especifican el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
-La compilación se realiza con la herramienta LLiMa de SiMa.ai, que genera un binario optimizado para el acelerador Modalix. La resolución de entrada de imagen se fija en 512x512 píxeles para maximizar el rendimiento, en lugar de la resolución dinámica que admite el modelo base. No se ha publicado información detallada sobre los datos de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de alineación como RLHF o DPO.
+Lo que si documenta esta ficha es el pipeline de optimizacion: el checkpoint fuente se cuantizo previamente con AutoRound, una tecnica de cuantizacion post-entrenamiento con ajuste de pesos por redondeo, y despues se compilo con el SiMa Model Compiler para el acelerador MLA de Modalix. La compilacion fija la resolucion de entrada en 512x512 y el presupuesto de contexto en 4.096 tokens, que incluye tanto tokens de entrada como generados. La cuantizacion A16W4 mantiene excepciones de precision mixta heredadas del checkpoint pre-cuantizado, lo que habitualmente protege capas sensibles (embeddings, cabezas de atencion o proyecciones) de la perdida de precision del INT4.
 
 ## Capacidades
 
-- Comprensión multimodal: el modelo procesa imágenes y texto para generar respuestas textuales (image-text-to-text).
-- Generación de descripciones de imágenes: puede describir contenido visual, responder preguntas sobre imágenes y razonar sobre elementos visuales.
-- Generación de texto en tiempo real: alcanza velocidades de generación de 70 tokens por segundo en Modalix, lo que permite respuestas casi instantáneas.
-- Compatibilidad con APIs OpenAI y Ollama: cuando se despliega mediante el servidor GenAI de SiMa.ai, el modelo se puede invocar con interfaces estándar.
-- Optimización para borde: la cuantización híbrida y la compilación para Modalix lo hacen adecuado para dispositivos con recursos limitados.
-- No se ha documentado soporte para tool calling, agentes ni razonamiento multi-paso en la información disponible.
+- Generacion de texto condicionada por imagen (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y dialogos multi-turno con soporte de imagen.
+- Procesamiento de una imagen de 512x512 por peticion, con codificacion visual y proyeccion integradas en el grafo compilado.
+- Generacion de texto autoregresiva con decodificacion token a token; la model card reporta tasas de generacion de aproximadamente 62-74 tokens por segundo segun la carga.
+- Capacidades de razonamiento y codigo del modelo base LFM2-VL: no verificadas de forma independiente en esta compilacion, por lo que deben tratarse como heredadas y sujetas a la perdida de precision de la cuantizacion.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de accesibilidad para personas con discapacidad visual: el modelo puede describir escenas de una cámara en tiempo real, generando descripciones verbales con una latencia de 0,28 segundos para el primer token, lo que permite una interacción fluida.
-- Inspección visual en manufactura: al integrarlo en un sistema de visión industrial, el modelo analiza imágenes de piezas y genera informes textuales sobre posibles defectos, aprovechando la resolución fija de 512x512 y la velocidad de 70 tokens por segundo.
-- Análisis de documentos escaneados: el modelo extrae información de facturas, recibos o formularios, combinando la comprensión visual con la generación de texto, y puede ejecutarse en dispositivos de borde sin conexión a la nube.
-- Robots de servicio y drones: la baja latencia y el bajo consumo energético permiten que el modelo procese imágenes de cámaras en tiempo real para la navegación o la interacción con el entorno.
-- Vigilancia y seguridad: en cámaras inteligentes, el modelo puede analizar imágenes y generar alertas descriptivas, por ejemplo, detectando personas u objetos y describiendo la escena.
-- Integración en pipelines de GenAI en el borde: mediante las APIs compatibles con OpenAI u Ollama, el modelo se puede servir en un servidor GenAI de SiMa.ai y consumirse desde aplicaciones existentes sin cambios de código.
-- Evaluación rápida de prototipos: la herramienta llima permite ejecutar el modelo directamente en un dispositivo Modalix, lo que facilita pruebas de concepto y demostraciones en entornos de demostración.
+- Asistente visual en dispositivos de borde: el modelo se ejecuta integramente en el SoC Modalix sin conexion a la nube, lo que permite desplegar asistencia basada en camara en entornos con requisitos de privacidad o conectividad limitada, como inspeccion industrial o retail.
+- Descripcion de imagenes para accesibilidad: con una latencia de primer token de 0,26 s para una imagen de 512x512, es viable integrarlo en aplicaciones de lectura de escenas en tiempo casi real sobre hardware empotrado.
+- Control de calidad visual en linea de produccion: la resolucion fija de 512x512 y el throughput de unos 74 tokens/s permiten clasificar y describir defectos en piezas capturadas por camara dentro de un ciclo de inspeccion.
+- Extraccion de informacion de documentos y etiquetas: el modelo puede responder preguntas sobre imagenes de formularios, tickets o etiquetas, con el contexto de 4.096 tokens suficiente para prompts de instruccion mas la respuesta.
+- Robotica y agentes embebidos: la API compatible con OpenAI y Ollama del servidor GenAI de SiMa.ai facilita integrar el modelo como modulo de percepcion en pipelines de agentes que ya hablan esos protocolos.
+- Prototipado de producto multimodal: para equipos que desarrollan sobre Modalix, este artefacto precompilado evita el ciclo de cuantizacion y compilacion, permitiendo validar la experiencia de usuario antes de invertir en un build propio con contexto de 8.192 tokens.
+- Demostraciones interactivas en ferias o entornos sin red: el modelo se ejecuta con el comando `llima run` y la aplicacion GenAI Multimodal Assistant, lo que simplifica montar demos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos siguientes son mediciones de rendimiento de inferencia realizadas en la plataforma SiMa.ai Modalix, tal como indica la documentación del modelo.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo incluye mediciones de latencia y throughput en el dispositivo Modalix, con batch size 1, cuatro muestras por longitud de entrada y `max_new_tokens=128`.
 
-| Tipo de inferencia | Entrada | TTFT medio (s) | Velocidad de generación (tokens/s) |
-|---|---|---|---|
-| Multimodal | Imagen 512x512 + 20 tokens de texto | 0,28 | 70,42 |
-| Solo texto | 128 tokens | 0,04 | 68,54 |
-| Solo texto | 256 tokens | 0,07 | 68,51 |
-| Solo texto | 512 tokens | 0,13 | 67,68 |
-| Solo texto | 1.024 tokens | 0,27 | 66,51 |
-| Solo texto | 2.048 tokens | 0,58 | 61,65 |
-| Solo texto | 3.072 tokens | 1,05 | 59,54 |
-| Solo texto | 4.096 tokens | 1,60 | 56,78 |
-| Solo texto | 5.120 tokens | 2,35 | 54,57 |
-| Solo texto | 6.144 tokens | 3,20 | 53,85 |
-| Solo texto | 7.168 tokens | 4,37 | 51,49 |
+Generacion solo texto (sin imagen):
+
+| Tokens de entrada | TTFT medio (s) | Tasa de generacion media (tokens/s) |
+|---:|---:|---:|
+| 128 | 0,05 | 72,38 |
+| 256 | 0,07 | 72,41 |
+| 512 | 0,13 | 71,48 |
+| 1024 | 0,25 | 70,09 |
+| 2048 | 0,55 | 64,76 |
+| 3072 | 0,99 | 62,49 |
+
+Generacion imagen + texto (una imagen de 512x512, cinco peticiones nuevas, extremo a extremo):
+
+| Resolucion de imagen | TTFT medio (s) | Tasa de generacion media (tokens/s) | Tokens generados medios |
+|---:|---:|---:|---:|
+| 512x512 | 0,26 | 74,06 | 208 |
+
+El TTFT en el caso multimodal incluye decodificacion y preprocesado de imagen, codificacion visual, proyeccion, prefill del modelo de lenguaje y el primer token generado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (el modelo está compilado para el acelerador SiMa.ai Modalix, no para GPUs convencionales).
-- GPU recomendadas: no aplica; requiere un dispositivo SiMa.ai Modalix.
-- ¿Cabe en consumer GPU? No; el modelo está diseñado exclusivamente para hardware SiMa.ai Modalix. Para usar en otras plataformas, se necesitaría recompilar o utilizar el checkpoint safetensors.
-- Opciones de despliegue: SiMa.ai Modalix, LLiMa CLI (llima pull, llima run), servidor GenAI de SiMa.ai con APIs compatibles con OpenAI y Ollama.
-- Latencia y throughput: TTFT de 0,28 s y 70,42 tokens/s para inferencia multimodal; para texto solo, TTFT desde 0,04 s (128 tokens) hasta 4,37 s (7.168 tokens), con velocidad de generación entre 51 y 68 tokens/s.
+- Hardware obligatorio: dispositivo SiMa.ai Modalix con el runtime Neat instalado. El modelo no se ejecuta en GPU convencionales ni en CPU con llama.cpp, Ollama o vLLM.
+- VRAM estimada: no aplica en el sentido convencional; el modelo reside en la memoria del acelerador MLA de Modalix. No se especifica la huella de memoria exacta en la informacion proporcionada.
+- GPU recomendadas: no aplica; no hay soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no, el artefacto esta compilado para un acelerador especifico.
+- Opciones de despliegue: CLI `llima` (`llima run LFM2-VL-1.6B-Autoround-a16w4`), servidor GenAI con APIs compatibles con OpenAI y Ollama, y la aplicacion de demo GenAI Multimodal Assistant.
+- Almacenamiento: el repositorio ocupa 25,2 GB; el modelo se instala por defecto en `/media/nvme/llima/models`, configurable mediante la variable `LLIMA_MODELS_PATH`.
+- Latencia y throughput: TTFT de 0,05-0,99 s en texto segun longitud de entrada y 0,26 s con imagen de 512x512; throughput de 62-74 tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Plataforma | Licencia |
-|---|---|---|---|---|---|
-| LFM2-VL-1.6B-Autoround-a16w4 | 1.6B | 8.192 | A16W8/A16W4 (AutoRound) | SiMa.ai Modalix | lfm1.0 |
-| LiquidAI/LFM2-VL-1.6B (base) | 1.6B | No especificado | No especificado | GPU convencional | lfm1.0 |
-| simaai/LFM2-VL-1.6B-Autoround-Safetensors | 1.6B | No especificado | A16W8/A16W4 (AutoRound) | Hugging Face / compilación LLiMa | lfm1.0 |
-| simaai/LFM2-VL-1.6B-a16w4 | 1.6B | 2.048 | A16W4 | SiMa.ai Modalix | lfm1.0 |
+No se dispone de datos de benchmarks de calidad para comparar el rendimiento de esta compilacion con alternativas. La comparativa se limita a caracteristicas de despliegue.
 
-La comparativa se basa en las variantes del mismo modelo base. No se dispone de información sobre otros modelos de la misma categoría para comparar capacidades.
+| Modelo | Parametros | Contexto | Formato | Hardware | Licencia |
+|---|---|---|---|---|---|
+| LFM2-VL-1.6B-Autoround-a16w4 (este) | 1,6B | 4.096 tokens | Compilado LLiMa, A16W4 | SiMa.ai Modalix | other |
+| LiquidAI/LFM2-VL-1.6B (base) | 1,6B | no disponible en la informacion proporcionada | Pesos originales del autor | GPU convencional | otra licencia de Liquid AI |
+| Alternativas de VLM de ~2B en formato GGUF | variable | variable | GGUF | CPU/GPU de consumo | variable |
+
+No se dispone de informacion suficiente para comparar con modelos como Qwen2-VL-2B, SmolVLM o PaliGemma en terminos de calidad, ya que no hay benchmarks publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización híbrida (A16W4/A16W8) puede introducir desviaciones menores en la precisión respecto al modelo de precisión completa, como indica la propia documentación.
-- La resolución de entrada de imagen está fijada en 512x512 píxeles durante la compilación; no admite resoluciones dinámicas, lo que puede limitar su uso en aplicaciones que requieran imágenes de mayor tamaño.
-- El modelo solo se puede ejecutar en dispositivos SiMa.ai Modalix; no es compatible con GPUs convencionales sin recompilar. Para otras plataformas, se debe usar el checkpoint safetensors y compilarlo.
-- No se especifican los idiomas soportados, por lo que puede haber limitaciones en tareas multilingües.
-- La licencia lfm1.0 es una licencia "other" que requiere revisión antes de usar en producción comercial; la model card indica que las restricciones de uso del modelo base se mantienen.
-- No se han publicado benchmarks de capacidades (MMLU, HumanEval, etc.), lo que dificulta la evaluación comparativa del modelo frente a otras alternativas.
-- Riesgo de alucinación inherente a los modelos generativos; no se ha documentado ninguna medida específica de mitigación en esta versión.
+- Dependencia total del hardware: el modelo solo funciona en SiMa.ai Modalix con el runtime Neat y LLiMa; no es portable a otros aceleradores ni frameworks.
+- Cuantizacion A16W4: aunque la model card afirma que mantiene alta precision, pueden producirse desviaciones menores respecto al modelo en precision completa, especialmente en tareas de razonamiento o generacion de codigo.
+- Resolucion fija de 512x512: la arquitectura LFM2-VL original soporta resoluciones dinamicas, pero esta compilacion las fija para maximizar el rendimiento; imagenes de otra relacion de aspecto requeriran redimensionado, con la consiguiente perdida de detalle.
+- Contexto limitado a 4.096 tokens compartidos entre entrada y salida; ampliarlo a 8.192 exige recompilar y disponer de memoria KV suficiente en el dispositivo.
+- Idiomas soportados no documentados: no se puede garantizar un comportamiento correcto en castellano u otras lenguas sin validacion previa.
+- Licencia "other": los terminos de uso comercial dependen de la licencia del modelo base de Liquid AI y de las condiciones de SiMa.ai; es necesario revisarlas antes de un despliegue en produccion.
+- Riesgo de alucinacion: inherente a los modelos generativos; en tareas de descripcion visual o extraccion de datos de documentos debe acompanarse de validacion o umbrales de confianza.
+- Sesgos: no documentados en la informacion proporcionada; se heredan los del modelo base y los del dataset de entrenamiento original.
+- Sin benchmarks de calidad publicados: no es posible evaluar la degradacion introducida por la cuantizacion sin pruebas propias en el dispositivo.
+- Repositorio de 25,2 GB: el espacio de almacenamiento en el dispositivo es un requisito practico a planificar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/simaai/LFM2-VL-1.6B-Autoround-a16w4
+- Modelo en Hugging Face: https://huggingface.co/simaai/LFM2-VL-1.6B-Autoround-a16w4
 - Modelo base: https://huggingface.co/LiquidAI/LFM2-VL-1.6B
-- Variante safetensors: https://huggingface.co/simaai/LFM2-VL-1.6B-Autoround-Safetensors
-- Variante compilada con contexto 2048: https://huggingface.co/simaai/LFM2-VL-1.6B-a16w4
-- Documentación de SiMa.ai (Neat runtime): https://developer.sima.ai/software/getting-started/
-- Demo de asistente multimodal: https://developer.sima.ai/examples/app/genai%2Fmultimodal-assistant
-- Tutorial de servidor GenAI: https://developer.sima.ai/software/tutorials/serve-genai-models
+- Guia de inicio de SiMa.ai Neat: https://developer.sima.ai/software/getting-started/
+- Aplicacion de demo GenAI Multimodal Assistant: https://developer.sima.ai/examples/app/genai%2Fmultimodal-assistant
+- Tutorial para servir modelos GenAI: https://developer.sima.ai/software/tutorials/serve-genai-models
 - Tutorial para ejecutar un VLM: https://developer.sima.ai/software/tutorials/run-a-vlm

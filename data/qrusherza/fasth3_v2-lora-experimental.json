@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TousMesConcerts | Rechercher des concerts près de chez vous!",
-      "url": "https://www.tousmesconcerts.fr/",
-      "snippet": "Découvrez rapidement les concerts près de chez vous: recherchez par ville ou code postal et trouvez spectacles, festivals et …"
-    },
-    {
-      "title": "Concerts près de chez moi : dates et billets | Agendaza | Agendaza",
-      "url": "https://agendaza.fr/concerts-pres-de-moi",
-      "snippet": "Trouvez les concerts près de chez vous : dates, lieux, distance et billets pour les concerts et événements musicaux à proximité."
-    },
-    {
-      "title": "ComusLive - Concerts et spectacles près de chez vous",
-      "url": "https://comuslive.com/",
-      "snippet": "Découvrez les concerts, DJ sets, festivals et spectacles près de chez vous. La programmation des salles de musiques actuelles, en …"
-    },
-    {
-      "title": "Agenda des concerts | Tous les événements musicaux près de chez vous",
-      "url": "https://www.agenda-des-concerts.com/",
-      "snippet": "Découvrez les concerts et festivals à venir en France. Du rock à la variété, en passant par l'électro, trouvez votre prochaine sortie …"
-    },
-    {
-      "title": "Où sortir ce soir ? Carte des soirées & concerts | PulseMap",
-      "url": "https://pulse-map.live/",
-      "snippet": "Où sortir ce soir près de chez toi ? Carte temps réel des soirées, concerts, clubs, festivals et bars animés partout en France. Gratuit, …"
-    }
-  ]
+  "sources": []
 }

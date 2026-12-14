@@ -2,101 +2,113 @@
 
 ## Resumen
 
-CoAtNet es una familia de modelos de visión por computador para clasificación de imágenes en ImageNet-1k, publicada originalmente por Dai et al. en 2021. La arquitectura combina bloques convolucionales MBConv con etapas de transformer, un diseño híbrido que busca aunar la eficiencia inductiva de las convoluciones con la capacidad de modelado global de la atención. Este repositorio concreto, `fastforks/coatnet`, no contiene pesos: es una model card que actúa como índice de las variantes oficiales de `timm` y verifica su integridad mediante hashes SHA-256.
+CoAtNet (fastforks) es una ficha de integración para el ecosistema de inferencia `fastforks` que expone la familia de modelos CoAtNet, una arquitectura híbrida de visión por computador propuesta por Dai et al. en 2021 y publicada originalmente en `pytorch-image-models` (timm). Este repositorio no aloja pesos: actúa como punto de entrada que descarga los pesos de los repositorios oficiales de `timm` en Hugging Face y verifica su integridad mediante SHA-256. La tarea soportada es clasificación de imágenes sobre ImageNet-1k, con salida de logits por clase.
 
-El modelo se distribuye a través de la librería `fastforks`, un runtime de inferencia que descarga los pesos desde los repositorios de `timm` y los valida criptográficamente antes de cargarlos. El backend disponible es `portable`, y la tarea soportada es exclusivamente clasificación de imágenes con salida de logits sobre las 1.000 clases de ImageNet-1k. No se trata de un modelo generativo ni multimodal: no procesa texto, audio ni vídeo.
+La relevancia de esta ficha reside en que unifica diez variantes de CoAtNet (desde `nano` hasta `coatnet_2`, con y sin Relative Multi-Layer Perceptron) bajo una interfaz común con dos backends (`portable` y `kernels`), facilitando la evaluación y el despliegue reproducible. CoAtNet combina etapas convolucionales MBConv con etapas transformer con sesgo de posición relativa, un diseño que busca aunar la eficiencia inductiva de las CNN con la capacidad de atención global de los transformers.
 
-La relevancia de esta ficha radica en que agrupa diez variantes con distintos tamaños y resoluciones de entrada, todas bajo licencia Apache-2.0 y con uso comercial permitido. Las variantes `nano` y `0` caben en GPUs de consumo con un consumo de memoria mínimo, mientras que las variantes `2` y `rmlp_2` a 384 píxeles ofrecen mayor capacidad a costa de más cómputo. Es una opción práctica para pipelines de clasificación de imágenes donde se requiere trazabilidad de pesos y licencia permisiva.
+El modelo está orientado a clasificación de imágenes, no a generación de texto ni a tareas multimodales. Su licencia Apache-2.0 y la disponibilidad de pesos en safetensors lo hacen apto para uso comercial, aunque el autor advierte que la ficha se clasifica como "experimental" y recomienda revisar las condiciones antes de usos distintos de la investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida MBConv (convolucional) + transformer con relative position bias |
-| Parametros totales | no disponible (depende de la variante; no se publican recuentos en la model card) |
+| Arquitectura | Híbrida CNN-transformer (MBConv + etapas transformer con sesgo de posición relativa) |
+| Parametros totales | no disponible (depende de la variante; no se especifica por variante) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen fija de 224x224 o 384x384 según variante) |
-| Tipos de cuantizacion | fp16 probado en backend portable; no se documentan otras cuantizaciones |
-| Idiomas soportados | no aplica (clasificación de imágenes, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (código y pesos de todas las variantes) |
-| Formato de pesos | safetensors (descargados desde los repositorios de `timm`) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen fija 224x224 o 384x384 según variante) |
+| Tipos de cuantizacion | no disponible (la ficha menciona fp16 en pruebas; no detalla otras) |
+| Idiomas soportados | no aplica (clasificación de imágenes ImageNet-1k) |
+| Licencia | Apache-2.0 (código y pesos de las variantes listadas; uso comercial permitido) |
+| Formato de pesos | safetensors |
+| Tarea | image-classification |
+| Clases de salida | 1000 (ImageNet-1k) |
+| Backends | portable, kernels |
+| Entrada | una imagen RGB (224x224 o 384x384 según variante) |
+| Salida | logits por clase ImageNet-1k |
 
 ## Arquitectura y entrenamiento
 
-CoAtNet combina etapas convolucionales de tipo MBConv con etapas de transformer que emplean sesgo de posición relativa. Esta hibridación, descrita por Dai et al. en 2021, permite que las primeras capas capturen patrones locales con las ventajas inductivas de la convolución y que las capas profundas modelen dependencias globales mediante atención. Las variantes con sufijo `rmlp` incorporan además Relative Multi-Layer Perceptron, una modificación que sustituye parte de la atención por capas MLP con sesgo posicional relativo.
+CoAtNet sigue el diseño de Dai et al. (2021): una pila de etapas convolucionales MBConv seguidas de etapas transformer con atención y sesgo de posición relativa. Las variantes con sufijo `rmlp` incorporan Relative Multi-Layer Perceptron, una modificación que mejora la eficiencia y el rendimiento de las capas feed-forward en el bloque transformer. Las variantes `rw` corresponden a las configuraciones de timm con pesos preentrenados en ImageNet-1k (`sw_in1k`) o preentrenados en ImageNet-12k y afinados en ImageNet-1k (`sw_in12k_ft_in1k`).
 
-El entrenamiento se realizó sobre ImageNet-1k (ILSVRC 2012) para las variantes `sw_in1k`, y sobre ImageNet-12k con ajuste fino posterior en ImageNet-1k para las variantes `sw_in12k_ft_in1k`. No se documentan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset más allá de ImageNet, ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un clasificador de imágenes). Tampoco se detallan innovaciones como decodificación especulativa, al no ser un modelo autorregresivo.
+El entrenamiento se realizó sobre ImageNet-1k (ILSVRC 2012) para las variantes `sw_in1k`, y sobre ImageNet-12k con ajuste fino en ImageNet-1k para las variantes `sw_in12k_ft_in1k`. La ficha no detalla número de tokens, composición del dataset ni si hubo RLHF/DPO (no aplica a un clasificador de imágenes). La innovación técnica destacable es la combinación de convoluciones y atención con sesgo de posición relativa, que reduce el coste computacional frente a un transformer puro de visión manteniendo capacidad de modelado global.
 
 ## Capacidades
 
-- Clasificación de imágenes en las 1.000 clases de ImageNet-1k, con salida de logits por clase.
-- Procesamiento de una única imagen RGB por inferencia, con redimensionado y recorte central a la resolución fija de cada variante.
-- Variantes con entrada a 224x224 y una variante (`coatnet_rmlp_2_rw_384`) con entrada a 384x384 para mayor detalle espacial.
-- Ejecución en backend `portable` con precisión fp16 verificada en hardware de consumo.
+- Clasificación de imágenes en 1000 clases de ImageNet-1k, devolviendo logits por clase.
+- Extracción de características visuales (la salida puede usarse como embedding para tareas posteriores, aunque la ficha no lo documenta explícitamente).
+- Inferencia en dos backends: `portable` (portátil, sin dependencias específicas de hardware) y `kernels` (kernels optimizados publicados en `fastforks/kernels`).
 - Verificación de integridad de pesos mediante SHA-256 antes de la carga.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, ni capacidades multilingües, de audio o de vídeo.
+- Soporte de precisión fp16 en las pruebas realizadas (RTX 5060 Ti 16 GB).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto ni capacidades multilingües: es un clasificador de imágenes.
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades multimodales.
 
 ## Casos de uso
 
-- Moderación de contenido visual: clasificar imágenes subidas por usuarios en categorías ImageNet para filtrar contenido no deseado en plataformas, aprovechando las variantes `nano` o `0` por su bajo consumo de memoria (0,1 GiB en fp16).
-- Etiquetado automático de catálogos de producto: asignar categorías genéricas a fotografías de inventario en comercio electrónico, usando la variante `coatnet_2_rw_224.sw_in12k_ft_in1k` por su ajuste fino sobre un dataset más amplio.
-- Preprocesamiento en pipelines de visión: generar características o etiquetas previas que alimenten modelos posteriores de detección o segmentación, con la variante `coatnet_rmlp_2_rw_384.sw_in12k_ft_in1k` cuando se requiera mayor resolución.
-- Clasificación en dispositivos de borde: desplegar `coatnet_nano_rw_224.sw_in1k` en GPUs de consumo o entornos con restricciones de VRAM, dado su pico de 0,1 GiB en fp16.
-- Investigación en arquitecturas híbridas: usar las variantes como línea base reproducible para comparar diseños convolucionales frente a transformers puros en tareas de clasificación.
-- Verificación de integridad en producción: integrar el flujo de descarga y comprobación SHA-256 de `fastforks` en pipelines de CI/CD para garantizar que los pesos desplegados son los esperados.
-- Análisis de imágenes médicas o industriales: servir como extractor de características con ajuste fino posterior, aunque requiere reentrenamiento sobre el dominio específico.
+- Moderación de contenido visual: el modelo clasifica imágenes en categorías ImageNet-1k, útil como primer filtro en pipelines de revisión de contenido para detectar clases sensibles antes de un análisis más profundo.
+- Etiquetado automático de datasets: dado su bajo consumo de VRAM (0,1-0,2 GiB en fp16 según la ficha), permite preetiquetar grandes volúmenes de imágenes en una sola GPU consumer, reduciendo el coste de anotación manual.
+- Clasificación en dispositivos de borde: las variantes `nano` y `coatnet_0` caben en GPUs de gama baja y en entornos con presupuesto de memoria reducido, lo que las hace adecuadas para aplicaciones de visión en tiempo real en hardware limitado.
+- Investigación en arquitecturas híbridas: sirve como línea base reproducible para comparar CNN puras, transformers de visión y diseños híbridos en tareas de clasificación, gracias a la verificación SHA-256 y a la disponibilidad de diez variantes.
+- Pipeline de búsqueda visual: los logits o características intermedias pueden alimentar sistemas de recuperación de imágenes por similitud, usando la salida del modelo como representación compacta.
+- Validación de integridad en producción: el mecanismo de verificación SHA-256 integrado permite garantizar que los pesos desplegados no han sido alterados, un requisito habitual en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión top-1 o top-5, latencia ni throughput para ninguna de las variantes.
+No se han publicado resultados de benchmarks en la informacion disponible. La ficha no incluye métricas de precisión (top-1, top-5), latencia ni throughput para las variantes. Solo se documentan los picos de memoria observados en pruebas en una RTX 5060 Ti 16 GB con fp16:
+
+| Variante | Entrada | Pico asignado | Pico reservado |
+|---|---|---|---|
+| coatnet_0_rw_224.sw_in1k | 224x224 | 0,1 GiB | 0,1 GiB |
+| coatnet_1_rw_224.sw_in1k | 224x224 | 0,1 GiB | 0,2 GiB |
+| coatnet_2_rw_224.sw_in12k_ft_in1k | 224x224 | 0,2 GiB | 0,2 GiB |
+| coatnet_nano_rw_224.sw_in1k | 224x224 | 0,1 GiB | 0,1 GiB |
+| coatnet_rmlp_1_rw2_224.sw_in12k_ft_in1k | 224x224 | 0,1 GiB | 0,2 GiB |
+| coatnet_rmlp_1_rw_224.sw_in1k | 224x224 | 0,1 GiB | 0,2 GiB |
+| coatnet_rmlp_2_rw_224.sw_in12k_ft_in1k | 224x224 | 0,2 GiB | 0,2 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16 según la model card, medida en una RTX 5060 Ti de 16 GB: `coatnet_0_rw_224.sw_in1k` 0,1 GiB pico asignado y 0,1 GiB reservado; `coatnet_1_rw_224.sw_in1k` 0,1 GiB pico y 0,2 GiB reservado; `coatnet_2_rw_224.sw_in12k_ft_in1k` 0,2 GiB pico y 0,2 GiB reservado; `coatnet_nano_rw_224.sw_in1k` 0,1 GiB pico y 0,1 GiB reservado; `coatnet_rmlp_1_rw2_224.sw_in12k_ft_in1k` 0,1 GiB pico y 0,2 GiB reservado; `coatnet_rmlp_1_rw_224.sw_in1k` 0,1 GiB pico y 0,2 GiB reservado; `coatnet_rmlp_2_rw_224.sw_in12k_ft_in1k` 0,2 GiB pico y 0,2 GiB reservado; `coatnet_rmlp_2_rw_224.sw_in1k` 0,2 GiB pico y 0,2 GiB reservado.
-- GPU recomendadas: cualquier GPU con al menos 1 GiB de VRAM libre en fp16; las variantes probadas se ejecutaron en RTX 5060 Ti 16 GB. No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, todas las variantes probadas caben holgadamente en GPUs de consumo con 0,1-0,2 GiB de VRAM pico.
-- Opciones de despliegue: librería `fastforks` con backend `portable`; los pesos son compatibles con `timm` y PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de imágenes).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: 0,1-0,2 GiB en fp16 según variante (datos medidos en RTX 5060 Ti 16 GB); en fp32 se desconoce, pero sería aproximadamente el doble.
+- GPU recomendadas: cualquier GPU con al menos 1 GiB de VRAM libre; las variantes `nano` y `coatnet_0` funcionan en GPUs consumer de gama baja. Probado en RTX 5060 Ti 16 GB.
+- Cabe en GPU consumer: sí, todas las variantes listadas, con margen amplio.
+- Opciones de despliegue: el ecosistema `fastforks` con backends `portable` y `kernels`; los pesos son compatibles con `pytorch-image-models` (timm) al proceder de repositorios `timm/`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imágenes de este tamaño).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento (precisión top-1) en la información proporcionada para comparar con alternativas como ConvNeXt, ViT o EfficientNet. La siguiente tabla recoge únicamente los datos disponibles de la model card frente a características generales conocidas de la categoría, marcando como "no disponible" lo que no se puede verificar.
+| Modelo | Parámetros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CoAtNet (fastforks) | no disponible por variante | imagen 224x224 o 384x384 | Clasificación ImageNet-1k | Apache-2.0 | Pesos en repos `timm/` |
+| ConvNeXt (timm) | no disponible | imagen 224x224 | Clasificación ImageNet-1k | Apache-2.0 | Pesos en `timm/` |
+| ViT (timm) | no disponible | imagen 224x224 | Clasificación ImageNet-1k | Apache-2.0 | Pesos en `timm/` |
+| EfficientNet (timm) | no disponible | imagen 224x224 | Clasificación ImageNet-1k | Apache-2.0 | Pesos en `timm/` |
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Formato |
-|---|---|---|---|---|
-| CoAtNet (fastforks) | no disponible por variante | 224x224 o 384x384 fijo | Apache-2.0 | safetensors |
-| ConvNeXt (timm) | no disponible | no disponible | Apache-2.0 | safetensors |
-| ViT (timm) | no disponible | no disponible | Apache-2.0 | safetensors |
-| EfficientNet (timm) | no disponible | no disponible | Apache-2.0 | safetensors |
-
-No se han publicado en la información disponible métricas que permitan una comparación cuantitativa de rendimiento entre CoAtNet y estos modelos.
+La comparación cuantitativa de precisión, latencia y número de parámetros entre CoAtNet y estas alternativas no está disponible en la información proporcionada. La ventaja diferencial de esta ficha frente a usar directamente los repos `timm/` es la interfaz unificada de `fastforks`, la verificación SHA-256 integrada y la selección de backend (`portable`/`kernels`).
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es solo una model card índice. La disponibilidad depende de los repositorios de `timm` enlazados y de la conectividad durante la descarga.
-- Modelo exclusivamente de clasificación de imágenes: no genera texto, no procesa lenguaje natural, audio ni vídeo, y no soporta tool calling ni agentes.
-- Entrada de imagen fija por variante (224x224 o 384x384); no admite resoluciones arbitrarias sin redimensionado y recorte previos.
-- Entrenado sobre ImageNet-1k/12k: puede presentar sesgos de dominio y un rendimiento degradado en imágenes fuera de la distribución de entrenamiento (fotografía médica, satelital, industrial, etc.).
-- Riesgo de clasificación errónea en clases ambiguas o visualmente similares; los logits no incorporan calibración de incertidumbre documentada.
-- Licencia Apache-2.0 en código y pesos según la model card, con uso comercial permitido para todas las variantes listadas; aun así, la model card advierte de que se trata de un paquete de uso en investigación y recomienda verificar las cadenas de licencia originales antes de otros usos.
-- El backend documentado es únicamente `portable`; no se garantiza compatibilidad con otros runtimes sin validación adicional.
-- No se documentan limitaciones idiomáticas ni de contexto porque el modelo no procesa texto.
+- Sesgos conocidos: al entrenarse sobre ImageNet-1k, hereda los sesgos de clase y de representación de ese dataset (desequilibrio entre categorías, sesgos geográficos y culturales en las anotaciones).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede asignar alta confianza a clases incorrectas en imágenes fuera de distribución o ambiguas.
+- Limitaciones de contexto o idioma: la entrada es una imagen RGB de tamaño fijo (224x224 o 384x384 según variante); no admite otras resoluciones sin redimensionado y recorte central, lo que puede perder detalle en imágenes de relación de aspecto extrema.
+- Restricciones de licencia: los pesos listados son Apache-2.0 y permiten uso comercial según la tabla de la ficha; sin embargo, el autor clasifica la ficha como "experimental" y recomienda revisar las condiciones antes de usos distintos de la investigación.
+- Caveat para producción: el repositorio no aloja pesos; la disponibilidad depende de los repositorios `timm/` enlazados y de la verificación SHA-256. Un cambio en esos repositorios podría romper la carga.
+- Solo clasificación: no soporta generación de texto, tool calling, agentes ni tareas multimodales; no debe evaluarse como un modelo de lenguaje.
+- Idiomas: no aplica; el modelo no procesa texto.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/fastforks/coatnet
 - Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original de `timm` (commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
-- Pesos `coatnet_0_rw_224.sw_in1k`: https://huggingface.co/timm/coatnet_0_rw_224.sw_in1k
-- Pesos `coatnet_1_rw_224.sw_in1k`: https://huggingface.co/timm/coatnet_1_rw_224.sw_in1k
-- Pesos `coatnet_2_rw_224.sw_in12k_ft_in1k`: https://huggingface.co/timm/coatnet_2_rw_224.sw_in12k_ft_in1k
-- Pesos `coatnet_nano_rw_224.sw_in1k`: https://huggingface.co/timm/coatnet_nano_rw_224.sw_in1k
-- Pesos `coatnet_rmlp_1_rw2_224.sw_in12k_ft_in1k`: https://huggingface.co/timm/coatnet_rmlp_1_rw2_224.sw_in12k_ft_in1k
-- Pesos `coatnet_rmlp_1_rw_224.sw_in1k`: https://huggingface.co/timm/coatnet_rmlp_1_rw_224.sw_in1k
-- Pesos `coatnet_rmlp_2_rw_224.sw_in12k_ft_in1k`: https://huggingface.co/timm/coatnet_rmlp_2_rw_224.sw_in12k_ft_in1k
-- Pesos `coatnet_rmlp_2_rw_224.sw_in1k`: https://huggingface.co/timm/coatnet_rmlp_2_rw_224.sw_in1k
-- Pesos `coatnet_rmlp_2_rw_384.sw_in12k_ft_in1k`: https://huggingface.co/timm/coatnet_rmlp_2_rw_384.sw_in12k_ft_in1k
-- Pesos `coatnet_rmlp_nano_rw_224.sw_in1k`: https://huggingface.co/timm/coatnet_rmlp_nano_rw_224.sw_in1k
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Código original (timm): https://github.com/huggingface/pytorch-image-models (commit `0df212b369a5`)
+- Pesos variante coatnet_0: https://huggingface.co/timm/coatnet_0_rw_224.sw_in1k
+- Pesos variante coatnet_1: https://huggingface.co/timm/coatnet_1_rw_224.sw_in1k
+- Pesos variante coatnet_2: https://huggingface.co/timm/coatnet_2_rw_224.sw_in12k_ft_in1k
+- Pesos variante coatnet_nano: https://huggingface.co/timm/coatnet_nano_rw_224.sw_in1k
+- Pesos variante coatnet_rmlp_1_rw2: https://huggingface.co/timm/coatnet_rmlp_1_rw2_224.sw_in12k_ft_in1k
+- Pesos variante coatnet_rmlp_1_rw: https://huggingface.co/timm/coatnet_rmlp_1_rw_224.sw_in1k
+- Pesos variante coatnet_rmlp_2_rw: https://huggingface.co/timm/coatnet_rmlp_2_rw_224.sw_in12k_ft_in1k
+- Pesos variante coatnet_rmlp_2_rw (in1k): https://huggingface.co/timm/coatnet_rmlp_2_rw_224.sw_in1k
+- Pesos variante coatnet_rmlp_2_rw_384: https://huggingface.co/timm/coatnet_rmlp_2_rw_384.sw_in12k_ft_in1k
+- Pesos variante coatnet_rmlp_nano: https://huggingface.co/timm/coatnet_rmlp_nano_rw_224.sw_in1k
 - Evidencia de licencia: https://huggingface.co/timm/coatnet_nano_rw_224.sw_in1k/blob/89fb9ccadc876a973c6ff954b089eb6723174c7a/README.md
-- Hashes completos (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/coatnet/card.toml
+- Paper original (Dai et al. 2021): no disponible en la información proporcionada

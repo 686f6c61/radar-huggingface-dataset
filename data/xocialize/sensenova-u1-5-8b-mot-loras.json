@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sensenova/SenseNova-U1.5-8B-MoT-LoRAs · Hugging Face",
-      "url": "https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT-LoRAs",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "SenseNova-U1.5-8B-MoT - Hugging Face",
-      "url": "https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "SenseNova-U1.5-8B-MoT · Models",
-      "url": "https://www.modelscope.cn/models/SenseNova/SenseNova-U1.5-8B-MoT",
-      "snippet": "SenseNova-U1.5-8B-MoT is our latest native unified multimodal checkpoint for more accurate, consistent, reliable, and aesthetically compelling visual creation. Built on NEO-unify, it strengthens the patchify layers, data quality and distribution, task formulation, prompt enhancement, and post-training pipeline."
-    },
-    {
-      "title": "GitHub - OpenSenseNova/SenseNova-U1: SenseNova-U series: Native Unified ...",
-      "url": "https://github.com/OpenSenseNova/SenseNova-U1",
-      "snippet": "🚀 SenseNova U1 is a new series of native multimodal models that unifies multimodal understanding, reasoning, and generation within a monolithic architecture. It marks a fundamental paradigm shift in multimodal AI: from modality integration to true unification. Rather than relying on adapters to translate between modalities, SenseNova U1 models think-and-act across language and vision ..."
-    },
-    {
-      "title": "[2605.12500] SenseNova-U1: Unifying Multimodal Understanding and ...",
-      "url": "https://arxiv.org/abs/2605.12500",
-      "snippet": "Hence, we introduce SenseNova-U1, a native unified multimodal paradigm built upon NEO-unify, in which understanding and generation evolve as synergistic views of a single underlying process."
-    }
-  ]
+  "sources": []
 }

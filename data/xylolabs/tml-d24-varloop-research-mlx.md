@@ -2,95 +2,94 @@
 
 ## Resumen
 
-TML-d24-varloop-research MLX es la conversión al formato MLX del modelo multimodal thinkingmachines/TML-d24-varloop-research, publicada por Xylolabs para su uso con la librería `mlx-lm` en hardware Apple Silicon. Se trata de un modelo de arquitectura MoE (mezcla de expertos) de 26.388 millones de parámetros totales, con torre de visión integrada y capacidad image-text-to-text, orientado a generación de texto, razonamiento y conversación multimodal. La conversión elimina la cabeza de predicción multi-token del modelo original y cuantiza los pesos para reducir el tamaño del repositorio hasta 18,1 GB.
+TML-d24-varloop-research MLX es una conversión al formato MLX del modelo multimodal thinkingmachines/TML-d24-varloop-research, publicada por Xylolabs. Está pensada para ejecutarse con la librería `mlx-lm` en hardware Apple Silicon, e incorpora la torre de visión del modelo original pero omite la cabeza de predicción multi-token. La arquitectura es de tipo MoE (mixture of experts) con capas en bucle, identificada en los metadatos como `inkling2_loop`: las capas 6 a 17 se ejecutan de forma iterada tres veces según la configuración incluida.
 
-La relevancia de esta ficha radica en que la arquitectura subyacente (identificada internamente como `inkling2_loop`) no está soportada por la versión estable de `mlx-lm` (0.32.2), por lo que requiere instalar un pull request específico (PR 2086) para poder ejecutarse. Además, el modelo emplea capas en bucle (looped layers) que se ejecutan varias pasadas, un patrón poco común en modelos abiertos que conviene documentar con precisión.
+El modelo resuelve el problema de desplegar un modelo multimodal de gran contexto en equipos de sobremesa con memoria unificada. Con un peso total de 18,09 GB tras cuantización mixta (expertos en NVFP4 y MXFP8, atención, embeddings y cabeza LM en 8 bits), permite manejar ventanas de contexto que van desde 200K hasta 1.024K tokens según la memoria disponible. La licencia es Apache 2.0, sujeta además a la política de uso aceptable de Thinking Machines.
 
-El modelo está pensado para despliegue local en Mac Studio con memoria unificada de 36 GB en adelante, con una longitud de contexto que escala hasta 1.024K tokens según la memoria disponible. La licencia es Apache 2.0, aunque el uso está sujeto a la política de uso aceptable de Thinking Machines.
+Es relevante ahora porque demuestra un pipeline de cuantización agresiva sobre una arquitectura experimental (capas en bucle, MoE, multimodal) manteniendo una fidelidad alta frente a la referencia BF16: 97,4 % de coincidencia top-1 en WikiText-2 y divergencia KL de 0,0033. El recuento de parámetros no está verificado y no debe inferirse de él el tamaño del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con capas en bucle (`inkling2_loop`), transformer con torre de visión |
-| Parametros totales | 26.388.559.360 |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 1.024K tokens (máximo del modelo); 200K con 36 GB, 469K con 48 GB, 826K con 64 GB |
-| Tipos de cuantizacion | expertos en NVFP4 y MXFP8; atención, embedding y LM head en 8-bit afín |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 (sujeta a la Model Acceptable Use Policy de Thinking Machines) |
-| Formato de pesos | safetensors (MLX) |
+| Arquitectura | Transformer MoE con capas en bucle (`inkling2_loop`); capas 6 a 17 iteradas 3 veces; torre de visión incluida |
+| Parametros totales | no disponible (recuento sin verificar) |
+| Parametros activos | no disponible (es MoE, pero no se publica el número de expertos activos) |
+| Longitud de contexto | hasta 1.024K tokens (máximo del modelo); 200K con 36 GB, 469K con 48 GB, 826K con 64 GB, 1.024K con 96 GB o más |
+| Tipos de cuantizacion | Expertos NVFP4 y MXFP8; atención, embeddings y cabeza LM en 8 bits (afín); 4-bit indicado en tags |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0, sujeta a la Model Acceptable Use Policy de Thinking Machines |
+| Formato de pesos | safetensors en formato MLX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos (MoE) que incorpora capas en bucle: las capas 6 a 17 se ejecutan en 3 pasadas según lo definido en `config.json`. Esta técnica de reutilización de capas permite aumentar la profundidad efectiva del cómputo sin incrementar proporcionalmente el número de parámetros. El modelo incluye una torre de visión que forma parte de la arquitectura y se conserva en esta conversión, lo que habilita la entrada de imágenes junto con texto. La conversión a MLX mantiene los expertos sin modificar y aplica cuantización afín de 8 bits al resto de capas lineales, omitiendo la cabeza de predicción multi-token del modelo original.
+El modelo base es un transformer con mezcla de expertos y una innovación estructural poco habitual: un bloque de capas en bucle. Según la model card, las capas 6 a 17 se ejecutan tres pasadas en cada inferencia, lo que incrementa la profundidad efectiva sin aumentar el número de parámetros. La arquitectura se etiqueta como `inkling2_loop` y no es reconocida por `mlx-lm` 0.32.2; se necesita el pull request 2086 (commit `0c4c99192230f1943dd468d297f0b8a64ae7b7c2`) para cargarla. El modelo original incluye una cabeza de predicción multi-token que esta conversión elimina, y conserva la torre de visión, por lo que procesa entradas de imagen y texto.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card de esta conversión no detalla el proceso de entrenamiento del modelo original, solo las modificaciones de cuantización y formato.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La conversión a MLX mantiene los expertos sin cambios y aplica cuantización afín de 8 bits al resto de capas lineales; el resultado son 18,09 GB de pesos. La model card reporta la fidelidad de esta cuantización frente a la referencia BF16 en tres conjuntos (WikiText-2, chat y held-out), con KL entre 0,0029 y 0,0196 y coincidencia top-1 entre 96,7 % y 97,5 %.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Procesamiento de entrada imagen-texto (pipeline image-text-to-text) gracias a la torre de visión incluida.
-- Razonamiento y respuesta a instrucciones en formato conversacional.
-- Ejecución de capas en bucle que incrementa la profundidad de cómputo efectiva.
-- Contexto extensible hasta 1.024K tokens en hardware con memoria suficiente.
-- No se documenta soporte explícito de tool calling o function calling en la información disponible.
-- No se documenta modo de razonamiento extendido (thinking mode) ni capacidades de audio.
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma.
+- Generación de texto conversacional en inglés, con soporte multi-turno.
+- Procesamiento de imagen y texto (`image-text-to-text`): la torre de visión está incluida en los pesos.
+- Razonamiento de varios pasos, potenciado por las capas en bucle que reutilizan el mismo bloque tres veces.
+- Contexto muy largo: hasta 1.024K tokens en configuraciones de memoria alta.
+- Capacidad de mezcla de expertos (MoE) para activar solo una fracción de los parámetros por token (el número exacto no está disponible).
+- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
+- No se documenta modo de pensamiento explícito ni capacidades de audio.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac Studio: el modelo puede gestionar diálogos multi-turno con contexto de hasta 1.024K tokens, adecuado para sesiones largas de análisis o soporte sin depender de la nube.
-- Análisis de documentos e imágenes: al aceptar entrada image-text-to-text, permite extraer información de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos en local.
-- Prototipado de investigación en arquitecturas con capas en bucle: útil para estudiar el comportamiento de modelos que reutilizan capas (6 a 17 en 3 pasadas) y comparar su eficiencia frente a transformers convencionales.
-- Procesamiento de contexto largo en local: con 96 GB o más de memoria unificada se alcanza el máximo de 1.024K tokens, lo que permite resumir o consultar corpus extensos sin salir del equipo.
-- Evaluación de cuantización NVFP4/MXFP8: sirve como referencia práctica para medir la degradación (KL de 0,003 en WikiText-2) frente al modelo BF16 original en flujos de trabajo MLX.
-- Desarrollo y pruebas en `mlx-lm`: útil para validar la integración del PR 2086 y la compatibilidad de la arquitectura `inkling2_loop` en pipelines de la librería.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en hardware Apple local, los datos no abandonan el dispositivo, lo que encaja en escenarios con datos sensibles.
+- Análisis de documentos extensos en local: con 826K o 1.024K tokens de contexto en un Mac Studio de 64 GB o más, se puede cargar un corpus completo (informes, expedientes, libros) y hacer preguntas sobre él sin trocear.
+- Asistente multimodal de escritorio: al conservar la torre de visión, permite describir capturas, diagramas o gráficos y mantener una conversación sobre ellos, todo en hardware Apple Silicon sin enviar datos a la nube.
+- Investigación sobre arquitecturas en bucle: sirve como banco de pruebas reproducible para estudiar el efecto de las pasadas iteradas en las capas 6 a 17 sobre calidad y latencia.
+- Prototipado de agentes con contexto largo: la ventana de hasta 1M tokens permite mantener historiales de conversación y trazas de herramientas muy extensos, aunque el soporte de tool calling no esté documentado.
+- Evaluación de cuantización mixta: el modelo es un caso práctico de cómo NVFP4/MXFP8 en expertos y 8 bits en el resto preserva la fidelidad (KL de 0,0033 en WikiText-2), útil para validar pipelines de compresión.
+- Despliegue privado en entornos con requisitos de soberanía del dato: al ejecutarse con `mlx-lm` en un equipo local y con licencia Apache 2.0, encaja en escenarios donde no se permite salida a servicios externos.
+- Generación de resúmenes de documentación técnica con imágenes intercaladas, aprovechando la entrada combinada de texto e imagen.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de la cuantización frente a la referencia BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Se reproducen a continuación los datos disponibles:
+La model card solo publica métricas de fidelidad de la cuantización frente a la referencia BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
 
 | Conjunto | KL | Top-1 |
 |---|---:|---:|
-| WikiText-2 | 0,003331 | 97,436% |
-| Chat | 0,019627 | 96,696% |
-| Held-out | 0,002881 | 97,520% |
+| WikiText-2 | 0,003331 | 97,436 % |
+| Chat | 0,019627 | 96,696 % |
+| Held-out | 0,002881 | 97,520 % |
 
-Estos valores corresponden a la configuración con expertos en NVFP4 y MXFP8 y el resto en 8-bit, con un tamaño de 18,09 GB. No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks de tareas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 18,09 GB para los pesos cuantizados; el contexto adicional consume memoria según la longitud.
-- Hardware objetivo: Apple Silicon (Mac Studio M5 Max y M5 Ultra). No se documenta soporte para GPU NVIDIA en esta conversión MLX.
-- Memoria y contexto: 36 GB → 200K; 48 GB → 469K; 64 GB → 826K; 96 GB o más → 1.024K (máximo del modelo).
-- Configuraciones documentadas: M5 Max de 40 núcleos GPU con 128 GB, M5 Ultra de 80 núcleos GPU con 512 GB.
-- Despliegue: `mlx-lm` con el PR 2086 (commit `0c4c99192230f1943dd468d297f0b8a64ae7b7c2`); la versión 0.32.2 no incluye la arquitectura Inkling 2.
-- Comandos: `mlx_lm.generate` y `mlx_lm.chat` con el identificador del modelo.
-- Latencia y throughput: no disponible en la información proporcionada.
+- Tamaño de pesos: 18,09 GB en el formato cuantizado publicado.
+- Memoria unificada mínima recomendada: 36 GB para contexto de 200K.
+- 48 GB: contexto de 469K; 64 GB: 826K; 96 GB o más: 1.024K (máximo del modelo).
+- Hardware de referencia en la model card: Mac Studio M5 Max (36, 48, 64 y 128 GB) y Mac Studio M5 Ultra (96, 256 y 512 GB).
+- No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) en esta conversión, que es específica de MLX.
+- Despliegue: `mlx-lm` con el pull request 2086; comandos `mlx_lm.generate` y `mlx_lm.chat`.
+- No se publican cifras de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo se sitúa en la categoría de MoE multimodales de ~26B parámetros con contexto de hasta 1M tokens y licencia Apache 2.0, pero no se han encontrado alternativas documentadas en la información disponible para contrastar parámetros, contexto, rendimiento y disponibilidad.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (MoE multimodal con capas en bucle para MLX) ni datos de rendimiento en tareas que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la etiqueta de idioma; no se documentan capacidades multilingües.
-- Requiere una versión no estable de `mlx-lm` (PR 2086); la versión estable 0.32.2 no carga la arquitectura.
-- Exclusivo para hardware Apple Silicon; no hay soporte documentado para CUDA ni otras plataformas en esta conversión.
-- La cabeza de predicción multi-token se ha eliminado, por lo que no se dispone de esa capacidad del modelo original.
-- El uso está sujeto a la Model Acceptable Use Policy de Thinking Machines además de la licencia Apache 2.0.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de sesgo en la información disponible.
-- La cuantización introduce una degradación medible (KL de hasta 0,0196 en el conjunto Chat), relevante en tareas sensibles a la fidelidad.
-- El contexto máximo de 1.024K exige al menos 96 GB de memoria unificada; configuraciones menores ven reducida la ventana.
-- No se documentan resultados de benchmarks de tareas, lo que dificulta evaluar su calidad frente a alternativas.
+- Solo soporta inglés; no se documentan otros idiomas.
+- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño o VRAM.
+- Requiere una versión concreta de `mlx-lm` (PR 2086); la versión estable 0.32.2 no carga la arquitectura.
+- Exclusivo de Apple Silicon: no hay pesos GGUF ni soporte para CUDA en esta conversión.
+- Se ha eliminado la cabeza de predicción multi-token del modelo original, lo que puede afectar a usos que dependan de ella.
+- Licencia Apache 2.0 con la política de uso aceptable de Thinking Machines como restricción adicional; conviene revisarla antes de uso comercial.
+- Riesgo de alucinación y sesgos no evaluados en la información disponible; no hay datos de seguridad ni de evaluación de sesgos.
+- Modelo etiquetado como "research": no hay garantías de robustez para producción.
+- El contexto máximo real depende de la memoria disponible; superar el límite provoca fallos o degradación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/TML-d24-varloop-research-MLX
+- Hugging Face: https://huggingface.co/Xylolabs/TML-d24-varloop-research-MLX
 - Modelo base: https://huggingface.co/thinkingmachines/TML-d24-varloop-research
-- Pull request de `mlx-lm`: https://github.com/ml-explore/mlx-lm/pull/2086
 - Repositorio MLX: https://github.com/ml-explore/mlx
+- Pull request de mlx-lm que añade la arquitectura: https://github.com/ml-explore/mlx-lm/pull/2086
+- Repositorio de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Política de uso aceptable de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Repositorio de herramientas de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Token Diet: GPT-OSS-20B adaptive thinking for Scala (A60) es un adaptador LoRA de atencion sobre el modelo base `unsloth/gpt-oss-20b-BF16`, desarrollado por el usuario anxbrt para la competicion White Circle Halo (pista `ft-gpt-oss`). Su objetivo no es mejorar la precision bruta del modelo base, sino ensenarle a razonar de forma adaptativa: pensar brevemente en problemas que ya resuelve y extenderse solo en los dificiles, manteniendo un esfuerzo de razonamiento alto. El resultado es una reduccion del 77% en tokens de salida por intento a alta effort con una precision estadisticamente equivalente a la del base.
+`anxbrt/gpt-oss-20b-token-diet-scala-a60` es un adaptador LoRA de atención (rank 4, alpha 8, dropout 0,05) entrenado sobre el modelo base `unsloth/gpt-oss-20b-BF16` de OpenAI, publicado por el usuario anxbrt para la competición White Circle Halo (pista `ft-gpt-oss`). Su objetivo no es mejorar la precisión bruta del modelo, sino reducir drásticamente el número de tokens de razonamiento que el modelo gasta en problemas de programación en Scala 3, enseñándole a "pensar breve" en problemas que ya domina y "pensar largo" solo en los difíciles.
 
-El adaptador se entrena con SFT sobre problemas de programacion en Scala 3, combinando respuestas propias del modelo de 20B (para problemas faciles) con respuestas del modelo mayor `openai/gpt-oss-120b` (para problemas dificiles). Es un adaptador pequeno (rank 4, alpha 8) que solo toca las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`), lo que lo hace ligero y facil de fusionar con los pesos BF16 del base.
+El adaptador se entrena con SFT mediante el toolkit Halo sobre problemas de AtCoder, Codeforces, LeetCode y el dataset TACO (2023), todos con soluciones en Scala 3. Cada fila de entrenamiento usa `Reasoning: high` como etiqueta, pero el contenido de la respuesta se selecciona para minimizar longitud: en problemas que el base resuelve con facilidad se usa su propia respuesta corta a bajo esfuerzo; en los difíciles, la respuesta corta a alto esfuerzo del modelo mayor `gpt-oss-120b`.
 
-La relevancia de esta ficha es doble: por un lado, documenta una tecnica concreta de "dieta de tokens" aplicada a un modelo MoE de 20B; por otro, sirve como caso de estudio de adaptacion LoRA para controlar el coste de inferencia en tareas de razonamiento y generacion de codigo. El modelo se publica bajo licencia Apache 2.0.
+Es relevante porque demuestra una técnica de "dieta de tokens" aplicable a modelos con modo de razonamiento: reducir el coste de inferencia (tokens generados) sin degradar la precisión, un problema práctico para despliegues de agentes de código en producción. El checkpoint liberado es el paso 60 de SFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rank 4, alpha 8, dropout 0.05) sobre transformer MoE (base gpt-oss-20b) |
-| Parametros totales | No disponible (adaptador LoRA; el base gpt-oss-20b tiene 20B) |
-| Parametros activos | No disponible (el base es MoE; el adaptador no anade expertos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; el base admite BF16 y cuantizaciones estandar) |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer MoE gpt-oss-20b; LoRA de atención en `q_proj`, `k_proj`, `v_proj`, `o_proj`, rank 4, alpha 8, dropout 0,05 |
+| Parametros totales | No disponible (adaptador LoRA; el base gpt-oss-20b es ~21B totales) |
+| Parametros activos | No disponible (el base gpt-oss-20b activa ~3,6B por token) |
+| Longitud de contexto | No disponible (heredada del base; no se especifica en la model card) |
+| Tipos de cuantizacion | No disponible para el adaptador; el base admite BF16 y cuantizaciones estándar (GGUF, AWQ, etc.) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT; base en BF16) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de atencion de rango 4 y alpha 8 con dropout 0.05, aplicado exclusivamente a las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` del modelo base `unsloth/gpt-oss-20b-BF16` en la revision `5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e`. Se entreno con el toolkit Halo mediante SFT, con todas las filas a `Reasoning: high`, learning rate 1e-4 con decaimiento coseno, batch 16, y se publica el checkpoint del paso 60. Los "attention sinks" se mantuvieron activos durante el entrenamiento.
+El adaptador es un LoRA de atención de bajo rango (rank 4, alpha 8, dropout 0,05) aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` del modelo base `unsloth/gpt-oss-20b-BF16` en la revisión `5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e`. No modifica los expertos del MoE ni otras capas. Se entrena con SFT del toolkit Halo, con learning rate 1e-4 (cosine), batch 16, todas las filas a `Reasoning: high`, y los attention sinks permanecen activos. El checkpoint liberado es el paso 60.
 
-Los datos de entrenamiento son problemas de Scala 3 con una respuesta correcta que pasa los tests, procedentes de AtCoder, Codeforces, LeetCode y TACO, todos anteriores al 2025-02-01. La construccion de cada fila depende de la dificultad: en problemas que el base de 20B ya resuelve (3 o mas de 8 intentos a low effort) se usa su propia respuesta mas corta que pasa a low effort; en problemas que rara vez resuelve (0 a 2 de 8) se usa la respuesta mas corta que pasa a high effort generada por `openai/gpt-oss-120b` via Baseten Model API. El conjunto de entrenamiento no se publica en Hugging Face, pero el codigo que lo genera esta en el fork publico `competition/token_diet_scala_sft` con la configuracion `sft-adaptive-scala-lora.yaml`.
+Los datos de entrenamiento son problemas de Scala 3 con una única respuesta que pasa los tests. La construcción de cada fila es la clave de la "dieta": en problemas que el base resuelve con al menos 3 de 8 intentos a bajo esfuerzo, se usa su propia respuesta corta a bajo esfuerzo; en problemas que resuelve 0 a 2 de 8 veces, se usa la respuesta corta a alto esfuerzo de `openai/gpt-oss-120b` (vía Baseten Model API). Las fuentes son AtCoder, Codeforces y LeetCode con fechas hasta 2025-01-26, más el dataset TACO de 2023. El conjunto de evaluación (LiveCodeBench, 2025-02-01 a 2025-04-06) no comparte IDs con el de entrenamiento. Las filas de entrenamiento no se publican; el código está en el fork público `competition/token_diet_scala_sft` con la config `sft-adaptive-scala-lora.yaml`.
 
 ## Capacidades
 
-- Generacion de codigo en Scala 3, con verificacion contra tests ocultos.
-- Razonamiento adaptativo: modula la longitud del razonamiento segun la dificultad percibida del problema, con etiquetas think.
-- Razonamiento a alta effort con un coste de tokens muy inferior al del base (4.174 tokens medios frente a 18.192).
-- Generacion de texto y conversacion (pipeline `text-generation`, tag `conversational`).
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Generación de código en Scala 3 (foco principal del adaptador) y, por herencia del base, en otros lenguajes.
+- Razonamiento adaptativo: ajusta la longitud del razonamiento según la dificultad percibida del problema, con etiquetas think internas.
+- Modo de razonamiento a alto esfuerzo con menor gasto de tokens que el base (77% menos por intento según la model card).
+- Generación de texto y conversación (pipeline `text-generation`, tag `conversational`).
+- Soporte de tool calling y function calling heredado del base gpt-oss-20b.
+- Capacidades multilingües heredadas del base (no documentadas específicamente para el adaptador).
+- Capacidad de resolver problemas de programación competitiva con compilación y ejecución contra tests ocultos.
 
 ## Casos de uso
 
-- Generacion de codigo Scala en produccion: el adaptador puede integrarse en pipelines de CI/CD para resolver problemas de programacion y validar contra tests, con un coste de tokens mucho menor que el base a alta effort, lo que reduce la factura de inferencia en tareas repetitivas.
-- Evaluacion de modelos de razonamiento con presupuesto de tokens: sirve como referencia para estudiar el compromiso entre precision y longitud de razonamiento en modelos MoE de 20B, gracias a sus metricas publicadas de pass@1 y tokens medios.
-- Sistemas de correccion automatica de ejercicios de programacion: el modelo genera soluciones en Scala 3 que se pueden compilar y ejecutar contra tests ocultos, adecuado para plataformas de formacion o jueces en linea.
-- Investigacion sobre "token diet": el adaptador y su codigo de evaluacion permiten reproducir experimentos de reduccion de tokens de razonamiento sin perder precision, comparando con el base a low y high effort.
-- Despliegue con vLLM tras fusionar el adaptador en los pesos BF16: util para servir un modelo de codigo con menor latencia media por respuesta al reducir la longitud de salida.
-- Fine-tuning posterior sobre dominios especificos de Scala: al ser un LoRA pequeno de atencion, se puede componer o sustituir por otros adaptadores sin reentrenar el base completo.
+- Agentes de resolución de problemas de programación: el adaptador reduce el consumo de tokens de razonamiento en un 77% por intento a alto esfuerzo, lo que abarata pipelines de generación de código con verificación automática.
+- Evaluación de modelos de código en Scala 3: sirve como referencia de ajuste fino sobre LiveCodeBench con compilación real (Scala 3.4.2) y tests ocultos.
+- Generación de soluciones en entornos con límite de tokens de salida: al bajar la mediana de tokens de 25.065 a 1.060 en alto esfuerzo, encaja en APIs con topes de salida ajustados.
+- Investigación sobre "dieta de tokens" y razonamiento adaptativo: el adaptador y su código de construcción de datos son reproducibles y sirven de base para experimentos similares en otros lenguajes.
+- Asistentes de código con coste controlado: al reducir la longitud media de razonamiento, disminuye el coste por consulta en despliegues con facturación por token.
+- Fine-tuning incremental sobre gpt-oss-20b: el LoRA de bajo rango (rank 4) se puede fusionar en BF16 y servir con vLLM, integrándose en infraestructura existente del base.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre Multi-LCB Scala, 131 problemas de LiveCodeBench (febrero a abril de 2025), compilados con Scala 3.4.2 y ejecutados contra tests ocultos. Una respuesta por problema en cada una de las semillas de decodificacion 101, 202 y 303 (393 intentos), temperatura y top-p 1, 28.672 tokens de salida maximos.
+Evaluación en Multi-LCB Scala, 131 problemas de LiveCodeBench (febrero a abril de 2025), compilados con Scala 3.4.2 y ejecutados contra tests ocultos. Una respuesta por problema en cada semilla de decodificación 101, 202 y 303 (393 intentos), temperatura y top-p 1, 28.672 tokens de salida máximos.
 
-| Metrica | Base, low effort | Base, high effort | Adaptador, high effort |
+| Métrica | Base, bajo esfuerzo | Base, alto esfuerzo | Adaptador, alto esfuerzo |
 |---|---:|---:|---:|
 | pass@1 | 30,8% | 36,9% | 39,2% |
-| pass@1, semilla mas baja a mas alta | 26,7% a 32,8% | 35,9% a 38,2% | 35,9% a 43,5% |
+| pass@1, rango entre semillas | 26,7% a 32,8% | 35,9% a 38,2% | 35,9% a 43,5% |
 | Tokens de salida medios | 967 | 18.192 | 4.174 |
 | Tokens de salida medianos | 699 | 25.065 | 1.060 |
-| Intentos cortados por limite de tokens | 0 | 179 | 32 |
-| Errores de compilacion | 94 | 9 | 79 |
+| Intentos cortados por límite de tokens | 0 | 179 | 32 |
+| Errores de compilación | 94 | 9 | 79 |
 
-El adaptador reduce un 77% los tokens por intento a high effort respecto al base, con una precision equivalente (los rangos por semilla se solapan; la ganancia de 2,3 puntos no se presenta como mejora de precision). Una ablacion (B60, rank 8 con LoRA tambien en los expertos MoE) alcanzo 39,4% con 7.071 tokens medios; se libero el adaptador mas pequeno y corto.
+A alto esfuerzo el adaptador usa un 77% menos de tokens por intento que el base con precisión equivalente (los rangos entre semillas se solapan; la mejora de 2,3 puntos no se reclama como mejora de precisión). Una ablación (B60, rank 8 con LoRA también en los expertos del MoE) alcanzó 39,4% con 7.071 tokens medios; se libera el adaptador más pequeño y corto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del base gpt-oss-20b y de su cuantizacion (el adaptador en si es minimo, al ser LoRA de atencion de rank 4).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; depende del base de 20B y de la cuantizacion empleada.
-- Opciones de despliegue: PEFT para cargar el adaptador sobre el base en la revision indicada, o fusion del adaptador en los pesos BF16 y servicio con vLLM.
-- Latencia y throughput estimados: no disponibles; el unico dato de coste es la reduccion de tokens de salida (4.174 medios frente a 18.192 del base a high effort).
+- El adaptador LoRA es de tamaño despreciable (repo de 0,0 GB); el coste de hardware lo determina el modelo base gpt-oss-20b.
+- VRAM estimada para el base en BF16: en torno a 40-45 GB, por lo que requiere GPU de 48 GB o más (A100 80GB, H100, L40S 48GB) o varias GPU.
+- En cuantización de 4 bits el base cabe en GPUs consumer de 24 GB (RTX 3090, RTX 4090) y en 16 GB con cuantizaciones más agresivas, con pérdida de calidad.
+- Despliegue: PEFT para cargar el adaptador sobre el base en la revisión indicada, o fusión del LoRA en los pesos BF16 y servicio con vLLM.
+- Latencia y throughput: no disponibles de forma directa; la reducción de tokens de salida (77% menos por intento a alto esfuerzo) reduce el tiempo de generación y el coste por consulta de forma proporcional.
+- El adaptador no altera el footprint de memoria del base; solo añade un pequeño overhead de pesos LoRA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | pass@1 Multi-LCB Scala | Tokens medios (high effort) | Licencia |
-|---|---|---:|---:|---:|---|
-| Este adaptador (A60) | LoRA sobre 20B | No disponible | 39,2% | 4.174 | Apache 2.0 |
-| Base gpt-oss-20b, high effort | 20B (MoE) | No disponible | 36,9% | 18.192 | Apache 2.0 (segun base) |
-| Ablacion B60 (rank 8, LoRA en expertos) | LoRA sobre 20B | No disponible | 39,4% | 7.071 | No publicada |
+| Modelo | Parámetros | Contexto | pass@1 Multi-LCB Scala (alto esfuerzo) | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| gpt-oss-20b base (bajo esfuerzo) | ~21B (MoE, ~3,6B activos) | No disponible | 30,8% | Apache 2.0 | Pública |
+| gpt-oss-20b base (alto esfuerzo) | ~21B (MoE, ~3,6B activos) | No disponible | 36,9% | Apache 2.0 | Pública |
+| Este adaptador (a60, alto esfuerzo) | LoRA sobre base | No disponible | 39,2% | Apache 2.0 | Pública |
+| Ablación B60 (rank 8, LoRA en expertos) | LoRA sobre base | No disponible | 39,4% | No publicada | No liberada |
 
-No se dispone de datos de benchmarks de otros modelos comparables en la informacion proporcionada.
+No se dispone de comparación con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Aumento de errores de compilacion: de 9 a 79 de 393 intentos. El modelo ahora se detiene antes en algunos problemas en los que el base seguia razonando y corregia el codigo.
-- La mejora de 2,3 puntos en pass@1 no se puede interpretar como mejora de precision: los rangos por semilla se solapan.
-- Mayor tasa de intentos cortados por limite de tokens (32 frente a 0 del base a low effort), aunque muy inferior a los 179 del base a high effort.
-- El adaptador esta especializado en Scala 3 y en problemas de programacion; su comportamiento en otros dominios o lenguajes no esta documentado.
-- Los datos de entrenamiento no se publican, lo que limita la reproducibilidad completa del pipeline.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no documentado especificamente; aplican los riesgos generales del base gpt-oss-20b.
-- Idiomas soportados: no disponibles.
-- Licencia Apache 2.0, que permite uso comercial; conviene verificar las condiciones del modelo base `unsloth/gpt-oss-20b-BF16`.
-- Para produccion, es necesario fijar la revision del base indicada (`5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e`) para garantizar la compatibilidad del adaptador.
+- Los errores de compilación aumentan de 9 a 79 de 393 intentos respecto al base a alto esfuerzo, lo que exige verificación y reintentos en producción.
+- La mejora de precisión (2,3 puntos) no es estadísticamente concluyente: los rangos entre semillas se solapan.
+- 32 intentos se cortan por el límite de tokens frente a 179 del base, pero siguen existiendo truncamientos.
+- El adaptador está especializado en Scala 3; su comportamiento en otros lenguajes no está evaluado y puede degradarse.
+- Las filas de entrenamiento no se publican, lo que limita la reproducibilidad completa del dataset.
+- El adaptador depende de la revisión exacta del base (`5a6fe4c0...`); cargarlo sobre otra revisión puede dar resultados distintos.
+- Licencia Apache 2.0 permite uso comercial, pero se heredan los sesgos y riesgos de alucinación del base gpt-oss-20b.
+- No hay datos publicados sobre sesgos, idiomas soportados ni rendimiento fuera del dominio de programación competitiva.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anxbrt/gpt-oss-20b-token-diet-scala-a60
+- Hugging Face: https://huggingface.co/anxbrt/gpt-oss-20b-token-diet-scala-a60
 - Modelo base: https://huggingface.co/unsloth/gpt-oss-20b-BF16
 - Writeup de resultados: https://token-diet-results-review.lovable.app/
 - Toolkit Halo: https://github.com/whitecircle/halo
-- Fork con el codigo de entrenamiento: https://github.com/anxbt/halo/tree/work/competition/token_diet_scala_sft
-- Fork con el codigo de evaluacion: https://github.com/anxbt/halo/tree/work/competition/token_diet_scala
+- Fork con código de entrenamiento: https://github.com/anxbt/halo/tree/work/competition/token_diet_scala_sft
+- Fork con código de evaluación: https://github.com/anxbt/halo/tree/work/competition/token_diet_scala

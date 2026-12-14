@@ -19,8 +19,8 @@
     "reasoning",
     "en",
     "dataset:en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill",
-    "base_model:en5yme/Yoshino2-2B",
-    "base_model:quantized:en5yme/Yoshino2-2B",
+    "base_model:yoshinolabs/Yoshino2-2B",
+    "base_model:quantized:yoshinolabs/Yoshino2-2B",
     "license:mit",
     "endpoints_compatible",
     "region:us",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "yoshinolabs/Yoshino2-2B-GGUF",
+  "renamed_at": "2026-12-14T11:39:52.955Z",
   "benchmarks": [],
   "sources": []
 }

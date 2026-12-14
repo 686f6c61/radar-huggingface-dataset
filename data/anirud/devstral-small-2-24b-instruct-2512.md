@@ -2,89 +2,107 @@
 
 ## Resumen
 
-Este repositorio no es un modelo entrenado desde cero, sino un paquete de despliegue de Tenstorrent para servir el modelo `mistralai/Devstral-Small-2-24B-Instruct-2512` sobre aceleradores Blackhole mediante vLLM. Devstral Small 2 es el modelo de 24B de Mistral orientado a tareas de ingenieria de software agentica: explorar un repositorio, editar varios ficheros y orquestar herramientas. El paquete publica el decodificador de texto listo para ejecutarse en hardware Tenstorrent con tool calling habilitado.
+Devstral Small 2 (24B) es un modelo de lenguaje de tipo decoder-only, denso, desarrollado por Mistral AI y orientado especificamente a tareas de ingenieria de software agentica: exploracion de repositorios, edicion de multiples ficheros y orquestacion de herramientas. Esta ficha describe el paquete `anirud/devstral-small-2-24b-instruct-2512`, una implementacion comunitaria del checkpoint original de Mistral sobre hardware Tenstorrent Blackhole, servida mediante vLLM con soporte de tool calling.
 
-El port es exclusivamente de texto: la torre de vision Pixtral del modelo original no se ha portado, por lo que las entradas de imagen no estan soportadas. El servicio arranca un servidor compatible con la API de OpenAI en el puerto 20000 (o el siguiente libre) y expone endpoints de chat completion con soporte de payloads `tools`, devolviendo `finish_reason: tool_calls` cuando corresponde.
+El modelo base es un transformer denso de 24.000 millones de parametros con pesos en FP8 E4M3 que se desquantizan a bfloat16 en la carga. El paquete expone una ventana de contexto de 65.536 tokens en sus perfiles de servicio principales y esta pensado para un usuario o un lote pequeno sobre un host Blackhole de cuatro dispositivos. Es un modelo exclusivamente de texto: aunque el checkpoint incorpora una torre de vision Pixtral, este paquete no la sirve y rechaza peticiones con imagenes.
 
-Una restriccion relevante es que no existe perfil de un solo die: el minimo son dos dies. Aunque los pesos y la cache KV caben en un die de 32 GB, una matmul de prefill desborda la L1 porque tt_transformers selecciona las mismas cuadriculas de prefill para el MLP tanto en uno como en cuatro dies, de modo que un unico die asume todo el MLP en lugar de un cuarto. El paquete se genero con tt-model-manager 0.1.0 (esquema de manifiesto 5.1) y usa vLLM v0.26.0.
+Su relevancia actual radica en dos factores. Primero, traslada un modelo de codigo agentico de Mistral a una plataforma de aceleracion alternativa (Tenstorrent) con una API compatible con OpenAI, lo que permite evaluar el modelo fuera de GPUs convencionales. Segundo, mantiene la licencia Apache 2.0 del original, lo que facilita su uso comercial sin restricciones adicionales. No obstante, se trata de un bring-up experimental de la comunidad, no de una distribucion oficial de Mistral AI ni de Tenstorrent.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base: Devstral Small 2 de Mistral); decodificador de texto |
-| Parametros totales | 24B (segun el nombre del modelo base) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32768 tokens en perfil `p300`; 65536 tokens en `p150x4` y `p300x2` |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | no disponible en la informacion proporcionada (corresponde a la del modelo base) |
-| Formato de pesos | no disponible; los pesos se descargan del repositorio base `mistralai/Devstral-Small-2-24B-Instruct-2512` en el commit `55c5b41e98c2dbd21b0c8afffc540dcfc9eb5128` |
+| Arquitectura | Transformer decoder-only denso (base: Devstral Small 2 de Mistral AI) |
+| Parametros totales | 24B |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 65.536 tokens (perfiles `p150x4` y `p300x2`); 32.768 tokens en perfil `p300` |
+| Tipos de cuantizacion | Pesos originales en FP8 E4M3, desquantizados a bfloat16 en carga; no se documentan otras cuantizaciones en este paquete |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Pesos del checkpoint original de Mistral AI descargados en el primer arranque (no incluidos en la imagen Docker); formato concreto no disponible |
+| Hardware objetivo | Tenstorrent Blackhole: p300, p150x4, p300x2 (minimo dos dispositivos) |
+| Servidor | vLLM con plugin de Tenstorrent, API compatible con OpenAI en puerto 20000 |
+| Tamano del repo (paquete) | 5,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El paquete sirve el decodificador de texto de Devstral Small 2, un modelo denso de 24B de Mistral disenado para flujos de trabajo de ingenieria de software. La informacion proporcionada no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO; estos datos corresponden al modelo base y no se reproducen aqui. Lo que si se documenta es la integracion de despliegue: vLLM v0.26.0 como motor de inferencia, el plugin vllm-tt-plugin sobre Tenstorrent y una capa compatible con la API de OpenAI.
+La arquitectura es la del checkpoint original `mistralai/Devstral-Small-2-24B-Instruct-2512` (revision de pesos `55c5b41e`): un transformer decoder-only denso de 24B parametros especializado en codigo y flujos agenticos. El checkpoint almacena los pesos en FP8 E4M3 y este paquete los desquantiza a bfloat16 durante la carga para su ejecucion sobre Blackhole. Ademas del decodificador de texto, el checkpoint incluye una torre de vision Pixtral que este paquete no sirve; las peticiones con imagenes se rechazan explicitamente en lugar de responderse ignorando la imagen.
 
-La innovacion tecnica del paquete es la adaptacion de los kernels de prefill y decodificacion a la malla de dies de Blackhole. Los pesos y la cache KV caben en un die de 32 GB, pero el grid de prefill del MLP se selecciona igual para uno y para cuatro dies, lo que provoca desbordamiento de L1 en configuracion mono-die. Por eso los perfiles validos requieren dos o cuatro dies. El pipeline de build no publica el commit exacto de tt-metal ni de vllm-tt-plugin (se indica que el arbol estaba "sucio", con cambios sin commitear incluidos en la imagen), aunque si se publica el digest de `code/` (`71a2d227e4520616`, primeros 16 digitos de sha256).
+No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo base; deben consultarse en la model card de Mistral AI. La innovacion tecnica de este paquete no reside en el modelo sino en su despliegue: integracion con vLLM sobre mallas de dispositivos Blackhole (P300, P150x4, P300x2), perfiles de servicio con distintos `max_num_seqs` y `max_model_len`, parser de tool calling de Mistral y compilacion de kernels en el primer arranque (aproximadamente 360 s). El paquete se genero con tt-model-manager 0.1.0 (esquema de manifiesto 5.1).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento orientado a tareas de programacion.
-- Edicion multi-fichero y exploracion de repositorios dentro de un flujo agentico.
-- Tool calling / function calling: acepta payloads `tools` con formato OpenAI y responde con `finish_reason: tool_calls`.
-- Ejecucion de agentes de multiples pasos apoyada en las llamadas a herramientas.
-- Servicio mediante endpoint compatible con OpenAI (chat completions) en el puerto 20000 por defecto.
-- Capacidad multilingue: no confirmada en la informacion proporcionada.
-- Vision: no soportada. La torre Pixtral no se ha portado; las entradas de imagen no estan disponibles.
-- No se documentan modos especiales adicionales (thinking mode, audio) en la informacion proporcionada.
+- Generacion de texto y codigo en el contexto de ingenieria de software: exploracion de repositorios, edicion multi-fichero y tareas de refactorizacion.
+- Tool calling / function calling habilitado con el parser `mistral`: las peticiones con `tools` devuelven `tool_calls` con argumentos en JSON y `finish_reason: tool_calls`; el resultado se devuelve como mensaje `role: tool`.
+- Flujos agenticos de varios pasos sobre una API compatible con OpenAI (chat completions, completions y `/v1/models`).
+- Servicio concurrente limitado: hasta 4 secuencias simultaneas en perfil `p300`, 8 en `p150x4` y 32 en `p300x2`.
+- No es un modelo de razonamiento: no se configura parser de razonamiento ni se emiten bloques de pensamiento.
+- Sin soporte de vision en este paquete, pese a que el checkpoint incluya torre Pixtral.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Refactorizacion de codigo asistida: el modelo puede recibir una funcion y reescribirla (por ejemplo, para convertirla en generador) y devolver el resultado mediante el endpoint compatible con OpenAI, integrándose en un IDE o CLI.
-- Agentes de ingenieria de software: dado que soporta tool calling y edicion multi-fichero, puede conectarse a herramientas de sistema de ficheros, terminal o Git para aplicar cambios en un repositorio de forma autonoma.
-- Automatizacion de revisiones de codigo: enviando diffs y contexto del repositorio, el modelo puede generar comentarios y sugerencias sobre los cambios antes de fusionarlos.
-- Generacion de tests unitarios: a partir del codigo fuente y su interfaz, el modelo puede producir casos de prueba, apoyandose en herramientas para escribir los ficheros resultantes en el arbol del proyecto.
-- Migracion de codigo entre frameworks o versiones: con contexto de hasta 65536 tokens en los perfiles de cuatro dies, puede procesar modulos completos y proponer la traduccion a una API nueva.
-- Asistente de documentacion tecnica: puede resumir y documentar modulos a partir de su codigo y estructura, generando docstrings o entradas de changelog.
-- Despliegue on-premise sobre Tenstorrent: organizaciones que ya operan hardware Blackhole pueden servir el modelo localmente con tool calling sin depender de GPU NVIDIA, usando los perfiles `p300`, `p150x4` o `p300x2`.
+- Asistente de codigo agentico en un repositorio: el modelo explora ficheros, propone y aplica ediciones en varios archivos y encadena llamadas a herramientas a traves de la API compatible con OpenAI, adecuado por su entrenamiento especifico en tareas de ingenieria de software.
+- Automatizacion de tareas de mantenimiento de codigo: generacion de parches, actualizacion de dependencias o migraciones de API en un pipeline interno, usando el tool calling para leer y escribir ficheros mediante herramientas externas.
+- Integracion en un IDE o editor con backend propio: el servidor vLLM en el puerto 20000 acepta peticiones chat completions estandar, de modo que un plugin del editor puede apuntar a el sin adaptadores adicionales.
+- Evaluacion de modelos de codigo sobre aceleradores alternativos: el paquete permite medir latencia y throughput de un modelo de 24B en Blackhole con `vllm bench serve`, util para comparar con despliegues en GPU.
+- Prototipado de agentes de software en un host unico: con contexto de 65.536 tokens en `p150x4` o `p300x2`, un agente puede mantener el estado de una sesion larga de exploracion y edicion sin truncar el historial.
+- Generacion de codigo en lote pequeno: el perfil `p300x2` admite hasta 32 secuencias concurrentes, lo que permite servir a un equipo reducido o ejecutar tareas batch de generacion de tests y documentacion tecnica.
+- Laboratorio de investigacion en serving heterogeneo: util para estudiar el comportamiento de vLLM y sus plugins sobre mallas de dispositivos Tenstorrent, incluida la compilacion de kernels en el primer arranque.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de latencia o throughput, y la model card se limita a describir los perfiles de servicio y la procedencia del build.
+La model card menciona un barrido de latencia en bucle cerrado de los tres perfiles de texto, medido el 2026-10-07 sobre 2 x Blackhole p300c (4 dispositivos), con concurrencias de 1 a 32 flujos, prompts de exactamente ISL tokens y salida fijada a OSL tokens con `ignore_eos`. Sin embargo, la informacion proporcionada se interrumpe antes de incluir la tabla de resultados.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Datos de rendimiento operativo conocidos:
+
+| Metrica | Valor |
+|---|---|
+| Tiempo de primer arranque (compilacion de kernels) | ~360 s |
+| Dispositivos minimos | 2 |
+| Concurrencia maxima por perfil | 4 (`p300`), 8 (`p150x4`), 32 (`p300x2`) |
+| Contexto maximo por perfil | 32.768 (`p300`), 65.536 (`p150x4` y `p300x2`) |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent Blackhole. Perfiles soportados: `p300` (2 dies), `p150x4` (4 dies, por defecto) y `p300x2` (4 dies, etiqueta QB2), segun la model card.
-- No se admite un solo die: los pesos y la cache KV caben en un die de 32 GB, pero una matmul de prefill desborda la L1, por lo que el minimo es de dos dies.
-- Memoria por die: 32 GB segun la descripcion del problema de L1.
-- Limites por perfil: `p300` permite `max_num_seqs` 4 y `max_model_len` 32768; `p150x4` permite `max_num_seqs` 8 y `max_model_len` 65536; `p300x2` permite `max_num_seqs` 32 y `max_model_len` 65536.
-- Despliegue: mediante `tt-model pull` y `tt-model serve` (tt-model-manager 0.1.0), con servidor compatible con OpenAI. La primera puesta en marcha compila kernels para el dispositivo, lo que tarda varios minutos; el servidor esta listo cuando registra `Application startup complete`.
-- VRAM en GPU, latencia y throughput: no disponible en la informacion proporcionada. Este paquete esta pensado para Tenstorrent, no para GPU.
+- Hardware obligatorio: Tenstorrent Blackhole, en configuracion p300, p150x4 o p300x2. Minimo dos dispositivos; validado sobre 2 x Blackhole p300c (4 dispositivos).
+- No se ejecuta sobre GPU convencional (A100, H100, RTX 4090) ni sobre CPU con este paquete: la imagen y el plugin de vLLM son especificos de Tenstorrent. Para GPU, debe usarse el checkpoint original de Mistral AI con vLLM estandar.
+- VRAM estimada: no aplica; el modelo reside en la memoria de los dispositivos Blackhole. El paquete pesa 5,1 GB, pero los pesos se descargan aparte en el primer arranque.
+- Software: CLI de Tenstorrent (`tt`, instalable con `uv tool install tenstorrent`), Docker y acceso a un host Blackhole con al menos dos dispositivos.
+- Despliegue: `tt serve anirud/devstral-small-2-24b-instruct-2512` o, sin la CLI, `tt-model serve anirud/devstral-small-2-24b-instruct-2512`. El servidor escucha en el puerto 20000 o el siguiente libre.
+- Perfiles: `p300` (dos dies, una tarjeta), `p150x4` (cuatro dies en linea, perfil por defecto) y `p300x2` (los mismos cuatro dies etiquetados como dos tarjetas p300, QB2).
+- Latencia y throughput: no disponibles en la informacion proporcionada (la tabla del barrido no se incluye).
 
 ## Comparativa con modelos similares
 
-| Opcion | Parametros | Contexto expuesto | Hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Plataforma | Notas |
 |---|---|---|---|---|---|
-| Este paquete (anirud/devstral-small-2-24b-instruct-2512) | 24B | 32768 / 65536 tokens segun perfil | Tenstorrent Blackhole (minimo 2 dies) | no disponible | Paquete publicado en Hugging Face |
-| `mistralai/Devstral-Small-2-24B-Instruct-2512` (modelo base) | 24B | no disponible en esta informacion | GPU / otros backends | no disponible en esta informacion | Pesos en Hugging Face |
-| Otros modelos de codigo de ~24-32B de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Devstral Small 2 24B (este paquete) | 24B denso | 65.536 (32.768 en `p300`) | Apache 2.0 | Tenstorrent Blackhole | Solo texto, tool calling, bring-up comunitario |
+| mistralai/Devstral-Small-2-24B-Instruct-2512 | 24B denso | no disponible en la informacion | Apache 2.0 | GPU (vLLM estandar) | Checkpoint original de Mistral AI; incluye torre de vision |
+| Otros modelos de codigo de ~24B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este paquete con alternativas de la misma categoria.
+La comparacion con alternativas de la misma categoria (por ejemplo, otros modelos de codigo de aproximadamente 20-30B) no puede completarse con rigor porque la informacion proporcionada no incluye sus especificaciones ni resultados de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El port es solo texto: la torre de vision Pixtral no se ha portado y no se admiten entradas de imagen.
-- Requiere como minimo dos dies de Blackhole; no existe perfil mono-die, lo que limita su uso en equipos mas pequenos.
-- El commit de tt-metal y de vllm-tt-plugin no esta publicado y la imagen incluye cambios sin commitear (arbol "sucio"), lo que reduce la reproducibilidad exacta del build.
-- Licencia no especificada en el repositorio; antes de un uso comercial es necesario comprobar la licencia del modelo base en su repositorio original.
-- No se documentan idiomas soportados ni datos de sesgo o alucinacion en la informacion proporcionada.
-- La primera ejecucion compila kernels y tarda varios minutos, lo que afecta a arranques en frio.
-- Al ser una publicacion con 0 descargas y 0 likes en el momento de la consulta, no existe validacion de la comunidad sobre su estabilidad en produccion.
-- El tamano del repositorio (1,7 GB) no incluye los pesos; estos se descargan aparte en la cache de Hugging Face.
+- Bring-up experimental de la comunidad: no es una distribucion oficial de Mistral AI ni de Tenstorrent; el autor del paquete es `anirud` y el modelo tiene 0 descargas y 0 likes en el momento de la ficha.
+- Solo texto: las peticiones con imagenes se rechazan aunque el checkpoint incluya torre Pixtral.
+- No es un modelo de razonamiento: no emite bloques de pensamiento ni dispone de parser de razonamiento.
+- Contexto reducido a 32.768 tokens en el perfil `p300`, frente a 65.536 en los otros dos.
+- Concurrencia limitada: 4, 8 o 32 secuencias segun perfil; no esta pensado para servir a muchos usuarios simultaneos.
+- Dependencia estricta de hardware Tenstorrent Blackhole; no hay ruta de despliegue en GPU ni CPU con este paquete.
+- Primer arranque lento (~360 s) por compilacion de kernels; requiere Docker y la CLI de Tenstorrent.
+- Advertencia espuria de transformers sobre un patron de regex incorrecto al cargar el tokenizer con el backend de Hugging Face; segun la model card no requiere accion, pero conviene verificarla en cada entorno.
+- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion proporcionada; deben asumirse los del modelo base de Mistral AI.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un paquete de terceros conviene revisar los terminos del checkpoint original y del software de Tenstorrent utilizado.
+- Idiomas soportados no disponibles: no se puede garantizar el comportamiento en castellano sin evaluacion previa.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/anirud/devstral-small-2-24b-instruct-2512
+- Paquete en Hugging Face: https://huggingface.co/anirud/devstral-small-2-24b-instruct-2512
 - Modelo base: https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512
+- Revision de pesos del modelo base: `55c5b41e98c2dbd21b0c8afffc540dcfc9eb5128`
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- vLLM v0.26.0: https://github.com/vllm-project/vllm/releases/tag/v0.26.0
+- CLI de Tenstorrent (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

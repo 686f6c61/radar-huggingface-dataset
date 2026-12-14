@@ -2,93 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B Heretic LowVRAM Laptop es una cuantización GGUF personalizada del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen (Alibaba). Esta variante concreta la publica el usuario teragron y parte de la versión "Heretic" (abliterated, con el comportamiento de rechazo eliminado) que distribuye synthetic0x. El objetivo del autor es hacer viable un modelo de aproximadamente 55.500 millones de parámetros totales en un portátil de 2019 con solo 6 GB de VRAM y 16 GB de RAM, mediante una recuantización selectiva de los expertos enrutados.
+Qwen4-35B-A3B-Heretic-LowVRAM-Laptop-GGUF es una cuantizacion GGUF de la version "Heretic" (abliterada, sin censura) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario teragron. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.037.607.040 parametros totales y aproximadamente 3.000 millones de parametros activos por token (de ahi el sufijo A3B). La particularidad de esta ficha es que no se trata de un modelo nuevo, sino de una receta de cuantizacion orientada a ejecutar los 35B completos en un portatil con solo 6 GB de VRAM (GTX 1660 Ti Max-Q) y 16 GB de RAM, sin poda ni destilacion.
 
-La innovación no está en el modelo base sino en la receta de cuantización: solo se recuantizan los expertos de las capas intermedias (4 a 35), dejando el resto de tensores intactos. Esto reduce el archivo a 24,4 GB (3,77 bits por peso) y permite que una parte mayor del modelo resida en RAM en lugar de leerse desde el SSD. El autor reporta 20-25 tok/s en caliente sobre una GTX 1660 Ti Max-Q de 6 GB, con una ventana de contexto de 64k tokens usando caché KV en q8_0.
+La receta consiste en recuantizar unicamente los pesos de los expertos de las capas intermedias (4 a 35) un escalon por debajo (Q3_K a Q2_K, Q4_K a Q3_K), manteniendo intacto el resto de la red. Esto ahorra 3,3 GB, que es exactamente la diferencia entre que el modelo quepa en RAM o tenga que leer desde el SSD. Segun el autor, el resultado queda a 1-2 puntos del modelo en precision completa en los benchmarks publicados.
 
-Es relevante porque demuestra que un MoE de 35B activos (3B activos por token) puede ejecutarse en hardware de gama baja mediante una combinación de offload selectivo de expertos a CPU, mmap de la tabla de embeddings y cuantización diferenciada por tensor. La licencia es Apache 2.0, lo que facilita su uso comercial.
+Es relevante ahora porque demuestra que un MoE de 35B con contexto de 64k puede funcionar como agente de codigo en hardware consumer de 2019, a unos 20 tok/s, con un 91,5 en HumanEval. La licencia es Apache 2.0, heredada del modelo base, y los pesos estan en formato GGUF para llama.cpp.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) |
-| Parámetros totales | 55.518.065.792 (~55,5B) |
-| Parámetros activos | ~3B (según nombre A3B) |
-| Longitud de contexto | 64k tokens (configurado con caché KV q8_0 en 6 GB) |
-| Tipos de cuantización | Q3_K_M-slim (3,77 bpw); recuantización selectiva Q2_K/Q3_K en expertos de capas 4-35 |
+| Arquitectura | Transformer MoE (mezcla de expertos), base Qwen4-35B-A3B |
+| Parametros totales | 35.037.607.040 (35B) |
+| Parametros activos | ~3B por token (sufijo A3B del modelo base) |
+| Longitud de contexto | 64k configurado en la receta (`-c 65536`); el modelo base anuncia 1M nativo segun fuentes de la comunidad |
+| Tipos de cuantizacion | Q3_K_M "slim" (expertos de capas 4-35 degradados a Q2_K) + tabla de embeddings per-layer Q4_0; tambien disponible en un solo fichero Q3_K_M slim |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp, build b12977) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con aproximadamente 55,5B de parámetros totales y unos 3B activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso del mismo tamaño. Esta variante GGUF no reentrena el modelo: parte de la versión Heretic de synthetic0x, que a su vez deriva de Qwen4-35B-A3B y a la que se le ha eliminado el comportamiento de rechazo (abliteration). No se dispone de detalles sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF/DPO en la información proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y unos 3B activos por token, lo que permite un throughput alto en CPU/GPU modestas. Segun la busqueda web de la comunidad, incorpora "Engram" y un contexto nativo de 1 millon de tokens, aunque la receta de esta ficha lo ejecuta con 64k por limitaciones de VRAM. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset en la informacion proporcionada.
 
-La contribución técnica de esta ficha es la receta de cuantización "slim": se recuantizan únicamente los expertos enrutados (`ffn_gate_exps`, `ffn_up_exps` a Q2_K y `ffn_down_exps` a Q3_K) de las capas 4 a 35, manteniendo el resto de tensores (atención, expertos compartidos, embeddings, salida) en su tipo original. Se usa una importance matrix y llama.cpp b12977. El autor señala que recuantizar un archivo ya cuantizado añade error de redondeo frente a partir de BF16, y que una versión basada en BF16 sería probablemente algo mejor. El proceso es reproducible byte a byte desde fuentes públicas.
+La variante Heretic es una version abliterada: se han eliminado las direcciones de rechazo del modelo original, de modo que responde a instrucciones que el modelo base rechazaria. Sobre esa version, teragron aplica una recuantizacion selectiva: parte del Q3_K_M de synthetic0x y su importance matrix, y degrada un escalon los pesos de los expertos de las capas 4 a 35, dejando el resto intacto. Los scripts de la receta estan en el directorio `recipe/` del repositorio y el autor indica que la reconstruccion es byte a byte identica (mismo SHA256). No se menciona RLHF ni DPO adicionales en esta receta.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno.
-- Generación de código: el autor reporta 90,2% en HumanEval con thinking desactivado.
-- Razonamiento con modo thinking (se puede activar con `--reasoning on` y acotar con `--reasoning-budget`).
-- Soporte de agentes y tool calling mediante plantilla Jinja (`--jinja`), orientado a harness tipo opencode.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Al estar abliterated, sigue instrucciones que el modelo original rechazaría.
+- Generacion de texto y razonamiento con modo "thinking" configurable (`--reasoning on --reasoning-budget 12000`).
+- Generacion de codigo de alta calidad: 91,5 en HumanEval y 87,0 en MBPP segun el autor.
+- Razonamiento matematico: 78,3% en AIME 2024+2025.
+- Soporte de tool calling y function calling (integracion con OpenCode, Continue, Aider mediante API compatible con OpenAI).
+- Capacidad de agente multi-paso: 19 de 20 tareas practicas resueltas con OpenCode en el portatil de prueba.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Sin censura (abliterado): responde a instrucciones que el modelo original rechaza.
+- Contexto largo de hasta 64k tokens en esta configuracion.
 
 ## Casos de uso
 
-- Asistente de código en portátil de gama baja: con 6 GB de VRAM y 16 GB de RAM se puede ejecutar un modelo de 35B MoE a 20-25 tok/s en caliente, suficiente para autocompletado y generación de funciones en un IDE local.
-- Agente de terminal (opencode): la configuración con `--jinja` y tool calling permite integrarlo en un harness de agente que ejecuta comandos y edita archivos, con presupuesto de razonamiento acotado para evitar bucles.
-- Prototipado offline sin GPU dedicada: al usar mmap y offload de expertos a CPU, se puede trabajar sin conexión en un equipo con 16 GB de RAM.
-- Evaluación de cuantizaciones: la receta reproducible y el script `make_slim_types.py` sirven para experimentar con recuantización selectiva por capas en otros MoE.
-- Generación de código en pipelines de CI/CD de bajo presupuesto: el rendimiento en HumanEval (90,2%) permite usarlo como generador de parches o tests en máquinas sin aceleradores de gama alta.
-- Investigación sobre alineación y abliteration: al ser una variante sin rechazo, permite estudiar el comportamiento del modelo base frente a instrucciones sensibles en entornos controlados.
+- Agente de codigo en portatil: con `--n-cpu-moe 31` y 6 GB de VRAM, el modelo resuelve tareas de edicion de codigo en local a unos 20 tok/s, suficiente para flujos de trabajo interactivos con OpenCode o Aider.
+- Asistente de programacion en IDE: se apunta cualquier cliente compatible con OpenAI (Continue, Aider) a `http://127.0.0.1:8080/v1` y se obtiene autocompletado y refactorizacion con contexto de 64k, sin enviar codigo a la nube.
+- Automatizacion de tareas de refactorizacion larga: el contexto de 64k y la herramienta `writef` del harness permiten escribir ficheros largos por partes sin perder coherencia.
+- Prototipado de agentes con tool calling: el harness incluye un agente OpenCode ligero con 4 herramientas (run, read, write, replace) y guardas de bucle, adecuado para experimentar con agentes en hardware modesto.
+- Generacion de codigo en pipelines de CI/CD: al ser Apache 2.0 y ejecutable en CPU/GPU consumer, puede integrarse en runners autoalojados para revision de parches o generacion de tests.
+- Investigacion sobre alineacion y seguridad: al ser una version abliterada, sirve para estudiar el comportamiento de modelos sin rechazo y comparar con el modelo base.
+- Uso educativo y experimentation con MoE: permite estudiar el comportamiento de un MoE de 35B con solo 6 GB de VRAM, util para docencia e investigacion con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-| Modelo | HumanEval | HumanEval+ | Configuración |
-|---|---|---|---|
-| Esta cuantización (3,77 bpw) | 90,2 | 87,8 | thinking off, greedy, prompt chat EvalPlus |
-| Qwen4-35B-A3B BF16 (Gamb3) | 86,3 | no disponible | completion-style, greedy |
-| Q4 (Gamb3) | 83,5 | no disponible | completion-style, greedy |
-| IQ2 (Gamb3) | 72,9 | no disponible | completion-style, greedy |
+Datos publicados por el autor en la model card (cuantizacion frente a precision completa del modelo base):
 
-Rendimiento medido por el autor en GTX 1660 Ti Max-Q 6 GB, i7-9750H, 16 GB RAM: 20-25 tok/s en caliente, 13 tok/s de media en benchmark en frío. La primera respuesta de una sesión es más lenta (~6 tok/s) mientras el sistema carga el modelo en RAM. En batería la GPU se limita a 300 MHz y la velocidad cae a 1-7 tok/s.
+| Benchmark | Esta cuantizacion | Precision completa |
+|---|---|---|
+| HumanEval / HumanEval+ | 91,5 / 87,8 | 86,3 / 90,2 |
+| MBPP / MBPP+ | 87,0 / 73,5 | no disponible |
+| AIME 2024 + 2025 | 78,3% | 80,0% |
+| MMLU-Pro (560 preguntas) | 83,0% | 83,9% |
+| IFEval (strict / loose) | 81,3 / 86,5 | 81,0% |
+| LiveCodeBench v6 (175) | 44,0% (facil 93%, medio 52%, dificil 13%) | no comparable |
+
+Notas del autor: los benchmarks de razonamiento se ejecutaron con esfuerzo `high`, presupuesto de 16k tokens de thinking, temp 1.0 y top-p 0.95; los de codigo con thinking desactivado y decodificacion greedy. La ejecucion de referencia se hizo en una RTX 5090 alquilada (200 tok/s) con el mismo fichero; en el portatil, HumanEval dio 90,2 / 87,8. El ruido entre ejecuciones es notable: AIME dio 47 frente a 48 y LiveCodeBench medio 27 frente a 32 en dos pasadas. La plantilla "omni" de DavidAU empeora el codigo con thinking desactivado (HumanEval 91,5 a 73,8) y no se recomienda para agentes.
 
 ## Requisitos de hardware
 
-- VRAM: 6 GB es el mínimo probado (GTX 1660 Ti Max-Q). El archivo pesa 24,4 GB y reside mayoritariamente en RAM y SSD.
-- RAM: 16 GB de sistema; el autor recomienda cerrar aplicaciones que consuman RAM porque cada GB libre reduce la lectura desde SSD.
-- GPU recomendadas: GTX 1660 Ti 6 GB (probada); cualquier GPU con 6 GB o más debería funcionar, aunque no se han publicado pruebas en otras.
-- Consumer GPU: sí, cabe en GPUs de 6 GB mediante offload de expertos a CPU (`--n-cpu-moe 31`).
-- Despliegue: llama.cpp (llama-server, b12977), con `--load-mode mmap`, `-ot per_layer_token_embd=CPU`, `-fa on`, `-ctk/-ctv q8_0`, `--cache-ram 1024`.
-- Latencia y throughput: 20-25 tok/s en caliente; 13 tok/s de media en frío; ~6 tok/s en la primera respuesta.
+- VRAM: 6 GB suficientes con la configuracion recomendada (`--n-cpu-moe 31`); el resto del modelo reside en RAM del sistema.
+- RAM: 16 GB recomendados; el autor advierte que la cache de prompt por defecto puede consumir hasta 8 GB y recomienda `--cache-ram 1024`.
+- GPU probada: GTX 1660 Ti Max-Q de 6 GB en un portatil de 2019 (i7-9750H, 16 GB DDR4, NVMe, Windows 11).
+- Cabe en GPU consumer: si, en tarjetas de 6 GB o mas; con mas VRAM se puede reducir `--n-cpu-moe` para acelerar.
+- Despliegue: llama.cpp (build b12977) con `llama-server`; API compatible con OpenAI en el puerto 8080. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Throughput: ~20 tok/s en el portatil de referencia; ~6 tok/s en la primera respuesta mientras carga el modelo; 1-7 tok/s con bateria (la GPU baja a 300 MHz); 200 tok/s en una RTX 5090.
+- Ficheros: `Qwen4-35B-A3B-Heretic-Q3_K_M-slim-main.gguf` (13,6 GB) + `Qwen4-35B-A3B-Heretic-ple-Q4_0.gguf_file` (10,7 GB), o un unico `...-slim.gguf` (24,4 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | HumanEval | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | HumanEval | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este GGUF (Q3_K_M-slim) | 55,5B totales / ~3B activos | 64k | 90,2 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B BF16 (Gamb3) | 55,5B totales / ~3B activos | no disponible | 86,3 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B Q4 (Gamb3) | 55,5B totales / ~3B activos | no disponible | 83,5 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B IQ2 (Gamb3) | 55,5B totales / ~3B activos | no disponible | 72,9 | Apache 2.0 | Hugging Face |
+| Esta cuantizacion (Heretic LowVRAM) | 35B (3B activos) | 64k en esta receta | 91,5 | Apache 2.0 | GGUF en HF |
+| Qwen4-35B-A3B (base, precision completa) | 35B (3B activos) | 1M nativo segun comunidad | 86,3 | Apache 2.0 | HF |
+| Qwen4-35B-A3B-Heretic-GGUF (synthetic0x) | 35B (3B activos) | no disponible | no disponible | Apache 2.0 | GGUF en HF |
+
+No se dispone de datos de benchmarks de otras alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: se ha eliminado el comportamiento de rechazo, por lo que puede producir contenido que el modelo original bloquearía. La responsabilidad de uso recae en el usuario.
-- La recuantización parte de un archivo ya cuantizado, lo que añade error de redondeo; una versión basada en BF16 sería probablemente mejor.
-- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones específicas de fiabilidad en esta variante.
-- Con thinking activado y sin límite, problemas algorítmicos difíciles pueden consumir 30k+ tokens sin responder; se recomienda `--reasoning-budget 12000`.
-- El rendimiento depende fuertemente del hardware: en batería la velocidad cae a 1-7 tok/s.
-- Idiomas soportados no disponibles en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero la naturaleza uncensored puede implicar obligaciones legales según jurisdicción.
-- Solo se ha probado en un portátil concreto (GTX 1660 Ti Max-Q, i7-9750H, 16 GB); el comportamiento en otros equipos no está verificado.
+- Modelo sin censura (abliterado): sigue instrucciones que el modelo original rechaza; la responsabilidad de uso recae en el usuario.
+- Recuantizado desde Q3_K_M, no desde BF16; una build basada en BF16 de la misma receta seria probablemente algo mejor.
+- Los numeros de velocidad provienen de un unico portatil (GTX 1660 Ti Max-Q, i7-9750H, 16 GB DDR4, NVMe, Windows 11) y no son extrapolables.
+- Ruido alto en benchmarks de razonamiento: diferencias de 1-5 puntos entre ejecuciones no son significativas.
+- LiveCodeBench v6 en dificultad alta es bajo (13%), lo que indica un limite real del modelo en problemas complejos.
+- La plantilla "omni" de DavidAU degrada el rendimiento en codigo con thinking desactivado; no recomendada para agentes.
+- Requiere enchufar el cargador: con bateria la GPU baja a 300 MHz y la velocidad cae a 1-7 tok/s.
+- Idiomas soportados no documentados en esta ficha.
+- Licencia Apache 2.0 permite uso comercial, pero el caracter abliterado puede implicar riesgos de cumplimiento en entornos corporativos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/teragron/Qwen4-35B-A3B-Heretic-LowVRAM-Laptop-GGUF
+- Modelo en Hugging Face: https://huggingface.co/teragron/Qwen4-35B-A3B-Heretic-LowVRAM-Laptop-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión Heretic de origen: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF
-- Cuantizaciones de referencia (Gamb3): https://huggingface.co/Gamb3/Qwen4-35B-A3B-GGUF
-- llama.cpp: no disponible en la información proporcionada (se menciona la versión b12977)
+- Heretic GGUF de synthetic0x: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF
+- Hilo de r/LocalLLaMA sobre Qwen4-35B-A3B: http://go/v1/AV7kLWJ_cRdvax-xAAFw-Bx5aPn663a-L7DZVi9OgkzCELfWBzx3S7sK-7JRERZsTyna-eFyxP9PmmcMCRhCRKJhzzQtOqnzZr6Ewlc0NEJdapHXjxYkavtpi5EN7LFvxgGb2STYKlVo8Ulf6zZRqF1sL3glyV2XhjNXKIe1rWHgp-pCL28WqZ-nd5IdYylX97FGKGftaqkXmQYvqjjQVNWC8DO63A2RFrFbhyHJ1ryjctO_25CX0GZcF5GYpilchn3-v1RPsMoRS0KWKkOubwiZHgI

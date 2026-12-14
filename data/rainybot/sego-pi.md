@@ -2,91 +2,89 @@
 
 ## Resumen
 
-SeGo-pi es una colección de políticas robóticas PI0 ajustadas (fine-tuned) a partir de los pesos base oficiales de PI0 en formato PyTorch. El modelo lo desarrolla el usuario RainyBot y se distribuye como una colección de checkpoints independientes, uno por tarea y por época de entrenamiento, empaquetados como unidades de inferencia autocontenidas. Cada directorio de tarea incluye los pesos del modelo, las estadísticas de normalización correspondientes, el tokenizador y la configuración de interfaz necesaria para ejecutar la política.
+SeGo-pi es una coleccion de politicas de robotica (policies) ajustadas mediante fine-tuning sobre el modelo base pi0, distribuidas en formato PyTorch con pesos safetensors. Lo desarrolla el usuario RainyBot y esta orientado a dos plataformas roboticas concretas: RealMan y xTrainer2. El repositorio no contiene un modelo de lenguaje general, sino un conjunto de checkpoints especializados por tarea y por robot, junto con las instrucciones de carga y las estadisticas de normalizacion necesarias para su uso.
 
-La relevancia del modelo reside en que expone checkpoints de políticas robóticas reales entrenadas sobre dos tareas concretas ("phone" y "transfer_dropper"), con múltiples épocas disponibles (epoch-24, 30, 35 y 40 para phone; epoch-30 y epoch-60 para transfer_dropper). El autor declara explícitamente que no se reclaman resultados de evaluación en bucle cerrado sobre robot real, lo que convierte esta ficha en una referencia de disponibilidad de pesos más que de rendimiento validado.
+El modelo se enmarca en el ecosistema openpi (la libreria de Physical Intelligence para politicas de robotica basadas en pi0), y hereda la arquitectura de ese modelo base. Las tareas cubiertas son de manipulacion: entrega de botella con la mano derecha y clasificacion de cubos en RealMan; tareas de telefono y "Transfer Dropper" en xTrainer2. Para cada tarea se publican varios checkpoints correspondientes a distintas epocas de entrenamiento (40, 50 y 60 en RealMan; siete checkpoints repartidos entre las dos tareas de xTrainer2).
 
-Arquitectónicamente se apoya en PI0, un modelo de política robótica basado en transformer con componentes derivados de Gemma, distribuido en safetensors y orientado a inferencia mediante la implementación OpenPI. El tamaño del repositorio es de 38,9 GB, coherente con múltiples checkpoints de pesos completos.
+La relevancia de esta ficha es acotada: se trata de un artefacto de investigacion y despliegue para robotica de manipulacion, no de un modelo conversacional. El repositorio ocupa 84,3 GB, lo que refleja la presencia de multiples checkpoints de un modelo de vision-lenguaje-accion (VLA). La licencia es compuesta: Apache 2.0 combinada con los terminos de uso de Gemma, lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de política robótica PI0 (base PI0 PyTorch, componentes derivados de Gemma) |
+| Arquitectura | Vision-lenguaje-accion (VLA) basada en pi0 (openpi); transformer con entrada visual y de lenguaje y salida de acciones |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en safetensors sin indicar variantes cuantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0-and-gemma-terms (OpenPI Apache-2.0; componentes Gemma sujetos a Gemma Terms of Use) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en safetensors, presumiblemente en precision de entrenamiento) |
+| Idiomas soportados | no disponible (las instrucciones de tarea son en ingles segun los nombres de tarea de la model card) |
+| Licencia | other (Apache 2.0 y terminos de Gemma) |
 | Formato de pesos | safetensors (PyTorch) |
-| Pipeline | robotics |
-| Dimensiones de estado/acción | 16 dimensiones (xyz absoluto del efector final, cuaternión xyzw, gripper; brazo izquierdo seguido del derecho), rellenadas a 32 |
-| Horizonte de acción | 32 pasos |
-| Resolución de imagen (tareas phone y transfer_dropper) | 320 (exportaciones históricas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en PI0, una arquitectura de política robótica de tipo transformer que combina componentes derivados de Gemma con cabezas de acción específicas para control de robot. Los checkpoints incluidos en esta colección son ajustes (fine-tunes) sobre los pesos base oficiales de PI0 en PyTorch, entrenados por el autor sobre datos de robot real para dos tareas: "phone" y "transfer_dropper". No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+SeGo-pi se construye sobre pi0, el modelo de vision-lenguaje-accion de openpi, que combina un codificador visual, un modelo de lenguaje preentrenado y un cabezal de acciones que genera comandos motores de forma continua. El autor no detalla en la model card el numero de parametros, la composicion del dataset de fine-tuning ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta disponible.
 
-Un detalle técnico destacable es el empaquetado autocontenido de cada checkpoint: cada directorio de tarea y época incluye pesos, estadísticas de normalización, tokenizador y configuración de interfaz (`inference_config.json`). El estado y la acción usan coordenadas absolutas del efector final (xyz), cuaternión xyzw y gripper, con 16 dimensiones reales rellenadas a 32, y un horizonte de acción de 32 pasos. Las tareas phone y transfer_dropper emplearon exportaciones de imagen a resolución 320, separadas de experimentos posteriores a resolución nativa. Los bundles públicos contienen únicamente ficheros de inferencia; los estados completos de optimizador y RNG permanecen en checkpoints locales de entrenamiento.
+Lo que si se documenta es la organizacion del entrenamiento por plataforma y tarea. En RealMan se publican checkpoints en las epocas 40, 50 y 60 para cada una de las dos tareas (entrega de botella con la mano derecha y clasificacion de cubos), con un cargador compartido bajo `realman/shared/` y un catalogo en `realman/catalog.json`. En xTrainer2 se publican siete checkpoints repartidos entre las tareas "Phone" y "Transfer Dropper", con catalogo en `xtrainer/tasks.json`. Se conserva una revision anterior del layout de xTrainer2 (`1c9c223`). La existencia de estadisticas de normalizacion por robot y tarea es un requisito tecnico relevante: sin ellas, las acciones generadas no son interpretables por el controlador del robot.
 
 ## Capacidades
 
-- Control de robot mediante políticas de imitación entrenadas sobre tareas concretas (phone y transfer_dropper).
-- Inferencia autocontenida: cada checkpoint incluye pesos, normalización, tokenizador y configuración de interfaz.
-- Salida de acciones con horizonte de 32 pasos sobre 16 dimensiones (rellenadas a 32) para efector final y gripper.
-- Integración con la implementación OpenPI (`RainyRobo/openpi`) mediante `scripts/serve_policy.py`.
-- Múltiples épocas disponibles por tarea para comparación de checkpoints (phone: 24, 30, 35, 40; transfer_dropper: 30, 60).
-- No se documentan capacidades de tool calling, agentes, multilingüismo, visión general, audio ni modo de razonamiento.
+- Generacion de acciones motoras para manipulacion robotica a partir de observaciones visuales e instrucciones de tarea.
+- Ejecucion de tareas especificas de manipulacion: entrega de botella con la mano derecha y clasificacion de cubos (RealMan); telefono y Transfer Dropper (xTrainer2).
+- Integracion con la pila openpi y el cargador PyTorch del autor.
+- Multiples checkpoints por tarea para seleccionar el punto de entrenamiento mas adecuado (epocas 40, 50 y 60 en RealMan).
+- Soporte de normalizacion por robot y tarea, necesaria para la correcta interpretacion de las acciones.
+- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni modo de razonamiento explicito; no disponibles.
 
 ## Casos de uso
 
-- Investigación en políticas robóticas de imitación: usar los checkpoints de phone y transfer_dropper como línea base reproducible para comparar épocas y configuraciones de normalización en entornos de laboratorio.
-- Reproducción de inferencia PI0 en PyTorch: desplegar `serve_policy.py` con la configuración `pi0_xtrainer2_phone_eef` o `pi0_xtrainer2_transfer_dropper_eef` para validar el pipeline OpenPI extremo a extremo.
-- Manipulación de objetos tipo "transfer dropper": emplear el checkpoint epoch-60 (run completo de 60 épocas) para tareas de transferencia de objetos pequeños con efector final.
-- Tareas de interacción con teléfono: usar phone epoch-40 (última versión archivada) como referencia para políticas de manipulación de dispositivos.
-- Estudio de convenciones de coordenadas y gripper: aprovechar las estadísticas de normalización empaquetadas para analizar el efecto de las convenciones de dataset sobre el rendimiento de la política.
-- Base para fine-tuning adicional: partir de los pesos PI0 ajustados incluidos para extender la política a nuevas tareas manteniendo las convenciones de estado/acción documentadas.
-- Validación de infraestructura de serving: probar latencia y throughput del stack OpenPI con checkpoints reales antes de escalar a despliegues mayores.
+- Manipulacion en laboratorio con RealMan: usar los checkpoints de la tarea de entrega de botella para reproducir el experimento de handover con la mano derecha, seleccionando la epoca 40, 50 o 60 segun la curva de exito observada.
+- Clasificacion de objetos con RealMan: emplear los checkpoints de "cube ranking" para tareas de ordenacion de cubos en entornos controlados de investigacion.
+- Despliegue en xTrainer2 para tareas de telefono: cargar los checkpoints correspondientes y aplicar las estadisticas de normalizacion del robot para evaluar el comportamiento en la tarea "Phone".
+- Tarea "Transfer Dropper" en xTrainer2: comparar los siete checkpoints disponibles para identificar la configuracion con menor error de seguimiento.
+- Reproducibilidad de experimentos: el catalogo JSON y las instrucciones por plataforma permiten descargar un unico checkpoint y replicar resultados sin bajar los 84,3 GB completos.
+- Base para nuevo fine-tuning: partir de estos pesos ajustados como inicializacion para tareas de manipulacion similares en las mismas plataformas roboticas.
+- Evaluacion comparativa de politicas VLA: usar los checkpoints de distintas epocas para estudiar el efecto del numero de pasos de entrenamiento en el exito de la tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explícitamente que no se reclama ningún resultado de evaluación en bucle cerrado sobre robot real.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se indican parámetros totales ni variantes cuantizadas).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Viabilidad en GPU de consumo: no disponible; el tamaño del repositorio (38,9 GB) corresponde a múltiples checkpoints, no a un único modelo, por lo que el requisito por checkpoint es menor pero no cuantificado.
-- Opciones de despliegue: implementación OpenPI (`RainyRobo/openpi`) mediante `scripts/serve_policy.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (84,3 GB) incluye multiples checkpoints, no un unico modelo; la huella de un checkpoint individual es menor pero no se especifica.
+- GPU recomendadas: no disponibles. Por la naturaleza de pi0 y el volumen de pesos, se requiere una GPU con memoria suficiente para el checkpoint completo; no se confirma compatibilidad con GPUs de consumo.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: carga via PyTorch y la pila openpi, con el cargador compartido `realman/shared/` para RealMan y las instrucciones de `xtrainer/README.md` para xTrainer2. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SeGo-pi (RainyBot) | no disponible | no disponible | sin evaluación en bucle cerrado declarada | apache-2.0-and-gemma-terms | Hugging Face, 38,9 GB, 0 descargas |
-| PI0 base (oficial) | no disponible | no disponible | no disponible en esta información | sujeta a términos del proyecto original | pesos base oficiales PyTorch citados como origen |
-| Alternativas de política robótica open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SeGo-pi | no disponible | no disponible | Politicas VLA para RealMan y xTrainer2 | Apache 2.0 + terminos Gemma | Hugging Face (RainyBot/SeGo-pi) |
+| pi0 (openpi) | no disponible | no disponible | Politica VLA general de robotica | no disponible | openpi (Physical Intelligence) |
+| Otros fine-tunes de pi0 | no disponible | no disponible | Manipulacion robotica | variable | Hugging Face |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de evaluación en bucle cerrado: el autor no reclama resultados de rendimiento sobre robot real, por lo que no hay garantía de comportamiento en despliegue.
-- Checkpoints específicos por tarea: las políticas están entrenadas para phone y transfer_dropper; no se documenta generalización a otras tareas.
-- Resolución de imagen fija a 320 en las tareas incluidas, lo que limita su uso con pipelines de resolución nativa posteriores.
-- Convenciones estrictas de estado/acción: es obligatorio preservar las convenciones de coordenadas del dataset y del gripper, así como usar las estadísticas de normalización empaquetadas con cada tarea.
-- Tokenizador empaquetado para reproducibilidad: la inferencia offline requiere colocarlo en la caché usada por la implementación OpenPI compatible.
-- Model cards por checkpoint copiadas de archivos originales pueden referirse a repositorios standalone originales; deben usarse el layout y las instrucciones de esta colección.
-- Los bundles públicos solo contienen ficheros de inferencia; no incluyen estados de optimizador ni RNG.
-- Licencia mixta: OpenPI es Apache-2.0, pero los componentes derivados de Gemma están sujetos a Gemma Terms of Use, con implicaciones para uso comercial que deben revisarse en `LICENSE` y `LICENSE_GEMMA.txt`.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de uso en producción.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado en la información disponible.
+- El modelo esta especializado en dos plataformas roboticas concretas y en cuatro tareas; no es un modelo de proposito general y fallara fuera de ese dominio.
+- Sin las estadisticas de normalizacion correctas por robot y tarea, las acciones generadas no son utilizables por el controlador.
+- No se documentan sesgos, pero al ser un fine-tune sobre pi0 hereda las limitaciones del modelo base, no detalladas aqui.
+- Riesgo de alucinacion en el sentido de generar acciones no validas fisicamente; no se documenta ningun mecanismo de seguridad o filtrado.
+- Licencia compuesta: Apache 2.0 y terminos de uso de Gemma. Es imprescindible revisar `LICENSE` y `LICENSE_GEMMA.txt` antes de cualquier uso comercial, que puede estar restringido por los terminos de Gemma.
+- El autor no publica numero de parametros, contexto, dataset de entrenamiento ni metricas; la evaluacion en produccion requiere validacion propia.
+- Repositorio de 84,3 GB con multiples checkpoints; conviene descargar solo el checkpoint necesario mediante el catalogo.
+- Sin descargas ni likes en el momento de la consulta: no hay validacion externa de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RainyBot/SeGo-pi
-- Licencia Gemma Terms of Use: https://huggingface.co/RainyBot/SeGo-pi/blob/main/LICENSE_GEMMA.txt
-- Implementación compatible OpenPI: `RainyRobo/openpi` (referenciada en la model card; URL no disponible en la información proporcionada)
+- Modelo en Hugging Face: https://huggingface.co/RainyBot/SeGo-pi
+- Revision anterior del layout de xTrainer2: https://huggingface.co/RainyBot/SeGo-pi/tree/1c9c223674eb70e746fd5b77d90f869ef0af041a
+- Licencia: https://huggingface.co/RainyBot/SeGo-pi/blob/main/LICENSE
+- Terminos de uso de Gemma: https://huggingface.co/RainyBot/SeGo-pi/blob/main/LICENSE_GEMMA.txt
+- README de RealMan: realman/README.md (dentro del repositorio)
+- README de xTrainer2: xtrainer/README.md (dentro del repositorio)
+- openpi (libreria base): no disponible en la informacion proporcionada

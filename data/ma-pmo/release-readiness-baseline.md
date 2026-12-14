@@ -2,56 +2,56 @@
 
 ## Resumen
 
-`release-readiness-baseline` es un conjunto de clasificadores y regresores tabulares de scikit-learn desarrollados por el usuario `ma-pmo`. Su funcion es leer el estado de un release de Jira tal como estaba 14 o 28 dias antes de su fecha de publicacion y responder a dos preguntas: que probabilidad hay de que mas de la mitad de los issues abiertos se retrasen (`mostly_slipped`) y cual sera la tasa de retraso (`slip_rate`). Es la pieza a nivel de release del proyecto MA-PMO, complementaria del modelo `ma-pmo/release-slip-baseline`, que opera a nivel de issue.
+Release Readiness Baseline es un modelo tabular de clasificación y regresión desarrollado por el colectivo ma-pmo, orientado a la gestión de proyectos y publicado bajo licencia CC-BY-4.0. No es un modelo de lenguaje ni una red neuronal profunda: se trata de un conjunto de estimadores de scikit-learn (gradient boosting con calibración sigmoide, junto con regresores de referencia) que leen el estado de una release de Jira en un momento dado (14 o 28 días antes de la fecha de entrega) y estiman dos magnitudes: la probabilidad de que más de la mitad de las incidencias abiertas se retrasen y el porcentaje esperado de retraso.
 
-El modelo no es una red neuronal ni un transformer: son pipelines de gradient boosting serializados con `skops`, entrenados sobre el dataset `ma-pmo/jira-release-readiness`, derivado del Public Jira Dataset (MSR 2022), con historico mayoritariamente de Red Hat y Apache. La version recomendada (v2) combina caracteristicas de release de las versiones v1 y v2 y aplica calibracion sigmoide con validacion cruzada de 5 folds, lo que produce probabilidades calibradas (ECE de 0,045 a k=14 y 0,030 a k=28).
+El modelo resuelve un problema concreto de las revisiones go/no-go en equipos de ingeniería: cuantificar la preparación de una release con una señal calibrada en lugar de una impresión subjetiva. Se apoya en el dataset ma-pmo/jira-release-readiness y es el complemento a nivel de release del modelo ma-pmo/release-slip-baseline, que opera a nivel de incidencia individual. La versión v2, recomendada, incorpora características de release de v1 y v2 y se distribuye en formato skops con un tamaño de repositorio de 0,1 GB.
 
-Es relevante para equipos de ingenieria y PMO que quieran una senal cuantitativa temprana de riesgo de entrega sin depender de un LLM: el modelo es pequeno (repo de 0,1 GB), se ejecuta en CPU, es reproducible (MA-PMO 0.9.0 regenera exactamente los ficheros de metricas) y publica intervalos de confianza por bootstrap pareado. Su limitacion principal es el dominio: fue entrenado sobre historicos de Jira de proyectos open source y su calibracion debe verificarse antes de usarlo en produccion propia.
+Es relevante ahora porque demuestra un patrón útil para equipos que quieren integrar señales predictivas en sus flujos de trabajo sin depender de infraestructura de GPU ni de APIs de terceros: los artefactos se cargan con skops y se ejecutan en CPU con scikit-learn, lo que facilita su despliegue en pipelines internos de CI/CD o en herramientas de gestión de proyectos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting tabular (scikit-learn) con calibracion sigmoide; regresores v1 tambien incluidos |
-| Parametros totales | no disponible (modelos de arboles; el tamano depende del numero de estimadores y hojas) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular, no secuencial) |
-| Tipos de cuantizacion | no disponible (no aplica a modelos de arboles; serializacion nativa `skops`) |
-| Idiomas soportados | no disponible (no procesa texto libre; consume caracteristicas tabulares) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | `.skops` (skops.io); metricas en JSON; scripts de entrenamiento en Python |
+| Arquitectura | Gradient boosting con calibración sigmoide (clasificador v2); regresores de referencia en v1 |
+| Parámetros totales | No disponible (modelo tabular; no aplica el concepto de parámetros de red neuronal) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo tabular; opera sobre un vector de características por release) |
+| Tipos de cuantización | No disponible (no aplica; el formato skops no usa cuantización de pesos) |
+| Idiomas soportados | No disponible (no procesa texto libre; consume características tabulares de Jira) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | skops (archivos `classifier_v2_k14.skops`, `classifier_v2_k28.skops`, entre otros) |
 
 ## Arquitectura y entrenamiento
 
-Cada estimador es un pipeline de scikit-learn sobre caracteristicas tabulares extraidas del estado del release en el punto de corte (k = 14 o k = 28 dias antes de la fecha de publicacion). Los clasificadores v2 usan gradient boosting con 200 iteraciones, learning rate 0,05 y un minimo de 20 muestras por hoja, seguido de calibracion sigmoide con 5 folds sobre las caracteristicas de release v1 y v2. Los clasificadores v1 usan solo caracteristicas v1. El regresor v1 de `slip_rate` emplea 300 iteraciones con el mismo learning rate y minimo de hojas. Todo se entreno con scikit-learn 1.9 y semilla 0.
+El modelo es un conjunto de estimadores de scikit-learn. El clasificador v2 combina gradient boosting con calibración sigmoide aplicada sobre las características de release de las versiones v1 y v2, y produce la probabilidad de que la release se retrase mayoritariamente (`mostly_slipped`). Se distribuyen dos variantes temporales, k14 y k28, correspondientes a la lectura del estado de Jira 14 y 28 días antes de la fecha de entrega. Además de los clasificadores, el repositorio incluye clasificadores v1, regresores v1 de `slip_rate` (con recorte a [0, 1]) y los scripts de entrenamiento y evaluación (`train_readiness_v2.py`, `train_readiness.py`) junto con sus módulos importados.
 
-La particion temporal es estricta: el 70 % de releases mas antiguos (hasta 2017) para entrenamiento y el 30 % mas reciente (2017-2021) para test, de modo que ninguna release de test es anterior a una de entrenamiento. Una innovacion destacable es la decision de no enviar el regresor v2: en el 20 % mas reciente de releases de entrenamiento su MAE fue peor que usar directamente la columna `issue_risk_mean` del dataset (0,115 frente a 0,108 a k=14; 0,114 frente a 0,113 a k=28), por lo que la v2 recomienda esa columna como estimador de la tasa de retraso. El repositorio incluye los scripts `train_readiness.py` y `train_readiness_v2.py`, que con MA-PMO 0.9.0 reproducen exactamente los ficheros de metricas.
+El entrenamiento se realizó sobre el dataset ma-pmo/jira-release-readiness, con particiones temporales: el conjunto de test contiene releases posteriores a cualquier release de entrenamiento, lo que evita fuga de información temporal. Una decisión técnica destacable de la v2 es que el porcentaje de retraso no se estima con un regresor propio, sino con la columna `issue_risk_mean` del dataset (la media del riesgo de retraso de las incidencias planificadas, calculada por un modelo de incidencias as-of). El regresor v2 entrenado resultó peor en el 20 % más reciente de las releases de entrenamiento (MAE de 0,115 frente a 0,108 con k = 14; 0,114 frente a 0,113 con k = 28), por lo que no se distribuye. No se documentan en la información disponible detalles sobre el volumen de releases de entrenamiento ni sobre técnicas de regularización más allá de la calibración.
 
 ## Capacidades
 
-- Clasificacion binaria calibrada de `mostly_slipped` (probabilidad de que mas de la mitad de los issues abiertos se retrasen) a horizontes de 14 y 28 dias.
-- Estimacion de la tasa de retraso del release mediante `issue_risk_mean` (recomendado en v2) o mediante el regresor v1 con recorte a [0, 1].
-- Prediccion por lotes sobre dataframes de pandas: `predict_proba` sobre las columnas de `feature_names_in_`.
-- Serializacion segura con `skops.io`, con inspeccion previa de tipos no confiables mediante `get_untrusted_types`.
-- Reproducibilidad completa del entrenamiento y de las metricas con la version fijada de MA-PMO.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto: es un modelo tabular puro.
-- No tiene capacidades multilingues porque no consume texto.
+- Clasificación binaria calibrada: estima P(que más de la mitad de las incidencias abiertas de una release se retrasen) a partir de características tabulares del estado de Jira.
+- Predicción del porcentaje de retraso: mediante la columna `issue_risk_mean` recortada a [0, 1], con MAE de 0,107 (k = 14) y 0,114 (k = 28) en test.
+- Dos horizontes temporales: variantes k14 y k28 para lecturas a 14 y 28 días de la fecha de entrega.
+- Calibración de probabilidades: ECE de 0,045 (k = 14) y 0,030 (k = 28) en test, con buena correspondencia entre probabilidad predicha y frecuencia observada por encima de 0,5.
+- Integración con el ecosistema Python: carga mediante `skops.io.load` y uso directo con `predict_proba` sobre un DataFrame de pandas.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es un modelo tabular de propósito específico.
+- Capacidades multilingües: no aplica, ya que no procesa lenguaje natural.
 
 ## Casos de uso
 
-- Planificacion de releases en Jira: ejecutar el clasificador v2 a D-28 sobre el estado actual del release para obtener una probabilidad calibrada de que la mayoria de issues se retrase y decidir si conviene recortar alcance con antelacion.
-- Seguimiento semanal de riesgo: recalcular a D-14 la probabilidad y la tasa esperada de retraso (`issue_risk_mean`) para comparar la evolucion del riesgo entre dos puntos de corte y detectar deterioro.
-- Priorizacion de recursos de QA: usar la tasa esperada de retraso para dimensionar el esfuerzo de verificacion adicional en las releases con mayor riesgo estimado.
-- Comunicacion a stakeholders: aportar una probabilidad calibrada (ECE de 0,045 a k=14) en lugar de una estimacion subjetiva del equipo, con intervalos de confianza publicados.
-- Benchmark interno de procesos: comparar la calibracion del modelo sobre releases historicas propias frente a las metricas de referencia del autor y detectar desviaciones sistematicas en el proceso de entrega.
-- Integracion en pipelines de CI/CD o dashboards: al ser un modelo de 0,1 GB que corre en CPU con scikit-learn, puede invocarse desde un job programado que consulte la API de Jira, construya el dataframe de caracteristicas y publique la prediccion en un panel de PMO.
-- Analisis post-mortem: contrastar la prediccion a D-28 con el resultado real de releases pasadas para evaluar la utilidad de la senal en la organizacion.
+- Revisión go/no-go de releases: antes de una reunión de aprobación, el equipo carga el clasificador k14 o k28, calcula `p_mostly_slipped` sobre el estado actual de Jira y usa la probabilidad calibrada como señal objetiva para decidir si se mantiene la fecha o se replanifica.
+- Planificación de capacidad y comunicación a stakeholders: con `expected_slip_rate` (vía `issue_risk_mean`) se puede estimar qué fracción del alcance comprometido llegará tarde y anticipar la comunicación a producto o dirección con una cifra respaldada por datos.
+- Priorización de releases en un portfolio: ejecutando el modelo sobre todas las releases activas de una organización se obtiene un ranking de riesgo que permite concentrar esfuerzos de QA y gestión en las más comprometidas.
+- Automatización en pipelines de CI/CD: al ser un artefacto skops cargable en CPU, el modelo puede ejecutarse como paso programado (por ejemplo, un job diario) que publique la probabilidad de retraso en un panel interno o en el propio ticket de release.
+- Investigación y reproducción metodológica: los scripts de entrenamiento y evaluación incluidos, junto con `metrics_v2.json`, permiten reproducir los resultados y adaptar el enfoque a otros sistemas de seguimiento de incidencias.
+- Comparación de horizontes temporales: usando conjuntamente k14 y k28 se puede analizar cómo evoluciona el riesgo de una release en las dos semanas previas a la entrega y detectar deterioros tardíos.
+- Formación de equipos de PMO: sirve como ejemplo documentado de cómo convertir datos de Jira en una señal calibrada, con intervalos de confianza bootstrap y comparación pareada entre versiones del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test (releases posteriores a cualquiera de entrenamiento). No verificados de forma independiente (`verified: false`).
+Resultados declarados por el autor en el model-index y en la model card (split de test, releases posteriores a las de entrenamiento; métricas no verificadas de forma independiente).
 
-Clasificador `mostly_slipped`:
+Clasificador de "release mostly made it":
 
 | k | Modelo | PR-AUC [IC 95 %] | ROC-AUC | Brier | ECE |
 |---|---|---|---|---|---|
@@ -62,61 +62,55 @@ Clasificador `mostly_slipped`:
 | 28 | Clasificador v1 | 0,627 [0,542; 0,715] | 0,88 | 0,100 | 0,036 |
 | 28 | Clasificador v2 | 0,667 [0,587; 0,749] | 0,90 | 0,094 | 0,030 |
 
-Estimacion de la tasa de retraso (`slip_rate`):
+Estimación del porcentaje de retraso:
 
-| k | Metodo | MAE [IC 95 %] | Spearman | R² |
+| k | Método | MAE [IC 95 %] | Spearman | R² |
 |---|---|---|---|---|
-| 14 | Proporcion marcada por A4 | 0,180 [0,167; 0,194] | 0,41 | −0,11 |
+| 14 | Proporción marcada A4 | 0,180 [0,167; 0,194] | 0,41 | −0,11 |
 | 14 | Regresor v1 | 0,129 [0,121; 0,139] | 0,69 | 0,39 |
 | 14 | `issue_risk_mean` (v2) | 0,107 [0,098; 0,116] | 0,76 | 0,53 |
-| 28 | Proporcion marcada por A4 | 0,186 [0,174; 0,198] | 0,37 | −0,06 |
+| 28 | Proporción marcada A4 | 0,186 [0,174; 0,198] | 0,37 | −0,06 |
 | 28 | Regresor v1 | 0,128 [0,119; 0,136] | 0,72 | 0,45 |
 | 28 | `issue_risk_mean` (v2) | 0,114 [0,106; 0,122] | 0,77 | 0,56 |
 
 Diferencias pareadas v2 frente a v1 (bootstrap sobre las mismas releases de test, IC 95 %):
 
-| k | MAE de tasa de retraso (`issue_risk_mean` − regresor v1) | PR-AUC de `mostly_slipped` (clasificador v2 − v1) |
+| k | MAE del porcentaje de retraso (`issue_risk_mean` − regresor v1) | PR-AUC de "made it" (clasificador v2 − v1) |
 |---|---|---|
 | 14 | −0,023 [−0,030; −0,016] | +0,071 [+0,018; +0,120] |
 | 28 | −0,014 [−0,021; −0,008] | +0,040 [+0,009; +0,067] |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: los modelos de arboles de scikit-learn no requieren GPU; el repositorio completo ocupa 0,1 GB.
-- Memoria RAM: no disponible de forma explicita; por el tamano del modelo y del dataset de caracteristicas, un entorno con unos pocos GB de RAM es suficiente en la practica.
-- GPU recomendadas: no aplica. No hay soporte CUDA ni ventaja medible por usar GPU.
-- Cabe en cualquier portatil consumer y en entornos de CI/CD de recursos modestos.
-- Opciones de despliegue: carga directa con `skops.io` en Python, servicio FastAPI o Flask envolviendo `predict_proba`, o ejecucion como job programado. No aplica vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM: no requiere GPU; la inferencia se ejecuta en CPU con scikit-learn.
+- GPU recomendadas: ninguna; no aplica.
+- Cabe en cualquier equipo consumer: el repositorio completo ocupa 0,1 GB y los artefactos skops individuales son de tamaño reducido.
+- Opciones de despliegue: scripts de Python con `skops.io.load` y `predict_proba`, integración en jobs programados, servicios internos o notebooks; no aplican vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles de forma explícita; por la naturaleza del estimador (gradient boosting sobre un vector de características por release) la inferencia es de milisegundos por release en CPU, aunque el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | PR-AUC (k=14) | Licencia | Disponibilidad |
+| Modelo | Tipo | Horizonte | PR-AUC (k = 14) | ROC-AUC (k = 14) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `ma-pmo/release-readiness-baseline` | Gradient boosting tabular | no disponible | no aplica | 0,586 | CC BY 4.0 | Hugging Face |
-| `ma-pmo/release-slip-baseline` | Modelo tabular a nivel de issue | no disponible | no aplica | no disponible | no disponible en la informacion | Hugging Face |
-| Regresor v1 incluido en el repo | Gradient boosting tabular | no disponible | no aplica | no aplica (estima `slip_rate`, MAE 0,129 a k=14) | CC BY 4.0 | Hugging Face |
-| Proporcion marcada por A4 (referencia) | Heuristica | no aplica | no aplica | no aplica (MAE 0,180 a k=14) | no aplica | Referencia del autor |
+| ma-pmo/release-readiness-baseline (v2) | Clasificador tabular de release | 14 y 28 días | 0,586 | 0,91 | CC-BY-4.0 | Hugging Face |
+| ma-pmo/release-slip-baseline | Modelo de riesgo a nivel de incidencia | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Tasa base del dataset | Referencia trivial | 14 y 28 días | 0,132 (k = 14); 0,182 (k = 28) | 0,50 | No aplica | Incluida en la evaluación del autor |
 
-No se dispone de informacion sobre otros modelos publicos comparables de prediccion de retrasos de releases en Jira.
+No se dispone de información sobre otros modelos comparables de terceros para esta tarea concreta en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre historicos de Jira de proyectos open source, mayoritariamente Red Hat y Apache: la calibracion puede no transferirse a organizaciones con procesos, tamanos de equipo o politicas de versionado distintas.
-- Solo unas 700 releases de test, por lo que los intervalos de confianza son anchos (por ejemplo, PR-AUC a k=14 entre 0,485 y 0,690).
-- El modelo predice riesgo; no identifica causas ni recomienda acciones para evitar un retraso.
-- La calidad de la prediccion depende de que las caracteristicas de entrada se construyan exactamente como en el dataset de entrenamiento (`feature_names_in_`); desviaciones en la extraccion invalidan la calibracion.
-- No procesa texto libre: no puede leer descripciones de issues ni comentarios, solo caracteristicas tabulares precalculadas.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de extrapolacion silenciosa fuera de la distribucion de entrenamiento.
-- Sesgos conocidos: no documentados de forma explicita; cabe esperar sesgo hacia los patrones de los proyectos del dataset original.
-- Licencia CC BY 4.0: permite uso comercial con atribucion. El codigo MA-PMO subyacente es AGPL-3.0 con licencia comercial disponible (contacto indicado por el autor: mjinttt@gmail.com), lo que conviene revisar si se redistribuye el pipeline de entrenamiento.
-- Las metricas del model-index figuran como no verificadas (`verified: false`); deben tratarse como resultados declarados por el autor.
-- Antes de usar las probabilidades en produccion, el propio autor recomienda verificar la calibracion sobre releases propias.
+- Sesgos conocidos: el modelo se entrena con datos de Jira de una organización concreta (ma-pmo) y puede no generalizar a otros equipos, flujos de trabajo o convenciones de etiquetado de incidencias.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero las predicciones son estimaciones estadísticas y pueden ser erróneas; no deben usarse como única base para decisiones de negocio.
+- Limitaciones de calibración: por debajo de 0,5 la curva de fiabilidad es ruidosa porque cada bin contiene entre 1 y 17 releases; esas probabilidades deben interpretarse con cautela.
+- Dependencia temporal: el modelo asume que la relación entre el estado de Jira y el retraso se mantiene estable; cambios en procesos, plantillas o políticas de planificación pueden degradar su rendimiento.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; es necesario citar al autor y la licencia al redistribuir el modelo o trabajos derivados.
+- Caveat de producción: el formato skops requiere revisar los tipos no confiables con `get_untrusted_types` antes de cargar el artefacto, tal como advierte la propia model card.
+- Idiomas: no disponible, ya que el modelo no procesa texto; cualquier dependencia lingüística recae en las características tabulares de entrada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ma-pmo/release-readiness-baseline
-- Dataset de entrenamiento: https://huggingface.co/datasets/ma-pmo/jira-release-readiness
-- Modelo complementario a nivel de issue: https://huggingface.co/ma-pmo/release-slip-baseline
-- Public Jira Dataset (MSR 2022): no disponible como enlace directo en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Dataset: https://huggingface.co/datasets/ma-pmo/jira-release-readiness
+- Modelo complementario a nivel de incidencia: https://huggingface.co/ma-pmo/release-slip-baseline
+- Colección de datasets y modelos de MA-PMO: https://huggingface.co/collections/ma-pmo/ma-pmo-all-datasets-and-models-6b00ecf0a34e42bafa2866a6

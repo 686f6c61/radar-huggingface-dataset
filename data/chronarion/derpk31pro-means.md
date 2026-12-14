@@ -2,89 +2,92 @@
 
 ## Resumen
 
-`chronarion/derpk31pro-means` no es un modelo de lenguaje completo, sino un artefacto auxiliar derivado de Kimi K3.1 Pro (Moonshot AI). Contiene una tabla de medias por experto para cada una de las 92 capas MoE del modelo base: un tensor por capa de forma `[896, 3584]` en bfloat16, donde cada fila representa la salida media de un experto enrutado en el espacio latente de esa capa. El repositorio ocupa 0,6 GB y se distribuye exclusivamente en safetensors.
+Derpk31pro-means es un repositorio de artefactos auxiliares para el modelo Kimi K3.1 Pro de Moonshot AI, publicado por el usuario chronarion. No se trata de un modelo entrenado de forma independiente, sino de dos tablas de tensores que contienen la salida media de cada experto enrutado del modelo base, capa por capa. Estas tablas alimentan la herramienta derpk31pro, un runner de inferencia que sirve Kimi K3.1 Pro en hardware modesto (una sola DGX Station) sustituyendo las elecciones de experto mas debiles por su salida media ponderada, lo que reduce aproximadamente a la mitad el coste computacional del descarte.
 
-El artefacto está pensado para el runner `derpk31pro` de su autor, que sirve Kimi K3.1 Pro en una única DGX Station. Cuando el sistema descarta las elecciones de experto de menor peso para un token concreto, en lugar de no aportar nada suma la salida media del experto descartado multiplicada por el peso de la elección, lo que segun el autor reduce aproximadamente a la mitad el coste de dicho descarte.
+El modelo base es un transformer de tipo mixture-of-experts (MoE) con 92 capas, cada una con 896 expertos, lo que suma 82.432 expertos en total. El repositorio ocupa 1,2 GB y contiene dos ficheros safetensors de 591 MB cada uno: una tabla de medias directas (`k31-expert-means.safetensors`) y una tabla reajustada (`k31-fmeans.safetensors`) optimizada para el uso real que hace derpk31pro de las medias, con una reduccion de KLD de aproximadamente el 12 % respecto a la primera.
 
-Su relevancia es acotada pero tecnica: documenta una estrategia de aproximacion para inferencia MoE con expertos omitidos y publica las tablas necesarias para reproducirla. No es utilizable como modelo autonomo ni como punto de partida para fine-tuning; solo tiene sentido junto con el codigo de `derpk31pro` y los pesos originales de Kimi K3.1 Pro.
+Es relevante porque documenta una tecnica de compresion de inferencia poco habitual: en lugar de cuantizar pesos o podar expertos, se aproxima la contribucion de expertos descartados mediante una media precalculada, manteniendo la estructura del modelo intacta y operando sobre el checkpoint oficial en formato MXFP4. La licencia de las tablas es la Kimi K3 License, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tablas de medias por experto para un transformer MoE (Kimi K3.1 Pro); no es un modelo ejecutable |
-| Parametros totales | no disponible (el artefacto contiene 92 tensores de `[896, 3584]` en bfloat16) |
+| Arquitectura | Tablas de medias de expertos para un transformer MoE (modelo base: Kimi K3.1 Pro) |
+| Parametros totales | no disponible (el repositorio contiene solo tablas, no pesos del modelo) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los tensores se publican en bfloat16; el modelo base se ejecuta con expertos MXFP4 y activaciones de 8 bits) |
+| Tipos de cuantizacion | no disponible (los tensores se almacenan en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | Kimi K3 License (`license: other`, `license_name: kimi-k3-license`), copyright 2026 Moonshot AI |
-| Formato de pesos | safetensors (`k31-expert-means.safetensors`, 591 MB) |
+| Licencia | Kimi K3 License (license_name: kimi-k3-license, copyright 2026 Moonshot AI) |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El fichero no contiene pesos de un modelo, sino estadisticas agregadas de las activaciones internas de Kimi K3.1 Pro. Para cada capa MoE de la 1 a la 92 se almacena un tensor `[896, 3584]`: 896 filas corresponden a los expertos enrutados de esa capa y 3584 columnas al espacio latente del experto (la representacion enrutada antes de la proyeccion ascendente de la salida). La fila *e* de la capa *n* es la media de la salida del experto *e* sobre todos los tokens del texto de medida que lo seleccionaron.
+El repositorio no contiene un modelo entrenado, sino dos tablas derivadas del checkpoint oficial de Kimi K3.1 Pro. Cada tensor corresponde a una capa MoE, de `L1` a `L92`, con forma `[896, 3584]` en bfloat16. La fila *e* de la capa *n* es la salida media del experto *e* en el espacio latente enrutado de esa capa (antes de la proyeccion ascendente de la salida enrutada), promediada sobre todos los tokens del texto de medicion que seleccionaron dicho experto.
 
-La construccion se realizo ejecutando el checkpoint oficial (expertos en MXFP4 con activaciones de 8 bits, tal como esta previsto que se sirva) capa por capa con el runner de referencia de `derpk31pro` (`tools/runner`, opcion `--save-means`) sobre 64 ventanas de texto variado (codigo, conversacion, documentos, matematicas y otros dominios). Ese corpus se mantuvo fuera del conjunto de evaluacion KLD de `derpk31pro` para que las metricas de divergencia midan las medias fuera de muestra. En total se registraron 192,9 millones de selecciones de experto. Todos los expertos salvo uno de los 82.432 fueron seleccionados al menos una vez; la excepcion es el experto 368 de la capa 62, cuya fila queda a cero (un descarte de ese experto no aporta nada, igual que sin tablas).
+Las medias se obtuvieron ejecutando el checkpoint oficial (expertos en MXFP4 con activaciones de 8 bits) capa por capa con el runner de referencia de derpk31pro (`tools/runner`, flag `--save-means`) sobre 64 ventanas de texto variado: codigo, chat, documentos, matematicas y otros dominios, excluidos del conjunto de evaluacion KLD de derpk31pro para que las metricas sean fuera de muestra. En total se registraron 192,9 millones de selecciones. Todos los expertos salvo uno (el experto 368 de la capa 62) fueron seleccionados al menos una vez; esa fila queda a cero.
 
-La innovacion tecnica es la sustitucion de una omision por una aproximacion: en lugar de eliminar la contribucion de un experto descartado, se inyecta su salida media ponderada por el peso de la eleccion. Segun el autor, esto reduce aproximadamente a la mitad el coste de omitir expertos, a cambio de un sesgo hacia la respuesta promedio del experto.
+La tabla reajustada (`k31-fmeans.safetensors`) se ajusta especificamente para el uso que derpk31pro hace de las medias: cada fila se entrena sobre las selecciones que los niveles de derpk31pro sustituyen por la media, ponderadas por el cuadrado del peso de enrutamiento (normalizado por la salida enrutada del token), y el error se mide despues de la RMSNorm y la proyeccion ascendente posteriores a los expertos. El ajuste empleo 425.984 tokens de calibracion de once tipos de texto, incluyendo texto multilingue, codigo y chat, sin solapamiento con las filas de evaluacion KLD. En el runner de referencia reduce el KLD aproximadamente un 12 % frente a la primera tabla, a la misma velocidad. Los perfiles `default` y `nortx` de derpk31pro leen esta tabla; los perfiles `fast` leen la primera.
 
 ## Capacidades
 
-- No es un modelo generativo: no produce texto, codigo ni respuestas.
-- Proporciona tablas de medias por experto para las 92 capas MoE de Kimi K3.1 Pro.
-- Permite aproximar la contribucion de expertos omitidos durante la inferencia con `derpk31pro`.
-- Habilita la evaluacion de estrategias de descarte de expertos con un coste de error reducido.
-- Integrable unicamente mediante la variable `MEANS_DIR` del fichero `config.env` de `derpk31pro`.
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento por si mismo.
-- Capacidades multilingues: no disponibles (dependen del modelo base).
+- Aproximacion de expertos descartados: permite sustituir la contribucion de un experto no seleccionado por su salida media ponderada, reduciendo a la mitad el coste del descarte segun el autor.
+- Servicio de Kimi K3.1 Pro en hardware limitado: el runner derpk31pro sirve el modelo base en una sola DGX Station.
+- Dos variantes de tabla: una de medias directas para perfiles `fast` y una reajustada para perfiles `default` y `nortx`.
+- Integracion mediante variable de entorno `MEANS_DIR` en la configuracion de derpk31pro.
+- El repositorio no aporta capacidades propias de generacion: estas dependen integramente del modelo base Kimi K3.1 Pro.
 
 ## Casos de uso
 
-- Servicio de Kimi K3.1 Pro en hardware limitado: en una DGX Station unica, `derpk31pro` puede descartar expertos de menor peso y compensar con las medias de este repositorio para mantener la calidad dentro de un presupuesto de computo fijo.
-- Investigacion sobre enrutamiento MoE: las tablas permiten cuantificar cuanto se desvia la salida de un experto respecto a su media y disenar politicas de descarte basadas en esa desviacion.
-- Analisis de utilizacion de expertos: las 192,9 millones de selecciones registradas ofrecen una vision de que expertos se activan con mas frecuencia en distintos dominios (codigo, matematicas, documentos).
-- Reproducibilidad de experimentos de inferencia aproximada: el artefacto fija las medias de referencia para comparar variantes del runner sin reejecutar el modelo completo.
-- Diagnostico de capas y expertos infrautilizados: la fila a cero del experto 368 de la capa 62 es un ejemplo directo de experto nunca seleccionado en el corpus de medida.
-- Evaluacion de la divergencia KLD: al haberse generado con texto fuera del conjunto de evaluacion, las tablas sirven como base para medir la degradacion introducida por el descarte de expertos.
+- Despliegue de Kimi K3.1 Pro en una unica DGX Station: las tablas permiten a derpk31pro omitir expertos debiles sin perder del todo su contribucion, haciendo viable servir un MoE de gran tamano en hardware acotado.
+- Evaluacion de tecnicas de aproximacion de expertos: investigadores pueden comparar el KLD con y sin tablas de medias para medir el coste real del descarte de expertos.
+- Perfilado de rendimiento en produccion: los perfiles `fast` usan la tabla de medias directas para priorizar velocidad, mientras que `default` y `nortx` usan la reajustada para priorizar calidad.
+- Investigacion sobre enrutamiento MoE: las tablas permiten analizar que expertos se seleccionan con mas frecuencia y como se distribuye la carga entre las 92 capas.
+- Reproducibilidad de experimentos: el runner de referencia con `--save-means` permite regenerar las tablas sobre otros corpus y comparar con las publicadas.
+- Ajuste fino de calibracion: la tabla reajustada documenta el proceso de calibracion sobre 425.984 tokens, util como referencia para adaptar la tecnica a otros modelos MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona la reduccion aproximada a la mitad del coste de descartar expertos y la existencia de un conjunto de evaluacion KLD en `derpk31pro`, sin cifras concretas.
+| Metrica | Resultado |
+|---|---|
+| Selecciones de experto medidas | 192,9 millones |
+| Expertos cubiertos | 82.431 de 82.432 (el experto 368 de la capa 62 nunca fue seleccionado) |
+| Reduccion de KLD de la tabla reajustada frente a la directa | aproximadamente 12 % |
+| Tokens de calibracion de la tabla reajustada | 425.984 |
+| Ventanas de texto de medicion | 64 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el artefacto: 591 MB en bfloat16 para cargar `k31-expert-means.safetensors` en memoria.
-- VRAM para el modelo base: no disponible en la informacion proporcionada; el autor lo sirve en una unica DGX Station con expertos en MXFP4 y activaciones de 8 bits.
-- GPU recomendadas: no disponibles; el unico entorno mencionado es una DGX Station.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: exclusivamente el runner `derpk31pro` (repositorio `github.com/chronarion/derpk31pro`), configurando `MEANS_DIR` en `config.env`; la ruta por defecto del perfil es `/means/k31-expert-means.safetensors`.
-- Latencia y throughput: no disponibles.
+- El repositorio en si ocupa 1,2 GB y no requiere GPU para almacenarse; los tensores se cargan en memoria al servir el modelo base.
+- El modelo base Kimi K3.1 Pro esta pensado para ejecutarse en una sola DGX Station segun el autor, lo que implica un sistema con GPU de clase profesional (A100 o superior); no se detalla la VRAM exacta.
+- No se especifica si el modelo base cabe en GPU de consumo (RTX 4090 u otras); no disponible.
+- Opciones de despliegue: runner de referencia de derpk31pro (`tools/runner`) y los perfiles `default`, `nortx` y `fast` del propio derpk31pro. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor solo indica que la tabla reajustada mantiene la misma velocidad que la directa.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Tamano | Formato | Licencia | Uso |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `chronarion/derpk31pro-means` | Tablas de medias por experto de Kimi K3.1 Pro | 591 MB | safetensors (bfloat16) | Kimi K3 License | Solo con `derpk31pro` |
-| `moonshotai/Kimi-K3.1-Pro` | Modelo MoE completo | no disponible | no disponible (checkpoint oficial en MXFP4) | Kimi K3 License | Inferencia y fine-tuning |
-| Alternativas equivalentes de tablas de medias | no disponible | no disponible | no disponible | no disponible | no disponible |
+| derpk31pro-means (este repo) | tablas de 82.432 expertos | no disponible | aproximacion de expertos descartados | Kimi K3 License | Hugging Face |
+| Kimi K3.1 Pro (modelo base) | no disponible | no disponible | MoE con expertos MXFP4 | Kimi K3 License | Hugging Face |
+| Alternativas de compresion MoE (poda, cuantizacion) | no disponible | no disponible | poda o cuantizacion de pesos | variable | no disponible |
 
-No se conocen en la informacion proporcionada otros artefactos publicos del mismo tipo (tablas de medias por experto para inferencia aproximada) con los que establecer una comparacion tecnica.
+No se dispone de informacion sobre modelos comparables directos en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin los pesos de Kimi K3.1 Pro y el runner `derpk31pro` no produce ningun resultado.
-- La aproximacion introduce un sesgo hacia la salida media del experto; no reproduce la contribucion real de un token concreto.
-- El experto 368 de la capa 62 tiene la fila a cero por no haber sido seleccionado nunca; su descarte no recibe compensacion.
-- Las medias se calcularon sobre 64 ventanas de texto variado; dominios poco representados en ese corpus pueden tener medias menos fieles.
-- Licencia Kimi K3 License (copyright 2026 Moonshot AI): las tablas son obra derivada de los pesos de Kimi K3.1 Pro y heredan sus restricciones, incluida cualquier clausula de uso comercial del modelo base, que no se detalla en la informacion disponible.
-- Sin descargas ni likes en el momento de la consulta y creado el 2026-11-19: no hay validacion externa de la calidad de las tablas.
-- No se declaran idiomas soportados ni contexto; ambas propiedades dependen enteramente del modelo base.
-- Riesgo de alucinacion y sesgos: no aplicables al artefacto en si, pero heredados del modelo base cuando se usa en produccion.
+- Las tablas no constituyen un modelo autonomo: sin el checkpoint de Kimi K3.1 Pro y el runner derpk31pro no son utilizables.
+- La aproximacion por medias introduce error respecto a la salida exacta del experto; el autor cuantifica una reduccion de KLD del 12 % con la tabla reajustada, pero no se publican metricas de tareas downstream.
+- El experto 368 de la capa 62 tiene fila cero porque nunca fue seleccionado en el corpus de medicion; su descarte no aporta nada, igual que sin tablas.
+- Las medias dependen del corpus de medicion (64 ventanas de texto variado); su comportamiento en dominios muy distintos (por ejemplo, idiomas no representados) no esta caracterizado.
+- La licencia Kimi K3 License es de tipo "other" y hereda las restricciones del modelo base; deben revisarse los terminos antes de cualquier uso comercial.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, y procede de un autor individual (chronarion), no de Moonshot AI; la validacion independiente es limitada.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma del modelo base en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/chronarion/derpk31pro-means
-- Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Repositorio del runner: https://github.com/chronarion/derpk31pro
-- Licencia: `LICENSE` en el repositorio de Hugging Face (Kimi K3 License)
+- Repositorio en Hugging Face: https://huggingface.co/chronarion/derpk31pro-means
+- Modelo base Kimi K3.1 Pro: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
+- Repositorio de derpk31pro en GitHub: https://github.com/chronarion/derpk31pro

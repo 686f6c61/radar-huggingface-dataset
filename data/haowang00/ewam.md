@@ -2,102 +2,99 @@
 
 ## Resumen
 
-EWAM (Emergent Depth-Wise Specialization in a Unified Embodied Model) es un modelo unificado para robótica encarnada desarrollado por Hao Wang y colaboradores en Yinwang Intelligent Technology Co. Ltd. Procesa de forma conjunta tres flujos de tokens —vision-lenguaje, video futuro y acciones— dentro de un unico Diffusion Transformer con flow matching. Su aportacion principal es que, sin ningun diseno de etapas explicito, la corriente de accion aprende una especializacion por profundidad: las capas superficiales recuperan semantica de instruccion y escena actual desde el experto de vision-lenguaje, las intermedias se desplazan hacia representaciones de fotogramas futuros predichos y las profundas quedan dominadas por autoatencion de accion para el refinamiento motor.
+EWAM (Emergent Depth-Wise Specialization in a Unified Embodied Model) es un modelo encarnado ("embodied") unificado desarrollado por Hao Wang y un amplio equipo de coautores, descrito en el preprint arXiv 2609.39973. El modelo procesa de forma conjunta tokens de visión-lenguaje, de vídeo futuro y de acción dentro de un único Diffusion Transformer con flow matching, sin separar el sistema en módulos de percepción, predicción y control. La tesis central del trabajo es que, sin ningún diseño explícito de etapas, la corriente de acción aprende por sí sola una especialización en profundidad: las capas superficiales recuperan semántica de la instrucción y de la escena actual, las intermedias se desplazan hacia representaciones del fotograma futuro predicho y las profundas quedan dominadas por autoatención de acción para el refinamiento motor.
 
-El modelo tiene aproximadamente 8,8 mil millones de parametros y se construye sobre dos modelos base: Wan2.2-TI2V-5B (experto de video, ~5,00B) y Qwen3-VL-2B-Instruct (experto de vision-lenguaje, ~2,44B), a los que se anaden una fusion por proyecciones QKV por capa (~0,76B) y un experto de accion ligero (~0,64B). El repositorio ocupa 68,2 GB y se distribuye como checkpoints en formato DeepSpeed.
+El modelo se construye sobre dos componentes preexistentes: el backbone de generación de vídeo Wan2.2-TI2V-5B y el codificador visión-lenguaje Qwen3-VL-2B-Instruct. EWAM no redistribuye esos pesos; publica únicamente los checkpoints entrenados en formato DeepSpeed y remite a los repositorios oficiales para configuraciones, tokenizadores, VAE y codificador T5. El repositorio ocupa 85,2 GB e incluye cuatro checkpoints: uno de preentrenamiento multiorigen (fase 1), dos para RoboTwin 2.0 (clean-to-random e in-domain) y uno para LIBERO.
 
-Es relevante ahora porque aborda el problema de la fragmentacion en la robotica basada en modelos: en lugar de encadenar modulos separados de percepcion, prediccion y control, integra todo en un unico transformer con una mascara de atencion asimetrica, unificando acciones y estados en un espacio de 16 dimensiones con relleno para cubrir distintos cuerpos roboticos. Los resultados reportados en RoboTwin 2.0 y LIBERO son altos, si bien el modelo es muy reciente y no tiene descargas ni validacion externa todavia.
+Es relevante ahora porque aborda un problema abierto en robótica aprendida: cómo unificar comprensión semántica, anticipación visual y generación de acciones sin una arquitectura en cascada con etapas cableadas. Los resultados reportados en simulación son altos (98,8 % de media en LIBERO y 92,9 % en dominio en RoboTwin 2.0), y el modelo se distribuye con licencia Apache 2.0, lo que facilita su evaluación y reproducción por parte de la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer unificado con flow matching; tres flujos de tokens (video, vision-lenguaje, accion) con mascara de atencion asimetrica |
-| Parametros totales | ~8,8B (video ~5,00B + vision-lenguaje ~2,44B + fusion QKV ~0,76B + accion ~0,64B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Diffusion Transformer con flow matching; integra un backbone de vídeo Wan2.2-TI2V-5B y un codificador visión-lenguaje Qwen3-VL-2B-Instruct, con corriente de acción unificada |
+| Parametros totales | no disponible (el backbone de 5B de Wan2.2 no se incluye en el repo; el total del sistema no se detalla) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (los componentes Wan2.2 y Qwen3-VL conservan sus licencias originales) |
-| Formato de pesos | Checkpoints en directorio estilo DeepSpeed con `mp_rank_00_model_states.pt` |
+| Tipos de cuantizacion | no disponible (los checkpoints se publican en formato DeepSpeed, sin variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponibles (el componente Qwen3-VL-2B-Instruct aporta capacidades multilingües, pero el modelo card no declara idiomas) |
+| Licencia | Apache 2.0 para pesos y código de EWAM; Wan2.2 y Qwen3-VL conservan sus licencias originales |
+| Formato de pesos | Directorios estilo DeepSpeed con `mp_rank_00_model_states.pt`; los backbones deben descargarse por separado en sus formatos originales |
 
 ## Arquitectura y entrenamiento
 
-EWAM es un unico transformer desruidor (denoising transformer) que procesa tres corrientes de tokens de forma conjunta. El experto de video se inicializa desde Wan2.2-TI2V-5B y desruida los latentes de video futuro. El experto de vision-lenguaje se inicializa desde Qwen3-VL-2B-Instruct y se fusiona en cada capa mediante proyecciones QKV por capa. El experto de accion, un transformer ligero, desruida el fragmento de accion (action chunk). Las corrientes interactuan mediante una mascara de atencion asimetrica: los tokens de accion atienden a las tres corrientes, mientras que los tokens de video y de vision-lenguaje solo atienden dentro de su propia corriente. Las acciones y los estados se unifican en un espacio de 16 dimensiones con relleno, de modo que un solo modelo cubre distintos cuerpos roboticos; las dimensiones de relleno se enmascaran fuera de la perdida.
+EWAM es un Diffusion Transformer que aplica flow matching sobre tres flujos de tokens simultáneos: visión-lenguaje (procesados por el experto Qwen3-VL-2B-Instruct), vídeo futuro (generado con el backbone Wan2.2-TI2V-5B y su VAE) y acción. La innovación descrita es la especialización emergente en profundidad de la corriente de acción: capas superficiales que actúan como recuperación semántica de la instrucción y la escena, capas intermedias que se alinean con las representaciones del fotograma futuro predicho y capas profundas dominadas por autoatención de acción para el refinamiento motor. Esto sugiere que el modelo aprende de forma implícita una jerarquía percepción-antecipación-control sin supervisión por etapas.
 
-El modelo se publica en cuatro checkpoints: un preentrenamiento multi-fuente (etapa 1, usado como inicializacion), una variante RoboTwin 2.0 clean-to-random (16 GPU, batch efectivo 128, 20k pasos), una variante RoboTwin 2.0 in-domain (32 GPU, batch efectivo 256, 60k pasos) y una variante LIBERO (8 GPU, batch efectivo 64, 20k pasos). La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento se organiza en dos fases: una fase 1 de preentrenamiento multiorigen (checkpoint `pretrain/`) y una fase 2 de ajuste fino por benchmark (RoboTwin 2.0 clean-to-random, RoboTwin 2.0 in-domain y LIBERO). El modelo card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO; tampoco especifica si hubo decodificación especulativa u otras optimizaciones de inferencia. Los datos de robot real se reportan en el informe técnico para plataformas Franka, Dobot y Unitree G1-D.
 
 ## Capacidades
 
-- Generacion de acciones roboticas a partir de instrucciones en lenguaje natural y observacion visual actual.
-- Comprension de vision-lenguaje integrada mediante el experto derivado de Qwen3-VL-2B-Instruct.
-- Prediccion de fotogramas futuros de video (visual foresight) como representacion intermedia.
-- Control motor unificado en un espacio de accion/estado de 16 dimensiones con relleno, valido para multiples cuerpos roboticos.
-- Especializacion emergente por profundidad en la corriente de accion (semantica en capas superficiales, prediccion futura en capas intermedias, refinamiento motor en capas profundas).
-- Soporte de multiples plataformas roboticas: se reportan resultados en Franka, Dobot y Unitree G1-D (en el informe tecnico).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
+- Comprensión visión-lenguaje: interpreta instrucciones en lenguaje natural junto con la observación visual actual de la escena.
+- Anticipación visual: genera representaciones de fotogramas futuros como paso intermedio hacia la acción.
+- Generación de acciones motoras: produce secuencias de acción para control robótico en un único flujo de difusión.
+- Razonamiento multi-paso implícito: la especialización en profundidad sugiere un procesamiento jerárquico semántica → predicción → control, sin módulos separados.
+- Manipulación robótica en simulación: evaluado en RoboTwin 2.0 y LIBERO con tasas de éxito altas.
+- Transferencia a robots reales: resultados reportados en Franka, Dobot y Unitree G1-D en el informe técnico.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente autónomo general: no disponible.
+- Capacidades multilingües: no disponibles (dependen del componente Qwen3-VL-2B-Instruct, no declaradas para EWAM).
+- Modo de razonamiento explícito (thinking) o audio: no disponible.
 
 ## Casos de uso
 
-- Manipulacion robotica guiada por instrucciones: el modelo recibe una orden en lenguaje natural y la observacion visual actual, predice el fotograma futuro y genera el fragmento de acciones para brazos manipuladores; es adecuado por su integracion de semantica de instruccion en las capas superficiales.
-- Evaluacion en entornos simulados RoboTwin 2.0: las variantes `robotwin_c2r` y `robotwin_indomain` estan entrenadas especificamente para ello, con tasas de exito medias de 77,2% y 92,9% respectivamente.
-- Evaluacion en el benchmark LIBERO: el checkpoint `libero` alcanza un 98,8% de media, lo que lo hace util como linea base para comparativas de politica visomotora.
-- Investigacion sobre especializacion profunda en transformers: la division de trabajo emergente entre capas de accion lo convierte en objeto de estudio para analisis de interpretabilidad.
-- Control de multiples morfologias roboticas: gracias al espacio de accion/estado unificado de 16 dimensiones con enmascarado de relleno, un mismo modelo puede adaptarse a brazos tipo Franka o Dobot y a humanoides como el Unitree G1-D.
-- Punto de partida para ajuste fino: el checkpoint de preentrenamiento multi-fuente esta pensado como inicializacion para reentrenamiento en nuevas tareas o cuerpos roboticos.
-- Investigacion de world models para robotica: la corriente de video futuro permite estudiar la prediccion de consecuencias visuales antes del control motor.
+- Manipulación robótica de laboratorio en LIBERO: el checkpoint `libero/` permite reproducir y comparar políticas sobre las suites Spatial, Object, Goal y Long, con una media reportada del 98,8 %, lo que lo hace adecuado como línea base fuerte para investigación en manipulación.
+- Evaluación de robustez en RoboTwin 2.0: los checkpoints `robotwin-c2r/` y `robotwin-indomain/` permiten medir la degradación al pasar de escenas limpias a aleatorizadas (77,2 % en C2C/C2R frente a 92,9 % en dominio), útil para estudiar generalización visual.
+- Investigación en modelos encarnados unificados: sirve para estudiar la especialización emergente en profundidad de la corriente de acción, comparando capas superficiales, intermedias y profundas frente a arquitecturas en cascada.
+- Preentrenamiento y ajuste fino propio: el checkpoint `pretrain/` está pensado como inicialización para una fase 2 con datos propios de un laboratorio, lo que permite adaptar el modelo a un robot o conjunto de tareas distinto.
+- Predicción visual como señal auxiliar: al integrar un backbone de vídeo Wan2.2, el modelo puede emplearse para estudiar cómo la anticipación de fotogramas futuros mejora la planificación motora en entornos con oclusión.
+- Prototipado en robots reales de bajo coste: los resultados en Franka, Dobot y Unitree G1-D sugieren su uso para validar políticas entrenadas en simulación antes de desplegar en hardware real.
+- Docencia y reproducción académica: al publicarse pesos y código con Apache 2.0 y depender de backbones abiertos (Wan2.2 y Qwen3-VL), es viable montar prácticas de robótica aprendida sobre infraestructura de laboratorio.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Configuracion | Tasa de exito (%) |
 |---|---|---|
-| RoboTwin 2.0 | Clean-to-random: C2C / C2R / media | 82,2 / 72,1 / 77,2 |
-| RoboTwin 2.0 | In-domain: Clean / Randomized / media | 93,0 / 92,8 / 92,9 |
+| RoboTwin 2.0 | Clean-to-random (C2C / C2R / media) | 82,2 / 72,1 / 77,2 |
+| RoboTwin 2.0 | In-domain (Clean / Randomized / media) | 93,0 / 92,8 / 92,9 |
 | LIBERO | Spatial / Object / Goal / Long / media | 98,6 / 99,8 / 98,6 / 98,2 / 98,8 |
 
-En el informe tecnico se reportan ademas resultados en robots reales (Franka, Dobot y Unitree G1-D). La informacion disponible no incluye comparaciones numericas directas con otros modelos en estos mismos benchmarks.
+No se han publicado en la información disponible resultados de benchmarks de lenguaje general (MMLU, HumanEval, GSM8K) ni comparaciones numéricas directas con otros modelos encarnados.
 
 ## Requisitos de hardware
 
-- Memoria de GPU para inferencia/evaluacion: aproximadamente 41 GB de VRAM, segun la model card.
-- GPU recomendadas: A100-80G o H100 (recomendadas explicitamente para evaluacion).
-- Entrenamiento: mas de 80 GB por GPU.
-- GPU de consumo: no cabe en GPU de consumo; no se indica soporte para tarjetas de 24 GB o inferiores.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; los pesos se distribuyen como directorios estilo DeepSpeed con `mp_rank_00_model_states.pt`, y los pipelines de entrenamiento y evaluacion dependen de un repositorio de codigo aun no publicado.
-- Dependencias adicionales: es necesario descargar por separado Wan2.2-TI2V-5B y Qwen3-VL-2B-Instruct, que aportan configuraciones, tokenizadores, VAE y el codificador T5 usados en inferencia.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 85,2 GB y el sistema combina un backbone de vídeo de 5B con un codificador visión-lenguaje de 2B, por lo que se requiere hardware de gama alta; no se publican cifras de VRAM por checkpoint.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño y el uso de DeepSpeed se presume necesaria al menos una GPU de datacenter (A100/H100), pero no se confirma.
+- ¿Cabe en GPU de consumo? No disponible; no se documentan configuraciones para RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: los checkpoints se distribuyen como directorios DeepSpeed (`mp_rank_00_model_states.pt`), lo que implica despliegue con DeepSpeed o el código oficial del repositorio de GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y no hay variantes GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones con otros modelos en la informacion disponible. Como referencia interna, EWAM integra dos modelos base identificados:
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EWAM | no disponible (backbones 5B + 2B) | no disponible | LIBERO 98,8 %; RoboTwin 2.0 92,9 % (in-domain) | Apache 2.0 (backbones con sus licencias) | Pesos EWAM en HF; backbones por separado |
+| Wan2.2-TI2V-5B | 5B (backbone de vídeo) | no disponible | no disponible | licencia original de Wan | Hugging Face (Wan-AI) |
+| Qwen3-VL-2B-Instruct | 2B (codificador V-L) | no disponible | no disponible | licencia original de Qwen | Hugging Face (Qwen) |
 
-| Modelo | Parametros | Rol en EWAM | Licencia |
-|---|---|---|---|
-| Wan2.2-TI2V-5B | ~5,00B | Experto de video | La de su repositorio original |
-| Qwen3-VL-2B-Instruct | ~2,44B | Experto de vision-lenguaje | La de su repositorio original |
-| EWAM (total) | ~8,8B | Modelo unificado | Apache 2.0 |
-
-Modelos alternativos de robotica encarnada de la misma categoria: no disponible.
+No se dispone en la información proporcionada de otros modelos encarnados unificados (por ejemplo, políticas visión-lenguaje-acción comparables) con datos verificables para establecer una comparación numérica; por tanto, la comparativa con alternativas de la misma categoría se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo muy reciente: 0 descargas y 0 likes en Hugging Face, sin validacion externa conocida.
-- Los pesos del backbone no se incluyen en el repositorio; hay que descargar Wan2.2-TI2V-5B y Qwen3-VL-2B-Instruct por separado, lo que anade dependencias y posibles incompatibilidades de version.
-- Solo se publican benchmarks en simulacion (RoboTwin 2.0 y LIBERO); los resultados en robots reales solo aparecen en el informe tecnico, no en la model card.
-- No se especifican sesgos conocidos ni comportamiento multilingue; los idiomas soportados figuran como no disponibles.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al integrar un experto de vision-lenguaje, es plausible que se hereden los sesgos del modelo base Qwen3-VL-2B-Instruct, aunque no se cuantifica.
-- Restricciones de licencia: los pesos y el codigo de EWAM son Apache 2.0, pero los componentes Wan2.2 y Qwen3-VL conservan sus licencias originales, que deben revisarse para uso comercial.
-- El repositorio de codigo para entrenamiento y evaluacion esta anunciado como "coming soon", por lo que reproducir los resultados requiere implementacion propia.
-- Requisitos de hardware elevados (~41 GB para evaluacion, >80 GB por GPU para entrenamiento), lo que excluye GPU de consumo.
-- No hay datos publicados sobre cuantizacion, latencia, throughput ni longitud de contexto.
+- Sesgos conocidos: no documentados en la información disponible; al depender de Qwen3-VL y Wan2.2, puede heredar sesgos de sus datos de entrenamiento.
+- Riesgo de alucinación: no evaluado; en el contexto de vídeo futuro y acción, el riesgo se traduce en predicciones visuales o trayectorias motoras plausibles pero incorrectas.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se declaran, lo que impide garantizar comportamiento multilingüe o ventanas largas.
+- Degradación por aleatorización: la caída de 92,9 % a 77,2 % en RoboTwin 2.0 al pasar de dominio a clean-to-random indica sensibilidad a cambios visuales y de escena.
+- Restricciones de licencia: EWAM es Apache 2.0, pero Wan2.2 y Qwen3-VL conservan sus licencias originales, que deben revisarse antes de uso comercial; el uso comercial del sistema completo queda condicionado por ambos componentes.
+- Dependencia de backbones externos: los pesos publicados no incluyen el backbone; sin descargar Wan2.2-TI2V-5B y Qwen3-VL-2B-Instruct el modelo no es funcional.
+- Formato de despliegue: la distribución en directorios DeepSpeed sin cuantizaciones limita el despliegue en entornos ligeros y exige infraestructura de inferencia específica.
+- Validación en robot real: los resultados en Franka, Dobot y Unitree G1-D se remiten al informe técnico y no se detallan numéricamente en la model card.
+- Madurez: repositorio con 0 descargas y 1 like en el momento de la consulta; no hay pipeline declarado ni variantes comunitarias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HaoWang00/EWAM
-- Pagina del proyecto: https://wanghao00pro.github.io/EWAM-project/
-- Informe tecnico (PDF): https://wanghao00pro.github.io/EWAM-project/assets/EWAM_Technical_Report.pdf
-- Modelo base de video Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- Modelo base de vision-lenguaje Qwen3-VL-2B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- Repositorio de codigo: anunciado como "coming soon", sin URL disponible.
+- Página del proyecto: https://wanghao00pro.github.io/EWAM-project/
+- Paper (arXiv): https://arxiv.org/abs/2609.39973
+- Código: https://github.com/Wanghao00pro/EWAM
+- Backbone de vídeo Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Codificador visión-lenguaje Qwen3-VL-2B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct

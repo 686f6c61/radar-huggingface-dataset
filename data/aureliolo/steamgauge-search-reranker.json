@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - Aureliolo/steamgauge: Counts what every Steam reviewer said ...",
-      "url": "https://github.com/Aureliolo/steamgauge/tree/main",
-      "snippet": "GitHub - Aureliolo/steamgauge: Counts what every Steam reviewer said, not what the fifty loudest said. Downloads a game&#x27;s entire review corpus, sorts each review by topic on your own machine, and reports how common each theme is across all players against how common it looks at the top of the pile."
-    },
-    {
-      "title": "Enhancing Q&A Text Retrieval with Ranking Models: Benchmarking, fine ...",
-      "url": "https://arxiv.org/html/2409.07691",
-      "snippet": "Abstract. Ranking models play a crucial role in enhancing overall accuracy of text retrieval systems. These multi-stage systems typically utilize either dense embedding models or sparse lexical indices to retrieve relevant passages based on a given query, followed by ranking models that refine the ordering of the candidate passages by its relevance to the query. This paper benchmarks various ..."
-    },
-    {
-      "title": "Advanced RAG Tutorial: Hybrid Search, Reranking, and Evaluation",
-      "url": "https://rubythalib.ai/en/articles/tutorial-rag-advanced-hybrid-search-reranking-dan-evaluasi",
-      "snippet": "Conclusion Building a production-grade RAG system requires going far beyond basic vector similarity search. In this tutorial, you learned: Hybrid search combines dense and sparse retrieval to capture both semantic and lexical matches, significantly improving recall Cross-encoder reranking dramatically improves precision by jointly scoring query-document pairs with a more powerful model Query ..."
-    },
-    {
-      "title": "Issues · Aureliolo/steamgauge · GitHub",
-      "url": "https://github.com/Aureliolo/steamgauge/issues",
-      "snippet": "Counts what every Steam reviewer said, not what the fifty loudest said. Downloads a game&#x27;s entire review corpus, sorts each review by topic on your own machine, and reports how common each theme is across all players against how common it looks at the top of the pile. - Issues · Aureliolo/steamgauge"
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?search=rerank",
-      "snippet": "Explore machine learning models."
-    }
-  ]
+  "sources": []
 }

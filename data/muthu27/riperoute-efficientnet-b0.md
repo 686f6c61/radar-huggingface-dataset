@@ -2,93 +2,101 @@
 
 ## Resumen
 
-`Muthu27/riperoute-efficientnet-b0` es un repositorio publicado en Hugging Face por el usuario Muthu27 bajo licencia Apache 2.0. El nombre sugiere un modelo basado en la arquitectura EfficientNet-B0, una red neuronal convolucional disenada originalmente para clasificacion de imagenes, combinada con un componente o tarea denominada "riperoute". No obstante, esta asociacion es una inferencia a partir del identificador del repositorio y no esta confirmada por la model card.
+RipeRoute es un clasificador de imágenes basado en EfficientNet-B0 que asigna a cada plátano una de cuatro clases de maduración (verde, maduro, muy maduro, podrido) y deriva de ahí una calificación comercial (A, B, C o rechazo), una estimación de vida útil y una decisión de envío. Lo desarrolla Muthu27 como proyecto de fin de carrera, y se publica con licencia Apache 2.0 en Hugging Face bajo el pipeline `image-classification`.
 
-La model card del autor es practicamente vacia: unicamente contiene la declaracion de licencia Apache 2.0, sin descripcion del modelo, datos de entrenamiento, arquitectura, metricas ni instrucciones de uso. El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, lo que indica que se trata de una publicacion reciente (creada y actualizada el 21 de noviembre de 2026) sin validacion por parte de la comunidad.
+El modelo parte de pesos EfficientNet-B0 preentrenados en ImageNet y añade una cabeza de cuatro clases. Se distribuye en dos variantes: una entrenada sobre imágenes limpias con aumentos y otra afinada con ruido y desenfoque sintéticos para mejorar la robustez en condiciones de captura degradadas. La entrada es una imagen RGB de 224 × 224 con normalización ImageNet.
 
-Por tanto, esta ficha no puede confirmar ninguna capacidad, rendimiento o especificacion tecnica concreta del modelo. Toda la informacion tecnica que se presenta a continuacion se marca como "no disponible" salvo aquellos metadatos que constan explicitamente en la plataforma (licencia, autor, fechas y tamano del repositorio). Se recomienda precaucion antes de evaluar o desplegar este modelo en cualquier entorno de produccion.
+Su relevancia es acotada pero práctica: demuestra un pipeline completo de visión artificial aplicada a la cadena de suministro agroalimentaria, con Grad-CAM para interpretabilidad y generación de informes en PDF. No es un modelo de propósito general ni compite con los grandes modelos multimodales; es una herramienta de nicho para clasificación de maduración de plátano.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere EfficientNet-B0, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | EfficientNet-B0 (preentrenado en ImageNet) con cabeza de clasificación de 4 clases |
+| Parámetros totales | no disponible (EfficientNet-B0 estándar ronda los 5,3 M, pero no se confirma en la model card) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224 × 224 RGB) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (clasificación de imágenes) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio figura con 0.0 GB) |
-| Pipeline declarado | no disponible |
-| Autor | Muthu27 |
-| Fecha de creacion | 2026-11-21 |
-| Ultima actualizacion | 2026-11-21 |
-| Descargas | 0 |
-| Likes | 0 |
+| Formato de pesos | PyTorch (`.pth`): `best_effnetb0.pth` y `effnetb0_noise_aug.pth` |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo. El identificador `riperoute-efficientnet-b0` sugiere el uso de EfficientNet-B0, una CNN con compound scaling publicada por Tan y Le en 2019, pero la model card no confirma esta asociacion ni describe ninguna modificacion sobre ella. Tampoco se especifica si se trata de un modelo de vision, de un modelo multimodal o de un componente de enrutamiento ("route") dentro de un sistema mayor.
+La arquitectura es una CNN EfficientNet-B0 con inicialización en ImageNet y una cabeza fully-connected de cuatro salidas. La entrada es una imagen RGB de 224 × 224 píxeles con normalización ImageNet. El repositorio incluye dos checkpoints: uno entrenado sobre imágenes limpias con aumentos y otro afinado posteriormente con ruido y desenfoque sintéticos.
 
-No se dispone de datos sobre el conjunto de entrenamiento, el numero de tokens o imagenes procesadas, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El repositorio, con 0.0 GB, no contiene artefactos de pesos visibles en la informacion proporcionada.
+El entrenamiento se realizó sobre el Banana Ripeness Classification Dataset de S.M. Shahriar (Kaggle, Apache 2.0), con 13.478 imágenes repartidas en 11.793 de entrenamiento, 1.123 de validación y 562 de test. No se detallan en la model card el número de épocas, la tasa de aprendizaje, el optimizador ni si se aplicaron técnicas como RLHF (no aplicable aquí) o ajuste fino selectivo de capas. La innovación principal es el pipeline posterior a la clasificación: Grad-CAM para visualizar la región de la imagen que influye en la predicción, mapeo de la clase a una calificación comercial, estimación de vida útil y decisión de envío, más la generación de un informe en PDF.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta ningun modo especial (thinking mode, vision, audio, etc.).
+- Clasificación de imágenes de plátano en cuatro clases de maduración: unripe (verde), ripe (maduro), overripe (muy maduro) y rotten (podrido).
+- Mapeo de la clase de maduración a una calificación comercial A, B, C o Reject.
+- Estimación de vida útil y decisión de envío a partir de la clase predicha (valores asumidos, no un estándar oficial).
+- Visualización de interpretabilidad mediante Grad-CAM sobre la imagen de entrada.
+- Generación de informes en PDF con el resultado del análisis.
+- Variante afinada con ruido y desenfoque sintéticos para mejorar la robustez ante capturas degradadas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un clasificador de imagen puro.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion verificable sobre las capacidades del modelo. A continuacion se enumeran escenarios hipoteticos que solo serian aplicables si se confirmara que el modelo implementa clasificacion de imagenes basada en EfficientNet-B0; en caso contrario, deben descartarse:
-
-- Clasificacion de imagenes en el borde: si el modelo es efectivamente un EfficientNet-B0, su bajo coste computacional permitiria ejecutarlo en dispositivos con recursos limitados para tareas de clasificacion en tiempo real.
-- Filtrado previo en pipelines de vision: un clasificador ligero podria actuar como primera etapa para descartar imagenes irrelevantes antes de modelos mayores.
-- Etiquetado automatico de datasets: uso como anotador auxiliar en la construccion de conjuntos de datos de imagen.
-- Deteccion de contenido en aplicaciones moviles: despliegue en apps con restricciones de memoria si el tamano del modelo es reducido.
-- Prototipado rapido en investigacion: como linea base convolucional para comparar con arquitecturas mas recientes.
-- Componente de enrutamiento en sistemas compuestos: si "riperoute" hace referencia a un mecanismo de routing, podria integrarse en un sistema mayor para dirigir peticiones, aunque esto no esta confirmado.
-
-Ninguno de estos casos puede validarse con la informacion disponible.
+- Clasificación de maduración en línea de envasado: el modelo recibe una imagen de cada plátano en la cinta transportadora y devuelve la clase de maduración en tiempo real, lo que permite separar lotes por grado de madurez antes del envío.
+- Control de calidad en almacén: un operario fotografía una muestra del lote con el móvil y el modelo estima la clase de maduración y la vida útil restante, ayudando a decidir si el lote se envía, se mantiene en cámara o se descarta.
+- Decisión de envío y enrutado logístico: la calificación A/B/C/Reject derivada de la clase de maduración se usa para decidir destinos (mercado local, exportación, industria de procesado) en función de la ventana de vida útil estimada.
+- Trazabilidad y documentación: el pipeline genera un informe en PDF con la predicción, la calificación y la visualización Grad-CAM, útil para auditorías de calidad o para adjuntar al albarán de un lote.
+- Investigación y docencia en visión artificial aplicada: el repositorio sirve como ejemplo completo de fine-tuning de EfficientNet, evaluación de robustez ante ruido y desenfoque, e interpretabilidad con Grad-CAM.
+- Prototipado rápido de clasificadores agroalimentarios: al estar en PyTorch y con licencia Apache 2.0, puede reutilizarse como base para clasificar otros frutos o estados de maduración con un dataset propio.
+- Monitorización en campo con imágenes de menor calidad: la variante afinada con ruido y desenfoque mantiene una precisión alta bajo esas degradaciones, lo que la hace adecuada para capturas con móviles de gama baja o condiciones de iluminación variables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card sobre el conjunto de test (562 imágenes):
+
+| Modelo | Accuracy | Macro F1 |
+|---|---|---|
+| EfficientNet-B0 (original) | 98,9 % | 0,99 |
+| ResNet50 (comparación) | 98,9 % | 0,99 |
+| EfficientNet-B0 (afinado con ruido) | 99,5 % | no registrado |
+
+Robustez del modelo afinado con ruido:
+
+| Condición | Accuracy |
+|---|---|
+| Desenfoque (blur) | 98,9 % |
+| Ruido gaussiano (sigma 25) | 98,8 % |
+| Escala de grises | 83,5 % |
+| Ruido gaussiano antes del ajuste fino | 23,8 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible.
-- Latencia y throughput estimados: no disponible.
-
-El repositorio figura con 0.0 GB, por lo que no se puede inferir el tamano real de los pesos ni, en consecuencia, los requisitos de memoria.
+- VRAM estimada para inferencia: muy baja; EfficientNet-B0 en FP32 ocupa del orden de decenas de MB de pesos, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son más que suficientes. También funciona en CPU para inferencia por lotes pequeños.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en iGPU.
+- Opciones de despliegue: PyTorch nativo (script `app.py` incluido), exportación a TorchScript u ONNX, o servir con FastAPI/TorchServe. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la model card; para EfficientNet-B0 a 224 × 224 se espera latencia de milisegundos por imagen en GPU y decenas de milisegundos en CPU, pero no se confirma con datos del autor.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la tarea, el tamano y el rendimiento del modelo. A modo de referencia, si se confirmara que se trata de un EfficientNet-B0 estandar, las alternativas habituales en clasificacion de imagenes ligeras serian ResNet-50, MobileNetV3 y ConvNeXt-Tiny, pero no se dispone de datos de este repositorio para comparar parametros, contexto, rendimiento ni disponibilidad.
+| Modelo | Parámetros | Entrada | Accuracy en test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RipeRoute (EfficientNet-B0) | no disponible (EfficientNet-B0 estándar ≈ 5,3 M) | 224 × 224 RGB | 98,9 % (99,5 % variante robusta) | Apache 2.0 | Hugging Face |
+| ResNet50 (comparación del autor) | ≈ 25,6 M | 224 × 224 RGB | 98,9 % | Apache 2.0 (pesos ImageNet) | Amplia |
+| EfficientNet-B0 estándar (ImageNet) | ≈ 5,3 M | 224 × 224 RGB | no aplica (1000 clases ImageNet) | Apache 2.0 | Amplia |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muthu27/riperoute-efficientnet-b0 | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparación con ResNet50 la aporta el propio autor sobre el mismo conjunto de test; no hay comparación con otros clasificadores específicos de maduración de plátano en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no documenta arquitectura, datos de entrenamiento, metricas ni uso previsto.
-- El repositorio tiene 0.0 GB, lo que sugiere que los pesos podrian no estar subidos o no ser accesibles en la informacion proporcionada.
-- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad.
-- Riesgo elevado de que el modelo no funcione como se espera o de que su comportamiento sea impredecible al no existir documentacion.
-- No se puede evaluar el riesgo de sesgo ni de alucinacion sin informacion sobre los datos de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion impide verificar el cumplimiento de posibles restricciones adicionales sobre los datos de entrenamiento.
-- No se recomienda su uso en produccion sin una evaluacion independiente previa.
+- El dataset es de una única fuente, con fondos uniformes y copias preaumentadas, por lo que la precisión en condiciones reales puede ser inferior a la reportada.
+- En una foto de un racimo de plátanos en la planta, la confianza cayó al 83,6 %.
+- La precisión en escala de grises es del 83,5 %, lo que indica una fuerte dependencia del color.
+- La robustez ante ruido se evaluó solo con ruido gaussiano sintético, no con ruido real de cámara.
+- Los valores de vida útil, tiempos de tránsito y el mapeo A/B/C son valores de ejemplo asumidos, no un estándar oficial; no deben usarse como referencia comercial sin validación.
+- El modelo es solo de imagen: no evalúa calidad interna, longitud de los dedos ni defectos.
+- Riesgo de sesgo por el dataset de origen (una sola variedad, iluminación y fondo homogéneos); no se documentan análisis de sesgo.
+- Licencia Apache 2.0 permite uso comercial, pero la precisión en dominios distintos al de entrenamiento no está garantizada.
+- No se documentan versiones cuantizadas ni formatos GGUF/ONNX listos para producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Muthu27/riperoute-efficientnet-b0
-- Paper de EfficientNet (referencia no confirmada para este modelo): https://arxiv.org/abs/1905.11946
+- Modelo en Hugging Face: https://huggingface.co/Muthu27/riperoute-efficientnet-b0
+- Dataset de origen (Kaggle): https://www.kaggle.com/datasets/shahriar26s/banana-ripeness-classification-dataset

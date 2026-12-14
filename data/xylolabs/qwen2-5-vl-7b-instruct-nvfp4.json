@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen2.5-VL-7B-Instruct-NVFP4",
   "created_at": "2026-12-13T15:48:07.000Z",
-  "updated_at": "2026-12-13T15:50:36.000Z",
+  "updated_at": "2026-12-14T04:33:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

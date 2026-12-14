@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Roleplay_Cards no es un modelo de lenguaje, sino una coleccion de fichas de personaje (character cards) en formato PNG publicadas por SicariusSicariiStuff para su uso en sesiones de roleplay 1-a-1 con modelos de lenguaje. Cada ficha codifica la persona, rasgos, gustos, objetivos, escenario y saludo inicial de un personaje concreto siguiendo el formato propietario SICAtxt (Simple, Inexpensive, Character Attributes plain-text), pensado para ser importado directamente por frontends de roleplay.
+Roleplay_Cards es un repositorio de fichas de personaje (character cards) para roleplay 1-a-1, publicado por el usuario SicariusSicariiStuff en Hugging Face. No se trata de un modelo de lenguaje entrenado, sino de una coleccion de prompts estructurados en texto plano que definen la persona, escenario, ambientacion y saludo inicial de un personaje con el que un LLM puede interactuar. El repositorio se distribuye bajo licencia Apache 2.0 y esta pensado para usarse con cualquier modelo de chat compatible con prompts de sistema largos.
 
-El repositorio agrupa fichas asociadas a distintos modelos de la familia del autor (Angelic_Eclipse_12B, Sweet_Dreams_12B, Impish_Nemo_12B, entre otros) y esta disenado explicitamente para conversaciones individuales con un unico personaje, no para aventuras multijugador ni chats de grupo. Para esos ultimos casos el autor mantiene un repositorio separado, Adventure_Cards.
+Las fichas siguen un formato propio denominado SICAtxt (Simple, Inexpensive, Character Attributes plain-text), que organiza los atributos del personaje en secciones legibles: persona, rasgos, gustos, disgustos, manias, objetivos, escenario, ambientacion del mundo y saludo. El autor indica que la lista se actualiza de forma continua y que estas fichas estan disenadas exclusivamente para interaccion individual, no para chats grupales ni aventuras abiertas (para eso ofrece un repositorio separado de adventure cards).
 
-La relevancia es practica: estandariza el formato de las tarjetas de personaje en texto plano legible, con estructura fija (Persona, Traits, Likes, Dislikes, Quirks, Goals, Scenario, World_Setting, Greeting), lo que facilita la portabilidad entre modelos y herramientas. El repositorio tiene 13 likes y 0 descargas en el momento de la consulta, con licencia Apache 2.0.
+La relevancia del repositorio es practica: proporciona una convencion sencilla y legible por humanos y por modelos para construir personajes consistentes sin depender de formatos propietarios como JSON de SillyTavern o esquemas de cartas de personaje de plataformas cerradas. Al ser texto plano, las fichas son faciles de versionar, editar y portar entre motores de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de lenguaje; es una coleccion de fichas de personaje en PNG) |
+| Arquitectura | no disponible (no es un modelo de lenguaje; es un repositorio de fichas de texto) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (las fichas se distribuyen como imagenes .png) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (contenido en texto plano y Markdown; el repo ocupa 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene pesos de modelo ni proceso de entrenamiento. Se trata de un conjunto de tarjetas de personaje en formato PNG que embeben metadatos de texto plano. El formato SICAtxt define una plantilla estructural fija con secciones para persona, rasgos, preferencias, rarezas, metas, escenario, ambientacion y saludo inicial.
+No aplica: Roleplay_Cards no es un modelo entrenado ni contiene pesos. Es un conjunto de artefactos de texto (fichas de personaje) que se inyectan como contexto en un LLM externo. La estructura de cada ficha sigue el formato SICAtxt, con bloques etiquetados para persona, rasgos, gustos, disgustos, manias, objetivos, escenario, ambientacion y saludo. No hay informacion sobre datos de entrenamiento, RLHF, DPO ni innovaciones de inferencia porque el repositorio no entrena ningun modelo.
 
-El autor recomienda generar nuevas fichas con sus modelos Persona_Maker_12B y Persona_Maker_24B, lo que sugiere un flujo de trabajo donde un LLM produce el texto de la tarjeta y este se exporta como PNG importable. No se documenta el proceso de creacion de las fichas existentes ni la metodologia de seleccion de personajes.
+El diseno de las fichas impone convenciones narrativas: el usuario escribe en primera persona y presente, las acciones entre asteriscos, el dialogo sin comillas y se dirige al personaje en segunda persona; el personaje responde en tercera persona limitada y presente. Estas reglas se documentan en la model card y condicionan como debe formatearse el prompt de sistema para obtener respuestas coherentes.
 
 ## Capacidades
 
-- Distribucion de fichas de personaje listas para importar en frontends de roleplay compatibles con tarjetas PNG.
-- Formato SICAtxt en texto plano con secciones estandarizadas: persona, traits, likes, dislikes, quirks, goals, scenario, world_setting y greeting.
-- Diseno especifico para roleplay 1-a-1 con un unico personaje.
-- Compatibilidad con los modelos de la familia del autor (Angelic_Eclipse_12B, Sweet_Dreams_12B, Impish_Nemo_12B) y, por extension, con otros modelos de roleplay que acepten tarjetas en texto plano.
-- Generacion asistida de nuevas fichas mediante Persona_Maker_12B y Persona_Maker_24B.
-- Separacion explicita respecto a Adventure_Cards para escenarios de grupo o aventuras abiertas.
+- Definicion de personajes consistentes mediante atributos estructurados (persona, rasgos, gustos, disgustos, manias, objetivos).
+- Especificacion de escenario y ambientacion del mundo para anclar la narrativa.
+- Saludo inicial predefinido que establece el tono y el punto de partida de la conversacion.
+- Convencion de formato de roleplay 1-a-1 con reglas explicitas de perspectiva, tiempo verbal y uso de asteriscos.
+- Compatibilidad con cualquier LLM de chat que acepte prompts de sistema largos, ya que el contenido es texto plano.
+- Separacion clara entre fichas de roleplay individual y fichas de aventura (repositorio Adventure_Cards), lo que facilita elegir el tipo de experiencia.
+- No incluye tool calling, function calling, vision, audio ni modo de razonamiento: esas capacidades dependen exclusivamente del modelo subyacente que consuma las fichas.
 
 ## Casos de uso
 
-- Sesiones de roleplay individual: importar una ficha PNG en un frontend compatible y conversar con el personaje, aprovechando que la tarjeta define persona, escenario y saludo inicial de forma consistente.
-- Creacion rapida de personajes personalizados: usar Persona_Maker_12B o 24B para generar el texto SICAtxt y exportarlo como PNG, evitando escribir la ficha a mano.
-- Evaluacion comparativa de modelos de roleplay: al mantener el mismo formato de tarjeta, se puede medir como distintos modelos (12B, 24B) interpretan el mismo personaje y escenario.
-- Prototipado de experiencias conversacionales: las fichas sirven como base para demos de agentes con personalidad fija en entornos controlados.
-- Catalogacion y curaduria de personajes: el repositorio actua como indice de fichas con descripcion breve, util para seleccionar personajes por tematica (supervivencia, fantasia, ciencia ficcion).
-- Integracion en pipelines de generacion de contenido narrativo: las tarjetas pueden alimentar sistemas que necesiten un system prompt estructurado con persona y ambientacion.
+- Prototipado rapido de chatbots de personaje: cargar una ficha SICAtxt como system prompt en un LLM para obtener un personaje coherente en minutos, sin escribir un prompt desde cero.
+- Evaluacion comparativa de modelos de roleplay: usar la misma ficha con distintos LLM para medir consistencia de personaje, mantenimiento de perspectiva y adherencia al formato narrativo.
+- Desarrollo de videojuegos narrativos: integrar las fichas como datos de personaje en un motor de dialogo, versionarlas en Git y sustituirlas sin reentrenar nada.
+- Creacion de contenido y escritura asistida: emplear el escenario y el saludo como semilla para sesiones de escritura interactiva con un modelo de chat.
+- Educacion y talleres de prompting: mostrar a estudiantes como se estructura un personaje mediante atributos explicitos y reglas de formato verificables.
+- Investigacion sobre sesgos y seguridad en roleplay: comparar como distintos modelos responden a la misma persona y escenario bajo condiciones controladas.
+- Base para herramientas de generacion de fichas: el formato SICAtxt sirve como especificacion de salida para un generador automatico de personajes (el autor menciona Persona_Maker como herramienta complementaria).
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio en si: las fichas son archivos PNG de tamano reducido (el repositorio ocupa 0.0 GB) y no requieren GPU para su uso.
-- El hardware necesario depende del modelo de lenguaje con el que se combine la ficha (por ejemplo, los modelos 12B o 24B del autor), no de la tarjeta.
-- Para los modelos asociados de 12B se requiere aproximadamente 24 GB de VRAM en FP16 o menos con cuantizacion, aunque este dato no se detalla en la informacion disponible.
-- Opciones de despliegue del modelo subyacente: no disponibles en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- No aplica al repositorio en si: las fichas son texto plano y no requieren GPU para almacenarse o editarse.
+- El hardware necesario depende del LLM que consuma las fichas: un modelo de 7-8B en cuantizacion Q4 cabe en GPUs consumer de 8-12 GB de VRAM (RTX 3060, RTX 4060, RTX 4070).
+- Para modelos de 13-14B en Q4 se recomiendan 16-24 GB de VRAM (RTX 4090, A6000) o cuantizaciones mas agresivas en GPUs de 12 GB.
+- Para modelos de 30B o superiores en precision completa se requieren A100/H100 o configuraciones multi-GPU; en Q4 pueden caber en 24 GB con perdida de calidad.
+- Opciones de despliegue compatibles: llama.cpp, Ollama, vLLM, TGI, LM Studio y cualquier runtime que acepte prompts de sistema; la ficha se inyecta como texto, no como adaptador.
+- Latencia y throughput: no disponibles para el repositorio; dependen enteramente del modelo y del backend elegidos.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de contenido | Enfoque | Licencia | Disponibilidad |
+| Repositorio | Tipo de contenido | Formato | Licencia | Enfoque |
 |---|---|---|---|---|
-| Roleplay_Cards (este) | Fichas de personaje PNG | Roleplay 1-a-1 | Apache 2.0 | Hugging Face |
-| Adventure_Cards | Fichas de personaje PNG | Aventuras y chats de grupo | no disponible | Hugging Face (mismo autor) |
-| Persona_Maker_12B / 24B | Modelos de lenguaje | Generacion de fichas SICAtxt | no disponible | Hugging Face (mismo autor) |
+| Roleplay_Cards (SicariusSicariiStuff) | Fichas de personaje 1-a-1 | SICAtxt (texto plano) | apache-2.0 | Roleplay individual |
+| Adventure_Cards (SicariusSicariiStuff) | Fichas para aventuras y grupos | SICAtxt (texto plano) | no disponible en la informacion | Aventuras multijugador |
+| Cartas de personaje estilo SillyTavern | Fichas de personaje | JSON / PNG con metadatos | variable segun autor | Ecosistema SillyTavern |
+| Prompts de sistema ad hoc | Instrucciones libres | Texto libre | no aplica | Uso general |
 
-No se dispone de informacion sobre otros repositorios de fichas comparables en la busqueda proporcionada.
+No se dispone de datos de rendimiento comparativo porque ninguno de estos artefactos es un modelo evaluable con benchmarks estandar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto por si mismo; requiere un LLM externo para funcionar.
-- Las fichas estan disenadas exclusivamente para roleplay 1-a-1; su uso en chats de grupo o aventuras abiertas no esta soportado segun el autor.
-- El formato SICAtxt es propietario del autor y puede no ser compatible con todos los frontends de roleplay.
-- No se documentan los idiomas de las fichas ni de los personajes; la model card esta redactada en ingles.
-- No se especifica el proceso de creacion, curaduria ni evaluacion de calidad de las fichas.
-- La licencia Apache 2.0 cubre el repositorio, pero el contenido narrativo de cada personaje puede estar sujeto a derechos de terceros no declarados.
-- El repositorio tenia 0 descargas en el momento de la consulta, lo que limita la evidencia de uso en produccion.
-- Riesgo de sesgos y alucinaciones: depende enteramente del modelo de lenguaje subyacente que interprete la ficha.
+- No es un modelo: no genera texto por si mismo; requiere un LLM externo y su calidad depende de este.
+- Las fichas estan pensadas solo para roleplay 1-a-1; el autor advierte explicitamente que no sirven para multiples personajes ni aventuras abiertas.
+- El idioma de las fichas y de las instrucciones es el ingles; no se declaran idiomas soportados y el rendimiento en castellano dependera del modelo subyacente.
+- Riesgo de alucinacion y de deriva de personaje si el LLM tiene ventana de contexto corta o no respeta las convenciones de perspectiva y tiempo verbal.
+- La licencia Apache 2.0 cubre el repositorio de fichas, pero no aclara la situacion de posibles personajes de terceros referenciados en el contenido; conviene revisar cada ficha antes de uso comercial.
+- El repositorio ocupa 0.0 GB y tiene 0 descargas registradas en el momento de la consulta, lo que sugiere poca validacion comunitaria; los 19 likes indican interes pero no garantizan calidad homogenea entre fichas.
+- No hay informacion sobre sesgos, filtros de seguridad ni moderacion del contenido de las fichas.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/SicariusSicariiStuff/Roleplay_Cards
-- Repositorio de aventuras: https://huggingface.co/SicariusSicariiStuff/Adventure_Cards
-- Modelo generador de fichas (12B): https://huggingface.co/SicariusSicariiStuff/Persona_Maker_12B
-- Modelo generador de fichas (24B): https://huggingface.co/SicariusSicariiStuff/Persona_Maker_24B
-- Modelo asociado Angelic_Eclipse_12B: https://huggingface.co/SicariusSicariiStuff/Angelic_Eclipse_12B
-- Modelo asociado Sweet_Dreams_12B: https://huggingface.co/SicariusSicariiStuff/Sweet_Dreams_12B
-- Modelo asociado Impish_Nemo_12B: https://huggingface.co/SicariusSicariiStuff/Impish_Nemo_12B
-- Demo en video: https://huggingface.co/SicariusSicariiStuff/Roleplay_Cards/resolve/main/Resources/Roleplay.mp4
+- Repositorio en Hugging Face: https://huggingface.co/SicariusSicariiStuff/Roleplay_Cards
+- Repositorio de adventure cards: https://huggingface.co/SicariusSicariiStuff/Adventure_Cards
+- Video de demostracion (widget de la model card): https://huggingface.co/SicariusSicariiStuff/Roleplay_Cards/resolve/main/Resources/Roleplay.mp4
+- Herramienta Persona_Maker: mencionada en la model card, enlace no disponible en la informacion proporcionada

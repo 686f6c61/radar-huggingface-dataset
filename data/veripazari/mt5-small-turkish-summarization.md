@@ -2,99 +2,95 @@
 
 ## Resumen
 
-mT5-small-turkish-summarization es un modelo de resumen abstractivo en turco obtenido mediante fine-tuning de Google mT5-small sobre el conjunto de datos MLSUM Turkish news. Lo desarrolla originalmente Özcan Gündeş y esta ficha corresponde a una copia archivada publicada por el usuario veripazari, que conserva la documentacion, licencia y metadatos del autor original. El modelo resuelve la tarea de generar resumenes cortos a partir de noticias en turco, un idioma con menor representacion en modelos generativos de proposito general.
+El modelo `veripazari/mt5-small-turkish-summarization` es un ajuste fino de mT5-small, el transformer encoder-decoder multilingüe de Google Research, especializado en la tarea de resumen extractivo-abstraactivo de noticias en turco. El desarrollo original corresponde a Özcan Gündeş (usuario `ozcangundes` en Hugging Face) y esta réplica ha sido archivada y documentada en turco por la plataforma VeriPazarı, que mantiene una copia del repositorio con fines de preservación para la comunidad de IA en turco.
 
-Arquitectonicamente es un transformer encoder-decoder de tipo seq2seq con 300 millones de parametros y un peso aproximado de 1,2 GB en precision original. Se entreno con PyTorch Lightning durante 10 epocas, con batch de 8 y tasa de aprendizaje 1e-4, empleando 20.000 ejemplos de entrenamiento y 4.000 de validacion extraidos de MLSUM. La longitud maxima de entrada se fijo en 784 tokens y la de resumen en 64 durante el entrenamiento, aunque la generacion de ejemplo usa max_length 120.
+El modelo parte de la arquitectura T5-small multilingüe, con aproximadamente 300 millones de parámetros y un tamaño de pesos de alrededor de 1,2 GB. Se ha afinado sobre el subconjunto turco del corpus MLSUM (noticias con sus correspondientes resúmenes), empleando 20.000 ejemplos de entrenamiento y 4.000 de validación, con una longitud máxima de entrada de 784 tokens y una longitud máxima de resumen de 64 tokens.
 
-Su relevancia actual es acotada: se trata de un modelo pequeno, especializado y de licencia MIT, util como linea base o para despliegues con recursos limitados en pipelines de resumen de noticias en turco. No es un modelo conversacional ni soporta tool calling; su unico cometido es la sumarizacion.
+Su relevancia radica en que cubre una tarea concreta (resumen de noticias en turco) con un modelo ligero, desplegable en hardware modesto, y con licencia MIT, lo que facilita su integración en productos editoriales, agregadores de noticias y pipelines de procesamiento de lenguaje natural en turco.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (mT5-small, seq2seq) |
-| Parametros totales | 300 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 784 tokens de entrada en entrenamiento; generacion de ejemplo con max_length 120 |
-| Tipos de cuantizacion | no disponible (pesos en pytorch/jax; no se documentan GGUF ni otras) |
-| Idiomas soportados | turco (tr) |
+| Arquitectura | Transformer encoder-decoder (T5-small multilingüe, mT5-small) |
+| Parametros totales | ~300 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Entrada hasta 784 tokens; salida de resumen hasta 64 tokens (configurable en generación, hasta 120 en el ejemplo de la model card) |
+| Tipos de cuantizacion | no disponible (pesos en fp32 por defecto; compatible con cuantización a int8/fp16 vía bibliotecas estándar) |
+| Idiomas soportados | Turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | pytorch y jax (safetensors no documentado) |
+| Formato de pesos | safetensors / PyTorch (repo de 2,4 GB); compatible con JAX según tags |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de mT5-small, la variante pequena de la familia Multilingual T5 de Google, un transformer encoder-decoder preentrenado exclusivamente sobre mC4 sin entrenamiento supervisado. Por ello, la model card advierte que el modelo base no es utilizable directamente en tareas downstream y requiere fine-tuning. Sobre esa base se aplico un ajuste supervisado para resumen abstractivo usando MLSUM Turkish news, con 20.000 ejemplos de entrenamiento y 4.000 de validacion, longitudes maximas de 784 tokens para la noticia y 64 para el resumen, 10 epocas, batch de 8 y learning rate 1e-4, con un tiempo de entrenamiento aproximado de 4 horas.
+Se trata de un modelo seq2seq basado en la arquitectura T5 (encoder-decoder con atención completa, sin mecanismos de atención lineal ni decodificación especulativa). El checkpoint base es mT5-small de Google Research, preentrenado únicamente sobre el corpus mC4 sin supervisión, lo que implica que requiere ajuste fino para cualquier tarea downstream. El ajuste se realizó con PyTorch Lightning durante 10 épocas, con batch size de 8 y learning rate de 1e-4, empleando aproximadamente 4 horas de cómputo.
 
-No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o tecnicas de RLHF/DPO. El pipeline de generacion del ejemplo emplea busqueda por haces (num_beams=2), repetition_penalty=2.5, length_penalty=2.0 y early_stopping, lo que sugiere que el autor ajusto los hiperparametros de decodificacion para evitar repeticiones en resumenes cortos en turco.
+El corpus de entrenamiento es el subconjunto turco de MLSUM, un dataset de más de 250.000 noticias en turco con sus resúmenes asociados. Por limitaciones de tamaño del vocabulario y del modelo, se seleccionaron 20.000 ejemplos para entrenamiento y 4.000 para validación. No se documenta en la model card el uso de RLHF, DPO ni técnicas de alineación adicionales; el ajuste es puramente supervisado sobre pares noticia-resumen.
 
 ## Capacidades
 
-- Generacion de resumenes abstractivos de noticias en turco a partir de textos de hasta 784 tokens.
-- Compresion de contenido: produce resumenes de aproximadamente 64 a 120 tokens.
-- Manejo de texto periodistico turco con entidades, cifras y citas.
-- Generacion condicionada por prefijo de tarea propio de mT5 (el tokenizador aplica el formato de mT5).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking ni capacidades de vision o audio.
-- Capacidad multilingue limitada al turco en la practica, aunque el modelo base mT5 es multilingue.
+- Generación de resúmenes abstractivos de noticias en turco, con salida de una o dos frases que condensan el contenido principal.
+- Comprensión de textos periodísticos largos (hasta 784 tokens de entrada) con truncado automático.
+- Generación controlada mediante parámetros de decodificación: `num_beams`, `repetition_penalty`, `length_penalty`, `early_stopping`.
+- Capacidad multilingüe heredada del checkpoint mT5 base, aunque el ajuste fino está orientado exclusivamente al turco.
+- No soporta tool calling, function calling ni razonamiento multi-paso de agentes.
+- No dispone de modo thinking, visión, audio ni otras modalidades.
+- No está diseñado para clasificación, extracción de entidades ni traducción; su uso previsto es el resumen.
 
 ## Casos de uso
 
-- Resumen automatico de noticias en turco: el modelo recibe el cuerpo de una noticia de hasta 784 tokens y devuelve un resumen de una o dos frases, adecuado para portadas y boletines.
-- Agregadores de contenido y newsletters: integrado en un pipeline que procesa feeds RSS, permite generar resumenes breves por articulo antes de la revision editorial.
-- Linea base para investigacion en PLN turco: sirve como referencia de comparacion para modelos de resumen mas grandes o especializados en turco.
-- Preprocesado para busqueda y recuperacion: los resumenes generados pueden indexarse como representacion compacta de cada noticia para motores de busqueda internos.
-- Moderacion y triaje de contenido: resumir articulos largos antes de una revision humana reduce el tiempo de lectura en flujos de curacion.
-- Despliegue en entornos con recursos limitados: con 300 millones de parametros y pesos de aproximadamente 1,2 GB, cabe en GPUs de consumo y en CPU para procesamiento por lotes no interactivo.
-- Prototipado rapido de productos de resumen en turco: la licencia MIT y el tamano reducido permiten experimentar sin costes de licencia ni infraestructura dedicada.
+- Agregadores de noticias en turco: el modelo puede generar titulares-resumen automáticos para cada artículo, reduciendo el coste editorial y permitiendo indexar grandes volúmenes de noticias con descripciones cortas.
+- Alertas y boletines por correo: integrado en un pipeline que recibe el cuerpo de una noticia y produce un resumen de una o dos frases para incluir en newsletters o notificaciones push.
+- Moderación y triaje editorial: resumir automáticamente noticias entrantes para que los editores puedan revisar rápidamente el contenido antes de su publicación.
+- Sistemas de recomendación de contenido: generar descripciones cortas y homogéneas que acompañen a cada artículo en interfaces de usuario, mejorando la legibilidad y la consistencia del feed.
+- Archivo y preservación documental: crear resúmenes indexables de hemerotecas digitales en turco para facilitar búsquedas semánticas y recuperación de información.
+- Asistentes de lectura para investigación: resumir artículos periodísticos largos para investigadores que necesitan un primer contacto rápido con el contenido antes de leer el texto completo.
+- Preprocesamiento para otros modelos: usar el resumen como paso previo para reducir la longitud de entrada antes de pasarla a un modelo de clasificación o de análisis de sentimiento en turco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye dos ejemplos cualitativos de resumen (uno deportivo y otro politico) pero no reporta metricas ROUGE, BLEU ni comparaciones cuantitativas.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas ROUGE, BLEU ni comparaciones cuantitativas con otros modelos; únicamente se muestran dos ejemplos cualitativos de resumen (uno deportivo y otro político) junto con la salida esperada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 2,5 a 3 GB, incluyendo pesos y activaciones para entradas de 784 tokens.
-- VRAM estimada en fp16: aproximadamente 1,5 a 2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este modelo y solo se justifican para procesamiento por lotes a gran escala.
-- Cabe en GPUs de consumo: si, por ejemplo GTX 1650, RTX 3050, RTX 4060 o superiores.
-- Opciones de despliegue: transformers con PyTorch o JAX; vLLM y TGI no estan documentados para este modelo; llama.cpp y Ollama requeririan conversion a GGUF, no disponible en la informacion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,5-2 GB, suficiente para GPUs consumer de gama baja.
+- VRAM estimada en fp16: alrededor de 1 GB; en int8, por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 2060, RTX 3050, T4, L4). También puede ejecutarse en CPU con latencias aceptables para volúmenes moderados.
+- Cabe en GPUs consumer: sí, en todas las NVIDIA con 2 GB o más, y en las integradas modernas con suficiente memoria compartida.
+- Opciones de despliegue: Hugging Face Transformers (PyTorch y JAX), vLLM (soporte seq2seq limitado), TGI, llama.cpp (con conversión a GGUF), Ollama (previa conversión).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dado el tamaño de 300 M de parámetros, se espera un throughput de decenas a cientos de resúmenes por segundo en GPU moderna, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| veripazari/mt5-small-turkish-summarization | 300 M | 784 tokens de entrada | Turco | MIT | Hugging Face |
-| ozcangundes/mt5-small-turkish-summarization (original) | 300 M | 784 tokens de entrada | Turco | MIT | Hugging Face |
-| mT5-small base (Google) | 300 M | 512 tokens nativo | Multilingue | Apache 2.0 | Hugging Face |
-| mT5-base (Google) | 580 M | 512 tokens nativo | Multilingue | Apache 2.0 | Hugging Face |
+| veripazari/mt5-small-turkish-summarization | ~300 M | 784 tokens entrada / 64 salida | Turco | MIT | Hugging Face |
+| ozcangundes/mt5-small-turkish-summarization (original) | ~300 M | 784 / 64 | Turco | MIT | Hugging Face |
+| mT5-small base (Google) | ~300 M | 512 tokens | Multilingüe | Apache 2.0 | Hugging Face |
+| mT5-base (Google) | ~580 M | 512 tokens | Multilingüe | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a variantes de la misma familia porque la informacion proporcionada no incluye otros modelos de resumen en turco. Frente a mT5-small base, la version ajustada ofrece resumen supervisado en turco; frente a mT5-base, el modelo ajustado es mas pequeno pero especifico de la tarea.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 20.000 ejemplos de MLSUM, muy por debajo de los mas de 250.000 disponibles, lo que limita la cobertura y generalizacion.
-- Longitud de entrada acotada a 784 tokens: noticias mas largas se truncan y pueden perder informacion del final.
-- Resumenes cortos (64 a 120 tokens) que pueden omitir matices o detalles relevantes.
-- Riesgo de alucinacion y de reproduccion literal de fragmentos del texto fuente, como se observa en los ejemplos de la model card.
-- Sesgos heredados de mC4 y MLSUM: posible sobrerrepresentacion de ciertos temas, registros y perspectivas editoriales de los medios incluidos.
-- Uso limitado al turco; el rendimiento en otros idiomas no esta validado.
-- Licencia MIT: permite uso comercial, pero se recomienda conservar la atribucion al autor original (Özcan Gündeş) y verificar los terminos de MLSUM para el uso de los datos de entrenamiento.
-- No apto para tareas generativas generales, dialogo ni razonamiento; su uso fuera del resumen no esta respaldado por la documentacion.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad.
-- Fecha de creacion del repositorio en 2026, posterior a la fecha de publicacion de esta ficha; conviene verificar la integridad de la copia frente al repositorio original.
+- El modelo está afinado exclusivamente para turco; su uso en otros idiomas producirá resultados degradados o incoherentes.
+- La ventana de entrada está limitada a 784 tokens; noticias más largas se truncan, lo que puede provocar la pérdida de información relevante del final del texto.
+- La longitud de salida está acotada a 64 tokens en el ajuste, aunque en generación puede extenderse hasta 120; resúmenes más largos pueden perder coherencia.
+- Riesgo de alucinación: al ser un modelo generativo, puede introducir detalles no presentes en el texto original, especialmente en noticias con cifras, nombres propios o citas.
+- Sesgos: al entrenarse sobre MLSUM (noticias turcas), puede heredar sesgos editoriales, políticos y culturales del corpus; no se documenta ningún proceso de mitigación.
+- No se han publicado evaluaciones cuantitativas (ROUGE, BLEU) que permitan estimar su calidad objetiva frente a alternativas.
+- El repositorio de VeriPazarı es una copia archivada del original de Özcan Gündeş; la autoría real y el mantenimiento corresponden al autor original.
+- Aunque la licencia es MIT y permite uso comercial, el modelo base mT5 está bajo Apache 2.0, por lo que conviene verificar la compatibilidad de licencias en despliegues comerciales.
+- No dispone de mecanismos de seguridad, filtrado ni alineación; en producción debe combinarse con capas de validación y revisión humana.
 
 ## Enlaces
 
-- Hugging Face (copia archivada): https://huggingface.co/veripazari/mt5-small-turkish-summarization
-- Repositorio original: https://huggingface.co/ozcangundes/mt5-small-turkish-summarization
-- Plataforma VeriPazari: https://veripazari.com.tr
-- Paper de MLSUM: https://arxiv.org/abs/2004.14900
-- Repositorio MLSUM: https://github.com/recitalAI/MLSUM
-- Repositorio mT5 de Google: https://github.com/google-research/multilingual-t5
-- Dataset mC4: https://www.tensorflow.org/datasets/catalog/c4#c4multilingual
-- Perfil del autor en GitHub: https://github.com/ozcangundes
-- Perfil del autor en LinkedIn: https://www.linkedin.com/in/%C3%B6zcan-g%C3%BCnde%C5%9F-7693055b/
-- Perfil del autor en Medium: https://medium.com/@ozcangundes
-- Perfil del autor en Twitter: https://twitter.com/ozcangundes
+- Repositorio en Hugging Face: https://huggingface.co/veripazari/mt5-small-turkish-summarization
+- Modelo original: https://huggingface.co/ozcangundes/mt5-small-turkish-summarization
+- Plataforma VeriPazarı: https://veripazari.com.tr
+- Repositorio mT5 de Google Research: https://github.com/google-research/multilingual-t5
+- Dataset MLSUM: https://github.com/recitalAI/MLSUM
+- Paper MLSUM: https://arxiv.org/abs/2004.14900
+- Perfil del autor original en Twitter: https://twitter.com/ozcangundes
+- Perfil del autor original en LinkedIn: https://www.linkedin.com/in/%C3%B6zcan-g%C3%BCnde%C5%9F-7693055b/
+- Perfil del autor original en Medium: https://medium.com/@ozcangundes

@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-en-scaramouche-espeak",
-  "renamed_at": "2026-11-17T04:03:58.466Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-en-scaramouche-espeak",
+  "renamed_at": "2026-12-14T06:28:31.808Z",
   "benchmarks": [],
   "sources": []
 }

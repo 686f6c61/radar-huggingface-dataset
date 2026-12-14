@@ -5,7 +5,7 @@
   "author": "Sainath001",
   "url": "https://huggingface.co/Sainath001/crosscrop_aaai27_weights",
   "created_at": "2026-12-13T06:18:10.000Z",
-  "updated_at": "2026-12-13T17:07:03.000Z",
+  "updated_at": "2026-12-13T17:55:40.000Z",
   "license": "crosscrop-per-model-licences",
   "license_family": "unknown",
   "pipeline_tag": "image-segmentation",
@@ -28,7 +28,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

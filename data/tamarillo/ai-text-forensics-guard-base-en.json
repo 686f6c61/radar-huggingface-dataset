@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/ai-text-forensics-guard-base-en",
   "created_at": "2026-11-25T02:18:28.000Z",
-  "updated_at": "2026-11-30T22:06:25.000Z",
+  "updated_at": "2026-12-13T22:45:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -19,20 +19,16 @@
     "safetensors",
     "modernbert",
     "text-classification",
-    "ai-detection",
     "ai-text-detection",
-    "forensics",
-    "humanizer-robust",
-    "observability",
-    "security",
-    "guardrails",
-    "transformers.js",
-    "apache-2.0",
+    "text-forensics",
+    "effort-svd",
+    "long-context",
+    "ai-security",
+    "tamarillo",
     "en",
     "dataset:Tamarillo/ai-text-forensics-2026",
     "dataset:liamdugan/raid",
     "dataset:yaful/MAGE",
-    "dataset:ChristophSchuhmann/essays-with-instructions",
     "base_model:answerdotai/ModernBERT-large",
     "base_model:quantized:answerdotai/ModernBERT-large",
     "license:apache-2.0",
@@ -46,8 +42,8 @@
   "trending_score": 0,
   "parameters": 395833346,
   "parameters_human": "395.8M",
-  "storage_bytes": 9349184623,
-  "storage_human": "9.3 GB",
+  "storage_bytes": 13308963583,
+  "storage_human": "13.3 GB",
   "context_length": null,
   "base_model": "answerdotai/ModernBERT-large",
   "formats": [
@@ -64,40 +60,40 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "2nd-Pass Adversarial Humanized AI vs. Non-Native ESL Human Essays (OOD)",
-      "dataset": "Tamarillo/ai-text-forensics-2026 (Phi-4-mini Humanized) vs. IELTS ESL Human Essays (OOD)",
-      "metric": "ROC-AUC",
-      "value": 0.9951
+      "task": "AI-Generated Text Forensics (Strictly OOD 6-Suite)",
+      "dataset": "Humanizer-2026 + DeepSeek-R1-8B + RAID Unseen Models/Domains/Attacks + dmitva",
+      "metric": "OOD-6 Mean ROC-AUC",
+      "value": 0.97505
     },
     {
-      "task": "2nd-Pass Adversarial Humanized AI vs. Non-Native ESL Human Essays (OOD)",
-      "dataset": "Tamarillo/ai-text-forensics-2026 (Phi-4-mini Humanized) vs. IELTS ESL Human Essays (OOD)",
-      "metric": "TPR@5%FPR",
-      "value": 0.9933
+      "task": "AI-Generated Text Forensics (Strictly OOD 6-Suite)",
+      "dataset": "Humanizer-2026 + DeepSeek-R1-8B + RAID Unseen Models/Domains/Attacks + dmitva",
+      "metric": "OOD-6 Mean TPR@5% FPR",
+      "value": 0.88403
     },
     {
-      "task": "2nd-Pass Adversarial Humanized AI vs. Non-Native ESL Human Essays (OOD)",
-      "dataset": "Tamarillo/ai-text-forensics-2026 (Phi-4-mini Humanized) vs. IELTS ESL Human Essays (OOD)",
-      "metric": "Macro-F1",
-      "value": 0.947
+      "task": "AI-Generated Text Forensics (Strictly OOD 6-Suite)",
+      "dataset": "Humanizer-2026 + DeepSeek-R1-8B + RAID Unseen Models/Domains/Attacks + dmitva",
+      "metric": "OOD RAID Unseen Domains ROC-AUC",
+      "value": 0.8924
     },
     {
-      "task": "Non-Native English (ESL) Human False-Positive Audit (OOD)",
-      "dataset": "chillies/ielts-writing-task2-essays (100% Human ESL Essays, OOD)",
-      "metric": "False Positive Rate @ 0.50",
-      "value": 0.0433
+      "task": "AI-Generated Text Forensics (Strictly OOD 6-Suite)",
+      "dataset": "Humanizer-2026 + DeepSeek-R1-8B + RAID Unseen Models/Domains/Attacks + dmitva",
+      "metric": "OOD RAID Unseen Domains TPR@5% FPR",
+      "value": 0.4967
     },
     {
-      "task": "Strictly Unseen 2025-2026 Open-Weight LLM Forensics (OOD)",
-      "dataset": "DeepSeek-R1-Distill-Llama-8B Clean & Adversarial (OOD)",
-      "metric": "ROC-AUC",
-      "value": 0.9976
+      "task": "AI-Generated Text Forensics (Strictly OOD 6-Suite)",
+      "dataset": "Humanizer-2026 + DeepSeek-R1-8B + RAID Unseen Models/Domains/Attacks + dmitva",
+      "metric": "OOD Long-Context Tail Stress ROC-AUC",
+      "value": 0.9241
     },
     {
-      "task": "Strictly Unseen 2025-2026 Open-Weight LLM Forensics (OOD)",
-      "dataset": "DeepSeek-R1-Distill-Llama-8B Clean & Adversarial (OOD)",
-      "metric": "TPR@5%FPR",
-      "value": 0.996
+      "task": "AI-Generated Text Forensics (Strictly OOD 6-Suite)",
+      "dataset": "Humanizer-2026 + DeepSeek-R1-8B + RAID Unseen Models/Domains/Attacks + dmitva",
+      "metric": "OOD IELTS ESL Human FPR@0.50 (lower is better)",
+      "value": 0.05
     }
   ],
   "sources": [
@@ -105,6 +101,16 @@
       "title": "Tamarillo — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Tamarillo",
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
+    },
+    {
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
+    },
+    {
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
     },
     {
       "title": "Tamarillo : conseils de culture et entretien",
@@ -115,16 +121,6 @@
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
       "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
       "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …Read more"
     }
   ]
 }

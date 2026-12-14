@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-ca_es-pau-espeak",
-  "renamed_at": "2026-11-17T04:04:18.717Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-ca_es-pau-espeak",
+  "renamed_at": "2026-12-14T06:29:12.115Z",
   "benchmarks": [],
   "sources": []
 }

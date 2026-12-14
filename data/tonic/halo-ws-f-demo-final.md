@@ -2,95 +2,96 @@
 
 ## Resumen
 
-halo-ws-f-demo-final es un checkpoint experimental construido a partir de Qwen3-4B-Instruct-2507, el modelo denso de 4.000 millones de parametros de Alibaba Qwen. Lo desarrolla el usuario Tonic (equipo liderado por @Josephrp) en el marco de la White Circle Halo Competition, una competicion centrada en la manipulacion del espacio de pesos (weight space) de modelos ya entrenados. El artefacto no es un modelo nuevo entrenado desde cero, sino el resultado de un pipeline de ensamblaje que sustituye bloques de la red por cargas (payloads) emitidas por un adaptador denominado F.
+`Tonic/halo-ws-f-demo-final` es un checkpoint de demostración derivado de `Qwen/Qwen3-4B-Instruct-2507`, un modelo de lenguaje de 4.022 millones de parámetros desarrollado por Alibaba Qwen. Lo relevante de esta publicación no es el modelo en sí, sino el experimento de ingeniería que representa: se trata de un ensamblaje parcial de pesos en el que determinados bloques de la red fueron sustituidos por "payloads" emitidos por un adaptador denominado F, generado por un pipeline propio del autor (Tonic) para la competición White Circle Halo Competition (track `ft-hf`, fecha de corte 10 de diciembre de 2026).
 
-La relevancia de esta publicacion es metodologica mas que de rendimiento: demuestra el proceso de reconstruccion de bloques de un transformer a partir de representaciones generadas por otro componente. Segun la propia model card, la tasa de payloads validos del adaptador es del 0,0 % (error relativo 0,043), de modo que los bloques sustituidos hacen fallback a los originales y la perplejidad apenas cambia (2,2779 a 2,2773 sobre una porcion semillada de WikiText-2). El autor lo declara explicitamente: el artefacto demuestra el pipeline de ensamblaje, no un modelo mas pequeno y usable.
+El autor es explícito sobre el alcance del artefacto: la tasa de payloads válidos del adaptador es 0.0 (error relativo 0.043), de modo que los bloques que debían sustituirse acabaron cayendo al fallback (los pesos originales). La perplejidad medida sobre un slice de WikiText-2 con semilla fija apenas varía (2.2779 → 2.2773). En consecuencia, el modelo se comporta esencialmente como el Qwen3-4B-Instruct-2507 original, y el checkpoint demuestra la viabilidad del pipeline de ensamblaje, no un modelo reducido o modificado funcionalmente.
 
-Por tanto, se trata de un checkpoint de demostracion con arquitectura Qwen3 densa de 4B parametros y ventana de contexto heredada del modelo base, distribuido bajo Apache-2.0 para su evaluacion libre en la competicion. No debe confundirse con un modelo afinado para produccion: sus pesos son, en la practica, los del Qwen3-4B-Instruct-2507 original.
+Por tanto, esta ficha debe leerse como documentación de un artefacto de competición con fines de evaluación y benchmarking, no como un modelo listo para producción. La arquitectura subyacente es la de Qwen3-4B-Instruct-2507 (transformer denso, contexto largo, licencia Apache-2.0 en los pesos base), y todas las capacidades prácticas provienen de ese modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), checkpoint ensamblado por sustitucion de bloques |
+| Arquitectura | Transformer denso (heredada de Qwen3-4B-Instruct-2507) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B-Instruct-2507) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizacion posible via herramientas externas) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B-Instruct-2507; consultar model card del base) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ/BnB no publicadas por el autor) |
+| Idiomas soportados | en (segun metadatos del Hub) |
+| Licencia | apache-2.0 (con terminos del modelo base aplicables a los pesos originales) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso con atencion por cabezas agrupadas (GQA) y modo instruct. Sobre esa base, el pipeline de la competicion reemplaza determinados bloques retenidos (held-out) por payloads generados por el adaptador F. No hay entrenamiento supervisado ni RLHF/DPO adicional por parte de este autor: los datos de entrenamiento del adaptador se describen como generados de forma procedural para la competicion, sin dataset de terceros (referencia Tonic/halo-ws-data-ws3).
+La arquitectura es la del modelo base Qwen3-4B-Instruct-2507: un transformer denso de aproximadamente 4.000 millones de parametros, ajustado por instrucciones por Alibaba Qwen. El checkpoint publicado no introduce cambios arquitectonicos; lo que hace es reemplazar bloques de pesos seleccionados ("held-out blocks") por payloads generados por un adaptador F entrenado dentro del pipeline de la competicion. El proceso se documenta en el script `competition/modal_f_ab.py` del repositorio `Josephrp/halo-1` (rama `submission`), con commit `f4bbd0941675782c46b47e3c366a2e1fcae0ed13`.
 
-La innovacion tecnica reside en el mecanismo de ensamblaje en el espacio de pesos: un adaptador emite representaciones de bloques que se inyectan en el modelo base. En esta version final, la tasa de payloads validos es 0,0 % con un error relativo de 0,043, por lo que el sistema aplica fallback a los bloques originales. El resultado es un modelo funcionalmente identico al Qwen3-4B-Instruct-2507 en cuanto a calidad (perplejidad practicamente invariante), pero que valida la infraestructura de sustitucion de bloques.
+Los datos de entrenamiento del adaptador son "procedurally generated for the competition; no third-party dataset", segun la model card. No se especifica numero de tokens, composicion del dataset ni si hubo RLHF o DPO en el adaptador. El resultado medido es que la tasa de payloads validos es 0.0 con un error relativo de 0.043, por lo que los bloques sustituidos revierten al fallback y la perplejidad en WikiText-2 (slice con semilla fija) pasa de 2.2779 a 2.2773, una diferencia practicamente nula. La innovacion tecnica, por tanto, es el propio pipeline de ensamblaje de pesos (weight-space assembly), no una mejora de capacidad del modelo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada de Qwen3-4B-Instruct-2507.
-- Razonamiento y matematicas de nivel medio, propias de un modelo instruct de 4B parametros.
-- Generacion de codigo (capacidad del modelo base, no verificada de forma independiente en este checkpoint).
-- Soporte de tool calling y function calling heredado del modelo base Qwen3 instruct.
-- Capacidad multilingue limitada: la model card solo declara ingles como idioma soportado.
-- No se documentan capacidades de vision, audio ni modo thinking extendido en esta ficha.
-- El checkpoint no anade capacidades nuevas: su interes es demostrar el pipeline de ensamblaje de pesos.
+- Generacion de texto conversacional, heredada de Qwen3-4B-Instruct-2507.
+- Razonamiento y matematicas de nivel 4B, segun las capacidades del modelo base (no re-evaluadas en este checkpoint).
+- Generacion de codigo, con el nivel del Qwen3-4B-Instruct-2507 original.
+- Soporte multilingue limitado al ingles segun los metadatos del Hub; el modelo base Qwen3 soporta mas idiomas, pero esta publicacion declara solo `en`.
+- Tool calling / function calling: no documentado en esta model card; depende de las capacidades del base.
+- Modo thinking: no documentado en esta model card; consultar la model card de Qwen3-4B-Instruct-2507.
+- Capacidades de agente multi-paso: no documentadas en esta publicacion.
 
 ## Casos de uso
 
-- Investigacion sobre manipulacion del espacio de pesos: sirve como referencia reproducible para estudiar como se sustituyen bloques de un transformer y que metricas (perplejidad, tasa de payloads validos) validan el proceso.
-- Evaluacion de pipelines de ensamblaje: permite a otros equipos de la competicion comparar su estrategia de generacion de payloads contra este artefacto de referencia.
-- Reproducibilidad de experimentos: el commit y el script de produccion (`competition/modal_f_ab.py`) permiten replicar el flujo completo en entornos controlados.
-- Generacion de texto en ingles en prototipos: al conservar los pesos efectivos de Qwen3-4B-Instruct-2507, puede usarse para tareas conversacionales basicas mientras se valida el pipeline.
-- Base para experimentos de compresion: el objetivo declarado (sustituir bloques para obtener un modelo menor) lo convierte en punto de partida para lineas de investigacion sobre destilacion estructural.
-- Docencia y divulgacion: util para explicar de forma practica que es el weight space y como se mide el exito de una sustitucion de bloques con metricas concretas.
+- Evaluacion del pipeline de ensamblaje de pesos: el caso de uso principal es reproducir y auditar el proceso de sustitucion de bloques descrito en `competition/modal_f_ab.py`, comparando perplejidad antes y despues del ensamblaje.
+- Benchmarking de referencia para la White Circle Halo Competition: sirve como checkpoint de control con perplejidad practicamente identica al base (2.2779 vs 2.2773) para comparar con otras submissiones del track `ft-hf`.
+- Verificacion de fallback: util para comprobar que, cuando la tasa de payloads validos es 0.0, el modelo se comporta como el base y no introduce degradacion medible en WikiText-2.
+- Pruebas de carga e integracion con `transformers` y text-generation-inference: el checkpoint es compatible con `AutoModelForCausalLM.from_pretrained` y con TGI, por lo que sirve para validar pipelines de despliegue sin necesidad de un modelo distinto.
+- Reproducibilidad de experimentos de weight-space: al estar documentados commit, script y dataset procedural, permite reproducir el ensamblaje en un entorno controlado.
+- Docencia o divulgacion sobre tecnicas de merging y ensamblaje de pesos: es un ejemplo real de un intento de sustitucion de bloques con fallback, con metricas publicadas.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Perplejidad WikiText-2 (porcion semillada), antes | 2,2779 |
-| Perplejidad WikiText-2 (porcion semillada), despues | 2,2773 |
-| Tasa de payloads validos del adaptador F | 0,0 % |
-| Error relativo de payloads | 0,043 |
+| Perplejidad WikiText-2 (slice con semilla, antes del ensamblaje) | 2.2779 |
+| Perplejidad WikiText-2 (slice con semilla, despues del ensamblaje) | 2.2773 |
+| Tasa de payloads validos del adaptador F | 0.0 |
+| Error relativo del adaptador | 0.043 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de evaluacion son los de perplejidad y validez de payloads recogidos en la model card.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible para este checkpoint. La model card indica que el entrenamiento y la evaluacion estan "in progress" y que los resultados se actualizaran automaticamente desde `Tonic/halo-demo-v1`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, 10-12 GB en una GPU de 12-16 GB.
-- Cuantizacion a 8 bits: unos 4-5 GB de pesos; a 4 bits: unos 2,5-3 GB, aunque la model card no documenta cuantizaciones oficiales.
-- GPU recomendadas: A100, H100 o L40S para despliegue en servidor; RTX 4090, RTX 4080 o RTX 3090 para uso local en precision completa.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en BF16, y en tarjetas de 8 GB con cuantizacion.
-- Opciones de despliegue: transformers (via `AutoModelForCausalLM.from_pretrained`), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), vLLM y llama.cpp/Ollama previa conversion a GGUF.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV (el repo ocupa 8.1 GB en safetensors).
+- VRAM estimada en cuantizacion 8 bits: en torno a 4-5 GB; en 4 bits, en torno a 2,5-3 GB (estimaciones para un modelo denso de 4B; el autor no publica cuantizaciones).
+- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en fp16 con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) para fp16 sin problema; RTX 4070/4080 (12-16 GB) viables en 8 bits o 4 bits.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090, especialmente con cuantizacion.
+- Opciones de despliegue: `transformers` (soporte nativo declarado), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y en principio vLLM, llama.cpp u Ollama si se generan cuantizaciones GGUF a partir de los safetensors (no publicadas por el autor).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| halo-ws-f-demo-final | 4,02 B | no disponible | Apache-2.0 | Checkpoint de demostracion de ensamblaje de pesos; pesos efectivos equivalentes al base |
-| Qwen/Qwen3-4B-Instruct-2507 | 4,02 B | no disponible | Apache-2.0 | Modelo base original; rendimiento instruct completo |
-| Qwen3-8B | 8 B | no disponible | Apache-2.0 | Alternativa de mayor tamano de la misma familia |
-| Llama 3.2 3B Instruct | 3,2 B | no disponible | Llama 3.2 Community License | Alternativa de tamano similar con licencia mas restrictiva |
+| Tonic/halo-ws-f-demo-final | 4.022 M | no disponible | apache-2.0 | Checkpoint de demo; comportamiento equivalente al base por fallback (tasa de payloads validos 0.0) |
+| Qwen/Qwen3-4B-Instruct-2507 | ~4.000 M | no disponible en esta ficha (consultar model card del base) | apache-2.0 | Modelo base; mismas capacidades practicas que este checkpoint |
+| Otros modelos densos de ~4B (p. ej. Llama 3.2 3B Instruct, Gemma 2 2B) | 2.000-4.000 M | variable | licencias propias | Alternativas de tamano similar; no comparadas en la informacion disponible |
 
-La comparativa se limita a parametros y licencia porque no hay datos de benchmarks publicados para este checkpoint. Frente al Qwen3-4B-Instruct-2507, la unica diferencia medible es la perplejidad (2,2773 frente a 2,2779), practicamente identica.
+La comparativa de rendimiento con alternativas no esta disponible: no hay benchmarks publicados en la informacion proporcionada para este checkpoint ni para el base en esta ficha.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el artefacto demuestra el pipeline de ensamblaje, no un modelo mas pequeno y usable: los bloques sustituidos hacen fallback a los originales.
-- Tasa de payloads validos del 0,0 %: el adaptador F no logra generar bloques validos en esta version, por lo que no hay reduccion real de parametros ni ganancia de eficiencia.
-- Solo declara soporte de ingles; el rendimiento en otros idiomas no esta verificado.
-- Riesgo de alucinacion y sesgos heredados del modelo base Qwen3-4B-Instruct-2507, no evaluados de forma independiente en este checkpoint.
-- Licencia Apache-2.0 para el checkpoint completo, pero los terminos del modelo base Qwen siguen aplicando a los pesos subyacentes; conviene revisarlos antes de un uso comercial.
-- No apto para produccion como sustituto del modelo base: su valor es experimental y de investigacion.
-- La model card indica que los resultados de la competicion se actualizan automaticamente; en el momento de la consulta figuraban como "training/eval in progress".
+- El checkpoint no representa un modelo funcionalmente distinto del base: la tasa de payloads validos es 0.0 y los bloques sustituidos caen al fallback, por lo que no debe presentarse como un modelo reducido o mejorado.
+- El autor lo describe explicitamente como "demo checkpoint" que "demonstrates the assembly pipeline, not yet a smaller usable model".
+- Los metadatos del Hub declaran solo ingles (`en`); no se garantiza comportamiento multilingue aunque el base lo soporte.
+- No hay benchmarks estandar publicados; cualquier afirmacion de rendimiento en tareas downstream seria especulativa.
+- La model card indica que los resultados de la competicion estan "in progress"; el estado del artefacto puede cambiar.
+- Licencia Apache-2.0 sobre el checkpoint, pero los terminos del modelo base Qwen3-4B-Instruct-2507 aplican a los pesos originales; revisar ambos antes de uso comercial.
+- Riesgo de alucinacion y sesgos: los inherentes al modelo base Qwen3-4B-Instruct-2507; no reevaluados en este checkpoint.
+- No apto para produccion sin validacion previa: es un artefacto de competicion con fines de evaluacion y benchmarking.
+- Los enlaces de busqueda web proporcionados (Tonic App, agua tonica, etc.) no estan relacionados con este modelo y se descartan.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tonic/halo-ws-f-demo-final
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset de entrenamiento del adaptador: https://huggingface.co/datasets/Tonic/halo-ws-data-ws3
-- Repositorio de la competicion (referenciado en la model card): `Josephrp/halo-1`, rama `submission`
-- Resultados en vivo de la competicion: https://huggingface.co/Tonic/halo-demo-v1
+- Dataset procedural: https://huggingface.co/datasets/Tonic/halo-ws-data-ws3
+- Repositorio del pipeline: `Josephrp/halo-1` (rama `submission`), script `competition/modal_f_ab.py`
+- Resultados de la competicion (auto-actualizados): https://huggingface.co/Tonic/halo-demo-v1

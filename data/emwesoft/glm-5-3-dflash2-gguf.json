@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "EuLocal-Ai/GLM-5.3-DFlash2-GGUF",
+  "renamed_at": "2026-12-14T11:39:50.681Z",
   "benchmarks": [],
   "sources": [
     {

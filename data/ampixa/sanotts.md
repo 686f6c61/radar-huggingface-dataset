@@ -2,110 +2,127 @@
 
 ## Resumen
 
-sanoTTS es una familia de voces neuronales de síntesis de habla (text-to-speech) de tamano extremadamente reducido, desarrollada por ampixa. El nombre proviene del nepalí *sano* (सानो), que significa "pequeño", y describe con precision su propuesta: modelos de entre 104.215 y 2.272.145 parametros que sintetizan voz en tiempo real sin necesidad de nube ni NPU, incluyendo su ejecucion en un microcontrolador ESP32-S3 de unos 3 dolares o directamente en el navegador mediante WebAssembly.
+sanoTTS es una familia de voces neuronales de síntesis de voz (text-to-speech) de tamano muy reducido, desarrollada por Ampixa Labs. Su propuesta central es llevar la síntesis de voz neuronal a hardware extremadamente limitado: el modelo mas pequeno, `heart-nano`, completa la conversion de texto a audio de 24 kHz con 200.726 parametros en total (104.215 para el decodificador de voz mas 96.511 para el modelo G2P), ejecutandose en una sola hebra de CPU en NumPy y en tiempo real sobre un microcontrolador ESP32-S3 de unos 3 dolares.
 
-El modelo resuelve el problema de desplegar TTS neuronal en entornos con recursos minimos: dispositivos embebidos, navegadores sin backend y sistemas sin aceleracion hardware. La variante `heart-nano` completa el pipeline texto-a-audio de 24 kHz en 200.726 parametros (104.215 para la voz en streaming y 96.511 para el modelo G2P), ejecutandose en NumPy sobre un unico hilo de CPU.
+La familia cubre un rango de 104.215 a 2.272.145 parametros y ofrece mas de 40 voces en 17 idiomas (ingles, nepalí, hindi, vietnamita, indonesio, chino, aleman, frances, espanol, italiano, portugues, ruso, checo, rumano, turco, arabe y polaco). Ademas de la inferencia en Python, incluye compilaciones WebAssembly y JavaScript para ejecucion integra en el navegador sin servidor, lo que la hace relevante para aplicaciones de accesibilidad, dispositivos empotrados y entornos con conectividad limitada.
 
-El repositorio, con 559.535 descargas y 90 likes, aloja 31 voces en 17 idiomas, con pesos en formato GGUF y safetensors, licencia GPL-3.0 y una huella por voz de entre 337 KB y 8,7 MB. Es relevante ahora porque demuestra que la sintesis neuronal de voz de calidad aceptable cabe en presupuestos de computo de tres ordenes de magnitud por debajo de los modelos TTS convencionales.
+La version 0.7.0 introduce `heart` con 888.097 parametros y un decodificador armonico-mas-ruido de 75.218 parametros en float16, que sustituye al decodificador neuronal de 1,46 M de parametros y mejora tanto la tasa de error de palabra como la calidad percibida (UTMOS) respecto a la version anterior de 2,27 M. El proyecto se distribuye bajo licencia GPL-3.0, con un nucleo de ejecucion en Python bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de sintesis de voz en streaming con modelo G2P separado (familia sanoTTS) |
-| Parametros totales | 294.279 (dato del repo en safetensors); rango de la familia: 104.215 – 2.272.145 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16 (carpeta `heartnano-f16/`); GGUF como formato de distribucion |
+| Arquitectura | Red neuronal de sintesis de voz en streaming con decodificador armonico-mas-ruido (DSP) y modelo G2P separado; disenada para inferencia en CPU y microcontroladores |
+| Parametros totales | 104.215 – 2.272.145 segun la voz; `heart-nano` = 200.726 (104.215 decodificador + 96.511 G2P); `heart` (0.7.0) = 888.097; voces nano = ~110.000 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos en float16 para el decodificador DSP de `heart`; formato GGUF en los tags del repositorio; no se detallan otros esquemas |
 | Idiomas soportados | 17: en, ne, hi, vi, id, zh, de, fr, es, it, pt, ru, cs, ro, tr, ar, pl |
-| Licencia | GPL-3.0 |
-| Formato de pesos | safetensors, GGUF, bundles WebAssembly para navegador |
-| Frecuencia de muestreo de audio | 24 kHz |
-| Huella por voz | 337 KB – 8,7 MB |
-| Dependencias | cero (fonemizador espeak-ng incluido) |
-| Libreria | sanotts (Python >= 0.3.0), sanotts-web (>= 0.3.0) |
+| Licencia | GPL-3.0 (nucleo Python bajo MIT); consultas comerciales via Ampixa Labs |
+| Formato de pesos | GGUF, bundles WebAssembly/JavaScript, pesos para la libreria `sanotts`; repositorio de 0,4 GB |
+| Frecuencia de muestreo | 24 kHz |
+| Huella por voz | ~215 KB a 8,7 MB |
 
 ## Arquitectura y entrenamiento
 
-sanoTTS es una familia de modelos TTS neuronales de arquitectura compacta orientada a streaming, disenada para producir audio de 24 kHz con latencia minima. Cada voz combina un modelo acustico de sintesis en streaming con un modelo G2P (grafema-a-fonema) que resuelve las palabras no cubiertas por los diccionarios. En `heart-nano`, el modelo acustico tiene 104.215 parametros y el G2P 96.511, sumando 200.726 parametros de texto a audio. El pipeline incluye el fonemizador espeak-ng sin dependencias externas.
+sanoTTS no es un transformer generativo de texto: es un sistema TTS completo compuesto por un front-end (fonemizacion y G2P) y un decodificador de audio. En la version 0.7.0, `heart` sustituye el decodificador neuronal de 1,46 M de parametros por un decodificador armonico-mas-ruido de 75.218 parametros en float16, lo que reduce el modelo a 888.097 parametros y 3,44 MB manteniendo el streaming. Las voces nano (~110.000 parametros) emplean el fonemizador de Piper via espeak-ng como extra opcional en Python. El modelo `heart-nano` combina un decodificador de 104.215 parametros con un modelo G2P de 96.511 parametros para palabras fuera de diccionario.
 
-El entrenamiento emplea destilacion (tag `distillation`) hacia modelos de muy baja capacidad, aunque la model card no detalla el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es la eficiencia extrema: la inferencia corre en NumPy sobre un unico hilo de CPU, lo que permite ejecucion en un ESP32-S3 (salida por GPIO hacia un LM386 y altavoz) y en el navegador via WebAssembly sin servidor. La version 0.5.8 de `heart-nano` reduce el tamano del modelo G2P respecto a la 0.5.7 evaluada en el leaderboard.
+La model card menciona destilacion como tecnica de entrenamiento (tag `distillation`) y una evaluacion sobre 200 frases de Wikipedia reservadas, medida con Qwen3-ASR-1.7B para WER y UTMOS22-strong para calidad. No se especifican el numero de horas de audio de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; esos datos figuran como no disponibles. La innovacion principal es la eficiencia extrema: inferencia en una sola hebra de CPU, en WebAssembly sin servidor y en microcontroladores ESP32-S3 con salida por GPIO.
 
 ## Capacidades
 
-- Sintesis de voz texto-a-habla en 17 idiomas: ingles, nepalí, hindi, vietnamita, indonesio, chino, aleman, frances, espanol, italiano, portugues, ruso, checo, rumano, turco, arabe y polaco.
-- Generacion de audio a 24 kHz con sintesis en streaming, apta para tiempo real.
-- Conversion grafema-a-fonema integrada para palabras fuera de diccionario (nombres propios, toponimos, cifras y fechas).
-- Ejecucion en microcontroladores (ESP32-S3) y en navegador mediante WebAssembly, sin servidor ni subida de datos.
-- Inferencia en CPU pura con NumPy en un solo hilo, sin NPU ni GPU.
-- Multiples voces por idioma con distintos tamanos de modelo (31 voces en el selector de la demo).
-- Manejo de texto con cifras, horas y nombres extranjeros, segun los ejemplos de la model card.
-- No dispone de tool calling, capacidades de agente, vision ni audio de entrada; es exclusivamente TTS.
+- Sintesis de voz en streaming con baja latencia: 2,1 ms p50 y 2,8 ms p95 hasta el primer audio en la categoria CPU streaming del Open TTS Leaderboard.
+- Conversion de texto a audio a 24 kHz con decodificador armonico-mas-ruido y decodificacion en float16.
+- G2P neuronal para palabras ausentes de diccionario, con modelo dedicado de 96.511 parametros en `heart-nano`.
+- Fonemizacion multilingue mediante Piper/espeak-ng en las voces nano.
+- Ejecucion en el navegador via WebAssembly y JavaScript, sin servidor ni subida de datos.
+- Ejecucion en microcontroladores (ESP32-S3) en tiempo real.
+- 40+ voces en 17 idiomas, incluidas variantes de distinto tamano para un mismo idioma.
+- Interfaz de linea de comandos (`sanotts say`) y libreria Python (`pip install sanotts`).
+- No se documentan tool calling, function calling, razonamiento multi-paso ni modo thinking; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos embebidos: el modelo cabe en un ESP32-S3 de ~3 dolares y sintetiza en tiempo real por GPIO, lo que permite interfaces habladas en electrodomesticos, wearables o sensores sin conexion a la nube.
-- Accesibilidad web sin backend: integrado via sanotts-web en WebAssembly, lee contenido en voz alta en el navegador sin enviar texto a ningun servidor, lo que preserva la privacidad del usuario.
-- Lectura de notificaciones y alertas en sistemas de bajo consumo: la huella de 337 KB a 8,7 MB por voz y la latencia de milisegundos lo hacen adecuado para avisos en tiempo real en hardware limitado.
-- Juguetes y dispositivos interactivos: la combinacion de coste minimo de hardware y sintesis multilingue permite productos con voz en varios idiomas sin coste recurrente de API.
-- Sistemas de megafonia o anuncios en transporte publico: la sintesis local con manejo de cifras, horas y toponimos (segun los ejemplos de la model card) encaja en anuncios automatizados de paradas y horarios.
-- Prototipado rapido de interfaces de voz: con `pip install sanotts` y una linea de comando se genera audio WAV, lo que agiliza la validacion de conceptos antes de invertir en modelos TTS mayores.
-- Educacion y aprendizaje de idiomas en entornos sin conectividad: 17 idiomas disponibles en local permiten practicar pronunciacion en escuelas o zonas con red limitada.
+- Dispositivos empotrados con voz: integrar `heart-nano` en un ESP32-S3 con salida por GPIO a un LM386 y un altavoz para dar voz a electrodomesticos, juguetes o wearables sin conexion a la nube.
+- Accesibilidad web: usar los bundles WebAssembly para leer contenido en voz alta directamente en el navegador, sin enviar texto a un servidor, lo que preserva la privacidad del usuario.
+- Interfaces de voz offline: sintetizar respuestas en asistentes locales o sistemas de navegacion sin conectividad, aprovechando la huella de ~215 KB a 8,7 MB por voz.
+- Senalizacion y avisos en dispositivos IoT: generar mensajes hablados en 17 idiomas en hardware de bajo coste donde no cabe un modelo TTS convencional.
+- Prototipado rapido de voces: emplear la CLI `sanotts say` con `--voice` para generar muestras en distintos idiomas y tamanos de modelo y comparar calidad y latencia antes de desplegar.
+- Aplicaciones de bajo consumo en tiempo real: la latencia de 2,1 ms p50 hasta el primer audio permite conversaciones interactivas en CPU sin GPU ni NPU.
+- Educacion y aprendizaje de idiomas: disponer de voces en nepalí, hindi, vietnamita, indonesio y otros idiomas en entornos con recursos de hardware minimos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para `heart-nano` (sanotts 0.5.7, segun PR #69 del Open TTS Leaderboard, categoria CPU streaming):
+Resultados publicados en la model card (ejecucion de los mantenedores con sanotts 0.5.7, PR #69 del Open TTS Leaderboard; los clips de 0.5.8 usan el G2P mas pequeno):
 
-| Metrica | Valor |
+| Metrica | heart-nano (0.5.7) |
 |---|---|
-| Tiempo hasta el primer audio (p50) | 2,1 ms |
-| Tiempo hasta el primer audio (p95) | 2,8 ms |
+| Tiempo hasta primer audio, p50 | 2,1 ms |
+| Tiempo hasta primer audio, p95 | 2,8 ms |
 | WER compuesto | 0,92 % |
 | UTMOS | 3,88 |
 | RTFx | 173 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, ya que el modelo no es un LLM. Tampoco hay datos de SCOREQ para `heart-nano`; la voz `heart` (2,27 M parametros) registra SCOREQ 3,48.
+Comparativa interna de `heart` frente a `heart-2p27m` (200 frases reservadas, Qwen3-ASR-1.7B y UTMOS22-strong):
+
+| Metrica | `heart` (0.7.0) | `heart-2p27m` (hasta 0.5.8) |
+|---|---|---|
+| Parametros | 888.097 | 2.272.145 |
+| Tamano de carpeta | 3,44 MB | 9,14 MB |
+| WER plano / con simbolos | 2,83 % / 6,23 % | 3,27 % / 6,48 % |
+| UTMOS plano / con simbolos | 4,05 / 4,09 | 3,27 / 3,29 |
+
+Voces nano (200 frases reservadas de Wikipedia):
+
+| Voz | Parametros | WER plano / simbolos | UTMOS plano |
+|---|---:|---|---:|
+| `hfc-nano` | 110.143 | 3,89 % / 4,03 % | 4,19 |
+| `amy-nano` | 110.143 | 4,06 % / no disponible | 4,04 |
+| `kristin-nano` | 109.630 | 4,57 % / 5,14 % | 4,12 |
+| `de-nano` | 110.143 | 8,33 % / 11,41 % | no disponible |
+| `fr-nano` | 110.143 | 7,13 % / 10,54 % | 2,74 |
+| `es-nano` | 110.143 | 5,12 % / 8,44 % | 2,18 |
+| `it-nano` | 110.143 | 4,95 % / 6,69 % | 2,91 |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la inferencia corre en CPU con NumPy en un unico hilo.
-- Memoria por voz: entre 337 KB y 8,7 MB de pesos, mas el modelo G2P y el fonemizador espeak-ng.
-- Microcontrolador: ESP32-S3 (~3 dolares) con salida GPIO hacia LM386 y altavoz, en tiempo real.
-- Navegador: cualquier navegador con soporte WebAssembly, sin servidor.
-- GPU recomendadas: no aplica; no se beneficia de aceleracion GPU en la configuracion descrita.
-- Opciones de despliegue: paquete Python `sanotts` (>= 0.3.0), paquete JS `sanotts-web` (>= 0.3.0), CLI `sanotts say`, bundles WASM; los pesos se descargan del repo de Hugging Face con fallback a GitHub Releases o GitHub Pages.
-- Latencia: 2,1 ms p50 y 2,8 ms p95 hasta el primer audio en CPU streaming; RTFx 173.
-- Cache local: los paquetes Python se almacenan en `~/.cache/sanotts/`; la variable `SANOTTS_VOICE_SOURCE=hf|github` fija el host de descarga.
+- Inferencia en CPU: `heart-nano` corre en una sola hebra de CPU en NumPy; no requiere GPU ni NPU.
+- Microcontroladores: ESP32-S3 (~3 dolares) en tiempo real, con salida por GPIO a un LM386 y un altavoz.
+- Navegador: WebAssembly y JavaScript, sin servidor; el modelo se ejecuta en el cliente.
+- VRAM estimada: no aplica, ya que el diseno es para CPU y microcontroladores; no se documentan requisitos de GPU.
+- GPU recomendadas: no disponibles; el modelo no esta pensado para aceleracion GPU.
+- Cabe en cualquier GPU consumer, pero no es su objetivo; el despliegue tipico es CPU, navegador o MCU.
+- Opciones de despliegue: libreria `sanotts` (Python), CLI `sanotts say`, bundles `sanotts-web` en el navegador, pesos GGUF en el repositorio.
+- Latencia: 2,1 ms p50 y 2,8 ms p95 hasta el primer audio en CPU streaming; RTFx de 173 en `heart-nano`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Calidad / rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sanoTTS (heart-nano) | 200.726 (texto a audio) | no disponible | 17 | GPL-3.0 | CPU, ESP32-S3, WASM |
-| Piper | no disponible en la informacion | no disponible | varios | no disponible en la informacion | CPU, embebido |
-| Modelos TTS neuronales convencionales | ordenes de magnitud superiores | no disponible | variable | variable | GPU/CPU |
+| sanoTTS (`heart-nano`) | 104.215 + 96.511 G2P | no disponible | WER 0,92 %, UTMOS 3,88, TTFA 2,1 ms p50 | GPL-3.0 | Hugging Face, navegador, MCU |
+| sanoTTS (`heart` 0.7.0) | 888.097 | no disponible | WER 2,83 % plano, UTMOS 4,05 | GPL-3.0 | Hugging Face, navegador |
+| Piper | no disponible en la informacion | no disponible | no disponible | no disponible | usado como fonemizador por sanoTTS |
+| Modelos TTS neuronales convencionales | ordenes de magnitud mayores | no disponible | no disponible | variable | servidor/GPU |
 
-La model card cita Piper entre sus tags y como referencia de la categoria de TTS ligero, pero no se proporcionan datos comparativos de parametros, latencia ni calidad frente a el. No hay informacion suficiente para comparar con alternativas concretas mas alla de la referencia cualitativa.
+No se dispone en la informacion proporcionada de datos comparativos de parametros, contexto ni rendimiento de alternativas como Piper o modelos TTS de mayor tamano; esos campos figuran como no disponibles.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: el uso comercial implica obligaciones de copyleft; conviene revisar la compatibilidad con productos propietarios antes de integrarlo.
-- La voz polaca solo esta disponible en la demo; sus pesos no estan alojados en el repositorio de Hugging Face.
-- El repositorio conserva una voz china antigua por compatibilidad; la demo usa el reemplazo Chinese Xiaoya, lo que puede generar confusion sobre que pesos corresponden a cada variante.
-- Al ser modelos de destilacion de muy baja capacidad, la calidad prosodica y la naturalidad son inferiores a las de modelos TTS de mayor tamano; UTMOS 3,88 es un valor moderado.
-- Riesgo de errores de pronunciacion en palabras fuera de diccionario, mitigado por el G2P pero no eliminado.
-- No se detallan en la informacion disponible los sesgos de los datos de entrenamiento ni la composicion del dataset.
-- La sintesis depende de la descarga de pesos desde Hugging Face, con fallback a GitHub; en despliegues air-gapped hay que preaprovisionar los pesos.
-- No es un modelo de lenguaje: no admite tool calling, agentes ni razonamiento multi-paso.
+- Licencia GPL-3.0: el uso comercial puede requerir consulta con Ampixa Labs; el nucleo Python es MIT, pero los pesos y bundles estan bajo GPL-3.0.
+- Calidad variable por idioma: el WER va de 3,89 % en `hfc-nano` a 8,33 % en `de-nano` (11,41 % con simbolos), y el UTMOS de `es-nano` es 2,18 frente a 4,19 de `hfc-nano`.
+- El polaco es solo de demostracion: sus pesos no estan alojados en el repositorio de Hugging Face.
+- El repositorio conserva una voz china antigua por compatibilidad; la demo usa el reemplazo chino Xiaoya.
+- No es un modelo de lenguaje: no soporta razonamiento, codigo, tool calling ni agentes.
+- No se documentan sesgos, tasas de alucinacion ni comportamiento fuera de los idiomas listados; esos datos figuran como no disponibles.
+- El rendimiento en microcontroladores depende de la voz elegida: las voces de mayor tamano (hasta 2,27 M de parametros, 9,14 MB) pueden no caber en MCUs con poca memoria.
+- La fonemizacion de las voces nano requiere el extra opcional `sanotts[piper]` en Python.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ampixa/sanoTTS
-- Demo en vivo: https://tts.ampixa.com/sanoTTS
-- Bundles para navegador: https://huggingface.co/ampixa/sanoTTS/tree/main/web/voices
-- Voz Chinese Xiaoya: https://huggingface.co/ampixa/sanoTTS/tree/main/web/voices/chinese-xiaoya
-- Pesos heart-nano f16: https://huggingface.co/ampixa/sanoTTS/tree/main/heartnano-f16
-- Pesos heart: https://huggingface.co/ampixa/sanoTTS/tree/main/heart
+- Hugging Face: https://huggingface.co/ampixa/sanoTTS
+- Demo en navegador: https://tts.ampixa.com/sanoTTS
 - Open TTS Leaderboard: https://huggingface.co/spaces/hf-audio/open_tts_leaderboard?streaming-cpu=
 - PR #69 del leaderboard: https://github.com/huggingface/open-tts-leaderboard/pull/69
 - Repositorio GitHub: https://github.com/Ampixa/sanoTTS
+- Sitio de Ampixa Labs: https://ampixa.com
+- Contacto comercial: yash@ampixa.com

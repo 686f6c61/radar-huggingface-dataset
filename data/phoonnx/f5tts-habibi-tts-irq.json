@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4772,
+  "downloads_30d": 4776,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/f5tts-ar_iq-habibi_irq-graphemes",
-  "renamed_at": "2026-11-17T03:58:41.913Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/f5tts-ar_iq-habibi_irq-graphemes",
+  "renamed_at": "2026-12-14T06:21:35.559Z",
   "benchmarks": [],
   "sources": []
 }

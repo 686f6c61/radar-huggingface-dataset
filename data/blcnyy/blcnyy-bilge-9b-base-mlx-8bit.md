@@ -2,50 +2,49 @@
 
 ## Resumen
 
-BLCNYY-Bilge-9B-base-MLX-8bit es una cuantizacion en 8 bits, en formato MLX, del modelo base BILGEM-AI/Bilge-9B-base, un transformer denso de aproximadamente 9.030 millones de parametros construido sobre la arquitectura Qwen3. Lo publica el usuario BLCNYY y esta pensado especificamente para inferencia en Apple Silicon mediante el framework MLX, lo que permite ejecutar el modelo de forma nativa y eficiente en Macs con chip M-series.
+BLCNYY-Bilge-9B-base-MLX-8bit es una cuantizacion en 8 bits del modelo base Bilge-9B-base de BILGEM-AI, convertida al formato MLX para ejecucion en hardware de Apple Silicon. El modelo original esta construido sobre la arquitectura Qwen3 y esta orientado a generacion de texto en turco e ingles. Esta version concreta ha sido publicada por el usuario BLCNYY y no constituye un modelo nuevo, sino una distribucion cuantizada del checkpoint original.
 
-El modelo hereda el enfoque bilingue turco-ingles del modelo original de BILGEM-AI, una iniciativa turca orientada a producir modelos de lenguaje con buen rendimiento en turco sin sacrificar capacidades en ingles. La cuantizacion a 8 bits reduce el peso del repositorio hasta unos 9,6 GB, lo que hace viable su despliegue en equipos con memoria unificada de 16 GB o mas, un umbral inalcanzable para la version en precision completa.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de aproximadamente 9.000 millones de parametros en ordenadores Mac con chip Apple Silicon, reduciendo el peso en disco y memoria respecto a los pesos en precision completa. El repositorio ocupa 9,6 GB y se distribuye bajo la licencia Bilge Community 1.0, con acceso restringido que exige aceptar las condiciones en Hugging Face antes de la descarga.
 
-Su relevancia actual radica en la combinacion de tres factores: un modelo de 9B con contexto presumiblemente amplio (arquitectura Qwen3), una licencia comunitaria propia (bilge-community-1.0) y un formato optimizado para el ecosistema Apple. No obstante, el acceso esta restringido (gated) y el modelo no registra descargas ni interacciones, por lo que debe evaluarse con cautela antes de usarlo en produccion.
+Al tratarse de una cuantizacion derivada, las capacidades, el contexto y el rendimiento del modelo son los heredados de Bilge-9B-base; la informacion disponible en esta ficha no incluye detalles adicionales del proceso de cuantizacion ni metricas propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3 |
-| Parametros totales | 9.031.693.312 (~9,03B) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Qwen3 (transformer decoder-only, segun tag del repositorio) |
+| Parametros totales | aproximadamente 9.000 millones (deducido de la nomenclatura "9B"; recuento no verificado) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX); el modelo base admite otras cuantizaciones no detalladas |
-| Idiomas soportados | Turco (tr), ingles (en) |
-| Licencia | bilge-community-1.0 (licencia comunitaria propia, acceso gated) |
-| Formato de pesos | safetensors en formato MLX (8-bit) |
+| Tipos de cuantizacion | 8 bits (MLX) |
+| Idiomas soportados | turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso con arquitectura Qwen3, segun indican las etiquetas del repositorio. Qwen3 es la familia de modelos de Alibaba con attention por cabezas agrupadas (GQA) y, en algunas variantes, modos de razonamiento explicito; sin embargo, al tratarse de una version "base" (no instruct), no se ha aplicado necesariamente un ajuste por instrucciones ni RLHF/DPO sobre este checkpoint. Los detalles concretos sobre el numero de tokens de entrenamiento, la composicion del corpus y las tecnicas de alineacion del modelo original BILGEM-AI/Bilge-9B-base no estan disponibles en la informacion proporcionada.
+El modelo base Bilge-9B-base emplea la arquitectura Qwen3, un transformer decoder-only con mecanismos de atencion estandar. La informacion disponible no detalla el numero de capas, dimensiones ocultas, cabezas de atencion ni el regimen de entrenamiento del modelo original: no se especifican el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de alineamiento como RLHF o DPO.
 
-La innovacion tecnica de esta ficha concreta no reside en el entrenamiento sino en la cuantizacion: los pesos se han convertido al formato MLX con precision de 8 bits, lo que aprovecha la memoria unificada de los chips Apple Silicon y las kernels optimizadas de MLX para acelerar la inferencia. Esta cuantizacion reduce el tamano del repositorio a 9,6 GB, aproximadamente la mitad de lo que ocuparia el modelo en bf16 (unos 18 GB), manteniendo presumiblemente una degradacion de calidad limitada por el uso de 8 bits.
+Esta publicacion concreta es una conversion a MLX con cuantizacion de 8 bits realizada por el usuario BLCNYY. El proceso de cuantizacion reduce la precision de los pesos para disminuir el consumo de memoria y acelerar la inferencia en Apple Silicon mediante el framework MLX. No se ha publicado informacion sobre el metodo exacto de cuantizacion (por ejemplo, grupo de cuantizacion, calibracion o impacto en la perplejidad).
 
 ## Capacidades
 
-- Generacion de texto en turco e ingles, con especial atencion al turco por el origen del modelo base.
-- Razonamiento y comprension lectora propios de un modelo denso de 9B de la familia Qwen3.
-- Generacion de codigo y matematicas, aunque sin garantias de rendimiento especifico al no haber benchmarks publicados.
-- Capacidad de completar texto y seguir instrucciones basicas; al ser un modelo base, no esta optimizado para dialogos conversacionales ni para seguir formatos de chat estrictos.
-- Soporte de tool calling y function calling: no disponible de forma verificada en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado para la version base.
-- Capacidades multilingues limitadas a turco e ingles segun las etiquetas del repositorio.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto en turco e ingles, segun los idiomas declarados en el repositorio.
+- Razonamiento y generacion de codigo: capacidades heredadas de la arquitectura Qwen3 del modelo base, aunque no se documentan de forma explicita en la informacion disponible.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a turco e ingles segun los tags del repositorio.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Ejecucion local en Apple Silicon mediante la libreria MLX.
 
 ## Casos de uso
 
-- Fine-tuning para turco: el modelo base sirve como punto de partida para ajustar tareas especificas en turco (clasificacion, extraccion de entidades, resumen) con un coste de computo menor al de modelos de mayor tamano. Su naturaleza base lo hace adecuado para SFT y LoRA.
-- Prototipado en Mac: investigadores que trabajan en Apple Silicon pueden cargar el modelo con MLX y experimentar con prompts y generacion de texto sin necesidad de GPUs dedicadas, gracias a los 9,6 GB de pesos en 8 bits.
-- Generacion de texto asistida en local: redaccion de borradores, parafraseo y completado de documentos en turco e ingles dentro de un flujo de trabajo de escritorio, sin enviar datos a la nube.
-- Investigacion linguistica: analisis de comportamiento de modelos bilingues turco-ingles, estudio de sesgos y evaluacion de calidad de cuantizaciones de 8 bits frente al modelo original.
-- Base para evaluacion comparativa: util como referencia para medir el impacto de la cuantizacion MLX 8-bit en tareas de generacion respecto al checkpoint bf16 de BILGEM-AI.
-- Educacion y experimentacion: docencia sobre arquitecturas transformer y despliegue local, ya que el modelo cabe en un Mac con 16 GB de memoria unificada y se integra con la libreria mlx-lm.
+- Generacion de texto en turco para aplicaciones locales en Mac: el modelo puede ejecutarse en un ordenador con Apple Silicon gracias a la cuantizacion MLX de 8 bits, sin necesidad de GPU dedicada ni conexion a la nube.
+- Prototipado de asistentes conversacionales en turco e ingles: util para desarrolladores que necesitan un modelo de ~9B ejecutable en local para iterar sobre prompts y flujos conversacionales antes de desplegar en produccion.
+- Traduccion y reescritura turco-ingles en herramientas de escritorio: el soporte bilingue declarado permite integrar el modelo en editores o utilidades de procesamiento de texto en Mac.
+- Investigacion sobre cuantizacion y rendimiento en MLX: este repositorio sirve como caso practico para medir el impacto de la cuantizacion de 8 bits frente al modelo base en tareas de generacion de texto.
+- Evaluacion comparativa de modelos Qwen3 en turco: investigadores que necesiten comparar el comportamiento de un modelo Qwen3 afinado para turco frente a alternativas pueden usar esta version local como referencia.
+- Desarrollo de aplicaciones offline con requisitos de privacidad: al ejecutarse localmente en Apple Silicon, el modelo permite procesar texto sensible sin enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: en torno a 10-12 GB para los pesos en 8 bits mas overhead de activaciones y cache KV; se recomienda un minimo de 16 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon M1 Pro/Max, M2 Pro/Max/Ultra, M3 Pro/Max/Ultra y M4 Pro/Max, con al menos 16 GB de memoria unificada; los chips Ultra con 64 GB o mas ofrecen mayor margen para contextos largos.
-- GPU NVIDIA: el formato MLX no esta pensado para CUDA; para NVIDIA habria que usar el checkpoint original en safetensors con vLLM o TGI, no esta version.
-- Cabe en GPU de consumo: si, en Macs con chip M-series y 16 GB o mas; no en GPUs NVIDIA de consumo mediante MLX.
-- Opciones de despliegue: mlx-lm (libreria nativa), mlx-community, y herramientas compatibles con MLX como LM Studio en modo MLX. No es compatible directamente con llama.cpp, Ollama (formato GGUF) ni vLLM sin conversion.
-- Latencia y throughput: no disponibles; dependen del chip concreto y de la longitud de contexto.
+- VRAM/memoria unificada estimada: el repositorio ocupa 9,6 GB en disco; en ejecucion se requiere memoria unificada suficiente para cargar los pesos cuantizados a 8 bits mas el espacio de trabajo del contexto (estimacion no verificada, no disponible en la informacion proporcionada).
+- GPU recomendadas: chips Apple Silicon (serie M) con memoria unificada suficiente, dado que el formato es MLX y esta orientado a Apple Silicon.
+- Compatibilidad con GPU consumer NVIDIA: no aplicable directamente, ya que los pesos estan en formato MLX; seria necesaria una conversion a otro formato (por ejemplo GGUF) para su uso en CUDA.
+- Opciones de despliegue: libreria MLX (mlx-lm) en macOS con Apple Silicon. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este repositorio concreto.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| BLCNYY-Bilge-9B-base-MLX-8bit | ~9,03B | no disponible | bilge-community-1.0 | MLX safetensors 8-bit | Gated en Hugging Face |
-| BILGEM-AI/Bilge-9B-base | ~9,03B | no disponible | bilge-community-1.0 | safetensors (bf16/fp16) | Gated en Hugging Face |
-| Qwen3-8B | ~8B | 32.768 tokens (ampliable) | Apache 2.0 | safetensors, GGUF | Publico |
-| Llama 3.1 8B | ~8B | 131.072 tokens | Llama 3.1 Community | safetensors, GGUF | Publico |
+| BLCNYY-Bilge-9B-base-MLX-8bit | ~9B (no verificado) | no disponible | bilge-community-1.0 | MLX safetensors 8-bit | Restringido (gated) |
+| BILGEM-AI/Bilge-9B-base | ~9B (no verificado) | no disponible | bilge-community-1.0 | safetensors (original) | Segun el repositorio base |
+| Qwen3-8B (modelo base de la familia) | ~8B | no disponible | no disponible | safetensors, GGUF | Publico |
 
-La comparativa con Qwen3-8B y Llama 3.1 8B es orientativa por tamano y familia; los datos de contexto de Bilge-9B no estan confirmados y los benchmarks no estan disponibles, por lo que no puede establecerse una comparacion de rendimiento rigurosa.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo base, no esta alineado para seguir instrucciones ni para conversacion; puede producir texto incoherente o repetitivo si se usa como asistente sin ajuste previo.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; sin benchmarks ni evaluaciones publicadas no puede cuantificarse.
-- Sesgos desconocidos: el corpus de entrenamiento del modelo original no esta documentado en la informacion disponible, por lo que no pueden identificarse sesgos concretos.
-- Limitacion idiomatica: solo turco e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Licencia bilge-community-1.0: es una licencia comunitaria propia con acceso restringido; deben revisarse las condiciones exactas en Hugging Face antes de cualquier uso comercial, ya que pueden imponer restricciones adicionales.
-- El repositorio no registra descargas ni likes y fue creado recientemente; no hay evidencia de comunidad ni de validacion independiente de la cuantizacion.
-- El formato MLX limita el despliegue a Apple Silicon; no es portable a CUDA sin conversion al checkpoint original.
-- La cuantizacion a 8 bits puede degradar ligeramente la calidad respecto al modelo en bf16; no se han publicado evaluaciones comparativas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo entrenado principalmente en turco e ingles, puede mostrar sesgos linguisticos y culturales propios de esos datos.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de esta escala; no se han publicado evaluaciones especificas para esta cuantizacion.
+- Limitaciones de idioma: solo se declaran turco e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Restricciones de licencia: la licencia bilge-community-1.0 es una licencia "other" que puede imponer condiciones adicionales al uso comercial; es necesario revisar el texto completo antes de utilizarlo en produccion.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que limita la distribucion automatizada y el uso en pipelines que no gestionen credenciales.
+- Cuantizacion de 8 bits: puede introducir degradacion en la calidad de generacion respecto al modelo base en precision completa; no se han publicado metricas que cuantifiquen esta perdida.
+- Formato MLX: no es portable directamente a entornos CUDA o CPU sin conversion previa.
+- Recuento de parametros no verificado: el tamano de ~9B se deduce de la nomenclatura y no de un recuento oficial en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BLCNYY/BLCNYY-Bilge-9B-base-MLX-8bit
+- Repositorio Hugging Face: https://huggingface.co/BLCNYY/BLCNYY-Bilge-9B-base-MLX-8bit
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Framework MLX: https://github.com/ml-explore/mlx
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
-- Familia Qwen3: https://huggingface.co/Qwen
+- Libreria MLX: https://github.com/ml-explore/mlx
+- Documentacion de MLX LM: https://github.com/ml-explore/mlx-lm

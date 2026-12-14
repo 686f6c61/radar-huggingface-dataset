@@ -2,54 +2,49 @@
 
 ## Resumen
 
-ThinkingCap-gemma-4-26B-A4B-it-INT4-W4A16-experts es una cuantizacion INT4 del modelo bottlecapai/ThinkingCap-gemma-4-26B-A4B-it, un modelo multimodal de tipo image-text-to-text construido sobre la familia Gemma 4 y con arquitectura Mixture of Experts (MoE). El autor de esta version cuantizada es el usuario de Hugging Face ehzawad, que publica los pesos en formato safetensors compatibles con vLLM y generados con compressed-tensors y llm-compressor. El modelo resuelve el problema de desplegar un MoE multimodal de aproximadamente 25.800 millones de parametros totales con un footprint de almacenamiento de 18,8 GB, manteniendo solo los pesos de los expertos en INT4 con activaciones en W4A16.
+ThinkingCap-gemma-4-26B-A4B-it-INT4-W4A16-experts es una cuantizacion INT4 del modelo bottlecapai/ThinkingCap-gemma-4-26B-A4B-it, publicada por el usuario ehzawad en Hugging Face. El modelo base es un derivado de la familia Gemma 4 con arquitectura Mixture-of-Experts (MoE), segun indican las etiquetas del repositorio (gemma4, moe) y el sufijo A4B del nombre, que en la convencion de nomenclatura de Gemma indica parametros activos por token. La cuantizacion se ha realizado con llm-compressor y el formato compressed-tensors, empleando un esquema W4A16 (pesos en 4 bits, activaciones en 16 bits) aplicado especificamente a los expertos del modelo.
 
-La relevancia de esta ficha es doble: por un lado, ilustra el estado del arte en cuantizacion selectiva de MoE multimodales para inferencia en vLLM; por otro, su licencia es estrictamente de investigacion y no comercial (ehzawad-research-noncommercial-1.0), lo que condiciona cualquier evaluacion en produccion. El acceso esta restringido (gated) y requiere aceptar las condiciones en Hugging Face antes de descargar los pesos.
+El interes de esta publicacion reside en que reduce el peso del repositorio a 18,8 GB, lo que facilita el despliegue en infraestructura mas modesta que la requerida por el modelo en precision completa, manteniendo las activaciones en 16 bits para preservar calidad numerica. El modelo esta orientado a tareas agenticas y de razonamiento (etiquetas thinkingcap, agentic) y soporta entrada image-text-to-text, es decir, es multimodal. La libreria declarada es vLLM, lo que indica que el formato de pesos esta pensado para inferencia de alto rendimiento en servidor.
 
-La informacion publica disponible es limitada: no se han publicado idiomas soportados, resultados de benchmarks ni detalles del dataset de entrenamiento en la model card accesible. Esta ficha refleja exclusivamente los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que no se puede confirmar.
+La licencia es restrictiva: ehzawad-research-noncommercial-1.0, con etiquetas explicitas research-only y non-commercial. Ademas, el repositorio esta sujeto a acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo. El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir del mismo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) multimodal, base Gemma 4 |
-| Parametros totales | 25.805.936.206 (25,8 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), familia Gemma 4 |
+| Parametros totales | no disponible (recuento sin verificar) |
+| Parametros activos | no disponible (el sufijo A4B sugiere ~4B activos, sin confirmar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 W4A16 (pesos INT4, activaciones de 16 bits) en expertos; resto de pesos en precision original |
+| Tipos de cuantizacion | INT4 W4A16 (pesos 4 bits, activaciones 16 bits) sobre expertos |
 | Idiomas soportados | no disponible |
-| Licencia | ehzawad-research-noncommercial-1.0 (solo investigacion, no comercial) |
-| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM |
-| Tamano del repositorio | 18,8 GB |
-| Modalidades | image-text-to-text (vision + lenguaje) |
-| Modelo base | bottlecapai/ThinkingCap-gemma-4-26B-A4B-it |
-| Libreria de inferencia | vLLM |
-| Acceso | restringido (gated) |
+| Licencia | ehzawad-research-noncommercial-1.0 (research-only, non-commercial) |
+| Formato de pesos | safetensors con compressed-tensors (compatible con vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Gemma 4 multimodal con arquitectura MoE, segun indican los tags del repositorio (gemma4, moe). La nomenclatura "A4B" del identificador sugiere aproximadamente 4.000 millones de parametros activos por token, aunque este dato no se confirma en la informacion proporcionada y debe tratarse como no verificado. La variante aqui descrita es una cuantizacion post-entrenamiento: los pesos de los expertos se han comprimido a INT4 con activaciones W4A16 mediante llm-compressor y el formato compressed-tensors, mientras que el resto de componentes (atencion, embeddings, capas densas) conservan su precision original. Esta estrategia de cuantizacion selectiva es habitual en MoE porque reduce el coste de memoria sin degradar tanto la calidad como una cuantizacion uniforme agresiva.
+El modelo base sigue la arquitectura Gemma 4 en configuracion MoE, con enrutamiento por token hacia un subconjunto de expertos. Esta variante cuantizada aplica cuantizacion de solo pesos a 4 bits (W4A16) exclusivamente a las capas de expertos, manteniendo las activaciones en 16 bits. La herramienta empleada es llm-compressor y el formato de serializacion es compressed-tensors, el estandar soportado nativamente por vLLM para modelos cuantizados. No se dispone de informacion sobre el dataset de calibracion, el numero de tokens de entrenamiento del modelo base, ni sobre si se aplicaron fases de RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base paso por fases de RLHF o DPO. El tag "thinkingcap" y "agentic" sugiere que el modelo base esta orientado a razonamiento y uso agentico, pero no se detalla el mecanismo. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. Todo lo anterior debe considerarse no disponible a efectos de esta ficha.
+La innovacion tecnica principal de esta publicacion es la cuantizacion selectiva de expertos: al comprimir solo las matrices de los expertos y no el resto de la red, se reduce el peso total del repositorio a 18,8 GB conservando la precision de las capas de atencion y del router. No se han publicado detalles sobre decodificacion especulativa, atencion lineal ni otras optimizaciones de inferencia en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagenes junto con texto (pipeline image-text-to-text), lo que permite tareas de comprension visual y respuesta multimodal.
-- Capacidades orientadas a agentes y razonamiento multi-paso, segun los tags agentic y thinkingcap del repositorio.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (thinking mode): el tag thinkingcap lo sugiere, pero no se documenta el formato ni las etiquetas think en la informacion accesible.
-- Inferencia optimizada en vLLM gracias al formato compressed-tensors.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y modo de pensamiento (etiquetas think), segun la denominacion ThinkingCap del modelo base.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), lo que habilita tareas de VQA y descripcion de imagenes.
+- Orientacion a flujos agenticos y razonamiento multi-paso, segun las etiquetas agentic del repositorio.
+- Compatibilidad con vLLM para servir el modelo con batching continuo.
+- Soporte de tool calling: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de investigacion en cuantizacion de MoE: el modelo sirve como banco de pruebas para medir la perdida de calidad al cuantizar solo los expertos a INT4 W4A16 frente al modelo base en precision completa.
-- Despliegue de un modelo multimodal de 25,8 B en una unica GPU de 24 GB: con 18,8 GB de pesos, cabe en tarjetas consumer de gama alta como la RTX 4090, lo que permite experimentar con vision-lenguaje sin infraestructura de centro de datos.
-- Prototipado de asistentes visuales en entornos de investigacion: analisis de documentos escaneados, descripcion de imagenes y respuesta a preguntas sobre contenido visual, siempre dentro del marco no comercial de la licencia.
-- Comparativas de rendimiento entre precisiones: util para articulos tecnicos que comparen INT4 W4A16 en expertos frente a FP8, AWQ o GPTQ sobre la misma arquitectura MoE.
-- Desarrollo de pipelines agenticos experimentales: el tag agentic sugiere uso en cadenas de razonamiento multi-paso, adecuado para laboratorios que investiguen orquestacion de agentes con modelos abiertos.
-- Validacion de compatibilidad con vLLM y compressed-tensors: sirve para verificar flujos de carga, servidores OpenAI-compatibles y tecnicas de offloading en produccion de investigacion.
+- Despliegue de un asistente conversacional multimodal en servidor: el formato compressed-tensors permite cargar el modelo directamente en vLLM y servirlo con batching continuo, reduciendo el peso en memoria frente al modelo en precision completa.
+- Investigacion sobre cuantizacion de modelos MoE: la publicacion sirve como referencia para estudiar el impacto de W4A16 aplicado solo a expertos en calidad y latencia, comparandolo con el modelo base sin cuantizar.
+- Prototipado de agentes con entrada visual: la combinacion de pipeline image-text-to-text y etiqueta agentic permite construir prototipos que reciben capturas de pantalla o documentos escaneados y razonan sobre ellos en varios pasos.
+- Evaluacion academica de modelos Gemma 4 cuantizados: util para laboratorios que necesitan ejecutar el modelo en GPUs de gama alta consumer o en nodos con VRAM limitada sin renunciar al formato nativo de vLLM.
+- Experimentos de razonamiento con modo de pensamiento: el modelo base esta disenado para tareas de razonamiento extendido, y esta variante permite reproducir esos experimentos con menor huella de memoria.
+- Analisis de calidad de cuantizacion en tareas de vision-lenguaje: comparar las respuestas del modelo INT4 frente al base en tareas image-text-to-text para medir la degradacion introducida por la compresion de expertos.
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 18,8 GB en disco; en VRAM se requiere al menos esa cantidad mas overhead de KV cache y activaciones, por lo que se recomienda un minimo de 24 GB para contextos cortos.
-- GPU recomendadas: RTX 4090 (24 GB) para pruebas; A100 40/80 GB, H100 o L40S para produccion de investigacion con contextos largos y mayor throughput.
-- Cabe en GPU consumer: si, en RTX 4090 y en tarjetas con 24 GB o mas; en GPUs de 16 GB no cabe sin offloading a CPU.
-- Opciones de despliegue: vLLM es la opcion soportada oficialmente (libreria declarada); llama.cpp, Ollama y TGI no estan confirmados para este formato compressed-tensors.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma fiable; el recuento de parametros no esta verificado y no debe inferirse VRAM a partir de el. El tamano del repositorio es de 18,8 GB, dato que orienta sobre el espacio en disco pero no sobre la VRAM de inferencia.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Al tratarse de un formato pensado para vLLM, se requiere una GPU NVIDIA con soporte de las extensiones de vLLM.
+- GPU consumer: no confirmado; depende del tamano real de pesos y de la longitud de contexto, datos no disponibles.
+- Opciones de despliegue: vLLM es la libreria declarada y el formato compressed-tensors es nativo de vLLM. No se confirma compatibilidad con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThinkingCap-gemma-4-26B-A4B-it-INT4-W4A16-experts | 25,8 B totales | no disponible | research-only, no comercial | safetensors INT4 W4A16 | Cuantizacion selectiva de expertos, gated |
-| bottlecapai/ThinkingCap-gemma-4-26B-A4B-it (base) | 25,8 B totales | no disponible | no disponible | safetensors | Precision original, referencia de calidad |
-| Otros MoE multimodales de tamano similar | no disponible | no disponible | no disponible | no disponible | Sin datos verificables en la informacion proporcionada |
+| ThinkingCap-gemma-4-26B-A4B-it-INT4-W4A16-experts (este) | no disponible (recuento sin verificar) | no disponible | INT4 W4A16 en expertos | ehzawad-research-noncommercial-1.0 | Gated en Hugging Face |
+| bottlecapai/ThinkingCap-gemma-4-26B-A4B-it (base) | no disponible | no disponible | Sin cuantizar | no disponible | Hugging Face |
+| Otros derivados Gemma 4 MoE cuantizados | no disponible | no disponible | Variables | Variables | no disponible |
+
+No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia ehzawad-research-noncommercial-1.0: prohibido el uso comercial; solo investigacion.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar.
-- La cuantizacion INT4 en expertos puede degradar la calidad en tareas de razonamiento fino y vision respecto al modelo base; no se han publicado evaluaciones que cuantifiquen esa perdida.
-- Riesgo de alucinacion inherente a los modelos generativos; no hay datos especificos de mitigacion para esta variante.
-- Idiomas soportados no documentados: no se puede garantizar calidad fuera del ingles sin evaluacion previa.
-- Longitud de contexto no disponible: planificar el KV cache y el batching en vLLM sin este dato es arriesgado.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Dependencia de vLLM y compressed-tensors: otros runtimes pueden no cargar los pesos correctamente.
-- El repositorio tiene muy poca traccion (36 descargas, 0 likes) y fue creado en noviembre de 2026; no hay validacion comunitaria de su calidad.
+- Licencia estrictamente no comercial y solo para investigacion (research-only, non-commercial): no apta para uso en produccion comercial sin autorizacion explicita.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- La cuantizacion INT4 de expertos puede degradar la calidad en tareas de razonamiento complejo o vision-lenguaje; no se han publicado evaluaciones que cuantifiquen esa perdida.
+- El recuento de parametros no esta verificado: no deben extraerse conclusiones de tamano, VRAM ni rendimiento a partir del mismo.
+- No hay informacion sobre sesgos, idiomas soportados ni tasa de alucinacion.
+- El modelo base es un derivado de terceros (bottlecapai) sobre Gemma 4; las condiciones de uso de Gemma podrian aplicar en cascada, dato no confirmado en la informacion disponible.
+- Compatibilidad de despliegue limitada al ecosistema vLLM y compressed-tensors; no se confirma soporte en otras herramientas.
+- Repositorio con muy poca traccion (36 descargas, 0 likes) y sin validacion comunitaria conocida.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ehzawad/ThinkingCap-gemma-4-26B-A4B-it-INT4-W4A16-experts
+- Modelo en Hugging Face: https://huggingface.co/ehzawad/ThinkingCap-gemma-4-26B-A4B-it-INT4-W4A16-experts
 - Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-gemma-4-26B-A4B-it
+- Herramienta de cuantizacion llm-compressor: https://github.com/vllm-project/llm-compressor
+- Formato compressed-tensors: https://github.com/neuralmagic/compressed-tensors
 - vLLM: https://github.com/vllm-project/vllm
-- llm-compressor: https://github.com/vllm-project/llm-compressor
-- compressed-tensors: https://github.com/neuralmagic/compressed-tensors

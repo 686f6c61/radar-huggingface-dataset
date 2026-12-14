@@ -2,85 +2,96 @@
 
 ## Resumen
 
-El repositorio `philgear/philgear` es el perfil de Phillip Gear, un arquitecto de sistemas de IA y responsable de informática sanitaria, fundador de PocketGull LLC. No se trata de un modelo de lenguaje en sí, sino de una página de presentación que agrupa una familia de modelos clínicos especializados en informática de la salud, todos ellos basados en la arquitectura Gemma (2B, 4B y 12B) y publicados bajo licencia Apache 2.0. El objetivo declarado es construir motores de inteligencia clínica soberanos, con ejecución 100 % en el dispositivo (WebGPU) para eliminar la fuga de datos de pacientes (PHI), e interoperabilidad con estándares como HL7 FHIR R4 y GA4GH Phenopackets v2.
+PocketGull es un ecosistema de IA clinica de ciencia abierta publicado por el desarrollador Phil Gear bajo el identificador `philgear/philgear` en Hugging Face. El repositorio actua como punto de entrada (model card paraguas) de una flota de modelos y adaptadores denominada "Sovereign Fleet" o "Gull Squadron", construida sobre arquitecturas Gemma 4 (7.5B) y Gemma 3 (4B), ademas de un modelo edge de 3.2B. El objetivo declarado es ofrecer razonamiento clinico, triaje de urgencias, farmacogenomica y seguridad de medicacion con inferencia completamente offline y sin egreso de datos.
 
-Aunque el repositorio no contiene pesos ni artefactos de modelo, actúa como índice de los modelos de la serie PocketGull, que abarcan desde triaje escalonado (compass-2b) hasta codificación de consultas médicas (scribe-soap) o detección de interacciones farmacológicas (rxguard-pgx). La relevancia actual reside en su enfoque de IA clínica de código abierto con énfasis en privacidad y cumplimiento normativo (HIPAA Safe Harbor), así como en su ejecución en navegador mediante WebGPU, lo que reduce la dependencia de infraestructura en la nube.
+El modelo se presenta como un adaptador PEFT (la libreria declarada es `peft`), lo que sugiere que los pesos publicados son adaptadores de bajo rango sobre modelos base Gemma, no un modelo completo entrenado desde cero. La model card describe siete "personas" especializadas (Gulliver, Drift, Quill, Swoop, Sentinel, Samaritan y Skimmer) que cubren triaje ESI 1-5, notas clinicas SOAP/SBAR con FHIR, interacciones farmaco-hierba y ajuste renal, prevencion de errores de dosificacion ISMP, triaje humanitario con lista WHO EML y triaje edge de baja latencia.
+
+La relevancia actual reside en la propuesta de "zero-egress" (sin salida de datos) para entornos sanitarios con requisitos de privacidad estrictos, junto con la integracion de estandares como HIPAA Safe Harbor, CPIC Tier 1, WHO EML y MSF. No obstante, la informacion publica disponible es escasa en cuanto a especificaciones tecnicas verificables, resultados de benchmarks y detalles de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (perfil de autor; los modelos asociados usan Gemma 2/3) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos del repositorio) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se publican pesos en este repositorio) |
+| Arquitectura | Transformer (basada en Gemma 4 y Gemma 3, segun la model card); el repositorio se distribuye como adaptador PEFT |
+| Parametros totales | No disponible (la flota incluye modelos de 7.5B, 4B y 3.2B; el repositorio `philgear/philgear` no declara parametros propios) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (tag `en`); la model card menciona traduccion offline a ingles, espanol, frances, arabe, ucraniano y suajili |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (libreria declarada: `peft`, lo que implica adaptadores; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion tecnica sobre este repositorio concreto, ya que no contiene un modelo. La model card indica que los modelos de la familia PocketGull se basan en Gemma 2 (2B), Gemma 3 (4B) y Gemma 3 (12B). No se especifican detalles sobre el entrenamiento de los adaptadores LoRA, el numero de tokens de entrenamiento ni el proceso de alineacion. Se menciona el uso de Direct Preference Optimization (DPO) con un dataset propio (`pocketgull-nih-who-clinical-dpo`) construido a partir de fuentes oficiales NIH y WHO, asi como un corpus de instrucciones clinicas para fine-tuning supervisado (SFT). No hay informacion publica sobre innovaciones arquitectonicas adicionales.
+La model card indica que la flota se apoya en motores Gemma 4 7.5B, Gemma 3 4B y un modelo edge de 3.2B, lo que implica una arquitectura transformer decoder-only propia de la familia Gemma. El repositorio `philgear/philgear` se declara con la libreria `peft`, por lo que lo mas probable es que contenga adaptadores LoRA u otra variante PEFT sobre esos modelos base, en lugar de pesos completos. No se especifica si los adaptadores se aplican de forma independiente por persona o si existe un unico adaptador multi-proposito.
+
+No hay informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card menciona verificacion con Inspect AI bajo protocolos de UK AISI y US AISI, y modelado de riesgo clinico STRIDE-H, pero no detalla la metodologia de evaluacion ni los resultados. Tampoco se documenta el proceso de anotacion clinica ni la procedencia de los datos de farmacogenomica (CPIC Tier 1) o de la lista WHO EML.
 
 ## Capacidades
 
-- Generacion de texto clinico y asistencia en triaje escalonado (stepped-care) segun guias NIH/WHO.
-- Codificacion de encuentros medicos en formato SOAP y SBAR (modelos scribe-soap).
-- Deteccion de banderas rojas de emergencia (BE-FAST para ictus, sindrome coronario agudo) y guardarrailes deterministicos de seguridad decimal ISMP.
-- Interaccion farmacologica y farmacogenomica (CYP450) mediante el modelo rxguard-pgx.
-- Integracion con HL7 FHIR R4 para exportacion de bundles y conformidad con Phenopackets v2.
-- Ejecucion en navegador via WebGPU y WebLLM, sin llamadas de red (cero egress).
-- Soporte de visualizacion 3D de anatomia humana (modelo albatross-multimodal).
-- Capacidad de razonamiento multi-paso en trayectos de 3 actos (3-Act Trajectory) para planificacion terapeutica.
+- Razonamiento clinico y triaje de agudeza ESI 1-5 (persona Gulliver, sobre Gemma 4 7.5B).
+- Generacion de notas clinicas SOAP y SBAR con integracion FHIR y redaccion de PHI conforme a HIPAA Safe Harbor (persona Quill, sobre Gemma 3 4B).
+- Farmacologia y posologia: metabolismo CYP450, cribado de interacciones farmaco-hierba y ajuste por aclaramiento renal (persona Swoop).
+- Seguridad de medicacion: prevencion de ceros finales segun ISMP y auditoria de medicamentos de alto riesgo (persona Sentinel).
+- Farmacogenomica: alertas de contraindicacion CPIC Tier 1, como codeina y tramadol en metabolizadores ultra-rapidos CYP2D6 y abacavir en HLA-B*5701.
+- Triaje humanitario: busqueda offline en formulario WHO EML con mas de 30 medicamentos, dosificacion pediatrica por peso y triaje de desnutricion por MUAC (persona Samaritan).
+- Traduccion offline multilingue en seis idiomas y generacion de codigos QR 2D con resumenes clinicos JSON comprimidos para continuidad asistencial transfronteriza.
+- Triaje edge de baja latencia (inferencia en dispositivo, WebGPU/DirectML) con la persona Skimmer de 3.2B.
+- Protocolos de bienestar autonomico: estimulacion resonante a 0.1 Hz y luz escotopica de 650 nm (persona Drift).
+- Soporte de tool calling, function calling y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Triaje clinico en atencion primaria: el modelo compass-2b puede guiar al profesional en la clasificacion del paciente segun escalas de stepped-care, reduciendo derivaciones innecesarias y priorizando urgencias.
-- Auditoria de prescripciones en farmacia: rxguard-pgx detecta errores decimales (p. ej., dosis 10 veces superiores) y alerta sobre interacciones con fitoterapia, integrable en sistemas de gestion de farmacia.
-- Scribe ambulatorio con privacidad: scribe-soap transcribe conversaciones medico-paciente en el dispositivo, generando notas SOAP conformes a HIPAA sin enviar datos a servidores externos.
-- Educacion sanitaria del paciente: compass-2b ofrece explicaciones de alfabetizacion en salud (health literacy) adaptadas al nivel del paciente, en un entorno de ejecucion local.
-- Soporte a emergencias en entornos sin conectividad: tern-edge, con latencia sub-45 ms, puede ejecutarse en moviles o equipos perifericos para asistir en zonas rurales o catastrofes.
-- Integracion en sistemas de historia clinica electronica: los modelos exportan bundles FHIR R4, lo que permite su conexion con plataformas como Epic o Cerner para enriquecer la documentacion.
+- Triaje de urgencias en entornos con conectividad limitada: el despliegue de la persona Gulliver sobre Gemma 4 7.5B permite clasificar pacientes en niveles ESI 1-5 sin enviar datos a la nube, lo que encaja en hospitales de campana o ambulancias con redes intermitentes.
+- Documentacion clinica automatizada: Quill genera notas SOAP/SBAR y las estructura para FHIR, con redaccion previa de identificadores PHI segun HIPAA Safe Harbor, lo que reduce el tiempo administrativo del personal sanitario.
+- Verificacion de prescripciones en farmacia hospitalaria: Sentinel audita medicamentos de alto riesgo y detecta errores de ceros finales (ISMP), integrandose en el flujo de validacion antes de la dispensacion.
+- Ajuste de dosis en pacientes con comorbilidades: Swoop calcula posologia considerando metabolismo CYP450, interacciones con plantas medicinales y aclaramiento renal, util en consultas de atencion primaria y unidades de farmacogenomica.
+- Ayuda humanitaria y desastres: Samaritan ofrece busqueda offline en la lista WHO EML, calculo de dosis pediatrica por peso y triaje MUAC para desnutricion aguda, adecuado para equipos medicos en zonas sin infraestructura de red.
+- Continuidad asistencial transfronteriza: la generacion de codigos QR con resumenes JSON comprimidos y la traduccion a seis idiomas facilitan el traspaso de informacion clinica entre sistemas sanitarios de distintos paises sin conexion.
+- Triaje en dispositivos de borde: Skimmer, con 3.2B parametros, esta pensado para tablets y wearables de cabecera con latencia inferior a 50 ms mediante WebGPU o DirectML, apropiado para preclasificacion rapida en el punto de atencion.
+- Formacion y alfabetizacion sanitaria: la persona Compass 2B (mencionada en la model card como modelo separado) se orienta a triaje escalonado y educacion del paciente mediante dialogo socratico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos verificables de MMLU, HumanEval, GSM8K ni evaluaciones clinicas especificas en el repositorio ni en las busquedas web realizadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card cita verificacion con Inspect AI bajo protocolos de UK AISI y US AISI, y una calificacion A+ de Mozilla Observatory (125/100) para la seguridad de los endpoints cliente, pero no incluye cifras de MMLU, HumanEval, GSM8K, MedQA ni de evaluaciones clinicas comparativas.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM para los modelos de la familia.
-- Los modelos de 2B y 4B pueden ejecutarse en GPU de consumo (RTX 3060, 4090) y en CPU con cuantizacion GGUF, aunque no hay datos oficiales.
-- El modelo de 12B (albatross-multimodal) requeriria al menos 12-16 GB de VRAM en precision FP16, o menos con cuantizacion de 4 bits.
-- Se menciona ejecucion via WebGPU en navegador, lo que implica compatibilidad con GPUs integradas o discretas via WebGPU API.
-- Opciones de despliegue: WebLLM, llama.cpp, vLLM (para modelos grandes), aunque no se confirma soporte oficial.
-- No hay datos de latencia o throughput publicados.
+- VRAM estimada para inferencia: no disponible. Como referencia orientativa de la familia Gemma, un modelo de 7.5B en FP16 requiere del orden de 15-16 GB de VRAM, y en cuantizacion de 4 bits alrededor de 4-5 GB; un modelo de 3.2B en 4 bits puede ocupar unos 2 GB. Estas cifras son estimaciones genericas y no proceden de la informacion proporcionada.
+- GPU recomendadas: no disponible. La model card menciona inferencia en dispositivo con WebGPU y DirectML, lo que sugiere compatibilidad con GPU integradas y aceleradores de consumo, pero no especifica modelos concretos.
+- Cabe en GPU de consumo: no confirmado. Por tamano, los modelos de 3.2B y 4B podrian ejecutarse en GPU de consumo con cuantizacion, y el de 7.5B en tarjetas con 8 GB o mas en 4 bits, pero no hay datos oficiales.
+- Opciones de despliegue: no disponible. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI. La referencia a WebGPU/DirectML apunta a despliegue en navegador o en dispositivo.
+- Latencia y throughput: la model card afirma latencia inferior a 50 ms para el modelo edge de 3.2B, pero no se aportan condiciones de medicion ni hardware de referencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado comparaciones publicas con otros modelos clinicos de tamano similar (p. ej., MedAlpaca, ClinicalBERT, BioGPT) en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| PocketGull (flota) | 3.2B / 4B / 7.5B | No disponible | Apache 2.0 | Clinico offline y farmacogenomica | Hugging Face (adaptadores PEFT) |
+| Meditron (familia) | 7B / 70B | No disponible en esta ficha | Llama 2 (uso restringido) | LLM clinico de codigo abierto | Hugging Face |
+| BioMistral | 7B | No disponible en esta ficha | Apache 2.0 | LLM biomedico basado en Mistral | Hugging Face |
+| MedGemma | 4B / 27B | No disponible en esta ficha | Gemma (uso condicionado) | Modelos medicos multimodales de Google | Hugging Face |
+
+La comparacion cuantitativa de rendimiento no esta disponible porque PocketGull no publica resultados de benchmarks. La principal diferencia frente a Meditron, BioMistral y MedGemma es el enfasis en inferencia sin egreso de datos y en un ecosistema de personas especializadas con estandares WHO EML, CPIC e ISMP, frente a modelos generalistas de dominio medico.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un perfil de autor, no un modelo descargable; los modelos asociados estan en otros repositorios (p. ej., `pocketgull-compass-2b`).
-- No hay documentacion tecnica detallada sobre los pesos, el entrenamiento ni las metricas de evaluacion de los modelos de la familia.
-- La ejecucion 100 % en el dispositivo puede limitar la capacidad de modelos grandes en hardware modesto.
-- La licencia Apache 2.0 permite uso comercial, pero la aplicacion en entornos clinicos reales requiere validacion regulatoria (FDA, CE) que no se menciona.
-- Los riesgos de alucinacion en contextos clinicos son elevados; los guardarrailes deterministicos solo cubren un subconjunto de errores.
-- No se aportan datos sobre sesgos de los modelos ni sobre el equilibrio de generos, razas o grupos etnicos en los datos de entrenamiento.
-- La fecha de creacion del repositorio (2026-09-01) sugiere que el proyecto es reciente y puede carecer de madurez suficiente para produccion.
+- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de rendimiento clinico, lo que impide validar las afirmaciones de la model card.
+- Riesgo de alucinacion: en un dominio clinico, una salida incorrecta sobre posologia, contraindicaciones o triaje puede causar dano al paciente; el modelo no debe usarse como unico criterio de decision.
+- Datos de entrenamiento no documentados: se desconoce la composicion del dataset, la procedencia de los datos clinicos y si hubo revision medica.
+- Sesgos: al declararse solo en ingles como idioma del repositorio, el rendimiento en espanol, arabe, ucraniano o suajili puede ser inferior al anunciado en la model card; tampoco se documentan sesgos demograficos.
+- Limitaciones de contexto: no se especifica la longitud de contexto, lo que impide garantizar el manejo de historiales clinicos largos.
+- Licencia: Apache 2.0 para el repositorio, pero los modelos base Gemma 4 y Gemma 3 tienen sus propias condiciones de uso que pueden imponer restricciones adicionales al uso comercial; conviene verificar la compatibilidad.
+- Estado del repositorio: 0 descargas y 0 likes, sin pipeline declarado, lo que sugiere un proyecto en fase temprana o de demostracion sin validacion externa.
+- Fechas de creacion y actualizacion (2026) y referencias a modelos Gemma 4 no verificables en el momento de redactar esta ficha; tratar la informacion como declarativa del autor.
+- Cumplimiento normativo: la afirmacion de conformidad con HIPAA Safe Harbor, eSafety Commissioner y STRIDE-H no equivale a certificacion regulatoria; el uso clinico real requiere evaluacion independiente y aprobacion por el organismo competente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/philgear/philgear
-- Modelo compass-2b: https://huggingface.co/philgear/pocketgull-compass-2b
-- Modelo albatross-multimodal: https://huggingface.co/philgear/pocketgull-albatross-multimodal
-- Space WebGPU: https://huggingface.co/spaces/philgear/pocketgull-webgpu-edge
-- Space 3D Anatomy: https://huggingface.co/spaces/philgear/pocketgull-3d-anatomy
-- Space ISMP RxGuard: https://huggingface.co/spaces/philgear/pocketgull-ismp-rxguard
-- Space Clinical Suite: https://huggingface.co/spaces/philgear/pocketgull-clinical-consult
-- Dataset DPO: https://huggingface.co/datasets/philgear/pocketgull-nih-who-clinical-dpo
-- Dataset instrucciones: https://huggingface.co/datasets/philgear/pocketgull-clinical-instruction-corpus
-- Repositorio GitHub: https://github.com/philgear/pocketgull
-- Web del proyecto: https://pocketgull.app
-- DOI Zenodo: https://doi.org/10.5281/zenodo.20647514
+- Repositorio principal: https://huggingface.co/philgear/philgear
+- Modelo clinico: https://huggingface.co/philgear/pocketgull-clinical
+- Modelo edge: https://huggingface.co/philgear/pocketgull-edge
+- Farmacogenomica: https://huggingface.co/philgear/pocketgull-rxguard-pgx
+- Adaptador de seguridad: https://huggingface.co/philgear/pocketgull-sentinel-peft
+- Motor de triaje: https://huggingface.co/philgear/pocketgull-compass-2b
+- Papers, blogs, repos y demos adicionales: no disponible en la informacion proporcionada.

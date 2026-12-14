@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YenugulaAIML/scaleop-pythia-conversions · Hugging Face",
-      "url": "https://huggingface.co/YenugulaAIML/scaleop-pythia-conversions",
-      "snippet": "YenugulaAIML / scaleop-pythia-conversions like 0 Text Generation Transformers monology/pile-uncopyrighted English model-compression structured-pruning initialization pythia gpt-neox research-artifact arxiv:2608.02829 License:apache-2.0 Model card FilesFiles and versions xet Community 1 Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "GitHub - rsdpyenugula/ScaleOp: Size conversion in transformer families",
-      "url": "https://github.com/rsdpyenugula/ScaleOp",
-      "snippet": "Size conversion in transformer families. Contribute to rsdpyenugula/ScaleOp development by creating an account on GitHub."
-    },
-    {
-      "title": "ScaleOp/README.md at master · rsdpyenugula/ScaleOp · GitHub",
-      "url": "https://github.com/rsdpyenugula/ScaleOp/blob/master/README.md",
-      "snippet": "Size conversion in transformer families. Contribute to rsdpyenugula/ScaleOp development by creating an account on GitHub."
-    },
-    {
-      "title": "EleutherAI/pythia-1.4b-v0 · Hugging Face",
-      "url": "https://huggingface.co/EleutherAI/pythia-1.4b-v0",
-      "snippet": "The Pythia Scaling Suite is a collection of models developed to facilitate interpretability research. It contains two sets of eight models of sizes 70M, 160M, 410M, 1B, 1.4B, 2.8B, 6.9B, and 12B. For each size, there are two models: one trained on the Pile, and one trained on the Pile after the dataset has been globally deduplicated. All 8 model sizes are trained on the exact same data, in the ..."
-    },
-    {
-      "title": "GitHub - EleutherAI/pythia: The hub for EleutherAI&#x27;s work on ...",
-      "url": "https://github.com/EleutherAI/pythia",
-      "snippet": "The Pythia suite was developed with the explicit purpose of enabling research in interpretability, learning dynamics, and ethics and transparency for which existing model suites were inadequate. The key features of the Pythia suite are: All models, data, and code used in the paper are publicly released, enabling full reproducibility of results."
-    }
-  ]
+  "sources": []
 }

@@ -2,47 +2,50 @@
 
 ## Resumen
 
-MemGate-0.8B-GGUF es una conversión a formato GGUF del modelo MemGate-0.8B, publicado originalmente por el usuario suifei en Hugging Face. La conversión la ha realizado mradermacher, un perfil conocido por generar cuantizaciones estáticas de modelos recientes para su uso con llama.cpp y herramientas compatibles. El repositorio que nos ocupa contiene únicamente los pesos cuantizados, no el modelo original ni documentación técnica adicional.
+MemGate-0.8B es un modelo de lenguaje compacto de aproximadamente 752 millones de parámetros, desarrollado originalmente por el usuario suifei y publicado en Hugging Face bajo licencia Apache 2.0. La versión aquí descrita es una recuantización estática en formato GGUF realizada por mradermacher, pensada para su uso en entornos con recursos limitados y para despliegue local mediante llama.cpp y herramientas compatibles. El modelo está etiquetado por el autor como especializado en gestión de memoria para agentes (agent-memory), integración con MCP (Model Context Protocol) y extracción de JSON, y se construye sobre una base etiquetada como qwen3.5.
 
-El nombre del modelo sugiere un enfoque orientado a la gestión de memoria o compuertas de memoria (MemGate), aunque la model card del repositorio no aporta información sobre la arquitectura, el proceso de entrenamiento ni las capacidades. El tamaño de 0,8B parámetros lo sitúa en la categoría de modelos pequeños, aptos para inferencia en hardware de consumo y escenarios de baja latencia.
+Su relevancia actual radica en la creciente demanda de modelos pequeños y eficientes que puedan ejecutarse en CPU o GPU de consumo para tareas auxiliares dentro de arquitecturas de agentes: mantener y estructurar la memoria de un agente, extraer información estructurada en JSON o servir como componente de un pipeline MCP. Con menos de mil millones de parámetros, el modelo apunta a escenarios donde la latencia y el coste importan más que la capacidad de razonamiento general.
 
-La relevancia de esta ficha es limitada por la ausencia de datos verificables: no se dispone de información sobre licencia, idiomas, contexto, benchmarks ni composición del dataset. Cualquier evaluación rigurosa del modelo requeriría consultar el repositorio original de suifei/MemGate-0.8B, que no forma parte de la información proporcionada.
+La ficha se centra en la versión GGUF distribuida por mradermacher, que incluye doce cuantizaciones distintas desde Q2_K hasta f16, con tamaños que van de 0,5 GB a 1,6 GB. No se dispone de información detallada sobre arquitectura interna, datos de entrenamiento ni benchmarks en la documentación proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 0,8B (según el nombre del modelo) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (base declarada como qwen3.5; detalles internos no disponibles) |
+| Parámetros totales | 752.393.024 (aprox. 0,75 mil millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | chino (zh) e inglés (en) según la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (recuantización estática); el modelo base original está en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo original MemGate-0.8B. El nombre sugiere algún mecanismo de compuerta o gestión de memoria, pero la model card del repositorio GGUF no incluye detalles sobre si se trata de un transformer denso, un modelo con atención lineal, una arquitectura híbrida o cualquier otra variante. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni innovaciones técnicas destacables.
+La información disponible no detalla la arquitectura interna del modelo más allá de la etiqueta "qwen3.5" que aparece en los tags de la model card, lo que sugiere que se construye sobre la familia Qwen. No se especifican el número de capas, la dimensión oculta, el mecanismo de atención ni si emplea alguna innovación como atención lineal o decodificación especulativa. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-El repositorio de mradermacher es exclusivamente una conversión de formato: los metadatos indican `convert_type: hf` y `output_tensor_quantised: 1`, lo que confirma que se partió de pesos en formato Hugging Face y se generaron cuantizaciones estáticas con llama.cpp. No hay información sobre el proceso de entrenamiento ni sobre posibles ajustes finos posteriores.
+Lo que sí se conoce es el propósito declarado: el modelo está etiquetado para tareas de memoria de agentes, gestión de memoria, integración con MCP y extracción de JSON. Esto sugiere un ajuste fino orientado a producir salidas estructuradas y a operar dentro de bucles de agentes, aunque no se aportan detalles sobre el proceso de ajuste. La versión distribuida por mradermacher es una recuantización estática (quantize_version 2, output_tensor_quantised 1) del modelo original de suifei, sin cuantizaciones ponderadas ni imatrix disponibles en el momento de la publicación.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No hay confirmación de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües ni de modos especiales (thinking, visión, audio).
-- El tamaño de 0,8B sugiere un modelo orientado a tareas ligeras, pero esta apreciación es inferencial y no está respaldada por la model card.
-- La disponibilidad de cuantizaciones de 2 a 8 bits indica compatibilidad con llama.cpp y ecosistemas derivados (Ollama, LM Studio, etc.), lo que facilita su despliegue local.
+- Generación de texto conversacional en chino e inglés, según los idiomas declarados en la model card.
+- Extracción de información estructurada en formato JSON, una de las tareas para las que está etiquetado explícitamente.
+- Gestión de memoria para agentes: el modelo está diseñado para almacenar, recuperar y organizar el estado de memoria de un agente a lo largo de una conversación o tarea.
+- Integración con MCP (Model Context Protocol), lo que facilita su uso como componente dentro de arquitecturas de agentes que siguen este protocolo.
+- Soporte de conversación multi-turno (tag "conversational").
+- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que indica que puede servirse a través de infraestructura de inferencia estándar.
+- No se documentan capacidades de visión, audio, tool calling genérico ni modo de razonamiento explícito (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Prototipado rápido en local: al ser un modelo de 0,8B en GGUF, puede cargarse en llama.cpp u Ollama para experimentar con generación de texto en equipos sin GPU dedicada, aunque se desconoce la calidad real de las respuestas.
-- Pruebas de integración de pipelines: útil como modelo de sustitución en etapas de desarrollo de aplicaciones LLM antes de escalar a modelos mayores, gracias a su bajo coste de inferencia.
-- Inferencia en dispositivos con recursos limitados: las cuantizaciones Q2_K y Q3_K permiten ejecución en CPU con poca RAM, adecuado para entornos embebidos o de laboratorio.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece un espectro amplio de cuantizaciones (de Q2_K a Q8_0 e IQ4_XS), lo que permite medir el impacto de la compresión en la calidad de salida.
-- Docencia y experimentación académica: un modelo pequeño facilita demostraciones de inferencia local sin infraestructura cloud.
-- Filtrado o clasificación ligera: si el modelo original está entrenado para tareas de compuerta o memoria, podría emplearse en clasificación de secuencias cortas, aunque esto no está confirmado.
+- Memoria persistente de agentes conversacionales: el modelo puede emplearse como componente dedicado a resumir, estructurar y recuperar el estado de memoria de un agente principal, aprovechando su ajuste específico para agent-memory y su reducido tamaño para mantener la latencia baja en cada turno.
+- Extracción de JSON en pipelines de datos: gracias a su orientación a json-extraction, puede usarse para convertir texto libre en objetos JSON validados dentro de procesos ETL, ingestión de documentos o normalización de respuestas de otros modelos.
+- Servidor MCP auxiliar: al estar etiquetado para MCP, encaja como servicio ligero que gestiona el contexto y la memoria de un ecosistema de herramientas MCP, ejecutándose en la misma máquina que el orquestador.
+- Asistente local en dispositivos de gama baja: con cuantizaciones de 0,5 a 0,9 GB, puede desplegarse en portátiles, Raspberry Pi o contenedores pequeños para tareas de conversación y estructuración sin conexión a la nube.
+- Preprocesamiento en pipelines RAG: puede encargarse de reformular consultas, extraer metadatos y estructurar fragmentos recuperados antes de pasarlos a un modelo mayor, reduciendo el coste total del sistema.
+- Clasificación y etiquetado de conversaciones: su capacidad para producir salidas estructuradas permite usarlo para etiquetar turnos de diálogo, detectar intenciones o generar resúmenes en formato JSON dentro de sistemas de análisis.
+- Prototipado rápido de agentes: al ser un modelo pequeño con licencia Apache 2.0, es adecuado para experimentar con arquitecturas de memoria y MCP antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -50,27 +53,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en Q4_K_M, 0,3 GB en Q2_K y 0,9 GB en Q8_0, calculados a partir del número de parámetros y los bits por peso; son estimaciones, no datos oficiales.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede alojar las cuantizaciones más pequeñas; una RTX 3060 o superior permite ejecutar Q8_0 con holgura.
-- Cabe en GPU de consumo: sí, en modelos como GTX 1650, RTX 3050, RTX 4060 o superiores, así como en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. No se ha confirmado soporte en vLLM o TGI para este modelo concreto.
-- Latencia y throughput estimados: no disponibles. En CPU, un modelo de 0,8B en Q4 suele generar decenas de tokens por segundo en hardware moderno, pero no hay mediciones publicadas para este modelo.
+- VRAM estimada para inferencia: entre 0,5 y 1,0 GB para cuantizaciones Q2_K a Q8_0, y aproximadamente 1,6 GB para f16, sin contar el espacio adicional para el contexto KV.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores no suponen ningún cuello de botella. También funciona en CPU.
+- Cabe holgadamente en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF y, para el modelo base original, transformers. No se documenta soporte específico para vLLM o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de menos de mil millones de parámetros, se espera una latencia muy baja en hardware consumer, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre arquitectura, licencia y rendimiento impide establecer una comparación rigurosa con alternativas de la misma categoría (por ejemplo, modelos de 0,5B a 1B parámetros). Se recomienda consultar el repositorio original suifei/MemGate-0.8B para obtener información que permita una comparación fundamentada.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
+|---|---|---|---|---|---|
+| MemGate-0.8B (esta ficha) | ~0,75 B | no disponible | Apache 2.0 | GGUF / transformers | Memoria de agentes, MCP, extracción JSON |
+| Qwen2.5-0.5B | ~0,5 B | 32 K (según versión) | Apache 2.0 | safetensors, GGUF | Propósito general |
+| Qwen2.5-1.5B | ~1,5 B | 32 K (según versión) | Apache 2.0 | safetensors, GGUF | Propósito general |
+| Llama 3.2 1B | ~1,2 B | 128 K | Llama 3.2 Community License | safetensors, GGUF | Propósito general |
+
+La comparación con modelos de propósito general es aproximada: MemGate-0.8B se distingue por su ajuste específico a tareas de memoria y extracción JSON, mientras que los modelos citados cubren un espectro más amplio pero sin especialización declarada. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos conocidos del modelo original.
-- Riesgo de alucinación: desconocido; los modelos pequeños suelen presentar mayor propensión a errores factuales, pero no hay evaluación publicada.
-- Limitaciones de contexto e idioma: no documentadas.
-- Restricciones de licencia: la licencia no está disponible, por lo que no puede confirmarse el uso comercial. Es imprescindible verificar la licencia en el repositorio original antes de cualquier despliegue en producción.
-- El repositorio es una conversión de terceros (mradermacher), no el modelo oficial; la responsabilidad sobre la calidad de la cuantización recae en el conversor, y pueden existir diferencias respecto a los pesos originales.
-- Sin descargas ni likes registrados en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- La fecha de creación indicada (2026-12-11) es futura respecto a la mayoría de referencias, lo que puede deberse a un error de metadatos; conviene tratarla con cautela.
+- No se han publicado datos sobre sesgos conocidos del modelo; al entrenarse presumiblemente con datos de internet, es probable que herede sesgos presentes en ellos, pero no hay documentación al respecto.
+- Riesgo de alucinación inherente a los modelos de lenguaje de este tamaño; en tareas de extracción JSON puede producir campos inventados o estructuras inválidas, por lo que se recomienda validación posterior.
+- Idiomas limitados a chino e inglés según la model card; el rendimiento en castellano no está garantizado ni documentado.
+- Longitud de contexto no especificada, lo que dificulta planificar su uso en conversaciones largas o documentos extensos.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las condiciones del modelo base original (suifei/MemGate-0.8B) por si hubiera restricciones adicionales no reflejadas en esta recuantización.
+- Las cuantizaciones de menor calidad (Q2_K, Q3_K_M) pueden degradar notablemente la capacidad de producir JSON válido; para producción se recomienda Q4_K_M o superior.
+- No hay cuantizaciones ponderadas ni imatrix disponibles en el momento de la publicación, lo que puede afectar a la calidad relativa de las cuantizaciones pequeñas.
+- El modelo no está pensado como asistente generalista; su uso fuera de las tareas para las que fue ajustado puede dar resultados pobres.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/MemGate-0.8B-GGUF
-- Modelo original: https://huggingface.co/suifei/MemGate-0.8B
+- Modelo base original: https://huggingface.co/suifei/MemGate-0.8B
+- Página de descargas del autor de las cuantizaciones: https://hf.tst.eu/model#MemGate-0.8B-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Análisis sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa patrocinadora de las cuantizaciones: https://www.nethype.de/

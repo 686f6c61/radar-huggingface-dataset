@@ -2,9 +2,11 @@
 
 ## Resumen
 
-El modelo `josullivan93/hyperreal` es un repositorio alojado en Hugging Face con licencia Apache 2.0 y un tamaño de 17,8 GB. El autor, josullivan93, tiene presencia en GitHub y publicaciones académicas, pero no se ha publicado ninguna documentación técnica ni model card descriptiva en el repositorio. A fecha de la última actualización (septiembre de 2026), el modelo no registra descargas ni valoraciones, y no se dispone de información sobre su arquitectura, parámetros, entrenamiento o capacidades.
+Hyperreal es un modelo publicado en Hugging Face por el usuario josullivan93 bajo licencia Apache 2.0. El repositorio ocupa 20,9 GB, lo que sugiere un modelo de gran tamano (probablemente en el rango de 7 a 30 mil millones de parametros segun el formato de pesos), aunque la model card no proporciona informacion sobre arquitectura, numero de parametros ni contexto. El modelo fue creado el 15 de agosto de 2025 y actualizado por ultima vez el 30 de octubre de 2026, sin descargas ni likes registrados en el momento de la consulta.
 
-Dada la ausencia total de especificaciones en la model card y en los resultados de búsqueda, esta ficha se limita a reflejar los datos disponibles y a señalar explícitamente lo que no se conoce. No se debe confundir con el proyecto HyperReal de hyperreal.li, que es una plataforma de generación de datos sintéticos y no guarda relación directa con este repositorio.
+La model card publicada es practicamente vacia: solo contiene la etiqueta de licencia Apache 2.0, sin descripcion, sin especificaciones tecnicas, sin datos de entrenamiento ni ejemplos de uso. No se dispone de informacion sobre el pipeline, los idiomas soportados ni las capacidades del modelo. Esta ausencia de documentacion es el dato mas relevante para cualquier evaluacion: sin model card sustantiva, el modelo no es apto para uso en produccion sin una evaluacion independiente previa.
+
+Por tanto, esta ficha se limita a recoger los metadatos disponibles y a senalar explicitamente que la mayor parte de las especificaciones no estan publicadas. No se deben inferir capacidades ni rendimiento a partir del nombre o del tamano del repositorio.
 
 ## Especificaciones tecnicas
 
@@ -12,46 +14,73 @@ Dada la ausencia total de especificaciones en la model card y en los resultados 
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card no los lista) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el tamaño del repo sugiere pesos completos, pero no se confirma) |
+| Formato de pesos | no disponible (repo de 20,9 GB; formato no declarado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo (transformer, MoE, SSM, etc.), los datos de entrenamiento, el número de tokens, o si se aplicaron técnicas como RLHF o DPO. Tampoco se mencionan innovaciones técnicas. El único dato objetivo es el tamaño del repositorio (17,8 GB), que podría corresponder a pesos de un modelo de varios miles de millones de parámetros, pero no puede confirmarse sin documentación adicional.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+
+El unico indicio indirecto es el tamano del repositorio (20,9 GB), que podria corresponder a pesos en precision completa o media para un modelo de varios miles de millones de parametros, pero esta inferencia no es fiable sin conocer el formato y el numero de ficheros. Cualquier afirmacion sobre la arquitectura seria especulativa.
 
 ## Capacidades
 
-No se dispone de información verificada sobre las capacidades del modelo. No hay evidencia de que soporte generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes, ni ningún otro tipo de funcionalidad. Cualquier afirmación al respecto sería especulativa y se omite por rigor.
+- No se han documentado capacidades en la model card.
+- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
+- No hay informacion sobre soporte de tool calling o function calling.
+- No hay informacion sobre uso en agentes o razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues.
+- No hay informacion sobre modos especiales (thinking mode, vision, audio).
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos sin conocer las capacidades del modelo. La falta de documentación impide recomendar su aplicación en escenarios reales. Se recomienda a los interesados contactar directamente con el autor o esperar a que publique una model card completa.
+Dado que no se han publicado especificaciones ni evaluaciones, no es posible recomendar casos de uso concretos con fundamento. Los siguientes escenarios solo serian viables tras una evaluacion propia del modelo:
+
+- Evaluacion interna controlada: desplegar el modelo en un entorno aislado para medir calidad, latencia y consumo antes de considerar cualquier uso real.
+- Experimentacion academica: usar el modelo como objeto de estudio para analizar comportamiento de modelos sin documentacion publica.
+- Pruebas de infraestructura: validar pipelines de despliegue (servidores de inferencia, cuantizacion, monitorizacion) con un checkpoint real de gran tamano.
+- Comparativas de referencia: incluirlo como linea base en estudios comparativos, siempre que se documenten las condiciones de evaluacion.
+- Prototipado no critico: generar borradores o texto de relleno en entornos donde los errores no tengan consecuencias.
+- Investigacion sobre transparencia: analizar el impacto de publicar modelos sin model card en la reproducibilidad de la investigacion.
+
+En ningun caso se recomienda su uso en atencion al cliente, generacion de codigo en produccion, entornos sanitarios, financieros o juridicos sin una evaluacion exhaustiva previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se puede comparar el rendimiento con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de datos sobre requisitos de hardware. El tamaño del repositorio (17,8 GB) sugiere que se necesitaría una GPU con al menos 24 GB de VRAM para cargar los pesos en FP16, pero esto es una estimación basada únicamente en el tamaño del archivo y no en especificaciones oficiales. No se conocen opciones de despliegue compatibles ni métricas de latencia o throughput.
+- VRAM estimada para inferencia: no disponible; depende del numero de parametros y del formato de pesos, ambos desconocidos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano real del modelo.
+- Opciones de despliegue: no documentadas por el autor; seria necesario verificar el formato de los pesos para elegir entre vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay información suficiente para establecer comparaciones con otros modelos de la misma categoría, ya que se desconoce incluso la categoría a la que pertenece.
+No es posible establecer una comparativa fiable porque se desconocen los parametros, el contexto y el rendimiento del modelo. Cualquier comparacion con alternativas de la misma categoria requeriria primero identificar la categoria (tamano y tarea), dato que no esta publicado.
+
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| Hyperreal | no disponible | no disponible | Apache 2.0 | practicamente inexistente |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No existe documentación técnica ni model card descriptiva, lo que impide evaluar sesgos, riesgos de alucinación o limitaciones de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero sin conocer el origen de los datos de entrenamiento no se puede garantizar el cumplimiento de normativas de propiedad intelectual.
-- El repositorio no presenta actividad significativa (0 descargas, 0 likes) y su fecha de creación es reciente (agosto de 2025), por lo que podría tratarse de un experimento personal sin soporte.
-- Cualquier intento de usar este modelo en producción debe basarse en una evaluación propia exhaustiva, dado que no hay información verificada de terceros.
+- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, sesgos, alineamiento ni evaluaciones de seguridad.
+- Riesgo de alucinacion desconocido y no cuantificado.
+- Limitaciones de contexto e idioma no documentadas.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de documentacion traslada al usuario toda la responsabilidad sobre el cumplimiento normativo y la calidad del resultado.
+- Sin descargas ni likes registrados: no hay evidencia de uso comunitario ni de validacion independiente.
+- El repositorio de 20,9 GB no declara formato de pesos ni ficheros de tokenizer, lo que puede complicar el despliegue.
+- No se recomienda su uso en produccion sin una auditoria tecnica completa (evaluacion de sesgos, pruebas de robustez y verificacion de la procedencia de los datos de entrenamiento).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/josullivan93/hyperreal
-- Perfil de GitHub del autor: https://github.com/Josullivan93
-- Publicaciones académicas del autor: https://josullivan93.github.io/publications/
+- Modelo en Hugging Face: https://huggingface.co/josullivan93/hyperreal
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

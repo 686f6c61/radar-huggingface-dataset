@@ -2,91 +2,95 @@
 
 ## Resumen
 
-`LucyShashank/grpo-paper_base_grpo-qwen2.5-1.5b-instruct-math` es un checkpoint intermedio de ajuste fino publicado por el usuario LucyShashank, generado de forma automatica mediante la herramienta GRPO-Composer. No se trata de un modelo original, sino de una variante del modelo instructivo Qwen2.5-1.5B-Instruct de Alibaba, sometida a un proceso de aprendizaje por refuerzo con verificacion (RLVR) sobre un conjunto de datos de matematicas. El entrenamiento se encuentra en curso: el autor indica un progreso de 20 pasos sobre 35 previstos en el momento de la publicacion.
+El modelo `LucyShashank/grpo-paper_base_grpo-qwen2.5-1.5b-instruct-math` es un ajuste fino de Qwen2.5-1.5B-Instruct realizado mediante GRPO (Group Relative Policy Optimization) con recompensas verificables (RLVR) sobre un dataset de matematicas. Lo publica el usuario LucyShashank como checkpoint derivado de su herramienta GRPO-Composer, que a su vez se apoya en la libreria verl. No es un modelo de nueva generacion ni un lanzamiento oficial de Alibaba: es un experimento de entrenamiento por refuerzo orientado a mejorar el razonamiento matematico de un modelo pequeno.
 
-El modelo conserva la arquitectura transformer decoder-only de Qwen2.5, con 1.777.088.000 parametros en total y pesos en bfloat16 fusionados, lo que permite cargarlo directamente con `AutoModelForCausalLM.from_pretrained` o con vLLM. La relevancia de esta publicacion es fundamentalmente metodologica: sirve como registro reproducible de un pipeline GRPO (Group Relative Policy Optimization) aplicado a un modelo pequeno de 1.5B, con metricas de entrenamiento expuestas paso a paso y estado de reanudacion incluido.
+Arquitectonicamente hereda intacta la estructura de Qwen2.5-1.5B-Instruct: un transformer decoder-only denso de 1.777 millones de parametros (1.5B nominales) con atencion causal estandar, RoPE, GQA y ventana de contexto de 32.768 tokens. El entrenamiento no modifica la arquitectura, solo los pesos, por lo que el checkpoint se carga directamente con `AutoModelForCausalLM` o vLLM en bfloat16.
 
-Dado su caracter de checkpoint intermedio, no debe considerarse un modelo listo para produccion. Su interes reside en el estudio del proceso de RLVR sobre matematicas, la comparacion de dinamicas de entrenamiento y la posibilidad de reanudar o auditar el ajuste. La informacion publicada sobre licencia, idiomas y evaluacion final es practicamente inexistente.
+Su relevancia es acotada: sirve como referencia reproducible de un pipeline GRPO/RLVR completo (metricas por paso incluidas en `training_metrics.csv`) y como caso de estudio de hasta donde llega el RL sobre un modelo de 1.5B en matematicas. El resultado reportado no es espectacular: la recompensa media en MATH es 0.2799 (mean@1), lo que indica que el ajuste mejora parcialmente pero no convierte al modelo en un resolutor de matematicas competitivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 1.777.088.000 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen2.5-1.5B-Instruct; el autor no la declara) |
-| Tipos de cuantizacion | no disponible en el repo; al ser safetensors en bfloat16 es cuantizable a GGUF/AWQ por herramientas externas |
-| Idiomas soportados | no disponibles (heredados del modelo base, no declarados) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (bfloat16 fusionado), config.json, tokenizer.json |
+| Arquitectura | Transformer decoder-only denso (Qwen2), atencion causal con RoPE y GQA |
+| Parametros totales | 1.777.088.000 (1.5B nominales) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | El repo solo publica pesos en bfloat16; no se distribuyen variantes GGUF/AWQ/GPTQ oficiales. Cuantizacion posible a posteriori con herramientas externas (llama.cpp, AutoAWQ), no validada por el autor |
+| Idiomas soportados | no disponible en la model card; el modelo base Qwen2.5 soporta multitud de idiomas, pero el ajuste GRPO se ha realizado solo con datos matematicos |
+| Licencia | no disponible (el modelo base Qwen2.5-1.5B-Instruct usa Apache 2.0, pero el autor no declara licencia para este derivado) |
+| Formato de pesos | safetensors (bfloat16), config.json y tokenizer.json; incluye `training_metrics.csv` y `_composer_resume/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion causal estandar, normalizacion RMSNorm, activacion SwiGLU y embeddings de tokens compartidos con la cabeza de salida. Sobre esa base, GRPO-Composer aplica un ciclo de aprendizaje por refuerzo con recompensa verificable (RLVR) sobre el preset de datos `math`, usando la infraestructura verl. El algoritmo es GRPO, que estima la ventaja relativa dentro de grupos de respuestas muestreadas para una misma pregunta, evitando la necesidad de un modelo critico separado y reduciendo el coste de memoria frente a PPO clasico.
+La arquitectura es la de Qwen2.5-1.5B-Instruct sin cambios: 28 capas, atencion con 12 cabezas de consulta y 2 de clave/valor (GQA), dimension oculta de 1536, FFN con SwiGLU y tokenizer BPE de aproximadamente 151.000 entradas. No hay innovaciones arquitectonicas: el interes esta en el proceso de alineamiento.
 
-Las metricas publicadas en el snapshot mas reciente (paso 20 de 35) muestran una entropia del actor de 0,240865, una KL contra la politica de referencia de 0,00315851, una perdida de politica de 6,13122e-05, un termino de regularizacion de 0,00157926, una recompensa media del critico de 0,232422 y una longitud media de respuesta de 698,893 tokens. Estos valores indican una desviacion muy contenida respecto al modelo base y una recompensa media aun baja, coherente con un entrenamiento a mitad de recorrido. El repositorio incluye `training_metrics.csv` con el log completo paso a paso y el directorio `_composer_resume/` con el estado del dataloader y del planificador para reanudar el entrenamiento a mitad de epoca. No se documentan innovaciones adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+El entrenamiento usa GRPO con recompensas verificables (RLVR) sobre el preset `math` de GRPO-Composer, orquestado con verl. Se completaron 35 de 35 pasos (epocas), con un `response_length/mean` de 755,7 tokens por respuesta y una entropia del actor de 0,232, lo que sugiere una politica ya bastante concentrada al final del entrenamiento. La `kl_loss` final es muy baja (0,0047) y el `pg_loss` practicamente nulo (1,9e-05), senales de que la actualizacion de politica se estabilizo o se saturo. No se documentan el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases previas de SFT o DPO; solo consta el ajuste RLVR sobre el modelo base ya instruct.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno, heredada de Qwen2.5-1.5B-Instruct.
-- Razonamiento matematico orientado a problemas con respuesta verificable, reforzado mediante RLVR sobre el preset `math`.
-- Generacion de codigo y matematicas basicas, dentro de los limites de un modelo de 1.5B parametros.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado en este checkpoint).
-- Capacidad de agentes y razonamiento multi-paso limitada por el tamano y por el estado intermedio del ajuste.
-- Capacidades multilingues heredadas del modelo base, sin que el autor las declare explicitamente.
-- No se documenta modo de pensamiento explicito, vision ni audio.
+- Razonamiento matematico de nivel basico-intermedio, reforzado mediante RLVR (el objetivo declarado del ajuste).
+- Generacion de codigo y respuesta a instrucciones generales, aunque no reforzadas especificamente en este checkpoint.
+- Soporte de tool calling / function calling heredado del modelo base (Qwen2.5-Instruct lo soporta), no re-validado tras el ajuste.
+- Capacidad de seguir cadenas de razonamiento paso a paso en el dominio matematico.
+- Multilingueismo teorico heredado del base; el ajuste se ha hecho solo con datos de matematicas y sin control de idioma.
+- No incluye vision, audio ni modo thinking explicito con etiquetas think en la model card.
 
 ## Casos de uso
 
-- Investigacion de RLVR: reproducir o auditar el pipeline GRPO sobre matematicas usando `training_metrics.csv` y `_composer_resume/` para reanudar el entrenamiento desde el paso 20.
-- Estudio de dinamicas de entrenamiento: analizar la evolucion de entropia, KL y recompensa media en un modelo pequeno para calibrar hiperparametros en experimentos mayores.
-- Generacion de soluciones matematicas de nivel escolar y preuniversitario: el ajuste sobre el preset `math` busca mejorar la precision en problemas con respuesta verificable, aunque el checkpoint intermedio aun no esta convergido.
-- Prototipado de asistentes conversacionales ligeros: al caber en GPU de consumo, sirve para validar flujos de dialogo antes de escalar a modelos mayores.
-- Generacion de codigo asistida en entornos con recursos limitados: util para autocompletado o explicacion de fragmentos, no para tareas de ingenieria compleja.
-- Base para experimentos de destilacion o comparacion de algoritmos de RL: permite contrastar GRPO frente a DPO o PPO sobre el mismo modelo base y dataset.
-- Evaluacion de infraestructura verl: validar el comportamiento de la libreria y del sincronizado automatico de checkpoints en un caso real.
+- Investigacion reproducible de RLVR: el repo incluye `training_metrics.csv` con metricas paso a paso y `_composer_resume/` con estado de dataloader y scheduler, lo que permite reproducir o continuar el entrenamiento desde el punto exacto.
+- Evaluacion de GRPO como tecnica: util como linea base para comparar el efecto del RL sobre un modelo de 1.5B frente a su version instruct original.
+- Generacion de soluciones matematicas asistidas: puede emplearse en entornos educativos para proponer pasos intermedios en problemas de nivel escolar, siempre con verificacion humana dada la recompensa media@1 de 0.28.
+- Prototipado de pipelines de razonamiento en hardware modesto: al ser un modelo de 1.5B en bfloat16, cabe en GPUs de consumo y permite iterar rapidamente sobre prompts y formatos de respuesta.
+- Fine-tuning posterior: sirve como punto de partida para experimentos de RL adicionales o para SFT sobre dominios especificos, dado que los pesos son un checkpoint Hugging Face estandar.
+- Servicio de inferencia ligero con vLLM o TGI: el autor indica compatibilidad con vLLM y endpoints, adecuado para demos de bajo coste y pruebas de latencia.
+- Analisis de saturacion de politicas RL: los valores finales de `pg_loss` y `kl_loss` permiten estudiar cuando un entrenamiento GRPO deja de aportar senal util.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente expone metricas internas de entrenamiento (entropia, KL, perdida de politica, recompensa media y longitud de respuesta), no evaluaciones sobre MMLU, GSM8K, HumanEval ni conjuntos equivalentes.
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| MATH (lighteval) | reward mean@1 | 0,279879 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica de validacion reportada es la recompensa media en MATH tras 35 pasos de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 3,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica entre 5 y 8 GB.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 2 GB para pesos; en 4 bits, alrededor de 1,2 GB.
-- GPU recomendadas: A100, H100 o L40S para entrenamiento o inferencia de alto throughput; RTX 4090, RTX 3090, RTX 4080 o RTX 4070 Ti para inferencia en bfloat16.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bfloat16 y en tarjetas con 4-6 GB usando cuantizacion de 4 u 8 bits.
-- Opciones de despliegue: transformers, vLLM (soportado segun el autor), llama.cpp u Ollama tras conversion a GGUF, TGI mediante el tag `text-generation-inference`.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada en bfloat16: aproximadamente 3,6 GB solo para pesos (1.777 M parametros x 2 bytes), mas activaciones y cache KV; en la practica, 6-8 GB para contexto corto y mas de 12 GB para contexto largo.
+- Cuantizacion a 8 bits: unos 1,8 GB de pesos; a 4 bits: unos 0,9 GB, aunque no hay variantes oficiales publicadas.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A10G, L4 o superiores. Cabe en GPUs de consumo con 8 GB o mas si se usa cuantizacion.
+- Despliegue: transformers (`AutoModelForCausalLM.from_pretrained`), vLLM (mencionado por el autor), TGI (tag `text-generation-inference`), llama.cpp/Ollama tras conversion manual a GGUF.
+- Latencia y throughput: no disponibles. Para un modelo de 1.5B en una RTX 4090 se puede esperar un throughput del orden de miles de tokens por segundo en batching, pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| LucyShashank/grpo-paper_base_grpo-qwen2.5-1.5b-instruct-math | 1,78B | no disponible | no disponible | Checkpoint intermedio (20/35) |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (segun model card oficial de Qwen) | Apache 2.0 (segun model card oficial de Qwen) | Modelo final estable |
-| Qwen/Qwen2.5-Math-1.5B-Instruct | 1,54B | 4.096 tokens (segun model card oficial de Qwen) | Apache 2.0 (segun model card oficial de Qwen) | Modelo final especializado en matematicas |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1,78B | 131.072 tokens (segun model card oficial) | MIT (segun model card oficial) | Modelo final con razonamiento destilado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este checkpoint (GRPO math) | 1.5B | 32.768 | RLVR sobre matematicas | no disponible | Hugging Face, 71 descargas |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | 32.768 | Instruct generalista | Apache 2.0 | Hugging Face, ampliamente usado |
+| Qwen/Qwen2.5-Math-1.5B-Instruct | 1.5B | 32.768 | SFT/RL especifico de matematicas | Apache 2.0 | Hugging Face |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | 32.768 (aprox.) | Destilacion de razonamiento | MIT | Hugging Face |
 
-La comparacion directa con alternativas finales es desfavorable para este checkpoint por su condicion de intermedio y por la ausencia de evaluacion publicada. Su interes es metodologico, no competitivo.
+No se dispone de datos de benchmarks comparativos publicados para este checkpoint frente a las alternativas; la unica cifra es la recompensa MATH mean@1 de 0,2799, que no es directamente comparable con las metricas estandar de los otros modelos sin reevaluacion.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: el entrenamiento esta en el paso 20 de 35, por lo que el rendimiento final no esta garantizado y puede degradarse respecto al modelo base.
-- Licencia no declarada: no se especifica la licencia del checkpoint, lo que impide confirmar el uso comercial. El modelo base Qwen2.5-1.5B-Instruct es Apache 2.0 segun su model card oficial, pero el autor no transfiere explicitamente esa licencia al derivado.
-- Idiomas no declarados: aunque el modelo base es multilingue, el ajuste sobre datos de matematicas puede haber estrechado la distribucion linguistica.
-- Riesgo de alucinacion: inherente a modelos de 1.5B, especialmente en razonamiento matematico multi-paso y en problemas fuera de la distribucion del preset `math`.
-- Recompensa media baja (0,232422): sugiere que el modelo aun acierta una fraccion reducida de los problemas del conjunto de entrenamiento.
-- Longitud media de respuesta elevada (698,893 tokens): puede producir respuestas excesivamente largas para consultas simples, con coste de latencia asociado.
-- Sin evaluacion externa: no hay benchmarks publicados que permitan validar la calidad frente al modelo base ni frente a alternativas.
-- Sin garantias de soporte: repositorio con cero descargas y cero likes, mantenido por un autor individual, sin documentacion de mantenimiento.
-- No apto para produccion sin validacion previa: al ser un experimento de investigacion, requiere evaluacion propia antes de cualquier despliegue.
+- Rendimiento matematico modesto: la recompensa media@1 en MATH es 0,2799, insuficiente para uso autonomo en produccion sin verificacion.
+- Posible saturacion del entrenamiento: `pg_loss` de 1,9e-05 y `kl_loss` de 0,0047 sugieren que la politica apenas se actualiza al final; el ajuste puede haber aportado poco mas alla de los primeros pasos.
+- Licencia no declarada: el autor no especifica licencia para el derivado, lo que impide asumir automaticamente los terminos Apache 2.0 del modelo base. Antes de uso comercial hay que contactar con el autor o tratar el modelo como no licenciado.
+- Idiomas no documentados: el ajuste se ha hecho solo con datos de matematicas y sin control linguistico; el comportamiento en castellano u otros idiomas no esta validado.
+- Riesgo de alucinacion: como todo modelo de 1.5B, puede producir pasos de razonamiento plausibles pero incorrectos, especialmente en problemas de varias etapas.
+- Sesgos: no se documenta ninguna evaluacion de sesgos; los hereda del modelo base y de la distribucion del dataset de matematicas.
+- Sin garantias de tool calling tras el ajuste: aunque el base lo soporta, el RLVR puede haber degradado el formato de llamadas a herramientas.
+- Repo de 14,2 GB: incluye estados de reanudacion (`_composer_resume/`) y metricas, lo que aumenta el coste de descarga frente a un checkpoint limpio.
+- Proyecto de autor individual con 71 descargas y 0 likes: no hay mantenimiento ni soporte comunitario garantizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LucyShashank/grpo-paper_base_grpo-qwen2.5-1.5b-instruct-math
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Libreria verl (infraestructura de RL): https://github.com/volcengine/verl
+- Libreria verl (usada para el entrenamiento): https://github.com/volcengine/verl
 - Paper de GRPO (DeepSeekMath): https://arxiv.org/abs/2402.03300
-- Paper de DeepSeek-R1 (RLVR y razonamiento): https://arxiv.org/abs/2501.12948
+- Paper de DeepSeek-R1 (RLVR): https://arxiv.org/abs/2501.12948
+- Documentacion de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/

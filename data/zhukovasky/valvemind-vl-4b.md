@@ -2,87 +2,98 @@
 
 ## Resumen
 
-ValveMind VL 4B es un modelo multimodal (vision-lenguaje) de 4.000 millones de parametros publicado en Hugging Face por el usuario zhukovasky bajo licencia MIT. El repositorio no incluye model card descriptiva: el unico contenido del README es la declaracion de licencia, por lo que no hay informacion oficial sobre arquitectura, datos de entrenamiento, idiomas soportados ni capacidades declaradas por el autor.
+ValveMind-VL-4B es un modelo de vision-lenguaje especializado en la extraccion de datos estructurados a partir de planos de ingenieria de valvulas de compuerta. Lo desarrolla el usuario zhukovasky y se distribuye en Hugging Face bajo licencia Apache 2.0. El modelo parte de Qwen/Qwen3-VL-4B-Instruct, al que se le ha aplicado un ajuste fino mediante LoRA (r=32, alpha=64) y posteriormente se han fusionado los pesos del adaptador en el modelo base. El repositorio incluye tambien el adaptador LoRA independiente en el directorio `adapter/`.
 
-El nombre del modelo sugiere una orientacion a vision-lenguaje ("VL") con un tamano de 4B parametros, un rango que en la practica permite inferencia en GPUs de consumo con cuantizacion agresiva. Sin embargo, al no existir documentacion tecnica publicada, cualquier dato sobre su arquitectura interna, contexto maximo o rendimiento debe considerarse no disponible hasta que el autor publique informacion adicional o la comunidad realice evaluaciones independientes.
+El problema que resuelve es concreto: leer la imagen de un plano tecnico de valvula (cajetin de rotulo, tabla de materiales/BOM, cotas y notas) y devolver un unico objeto JSON conforme al esquema `DrawingGT`, con metadatos del plano, parametros de la valvula (DN, PN, materiales, conexiones, dimensiones cara a cara y altura), filas de BOM, dimensiones con tolerancias y notas tecnicas. Esta pensado como asistente interno de ingenieria de valvulas, no como modelo de proposito general.
 
-La relevancia actual del modelo es limitada: cuenta con cero descargas y cero likes en el momento de la consulta, y el repositorio fue creado y actualizado en la misma fecha (2026-12-11), lo que apunta a una publicacion reciente y sin validacion externa. Se recomienda tratarlo como un artefacto experimental y verificar los pesos antes de cualquier uso en produccion.
+Su relevancia radica en la especializacion: con solo 1000 imagenes sinteticas de entrenamiento y 126 pasos, el autor obtiene un modelo que sigue un prompt fijo y produce JSON limpio sin Markdown ni texto adicional. La ventana de contexto de entrenamiento es de 8192 tokens y el modelo se apoya en la arquitectura Qwen3-VL (transformer multimodal con vision encoder). El tamano del repositorio es de 9,2 GB, aunque el recuento de parametros no esta verificado. El modelo solo declara soporte para chino e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre indica vision-lenguaje; sin confirmacion del autor) |
-| Parametros totales | 4B (segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer multimodal Qwen3-VL (vision encoder + LLM), ajuste LoRA fusionado |
+| Parametros totales | no disponible (etiqueta "4B" en el nombre; recuento sin verificar) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (longitud maxima de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16 en el ejemplo de uso) |
+| Idiomas soportados | zh, en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers); incluye adaptador LoRA en `adapter/` |
+| Modelo base | Qwen/Qwen3-VL-4B-Instruct |
+| Metodo de ajuste | LoRA r=32, alpha=64, modulos q/k/v/o/gate/up/down proj |
+| Epocas / pasos | 2 epocas / 126 pasos |
+| Loss final de entrenamiento | 0,02895855 |
+| Datos de entrenamiento | 1000 imagenes sinteticas de planos de valvula + 100 de validacion |
+| Tamano del repositorio | 9,2 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura del modelo. El sufijo "VL" del nombre sugiere un diseno multimodal con un codificador visual acoplado a un modelo de lenguaje, pero el autor no documenta el tipo de transformer, el mecanismo de fusion vision-texto, ni el numero de parametros del componente visual frente al linguistico. Tampoco se especifica si emplea atencion completa, atencion lineal o alguna variante hibrida.
+El modelo hereda la arquitectura de Qwen3-VL-4B-Instruct: un transformer multimodal que combina un codificador de vision con un modelo de lenguaje para tareas de image-text-to-text. Sobre esa base se aplico un ajuste fino con PEFT LoRA de rango 32 y alpha 64, dirigido a los modulos de atencion (q, k, v, o) y a las proyecciones del MLP (gate, up, down). Tras el entrenamiento, los pesos del adaptador se fusionaron en el modelo base para producir el repositorio publicado, conservando el adaptador original en el subdirectorio `adapter/`.
 
-Respecto al entrenamiento, la model card no detalla el numero de tokens, la composicion del dataset, ni si se aplicaron fases de ajuste supervisado, RLHF o DPO. No se han publicado innovaciones tecnicas asociadas (decodificacion especulativa, modos de razonamiento explicito, etc.). Toda esta seccion queda pendiente de documentacion por parte del autor.
+El entrenamiento se realizo durante 2 epocas (126 pasos) sobre 1000 imagenes sinteticas de planos de valvula de compuerta generadas con semilla fija (20261210), emparejadas con su ground truth JSON, y 100 filas de validacion. La longitud maxima de secuencia fue de 8192 tokens. No se menciona el uso de RLHF ni DPO; el ajuste es supervisado sobre pares imagen-JSON. La innovacion principal no esta en la arquitectura sino en la especializacion: el modelo fue entrenado con un prompt literal en chino que debe reproducirse de forma exacta, y se le instruye para devolver un unico objeto JSON, usar `null` en campos no visibles y restringir los valores de ciertos campos a enumeraciones cerradas (por ejemplo, `type` solo admite gate/ball/globe/check/butterfly/plug, y `end_connection` solo RF/RTJ/BW/SW/NPT/WAFER).
 
 ## Capacidades
 
-- Generacion de texto: no confirmada oficialmente; presumible por tratarse de un modelo de lenguaje.
-- Comprension de imagenes: presumible por el sufijo "VL", pero sin confirmacion en la model card.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Capacidades de audio o video: no disponible.
+- Extraccion de metadatos de plano: numero de plano, titulo, proyecto, revision, fecha, escala y hoja.
+- Extraccion de parametros de valvula: tipo, DN o rango de DN, PN o clase de presion, materiales de cuerpo, trim, asiento y junta, tipo de conexion, operador, dimension cara a cara y altura.
+- Lectura de tabla de materiales (BOM): item, numero de pieza, descripcion, material, cantidad y observaciones, en el orden en que aparecen en el plano.
+- Extraccion de dimensiones con tolerancia: nombre, valor nominal en mm y tolerancia como cadena.
+- Extraccion de notas tecnicas en texto libre.
+- Salida en JSON estricto, sin Markdown ni explicaciones, segun el esquema `DrawingGT`.
+- Manejo de campos ausentes mediante `null` en lugar de inventar valores.
+- Capacidad de vision para leer rotulos, tablas y llamadas de cota en imagenes de planos (ejemplo sintetico de 2400x1600).
+- Soporte de chino e ingles en la salida y en las etiquetas del plano.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso mas alla de la extraccion directa.
 
 ## Casos de uso
 
-Dado que no existe documentacion tecnica, los siguientes casos son escenarios plausibles para un modelo vision-lenguaje de 4B parametros, no aplicaciones validadas por el autor:
-
-- Prototipado de asistentes visuales en local: un modelo de 4B puede ejecutarse en una GPU de consumo con cuantizacion de 4 bits, lo que permite experimentar con descripcion de imagenes y respuesta a preguntas visuales sin depender de APIs externas.
-- Extraccion de informacion de documentos escaneados: si el modelo soporta entrada de imagen, podria emplearse para transcribir o resumir facturas y formularios en entornos con requisitos de privacidad.
-- Clasificacion y etiquetado de imagenes en pipelines de datos: util para preanotar datasets antes de una revision humana.
-- Educacion y accesibilidad: descripcion de imagenes para lectores de pantalla o asistencia a personas con discapacidad visual, siempre con supervision.
-- Investigacion academica sobre modelos multimodales pequenos: su licencia MIT facilita el analisis y la modificacion del codigo y los pesos.
-- Pruebas de concepto en entornos embebidos o de borde: el tamano reducido hace viable desplegarlo en hardware con recursos limitados si se confirma la compatibilidad con runtimes de cuantizacion.
+- Digitalizacion de archivo tecnico: procesar lotes de planos de valvula escaneados o exportados como imagen y generar un JSON estructurado por plano para alimentar una base de datos de ingenieria, aprovechando que el modelo devuelve un unico objeto sin texto adicional.
+- Poblacion automatica de ERP/PLM: extraer numero de plano, revision, DN, PN y materiales para crear o actualizar fichas de producto y listas de materiales en sistemas de gestion, reduciendo la introduccion manual.
+- Verificacion de BOM: comparar las filas extraidas de la tabla de materiales del plano con la BOM teorica del sistema y marcar discrepancias en cantidades, materiales o numeros de pieza.
+- Control de consistencia de cotas: extraer dimensiones y tolerancias del plano y contrastarlas con las especificaciones de diseno o con planos de revision anterior para detectar cambios no documentados.
+- Asistente interno de ingenieria: integrar el modelo en una herramienta de consulta donde el ingeniero sube un plano y obtiene de inmediato los parametros clave de la valvula y las notas tecnicas, con revision humana obligatoria.
+- Extraccion de notas y estandares: recuperar las notas tecnicas y los estandares de diseno y ensayo (por ejemplo, API 600, GB/T 12234, GB/T 13927) citados en el plano para incluirlos en la documentacion de calidad.
+- Preprocesado para pipelines de vision documental: usar el JSON de salida como entrada estructurada para etapas posteriores de validacion, comparacion o generacion de informes, dado que el formato es predecible y validable contra un esquema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta la loss final de entrenamiento (0,02895855) sobre el conjunto de entrenamiento, sin metricas de evaluacion sobre el conjunto de validacion ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Como referencia orientativa para un modelo denso de 4B, cabria esperar aproximadamente 8-9 GB en FP16, 4-5 GB en cuantizacion de 8 bits y 2,5-3 GB en 4 bits, pero estas cifras no estan confirmadas para este modelo concreto.
-- GPU recomendadas: no disponible. Por tamano, una RTX 3060 de 12 GB o superior podria ser suficiente en cuantizacion, y una A100 o H100 seria adecuada para FP16.
-- Compatibilidad con GPU de consumo: probable por el tamano, pendiente de verificacion.
-- Opciones de despliegue: no disponible. Habria que confirmar si los pesos estan en safetensors, GGUF u otro formato antes de elegir vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. El ejemplo de uso carga el modelo en bfloat16 con `device_map="auto"`, lo que requiere una GPU con memoria suficiente para los pesos completos (el repositorio ocupa 9,2 GB, aunque incluye el adaptador y posibles artefactos adicionales).
+- GPU recomendadas: no especificadas por el autor. Por el tamano del repositorio, una GPU con 16-24 GB de VRAM (por ejemplo, RTX 4090, A100 40 GB, H100) seria el entorno natural para bfloat16; no confirmado.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en bfloat16 segun el tamano del repositorio, pero no esta verificado por el autor.
+- Opciones de despliegue: transformers con `AutoProcessor` y `AutoModelForImageTextToText`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Recomendacion de decodificacion: greedy (`temperature=0`) segun el autor.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin datos de arquitectura, contexto y rendimiento del modelo. A modo de referencia de categoria (modelos vision-lenguaje de ~4B), podrian considerarse alternativas como Qwen2.5-VL-3B, Phi-3.5-vision o SmolVLM, pero no se dispone de informacion suficiente para comparar parametros, contexto ni resultados con ValveMind VL 4B.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ValveMind-VL-4B | no verificado (nombre 4B) | 8192 | Extraccion JSON de planos de valvula | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-VL-4B-Instruct | no disponible | no disponible | Vision-lenguaje general | no disponible en la informacion | Hugging Face |
+| Alternativas de extraccion documental | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Estado de documentacion |
-|---|---|---|---|---|
-| ValveMind VL 4B | 4B (segun nombre) | no disponible | MIT | Sin model card |
-| Alternativas de ~4B VL | no comparable | no comparable | no comparable | no comparable |
+La unica comparacion directa disponible es con su modelo base, Qwen3-VL-4B-Instruct, del que hereda arquitectura y capacidades generales de vision-lenguaje. ValveMind anade la especializacion en planos de valvula y el formato JSON estricto, a costa de perder generalidad y depender de un prompt fijo. No se dispone de datos de benchmarks para comparar rendimiento entre ambos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni evaluaciones, lo que impide auditar el modelo.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir documentacion sobre ajuste o evaluacion.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad; los pesos no han sido contrastados por terceros.
-- Fecha de creacion y actualizacion identicas (2026-12-11): publicacion reciente y sin mantenimiento aparente.
-- Licencia MIT: permite uso comercial y modificacion, pero la licencia no garantiza la calidad ni la seguridad del modelo.
-- Posible discrepancia entre el nombre (4B, VL) y el contenido real del repositorio; conviene inspeccionar los archivos de pesos y la configuracion antes de usarlo.
-- No recomendado para produccion sin una evaluacion independiente previa.
+- El modelo fue entrenado exclusivamente con imagenes sinteticas; los valores extraidos deben verificarse contra el plano real antes de cualquier uso.
+- No debe emplearse para decisiones criticas de seguridad sin revision humana, tal como advierte el autor.
+- El prompt debe usarse de forma literal; cambiarlo degrada la salida.
+- La salida esta restringida a valvulas de compuerta en el entrenamiento, aunque el esquema admite otros tipos (ball, globe, check, butterfly, plug) sin garantia de calidad.
+- Solo declara soporte para chino e ingles; el resto de idiomas no esta cubierto.
+- Riesgo de alucinacion en campos no visibles si el modelo no respeta la instruccion de usar `null`; el autor insiste en no inventar valores.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-VL-4B-Instruct tiene sus propias condiciones que deben revisarse.
+- El recuento de parametros no esta verificado y no debe inferirse de los 9,2 GB del repositorio.
+- No se documentan benchmarks ni evaluacion sobre datos reales de proveedores o clientes.
+- El modelo esta pensado para decodificacion greedy; otros ajustes de muestreo pueden romper el formato JSON.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zhukovasky/valvemind-vl-4b
-- Paper: no disponible
-- Blog del autor: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/zhukovasky/valvemind-vl-4b
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

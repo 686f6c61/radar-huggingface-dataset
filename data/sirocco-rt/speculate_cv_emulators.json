@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sirocco-rt/speculate_cv_emulators · Hugging Face",
-      "url": "https://huggingface.co/Sirocco-rt/speculate_cv_emulators",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Speculate: Our Sirocco Emulator — SIROCCO 1.2 documentation",
-      "url": "https://sirocco-rt.readthedocs.io/en/latest/speculate.html",
-      "snippet": "Speculate is our sythetic spectral library and emulator tool that allows for the rapid approximate inference of Sirocco parameters for an observation. Sirocco is a Monte-Carlo radiative transfer code, and while it is well-suited to forward-modelling the spectra of accretion disc winds, running it inside a parameter-inference loop is ..."
-    },
-    {
-      "title": "GitHub - sirocco-rt/speculate: An emulator for sirocco for faster ...",
-      "url": "https://github.com/sirocco-rt/speculate",
-      "snippet": "An emulator for sirocco for faster inference of an observational spectrum&#x27;s outflow parameters - sirocco-rt/speculate"
-    },
-    {
-      "title": "Sirocco-rt (Sirocco) - Hugging Face",
-      "url": "https://huggingface.co/Sirocco-rt",
-      "snippet": "The SIROCCO collaboration is organised around SIROCCO, a Monte-Carlo radiative transfer code designed to simulate the spectrum of biconical (or spherical) winds in accretion disk systems."
-    },
-    {
-      "title": "sirocco-rt.readthedocs.io",
-      "url": "https://sirocco-rt.readthedocs.io/en/latest/_sources/speculate.rst.txt",
-      "snippet": "`Speculate `_ is our sythetic spectral library and emulator tool that allows for the rapid *approximate* inference of Sirocco parameters for an observation. Sirocco is a Monte-Carlo radiative transfer code, and while it is well-suited to forward-modelling the spectra of accretion disc winds, running it inside a parameter-inference loop is prohibitively expensive. `Speculate` was built to ..."
-    }
-  ]
+  "sources": []
 }

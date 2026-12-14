@@ -2,101 +2,94 @@
 
 ## Resumen
 
-`PowerMachine/laboratorio` es un repositorio de investigación autocontenido y ejecutable, no un modelo de lenguaje en el sentido habitual. Se presenta como un laboratorio de auditoría y reproducción que examina la rama publicada de `PowerMachine/khtst-rust` y cinco anexos del ciclo v0.22 (driver x86 con detección de ISA, sondas en ensamblador, kernels FP16/AMX y activación multinúcleo), documenta cuatro defectos reales en dichos anexos y propone parches rotulados (A22-1 a A22-4). Su propósito es verificar, con datos reales y pruebas que rechazan afirmaciones no respaldadas, la matemática central de los ciclos v0.18 a v0.21.
+`PowerMachine/laboratorio` es un repositorio de Hugging Face publicado por el usuario PowerMachine bajo licencia Apache 2.0, etiquetado con el idioma portugués y la librería Rust. No se trata de un modelo de lenguaje convencional con pesos publicados, sino de un artefacto de investigación que documenta un sistema experimental de entrenamiento e inferencia (denominado internamente "r-85", versión v0.41.0) con mecanismos propios de caché KV, vocabularios BPE fusionados, cabezas de clasificación por dominio y un bucle de difusión para generación condicionada.
 
-El proyecto combina componentes en Python (con `numpy`, `scipy`, `scikit-learn` y `torch` en CPU y precisión f64) y código Rust auditado. Los experimentos se ejecutan sobre 246 artículos de la Wikipedia en portugués de Brasil y 1797 dígitos manuscritos reales, y cada resultado se acompaña de un JSON medido y de un test que lo valida. La suite declara 9 de 9 puertas en verde.
+La model card describe una serie de experimentos iterativos (r-82 a r-85) con métricas internas de precisión, perplejidad y ahorro computacional, así como pruebas de paridad bit a bit. El repositorio ocupa 0,2 GB e incluye estados intermedios (`estados/r85/`), pruebas y documentación. No se especifican parámetros, arquitectura transformer estándar ni ventana de contexto en el sentido habitual.
 
-Es relevante para investigadores interesados en reproducibilidad, interpretabilidad y aprendizaje autosupervisado (JEPA, mapas autoorganizados de Kohonen), así como para quienes trabajan en portabilidad y telemetría de kernels vectorizados (AMX, AVX-512). No obstante, conviene subrayar que el repositorio tiene 0,0 GB de tamaño, 0 descargas y 0 likes, y que no contiene pesos de modelo: es material de auditoría y reproducción científica.
+Por su naturaleza, este repositorio no es directamente utilizable como modelo de inferencia de propósito general: es un registro de ingeniería y validación de un pipeline propio, con resultados que el autor publica de forma honesta (incluyendo formulaciones de acurácia rechazadas). Su relevancia es la de un cuaderno técnico abierto, no la de un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal desplegable; el repositorio contiene componentes de investigación: RNG xorshift64* con Box-Muller, mapas autoorganizados, JEPA en torch f64 y kernels Rust) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio menciona kernels FP16/AMX y BF16 en el código auditado, no cuantizaciones de pesos) |
-| Idiomas soportados | portugues (pt) |
+| Arquitectura | No disponible (sistema propietario con denoiser condicionado, caché KV estático, cabezas por dominio y bucle de difusión; no se declara transformer estándar) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se declara MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se menciona capa f32 bit a bit y painel AMX, sin esquema de cuantización publicado) |
+| Idiomas soportados | Portugués (etiqueta `pt`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; incluye código Python y Rust, JSON de resultados y figuras) |
+| Formato de pesos | No disponible (estados en `estados/r85/`, shards ≤ 1 GiB; no se declara safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un transformer ni de un modelo generativo. El repositorio agrupa varios componentes independientes: `lab/rng.py` implementa un generador determinista xorshift64* con transformación Box-Muller exacta; `lab/mapa_som.py` implementa la familia MAPA con mediana geométrica de Weiszfeld, criterio relativo e histéresis; `lab/som.py` implementa mapas autoorganizados de Kohonen en modo lote con distancia euclídea y de Mahalanobis (vía Cholesky); y `lab/jepa.py` implementa "LeJEPA-lab", con energía aprendida, equilibrio desenrollado y un término anti-colapso incorporado al objetivo, ejecutado en `torch` con precisión f64 sobre CPU. También hay componentes de autorregulación (`lab/autorregulacion.py`) y de memoria creciente (`lab/memoria_crescente.py`) con una ley corregida opt-in (`lei_corrigida=False` por defecto).
+La model card describe un sistema compuesto por varias piezas: un denoiser condicionado en dos referencias concatenadas (cena real de la clase y centroide de entrenamiento), un caché KV estático que codifica una vez el prefijo del prompt y lo sirve a las consultas, un vocabulario BPE "interseto" (núcleo de fusiones compartido más extensiones privadas por dominio), cabezas de clasificación separadas (`lm.cabeca_rot` y `lm.cabeca_conv`) sobre un bloque compartido con gradiente cruzado exactamente cero, y un bucle de difusión con fase difusa y aceptación por conjunto con rollback. Se citan pruebas de paridad bit a bit, identidad algebraica del painel AMX y contracción κ = ½ de la âncora.
 
-El entrenamiento no se describe en términos de tokens ni de composición de dataset. Los datos empleados son 246 artículos de Wikipedia en portugués de Brasil (ciclo v0.21) y 1797 dígitos manuscritos reales, usados como bancos de prueba para medir propiedades como la autoorganización (índice TE de Moore), el error de cuantización (EQ) y el crecimiento de células. La innovación metodológica destacable es la disciplina de verificación: cada afirmación numérica tiene un JSON de resultado y un test que la rechaza si no se cumple, y la auditoría de los anexos v0.22 cita fragmento y línea para cada defecto localizado y cerrado.
+Los datos de entrenamiento no se detallan: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO. Se mencionan cortes de validación con n = 348, 11 épocas y 924 pasos, así como métricas internas (mejor_val 0.0943, perplejidad 1.3812, aciertos del 36,49 % / 39,19 % / 39,64 %). No hay información sobre el corpus fuente ni sobre el procedimiento de recolección.
 
 ## Capacidades
 
-- Reproducción determinista de la matemática de los ciclos v0.18 a v0.21 con paridad semántica en Python.
-- Auditoría estática y ejecutable de código Rust: localización de defectos con cita de fragmento y línea, y cierre mediante parches rotulados (A22-1 a A22-4).
-- Detección de ISA y telemetría en el driver x86 auditado (con los defectos A22-1 y A22-2 documentados).
-- Medición de kernels vectorizados: se reporta una aceleración vectorial de 3,61× y de hilos de 1,08× frente a un techo declarado de 2,00×.
-- Evaluación de cuantización BF16: se mide un sesgo de −2,815e−3 con truncamiento frente a −2,638e−5 con redondeo al par más cercano (RNE), una diferencia de 107×.
-- Verificación de autoorganización en mapas de Kohonen: el índice TE de Moore pasa de 0,947 a 0,096 y el EQ de 23,86 a 1,47.
-- Comprobación de gradientes: error entre autograd y diferencias finitas de 3,6e−11, frente a 4,5e−02 en primera aproximación.
-- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio.
+- Generación de texto condicionada mediante un denoiser con bucle de difusión (no es un LM autorregresivo convencional).
+- Clasificación por dominio mediante cabezas separadas (`rot` y `conv`).
+- Caché KV estático con reutilización del prefijo del prompt (5,24× de aceleración reportada en generación del LM).
+- Vocabulario BPE interseto con transferencia de fusiones entre dos BPE y extensión por dominio.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo portugués declarado.
+- Capacidades especiales: modo de difusión con fase difusa, aceptación por conjunto con rollback exacto y paridad bit a bit en inferencia.
 
 ## Casos de uso
 
-- Auditoría de código Rust en proyectos de cómputo numérico: el repositorio sirve como plantilla para localizar defectos de portabilidad (por ejemplo, uso de `__cpuid` sin `#[cfg(target_arch)]`) y de telemetría (un contador nunca incrementado), con parches y pruebas de cierre.
-- Validación de kernels vectorizados en x86: los scripts `35_bancada_ativacao.py` y `41_auditoria_v022.py` permiten medir aceleraciones vectoriales y de hilos sobre datos reales y comprobar que se respetan los techos declarados.
-- Verificación de aritmética de precisión reducida: la comparación entre truncamiento y RNE en BF16 es directamente reutilizable para decidir políticas de redondeo en pipelines de entrenamiento o inferencia.
-- Reproducción de experimentos de aprendizaje autosupervisado: los scripts de JEPA en `torch` f64 permiten comprobar el descenso del residuo KKT (de 47,2 a 0,022) y contrastarlo con un control que multiplica la tasa de aprendizaje por cuatro (6,25).
-- Estudio de mapas autoorganizados: los bancos de prueba con 1797 dígitos manuscritos permiten evaluar criterios de división de células, histéresis y distancias de Mahalanobis con métricas objetivas.
-- Docencia y revisión metodológica: la estructura de puertas L1 a L9 y la autocritica en cinco ejes (matemática, física, física matemática, lógica y programación) sirven como ejemplo de protocolo de verificación para trabajos de investigación.
-- Integración en procesos de CI científica: la suite `scripts/90_suite_laboratorio.py` puede ejecutarse como comprobación de regresión de los resultados publicados antes de aceptar cambios en el código.
+- Investigación sobre caché KV estático: el repositorio documenta una implementación de prefix caching con paridad bit a bit y métricas de ahorro (79.534 codificaciones evitadas, 14.816 consultas al painel), útil como referencia para quien diseñe su propio servidor de inferencia.
+- Estudio de vocabularios BPE fusionados: el enfoque de "interseto" con ids compartidos entre dos tokenizadores sirve como caso práctico para proyectos que necesiten transferir un modelo entre dominios sin reentrenar el vocabulario completo.
+- Experimentación con cabezas por dominio: la separación de cabezas con gradiente cruzado nulo es un patrón reutilizable en sistemas multi-tarea con bloque compartido.
+- Validación de paridad numérica: las pruebas bit a bit y las identidades algebraicas documentadas sirven como plantilla para verificar kernels propios (AMX, f32) antes de desplegarlos.
+- Reproducción de pipelines de difusión condicionada: el bucle con fase difusa, aceptación por conjunto y rollback es un ejemplo concreto para quien investigue generación por difusión en lugar de autorregresiva.
+- Formación y auditoría metodológica: la publicación de formulaciones rechazadas (E-R84-1, E-R85-1) y de deudas declaradas (d-85) es un caso de transparencia útil para enseñar buenas prácticas de registro experimental.
 
 ## Benchmarks y rendimiento
 
-| Medición | Valor publicado | Valor en laboratorio | Dato de prueba |
-|---|---|---|---|
-| Bucle de regulación | muerto: error ≡ 0, 0 propuestas en 12 pasos | vivo: 11-12 propuestas reales, ensayo en cada paso | wiki PT-BR y digits |
-| Crecimiento de células | 19 a 215 células | 19 a 75 células, EQ held-out de 2,318 a 2,101 | digits |
-| Histéresis (parche 3) | no disponible | 6 divisiones a 0, EQ held-out de 0,8124 a 0,8102 | wiki PT-BR |
-| Meta-gradiente | prueba en Rust | error autograd frente a diferencias finitas de 3,6e-11; primera aproximación 4,5e-02 | digits |
-| Equilibrio (T-V21-7) | residuo KKT decreciente | residuo de 47,2 a 0,022; control con tasa x4: 6,25 | digits |
-| SOM: autoorganización | no disponible | TE de Moore de 0,947 a 0,096, EQ de 23,86 a 1,47 | digits |
-| A22-3: partición del driver | descarta `n % threads` | cobertura del 100% (pérdida de 1/1003 a 0) | digits (n no divisible) |
-| A22-4: BF16 truncado | sesgo sistemático | sesgo de -2,815e-3 frente a -2,638e-5 (RNE, 107×); máximo 1 ULP frente a ½ ULP | wiki PT-BR |
-| T-V22-3/5: palancas | pruebas en Rust | vector 3,61×; hilos 1,08× con techo de 2,00× | digits |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo reporta métricas internas del propio pipeline:
 
-No se han publicado resultados de benchmarks de modelos de lenguaje en la información disponible.
+| Metrica interna | Valor reportado |
+|---|---|
+| Acurácia (corte equilibrado) | 36,49 % / 39,19 % / 39,64 % |
+| Acurácia vocabulario interseto | 86,67 % con 27 decisiones LM |
+| Perplejidad (cabeza por dominio) | 1,3812 |
+| Aceleración de generación LM (cache KV) | 5,24× (+424 %) |
+| Ahorro de FLOPs en bancada | 64,58 % |
+| Speedup painel AMX (n=64/128/256) | 3,52× / 6,45× / 7,47× |
+| Economía de inferencia (mano doble) | 51,01 % |
+| Pruebas superadas | 262/262 (9 `t_r85_*`) |
+| Gates superados | 65/65 (L69..L73) |
+
+Estos valores no son comparables con benchmarks públicos de modelos de lenguaje y deben interpretarse solo dentro del contexto del propio sistema.
 
 ## Requisitos de hardware
 
-- No aplica VRAM para inferencia de un modelo: el repositorio no contiene pesos.
-- Dependencias de ejecución: `numpy`, `scipy`, `scikit-learn`, `matplotlib` y `torch` en CPU con precisión f64.
-- El componente JEPA se ejecuta en `torch` sobre CPU; no se documentan requisitos de GPU.
-- Los kernels auditados están orientados a x86 con AMX y AVX-512, pero la auditoría se realiza sobre el código fuente y las mediciones en Python, no sobre hardware específico.
-- Opciones de despliegue: ejecución directa de los módulos `python3 -m lab.*` y de los scripts de `scripts/`, sin servidores de inferencia (vLLM, TGI, llama.cpp u Ollama no son aplicables).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no se publican parámetros ni pesos utilizables).
+- GPU recomendadas: no disponible. La model card menciona optimizaciones específicas para AMX (Intel Advanced Matrix Extensions), lo que sugiere despliegue en CPU con soporte AMX más que en GPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documenta integración con vLLM, llama.cpp, Ollama ni TGI. La librería declarada es Rust.
+- Latencia y throughput: solo se reportan aceleraciones relativas (5,24× en generación, 3,52×–7,47× en painel AMX); no hay cifras absolutas de latencia ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PowerMachine/laboratorio | Repositorio de auditoría y reproducción | no aplica | no aplica | Apache 2.0 | Hugging Face, 0 descargas |
-| PowerMachine/khtst-rust | Repositorio Rust auditado (referencia del autor) | no aplica | no aplica | no disponible | Referenciado en la model card |
-| Modelos de lenguaje abiertos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre proyectos equivalentes de auditoría reproducible con los que establecer una comparación cuantitativa.
+No disponible. No se conocen modelos comparables de la misma categoría (sistema experimental de investigación con pipeline propio, licencia Apache 2.0, idioma portugués y librería Rust) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no admite tool calling ni uso como agente.
-- El repositorio tiene 0,0 GB, 0 descargas y 0 likes; la adopción y la revisión externa son nulas según los datos disponibles.
-- La model card está redactada en portugués y el único idioma declarado es `pt`, lo que limita la documentación para lectores en otras lenguas.
-- Los resultados se limitan a dos conjuntos de datos concretos (246 artículos de Wikipedia PT-BR y 1797 dígitos manuscritos); no se documenta su generalización a otros dominios.
-- Las afirmaciones sobre rendimiento proceden del propio autor y no consta replicación independiente.
-- La licencia Apache 2.0 permite uso comercial del código, pero el contenido auditado (`khtst-rust` y anexos v0.22) puede tener condiciones propias no especificadas.
-- La fecha de creación indicada (2026-11-19) es posterior a la fecha actual y debe tratarse con cautela.
-- Riesgo de alucinación: no aplica al no ser un modelo generativo; el riesgo relevante es la confianza excesiva en resultados no replicados.
+- No es un modelo de lenguaje utilizable directamente: no se publican pesos en formato estándar (safetensors, GGUF) ni pipeline declarado.
+- La model card está redactada en portugués y con terminología interna muy específica; la documentación completa remite a archivos del repositorio (`docs/r-85-lerobot-xeon.md`, `provas/prova_orcamento_r85.md`) no incluidos en la información disponible.
+- Solo se declara soporte de portugués; no hay evidencia de capacidades multilingües.
+- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
+- Las métricas publicadas son internas y no comparables con benchmarks públicos; el propio autor registra formulaciones de acurácia rechazadas (E-R84-1, E-R85-1) y deudas abiertas (d-85).
+- Aunque la licencia es Apache 2.0, la ausencia de pesos y de pipeline hace que el uso comercial directo del artefacto no sea viable tal cual.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación externa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/PowerMachine/laboratorio
-- Repositorio auditado referenciado: https://huggingface.co/PowerMachine/khtst-rust (según la model card)
-- Documentación interna citada: `docs/r-66-laboratorio.md`, `ESTRUTURA.md`, `AUTOCRITICA.md` (incluidos en el repositorio)
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información disponible.
+- Documentación interna citada (no verificable desde la información disponible): `docs/r-85-lerobot-xeon.md`
+- Pruebas citadas (no verificables desde la información disponible): `provas/prova_orcamento_r85.md`
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la búsqueda web.

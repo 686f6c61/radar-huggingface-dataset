@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "KOOORA - منتديات كووورة",
-      "url": "https://forum.kooora.com/",
-      "snippet": "منتديات كووورة هي منصة عربية شاملة لمناقشة أخبار الرياضة وتبادل الآراء حول مختلف البطولات والفرق الرياضية."
-    },
-    {
-      "title": "qubit.ai - a tapiocaTakeshi Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/tapiocaTakeshi/qubitai",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "منتديات كووورة - KOOORA",
-      "url": "https://forum.kooora.com/f.aspx?f=70",
-      "snippet": "منتديات كووورة هي منصة رياضية لمناقشة وتبادل الأخبار والمعلومات حول كرة القدم والرياضة بشكل عام."
-    },
-    {
-      "title": "tapiocaTakeshi/Qubit · Hugging Face",
-      "url": "https://huggingface.co/tapiocaTakeshi/Qubit",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "منتديات كووورة - KOOORA",
-      "url": "https://forum.kooora.com/f.aspx?f=100",
-      "snippet": "منتدى رياضي عربي يضم أقسام متخصصة لمناقشة الرياضات المختلفة ومتابعة آخر الأخبار والفعاليات."
-    }
-  ]
+  "sources": []
 }

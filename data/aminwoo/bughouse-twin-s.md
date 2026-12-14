@@ -2,111 +2,96 @@
 
 ## Resumen
 
-TwinBoard-S es una red neuronal pequena desarrollada por el usuario aminwoo para Hivemind, un motor UCI de Bughouse chess (la variante de cuatro jugadores en dos tableros en la que las piezas capturadas se pasan al companero). La red no genera texto ni es un modelo de lenguaje: es una funcion de evaluacion y politica que alimenta una busqueda Monte Carlo Graph Search (MCGS) que razona de forma conjunta sobre los dos tableros de la partida.
+Bughouse TwinBoard-S es una red neuronal pequeña y rápida desarrollada por aminwoo para Hivemind, un motor UCI de bughouse (ajedrez a cuatro jugadores en dos tableros donde las piezas capturadas se pasan al compañero). La red alimenta una búsqueda Monte Carlo Graph Search (MCGS) que evalúa ambos tableros de forma conjunta, lo que la convierte en una pieza específica para esta variante y no en un motor de ajedrez estándar.
 
-Su interes tecnico esta en la arquitectura TwinBoardNet: en lugar de apilar ambos tableros como canales de una unica imagen de 8x8 (aproximacion estilo RISE, en la que cada convolucion mezcla casillas sin relacion espacial), aplica el mismo tronco con pesos compartidos a cada tablero por separado y los conecta mediante dos intercambios explicitos de escala y desplazamiento con pooling. Esto la hace exactamente simetrica bajo el intercambio de tableros, una simetria real del juego.
+La arquitectura, denominada TwinBoardNet, aplica el mismo tronco con pesos compartidos a cada tablero por separado y permite el intercambio explícito de información entre ambos mediante dos intercambios pooled de escala y desplazamiento. Con 0,97 M de parámetros en formato ONNX (1,25 M en checkpoint), es unas 14 veces más pequeña que la red RISEv3.3 de 13,6 M de la que fue destilada, y busca aproximadamente tres veces más nodos por segundo.
 
-Con 0,97 M de parametros en ONNX (1,25 M en el checkpoint), la red fue destilada de la red RISEv3.3 de 13,6 M de parametros y despues mejorada con aprendizaje por refuerzo auto-juego. Segun el autor, busca aproximadamente tres veces mas nodos por segundo y resulto mas fuerte a 100 ms por jugada que el modelo profesor, lo que la convierte en una pieza de interes para quienes trabajan en motores de ajedrez, RL con auto-juego y destilacion de redes.
+El modelo se distribuye como pesos ONNX (opset 18, IR versión 8, batch dinámico, FP32) y se integra en el motor Hivemind, que construye planes TensorRT en FP16 en tiempo de ejecución. Su relevancia radica en que demuestra que una red muy compacta, destilada y luego refinada con aprendizaje por refuerzo auto-jugado, puede superar a su maestra en condiciones de tiempo limitado (100 ms por movimiento) en un dominio tan específico como el bughouse.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TwinBoardNet, tamano `twin-s`, sin atencion y sin ECA; cabeza de valor con A + B y \|A − B\| |
-| Parametros totales | 0,97 M (ONNX, BatchNorm plegado); 1,25 M (checkpoint) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | pesos FP32 en ONNX; el motor construye planes FP16 de TensorRT en tiempo de ejecucion |
-| Idiomas soportados | no aplica (modelo especifico de ajedrez Bughouse) |
+| Arquitectura | TwinBoardNet, tamaño twin-s, sin atención ni ECA; tronco compartido por tablero con intercambio cruzado |
+| Parámetros totales | 0,97 M (ONNX, BatchNorm plegado) · 1,25 M (checkpoint) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de 74 planos de 8x8) |
+| Tipos de cuantización | FP32 en ONNX; el motor genera planes TensorRT FP16 en tiempo de ejecución |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 18, IR version 8, batch dinamico) y checkpoint de entrenamiento |
-
-Otras especificaciones aportadas por el autor:
-
-| Parametro | Valor |
-|---|---|
-| Tronco | 8 bloques residuales con cuello de botella por tablero, 128 canales (ancho operativo 256) |
-| Intercambio entre tableros | 2 intercambios de escala y desplazamiento con pooling, tras los bloques 3 y 6 |
-| Representacion de entrada | version 3 (las mismas 74 planos que bughouse-rise-v3) |
-| Entrada ONNX | `data` con forma `[batch, 74, 8, 8]` |
-| Salidas ONNX | `value` `[batch, 1]`, `pi_a` `[batch, 4672]`, `pi_b` `[batch, 4672]`, `wdl_out` `[batch, 3]`, `moves_left` `[batch, 1]` |
-| Descargas y likes en Hugging Face | 0 descargas, 0 likes |
-| Fecha de creacion / actualizacion | 2026-10-03 / 2026-10-04 |
+| Formato de pesos | ONNX (opset 18, IR versión 8, batch dinámico) |
 
 ## Arquitectura y entrenamiento
 
-TwinBoardNet procesa cada tablero con el mismo tronco de 8 bloques residuales de cuello de botella (128 canales, ancho operativo 256) y pesos compartidos, y despues intercambia informacion entre tableros en dos puntos (tras los bloques 3 y 6) mediante operaciones de escala y desplazamiento con pooling. La cabeza de valor recibe tanto A + B como el valor absoluto de A − B. El diseno evita el problema de la aproximacion RISE, que apila los dos tableros como canales de una sola imagen y por tanto mezcla en cada convolucion casillas sin relacion espacial. Ademas, la red es exactamente simetrica ante el intercambio de tableros: al permutar las entradas se intercambian `pi_a` y `pi_b` y quedan invariantes el valor, el WDL y las jugadas restantes. Las dos cabezas de politica (4672 logits cada una, la codificacion estandar de movimientos de AlphaZero para ajedrez) son lo que convierte esto en una red de Bughouse y no en dos redes de ajedrez independientes: el cuerpo razona sobre ambos tableros a la vez y emite una distribucion de movimientos para cada uno.
+TwinBoardNet ejecuta el mismo tronco en cada tablero por separado con pesos compartidos: 8 bloques residuales bottleneck por tablero con 128 canales (anchura operativa 256). Tras los bloques 3 y 6 se realizan dos intercambios cruzados de escala y desplazamiento con pooling, de modo que los tableros se comunican de forma explícita. La cabeza de valor ve A + B y |A − B|. A diferencia de las redes estilo RISE, que apilan ambos tableros como canales de una única imagen 8x8 y mezclan casillas sin relación espacial, el diseño twin es exactamente simétrico bajo el intercambio de tableros: al permutar las entradas se intercambian `pi_a` y `pi_b` y se mantienen valor, WDL y movimientos restantes.
 
-El entrenamiento tuvo dos fases. La primera, de destilacion (iteracion 0), uso 30 millones de posiciones etiquetadas por la red RISEv3.3 de 13,6 M de parametros, con objetivos de politica sobre todos los movimientos legales, valor, WDL y jugadas restantes, promediando los objetivos sobre ambos ordenes de tablero porque el profesor no es simetrico ante el intercambio. Eliminar la capa de atencion entre tableros aporto aproximadamente un 32 % mas de velocidad de busqueda del motor, y esa variante batio a las versiones con atencion a igualdad de tiempo. La segunda fase fue aprendizaje por refuerzo con auto-juego: cada iteracion juega 100.000 partidas con la red vigente (800 nodos mas o menos un 5 % por jugada, con ruido de Dirichlet y temperatura para la exploracion, sin abandono), y despues entrena desde los pesos de la iteracion anterior sobre las politicas de conteo de visitas, los resultados de partida (WDL) y las jugadas restantes. A partir de la iteracion 2, el entrenamiento repasa las partidas de las tres iteraciones anteriores junto con las nuevas (1,5 pasadas sobre las nuevas y 0,5 sobre cada anterior) para evitar el olvido. Una red nueva sustituye a la vigente solo si logra al menos un 50 % en un enfrentamiento de 160 partidas a 100 ms por jugada.
+El entrenamiento tuvo dos fases. La iteración 0 consistió en destilación sobre 30 M de posiciones etiquetadas por la red RISEv3.3 (política sobre todos los movimientos legales, valor, WDL y movimientos restantes), con objetivos promediados sobre ambos órdenes de tablero porque la maestra no es simétrica al intercambio. Eliminar la capa de atención cruzada aportó cerca de un 32 % de velocidad de búsqueda y esta variante superó a las versiones con atención a igual tiempo. Después, el aprendizaje por refuerzo auto-jugado ejecutó 100.000 partidas por iteración con la red vigente (800 nodos ±5 % por movimiento, ruido de Dirichlet y temperatura para exploración, sin abandono), entrenando sobre las políticas de conteo de visitas, los resultados WDL y los movimientos restantes. Desde la iteración 2 se rejuegan las partidas de las tres iteraciones anteriores (1,5 pasadas sobre las nuevas y 0,5 sobre cada anterior) para evitar el olvido. Una red nueva sustituye a la actual si logra al menos el 50 % en un match de 160 partidas a 100 ms por movimiento.
 
 ## Capacidades
 
-- Evaluacion de posiciones de Bughouse chess: produce un valor escalar de posicion y una cabeza WDL (victoria, tablas, derrota).
-- Politica de movimientos conjunta: emite logits de politica separados para el tablero A y el tablero B (`pi_a` y `pi_b`) sobre la codificacion estandar de 4672 movimientos de AlphaZero.
-- Razonamiento cruzado entre tableros: el cuerpo de la red combina informacion de ambas partidas, lo que permite decisiones que dependen de las piezas en mano y del estado del companero.
-- Prediccion de jugadas restantes (`moves_left`), util para modular la busqueda y las decisiones de gestion de tiempo.
-- Integracion con busqueda: alimenta una Monte Carlo Graph Search (MCGS) que evalua ambos tableros de forma conjunta.
-- Inferencia ONNX con batch dinamico, exportable a planes FP16 de TensorRT.
-- No dispone de generacion de texto, tool calling, capacidades de agente, vision, audio ni soporte multilingue: es una red especifica de ajedrez.
+- Evaluación conjunta de dos tableros de bughouse con una única red y pesos compartidos.
+- Emisión de política separada para cada tablero (`pi_a` y `pi_b`, 4672 logits cada una, codificación AlphaZero estándar de movimientos de ajedrez).
+- Cabeza de valor escalar, cabeza WDL de tres clases (victoria, tablas, derrota) y cabeza de movimientos restantes (plies hasta el final).
+- Entrada de 74 planos de 8x8 que codifican ambos tableros, las piezas en mano (pockets) y el contexto del lado al que le toca mover (representación versión 3, compatible con bughouse-rise-v3).
+- Simetría exacta bajo el intercambio de tableros, propiedad del juego que la red respeta por construcción.
+- Integración con búsqueda MCGS en el motor Hivemind mediante el flag `--model`.
+- Inferencia ONNX con batch dinámico y ejecución acelerada mediante planes TensorRT FP16 generados en tiempo de ejecución.
+- No dispone de capacidades de lenguaje, visión, audio ni tool calling: es una red de evaluación de posiciones para un motor de ajedrez.
 
 ## Casos de uso
 
-- Motor UCI para servidores de variantes: integrar `twin-s-noattn.onnx` en Hivemind y exponerlo como motor de Bughouse en plataformas de ajedrez que ofrezcan esta variante, con la ventaja de que a 100 ms por jugada mantiene un nivel competitivo.
-- Analisis post-partida: usar `value`, `wdl_out` y `moves_left` para anotar una partida completa, detectar errores graves en cada tablero y estimar el momento en que la posicion se decanta.
-- Entrenamiento de jugadores humanos: comentar sugerencias de movimiento por tablero a partir de `pi_a` y `pi_b`, senalando jugadas que coordinan ambos tableros y no solo el propio.
-- Bot de partidas en vivo: con 72-77 k nodos por segundo en una RTX 4070 a 100 ms por jugada, la red es adecuada para partidas rapidas contra humanos sin agotar presupuesto de tiempo.
-- Profesor de destilacion: al ser ligera y rapida, sirve como generador de etiquetas para entrenar redes aun menores o para reetiquetar grandes volumenes de posiciones en pipelines de RL.
-- Investigacion en auto-juego y RL: reproducir el ciclo de 100.000 partidas por iteracion con promocion basada en un enfrentamiento de 160 partidas a 100 ms permite estudiar estabilidad y olvido catastrofico en entornos de dos tableros.
-- Despliegue en hardware modesto: con menos de 1 M de parametros, la red puede ejecutarse en GPU de gama baja o en CPU mediante ONNX Runtime, lo que facilita demos y entornos de desarrollo.
-- Comparacion de arquitecturas: usar el par twin-s frente a la familia RISE para medir el efecto de la simetria exacta entre tableros y de la atencion cruzada en un dominio con simetria conocida.
+- Motor de bughouse para análisis y juego: se carga el ONNX en Hivemind con `--model models/twin-s-noattn.onnx` y la red guía la MCGS que evalúa ambos tableros, adecuada para partidas a ritmos rápidos por su bajo coste por nodo.
+- Entrenamiento de jugadores humanos de bughouse: el motor puede analizar posiciones con piezas en mano y sugerir movimientos considerando la coordinación entre tableros, algo que un motor de ajedrez estándar no modela.
+- Investigación en aprendizaje por refuerzo aplicado a juegos de información imperfecta y multiagente: el repositorio documenta el ciclo completo de destilación, auto-jugado, rejuego de partidas y promoción por match, reutilizable como referencia metodológica.
+- Benchmarking de arquitecturas de evaluación: la comparación entre el diseño twin y el apilado estilo RISE (con y sin atención) ofrece un caso concreto para medir el efecto de la simetría estructural en la velocidad de búsqueda y la fuerza.
+- Despliegue en hardware modesto: con menos de 1 M de parámetros y planes FP16 de TensorRT, cabe en GPU de consumo como la RTX 4070 usada en los matches, lo que permite ejecutar el motor en estaciones de trabajo convencionales.
+- Desarrollo de herramientas de análisis de variantes: la salida WDL y la de movimientos restantes permiten construir interfaces que estimen la probabilidad de victoria y la duración esperada de la partida en cada posición.
+- Base para destilación o fine-tuning en otras variantes de ajedrez con múltiples tableros o información oculta, aprovechando la licencia MIT y el formato ONNX abierto.
 
 ## Benchmarks y rendimiento
 
-El autor publica enfrentamientos de 160 partidas a 100 ms por jugada en una RTX 4070, con ambos bandos a unos 72-77 k nodos por segundo. Cada red se compara con la iteracion anterior y con la red destilada fija (iteracion 0), cuyos resultados sirven de escala comun entre iteraciones.
+Los datos disponibles son matches internos de 160 partidas a 100 ms por movimiento en una RTX 4070, con ambos bandos a unos 72–77 kNPS. Cada red se compara con la anterior y con la red destilada fija (iteración 0).
 
-| Iteracion | Frente a la anterior | Frente a la iteracion 0 (Elo, IC 95 %) |
+| Iteración | vs anterior | vs iteración 0 (Elo, IC 95 %) |
 |---|---|---|
-| 1 | 90-64-6 (+57) | +57 (+22 a +93) |
-| 2 | 79-78-3 (+2) | +46 (+9 a +83) |
-| 3 | 80-76-4 (+9) | **+68 (+31 a +107)** |
+| 1 | 90–64–6 (+57) | +57 (+22 a +93) |
+| 2 | 79–78–3 (+2) | +46 (+9 a +83) |
+| 3 | 80–76–4 (+9) | +68 (+31 a +107) |
 
-Datos adicionales aportados: el abandono de la capa de atencion entre tableros supuso aproximadamente un +32 % de velocidad de busqueda del motor, y la variante sin atencion supero a las versiones con atencion a igualdad de tiempo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y no serian aplicables a un modelo de este tipo.
+No se han publicado resultados frente a otros motores externos ni benchmarks estándar de ajedrez (MMLU, HumanEval, GSM8K no aplican a este modelo).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se publica una cifra concreta. Los pesos FP32 de 0,97 M de parametros ocupan del orden de 4 MB, por lo que el consumo lo domina el runtime de inferencia (ONNX Runtime o TensorRT) y no la red en si.
-- GPU recomendadas: la RTX 4070 fue la GPU usada en los enfrentamientos publicados. Cualquier GPU con soporte de ONNX Runtime o TensorRT es suficiente dado el tamano del modelo.
-- Compatibilidad con GPU de consumo: si, cabe con holgura en cualquier GPU de consumo e incluso en iGPU o CPU.
-- Opciones de despliegue: el motor Hivemind mediante `./engine/build-ninja/hivemind --model models/twin-s-noattn.onnx`; ONNX Runtime en Python (`onnxruntime.InferenceSession`); planes FP16 de TensorRT construidos por el motor en tiempo de ejecucion. No se publican planes precompilados porque dependen de la GPU, la version de TensorRT y el tamano de batch. vLLM, llama.cpp, Ollama y TGI no son aplicables a este modelo.
-- Latencia y throughput: 100 ms por jugada en los enfrentamientos publicados; aproximadamente 72-77 k nodos por segundo en una RTX 4070, tanto para esta red como para sus rivales en esos matches.
+- VRAM estimada para inferencia: muy baja; con 0,97 M de parámetros en FP32 el peso de la red ronda los 4 MB, y los planes TensorRT en FP16 son aún menores. El consumo dominante proviene del motor de búsqueda y del batch, no de la red.
+- GPU recomendadas: cualquier GPU compatible con TensorRT y ONNX Runtime; el autor reporta mediciones en una RTX 4070.
+- Cabe holgadamente en GPU de consumo; también puede ejecutarse en CPU mediante ONNX Runtime, aunque con menor rendimiento.
+- Opciones de despliegue: motor Hivemind (compilación con Ninja, `./engine/build-ninja/hivemind --model ...`), ONNX Runtime en Python (`onnxruntime.InferenceSession`) y planes TensorRT FP16 generados en tiempo de ejecución. No se publican planes precompilados porque dependen de la GPU, la versión de TensorRT y el tamaño de batch.
+- Latencia y throughput: el autor reporta unos 72–77 kNPS en la RTX 4070 con ambos bandos; la variante sin atención aporta cerca de un 32 % más de velocidad de búsqueda que las versiones con atención.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| bughouse-twin-s (este modelo) | 0,97 M (ONNX) / 1,25 M (checkpoint) | TwinBoardNet sin atencion ni ECA, tronco compartido e intercambios entre tableros | no aplica | +68 Elo (IC 95 % +31 a +107) frente a su iteracion 0 destilada; ~3x mas nodos por segundo que la red profesora | MIT | Hugging Face, 0 descargas, 0 likes |
-| bughouse-rise-v3 (profesor) | 13,6 M | Red estilo RISE: ambos tableros apilados como canales de una imagen 8x8 | no aplica | profesor de destilacion de este modelo; superado por twin-s a 100 ms por jugada segun el autor | no disponible en la informacion proporcionada | Hugging Face |
-| Versiones con atencion de twin-s | no disponible | TwinBoardNet con atencion entre tableros y ECA | no aplica | inferiores a la variante sin atencion a igualdad de tiempo; la eliminacion de la atencion dio ~+32 % de velocidad de busqueda | no disponible | no disponible |
+| Modelo | Parámetros | Arquitectura | Fuerza relativa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bughouse TwinBoard-S | 0,97 M (ONNX) | TwinBoardNet sin atención | Referencia; +68 Elo sobre iteración 0 | MIT | Hugging Face (ONNX) |
+| Bughouse RISEv3.3 | 13,6 M | RISE con atención cruzada | Maestra de destilación; superada por twin-s a 100 ms | no disponible en la información | Hugging Face (bughouse-rise-v3) |
+| Variantes twin con atención | no disponible | TwinBoardNet con atención | Inferiores a twin-s a igual tiempo según el autor | MIT (repo Hivemind) | Repositorio del autor |
 
-No se dispone de comparaciones con otras familias de motores de Bughouse ajenas al proyecto Hivemind en la informacion proporcionada.
+No se dispone de comparaciones con motores de bughouse de terceros ni con redes de ajedrez estándar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio cerrado: solo evalua posiciones de Bughouse chess con la representacion version 3 de 74 planos. No procesa lenguaje natural ni sirve para tareas generales.
-- Ausencia de datos estandarizados: no hay benchmarks publicos tipo MMLU o HumanEval, y las cifras de fuerza proceden exclusivamente de enfrentamientos internos del propio autor, sin validacion independiente.
-- Cifras de Elo autoinformadas: las ganancias de Elo se miden contra la propia iteracion 0 y la iteracion anterior, no contra otros motores externos, por lo que no son comparables con escalas Elo de ajedrez estandar.
-- Riesgo de alucinacion no aplica, pero si de sobreconfianza: la cabeza de valor y el WDL pueden estar mal calibrados en posiciones atipicas de Bughouse (pockets muy cargados, desequilibrios extremos), al haberse entrenado principalmente con auto-juego.
-- Sesgo de dominio: el entrenamiento con 30 M de posiciones etiquetadas por RISEv3.3 hereda los sesgos y los huecos de cobertura de ese profesor, en particular en aperturas poco frecuentes y en lineas de cooperacion entre companeros.
-- Dependencia de la representacion: la entrada debe codificarse exactamente con la version 3 de planos de bughouse-rise-v3; una codificacion distinta invalida las salidas.
-- Advertencia de despliegue: los planes FP16 de TensorRT se generan en tiempo de ejecucion y no se publican, por lo que el primer arranque en una GPU nueva conlleva compilacion. No hay planes precompilados para produccion.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion manteniendo el aviso de copyright. No se documentan restricciones adicionales.
-- Mantenimiento: el repositorio no tiene descargas ni likes y fue actualizado por ultima vez el 2026-10-04; no hay garantia de soporte ni de actualizaciones futuras.
+- Modelo específico de bughouse: no es un motor de ajedrez estándar ni un modelo de lenguaje; no genera texto, código ni responde a instrucciones.
+- Dependencia de la representación de entrada: exige los 74 planos de la versión 3; codificar mal la posición (pockets, lado al que le toca mover) produce evaluaciones inválidas.
+- Fuerza medida solo en condiciones internas: los Elo proceden de matches de 160 partidas a 100 ms contra versiones propias, con intervalos de confianza amplios (±31 a ±107 Elo), no de torneos externos.
+- Riesgo de sobreajuste al estilo de la maestra: la iteración 0 se destila de RISEv3.3 y las primeras iteraciones de RL parten de ese sesgo; el rejuego de partidas mitiga el olvido, pero no elimina posibles puntos ciegos heredados.
+- Sin datos publicados sobre sesgos, robustez ante posiciones atípicas ni comportamiento en ritmos de tiempo muy distintos de 100 ms.
+- Los planes TensorRT no se distribuyen precompilados; el rendimiento depende de la GPU, la versión de TensorRT y el batch, lo que complica la reproducibilidad exacta de las cifras.
+- Licencia MIT: permite uso comercial y modificación, pero el modelo se ofrece sin garantías; conviene validar su comportamiento antes de integrarlo en productos.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: comunidad y soporte muy limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aminwoo/bughouse-twin-s
-- Red profesora RISEv3.3: https://huggingface.co/aminwoo/bughouse-rise-v3
+- Red maestra RISEv3.3: https://huggingface.co/aminwoo/bughouse-rise-v3
 - Repositorio del motor Hivemind: https://github.com/aminwoo/hivemind
-- Articulo sobre Bughouse chess en Wikipedia: https://en.wikipedia.org/wiki/Bughouse_chess
-
-No se han encontrado enlaces relevantes adicionales en la busqueda web: los resultados devueltos corresponden a un sitio de camaras sin relacion alguna con el modelo.
+- Bughouse chess (Wikipedia): https://en.wikipedia.org/wiki/Bughouse_chess

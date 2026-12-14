@@ -2,107 +2,107 @@
 
 ## Resumen
 
-Muse Spark Open 816B-A42B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por meta-models, con 819.991.575.808 parámetros totales y 42B parámetros activos por token (según se deduce de la nomenclatura A42B). Esta ficha documenta la cuantización GGUF publicada por el usuario jucee, optimizada específicamente para su ejecución en Apple Silicon mediante la aplicación Jucee, una herramienta de código abierto que permite ejecutar modelos de gran tamaño en uno o varios Macs.
+Muse Spark Open 816B-A42B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por meta-models, con 816 mil millones de parametros totales y 42 mil millones activos por token. Este repositorio concreto, publicado por el usuario jucee, contiene una cuantizacion GGUF del modelo original pensada especificamente para ejecutarse en Apple Silicon mediante Jucee, una aplicacion de escritorio gratuita y de codigo abierto que permite correr modelos de gran tamano en un solo Mac o repartidos entre varios Macs conectados por Thunderbolt 5.
 
-La relevancia de esta publicación radica en que hace accesible un modelo de casi 820B parámetros en hardware de consumo Apple Silicon mediante cuantización agresiva UD-IQ2_XXS (210 GiB) y decodificación especulativa sin pérdida con el drafter DFlash 2. El repositorio incluye además el codificador visual Perception Encoder en formato Q8_0, lo que habilita capacidades multimodales de lectura de imágenes.
+La relevancia de esta publicacion radica en que hace accesible un modelo de escala frontera (816B) en hardware de consumo profesional: un Mac Studio con 256 GB de memoria unificada puede ejecutar la version cuantizada `UD-IQ2_XXS` (210 GiB) con decodificacion especulativa sin perdidas mediante DFlash 2, alcanzando entre 31 y 35 tokens por segundo. La version `MXFP4` (429 GiB) requiere 512 GB o un cluster multi-Mac, pero preserva los pesos de los expertos en formato MXFP4 original sin recuantizar.
 
-El modelo está pensado para despliegues locales en Mac Studio y MacBook Pro con chip M5, con soporte de reparto tensorial asimétrico sobre Thunderbolt 5 RDMA entre varias máquinas. La licencia es la muse-model-license, de tipo "other", lo que exige revisión específica antes de cualquier uso comercial.
+El modelo soporta vision gracias a un encoder de percepcion separado (`mmproj-Q8_0.gguf`, 2 GB), lo que lo convierte en un modelo multimodal capaz de leer imagenes ademas de generar texto. La licencia es la Muse Model License, una licencia propia que conviene revisar antes de cualquier uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; detalles de capas y atención no disponibles |
-| Parámetros totales | 819.991.575.808 (aproximadamente 820B) |
-| Parámetros activos | 42B (deducido de la nomenclatura A42B) |
-| Longitud de contexto | Evaluado hasta 32K tokens en los benchmarks publicados; máximo oficial no disponible |
-| Tipos de cuantización | UD-IQ2_XXS (210,08 GiB, 6 shards); codificador visual en Q8_0 (2,03 GiB); drafter DFlash 2 en Q8_0 (4,43 GiB) |
+| Arquitectura | Mixture of Experts (MoE), transformer; 61 capas de expertos enrutados (capas 1 a 60 en MXFP4, capas 0 y 61 en Q8_0) |
+| Parametros totales | 819.991.575.808 (aproximadamente 816B) |
+| Parametros activos | 42B (aproximadamente, segun denominacion A42B) |
+| Longitud de contexto | Evaluado hasta 32K tokens en los benchmarks publicados; limite maximo no disponible |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados, repack sin perdida) + Q8_0 (proyecciones densas, embeddings, cabeza de salida, primeras y ultimas capas MoE) + F32 (layer norms, gates residuales, routers); UD-IQ2_XXS (aproximadamente 2 bits dinamicos) |
 | Idiomas soportados | no disponible |
-| Licencia | muse-model-license (tipo "other") |
-| Formato de pesos | GGUF (sharded, 6 archivos) + mmproj GGUF para visión + GGUF del drafter |
+| Licencia | muse-model-license (licencia propia; el drafter DFlash 2 usa NVIDIA Open Model Agreement) |
+| Formato de pesos | GGUF (shards de 10 archivos para MXFP4, 6 para UD-IQ2_XXS); vision encoder en `mmproj-Q8_0.gguf`; drafter en GGUF Q8_0 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma que se trata de un modelo MoE con aproximadamente 820B parámetros totales y 42B activos, lo que sitúa la ratio de activación en torno al 5 % del total. No se dispone de detalles sobre el número de expertos, el número de capas, el mecanismo de atención ni la composición del dataset de entrenamiento en la información proporcionada. Tampoco se especifica si hubo fases de RLHF, DPO u otro tipo de alineamiento.
+El modelo base es un transformer MoE con 816B parametros totales y 42B activos por token, distribuidos en 61 capas de expertos enrutados mas capas densas. La cuantizacion MXFP4 de este repositorio se construye a partir de `intel-ai/Muse-Spark-Open-816B-A42B-MXFP4`: los expertos enrutados de las capas 1 a 60 se reempaquetan sin perdida desde safetensors MXFP4 sin desquantizar ni recuantizar, mientras que las capas 0 y 61 (primera y ultima MoE) se cuantizan de BF16 a Q8_0 para preservar la proteccion del modelo original en los extremos. Las proyecciones densas, embeddings de tokens y cabeza de salida pasan a Q8_0 para mantener activas las rutas de atencion fusionadas de Jucee; layer norms, gates residuales y routers permanecen en F32.
 
-La innovación técnica destacable en esta publicación es la integración de decodificación especulativa sin pérdida mediante DFlash 2, un drafter de 4,43 GiB convertido desde nvidia/Muse-Spark-Open-816B-A42B-DFlash2 bajo el NVIDIA Open Model Agreement. Según los datos del autor, esta técnica permite alcanzar velocidades de decodificación de 31,6 a 35,7 tok/s en un Mac Studio M5 Ultra de 256 GB, con prefill de 807 a 884 tok/s según la longitud de contexto. El modelo incorpora además un codificador visual Perception Encoder que habilita la lectura de imágenes a partir de la versión 0.2.1 de la aplicación Jucee.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable de este despliegue es la decodificacion especulativa sin perdidas mediante DFlash 2, un drafter de 4,43 GiB en Q8_0 GGUF convertido desde `nvidia/Muse-Spark-Open-816B-A42B-DFlash2`, que se activa automaticamente en ejecuciones residentes (Macs de 512 GB y clusters multi-Mac) y se desactiva por defecto en ejecuciones con streaming desde SSD porque la verificacion de multiples tokens draft obliga a leer expertos adicionales desde disco.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo multi-turno, según la etiqueta "conversational" del repositorio.
-- Razonamiento y generación de código: capacidades inferidas por la categoría del modelo, aunque no se detallan en la información disponible.
-- Visión: lectura y comprensión de imágenes mediante el codificador Perception Encoder (mmproj-Q8_0.gguf), disponible desde Jucee v0.2.1.
-- Decodificación especulativa sin pérdida con DFlash 2, que acelera la generación sin alterar la distribución de salida.
-- Ejecución distribuida: soporte de reparto tensorial asimétrico sobre Thunderbolt 5 RDMA entre varios Macs.
-- Streaming desde SSD: posibilidad de ejecutar el modelo en un Mac de 128 GB con streaming de expertos desde disco.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere integración con APIs compatibles, aunque no se detalla el mecanismo.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional y razonamiento de proposito general.
+- Procesamiento de imagenes mediante el encoder de vision Perception Encoder (`mmproj-Q8_0.gguf`), disponible a partir de Jucee v0.2.1.
+- Decodificacion especulativa sin perdidas con DFlash 2 en ejecuciones residentes.
+- Ejecucion distribuida entre varios Macs con reparto tensorial asimetrico por Thunderbolt 5 RDMA.
+- Ejecucion con streaming desde SSD en Macs de 128 GB para el tier UD-IQ2_XXS.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac Studio: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32K tokens, aprovechando los 31-35 tok/s de decodificación para respuestas fluidas sin depender de la nube.
-- Análisis de documentos e imágenes en local: gracias al codificador visual Perception Encoder, se pueden procesar capturas, diagramas o documentos escaneados junto con texto en un flujo multimodal completamente offline.
-- Desarrollo de código asistido en estación de trabajo: la ventana de contexto de 32K permite incluir archivos completos y fragmentos de repositorio en el prompt, adecuado para tareas de refactorización o generación de tests en local.
-- Despliegue distribuido en clúster de Macs: mediante el reparto tensorial TB5 RDMA entre un Mac Studio y un MacBook Pro, se puede servir el modelo en un entorno de oficina con hardware Apple existente, sin GPUs dedicadas.
-- Investigación en privacidad de datos: al ejecutarse íntegramente en hardware local, el modelo es adecuado para experimentos con datos sensibles que no pueden enviarse a APIs externas.
-- Prototipado de agentes autónomos: la combinación de contexto largo y decodificación especulativa permite iteraciones rápidas en bucles de razonamiento multi-paso, aunque la ausencia de datos sobre tool calling limita la integración con herramientas externas.
-- Evaluación comparativa de cuantizaciones extremas: el formato UD-IQ2_XXS a 210 GiB permite estudiar la degradación de calidad frente a pesos completos en un modelo de 820B, útil para líneas de investigación sobre compresión.
+- Inferencia local de gran escala en Apple Silicon: un Mac Studio con 256 GB ejecuta el tier UD-IQ2_XXS (210 GiB) a 31-35 tok/s de decodificacion, lo que permite usar un modelo de 816B en un puesto de trabajo sin depender de la nube ni de GPUs dedicadas.
+- Procesamiento de documentos con imagenes: gracias al encoder de vision adjunto, el modelo puede leer capturas, diagramas o paginas escaneadas y responder preguntas sobre su contenido, integrado en flujos de analisis documental en local.
+- Clusters de estaciones de trabajo Mac: el reparto tensorial asimetrico por TB5 RDMA permite sumar la memoria de un Studio y un MacBook Pro para servir el tier MXFP4 (429 GiB), adecuado para equipos que ya disponen de varios Macs de gama alta.
+- Investigacion y evaluacion de modelos frontera: la disponibilidad de dos niveles de cuantizacion (MXFP4 casi sin perdida y UD-IQ2_XXS agresiva) permite estudiar el impacto de la cuantizacion en las respuestas sin acceso a infraestructura de datacenter.
+- Prototipado de asistentes conversacionales privados: al ejecutarse integramente en hardware local, es apto para escenarios donde los datos no pueden salir del dispositivo, como entornos sanitarios o juridicos.
+- Pruebas de decodificacion especulativa: el drafter DFlash 2 incluido permite medir el efecto de la decodificacion especulativa sin perdidas sobre el throughput en distintos tamanos de contexto (4K, 16K, 32K) y configuraciones de hardware.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los de velocidad de inferencia medidos por el autor con Jucee v0.1.0 sobre Mac Studio M5 Ultra (256 GB) y MacBook Pro M5 Max (128 GB), con cuantización UD-IQ2_XXS + DFlash 2, KV cache en frío y 128 tokens de salida:
+Rendimiento medido con Jucee v0.1.0 sobre Mac Studio (M5 Ultra, 256 GB) y MacBook Pro (M5 Max, 128 GB), cuantizacion `UD-IQ2_XXS` con DFlash 2, cache KV en frio y 128 tokens de salida:
 
-| Modo / Prompt | Decode (tok/s) | Prefill (tok/s) | Notas |
+| Modo / prompt | Decodificacion | Prefill | Notas |
 |---|---|---|---|
-| 1× Mac Studio (256 GB) · 4K | 31,6 | 884 | Un solo Mac Studio de 256 GB |
-| 1× Mac Studio (256 GB) · 16K | 33,1 | 847 | También ejecutable con streaming desde SSD en un Mac de 128 GB |
-| 1× Mac Studio (256 GB) · 32K | 35,7 | 807 | Decodificación especulativa DFlash 2 sin pérdida |
-| Studio + MBP TB5 Tensor · 16K | 31,4 | 591 | Reparto tensorial asimétrico TB5 RDMA entre Studio y MBP de 128 GB |
+| 1x Mac Studio (256 GB), 4K | 31,6 tok/s | 884 tok/s | Un solo Mac Studio de 256 GB (exo requiere multi-Studio) |
+| 1x Mac Studio (256 GB), 16K | 33,1 tok/s | 847 tok/s | Tambien ejecutable con streaming desde SSD en un Mac de 128 GB |
+| 1x Mac Studio (256 GB), 32K | 35,7 tok/s | 807 tok/s | Decodificacion especulativa DFlash 2 sin perdidas activada |
+| Studio + MBP TB5 Tensor, 16K | 31,4 tok/s | 591 tok/s | Reparto tensorial asimetrico TB5 RDMA entre Studio y MBP de 128 GB |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada estimada: aproximadamente 210 GiB solo para los pesos en UD-IQ2_XXS; el contexto y la KV cache se suman aparte.
-- Memoria recomendada: 256 GB para ejecución completa en memoria; 128 GB con streaming de expertos desde SSD; o dos Macs de 128 GB en modo Pipeline.
-- Codificador visual: 2,03 GiB adicionales en memoria.
-- Drafter DFlash 2: 4,43 GiB adicionales si se usa decodificación especulativa.
-- Espacio en disco: 210,08 GiB para los 6 shards, más 47 GiB libres adicionales durante el proceso de unión en un único GGUF.
-- Hardware validado: Mac Studio M5 Ultra con 256 GB y MacBook Pro M5 Max con 128 GB; macOS 15 o superior.
-- GPU dedicadas (A100, H100, RTX 4090): no disponibles para este formato; la publicación está orientada exclusivamente a Apple Silicon con Metal.
-- Opciones de despliegue: aplicación Jucee (Mac), script `download_model.sh` desde el repositorio fuente, y binario `ds4-gguf-join` para unir shards. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 31,6-35,7 tok/s de decodificación y 591-884 tok/s de prefill según configuración.
+- VRAM/memoria unificada para MXFP4: aproximadamente 429 GiB de pesos; recomendado 512 GB en un solo Mac, 512 GB o mas repartidos entre varios Macs, o 128 GB o mas con streaming desde SSD.
+- VRAM/memoria unificada para UD-IQ2_XXS: aproximadamente 210 GiB de pesos; recomendado 256 GB en un solo Mac, 128 GB con streaming desde SSD, o dos Macs de 128 GB en modo Pipeline.
+- Vision encoder: 2,03 GiB adicionales, cargado junto a cualquiera de los dos tiers.
+- Drafter DFlash 2: 4,43 GiB adicionales en ejecuciones residentes.
+- Espacio en disco: el repositorio ocupa 688,7 GB; al unir los shards hay que reservar unos 45 GiB extra para MXFP4 y unos 47 GiB extra para UD-IQ2_XXS.
+- GPU recomendadas: Apple Silicon de gama alta (M5 Ultra con 256 GB, M5 Max con 128 GB); no se menciona soporte para A100, H100 ni RTX 4090 en la informacion disponible.
+- Cabe en GPU de consumo: si, en el sentido de que cabe en Macs de gama alta con memoria unificada suficiente; no se documenta ejecucion en GPUs discretas de consumo.
+- Opciones de despliegue: aplicacion Jucee (macOS 15 o posterior), con instalacion mediante script `curl` o DMG; tambien es posible descargar los archivos desde un checkout del codigo fuente con `download_model.sh`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificacion de 31,4 a 35,7 tok/s y prefill de 591 a 884 tok/s segun configuracion y contexto, con la cuantizacion UD-IQ2_XXS y DFlash 2 en Jucee v0.1.0.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La referencia más cercana es el modelo base meta-models/Muse-Spark-Open-816B-A42B, del que esta publicación es una cuantización GGUF, pero no se detallan sus especificaciones completas ni las de posibles alternativas MoE de tamaño similar.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Muse Spark Open 816B-A42B (esta ficha) | 816B / 42B | hasta 32K evaluado | muse-model-license | GGUF para Apple Silicon via Jucee | Vision encoder y drafter DFlash 2 incluidos |
+| Muse Spark Open 816B-A42B MXFP4 (intel-ai) | 816B / 42B | no disponible | no disponible | safetensors MXFP4 en Hugging Face | Fuente upstream de la cuantizacion MXFP4 de este repo |
+| Muse Spark Open 816B-A42B DFlash2 (nvidia) | no disponible (drafter) | no disponible | NVIDIA Open Model Agreement | safetensors en Hugging Face | Drafter de decodificacion especulativa, no modelo completo |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse Spark Open 816B-A42B (GGUF, esta ficha) | 820B totales / 42B activos | hasta 32K evaluado | muse-model-license | Hugging Face (jucee) |
-| meta-models/Muse-Spark-Open-816B-A42B | 820B totales / 42B activos | no disponible | muse-model-license | Hugging Face (meta-models) |
-| nvidia/Muse-Spark-Open-816B-A42B-DFlash2 | drafter (tamaño no disponible) | no aplica | NVIDIA Open Model Agreement | Hugging Face (nvidia) |
+No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento de Muse Spark Open con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización UD-IQ2_XXS es extremadamente agresiva (aproximadamente 2 bits por peso); es esperable una degradación de calidad respecto a los pesos originales, aunque no se han publicado métricas de calidad que la cuantifiquen.
-- El modelo solo está validado en hardware Apple Silicon con Metal; no hay soporte documentado para CUDA, ROCm ni CPU convencional.
-- El requisito de memoria (210 GiB de pesos) lo excluye de cualquier GPU de consumo actual y de la mayoría de estaciones de trabajo con GPUs dedicadas.
-- El streaming desde SSD introduce latencia adicional y requiere almacenamiento NVMe rápido; el rendimiento en ese modo no se detalla.
-- La licencia muse-model-license es de tipo "other" y no se especifican en la información disponible las restricciones de uso comercial; es imprescindible revisar el archivo LICENSE.md antes de cualquier despliegue en producción.
-- El drafter DFlash 2 está sujeto al NVIDIA Open Model Agreement, con condiciones potencialmente distintas a las del modelo principal.
-- No hay datos publicados sobre sesgos, tasas de alucinación ni comportamiento multilingüe.
-- La ausencia de información sobre tool calling limita la construcción de agentes que dependan de funciones externas.
-- El contexto máximo oficial no está confirmado; los benchmarks solo cubren hasta 32K tokens.
-- El repositorio tiene un único "like" y 2520 descargas en la fecha de actualización, lo que indica una validación comunitaria todavía limitada.
+- La licencia `muse-model-license` es una licencia propia; es imprescindible revisar `LICENSE.md` antes de cualquier uso comercial, ya que no se detallan aqui sus terminos.
+- El drafter DFlash 2 se distribuye bajo la NVIDIA Open Model Agreement, con condiciones distintas a las del modelo principal.
+- No hay informacion sobre sesgos conocidos, riesgo de alucinacion ni comportamiento multilingue; se desconoce la cobertura de idiomas distintos del ingles.
+- El contexto maximo real no esta documentado: los benchmarks solo llegan a 32K tokens y no se especifica el limite de la ventana.
+- El despliegue esta ligado a la aplicacion Jucee y a macOS 15 o posterior sobre Apple Silicon; no se documenta soporte para otros runtimes (llama.cpp, vLLM, Ollama) ni para GPUs discretas.
+- Las ejecuciones con streaming desde SSD desactivan DFlash 2 por defecto, lo que reduce el throughput respecto a las ejecuciones residentes.
+- El modelo requiere hardware de gama muy alta (256 GB o 512 GB de memoria unificada) o configuraciones multi-Mac; en Macs de 128 GB solo es viable con streaming desde SSD o reparto entre dos equipos.
+- El repositorio ocupa 688,7 GB y la union de shards requiere decenas de GiB libres adicionales, lo que puede ser un cuello de botella en discos pequenos.
+- No se han publicado resultados de benchmarks de calidad, por lo que no es posible validar el rendimiento del modelo en tareas estandar frente a alternativas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jucee/Muse-Spark-Open-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B
-- Drafter DFlash 2 (jucee): https://huggingface.co/jucee/Muse-Spark-Open-DFlash2
+- Cuantizacion MXFP4 upstream: https://huggingface.co/intel-ai/Muse-Spark-Open-816B-A42B-MXFP4
 - Drafter DFlash 2 (NVIDIA): https://huggingface.co/nvidia/Muse-Spark-Open-816B-A42B-DFlash2
-- Aplicación Jucee: https://jucee.ai
-- Repositorio fuente de Jucee: https://github.com/bitnautlabs/jucee
+- Drafter DFlash 2 en GGUF: https://huggingface.co/jucee/Muse-Spark-Open-DFlash2
+- Aplicacion Jucee: https://jucee.ai
+- Codigo fuente de Jucee: https://github.com/bitnautlabs/jucee
 - Releases de Jucee: https://github.com/bitnautlabs/jucee/releases/latest
+- Receta de cuantizacion MXFP4: https://github.com/bitnautlabs/jucee/blob/main/recipes/muse-spark-mxfp4/muse-spark-mxfp4.sh

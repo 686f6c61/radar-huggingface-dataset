@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Josullivan93 - GitHub",
-      "url": "https://github.com/Josullivan93",
-      "snippet": "Josullivan93 has 4 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "Publications | Jack W. O&#x27;Sullivan - GitHub Pages",
-      "url": "https://josullivan93.github.io/publications/",
-      "snippet": "The model achieved high classification accuracy, correctly identifying 89.6% of individual frames and 90.9% of aggregated events, though misclassifications at both levels were driven primarily by false negatives (16.2% for frames and 16.8% for events)."
-    },
-    {
-      "title": "SketchUp Office Rendering with AI and HyperReal - YouTube",
-      "url": "https://www.youtube.com/watch?v=U6T-UQ2UHuo",
-      "snippet": "SketchUp office rendering moves from a 3D model scene to a finished interior visual in this Vibe3D Short. The visible workflow uploads the office scene, sele..."
-    },
-    {
-      "title": "HyperReal",
-      "url": "https://hyperreal.li/",
-      "snippet": "Creating synthetic data with particular target scenarios in mind allows data scientists to stress-test their models and identify breaking points. This allows to monitor AI in production and select optimal triggers for model retraining. Share and reuse data with different groups and build a common repository of training data."
-    },
-    {
-      "title": "GitHub - hiranotomo/soccer-hyperreal-experiment: AI-driven soccer match ...",
-      "url": "https://github.com/hiranotomo/soccer-hyperreal-experiment",
-      "snippet": "AI-driven soccer match simulation using Hyper Real (Time × Space × Action × Decision) model. GitHub becomes the stadium. Part of TeleportOS/HumanityOS research. - hiranotomo/soccer-hyperreal-experi..."
-    }
-  ]
+  "sources": []
 }

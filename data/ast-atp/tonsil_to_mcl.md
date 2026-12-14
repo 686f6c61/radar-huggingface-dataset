@@ -2,82 +2,106 @@
 
 ## Resumen
 
-Tonsil_to_MCL es un repositorio de artefactos cientificos, no un modelo de lenguaje. Lo publica el autor ast-atp en Hugging Face como complemento de un estudio sobre el rewireado regulatorio en el linfoma de celulas del manto (MCL, mantle cell lymphoma). El repositorio contiene tablas agregadas de accesibilidad de cromatina y expresion genica, superficies proteicas preparadas para diseno de binders y las salidas crudas de un pipeline de co-plegamiento y diseno de proteinas. No incluye pesos de ningun modelo neuronal.
+Tonsil_to_MCL es un repositorio de artefactos de datos y predicciones estructurales que acompaña a un estudio sobre el reordenamiento regulatorio en el linfoma de células del manto (MCL, por sus siglas en inglés). Lo desarrolla el grupo ast-atp y no se trata de un modelo de lenguaje: es un conjunto de tablas genómicas, superficies proteicas preparadas y salidas de co-plegamiento y diseño de proteínas que permiten verificar los resultados de un informe publicado en un repositorio de código independiente.
 
-El problema que aborda el estudio es metodologico: la mayoria de estudios de MCL comparan celulas tumorales con celulas B normales sin emparejar por estado de diferenciacion, lo que confunde desarrollo con cancer. Este trabajo compara cada celula tumoral con la celula B de tonsila normal en el mismo estadio de desarrollo. El hallazgo principal es un sitio de DNA de siete letras, `TGACTCA`, sitio de union de AP-1 y Maf pequenos, que conduce a la via cistina/glutation/defensa contra ferroptosis a traves de `SLC7A11`.
+El estudio aborda un problema metodológico concreto en oncología: la mayoría de trabajos sobre MCL comparan células tumorales con linfocitos B normales sin emparejar el estado de diferenciación, de modo que la señal observada refleja desarrollo más que cáncer. Este trabajo compara cada célula tumoral con la célula B de tonsila normal en el mismo estadio de desarrollo. El hallazgo principal es un sitio de ADN de siete letras, `TGACTCA`, diana de AP-1 y de las familias de factores de transcripción Maf pequeños, que conduce a la ruta de defensa contra ferroptosis a través de `SLC7A11`.
 
-El repositorio tiene 0,2 GB y se distribuye con licencia CC-BY-4.0. Es relevante para investigadores en genomica de celula unica, biologia del cancer y diseno computacional de proteinas que quieran verificar los numeros del estudio sin reejecutar el pipeline completo. El codigo, los metodos y el informe completo estan en un repositorio GitHub separado.
+El repositorio tiene 0,2 GB y contiene tres carpetas: tablas de picos y pseudobulk (110 MB), superficies proteicas diana para diseño de binders (0,6 MB) y predicciones crudas de co-plegamiento y diseño en 15 pasos de pipeline con 2.061 archivos (149 MB). Es relevante para investigadores en genómica de célula única, epigenómica del cáncer y diseño computacional de proteínas que quieran reproducir o auditar las métricas de interfaz reportadas sin reejecutar el pipeline completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de datos y predicciones, no un modelo neuronal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Arquitectura | No aplica: repositorio de datos y predicciones, no un modelo entrenado |
+| Parametros totales | No disponible (no es un modelo neuronal con pesos publicados) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | en, zh (metadatos de la model card) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible; el repositorio contiene `.csv`, `.csv.gz`, `.pdb`, `.cif`, `.npz`, `.json` y `.yaml` |
+| Formato de pesos | No aplica; contiene `.cif`, `.npz`, `.json`, `.yaml`, `.pdb`, `.csv`, `.csv.gz` |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: no hay un modelo entrenado con pesos publicados. El repositorio agrupa las salidas de un pipeline computacional que combina varias herramientas. Por un lado, Boltz-2 para co-plegamiento de proteinas y calculo de matrices de error predicho (`pae_*.npz`, `pde_*.npz`) y resumenes de confianza (`confidence_*.json`). Por otro, RFdiffusion3 y ProteinMPNN para el diseno de mini-proteinas y la asignacion de secuencias. El pipeline consta de 15 pasos y genera 2.061 archivos en la carpeta `predictions/`.
+No hay arquitectura de modelo que describir: el repositorio no publica pesos de una red neuronal. Lo que contiene son salidas de dos herramientas de terceros ejecutadas por los autores. Por un lado, Boltz-2 para co-plegamiento de proteínas, cuyas predicciones se acompañan de matrices de error (`pae_*.npz`, `pde_*.npz`) y resúmenes de confianza (`confidence_*.json`). Por otro, RFdiffusion3 y ProteinMPNN para el diseño de mini-proteínas, con las estructuras resultantes en formato `.cif`.
 
-Los datos genomicos subyacentes son multiome de celula unica (ATAC y expresion) de dos pacientes con MCL y de tonsila normal. La carpeta `tables/` incluye tablas agregadas por pico de cromatina (215.204 picos en `22_atac_diff.csv` y `26_peak_annotated.csv`), pseudobulk por pico y pseudobulk por estado de diferenciacion normal (47 estados en `15_normal_state_pseudobulk.csv`). Las tablas por celula, las llamadas de variantes por paciente y los datos crudos no se publican en ningun repositorio.
+Los datos de origen son multioma de célula única (ATAC y expresión) de tonsila normal y de dos pacientes con MCL, más un conjunto de 46 estados de diferenciación de célula B normal usado como expectativa contra la que se compara cada célula tumoral. Las tablas de picos cubren 215.204 regiones de cromatina con accesibilidad media en tumor y normal, log fold change por donante, indicador de consistencia y coordenadas, además de anotación al gen más cercano y distancia a su sitio de inicio de transcripción. No se publican tablas por célula, llamadas de variantes por paciente ni datos crudos.
 
-Como innovacion metodologica destaca el emparejamiento por estado de diferenciacion y el control de fondo emparejado por longitud y contenido de GC. Sin ese emparejamiento, 503 motivos parecen significativos; con el, solo 25. Tambien se retuvo un subconjunto del dataset de interfaces proteicas PIONEER2 porque su servidor web no declara licencia en ninguna pagina (comprobado el 2026-11-22), por lo que queda bajo todos los derechos reservados; el script `scripts/95_pioneer2.py` permite reconstruirlo desde la fuente original.
+La innovación metodológica destacable es el emparejamiento por estado de diferenciación y el control de fondo por longitud y contenido de GC simultáneamente: sin ese emparejamiento aparecen 503 motivos significativos, y con él solo 25. También es reseñable que el estudio recalibra su propia clasificación previa de mutaciones por residuo, obtenida de una puntuación de confianza de co-plegamiento, mediante un modelo de energía de unión calibrado contra energías medidas en un conjunto de homología limpia.
 
 ## Capacidades
 
-- Verificacion de resultados genomicos: las tablas permiten recalcular diferencias de accesibilidad, anotaciones de picos y pseudobulk por estado de diferenciacion.
-- Recalculo de metricas de interfaz proteica: a partir de las matrices `.npz` y los `.cif` se pueden recomputar ipSAE, ipTM, pDockQ, pDockQ2 y LIS.
-- Inspeccion de superficies diana preparadas: `mafg_target.pdb` (derivada de la entrada PDB 7X5E), `fsp1_target.pdb` (de 8YOQ) y `fsp1_template_renumbered.pdb` con residuos renumerados desde 1 y registros `SEQRES` anadidos.
-- Reproduccion del pipeline de co-plegamiento y diseno: 15 pasos documentados en el repositorio de codigo, con salidas organizadas por numero de paso.
-- Analisis de dependencias selectivas: los datos soportan la comparacion con DepMap para genes de la via (`SLC7A11` z = -2,89, `GCLM` -2,74, `AIFM2` -2,60, `SLC3A2` -2,18, `GCLC` -1,65).
-- No ofrece generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente.
+- Almacenar y distribuir tablas de accesibilidad de cromatina a nivel de pico y pseudobulk para 215.204 regiones.
+- Proporcionar la expresión génica de cada uno de los 46 estados de diferenciación de célula B normal como línea base.
+- Incluir superficies proteicas diana preparadas para diseño de binders: `mafg_target.pdb` (derivada de PDB 7X5E) y `fsp1_target.pdb` (derivada de PDB 8YOQ), más `fsp1_template_renumbered.pdb` con residuos renumerados desde 1 y registros `SEQRES` añadidos.
+- Permitir recalcular métricas de interfaz directamente desde las predicciones: ipSAE, ipTM, pDockQ, pDockQ2 y LIS.
+- Documentar 15 pasos de pipeline con nombres de carpeta que coinciden con los del repositorio de código, facilitando la trazabilidad.
+- Soportar la verificación de los resultados principales del estudio sin reejecutar el pipeline completo.
+- No ofrece inferencia, generación de texto, tool calling ni razonamiento: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Verificacion independiente de estudios de rewireado regulatorio: un investigador puede descargar `22_atac_diff.csv` y `26_peak_annotated.csv` para comprobar el enriquecimiento de `TGACTCA` (AP-1 1,28-1,42x, BACH1 1,38x) contra un fondo emparejado por longitud y GC, sin reejecutar el pipeline de celula unica.
-- Analisis de accesibilidad diferencial por estado de diferenciacion: `15_normal_state_pseudobulk.csv` permite reconstruir la expectativa de expresion en los 47 estados normales y contrastarla con las muestras tumorales, como en el caso de `SLC7A11` (esperado 0,001 frente a medido 0,206).
-- Diseno y evaluacion de binders contra MafG: las superficies `mafg_target.pdb` y las salidas de RFdiffusion3/ProteinMPNN permiten reanalizar la mini-proteina de 90 residuos que supera al socio nativo NRF2 en tres de cuatro metricas.
-- Recalculo de metricas de confianza de co-plegamiento: los archivos `pae_*.npz` y `confidence_*.json` permiten recomputar ipTM e ipSAE para auditar las predicciones de interfaz.
-- Estudio de la via cistina/glutation/ferroptosis en linfoma: las tablas soportan el analisis de los cinco elementos regulatorios de `SLC7A11` ausentes en celulas B normales y su estado de metilacion (0,21 en celulas B normales frente a 0,67 en picos vecinos y 0,90 de fondo genomico).
-- Docencia y formacion en genomica computacional: el repositorio sirve como caso practico de emparejamiento por estado de diferenciacion y de control de fondo en analisis de motivos.
-- Auditoria de licencias en datasets de biologia estructural: la retencion documentada de PIONEER2 y las notas en `docs/TOOLING_NOTES.md` sirven de ejemplo de gestion de licencias ambiguas.
+- Auditoría de métricas de interfaz: un revisor puede tomar los `.cif` y las matrices `pae_*.npz` y `pde_*.npz` de cada carpeta de predicción y recalcular ipSAE, ipTM, pDockQ y LIS para contrastar los valores del informe sin disponer del entorno de ejecución original.
+- Reanálisis de accesibilidad diferencial: `22_atac_diff.csv` permite reproducir el contraste tumor versus normal por donante y comprobar el efecto del emparejamiento por longitud y GC sobre la lista de motivos significativos.
+- Estudio de la ruta de ferroptosis en MCL: las tablas de pseudobulk por estado de diferenciación permiten examinar la ganancia de elementos reguladores en `SLC7A11` y la expresión esperada frente a la medida (0,001 frente a 0,206).
+- Diseño de binders contra MafG: las superficies preparadas en `structures/` sirven como punto de partida para ejecutar RFdiffusion3 y ProteinMPNN sobre la misma diana y comparar con el mini-péptido de 90 residuos reportado.
+- Docencia y formación en epigenómica del cáncer: el conjunto ilustra de forma concreta por qué el emparejamiento por estado de desarrollo cambia las conclusiones, con datos agregados y sin información identificable de pacientes.
+- Validación de pipelines de co-plegamiento: los 2.061 archivos de predicción con estructura, matrices de error y confianza constituyen un banco de pruebas para verificar implementaciones propias de las métricas de interfaz.
+- Preparación de estructuras para co-plegamiento con plantilla: `fsp1_template_renumbered.pdb` documenta el requisito de renumerar desde 1 y añadir `SEQRES`, un detalle práctico reutilizable en otros flujos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no evalúa un modelo contra tareas estándar; los resultados que respalda son biológicos y se resumen a continuación tal como los reporta la model card:
+
+| Resultado | Valor reportado |
+|---|---|
+| Enriquecimiento de AP-1 en sitios `TGACTCA` | 1,28–1,42× |
+| Enriquecimiento de BACH1 | 1,38× |
+| Motivos significativos sin emparejar longitud y GC | 503 |
+| Motivos significativos con emparejamiento | 25 |
+| Elementos reguladores ganados en `SLC7A11` | 5 |
+| Expresión esperada en estado normal emparejado | 0,001 |
+| Expresión medida en células tumorales | 0,206 |
+| Dependencia selectiva en DepMap, `SLC7A11` | z = −2,89 |
+| Dependencia selectiva en DepMap, `GCLM` | z = −2,74 |
+| Dependencia selectiva en DepMap, `AIFM2` | z = −2,60 |
+| Dependencia selectiva en DepMap, `SLC3A2` | z = −2,18 |
+| Dependencia selectiva en DepMap, `GCLC` | z = −1,65 |
+| Mutaciones codificantes en 21 genes de la ruta | 0 |
+| Mutaciones en drivers conocidos del mismo pipeline | 50 |
+| Metilación en células B normales, elementos | 0,21 |
+| Metilación en picos vecinos | 0,67 |
+| Metilación de fondo genómico | 0,90 |
+| Hotspots en MafG | 14 (residuos 69–107) |
+| Hotspots en NRF2 | 11 (residuos 514–553) |
 
 ## Requisitos de hardware
 
-- No aplica inferencia de modelo: el repositorio no contiene pesos ni requiere GPU para consultarse.
-- Almacenamiento: 0,2 GB en total (110 MB de tablas, 0,6 MB de estructuras y 149 MB de predicciones).
-- Para recalcular metricas de interfaz a partir de los `.npz` y `.cif` no se necesita GPU; basta con CPU y las librerias de analisis estructural correspondientes.
-- Para reejecutar el pipeline completo (Boltz-2, RFdiffusion3, ProteinMPNN) se requiere GPU, aunque la informacion disponible no especifica modelo ni VRAM.
-- Opciones de despliegue: descarga directa desde Hugging Face o clonado del repositorio de codigo en GitHub.
+- No se requiere GPU para consultar el repositorio: las tablas son CSV y CSV comprimido, y las estructuras son PDB y CIF de pequeño tamaño.
+- Para recalcular métricas de interfaz desde las matrices `.npz` basta con CPU y las librerías numéricas habituales; el coste es de segundos por predicción.
+- Para reejecutar Boltz-2, RFdiffusion3 o ProteinMPNN sí se necesita GPU. No se especifican en la información disponible los requisitos exactos de VRAM ni las GPU recomendadas para esas herramientas.
+- El repositorio completo ocupa 0,2 GB, por lo que cabe en cualquier disco de trabajo convencional y se puede clonar en entornos con recursos limitados.
+- No se proporcionan datos de latencia ni de throughput, ya que el repositorio no ejecuta inferencia.
+- Opciones de despliegue: clonado directo desde Hugging Face o descarga de archivos individuales; el pipeline de generación vive en el repositorio de código en GitHub.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada repositorios comparables de la misma categoria.
+No disponible. No se han identificado en la información proporcionada repositorios comparables de la misma categoría (artefactos de datos y predicciones estructurales para un estudio concreto de reordenamiento regulatorio). Las comparaciones biológicas que sí aparecen en la model card son internas al estudio: frente a la comparación convencional tumor versus célula B sin emparejar, y frente al socio nativo NRF2 en el caso del mini-péptido contra MafG, que supera a NRF2 en tres de cuatro métricas.
 
 ## Limitaciones y advertencias
 
-- Solo dos pacientes: no existe un tercer multiome de MCL derivado de paciente en datos publicos, lo que limita la generalizacion.
-- Predicciones, no mediciones: todas las estructuras son modelos; no hay afinidad de union medida, estructura cristalografica ni ensayo celular.
-- Asimetria de evidencia: la afirmacion sobre el elemento de `SLC7A11` tiene evidencia interna limpia y dos apoyos externos independientes; la afirmacion de que MafG es el nodo farmacologicamente atacable es mas debil, ya que su senal de contacto se retracto tras explicarse por accesibilidad de picos y su acoplamiento ganado fallo dos tests de cromatina.
-- El informe del estudio lista 22 hipotesis probadas y rechazadas, incluyendo varios errores de los propios autores; conviene leer esa seccion antes de construir sobre cualquier hallazgo.
-- No se publican tablas por celula, llamadas de variantes por paciente ni datos crudos, lo que impide reproducciones de nivel celular.
-- El subconjunto de PIONEER2 no se republica por falta de licencia declarada; quien lo necesite debe reconstruirlo desde la fuente original.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero no cubre los datos de terceros retenidos ni las estructuras derivadas de entradas PDB, cuyas condiciones propias deben respetarse.
-- Idioma de la documentacion: solo en ingles.
+- Solo dos pacientes: no existe un tercer multioma de MCL derivado de paciente en datos públicos, lo que limita la generalización de los hallazgos.
+- Todas las estructuras son predicciones, no medidas: no hay afinidades de unión experimentales, ni estructura cristalográfica, ni ensayo celular que las respalde.
+- Los propios autores señalan que una de las dos ramas del estudio es más débil que la otra; la afirmación sobre el elemento de `SLC7A11` tiene solidez interna limpia según la model card, pero la rama de diseño proteico carece de validación húmeda.
+- El conjunto PIONEER2 usado en el pipeline no se republica porque su servidor web no declara licencia en ninguna página (comprobado el 2026-11-22), lo que implica derechos reservados por defecto; quien lo necesite debe reconstruirlo con `scripts/95_pioneer2.py`.
+- No se publican tablas por célula, llamadas de variantes por paciente ni datos crudos, de modo que ciertos análisis no son reproducibles solo con este repositorio.
+- La licencia cc-by-4.0 permite uso comercial con atribución, pero se aplica únicamente a los artefactos publicados, no a los datos de origen de terceros.
+- El repositorio no constituye un modelo desplegable en producción: no hay inferencia, ni API, ni pesos entrenados; usarlo como si fuera un modelo de lenguaje sería un error de categoría.
+- Los identificadores de fecha del repositorio (creado el 2026-11-21, actualizado el 2026-11-26) deben tratarse con cautela si se usan como referencia temporal en citas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ast-atp/Tonsil_to_MCL
-- Repositorio de codigo, metodos e informe completo: https://github.com/astcgt/Tonsil_to_MCL
-- Entrada PDB de MafG (7X5E): https://www.rcsb.org/structure/7X5E
-- Entrada PDB de FSP1 (8YOQ): https://www.rcsb.org/structure/8YOQ
+- Repositorio de código, métodos e informe completo: https://github.com/astcgt/Tonsil_to_MCL
+- Estructura MafG de origen (PDB 7X5E): https://www.rcsb.org/structure/7X5E
+- Estructura FSP1 de origen (PDB 8YOQ): https://www.rcsb.org/structure/8YOQ

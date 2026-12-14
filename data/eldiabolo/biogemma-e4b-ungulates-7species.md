@@ -2,92 +2,95 @@
 
 ## Resumen
 
-BioGemma-E4B-Ungulates-7Species es un adaptador LoRA de audio sobre el modelo base google/gemma-4-E4B-it, desarrollado por ElDiabolo para la competicion White Circle Halo (pista `ft-gemma`). El modelo esta especializado en bioacustica de ungulados: clasificacion de especie a partir de vocalizaciones, identificacion de contexto conductual y estimacion de valencia emocional (bienestar animal) en grabaciones de campo. Resuelve un problema concreto de la investigacion en bienestar animal: automatizar el etiquetado de grandes volumenes de audio biologico que de otro modo requeriria anotacion manual por expertos.
+BioGemma-E4B-Ungulates-7Species es un adaptador LoRA de tipo audio-text-to-text desarrollado por ElDiabolo sobre el modelo base google/gemma-4-E4B-it. Su propósito es el reconocimiento y la clasificación bioacústica de vocalizaciones de siete especies de ungulados (vaca, cabra, caballo, cerdo, caballo de Przewalski, oveja y jabalí), así como la estimación de valencia emocional (estado de bienestar) a partir del audio. Se enmarca en la competición White Circle Halo (pista ft-gemma) y está orientado a la investigación en bioacústica y bienestar animal.
 
-Tecnicamente es un adaptador de bajo rango (r=32, alpha=64) que congela la torre de audio del modelo base y se entrena solo sobre las capas del decoder, con 2 epocas en BF16 sobre una unica GPU H100. El entrenamiento combina el dataset SoundWel-QA (cinco tareas sobre vocalizaciones de cerdos) con vocalizaciones de seis especies adicionales de ungulados procedentes del repositorio Zenodo 14636641, con particionado disjunto por animal para evitar fuga de identidad entre train y test.
+El adaptador congela la torre de audio del modelo base y entrena únicamente un LoRA sobre el modelo de lenguaje, con rango 32 y alpha 64, en precisión BF16 sobre una GPU H100. El repositorio ocupa 0,2 GB y contiene únicamente los pesos del adaptador en formato safetensors, por lo que requiere cargar el modelo base para su uso.
 
-La relevancia del modelo es doble: por un lado demuestra que un adaptador ligero (0,2 GB de repositorio) puede multiplicar por mas de diez la precision de un modelo generalista en una tarea de dominio estrecho (de 6,7% a 84,8% en clasificacion de especie a siete bandas); por otro, expone con honestidad sus limites en tareas de valencia emocional con animales no vistos, donde la mejora es marginal.
+Su relevancia radica en que demuestra que un ajuste fino ligero sobre un modelo multimodal de audio puede multiplicar con creces la precisión de identificación de especie frente al modelo base, con una mejora de 78,1 puntos porcentuales en la tarea de clasificación de siete especies sobre animales no vistos durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r=32, alpha=64) sobre decoder de google/gemma-4-E4B-it con torre de audio congelada |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base E4B-it no se detalla en la informacion proporcionada) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal audio-texto (modelo base google/gemma-4-E4B-it) |
+| Parametros totales | No disponible (adaptador LoRA con r=32, alpha=64; el recuento total depende del modelo base) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (entrenado en BF16; no se documentan cuantizaciones publicadas) |
+| Tipos de cuantizacion | No disponible (entrenado en BF16) |
 | Idiomas soportados | No disponible |
-| Licencia | Gemma (terminos de licencia de Google Gemma) |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Licencia | Gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 y alpha 64 aplicado sobre google/gemma-4-E4B-it. La torre de audio del modelo base permanece congelada durante el entrenamiento; solo se actualizan las matrices de bajo rango insertadas en el decoder. Esta decision reduce el coste computacional y preserva las capacidades de percepcion acustica preentrenadas, desplazando el aprendizaje hacia la asociacion entre representaciones de audio y etiquetas biologicas.
+El adaptador se construye sobre google/gemma-4-E4B-it, un modelo multimodal que acepta audio y texto. El entrenamiento congela la torre de audio (audio_tower) y aplica un LoRA únicamente sobre el modelo de lenguaje, con rango 32 y alpha 64, en BF16 sobre una única GPU H100 mediante la infraestructura Modal. Se utilizó el framework White Circle Halo 1.3.0 en su modo nativo de audio SFT (audio_sft).
 
-El entrenamiento se realizo durante 2 epocas en precision BF16 sobre una unica GPU H100 alquilada via Modal. Los datos provienen de dos fuentes: el dataset SoundWel-QA, que cubre cinco tareas sobre vocalizaciones de cerdos (contexto, bienestar, frecuencia y otras), y el repositorio Zenodo 14636641, del que se extrajeron vocalizaciones de seis especies adicionales de ungulados. La particion train/test es disjunta por identidad animal, lo que convierte la evaluacion en una prueba realista de generalizacion a individuos no vistos. No se documenta el numero total de tokens de audio ni si hubo etapas de RLHF o DPO.
+Los datos de entrenamiento provienen de dos conjuntos: ElDiabolo/Ungulates-7Species-QA, con vocalizaciones de siete especies de ungulados, y ElDiabolo/SoundWel-QA, derivado de la base de datos SoundWel (Briefer et al., 2022). La evaluación se realizó con una separación estricta por animal (animal-ID-disjoint), de modo que los animales del conjunto de test no aparecen en entrenamiento. El modelo card reporta también una variante con r=16 detenida tempranamente para la tarea de valencia.
 
 ## Capacidades
 
-- Clasificacion de especie en audio de ungulados a siete bandas (cerdo mas seis especies adicionales), con precision del 84,8% en el conjunto de test con animales no vistos.
-- Respuesta a cinco tareas de bienestar y contexto sobre vocalizaciones porcinas: contexto conductual (80,0%), valencia de bienestar (76,0%) y frecuencia (97,0%), entre otras.
-- Estimacion de valencia emocional en ungulados (positiva/negativa) a partir de la senal acustica, con rendimiento limitado en animales no vistos (52,8%).
-- Procesamiento multimodal audio-texto heredado del modelo base Gemma 4 E4B-it.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo de razonamiento explicito en la informacion disponible.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Clasificación de especie de ungulados a partir de audio, entre siete clases: vaca, cabra, caballo, cerdo, caballo de Przewalski, oveja y jabalí.
+- Estimación de valencia emocional (estado de bienestar) en vocalizaciones de ungulados.
+- Respuesta a tareas múltiples sobre audio de cerdo (contexto, bienestar y frecuencia) según el conjunto SoundWel.
+- Procesamiento audio-texto: recibe audio y devuelve texto estructurado como respuesta.
+- Especialización en bioacústica; no se documentan capacidades generales de texto, código o matemáticas más allá de las heredadas del modelo base.
+- Soporte de tool calling, agentes o modos de razonamiento extendido: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Monitorizacion automatizada de bienestar en explotaciones porcinas: el modelo clasifica vocalizaciones de cerdos en contexto, valencia y frecuencia con precisiones del 76-97%, lo que permite detectar situaciones de estres sin presencia de un experto en cada nave.
-- Etiquetado masivo de archivos bioacusticos de campo: investigadores que acumulan horas de grabaciones de ungulados pueden prefiltrar y clasificar por especie con un 84,8% de acierto antes de la revision manual, reduciendo el coste de anotacion.
-- Estudios de biodiversidad y seguimiento de fauna: la clasificacion a siete especies sirve para inventarios acusticos pasivos en reservas donde conviven varias especies de ungulados.
-- Investigacion en comunicacion animal: la tarea de valencia permite generar hipotesis sobre correlatos acusticos del estado emocional, siempre con validacion humana dado el rendimiento limitado (52,8%).
-- Sistemas de alerta temprana en granjas: integrado en un pipeline de audio continuo, el modelo puede marcar segmentos con valencia negativa para revision veterinaria.
-- Docencia y prototipado en bioacustica: al ser un adaptador ligero (0,2 GB) sobre un modelo abierto, sirve como base reproducible para experimentos de fine-tuning acustico en entornos academicos con recursos limitados.
+- Monitorización de bienestar animal en explotaciones ganaderas: el adaptador clasifica vocalizaciones de vaca, cerdo, cabra y oveja, y estima valencia, lo que permite detectar estrés o malestar a partir de audio ambiental continuo.
+- Investigación en bioacústica de campo: identificación automática de especie en grabaciones de ungulados salvajes y domésticos, incluido el caballo de Przewalski y el jabalí, reduciendo el etiquetado manual.
+- Conservación de especies: seguimiento acústico pasivo de poblaciones de jabalí y caballo de Przewalski en hábitats naturales mediante sensores de audio desplegados.
+- Evaluación de bienestar en transporte y mataderos: análisis de vocalizaciones para auditar condiciones de manejo, apoyándose en la tarea de valencia del conjunto SoundWel.
+- Sistemas de alerta temprana en granjas: detección de vocalizaciones asociadas a dolor o estrés para activar avisos al personal veterinario.
+- Herramienta de anotación asistida para investigadores: preetiquetado de grandes archivos de audio que luego se revisan manualmente, aprovechando la mejora de 78,1 puntos sobre el modelo base en la tarea de siete especies.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre conjuntos de test con animales no vistos:
+Resultados reportados en el model card sobre animales no vistos (evaluación animal-ID-disjoint):
 
-| Benchmark / tarea (n) | Base E4B-it | Solo duracion | BioGemma 7-Species (r=32) | Silencio | Intercambio |
+| Benchmark / tarea (n) | Base E4B-it | Solo duración | BioGemma 7 especies (r=32) | Silencio | Intercambio |
 |---|---:|---:|---:|---:|---:|
-| Especie ungulado 7 bandas (105) | 6,7% | 50,5% | 84,8% (F1 0,845, +78,1 pts) | 14,3% | 3,8% |
-| SoundWel 5 tareas cerdos (450) | 46,7% | — | 78,4% (contexto 80,0%, bienestar 76,0%, frecuencia 97,0%) | 46,7% | 17,8% |
-| Valencia ungulado 6 especies (142) | 49,3% | 54,9% | 52,8% (limite reconocido con N pequeno) | 50,0% | 47,2% |
+| Especie de ungulado, 7 clases (105) | 6,7 % | 50,5 % | 84,8 % (F1 0,845; +78,1 pts) | 14,3 % | 3,8 % |
+| SoundWel, 5 tareas en cerdo (450) | 46,7 % | — | 78,4 % / 79,1 % (contexto 80,0 %, bienestar 76,0 %, frecuencia 97,0 %) | 46,7 % | 17,8 % |
+| Valencia en 6 especies de ungulados (142) | 49,3 % | 54,9 % | 52,8 % (r=16 con parada temprana: 60,6 % forzado) | 50,0 % | 47,2 % |
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,2 GB, pero la inferencia requiere cargar el modelo base google/gemma-4-E4B-it completo; la VRAM necesaria depende de la cuantizacion del base, no documentada en la informacion disponible.
-- Entrenamiento validado en 1x H100 en BF16 via Modal; no se documenta entrenamiento en GPUs de consumo.
-- Para inferencia en GPU de consumo seria necesario cuantizar el modelo base (no se publican GGUF ni quantizaciones del adaptador).
-- Opciones de despliegue: no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI; al ser un adaptador LoRA sobre Gemma, es compatible con los frameworks que soporten dicho modelo base y carga de adaptadores PEFT.
+- El adaptador pesa 0,2 GB, pero requiere cargar el modelo base google/gemma-4-E4B-it, cuyo tamaño no se detalla en la información disponible.
+- Entrenamiento realizado en una única GPU H100 en BF16.
+- VRAM estimada para inferencia: no disponible; depende del modelo base y de la cuantización elegida.
+- GPU recomendadas: no disponible; el entrenamiento usó H100. No se confirma que quepa en GPU de consumo.
+- Opciones de despliegue: al ser un adaptador PEFT en safetensors, se carga con la librería peft sobre el modelo base; no se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BioGemma-E4B-Ungulates-7Species | LoRA r=32 sobre Gemma 4 E4B-it | No disponible | 84,8% especie 7 bandas; 78,4% SoundWel | Gemma | Hugging Face |
-| google/gemma-4-E4B-it (base) | No disponible | No disponible | 6,7% especie 7 bandas; 46,7% SoundWel | Gemma | Hugging Face |
-| Baseline solo duracion | No aplica (heuristica) | No aplica | 50,5% especie; 54,9% valencia | No aplica | Referencia interna del paper |
+| BioGemma-E4B-Ungulates-7Species | Adaptador LoRA (base E4B) | No disponible | Bioacústica de ungulados | Gemma | Hugging Face |
+| google/gemma-4-E4B-it (base) | No disponible | No disponible | Audio-texto general | Gemma | Hugging Face |
+| Alternativas especializadas en bioacústica | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de comparativas con otros adaptadores de bioacustica en la informacion proporcionada.
+No se dispone de información sobre otros adaptadores o modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La tarea de valencia emocional en animales no vistos apenas mejora al baseline (52,8% frente a 49,3% del base y 54,9% del baseline de duracion), con N=142; el propio autor lo califica como limite honesto.
-- El modelo se entrena con particion disjunta por animal, pero el rendimiento puede degradarse con especies, habitats o condiciones de grabacion fuera de la distribucion de SoundWel y Zenodo 14636641.
-- Riesgo de alucinacion inherente al modelo base generativo: las etiquetas de audio deben tratarse como predicciones probabilisticas, no como diagnostico.
-- Licencia Gemma: restricciones de uso comercial y obligaciones de atribucion segun los terminos de Google; revisar antes de desplegar en produccion.
-- No se documentan sesgos especificos, idiomas soportados ni comportamiento en audio fuera del dominio de ungulados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados.
-- Preparado para una competicion (White Circle Halo, pista `ft-gemma`); su mantenimiento y soporte no estan garantizados.
+- La tarea de valencia emocional muestra un rendimiento modesto (52,8 % con r=32), apenas por encima del modelo base y por debajo del clasificador basado solo en duración (54,9 %); la variante r=16 alcanza 60,6 % solo con forzado.
+- El modelo está especializado en siete especies de ungulados; no se documenta su comportamiento en otras especies o dominios de audio.
+- Riesgo de alucinación y de respuestas incorrectas en audio fuera de distribución o con ruido de fondo; el model card reporta un 3,8 % de acierto en la condición de intercambio (swap), lo que indica sensibilidad a perturbaciones.
+- La licencia Gemma impone restricciones de uso comercial; es necesario revisar los Gemma Terms of Use antes de desplegar en producción.
+- Es un ajuste fino comunitario independiente, no afiliado ni respaldado por Google.
+- Idiomas soportados y longitud de contexto no documentados.
+- Requiere cargar el modelo base completo, por lo que el coste de despliegue no es el del adaptador aislado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ElDiabolo/BioGemma-E4B-Ungulates-7Species
+- Hugging Face: https://huggingface.co/ElDiabolo/BioGemma-E4B-Ungulates-7Species
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Dataset Ungulates-7Species-QA: https://huggingface.co/datasets/ElDiabolo/Ungulates-7Species-QA
 - Dataset SoundWel-QA: https://huggingface.co/datasets/ElDiabolo/SoundWel-QA
-- Dataset BioGemma-7Species-Ungulates: https://huggingface.co/datasets/ElDiabolo/BioGemma-7Species-Ungulates
-- SoundWel Database (Briefer et al., Scientific Reports 2022): https://doi.org/10.5281/zenodo.8252482
-- Ungulate Vocalization Valence Database (Zenodo 14636641): https://zenodo.org/records/14636641
+- SoundWel Database (Briefer et al., 2022): https://doi.org/10.5281/zenodo.8252482
+- Ungulate Vocalization Valence Database: https://zenodo.org/records/14636641
+- Framework White Circle Halo: no disponible

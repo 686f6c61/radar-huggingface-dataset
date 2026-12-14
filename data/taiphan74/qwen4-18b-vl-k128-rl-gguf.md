@@ -2,87 +2,104 @@
 
 ## Resumen
 
-Qwen4-18B-VL-K128-RL-GGUF es un modelo vision-lenguaje multimodal de tipo Mixture-of-Experts (MoE) derivado de Qwen/Qwen4-35B-A3B mediante poda REAP con K=128 y posterior ajuste fino supervisado y aprendizaje por refuerzo. Lo publica el usuario taiphan74 en Hugging Face bajo licencia Apache-2.0, con fecha de creacion en diciembre de 2026, y esta orientado especificamente a la edicion agentica de retratos: el modelo analiza una imagen, invoca una cadena de herramientas de procesamiento de color en espacio OKLab, valida metricas de color y luminancia y corrige defectos de forma iterativa sin distorsionar el rostro.
+Qwen4-18B-VL-K128-RL-GGUF es una cuantización GGUF de un modelo vision-language multimodal con arquitectura Mixture of Experts (MoE), derivado del modelo base Qwen/Qwen4-35B-A3B mediante un proceso de poda de expertos (REAP con K=128), ajuste fino supervisado de reparación y entrenamiento con refuerzo online. Lo publica el usuario taiphan74 en el marco del proyecto Photo Advisor (PTIT-CLC-HK1-2026-2027), un editor de retratos agéntico que combina percepción visual con emisión de llamadas a herramientas en JSON.
 
-El modelo conserva el encoder de vision completo y el pool de expertos de precision (PLE) del modelo base, mientras que la poda actua sobre el resto de expertos MoE. Se distribuye unicamente en formato GGUF cuantizado a IQ2_XS (aproximadamente 17 GB) junto con un proyector multimodal en f16, pensado para ejecutarse con llama-server de llama.cpp y consumirse desde un cliente Android mediante una interfaz MCP/REST.
+El modelo resuelve un problema muy concreto: dado un retrato junto con métricas de color y luminancia, genera una cadena de llamadas JSON a herramientas deterministas de edición de imagen (`editor_core`), autoevaluando las métricas entre pasos y ejecutando `rollback` cuando un paso recorta o degrada la imagen. No genera píxeles directamente; actúa como planificador agéntico sobre herramientas externas.
 
-Es relevante ahora porque ejemplifica el patron de modelos especializados en agentes de edicion visual que combinan tool calling estructurado (gramatica GBNF), razonamiento multi-paso y validacion propia de resultados, un caso de uso que los modelos generalistas cubren con menor fiabilidad. La informacion publica sobre el modelo es escasa: no hay benchmarks, idiomas declarados ni pipeline definidos.
+Es relevante ahora porque demuestra un flujo completo de compresión agresiva (poda de 256 a 128 expertos enrutados por capa) seguido de reparación vía SFT y RL, empaquetado en un GGUF IQ2_XS de 16,31 GiB que cabe en una GPU de portátil de 8 GB de VRAM. El modelo base declara 39.401.452.672 parámetros totales según los metadatos del Hub, y el nombre comercial hace referencia a "18B", presumiblemente por los parámetros activos tras la poda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal con encoder de vision y pool PLE, poda REAP K=128 |
-| Parametros totales | 446.571.248 (dato de safetensors del repo); la denominacion comercial indica 18B, discrepancia no aclarada en la model card |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XS (pesos del modelo); proyector multimodal en f16 |
+| Arquitectura | Transformer MoE multimodal (vision-language), con capas GDN (gated delta network) y expertos enrutados |
+| Parametros totales | 39.401.452.672 (metadatos Hub, sobre el modelo base); el nombre indica 18B |
+| Parametros activos | no disponible (modelo MoE; el nombre "18B" sugiere ~18B activos, sin confirmar) |
+| Longitud de contexto | 4096 tokens en la configuración de llama-server documentada |
+| Tipos de cuantizacion | IQ2_XS (3,5538 BPW) para el modelo principal; proyector multimodal en f16; tensores `output_hc_*` en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (pesos del modelo y mmproj separados) |
+| Formato de pesos | GGUF (modelo principal y `mmproj` separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un MoE multimodal con encoder de vision y un pool de expertos de precision (PLE). Sobre esa base se aplica una poda REAP (Rank-Enhanced Adaptive Pruning) con K=128, que reduce el numero de expertos del MoE; segun la model card se retiene el 100 % del encoder de vision y el pool PLE completo, y el proyector multimodal se preserva en f16 para la entrada de imagen. La poda REAP selecciona expertos por relevancia de rango, lo que en teoria minimiza la perdida de capacidad frente a una poda uniforme, aunque no se publican metricas de degradacion.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE multimodal. El proceso de construcción documentado consta de cuatro fases. Primero, una poda REAP con K=128 que reduce los expertos enrutados de 256 a 128 por capa, conservando el 100 % del codificador de visión y el pool PLE completo. Inmediatamente después de la poda el modelo producía 0 de 3 llamadas a herramienta JSON válidas, lo que evidencia el daño funcional de la compresión.
 
-El pipeline de entrenamiento consta de dos fases. Primero, un ajuste fino supervisado (healing SFT) sobre datos de restauracion de imagen, con pares del tipo PPR10K, para alinear las salidas vision-lenguaje con la intencion de restauracion. Despues, un aprendizaje por refuerzo en linea que combina Dr. GRPO (Group Relative Policy Optimization), muestreo dinamico DAPO y una recompensa multi-experto al estilo RetouchIQ para puntuar la calidad del retoque. La model card no detalla el volumen de tokens, la composicion del dataset ni hiperparametros de RL.
+Segundo, un ajuste fino supervisado de reparación (healing SFT) sobre 560 turnos, una época, con pares de retratos PPR10K y 373,47 M de parámetros entrenables (LoRA r=16 en atención/GDN, LoRA r=8 en expertos, experto compartido y router), con learning rate 3,5e-5. La pérdida bajó de 2,2752 a 0,0479 y la validación retenida alcanzó 9 de 10 JSON válidos con llamada a herramienta. Tercero, un entrenamiento con refuerzo online combinando Dr. GRPO, muestreo dinámico DAPO, Clip-Higher y una recompensa multiexperto estilo RetouchIQ (24 episodios, 19 grupos conservados, 7 pasos de optimizador), con recompensa media que pasó de −2,40 a +3,98. Cuarto, la cuantización GGUF IQ2_XS con una imatrix específica de Photo-Advisor (52 conversaciones de calibración).
+
+La innovación destacable no es solo arquitectónica sino de pipeline: la combinación de poda de expertos con reparación SFT y RL orientada a una tarea agéntica concreta, y el uso de una imatrix derivada del dominio de uso para preservar la calidad en una cuantización de muy baja precisión (3,55 BPW).
 
 ## Capacidades
 
-- Comprension de imagenes mediante encoder de vision y proyector multimodal en f16.
-- Razonamiento agentico multi-paso: analisis de la imagen, planificacion de la edicion, ejecucion y autovalidacion.
-- Tool calling estructurado mediante gramatica GBNF para el parseo de llamadas a herramientas de procesamiento de imagen.
-- Invocacion de una cadena de herramientas con esquemas Pydantic sobre ONNX Runtime (editor_core), con operaciones en espacio Linear RGB y OKLab en float32.
-- Autoevaluacion de metricas de color y luminancia para decidir correcciones adicionales.
-- Edicion de retratos con restriccion de no repintar el rostro para evitar distorsiones.
-- Integracion con llama-server y exposicion de interfaz MCP/REST para clientes externos (cliente Android photoadvisor).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
+- Percepción visual multimodal sobre imágenes de entrada (retratos y métricas asociadas).
+- Generación de cadenas de llamadas a herramientas en JSON estructurado, compatible con `response_format: json_schema` en endpoint OpenAI.
+- Autoevaluación de métricas entre pasos de edición y ejecución de `rollback` ante degradación.
+- Razonamiento agéntico multi-paso orientado a edición de imagen determinista.
+- Servicio mediante llama-server con endpoint compatible con OpenAI.
+- Capacidad conversacional (tag `conversational`).
+- Modo de razonamiento desactivable mediante `--reasoning-budget 0` (etiquetas think gestionadas por el servidor).
 
 ## Casos de uso
 
-- Edicion agentica de retratos en aplicaciones moviles: el modelo analiza la foto, decide que ajustes de color y luminancia aplicar, los ejecuta via tool calling y valida el resultado antes de devolverlo, pensado para el cliente Android photoadvisor con llama-server como backend.
-- Correccion automatica de color en lotes: uso de las herramientas OKLab y las metricas de validacion para normalizar temperatura, exposicion y contraste en series de fotografias, con el modelo actuando como planificador de la cadena de operaciones.
-- Restauracion de fotografias antiguas o danadas: la fase de healing SFT sobre pares PPR10K lo orienta a tareas de restauracion, donde el modelo puede decidir secuencias de realce y comprobar el resultado contra umbrales de calidad.
-- Asistente de retoque interactivo: conversacion multi-turno en la que el usuario describe el ajuste deseado y el modelo traduce la instruccion en llamadas a herramientas estructuradas, manteniendo el estado entre pasos.
-- Prototipado de pipelines de vision con agentes: al exponer MCP/REST, sirve como componente de razonamiento en arquitecturas donde otro servicio ejecuta las herramientas, util para integrar en entornos de investigacion.
-- Docencia y experimentacion en IA multimodal: la licencia Apache-2.0 y el marco del curso PTIT permiten su uso academico para estudiar poda de MoE, RL con recompensas compuestas y tool calling con gramaticas.
-- Despliegue en hardware de gama baja: la cuantizacion IQ2_XS (~17 GB) esta optimizada para GPUs de 8 GB de VRAM como la RTX 4060 Laptop, lo que habilita pruebas locales de agentes de edicion de imagen.
+- Edición agéntica de retratos: el modelo recibe un retrato y métricas de color/luminancia, y emite llamadas JSON a `editor_core` para aplicar ajustes, verificando métricas tras cada paso y revirtiendo si se produce recorte o degradación. Es el caso de uso nativo del modelo.
+- Automatización de pipelines de retoque por lotes: integrado tras un servicio de extracción de métricas, puede procesar lotes de imágenes generando planes de edición estructurados y auditables en JSON.
+- Asistente de revelado fotográfico con control de calidad: el autochequeo de métricas y el `rollback` permiten construir flujos donde cada edición queda validada antes de persistirse.
+- Orquestación de herramientas deterministas: sirve como planificador que traduce intención visual en secuencias de llamadas a funciones con parámetros acotados, útil en arquitecturas donde el modelo no toca píxeles.
+- Despliegue en hardware de consumo para prototipado: con 5.604 MiB de VRAM pico en una RTX 4060 Laptop de 8 GB, permite validar flujos agénticos multimodales en equipos modestos.
+- Evaluación de técnicas de compresión de MoE: como artefacto reproducible (poda REAP + SFT + RL + cuantización con imatrix), sirve para estudiar la degradación y recuperación de capacidades tras compresión agresiva.
+- Backend de demo de editor de retratos: el repositorio Photo-Advisor incluye `demo_server.py` que lo consume vía API compatible con OpenAI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación end-to-end (imagen + llamada a herramienta con JSON Schema) sobre 20 retratos PPR10K retenidos, en RTX 4060 Laptop de 8 GB:
+
+| Metrica | Valor |
+|---|---|
+| VRAM pico | 5.604 MiB |
+| Velocidad de decodificacion | 44,47 tok/s |
+| TTFT p50 | 639,7 ms |
+| Procesamiento de prompt | 421,71 tok/s |
+| JSON valido + llamada a herramienta | 90 % (18/20) |
+| Fallos restantes | 2 por parámetros fuera de rango (`bokeh_radius_ratio=0.25 > 0.04`), no por sintaxis JSON |
+| Recompensa media | +1,4622 |
+| Fidelidad estructural | 0,8939 |
+| Penalizacion por recorte | 0,0033 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8 GB para la cuantizacion IQ2_XS, segun la model card (optimizada para RTX 4060 Laptop).
-- Tamano en disco: pesos del modelo ~17 GB mas el proyector multimodal f16; el repositorio ocupa 0,9 GB segun los metadatos de Hugging Face, dato que no concuerda con el tamano indicado de los ficheros.
-- GPU recomendadas: RTX 4060 Laptop (8 GB) como objetivo declarado; no se especifican otras.
-- Cabe en GPU de consumo: si, al menos en la RTX 4060 Laptop con IQ2_XS.
-- Opciones de despliegue: llama-server de llama.cpp con `-m` para los pesos y `-mmp` para el proyector multimodal, mas una gramatica GBNF para tool calling. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~5,6 GB pico con IQ2_XS y proyector f16 en la configuración medida; el archivo principal ocupa 16,31 GiB en disco.
+- GPU validadas: RTX 4060 Laptop (8 GB VRAM) según la model card.
+- Cabe en GPU de consumo de 8 GB o superior; el despliegue documentado usa offload parcial a CPU de embeddings y expertos de las capas 0-13 (`-ot` con `per_layer_token_embd=CPU`, `token_embd.weight=CPU` y expertos de capas 0-13 en CPU).
+- Opciones de despliegue: llama-server (documentado, con `--mmproj`, `-fa on`, caché KV `q8_0`, `-ngl 99`); otros runners compatibles con GGUF y `mmproj` no están confirmados en la información disponible.
+- Latencia y throughput medidos: 44,47 tok/s de decodificación, TTFT p50 de 639,7 ms y 421,71 tok/s de procesamiento de prompt en el hardware indicado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-18B-VL-K128-RL-GGUF | 446.571.248 (safetensors); 18B en denominacion | no disponible | GGUF IQ2_XS + mmproj f16 | Apache-2.0 | Poda REAP K=128, RL con Dr. GRPO y DAPO, especializado en edicion de retratos |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales, A3B activos | no disponible | safetensors | no disponible | MoE multimodal sin podar; mayor coste de inferencia |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
+| Qwen4-18B-VL-K128-RL-GGUF | 39.401.452.672 totales (metadatos); ~18B según nombre | 4096 (config. documentada) | GGUF IQ2_XS | Apache-2.0 | Poda REAP K=128 + SFT + RL; especializado en edición agéntica |
+| Qwen/Qwen4-35B-A3B (base) | 35B A3B (según nombre) | no disponible | safetensors | no disponible | Modelo base sin poda; referencia de partida |
+| Alternativas GGUF multimodales de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+
+No se dispone de información suficiente para comparar con alternativas concretas en parámetros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card esta parcialmente en vietnamita e ingles y declara un uso academico/educativo en el marco del curso PTIT; conviene verificar que el uso comercial previsto encaja con esa intencion aunque la licencia sea Apache-2.0.
-- Existe una discrepancia entre la denominacion (18B) y los parametros reportados en safetensors (446 millones); no se aclara si el dato de safetensors corresponde solo a una parte del modelo o si la cifra comercial es aproximada.
-- El repositorio ocupa 0,9 GB segun los metadatos, pero la model card indica ~17 GB para el fichero IQ2_XS; el estado real de los ficheros debe comprobarse antes de descargar.
-- La cuantizacion IQ2_XS es muy agresiva (2 bits), lo que puede degradar la calidad de las respuestas y la fidelidad del razonamiento frente al modelo base; no se publican evaluaciones de la perdida de rendimiento.
-- No hay informacion sobre sesgos, tasas de alucinacion ni comportamiento multilingue.
-- El modelo esta especializado en edicion de retratos; su rendimiento en otras tareas de vision o de texto general no esta documentado.
-- La dependencia de una gramatica GBNF y de esquemas Pydantic concretos implica que el tool calling puede fallar si se modifica el formato de las herramientas.
-- No se especifican la longitud de contexto ni los idiomas soportados, lo que limita la planificacion de despliegues en produccion.
-- El modelo se publico con 0 descargas y 0 likes, sin validacion externa conocida.
+- Modelo altamente especializado: su entrenamiento se orienta a edición de retratos con herramientas deterministas; el rendimiento en tareas generales de visión-lenguaje no está evaluado.
+- Los 2 fallos de la evaluación (10 %) se deben a parámetros fuera de rango, lo que indica que el modelo puede emitir valores que violan restricciones del esquema; conviene validar rangos en el backend.
+- Contexto limitado a 4096 tokens en la configuración documentada, insuficiente para conversaciones o historiales largos.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
+- Cuantización IQ2_XS (3,55 BPW) conlleva pérdida de precisión frente a los pesos originales; la calidad fuera del dominio de calibración de la imatrix puede degradarse.
+- Requiere offload parcial a CPU en GPUs de 8 GB, lo que afecta a latencia en comparación con despliegue totalmente en GPU.
+- Licencia Apache-2.0 permite uso comercial, pero la model card menciona uso académico/educativo en el marco del curso PTIT; no se documentan restricciones adicionales.
+- Riesgo de alucinación en la generación de parámetros de herramientas no evaluado de forma independiente.
+- Sesgos conocidos no documentados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/taiphan74/Qwen4-18B-VL-K128-RL-GGUF
+- Hugging Face: https://huggingface.co/taiphan74/Qwen4-18B-VL-K128-RL-GGUF
+- Repositorio del proyecto: https://github.com/PTIT-CLC-HK1-2026-2027/Photo-Advisor
+- Informe de resultados: `docs/nckh-results-summary.md` en el repositorio anterior
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

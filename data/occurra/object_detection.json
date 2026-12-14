@@ -41,11 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Object Detection - Hailo-Application-Code-Examples - GitHub",
-      "url": "https://github.com/hailo-ai/Hailo-Application-Code-Examples/blob/main/runtime/python/object_detection/README.md",
-      "snippet": "This example demonstrates object detection using a Hailo-8, Hailo-8L, or Hailo-10H device. It processes input images, videos, or a camera stream and ..."
-    }
-  ]
+  "sources": []
 }

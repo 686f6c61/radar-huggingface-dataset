@@ -5,7 +5,7 @@
   "author": "emrekayik",
   "url": "https://huggingface.co/emrekayik/turna-router",
   "created_at": "2026-12-13T09:03:07.000Z",
-  "updated_at": "2026-12-13T09:15:20.000Z",
+  "updated_at": "2026-12-13T19:15:40.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "feature-extraction",
@@ -15,7 +15,6 @@
   ],
   "tags": [
     "tool-calling",
-    "feature-extraction",
     "turkish",
     "safetensors",
     "tr",
@@ -28,8 +27,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 123308,
-  "storage_human": "123308 B",
+  "storage_bytes": 140020,
+  "storage_human": "140020 B",
   "context_length": null,
   "base_model": "BILGEM-AI/Bilge-embedding-1B",
   "formats": [

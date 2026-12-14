@@ -2,111 +2,114 @@
 
 ## Resumen
 
-MemFlow es una red neuronal para estimación de flujo óptico (optical flow) desarrollada originalmente por Dong y Fu y presentada en CVPR 2024. El modelo aborda el problema de estimar el movimiento por píxel entre dos fotogramas consecutivos de un vídeo, incorporando una memoria de movimiento pasado que le permite mantener coherencia temporal en secuencias. La implementación aquí descrita es un port de los pesos originales realizada por el proyecto fastforks, que distribuye únicamente la model card y descarga los pesos desde los enlaces oficiales de los autores.
+MemFlow es un modelo de estimación de flujo óptico (optical flow) basado en el trabajo de Dong y Fu presentado en CVPR 2024. El repositorio `fastforks/memflow` es una model card de portabilidad que no aloja pesos: distribuye los pesos originales de los autores desde sus enlaces de GitHub y los verifica mediante SHA-256. La arquitectura sigue el esquema RAFT a resolución 1/8, con redes BasicEncoder de características y contexto, una pirámide de correlación all-pairs, un encoder de movimiento y un bloque de actualización con convoluciones depthwise-separable de kernel grande (SKFlow) en lugar de GRU, más una lectura por atención de las características de movimiento de los fotogramas de memoria y un upsampling convexo 8x.
 
-La arquitectura sigue el esquema de RAFT, operando a resolución 1/8 mediante redes BasicEncoder de características y contexto, una pirámide de correlación all-pairs, un encoder de movimiento y un bloque de actualización basado en convoluciones depthwise-separable de kernel grande (SKFlow) en lugar de una GRU. La lectura de las características de movimiento de los fotogramas de memoria se realiza mediante atención. El modelo se distribuye con licencia Apache-2.0 y pesos de los autores, con tres variantes entrenadas sobre distintos conjuntos de datos (Things, KITTI y Sintel).
+El modelo resuelve una tarea de image-to-image: recibe dos imágenes RGB consecutivas y devuelve el movimiento por píxel del primer fotograma al segundo (dx, dy en píxeles). Es relevante para pipelines de vídeo que necesitan flujo denso de alta calidad con memoria de movimiento, y el port de fastforks añade backends `portable` y `kernels` con aceleración significativa frente al código original.
 
-Es relevante para investigadores y desarrolladores que necesitan un modelo de flujo óptico de referencia con pesos verificados por SHA-256, múltiples backends de ejecución (portable y kernels) y benchmarks de latencia y memoria publicados sobre hardware consumer (RTX 5060 Ti 16 GB).
+El repositorio se marca como tier experimental y ofrece tres variantes de pesos (Things, KITTI y Sintel) con licencia Apache-2.0 y uso comercial permitido. El contexto de este modelo es de visión por computador, no de lenguaje: no procesa texto ni tiene ventana de contexto lingüística.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RAFT-style con BasicEncoder (features y contexto), pirámide de correlación all-pairs, motion encoder y update block con bloques SKFlow (depthwise-separable de kernel grande) en lugar de GRU; readout por atención de características de memoria; upsampling convexo 8x |
+| Arquitectura | RAFT-style con BasicEncoder (features y contexto), pirámide de correlación all-pairs, motion encoder, update block con bloques depthwise-separable de kernel grande (SKFlow) y attention readout de memoria; upsampling convexo 8x |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión por pares de imágenes; entrada H x W >= 128, padding a múltiplo de 8; probado hasta 1024x2048) |
-| Tipos de cuantizacion | fp16 (portable y kernels); fp32 en la implementación original; TensorRT fp16 falla en la construcción del engine |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | .pth (checkpoints PyTorch de los autores, descargados desde GitHub Releases; no alojados en el repo) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de dos imágenes de cualquier H x W >= 128, padding a múltiplo de 8) |
+| Tipos de cuantizacion | fp16 (portable y kernels); fp32 en el código original; exportación ONNX + TensorRT fp16/fp32 |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Licencia | Apache-2.0 (código y pesos de las tres variantes; uso comercial permitido) |
+| Formato de pesos | `.pth` (PyTorch) descargados desde los releases del autor; no alojados en el repo |
 
 ## Arquitectura y entrenamiento
 
-MemFlow es una red de flujo óptico tipo RAFT que procesa un par de imágenes RGB (fotogramas consecutivos) y produce un campo de movimiento por píxel (dx, dy en píxeles) del primero al segundo. La red opera a 1/8 de resolución con redes BasicEncoder para extraer características y contexto, una pirámide de correlación all-pairs, un encoder de movimiento y un bloque de actualización compuesto por bloques depthwise-separable de kernel grande (SKFlow) en lugar de la GRU clásica de RAFT. La innovación principal es la incorporación de una memoria de movimiento de fotogramas pasados, leída mediante atención sobre las características de movimiento de dichos fotogramas. El upsampling final es convexo 8x. En el caso de un par de imágenes aislado, se ejecuta como el primer fotograma de un vídeo con memoria vacía, de modo que el readout atiende únicamente a las características de movimiento del propio par.
+MemFlow extiende el diseño RAFT con un mecanismo de memoria de movimiento. La red opera a 1/8 de resolución: dos BasicEncoder extraen características de imagen y contexto, se construye una pirámide de correlación all-pairs, y un motion encoder junto con un update block basado en bloques depthwise-separable de kernel grande (SKFlow) sustituye al GRU clásico de RAFT. La novedad principal es una lectura por atención sobre las características de movimiento de fotogramas de memoria; cuando se procesa un par de imágenes aislado, la memoria está vacía y la atención opera sobre las características de movimiento del propio par, reproduciendo el comportamiento del primer fotograma de un vídeo en el código upstream.
 
-El entrenamiento parte del checkpoint de SKFlow sobre FlyingChairs + FlyingThings3D, siguiendo el `train.sh` de los autores, y utiliza datos de FlyingChairs (Freiburg) y Freiburg SceneFlow (FlyingThings3D, Driving, Monkaa). No se especifica en la información disponible el número total de tokens ni si hubo RLHF/DPO (no aplica a este tipo de modelo). La variante con memoria para vídeo usa `val_decoder_depth` 15.
+El entrenamiento parte del checkpoint de SKFlow entrenado en FlyingChairs + FlyingThings3D, siguiendo el `train.sh` original. Los datos incluyen FlyingChairs (Freiburg) y Freiburg SceneFlow (FlyingThings3D, Driving, Monkaa). No se documentan en la información disponible detalles sobre número total de tokens, composición exacta del dataset ni fases de RLHF/DPO (no aplicables a esta tarea). La innovación destacable es el uso de memoria de movimiento con attention readout y el bloque de actualización SKFlow, que sustituye la recurrencia GRU por convoluciones depthwise-separable de kernel grande.
 
 ## Capacidades
 
-- Estimación de flujo óptico denso entre dos imágenes RGB consecutivas, con salida de desplazamiento por píxel (dx, dy).
-- Procesamiento de pares de imágenes a resolución variable (H x W >= 128, padding a múltiplo de 8), probado hasta 1024x2048.
-- Memoria de movimiento para secuencias de vídeo: la atención sobre fotogramas de memoria permite coherencia temporal (en el par aislado la memoria está vacía).
-- Tres variantes de pesos especializadas: `memflow` (Things), `memflow-kitti` (KITTI) y `memflow-sintel` (Sintel).
-- Backends de ejecución: `portable` (PyTorch) y `kernels` (kernels optimizados para CUDA).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No soporta capacidades multilingües, visión general, audio ni thinking mode.
+- Estimación de flujo óptico denso entre dos imágenes RGB consecutivas, con salida por píxel (dx, dy).
+- Memoria de movimiento: la attention readout puede atender a características de fotogramas de memoria en secuencias de vídeo.
+- Tres variantes especializadas: `memflow@1` (Things), `memflow-kitti@1` (KITTI) y `memflow-sintel@1` (Sintel).
+- Entrada de tamaño arbitrario con H x W >= 128, con padding a múltiplo de 8; probado hasta 1024x2048 en fp16.
+- Backends `portable` y `kernels` para inferencia acelerada.
+- Exportación a ONNX y TensorRT para despliegue de forma fija.
+- No soporta tool calling, function calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Estimación de movimiento en vídeo: el modelo calcula el flujo óptico entre fotogramas consecutivos y, gracias a su memoria de movimiento, mantiene coherencia temporal en secuencias, lo que resulta adecuado para estabilización, interpolación o análisis de movimiento.
-- Interpolación de fotogramas: el flujo denso entre dos fotogramas permite generar fotogramas intermedios en postproducción o reproducción de vídeo a mayor tasa.
-- Seguimiento y análisis de movimiento en robótica: el flujo por píxel sirve como entrada para odometría visual o detección de obstáculos en pipelines de percepción.
-- Compresión de vídeo: los vectores de movimiento estimados pueden emplearse como predictores en codificadores de vídeo basados en flujo.
-- Vehículos autónomos y ADAS: la variante `memflow-kitti` está especializada en escenas de conducción (KITTI 2015), adecuada para estimación de movimiento en carretera.
-- Investigación en visión por computador: modelo de referencia con pesos verificados y benchmarks reproducibles para comparar arquitecturas de flujo óptico.
-- Procesamiento por lotes en GPU consumer: con 865 ms por par a 1080x1920 en el backend `kernels` sobre una RTX 5060 Ti 16 GB, es viable para prototipos y pipelines de investigación en hardware asequible.
+- Estabilización de vídeo: el flujo denso por píxel permite calcular transformaciones entre fotogramas consecutivos y aplicar warping para compensar movimiento de cámara; la memoria de movimiento ayuda en secuencias con oclusiones.
+- Interpolación de fotogramas: con el flujo directo y el inverso entre dos fotogramas se pueden sintetizar fotogramas intermedios para aumentar la tasa de refresco en postproducción o vídeo de vigilancia.
+- Seguimiento de objetos y segmentación guiada por movimiento: el flujo (dx, dy) alimenta algoritmos de tracking o de propagación de máscaras en vídeo, aprovechando la variante KITTI para escenas de conducción.
+- Estimación de profundidad y odometría visual: el flujo denso entre pares de imágenes es una entrada habitual para pipelines de SLAM y estructura-por-movimiento en robótica y vehículos autónomos.
+- Análisis de movimiento en vídeo médico o biomecánico: la variante Sintel, entrenada con escenas sintéticas diversas, puede medir desplazamientos finos entre fotogramas en secuencias controladas.
+- Detección de movimiento anómalo en vigilancia: comparar el flujo estimado entre fotogramas con un modelo de movimiento esperado permite señalar eventos; el bajo uso de memoria del backend `kernels` (968 MiB frente a 15061 MiB del original a 1080x1920) facilita el despliegue en GPUs de consumo.
+- Preprocesado para modelos generativos de vídeo: el flujo óptico sirve como condición de movimiento para difusión de vídeo o para control de consistencia temporal.
 
 ## Benchmarks y rendimiento
 
-Precisión en el conjunto de validación público (fotogramas _10 -> _11 a tamaño completo, EPE y Fl-all contra ground truth flow_occ):
+Resultados de precisión reportados en la model card (paper, vídeo con memoria, val_decoder_depth 15):
 
-| Variante | Dataset | Original fp32 | Original fp16 | portable | kernels |
+| Dataset | Métrica | Resultado |
+|---|---|---|
+| Sintel test (clean) | EPE | 1.05 |
+| Sintel test (final) | EPE | 1.91 |
+| KITTI 2015 test | Fl-all | 4.10 % |
+
+Rendimiento medido en RTX 5060 Ti 16 GB (sm_120), entrada sintética 1080x1920:
+
+| Variante | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico kernels (MiB, alloc/reserved) |
 |---|---|---|---|---|---|
-| `memflow` | KITTI 2015 train, EPE / Fl-all % | 4.108 / 14.43 | 4.107 / 14.43 | 4.109 / 14.44 | 4.103 / 14.42 |
-| `memflow-kitti` | KITTI 2015 train, EPE / Fl-all % | 0.600 / 1.21 | 0.600 / 1.21 | 0.600 / 1.21 | 0.600 (dato truncado en la información disponible) |
+| `memflow` | 3116 | 965 | 865 | 3.6x | 968 / 1022 |
+| `memflow-kitti` | 3247 | 964 | 865 | 3.8x | 968 / 1022 |
+| `memflow-sintel` | 3214 | 964 | 865 | 3.7x | 968 / 1022 |
 
-Resultados del paper (vídeo con memoria, `val_decoder_depth` 15): Sintel test EPE 1.05 (clean) / 1.91 (final); KITTI 2015 test Fl-all 4.10 %.
-
-Rendimiento en inferencia (RTX 5060 Ti 16 GB, sm_120, entrada 1080x1920):
-
-| Modelo | Tiempo original | Tiempo portable | Tiempo kernels | Aceleración kernels vs original | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
-|---|---|---|---|---|---|---|
-| `memflow` | 3116 ms | 964 ms | 865 ms | 3.6x | 8265 / 8382 | 968 / 1022 |
-| `memflow-kitti` | 3247 ms | 965 ms | 865 ms | 3.8x | 8265 / 8382 | 968 / 1022 |
-| `memflow-sintel` | 3214 ms | 964 ms | 865 ms | 3.7x | 8265 / 8382 | 968 / 1022 |
-
-Arranque y primera llamada: carga entre 0.06 y 1.18 s según backend; primera llamada entre 0.88 y 3.82 s. `torch.compile` aumenta el tiempo a ~1640 ms (peor que portable) y TensorRT fp16 falla en la construcción del engine. Memoria pico probada hasta 1024x2048: 8.2 GiB asignados, 9.2 GiB reservados (portable, fp16).
+Memoria pico del código original a 1080x1920: 15061 MiB (allocated) / 15594 MiB (reserved). El backend `portable` reduce a unos 6001 MiB. En TensorRT a 384x1248, `memflow` alcanza 178 ms con motor fp32 y `memflow-kitti` 135 ms; a 1080x1920 el build de TensorRT 11 falla por requerir unos 20 GB de memoria. `torch.compile` no mejora el tiempo portable (1642 ms frente a 965 ms) y aumenta la memoria pico a 6813 MiB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~8.3 GiB asignados / 9.2 GiB reservados en backend portable a 1080x1920; ~1 GiB en backend kernels a la misma resolución; probado hasta 1024x2048 con 8.2 GiB pico.
-- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks); cualquier GPU CUDA con al menos ~10 GiB para el backend portable a resolución completa; el backend kernels reduce el requisito a ~1 GiB.
-- Cabe en GPU consumer: sí, en RTX 5060 Ti 16 GB y previsiblemente en GPUs con >= 10-12 GiB para el backend portable; el backend kernels permite GPUs con menos VRAM.
-- Opciones de despliegue: PyTorch (backend portable), kernels optimizados de fastforks (backend kernels), torch.compile (aunque empeora la latencia), TensorRT fp16 no funcional (falla la construcción del engine). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: ~865 ms por par a 1080x1920 en backend kernels; ~964 ms en portable; ~3.1-3.2 s en la implementación original. En backend kernels la memoria es ~8.5x menor que en portable.
+- VRAM estimada: unos 968 MiB (allocated) / 1022 MiB (reserved) con backend `kernels` a 1080x1920; unos 6001 MiB con `portable`; 15061 MiB con el código original.
+- Probado hasta 1024x2048 en fp16 con 8.2 GiB de pico asignado y 9.2 GiB reservado (RTX 5060 Ti 16 GB).
+- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks), RTX 4090, A100, H100. Cabe en GPUs de consumo con al menos 2 GB de VRAM usando `kernels`.
+- Opciones de despliegue: PyTorch con backends `portable` o `kernels` de fastforks, exportación ONNX + TensorRT para formas fijas, y el código original de DQiaole/MemFlow.
+- Latencia: 865 ms a 1080x1920 con `kernels`; 178 ms a 384x1248 con TensorRT fp32 (`memflow`); 135 ms con TensorRT (`memflow-kitti`).
+- Arranque: carga de pesos entre 0.06 y 1.18 s según backend; primera llamada entre 0.88 y 3.82 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Memoria temporal | Licencia | Pesos | Contexto/entrada |
+| Modelo | Arquitectura | Contexto/entrada | Precisión destacada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MemFlow (este) | RAFT-style + memoria por atención | Sí (atención sobre fotogramas de memoria) | Apache-2.0 | .pth de los autores | H x W >= 128, hasta 1024x2048 probado |
-| RAFT | RAFT con GRU | No | BSD-3 (original) | .pth | Resolución variable |
-| SKFlow | RAFT con bloques SKFlow | No | no disponible | .pth | Resolución variable |
+| MemFlow (este repo) | RAFT + memoria de movimiento + SKFlow | Dos imágenes, H x W >= 128 | Sintel EPE 1.05 (clean) / 1.91 (final); KITTI Fl-all 4.10 % | Apache-2.0 | Pesos en releases de GitHub del autor; port en fastforks |
+| RAFT | RAFT con GRU | Dos imágenes | no disponible en la información proporcionada | BSD-3 (código original) | Ampliamente disponible |
+| SKFlow | RAFT con bloques SK | Dos imágenes | no disponible en la información proporcionada | no disponible | Código en GitHub |
+| FlowFormer | Transformer para flujo óptico | Dos imágenes | no disponible en la información proporcionada | no disponible | Pesos publicados |
 
-No se dispone en la información proporcionada de datos de benchmarks comparativos directos con RAFT o SKFlow más allá de los resultados del paper de MemFlow. Indica "no disponible" para comparaciones cuantitativas adicionales.
+No se dispone de datos comparativos de benchmarks de los modelos alternativos en la información proporcionada; la comparación se limita a arquitectura, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de visión: no procesa texto, no soporta tool calling, agentes ni razonamiento; no debe evaluarse como un LLM.
-- La memoria de movimiento solo se aprovecha en secuencias de vídeo; en un par aislado la memoria está vacía y el readout atiende solo al propio par.
-- TensorRT fp16 no es funcional (falla la construcción del engine); `torch.compile` empeora la latencia (~1640 ms frente a ~964 ms).
-- El repo no aloja pesos: la descarga depende de los enlaces de GitHub Releases de los autores y de la verificación SHA-256.
-- La model card advierte que las cadenas de licencia del código original se registran "tal cual" y deben revisarse antes de cualquier uso; el paquete es de uso de investigación.
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de flujo erróneo en oclusiones, superficies sin textura o movimientos grandes fuera del rango entrenado.
-- Idiomas soportados: no disponible (no aplica).
-- La variante `memflow-kitti` está especializada en escenas de conducción; su uso fuera de ese dominio puede degradar la precisión.
-- Uso comercial permitido por Apache-2.0, pero conviene verificar las condiciones del código original de los autores.
+- El repositorio es solo una model card: no contiene pesos. La descarga depende de los enlaces de GitHub del autor y de la verificación SHA-256.
+- Tier experimental: no se garantiza estabilidad de API ni de resultados en producción.
+- Entrada mínima de 128 píxeles por dimensión y padding obligatorio a múltiplo de 8; los tamaños no múltiplos pueden degradar el flujo en los bordes.
+- El build de TensorRT a 1080x1920 falla por requerir unos 20 GB de memoria; es necesario usar formas fijas menores o el backend `kernels`.
+- `torch.compile` empeora el tiempo (1642 ms frente a 965 ms) y aumenta la memoria pico.
+- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de flujo erróneo en regiones ocluidas, texturas repetitivas o movimiento muy rápido fuera del rango entrenado.
+- Sesgos de dominio: los pesos están entrenados en FlyingChairs y SceneFlow (sintético); el rendimiento en dominios reales distintos (médico, satélite, microscopía) puede degradarse sin fine-tuning.
+- La model card advierte que las cadenas de licencia del código original se registran tal cual y deben revisarse antes de cualquier uso; el paquete se describe como de uso de investigación.
+- No procesa lenguaje, por lo que no admite prompts, tool calling ni agentes.
+- El uso comercial está permitido por Apache-2.0 en las tres variantes, pero conviene verificar la licencia del código original de DQiaole/MemFlow antes de redistribuir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/memflow
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels: https://huggingface.co/fastforks/kernels
-- Código original de MemFlow: https://github.com/DQiaole/MemFlow (commit `5486fb88a55b`)
-- Pesos `memflow`: https://github.com/DQiaole/MemFlow/releases/download/v1.0.0/MemFlowNet_things.pth
-- Pesos `memflow-kitti`: https://github.com/DQiaole/MemFlow/releases/download/v1.0.0/MemFlowNet_kitti.pth
-- Pesos `memflow-sintel`: https://github.com/DQiaole/MemFlow/releases/download/v1.0.0/MemFlowNet_sintel.pth
-- Benchmarks del port: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Licencia original: https://github.com/DQiaole/MemFlow/blob/5486fb88a55b04c2e2b292b3abaa7641d9988831/LICENSE
-- Paper: Dong & Fu, CVPR 2024 (referenciado en la model card; enlace directo no disponible)
+- Model card en Hugging Face: https://huggingface.co/fastforks/memflow
+- Repositorio del port: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Código original: https://github.com/DQiaole/MemFlow (commit `5486fb88a55b`)
+- Licencia del código original: https://github.com/DQiaole/MemFlow/blob/5486fb88a55b04c2e2b292b3abaa7641d9988831/LICENSE
+- Pesos `MemFlowNet_things.pth`: https://github.com/DQiaole/MemFlow/releases/download/v1.0.0/MemFlowNet_things.pth
+- Pesos `MemFlowNet_kitti.pth`: https://github.com/DQiaole/MemFlow/releases/download/v1.0.0/MemFlowNet_kitti.pth
+- Pesos `MemFlowNet_sintel.pth`: https://github.com/DQiaole/MemFlow/releases/download/v1.0.0/MemFlowNet_sintel.pth
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Fichero `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/flow/models/memflow/card.toml
+- Paper: Dong & Fu, "MemFlow: Optical Flow Estimation and Prediction with Memory", CVPR 2024 (no se proporciona URL directa en la información disponible).

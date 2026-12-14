@@ -5,13 +5,15 @@
   "author": "Safe4ai",
   "url": "https://huggingface.co/Safe4ai/Safe4ai",
   "created_at": "2026-12-13T20:55:45.000Z",
-  "updated_at": "2026-12-13T20:55:56.000Z",
+  "updated_at": "2026-12-13T21:09:31.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "safe4ai",
+    "profile",
     "region:us"
   ],
   "likes": 0,

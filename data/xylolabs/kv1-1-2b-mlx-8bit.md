@@ -2,100 +2,105 @@
 
 ## Resumen
 
-KV1-1.2B-MLX-8bit es una conversión a formato MLX con cuantización de pesos a 8 bits del modelo klein-ml/KV1-1.2B, un modelo de lenguaje de 1.170 millones de parámetros derivado a su vez de LiquidAI/LFM2.5-1.2B-Instruct. Lo publica Xylolabs, un tercero que no es el autor original del modelo base, y su aportación principal es empaquetar los pesos en formato MLX (Apple Silicon y CUDA 12) con cuantización de 8 bits, manteniendo una fidelidad muy alta respecto al checkpoint BF16 de referencia.
+KV1-1.2B-MLX-8bit es una cuantizacion en 8 bits para MLX del modelo klein-ml/KV1-1.2B, que a su vez deriva de LiquidAI/LFM2.5-1.2B-Instruct. El modelo base incorpora entrenamiento consciente de cuantizacion del KV-cache para operar con una cache de 2 bits, una innovacion orientada a reducir el consumo de memoria en contextos largos. Xylolabs se encarga de la conversion a formato MLX y de la cuantizacion de los pesos a 8 bits, manteniendo la arquitectura LFM2 del original.
 
-El modelo emplea la arquitectura LFM2 (tag `lfm2` en el repositorio) y está pensado para generación de texto y conversación. La particularidad técnica del checkpoint original es que fue entrenado con *quantization-aware training* para una caché KV de 2 bits; sin embargo, mlx-lm estándar no implementa ese tipo de caché, por lo que esta conversión ejecuta los pesos con los tipos de caché propios de mlx-lm.
+El checkpoint ocupa 1,244 GB y esta pensado para ejecucion en Apple Silicon mediante mlx-lm (version 0.32.2 o superior) y en Linux con CUDA 12 a traves de mlx-lm[cuda12]. La model card advierte de que mlx-lm estandar no implementa la cache KV de 2 bits del checkpoint original; el runtime que si la soporta se describe en la model card de klein-ml.
 
-Es relevante ahora porque ofrece una vía práctica de ejecutar un modelo conversacional de 1.2B parámetros en hardware de consumo (Apple Silicon, RTX 4090, etc.) con un tamaño de archivo de 1.24 GB y una degradación de calidad mínima (KL de 0.001219 frente a BF16 en WikiText-2, con 98.02% de acuerdo top-1). La licencia LFM Open v1.0 impone restricciones para uso comercial.
+Se trata de una publicacion de nicho (98 descargas, 0 likes en el momento de la consulta) orientada a desarrolladores que quieran ejecutar un modelo conversacional de 1,2B parametros en hardware Apple con cuantizacion de alta fidelidad. La tabla de precision del autor reporta una divergencia KL media de 0,001219 en WikiText-2 y un acuerdo top-1 del 98,020 % frente a la referencia BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 (transformer, tag `lfm2`) |
-| Parametros totales | 1.170.340.608 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 32K tokens (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8 bits (este repo); el ecosistema incluye 4-bit MLX y GGUF Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16 |
+| Arquitectura | LFM2 (familia LiquidAI LFM2.5), transformer con entrenamiento de cuantizacion del KV-cache a 2 bits |
+| Parametros totales | 1,2B (segun el nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
+| Tipos de cuantizacion | 8 bits (MLX); el modelo base admite cuantizacion de KV-cache a 2 bits |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (licensor: Liquid AI, Inc.) |
-| Formato de pesos | safetensors (MLX), 1.244 GB |
+| Licencia | LFM Open License v1.0 (licenciante: Liquid AI, Inc.; uso comercial solo con ingresos anuales inferiores a 10 M USD) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es klein-ml/KV1-1.2B, derivado de LiquidAI/LFM2.5-1.2B-Instruct mediante entrenamiento con *quantization-aware training* orientado a una caché KV de 2 bits. La arquitectura es LFM2, la familia de modelos de Liquid AI, con 1.170 millones de parámetros totales. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO.
+El modelo pertenece a la familia LFM2 de Liquid AI y se presenta como una variante de LFM2.5-1.2B-Instruct con entrenamiento consciente de cuantizacion del KV-cache para una cache de 2 bits. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta disponible en la documentacion proporcionada. La innovacion tecnica destacable es precisamente el entrenamiento con cache KV de 2 bits, que reduce drasticamente la memoria dedicada al contexto durante la inferencia.
 
-La innovación técnica destacable es la cuantización de la caché KV a 2 bits durante el entrenamiento, que reduce el coste de memoria en contextos largos. No obstante, mlx-lm estándar no implementa ese tipo de caché: esta conversión de Xylolabs ejecuta los pesos con los tipos de caché propios de mlx-lm, por lo que el beneficio de la caché de 2 bits solo se obtiene con el runtime específico descrito en la model card de klein-ml. Xylolabs se limita a convertir el checkpoint a MLX y cuantizar los pesos a 8 bits, sin reentrenamiento adicional.
+Xylolabs realiza la conversion del checkpoint a MLX y la cuantizacion de los pesos a 8 bits. Es importante senalar que mlx-lm estandar no implementa la cache de 2 bits del checkpoint; ejecuta los pesos con sus propios tipos de cache. Para aprovechar la cache de 2 bits es necesario el runtime descrito en la model card de klein-ml/KV1-1.2B.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento general y respuesta a instrucciones, heredado de LFM2.5-1.2B-Instruct.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no especificados).
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
-- Ejecución en Apple Silicon (MLX nativo) y en Linux con CUDA 12 mediante `mlx-lm[cuda12]`.
+- Generacion de texto conversacional en ingles (la model card no documenta otros idiomas).
+- Conversacion multi-turno, segun el tag `conversational` del repositorio.
+- Inferencia en Apple Silicon mediante mlx-lm y en Linux con CUDA 12 mediante mlx-lm[cuda12].
+- Soporte de contexto de hasta 32K tokens segun la tabla de hardware del autor.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito; no disponible.
+- No se documentan capacidades multilingues; no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en Apple Silicon: con 1.24 GB de pesos y soporte nativo de MLX, el modelo cabe holgadamente en la memoria unificada de un Mac moderno y permite conversaciones multi-turno sin conexión, con contexto de hasta 32K tokens.
-- Clasificación y resumen de documentos en el dispositivo: el contexto de 32K permite procesar artículos o informes completos en una sola pasada en hardware de consumo, útil para herramientas de productividad offline.
-- Prototipado rápido de aplicaciones de chat: el tamaño reducido y la alta fidelidad del 8-bit (98% de acuerdo top-1 con BF16) permiten iterar sobre prompts y flujos conversacionales sin infraestructura de GPU dedicada.
-- Generación de texto en pipelines de bajo coste: para tareas de redacción asistida, reescritura o generación de borradores donde un modelo de 1.2B es suficiente y se prioriza latencia y huella de memoria mínima.
-- Educación y experimentación: sirve como base para estudiar los efectos de la cuantización de pesos y de la caché KV cuantizada, comparando el 8-bit MLX con las variantes GGUF y 4-bit publicadas por el mismo autor.
-- Despliegue en entornos con CUDA 12: mediante `mlx-lm[cuda12]` puede ejecutarse en GPUs NVIDIA (RTX 4090, H100, etc.), lo que facilita integrarlo en servidores existentes con requisitos de memoria muy bajos.
+- Asistentes conversacionales locales en Mac: el modelo se ejecuta con mlx-lm en Apple Silicon y su tamano de 1,24 GB permite mantenerlo residente en memoria unificada mientras se atienden conversaciones multi-turno.
+- Prototipado rapido en equipos Apple: al requerir solo `pip install mlx-lm` y una unica llamada a `mlx_lm.generate`, sirve para validar prompts y flujos conversacionales antes de escalar a modelos mayores.
+- Procesamiento de documentos de hasta 32K tokens: la ventana de contexto permite resumir o extraer informacion de textos largos en una sola pasada, con la ventaja de la cache KV de 2 bits para reducir memoria.
+- Despliegue en estaciones de trabajo con CUDA: la variante `mlx-lm[cuda12]` permite ejecutar el mismo checkpoint en GPUs NVIDIA (RTX 4090, RTX 3090, H100, entre otras) segun la tabla de hardware del autor.
+- Evaluacion de tecnicas de cuantizacion: las tablas de divergencia KL y acuerdo top-1 por formato (8 bits MLX, GGUF BF16, Q2_K a Q8_0, 4 bits MLX) lo convierten en un banco de pruebas para comparar perdida de precision entre esquemas.
+- Generacion de texto en entornos con restricciones de memoria: con 1,244 GB de pesos, cabe en GPUs de 24 GB o en Mac con memoria unificada, dejando margen amplio para el KV-cache y el resto del pipeline.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de cuantización (divergencia KL media y acuerdo top-1 frente a la referencia BF16 de cada formato) sobre fragmentos de 512 tokens de WikiText-2, texto de chat y texto reservado. No se publican resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+La model card publica metricas de fidelidad de cuantizacion (divergencia KL media y acuerdo top-1 frente a la referencia BF16) sobre fragmentos de 512 tokens de WikiText-2, texto de chat y texto reservado. No se publican resultados de MMLU, HumanEval, GSM8K ni benchmarks de tareas.
 
 | Formato | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| MLX 8-bit (este repo) | 1.244 GB | 0.001219 | 98.020% | 0.000999 | 98.618% | 0.001056 | 98.137% |
-| GGUF BF16 | 2.343 GB | 0.000045 | 99.598% | 0.000032 | 99.725% | 0.000038 | 99.745% |
-| GGUF Q8_0 | 1.246 GB | 0.000844 | 98.402% | 0.000539 | 99.039% | 0.000835 | 98.333% |
-| GGUF Q6_K | 0.963 GB | 0.004100 | 96.446% | 0.002398 | 97.892% | 0.003592 | 96.902% |
-| GGUF Q4_K_M | 0.731 GB | 0.032203 | 90.147% | 0.022258 | 93.127% | 0.030316 | 91.176% |
-| MLX 4-bit | 0.659 GB | 0.104739 | 82.402% | 0.067397 | 88.000% | 0.099935 | 82.941% |
-| GGUF Q2_K | 0.483 GB | 0.489100 | 65.603% | 0.364506 | 73.882% | 0.530517 | 65.275% |
+| Xylolabs MLX 8-bit | 1,244 GB | 0,001219 | 98,020 % | 0,000999 | 98,618 % | 0,001056 | 98,137 % |
+| Xylolabs GGUF BF16 | 2,343330 GB | 0,000045 | 99,598 % | 0,000032 | 99,725 % | 0,000038 | 99,745 % |
+| Xylolabs GGUF Q2_K | 0,483402 GB | 0,489100 | 65,603 % | 0,364506 | 73,882 % | 0,530517 | 65,275 % |
+| Xylolabs GGUF Q3_K_M | 0,600351 GB | 0,121888 | 81,426 % | 0,081154 | 87,588 % | 0,118618 | 83,118 % |
+| Xylolabs GGUF IQ4_XS | 0,663380 GB | 0,047491 | 88,235 % | 0,033110 | 91,608 % | 0,047569 | 88,451 % |
+| Xylolabs GGUF Q4_K_S | 0,700474 GB | 0,035893 | 89,833 % | 0,024449 | 92,559 % | 0,034045 | 90,686 % |
+| Xylolabs GGUF Q4_K_M | 0,730899 GB | 0,032203 | 90,147 % | 0,022258 | 93,127 % | 0,030316 | 91,176 % |
+| Xylolabs GGUF Q5_K_M | 0,843358 GB | 0,009376 | 94,716 % | 0,006321 | 96,275 % | 0,009376 | 94,853 % |
+| Xylolabs GGUF Q6_K | 0,962847 GB | 0,004100 | 96,446 % | 0,002398 | 97,892 % | 0,003592 | 96,902 % |
+| Xylolabs GGUF Q8_0 | 1,246257 GB | 0,000844 | 98,402 % | 0,000539 | 99,039 % | 0,000835 | 98,333 % |
+| Xylolabs MLX 4-bit | 0,658540 GB | 0,104739 | 82,402 % | 0,067397 | 88,000 % | 0,099935 | 82,941 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1.24 GB solo para los pesos en 8 bits; el consumo real depende de la caché KV y del contexto utilizado (hasta 32K tokens).
-- GPU recomendadas segun la model card: RTX 4090 / RTX 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada o 2 x 24 GB (48 GB), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada), H200 (141 GB), B200 (192 GB), B300 (288 GB).
-- Cabe en GPU de consumo: sí, holgadamente; cualquier GPU con más de 2 GB libres puede alojar los pesos, y el contexto determina el consumo adicional.
-- Apple Silicon: Mac Studio M5 Max (128 GB unificada) y M5 Ultra (256/512 GB unificada) listados en la model card; en la práctica cualquier Mac con memoria unificada suficiente puede ejecutarlo.
-- Opciones de despliegue: mlx-lm 0.32.2 o superior (Apple Silicon nativo; en Linux con CUDA 12 mediante `mlx-lm[cuda12]`). Para GGUF, las variantes publicadas por Xylolabs permiten usar llama.cpp u otros runtimes compatibles.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: 1,24 GB de pesos en 8 bits MLX; el KV-cache para 32K tokens depende del runtime y de si se usa la cache de 2 bits del checkpoint original.
+- GPUs recomendadas segun la tabla del autor: RTX 4090 / RTX 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada o 2 x 24 GB (48 GB), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB), B200 (192 GB), B300 (288 GB).
+- Apple Silicon: Mac Studio M5 Max (128 GB unificados), Mac Studio M5 Ultra (256 GB y 512 GB unificados) y DGX Spark (128 GB unificados).
+- Cabe en GPUs de consumo: si, en RTX 4090, RTX 3090 y RTX 5090, con contexto de 32K.
+- Opciones de despliegue: mlx-lm 0.32.2 o superior (Apple Silicon y Linux con CUDA 12). No se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---:|---|---|---|---|
-| KV1-1.2B-MLX-8bit (este) | 1.17B | 32K | MLX safetensors 8-bit | LFM Open v1.0 | Conversion de tercero; alta fidelidad (98% top-1) |
-| KV1-1.2B-MLX-4bit | 1.17B | 32K | MLX safetensors 4-bit | LFM Open v1.0 | Menor tamano (0.66 GB), fidelidad mas baja (82.4% top-1) |
-| KV1-1.2B-GGUF (Q8_0) | 1.17B | 32K | GGUF | LFM Open v1.0 | Compatible con llama.cpp; tamano similar (1.25 GB) |
-| LiquidAI/LFM2.5-1.2B-Instruct | 1.2B | no disponible | safetensors | LFM Open v1.0 | Modelo original sin la cuantizacion de cache KV |
+|---|---|---|---|---|---|
+| KV1-1.2B-MLX-8bit (este) | 1,2B | 32K | safetensors MLX 8 bits | LFM Open License v1.0 | 1,244 GB; KL 0,001219 en WikiText-2 |
+| KV1-1.2B-GGUF Q8_0 (Xylolabs) | 1,2B | 32K | GGUF Q8_0 | LFM Open License v1.0 | 1,246257 GB; KL 0,000844; mejor fidelidad que la variante MLX 8 bits |
+| KV1-1.2B-GGUF BF16 (Xylolabs) | 1,2B | 32K | GGUF BF16 | LFM Open License v1.0 | 2,343330 GB; referencia de maxima fidelidad (KL 0,000045) |
+| KV1-1.2B-MLX-4bit (Xylolabs) | 1,2B | 32K | safetensors MLX 4 bits | LFM Open License v1.0 | 0,658540 GB; KL 0,104739, perdida notable frente a 8 bits |
 
 ## Limitaciones y advertencias
 
-- La licencia LFM Open License v1.0 permite uso comercial solo si los ingresos anuales de la entidad son inferiores a 10 millones de dólares; por encima de ese umbral se requiere licencia adicional de Liquid AI, Inc.
-- El modelo base fue entrenado para una caché KV de 2 bits, pero mlx-lm estándar no implementa ese tipo de caché: esta conversión no reproduce el comportamiento completo del checkpoint original en cuanto a gestión de contexto.
-- Es una conversión de tercero (Xylolabs), no una publicación oficial de Liquid AI ni de klein-ml; la responsabilidad sobre la fidelidad recae en el conversor.
-- Riesgo de alucinación inherente a modelos de 1.2B parámetros; no se han publicado evaluaciones de fiabilidad factual.
-- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
-- Sesgos conocidos: no documentados en la información disponible.
-- Sin datos publicados de benchmarks de tareas (MMLU, HumanEval, GSM8K), solo métricas de fidelidad de cuantización.
-- El contexto de 32K indicado en la tabla de hardware debe validarse empíricamente con el runtime concreto, dado que la caché KV cuantizada no está implementada en mlx-lm estándar.
+- La licencia LFM Open License v1.0 restringe el uso comercial a empresas con ingresos anuales inferiores a 10 M USD; por encima de ese umbral se requiere licencia adicional de Liquid AI, Inc.
+- mlx-lm estandar no implementa la cache KV de 2 bits del checkpoint; ejecutar el modelo con mlx-lm usa los tipos de cache propios de la libreria, no el esquema para el que fue entrenado.
+- No se documentan idiomas soportados; la model card esta en ingles y no hay evidencia de capacidades multilingues.
+- No se publican datos sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad.
+- No se documentan capacidades de tool calling, agentes, vision ni audio, lo que limita su uso en pipelines que requieran esas funciones.
+- El recuento de parametros (1,2B) procede del nombre del modelo y no esta verificado.
+- La cuantizacion a 8 bits introduce una perdida medible frente a BF16 (KL 0,001219 frente a 0,000045 en WikiText-2); para aplicaciones sensibles a la fidelidad conviene valorar la variante GGUF Q8_0 o BF16.
+- Requiere mlx-lm 0.32.2 o superior; versiones anteriores pueden no cargar el checkpoint correctamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/KV1-1.2B-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/KV1-1.2B-MLX-8bit
 - Modelo base: https://huggingface.co/klein-ml/KV1-1.2B
-- Modelo original: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
-- Variante GGUF: https://huggingface.co/Xylolabs/KV1-1.2B-GGUF
-- Variante MLX 4-bit: https://huggingface.co/Xylolabs/KV1-1.2B-MLX-4bit
+- Modelo original de LiquidAI: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Variante GGUF de Xylolabs: https://huggingface.co/Xylolabs/KV1-1.2B-GGUF
+- Variante MLX 4 bits: https://huggingface.co/Xylolabs/KV1-1.2B-MLX-4bit
 - Benchmarks completos: https://huggingface.co/Xylolabs/KV1-1.2B-MLX-8bit/blob/main/BENCHMARKS.md
+- Datos de precision por tamano: https://huggingface.co/Xylolabs/KV1-1.2B-MLX-8bit/blob/main/accuracy-by-size.csv
 - Licencia: https://huggingface.co/Xylolabs/KV1-1.2B-MLX-8bit/blob/main/LICENSE
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Aviso legal: https://huggingface.co/Xylolabs/KV1-1.2B-MLX-8bit/blob/main/NOTICE
+- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

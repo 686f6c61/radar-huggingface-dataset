@@ -2,104 +2,96 @@
 
 ## Resumen
 
-CellGemma-E4B-Turbo-GGUF es una compilación cuantizada del modelo google/cellgemma-e4b, un modelo de lenguaje especializado en el dominio de célula única y transcriptómica. Lo publica Omega-Factory, un tercero que no es el autor original del modelo base, y su aportación consiste en generar pesos GGUF comprimidos (Q8_0, Q4_K_M y Q2_K) listos para su uso con llama.cpp y Ollama. El modelo base es un transformer denso de la familia Gemma 4 con 7.235.079.466 parámetros totales y una longitud de contexto declarada de 131.072 tokens.
+CellGemma-E4B-Turbo-GGUF es una versión comprimida y cuantizada del modelo denso google/cellgemma-e4b, publicada por Omega-Factory. El modelo base cuenta con 7.730.531.626 parámetros y una ventana de contexto declarada de 131.072 tokens. Esta distribución en formato GGUF está pensada para su uso con llama.cpp, llama-server y Ollama, e incluye tres niveles de cuantización (Q8_0, Q4_K_M e IQ2_M) con verificación SHA-256 de cada artefacto.
 
-La relevancia de esta ficha está en que permite ejecutar un modelo de dominio científico en infraestructura local sin necesidad de cargar los 15,48 GB de pesos BF16 originales: la variante recomendada Q4_K_M ocupa 6,80 GB en disco, un 56,1 % menos. No obstante, esa compresión tiene un coste medible en las tareas de dominio: la fidelidad del decodificador y la validez de los genes diferencialmente expresados caen alrededor de 10 puntos porcentuales respecto a la referencia BF16 en la evaluación pareada del propio autor.
+La particularidad de esta build es que no se limita a cuantizar: según la model card, se aplicó una poda estructural de las capas feed-forward del modelo denso antes de cuantizar, lo que reduce el footprint de 15,48 GB (BF16) a 7,37 GB en la variante recomendada Q4_K_M (52,4% menos). Esta poda tiene un coste medible en tareas de dominio específico: la fidelidad del decodificador cae del 100% al 61,50% y la validez de grados (deg_validity) del 100% al 72,50% en la evaluación pareada de 200 ítems.
 
-Se trata, por tanto, de un artefacto de despliegue y no de un modelo nuevo: no añade capacidades sobre el original, y su utilidad real depende de si el ahorro de memoria compensa la pérdida de precisión en el dominio transcriptómico.
+Es relevante ahora porque ofrece una vía práctica para desplegar un modelo de ~7,7B parámetros con contexto largo en hardware de consumo o en una sola GPU, a cambio de asumir una degradación documentada en tareas especializadas. La licencia Apache 2.0 (heredada del modelo base de Google) facilita su uso comercial, siempre que se respeten los términos del enlace de licencia de Gemma.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 E4B densa (PLE), 42 capas con atención deslizante de 512 y patrón 5:1 deslizante/global |
-| Parámetros totales | 7.235.079.466 |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens (según model card) |
-| Tipos de cuantización | Q8_0, Q4_K_M (recomendada), Q2_K; referencia BF16 |
-| Idiomas soportados | inglés (único idioma declarado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base original en safetensors/BF16 |
-| Anchura FFN | 10.240 → 8.704 (alineada a QK_K=256) |
-| Vocabulario | 282.240 tokens (extendido con genes) |
-| Tamaño del repositorio | 20,6 GB |
-| Modelo base | google/cellgemma-e4b (revisión 6212145e0131) |
+| Arquitectura | Dense (transformer denso), 42 capas, FFN width 10240 -> 10240 |
+| Parametros totales | 7.730.531.626 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | Q8_0, Q4_K_M (recomendada), IQ2_M |
+| Idiomas soportados | Inglés (en) según la model card |
+| Licencia | Apache 2.0 (license_link: ai.google.dev/gemma/apache_2) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia Gemma 4, designado E4B, con 42 capas que alternan atención deslizante de ventana 512 y atención global en proporción 5:1. La anchura de la capa feed-forward se reduce de 10.240 a 8.704 para alinearse con el bloque QK_K=256 de llama.cpp, y el vocabulario se amplía hasta 282.240 entradas para cubrir identificadores de genes, lo que explica en parte el tamaño del embedding y la naturaleza especializada del modelo. La model card menciona PLE (probablemente *per-layer embeddings*) como rasgo arquitectónico del base.
+El modelo base es un transformer denso de 42 capas con anchura de feed-forward de 10240, y 7.730.531.626 parámetros totales. La model card no detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo fases de RLHF o DPO; esa información corresponde al modelo original google/cellgemma-e4b y no se reproduce en esta distribución.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO; la model card de esta compilación no los detalla y remite al modelo base. La innovación técnica de esta publicación no está en el entrenamiento sino en la compresión: se ofrecen tres escalones de cuantización con verificación SHA-256 por fichero y una evaluación pareada ítem a ítem (test de McNemar) frente a los pesos BF16, con intervalos de confianza al 95 %. El autor advierte explícitamente de que el tamaño del artefacto es uso en disco y no un requisito medido de VRAM, y que la memoria en tiempo de ejecución depende del backend, el batch y la longitud de contexto.
+La innovación técnica de esta build es el proceso de derivación: Omega-Factory aplicó una poda estructural de las capas feed-forward del modelo denso y después cuantizó el resultado. La model card aclara que el campo `base_model_relation` del Hub solo admite los valores adapter, finetune, merge y quantized, ninguno de los cuales significa "pruned", por lo que se fijó como `quantized` y la derivación completa se documenta en el README. La revisión del modelo base utilizada es `6212145e0131d3744171739ea5232afc6aaa7c76`. Se incluyen parámetros de muestreo recomendados: temperatura 0,0 y semilla 42 para evaluación determinista, y temperatura 0,6-0,7 con min_p 0,01 para chat interactivo.
 
 ## Capacidades
 
-- Generación de texto en inglés con especialización en biología de célula única y transcriptómica.
-- Interpretación y generación de expresiones génicas y análisis de expresión diferencial (DEG), según las métricas de dominio declaradas (`decoder_fidelity`, `deg_validity`).
-- Razonamiento general y matemáticas: la matriz de evaluación incluye ARC-MC, GSM8K y MATH-500, aunque sin resultados publicados.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso.
-- Capacidades multilingües: solo inglés declarado; no hay evidencia de otros idiomas.
-- No se documentan modos especiales (thinking, visión, audio) en esta compilación.
-- Compatibilidad con endpoints de API compatibles con OpenAI a través de `llama-server`.
+- Generación de texto en inglés, con soporte de conversación multi-turno.
+- Razonamiento y resolución de problemas de matemáticas (evaluado con GSM8K y MATH-500, aunque sin resultados numéricos publicados en la información disponible).
+- Evaluación de conocimiento general tipo ARC-MC (sin resultados numéricos publicados).
+- Tareas de dominio específico del modelo base: fidelidad de decodificador y validez de grados (domain_cellgemma_decoder_fidelity y domain_cellgemma_deg_validity).
+- Compatible con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- No se documenta modo thinking ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Análisis exploratorio de datos de scRNA-seq en local: el modelo puede procesar descripciones de matrices de expresión y generar interpretaciones o resúmenes de genes marcadores, ejecutándose en una estación de trabajo sin GPU de datacenter gracias a los 6,80 GB de la variante Q4_K_M.
-- Anotación asistida de tipos celulares: dado un conjunto de genes diferencialmente expresados, el modelo puede proponer interpretaciones biológicas; conviene validar la salida porque la validez DEG cae a ~89,5 % frente al 100 % del BF16.
-- Prototipado de pipelines bioinformáticos: integración vía `llama-server` con API compatible con OpenAI para insertar el modelo como paso de resumen o razonamiento en un flujo existente de análisis transcriptómico.
-- Despliegue en entornos con restricciones de memoria: la variante Q2_K (6,12 GB) permite ejecutar el modelo en GPUs de consumo de gama alta o incluso en configuraciones con offload parcial a CPU, a costa de mantener la misma pérdida de precisión que Q4_K_M.
-- Docencia y experimentación: reproducir análisis de expresión génica en un portátil con GPU consumer usando Ollama (`ollama run hf.co/Omega-Factory/CellGemma-E4B-Turbo-GGUF`), sin depender de servicios en la nube.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye los tres escalones con hashes y métricas pareadas, lo que permite medir en el propio hardware el compromiso entre tamaño y fidelidad antes de fijar una variante en producción.
-- Generación de borradores de informes biológicos: con contexto de hasta 131.072 tokens, puede resumir documentos largos o múltiples resultados de análisis en una sola pasada, siempre que el contenido esté en inglés.
+- Despliegue en hardware de consumo: con la variante Q4_K_M (7,37 GB en disco) el modelo puede ejecutarse en GPUs de consumo con suficiente VRAM, usando `llama-cli -hf Omega-Factory/CellGemma-E4B-Turbo-GGUF:Q4_K_M -ngl 99` para descargar y ejecutar directamente.
+- Servicio de inferencia local con API HTTP: `llama-server -hf ... --port 8080` permite exponer el modelo como endpoint compatible con la API de llama.cpp para integrarlo en aplicaciones existentes.
+- Prototipado rápido con Ollama: `ollama run hf.co/Omega-Factory/CellGemma-E4B-Turbo-GGUF` facilita probar el modelo sin gestionar manualmente los ficheros GGUF.
+- Evaluación de tareas de dominio con contexto largo: los 131.072 tokens de contexto permiten procesar documentos extensos, aunque la degradación en tareas especializadas debe validarse con perfilado propio antes de producción.
+- Entornos con restricciones de memoria: la variante IQ2_M (6,93 GB) está etiquetada como "Constrained Edge" y es adecuada cuando el espacio es el factor limitante, asumiendo la pérdida de fidelidad documentada.
+- Investigación sobre efectos de la cuantización y poda: los datos de McNemar (flips "Broke"/"Fixed") y los intervalos de confianza al 95% permiten estudiar cómo se degrada un modelo denso bajo compresión agresiva.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son las métricas de dominio del autor sobre una muestra pareada de 200 ítems. No hay resultados de MMLU, HumanEval, GSM8K, MATH-500 ni ARC-MC (las columnas aparecen vacías en la matriz).
+La model card incluye una matriz de precisión y exactitud con evaluación pareada sobre 200 ítems. No se publican resultados numéricos de ARC-MC, GSM8K ni MATH-500 (aparecen como "—").
 
-| Variante | Tamaño en disco | Compresión | decoder_fidelity | deg_validity | Ítems rotos (Q4_K_M) |
-|---|---:|---|---:|---:|---:|
-| Base BF16 | 15,48 GB | 1,00x | 100,00 % | 100,00 % | — |
-| Q8_0 | 7,73 GB | 2,00x | 90,00 % (-10,00 pp) | 90,00 % (-10,00 pp) | 20 de 200 |
-| Q4_K_M | 6,80 GB | 2,28x | 89,50 % (-10,50 pp) | 89,50 % (-10,50 pp) | 21 de 200 |
-| Q2_K | 6,12 GB | 2,53x | 90,00 % (-10,00 pp) | 90,00 % (-10,00 pp) | 20 de 200 |
+| Variante | Tamano disco | Compresion | decoder_fidelity | deg_validity | Estado |
+|---|---:|---|---:|---:|---|
+| Base-BF16 | 15,48 GB | 1,00x | 100,00% | 100,00% | Baseline |
+| Q8_0 | 8,93 GB | 1,73x | 66,00% (-34,00 pp) | 72,00% (-28,00 pp) | Near-Lossless |
+| Q4_K_M | 7,37 GB | 2,10x | 61,50% (-38,50 pp) | 72,50% (-27,50 pp) | Recomendada |
+| IQ2_M | 6,93 GB | 2,23x | 63,50% (-36,50 pp) | 89,50% (-10,50 pp) | Constrained Edge |
 
-El intervalo de confianza al 95 % de la caída en Q4_K_M es [-14,76, -6,24] puntos porcentuales, lo que excluye el cero: la pérdida es estadísticamente significativa a ese tamaño de muestra. No se registraron ítems corregidos (`Fixed = 0`) en ninguna variante, solo ítems rotos. No se han publicado resultados de benchmarks generales en la información disponible.
+Detalle de flips McNemar para Q4_K_M: decoder_fidelity 123/200 correctos (77 rotos, 0 arreglados, -38,50 pp, IC 95% [-45,26, -31,74]); deg_validity 145/200 correctos (55 rotos, 0 arreglados, -27,50 pp, IC 95% [-33,70, -21,30]). En todos los niveles de cuantización el número de ítems "Fixed" es 0, lo que indica que la compresión no recupera aciertos perdidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no medida por el autor; el tamaño en disco (6,80 GB para Q4_K_M) es una cota inferior. Con KV cache para contexto largo, la VRAM real será superior y debe perfilarse.
-- El autor declara que la compilación se evaluó en una NVIDIA H100 80 GB HBM3, pero no implica que sea el mínimo necesario.
-- GPU recomendadas: no especificadas. Por tamaño, una RTX 4090 (24 GB) o RTX 3090 deberían acomodar Q4_K_M con contexto moderado; para 131.072 tokens de contexto habrá que dimensionar el KV cache y probablemente usar GPUs de 40-80 GB.
-- Cabe en GPU consumer: probablemente sí en gamas de 16-24 GB con Q4_K_M y contexto reducido; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama; no se mencionan vLLM ni TGI.
-- Offload recomendado: `-ngl 99 -fa on` (flash attention activada).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: la model card advierte que el tamaño del artefacto es uso de disco, no VRAM medida; el consumo real depende de arquitectura, backend, batch y longitud de contexto. Como referencia, Q4_K_M ocupa 7,37 GB en disco y Q8_0 8,93 GB.
+- GPU recomendadas: la build fue evaluada en una NVIDIA H200 según la descripción del repo. Para Q4_K_M se necesita una GPU con al menos ~8 GB de VRAM libre más el KV cache del contexto usado.
+- GPU de consumo: Q4_K_M e IQ2_M son candidatos para GPUs de consumo con 8-12 GB de VRAM, siempre validando el perfilado de memoria pico real.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, y cualquier backend compatible con GGUF.
+- Parámetros de ejecución sugeridos: `-ngl 99 -fa on` para offload completo a GPU con Flash Attention.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
-|---|---:|---|---|---|---|
-| CellGemma-E4B-Turbo-GGUF (este) | 7,24 B | 131.072 | Célula única / transcriptómica | Apache 2.0 | GGUF |
-| google/cellgemma-e4b (base) | 7,24 B | 131.072 | Célula única / transcriptómica | Apache 2.0 | safetensors BF16 |
-| Gemma 4 E4B (sin especializar) | ~7 B | no disponible | Generalista | Apache 2.0 | safetensors |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| CellGemma-E4B-Turbo-GGUF (Q4_K_M) | 7,73B (podado) | 131.072 | Apache 2.0 | GGUF | Poda FFN + cuantización, degradación documentada en dominio |
+| google/cellgemma-e4b (base BF16) | 7,73B | 131.072 | Apache 2.0 | safetensors (presumible) | Referencia de fidelidad 100% en tareas de dominio |
+| Alternativas de ~7-8B en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos comparativos en la información proporcionada |
 
-La comparación relevante es contra el propio modelo base: misma arquitectura y contexto, pero este build ocupa un 56,1 % menos y pierde entre 10 y 10,5 puntos porcentuales en las dos métricas de dominio publicadas. Frente a un Gemma 4 E4B generalista, la ventaja es el vocabulario extendido con genes y el ajuste al dominio; la desventaja, que solo cubre inglés y no se han publicado benchmarks generales que permitan situarlo. No se dispone de datos de otros modelos especializados en transcriptómica en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pérdida de precisión medible y estadísticamente significativa en tareas de dominio: ~10,5 pp en Q4_K_M, con 21 de 200 ítems que pasan de correctos a incorrectos y ninguno que se corrija.
-- La compresión no añade capacidades; cualquier limitación del modelo base se hereda íntegramente.
-- Solo inglés declarado; no apto para producción en castellano sin evaluación adicional.
-- Riesgo de alucinación en interpretaciones biológicas: la validez DEG baja al ~89,5 %, por lo que las salidas deben validarse con herramientas bioinformáticas antes de usarse en investigación o clínica.
-- No se documentan sesgos conocidos; al ser un modelo de dominio, los sesgos del corpus de entrenamiento (no descrito) son desconocidos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base google/cellgemma-e4b, ya que esta compilación es un derivado de terceros (Omega-Factory) y no está avalada por Google.
-- El tamaño en disco no equivale a VRAM: el KV cache para 131.072 tokens puede exceder con creces la memoria del modelo, especialmente en GPUs consumer.
-- La model card no documenta tool calling ni agentes; no asumir su disponibilidad.
-- El repositorio tiene 0 likes y 2.675 descargas en la fecha de consulta; es un artefacto reciente (diciembre de 2026) con poca validación comunitaria independiente.
+- Degradación significativa en tareas de dominio: la fidelidad del decodificador cae 38,50 pp y la validez de grados 27,50 pp en Q4_K_M respecto a BF16, con 0 ítems arreglados y decenas de ítems rotos.
+- La poda estructural de capas feed-forward no está representada correctamente en el campo `base_model_relation` del Hub; la derivación real solo se documenta en el README.
+- El modelo solo declara soporte de inglés; no se documentan capacidades multilingües.
+- Riesgo de alucinación: no cuantificado en la información disponible, pero inherente a modelos de este tamaño.
+- Sesgos conocidos: no documentados en la model card.
+- La licencia Apache 2.0 se hereda del modelo base, pero el enlace de licencia apunta a los términos específicos de Gemma (ai.google.dev/gemma/apache_2); conviene revisarlos antes de uso comercial.
+- El tamaño del artefacto no equivale a VRAM requerida: es imprescindible perfilar la memoria pico en el entorno de despliegue real.
+- Los benchmarks se basan en 200 ítems; los intervalos de confianza deben interpretarse con esa muestra limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Omega-Factory/CellGemma-E4B-Turbo-GGUF
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
 - Página de release y benchmarks: https://omega-factory.ai/models/cellgemma-e4b-turbo-gguf-v1
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia Gemma Apache 2.0: https://ai.google.dev/gemma/apache_2

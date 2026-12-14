@@ -2,102 +2,88 @@
 
 ## Resumen
 
-terminal-wrench-qwen es un ajuste fino (fine-tune) del checkpoint Qwen/Qwen3.5-4B, publicado por el usuario CK0607 en Hugging Face. El modelo está especializado en extracción de JSON estructurado sujeto a un esquema (schema-constrained structured JSON extraction), es decir, generar salidas JSON válidas y fieles a un esquema predefinido a partir de texto, documentos con OCR, imágenes y transcripciones de audio. Según la model card, se trata de un checkpoint concreto del entrenamiento (`S4-R9-q4b-r9d`) en precisión completa bf16, con la clase `Qwen3_5ForConditionalGeneration`.
+terminal-wrench-qwen es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-4B, publicado por el usuario CK0607 en Hugging Face. Se trata de un checkpoint de tipo `Qwen3_5ForConditionalGeneration` en precisión completa bf16, identificado internamente como `S4-R9-q4b-r9d`, con un total de 4.539.265.536 parámetros. El repositorio ocupa 9,1 GB y emplea la librería transformers con pesos en safetensors.
 
-El modelo parte de una arquitectura Qwen 3.5 de aproximadamente 4.539 millones de parámetros (4,54 mil millones) según los pesos safetensors del repositorio, que ocupa 9,1 GB. La model card menciona además un codificador de visión de unos 0,46 mil millones de parámetros (0,92 GB en VRAM), lo que confirma que el modelo base es multimodal image-text-to-text aunque el ajuste se centre en la extracción estructurada.
+El modelo se presenta con pipeline de generación de texto y etiquetas que incluyen image-text-to-text, lo que indica que conserva la torre de visión del modelo base multimodal de Qwen3.5, aunque las notas de servicio del autor recomiendan servir únicamente el decodificador de lenguaje para tareas de texto, OCR y transcripción. La model card es extremadamente escueta: no documenta el corpus de entrenamiento, el proceso de ajuste ni los datos de evaluación.
 
-Su relevancia práctica radica en el caso de uso: convertir documentos, OCR, audio y textos largos en JSON conforme a un esquema, con una tasa de éxito de parseo JSON del 99,77 % reportada por el autor. Es un modelo de nicho, sin descargas ni likes en el momento de la consulta, y con licencia e idiomas no especificados en la información disponible.
+Su relevancia actual es limitada pero concreta: ofrece un checkpoint de 4B parámetros derivado de una familia reciente (Qwen3.5) que puede desplegarse en hardware de consumo y en vLLM con un ahorro documentado de aproximadamente 0,46B parámetros (0,92 GB de VRAM) al omitir el codificador visual. Al carecer de licencia declarada y de benchmarks publicados, debe tratarse como un artefacto experimental a evaluar antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal de la familia Qwen 3.5 (`Qwen3_5ForConditionalGeneration`), con codificador de visión |
-| Parametros totales | 4.539.265.536 (4,54 mil millones) |
+| Arquitectura | Transformer decoder-only multimodal (Qwen3_5ForConditionalGeneration), con torre de vision y decodificador de lenguaje |
+| Parametros totales | 4.539.265.536 (4,54B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; pesos publicados en bf16 (safetensors) |
+| Tipos de cuantizacion | no disponible en la informacion del repositorio; los pesos se publican en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint Qwen/Qwen3.5-4B, con la arquitectura `Qwen3_5ForConditionalGeneration`, que combina un modelo de lenguaje de unos 4,54 mil millones de parámetros con un codificador de visión de aproximadamente 0,46 mil millones de parámetros. El autor indica que el checkpoint publicado corresponde a la iteración `S4-R9-q4b-r9d` en bf16 completo. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados, ni si se aplicaron técnicas de RLHF o DPO.
+El checkpoint deriva de Qwen/Qwen3.5-4B y mantiene la clase `Qwen3_5ForConditionalGeneration`, es decir, una arquitectura de transformer decoder-only con un codificador de visión acoplado para entrada image-text-to-text. El identificador interno `S4-R9-q4b-r9d` sugiere una iteración de entrenamiento concreta, pero la model card no detalla la composición del dataset, el número de tokens de ajuste, ni si se aplicaron técnicas de RLHF, DPO o supervisión específica.
 
-La innovación principal declarada es la especialización en salidas estructuradas: el modelo está optimizado para generar JSON que respete un esquema, incluyendo la fidelidad de los valores extraídos (Value Token F1 / Faithfulness). El autor recomienda decodificación greedy (`temperature=0.0`) y desactivar el modo de razonamiento (`enable_thinking=False`) en la plantilla de chat. Para servir en vLLM con entradas de solo texto, OCR o transcripciones, sugiere la opción `--language-model-only`, que evita cargar el codificador de visión no utilizado y ahorra unos 0,92 GB de VRAM sin pérdida de precisión según sus pruebas.
+La única innovación operativa documentada por el autor es la posibilidad de omitir la torre de visión al servir el modelo en vLLM mediante el flag `--language-model-only`, lo que elimina unos 0,46B parámetros y 0,92 GB de VRAM sin pérdida de precisión declarada para tareas de texto. No se aportan datos sobre atención, decodificación especulativa ni otras optimizaciones internas.
 
 ## Capacidades
 
-- Extracción de JSON estructurado sujeto a esquema a partir de texto plano.
-- Extracción desde documentos procesados con OCR e imágenes (image-text-to-text).
-- Extracción desde transcripciones de audio (según la model card, con rendimiento notablemente inferior).
-- Procesamiento de documentos largos con múltiples campos.
-- Generación de texto y conversación (pipeline text-generation, tag conversational).
-- Salidas estructuradas (structured-output) y extracción JSON (json-extraction).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Modo de razonamiento configurable mediante la plantilla de chat (etiquetas think), desaconsejado por el autor para esta tarea.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Capacidades multilingües: no disponible en la información.
+- Generación de texto conversacional, con plantilla de chat propia del ecosistema Qwen.
+- Procesamiento image-text-to-text heredado del modelo base, con codificador visual incluido en el checkpoint.
+- Tareas de OCR y transcripción, según las notas de servicio del autor.
+- Modo de razonamiento configurable: el autor recomienda `enable_thinking=False` en la plantilla de chat, lo que implica soporte de etiquetas think en el modelo base.
+- Decodificación greedy recomendada (`temperature=0.0`) para un comportamiento determinista.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Cobertura multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Extracción de datos de facturas y albaranes: el modelo recibe el texto OCR de un documento y devuelve un JSON con campos como emisor, CIF, fecha, base imponible e IVA, ajustándose al esquema definido por la aplicación.
-- Procesamiento de formularios escaneados: a partir de la imagen o del OCR, se extraen campos estructurados para volcarlos directamente en una base de datos o ERP, aprovechando la capacidad image-text-to-text del modelo base.
-- Digitalización de contratos y documentos legales multi-campo: el modelo maneja documentos largos con muchos campos y genera un JSON con partes, fechas, cláusulas y cuantías, con una fidelidad de valores reportada del 89,31 % (Value Token F1).
-- Enriquecimiento de tickets de soporte: convertir correos o mensajes de texto libre en JSON con categoría, prioridad, producto y descripción, para alimentar sistemas de ticketing automatizados.
-- Extracción de entidades de transcripciones: aunque el rendimiento en audio es bajo (19,41 % en el split de audio), puede usarse en pipelines donde la transcripción ya viene de un ASR externo y el modelo solo estructura el texto.
-- Integración en pipelines de datos con vLLM: servir el modelo con `--language-model-only` para tareas de solo texto y ahorrar VRAM, con decodificación greedy para maximizar la estabilidad del JSON generado.
-- Validación y normalización de registros: dado un esquema fijo, el modelo puede reformatear registros desestructurados en JSON canónico con una tasa de parseo del 99,77 %, reduciendo errores en etapas posteriores.
+- Extracción de texto en documentos escaneados: el modelo conserva el codificador visual y puede procesar imágenes para OCR, sirviéndose en vLLM con el codificador activo cuando la tarea lo requiera.
+- Transcripción y post-procesado de texto: con `--language-model-only` se obtiene un decodificador de 4B parámetros ligero, adecuado para limpiar, estructurar o resumir transcripciones sin cargar la torre de visión.
+- Asistente conversacional de bajo coste: los 4,54B parámetros permiten ejecución en una sola GPU de consumo, con decodificación greedy para respuestas reproducibles en entornos de prueba.
+- Servicio de generación de texto en vLLM: la recomendación explícita de `--language-model-only` reduce la huella de VRAM en 0,92 GB, lo que facilita el despliegue en GPUs con memoria ajustada.
+- Prototipado de pipelines multimodales: al ser un checkpoint image-text-to-text, sirve para validar flujos de entrada imagen-salida texto antes de migrar a modelos mayores.
+- Evaluación comparativa de fine-tunes: útil como referencia de ajuste sobre Qwen3.5-4B en experimentos internos, siempre que se validen sus salidas contra el modelo base.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card:
-
-| Benchmark / split | Resultado |
-|---|---:|
-| StructOutputBench (ponderado, 5.324) | 83,87 % |
-| StructOutputBench (sin ponderar, 1.840) | 82,92 % |
-| Texto (`val-clean`, n=1.679) | 86,03 % |
-| OCR de imagen (`image-holdout`, n=104) | 67,55 % |
-| Transcripción de audio (`audio-holdout`, n=57) | 19,41 % |
-| Value Token F1 / Faithfulness (5.324 ponderado) | 89,31 % |
-| Éxito de parseo JSON (5.324 ponderado) | 99,77 % |
-| `doc-eval-v3` (n=158) | 68,39 % |
-| `lxb-sliced` (n=97) | 59,29 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: alrededor de 9 GB solo para los pesos (4,54 mil millones de parámetros), más overhead de activaciones y caché KV; el repositorio ocupa 9,1 GB.
-- VRAM con `--language-model-only` en vLLM: se ahorran aproximadamente 0,92 GB al no cargar el codificador de visión.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, encaja en GPUs con 16 GB o más (RTX 4090, A10, L4 con cuantización) y en A100/H100 para mayor throughput.
-- ¿Cabe en GPU de consumo? Sí, en bf16 cabe en una RTX 4090 de 24 GB; en GPUs de 16 GB requeriría cuantización, cuyos formatos no están documentados en la información disponible.
-- Opciones de despliegue: transformers (librería declarada) y vLLM (el autor menciona la opción `--language-model-only`). No se confirman llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en bf16: aproximadamente 9,1 GB solo para pesos (4,54B parámetros × 2 bytes), más overhead de activaciones y caché KV.
+- VRAM estimada con `--language-model-only`: alrededor de 8,2 GB para pesos del decodificador (ahorro declarado de 0,92 GB).
+- Cuantización a 8 bits: unos 4,5 GB de pesos; a 4 bits: unos 2,3 GB, aunque el repositorio no publica versiones GGUF ni cuantizadas.
+- GPU recomendadas: A100 o H100 para servicio concurrente en bf16; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en bf16 sin problemas de memoria.
+- GPU de consumo: cabe en tarjetas con 12 GB o más en bf16; en 8 GB requeriría cuantización no publicada por el autor.
+- Despliegue: transformers de forma nativa; vLLM con el flag `--language-model-only` para texto; llama.cpp u Ollama no están documentados para este checkpoint.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| terminal-wrench-qwen | 4,54 mil millones | no disponible | Extracción JSON estructurada | no disponible | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-4B (base) | ~4,54 mil millones | no disponible | Modelo general multimodal | no disponible | Hugging Face |
-| Otros fine-tunes de extracción JSON | no disponible | no disponible | Extracción estructurada | no disponible | no disponible |
+| terminal-wrench-qwen | 4,54B | no disponible | no disponible | safetensors bf16 | Fine-tune de Qwen3.5-4B, sin benchmarks |
+| Qwen/Qwen3.5-4B | 4B (aprox.) | no disponible | no disponible | safetensors | Modelo base del que deriva; referencia directa |
+| Modelos de 4B de la familia Qwen3 | no disponible | no disponible | no disponible | safetensors, GGUF | Alternativa de misma escala, sin datos verificados en esta ficha |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada.
+La comparación con alternativas externas no puede completarse con datos verificados en la información disponible; la referencia más fiable es el propio modelo base Qwen/Qwen3.5-4B.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en transcripciones de audio (19,41 %), por lo que no es adecuado como extractor principal sobre audio sin un ASR previo fiable.
-- Rendimiento moderado en OCR de imagen (67,55 %) y en `doc-eval-v3` (68,39 %) y `lxb-sliced` (59,29 %), lo que indica margen de error en documentos reales.
-- Riesgo de alucinación en valores extraídos: aunque el Value Token F1 es del 89,31 %, un 10 % de valores pueden ser incorrectos; conviene validar contra el esquema y contra fuentes.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
-- Longitud de contexto no disponible; el rendimiento en documentos largos no está cuantificado más allá de los splits reportados.
-- Modelo con 0 descargas y 0 likes: poca validación comunitaria y sin garantías de mantenimiento.
-- El autor recomienda greedy y `enable_thinking=False`; usar otras configuraciones puede degradar la calidad del JSON.
-- No hay información sobre sesgos conocidos.
+- Ausencia total de licencia declarada: no se puede asumir uso comercial permitido; es un riesgo legal directo para producción.
+- Sin benchmarks ni evaluación publicada: no hay evidencia de que el ajuste fino mejore al modelo base en ninguna tarea.
+- Model card mínima: no se documentan datos de entrenamiento, sesgos, idiomas ni composición del corpus, lo que impide auditar el modelo.
+- Riesgo de alucinación inherente a un modelo de 4B parámetros sin evaluación de fidelidad.
+- El modo de razonamiento debe desactivarse según el autor; activarlo sin validación puede degradar la calidad de las respuestas.
+- La recomendación de decodificación greedy limita la diversidad; usos creativos requieren ajuste manual no documentado.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo.
+- El checkpoint incluye la torre de visión; servirla innecesariamente desperdicia 0,92 GB de VRAM.
+- Solo 51 descargas y 0 likes en el momento de la consulta: comunidad de validación prácticamente inexistente.
+- Fecha de creación futura en los metadatos (2026-12-11), lo que sugiere posibles inconsistencias en el registro del repositorio.
 
 ## Enlaces
 

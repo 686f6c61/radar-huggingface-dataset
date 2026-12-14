@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "University Medical Center in Phoenix, AZ - Banner Health",
-      "url": "https://www.bannerhealth.com/locations/phoenix/banner-university-medical-center-phoenix",
-      "snippet": "Banner - University Medical Center in Phoenix, AZ offers a wide range of medical services to those in the surrounding area. Visit …"
-    },
-    {
-      "title": "Dignity Health St. Joseph's Hospital and Medical Center",
-      "url": "https://www.commonspirit.org/find-a-location/dignity-health-st-josephs-hospital-and-medical-center-1344",
-      "snippet": "Dignity Health St. Joseph’s Hospital and Medical Center in Phoenix is one of Arizona’s largest and most comprehensive not-for-profit …"
-    },
-    {
-      "title": "Best Hospitals near Phoenix, AZ | US News Best Hospitals",
-      "url": "https://health.usnews.com/best-hospitals/area/phoenix-az",
-      "snippet": "Here you can find information about and compare hospitals in the Phoenix, Arizona metropolitan area. Hospitals are ordered …"
-    },
-    {
-      "title": "Valleywise Health Medical Center in Phoenix, AZ | Valleywise",
-      "url": "https://valleywisehealth.org/locations/valleywise-health-medical-center/",
-      "snippet": "This location is home to many specialty clinics and departments that offer the dedicated care you may need in a crisis, including our …"
-    },
-    {
-      "title": "Mayo Clinic Hospital — Phoenix",
-      "url": "https://www.mayoclinic.org/patient-visitor-guide/arizona/campus-buildings-maps/mayo-clinic-hospital",
-      "snippet": "Learn more about Mayo Clinic Hospital in Phoenix, Arizona."
-    }
-  ]
+  "sources": []
 }

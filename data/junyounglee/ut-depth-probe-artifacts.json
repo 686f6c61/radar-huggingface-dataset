@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Junyong Lee - Google Scholar",
-      "url": "https://scholar.google.com/citations?user=sOWWNQcAAAAJ",
-      "snippet": "‪Staff Research Scientist, AI-Center Toronto, Samsung Electronics‬ - ‪‪Cited by 973‬‬ - ‪Computational Photography‬ - ‪Image Processing‬ - ‪Image Restoration‬ - ‪Computer Vision‬"
-    },
-    {
-      "title": "‪Jun-Young Lee‬ - ‪Google Scholar‬",
-      "url": "https://scholar.google.com/citations?user=ma744yUAAAAJ&hl=en",
-      "snippet": "‪Seoul National University‬ - ‪‪Cited by 299‬‬ - ‪Robotics‬ - ‪Mechanical engineering‬"
-    },
-    {
-      "title": "ORCID",
-      "url": "https://orcid.org/0000-0001-6454-2990",
-      "snippet": "ORCID ... ORCID"
-    },
-    {
-      "title": "GitHub - apple/ml-depth-pro: Depth Pro: Sharp Monocular Metric Depth in ...",
-      "url": "https://github.com/apple/ml-depth-pro",
-      "snippet": "Our model, Depth Pro, synthesizes high-resolution depth maps with unparalleled sharpness and high-frequency details. The predictions are metric, with absolute scale, without relying on the availability of metadata such as camera intrinsics. And the model is fast, producing a 2.25-megapixel depth map in 0.3 seconds on a standard GPU."
-    },
-    {
-      "title": "Artefacts.ai",
-      "url": "https://artefacts.ai/",
-      "snippet": "Artefacts is a 3D AI toolkit that enables users to effortlessly transform text or 2D images into 3D assets. Unleash your creativity with Artefacts - the future of 3D content creation."
-    }
-  ]
+  "sources": []
 }

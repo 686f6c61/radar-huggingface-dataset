@@ -2,56 +2,55 @@
 
 ## Resumen
 
-MudraForge Tax T1 Encoder es un codificador de lenguaje estatutario de dominio especifico, con 3.322.986 parametros (3,32 M), desarrollado por MudraForge como backbone de representacion de la etapa 0 (Stage 0) del sistema law2code. Su funcion no es generar texto, sino producir representaciones contextualizadas de 256 dimensiones para fragmentos de normativa fiscal de India y Estados Unidos, que despues alimentan etapas posteriores de un pipeline de traduccion de ley a codigo. El modelo se distribuye en PyTorch y ONNX (opset 17), con licencia Apache 2.0.
+MudraForge Tax T1 Encoder es un codificador de representaciones (encoder) de dominio especifico para lenguaje estatutario fiscal de India y Estados Unidos, desarrollado por MudraForge. No es un modelo generativo: su funcion es producir representaciones contextualizadas de 256 dimensiones por token, que actuan como backbone de la etapa 0 (Stage 0) del sistema law2code, un pipeline que traduce disposiciones legales a codigo. Con 3,41 millones de parametros en el backbone y 4,43 millones en total, es un modelo extremadamente compacto, pensado para ejecutarse en CPU y encadenarse con etapas posteriores mas costosas.
 
-La relevancia de este modelo es acotada y muy especifica: no compite con modelos de proposito general, sino que resuelve el problema de codificar lenguaje legal con alta sensibilidad a numeros, porcentajes, referencias cruzadas y operadores deonticos (obligacion, permiso, prohibicion). Para ello emplea un objetivo de Masked Language Modeling "saliente" que prioriza esos elementos durante el preentrenamiento, en lugar de enmascarar tokens de forma uniforme.
+La arquitectura combina cuatro componentes: una CNN sobre bytes UTF-8 (Char-CNN), un hash de subwords de 4 gramos con 8192 cubos, un vector de geometria discursiva de 36 dimensiones por token y un transformer que fusiona todo ello. El entrenamiento se hizo con enmascaramiento saliente (salient MLM) sobre 15.904 documentos estatutarios fiscales, priorizando numeros, porcentajes, referencias cruzadas y operadores deonticos.
 
-Con 3,3 M de parametros, el modelo es extremadamente ligero (18,1 MB en PyTorch, 13,73 MB en ONNX) y esta pensado para ejecutarse en CPU o en hardware muy modesto como componente de un pipeline mayor. No dispone de model card con datos de contexto maximo, idiomas declarados ni benchmarks publicos externos.
+Su relevancia practica esta en el nicho: el parsing de texto legal tributario exige sensibilidad a cifras y remisiones normativas que un tokenizador BPE generico diluye. Este encoder se publica con pesos en PyTorch y ONNX (opset 17), licencia Apache 2.0 y un checkpoint de apenas 18,1 MB, lo que facilita su integracion en pipelines de extraccion de obligaciones fiscales sin infraestructura GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador transformer (encoder) con entradas multimodales: tokens, bytes UTF-8, hashes de subwords y geometria de discurso; detalles de capas y dimensiones internas no disponibles |
-| Parametros totales | 3.322.986 (3,32 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuyen pesos en precision original PyTorch y ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No disponible (el corpus de entrenamiento cubre normativa fiscal de India y EE. UU., pero no se declaran idiomas) |
+| Arquitectura | Encoder hibrido: Char-CNN + hash de subwords + geometria discursiva (36D) + transformer |
+| Parametros totales | 4.433.456 (4,43 M): 3.414.064 de backbone + 1.019.392 de tabla de palabras MLM |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (corpus declarado: disposiciones fiscales de India y EE. UU.) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`, 18,1 MB) y ONNX (opset 17, 13,73 MB) |
-| Dimension de salida | 256 (hidden states por token) |
-| Vocabulario de entrada | IDs de token, bytes UTF-8 por token (hasta 30), hashes de 4-gramas (8.192 buckets), 36 features de geometria, indice de clausula |
+| Formato de pesos | PyTorch (.pt) y ONNX (opset 17) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador tipo transformer que recibe cinco flujos de entrada por token: IDs de vocabulario (`w_ids`), IDs de bytes UTF-8 acotados a 30 por token (`c_mat`), hashes de 4-gramas de subword con 8.192 buckets (`sw_ids`), un vector de 36 dimensiones de geometria de discurso y puntuacion (`g_feat`) y un indice de clausula (`c_idx`). Esta combinacion sugiere un diseno orientado a preservar informacion que los tokenizadores habituales pierden en texto legal: cifras exactas, porcentajes, referencias cruzadas y estructura de clausulas. La salida es un tensor `float32[batch, seq_len, 256]` de representaciones contextualizadas.
+El modelo es un encoder no generativo que recibe cinco tensores de entrada: identificadores de vocabulario (`w_ids`), matriz de bytes UTF-8 por token con longitud maxima 30 (`c_mat`), cuatro IDs de hash de subword de 4 gramos sobre 8192 cubos (`sw_ids`), 36 caracteristicas de geometria discursiva y de puntuacion (`g_feat`) y un indice de clausula por token (`c_idx`). La salida son estados ocultos de 256 dimensiones por token. La combinacion de Char-CNN y hash de subwords evita depender de un vocabulario cerrado, algo util en texto legal con variantes ortograficas, cifras y abreviaturas.
 
-El preentrenamiento se realizo sobre el subconjunto fiscal del Unlabeled Statutory Tax Corpus (`corpus_2_5m.jsonl`), con 15.904 documentos estatutarios (64,7 MB) de India y EE. UU. El objetivo fue Salient Masked Language Modeling durante 8.000 pasos, priorizando el enmascaramiento de numeros estatutarios, porcentajes, referencias cruzadas y operadores deonticos. Las metricas internas reportadas por el autor son: perdida MLM final de 0,7644, perplejidad de 2,15, precision top-1 de 80,27 % y top-5 de 94,03 %. No se documenta uso de RLHF, DPO ni fases de ajuste supervisado.
+El entrenamiento uso el corpus no etiquetado `corpus_2_5m.jsonl` (subconjunto fiscal), con 15.904 documentos estatutarios y 64,7 MB, durante 8.000 pasos de MLM saliente. La innovacion declarada es la ponderacion del enmascaramiento hacia numeros, porcentajes, referencias cruzadas y operadores deonticos, que son precisamente los elementos que determinan la semantica de una obligacion fiscal. No se mencionan fases de RLHF ni DPO, coherente con un objetivo puramente de representacion. No se especifica el numero total de tokens procesados ni la composicion detallada del dataset.
 
 ## Capacidades
 
-- Codificacion contextual de texto legal: genera representaciones de 256 dimensiones por token para fragmentos de normativa fiscal.
-- Sensibilidad a elementos criticos del dominio: el objetivo de entrenamiento prioriza numeros, porcentajes, referencias cruzadas y operadores deonticos.
-- Procesamiento de estructura de clausulas: la entrada `c_idx` permite al modelo distinguir el indice de clausula de cada token.
-- Representacion a nivel de byte y subword: combina bytes UTF-8 y hashes de 4-gramas, lo que reduce la dependencia de un tokenizador concreto.
-- Exportacion a ONNX: permite despliegue en runtime ONNX con paridad numerica verificada (diferencia maxima en CPU de 2,62e-06 respecto a PyTorch).
-- No es un modelo generativo: no produce texto, no soporta tool calling, no implementa razonamiento multi-paso ni agentes, y no tiene capacidades de vision o audio.
-- Capacidades multilingues: no documentadas.
+- Generacion de representaciones contextualizadas de 256 dimensiones por token para texto legal fiscal.
+- Parsing de disposiciones estatutarias con atencion preferente a cifras, porcentajes y referencias cruzadas.
+- Deteccion implicita de operadores deonticos (obligacion, permiso, prohibicion) gracias al enmascaramiento saliente.
+- Codificacion robusta a variaciones ortograficas mediante Char-CNN sobre bytes UTF-8 y hash de subwords.
+- Segmentacion por clausulas a traves de la entrada `c_idx`.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso por si mismo.
+- No dispone de capacidades de vision ni audio.
+- Capacidades multilingues: no disponibles; el corpus declarado cubre India y EE. UU.
 
 ## Casos de uso
 
-- Backbone de representacion en pipelines de ley a codigo: el modelo actua como etapa 0 del sistema law2code, convirtiendo fragmentos de normativa fiscal en vectores de 256 dimensiones que alimentan etapas posteriores de parsing y generacion de codigo. Es adecuado por su especializacion en lenguaje estatutario y su bajo coste computacional.
-- Extraccion de caracteristicas para clasificacion de clausulas fiscales: las representaciones por token pueden alimentar clasificadores ligeros que etiqueten obligaciones, exenciones o tipos impositivos en documentos de India y EE. UU.
-- Deteccion y normalizacion de referencias cruzadas: gracias al enmascaramiento saliente de referencias y numeros, el encoder puede usarse para localizar y resolver remisiones entre secciones de una ley.
-- Busqueda semantica sobre corpus normativo: generar embeddings de fragmentos estatutarios para un motor de recuperacion en un asistente de consulta fiscal, ejecutable en CPU por su tamano reducido.
-- Preprocesamiento en herramientas de cumplimiento normativo: servir como extractor de caracteristicas en sistemas que comparan redacciones de leyes o detectan cambios entre versiones de una norma.
-- Despliegue en entornos con recursos limitados: con 13,73 MB en ONNX y ejecucion en CPU, puede integrarse en servicios de validacion documental sin GPU, por ejemplo en la fase de ingesta de un sistema de gestion fiscal.
-- Prototipado e investigacion en NLP legal: como modelo pequeno y de licencia permisiva, sirve de base para experimentos de domain adaptation sobre normativa fiscal sin requerir infraestructura de entrenamiento costosa.
+- Extraccion de obligaciones fiscales: el encoder produce representaciones por token que alimentan un clasificador posterior para etiquetar sujetos, hechos imponibles y plazos en articulos tributarios, aprovechando la ponderacion de numeros y referencias cruzadas.
+- Normalizacion de citas normativas: al resaltar referencias cruzadas en el entrenamiento, sirve como etapa previa para resolver remisiones entre articulos de un mismo cuerpo legal.
+- Preprocesamiento en pipelines law2code: actua como Stage 0 de bajo coste antes de etapas generativas mas caras, reduciendo el volumen de texto que llega al modelo grande.
+- Indexacion semantica de corpus legales: sus embeddings de 256 dimensiones permiten construir busquedas por similitud sobre bases de normativa fiscal sin GPU.
+- Deteccion de cifras y tipos impositivos: util para validar que un porcentaje o umbral extraido de un documento coincide con el texto original.
+- Despliegue en entornos con recursos limitados: con 18,1 MB en PyTorch y 13,73 MB en ONNX, cabe en dispositivos edge o en contenedores sin acelerador, por ejemplo para preprocesar documentos en un servicio de cumplimiento normativo.
+- Filtrado y deduplicacion de corpus legales: las representaciones permiten agrupar fragmentos estatutarios casi identicos antes de un entrenamiento mayor.
 
 ## Benchmarks y rendimiento
 
-El autor publica unicamente metricas internas de entrenamiento, no benchmarks estandar comparables con otros modelos.
+Solo se han publicado metricas internas de entrenamiento, no evaluaciones comparativas estandar.
 
 | Metrica | Valor |
 |---|---|
@@ -60,42 +59,41 @@ El autor publica unicamente metricas internas de entrenamiento, no benchmarks es
 | Perplejidad (PPL) | 2,15 |
 | Precision top-1 de token | 80,27 % |
 | Precision top-5 de token | 94,03 % |
-| Diferencia maxima ONNX vs PyTorch (CPU) | 2,62e-06 |
+| Diferencia maxima CPU en ONNX Runtime | 2,62e-06 |
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Las cifras anteriores corresponden al objetivo MLM sobre el corpus de entrenamiento y no son comparables con evaluaciones de modelos generativos.
+No se han publicado resultados en MMLU, HumanEval, GSM8K ni en tareas de evaluacion legal estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision FP32; el checkpoint PyTorch ocupa 18,1 MB y el ONNX 13,73 MB, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; cualquier GPU con al menos 1 GB de memoria es suficiente. Funciona en CPU sin problema.
-- Cabe en GPU consumer: si, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.), e incluso en dispositivos de borde.
-- Opciones de despliegue: PyTorch nativo y ONNX Runtime (opset 17). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM: no aplica en la practica; el checkpoint completo ocupa 18,1 MB en PyTorch y 13,73 MB en ONNX, por lo que la inferencia cabe en memoria de sistema.
+- GPU recomendadas: ninguna especifica; el modelo esta pensado para CPU. Cualquier GPU consumer (por ejemplo, una RTX 3060 o superior) lo ejecutaria con holgura, pero no aporta ventaja significativa.
+- Cabe en cualquier GPU consumer y en CPU de un solo nucleo para lotes pequenos.
+- Opciones de despliegue: PyTorch nativo y ONNX Runtime (opset 17, verificado en CPU). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con un encoder no generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion facilitada. Los encoders legales de dominio especifico de tamano similar (por ejemplo, variantes de Legal-BERT o modelos legales compactos) no aparecen referenciados en la model card ni en los metadatos, y no se aportan datos de rendimiento que permitan una comparacion rigurosa. Por tanto, la comparativa se considera no disponible.
+| Modelo | Parametros | Contexto | Dominio | Licencia | Formatos |
+|---|---|---|---|---|---|
+| MudraForge Tax T1 Encoder | 4,43 M | no disponible | Fiscal India/EE. UU. | Apache 2.0 | PyTorch, ONNX |
+| Legal-BERT | no disponible en la informacion | no disponible | Legal general | no disponible | no disponible |
+| Modelos encoder legales genericos | no disponible | no disponible | Legal general | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MudraForge Tax T1 Encoder | 3,32 M | No disponible | Apache 2.0 | Hugging Face (PyTorch, ONNX) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos verificados de benchmarks ni de especificaciones de los modelos alternativos en la informacion proporcionada; la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo no generativo: no produce texto ni responde a instrucciones; solo emite representaciones vectoriales. No debe evaluarse como un LLM.
-- Dominio muy restringido: entrenado exclusivamente sobre normativa fiscal de India y EE. UU.; su comportamiento fuera de ese dominio no esta documentado.
-- Idiomas no declarados: aunque el corpus es de India y EE. UU., no se especifica que idiomas cubre ni como rinde en textos en otros idiomas.
-- Longitud de contexto no documentada: se desconoce el maximo de tokens por secuencia, lo que impide planificar su uso en documentos largos sin validacion previa.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero las representaciones pueden no capturar matices legales fuera de los patrones vistos en entrenamiento; cualquier uso en produccion legal requiere validacion humana.
-- Sesgos: no se documentan analisis de sesgo; el corpus se limita a dos jurisdicciones, lo que puede introducir sesgo geografico y normativo.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; no se documentan restricciones adicionales.
-- Madurez: el repositorio no registra descargas ni likes, y las metricas publicadas son internas y no verificadas de forma independiente; debe tratarse como un componente experimental.
-- Dependencia del pipeline law2code: el modelo esta disenado como etapa 0 de un sistema mayor; su utilidad aislada fuera de ese pipeline no esta demostrada.
+- Modelo de representacion, no generativo: no puede responder preguntas ni producir texto por si solo.
+- Entrenado exclusivamente en un subconjunto fiscal de India y EE. UU.; su comportamiento fuera de ese dominio no esta documentado.
+- Las metricas publicadas son de entrenamiento interno (perdida MLM, precision de token), no de tareas downstream, por lo que no garantizan calidad en extraccion o clasificacion reales.
+- Riesgo de sobreajuste al estilo de redaccion del corpus de 15.904 documentos; la generalizacion a otras jurisdicciones o reformas posteriores es desconocida.
+- No se documentan sesgos; al tratar normativa fiscal, puede heredar sesgos de representacion de jurisdicciones o sectores sobrerrepresentados en el corpus.
+- La longitud de contexto no esta publicada, lo que impide planificar el troceado de documentos largos con precision.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre exactitud legal; no debe usarse como asesoramiento fiscal sin validacion humana.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MudraForge/law2code-tax-t1-encoder-3.3m
+- Demo law2code (Space): https://huggingface.co/spaces/yamero999/law2code
 - Dataset del corpus: https://huggingface.co/datasets/MudraForge/law2code-corporate-f1-corpus
-- Demo del sistema law2code (Space): https://huggingface.co/spaces/yamero999/law2code
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.

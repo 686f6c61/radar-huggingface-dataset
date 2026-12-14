@@ -52,6 +52,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "winvoker/turkish-sentiment-analysis-dataset (+ irrelevant)",
+      "metric": "Accuracy",
+      "value": 0.9412
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "winvoker/turkish-sentiment-analysis-dataset (+ irrelevant)",
+      "metric": "Macro-F1",
+      "value": 0.9198
+    }
+  ],
   "sources": []
 }

@@ -2,93 +2,94 @@
 
 ## Resumen
 
-TheWhisper-Large-V3-Turbo es una variante optimizada del modelo de reconocimiento automático del habla (ASR) Whisper Large V3 Turbo de OpenAI, desarrollada por TheStage AI. El objetivo es claro: llevar un modelo de transcripción multilingüe de alta calidad a entornos de tiempo real, baja latencia y bajo consumo en plataformas muy diversas, incluyendo GPUs NVIDIA, Apple Silicon (CoreML / Neural Engine) y dispositivos Android con Qualcomm Snapdragon. Frente al Whisper original, que resulta pesado para inferencia en dispositivo, esta versión aplica un proceso de compresión y compilación selectiva por capas mediante la herramienta propietaria ANNA (Automated Neural Networks Accelerator).
+TheWhisper-Large-V3-Turbo es una variante optimizada y cuantizada de Whisper Large V3 Turbo de OpenAI, distribuida por TheStage AI dentro de su familia de modelos "Elastic". El modelo base es un transformer encoder-decoder para reconocimiento automatico del habla (ASR) con aproximadamente 809 millones de parametros, disenado originalmente por OpenAI para transcripcion multilingue. TheStage AI aplica su compilador DNN y tecnicas de compresion selectiva por capas para producir una serie de variantes (XL, L, M, S) que intercambian calidad por latencia y tamano, manteniendo la interfaz de Hugging Face Transformers.
 
-El modelo pertenece a la familia "ElasticModels", que ofrece cuatro variantes de compromiso entre tamaño, latencia y calidad: XL (matemáticamente equivalente, solo compilada), L (pérdida inferior al 1 %), M (degradación menor al 1,5 %) y S (la más rápida, con degradación menor al 2 %). Esta escalera permite elegir el punto de operación según el hardware y el presupuesto de latencia. El checkpoint subyacente conserva la arquitectura encoder-decoder transformer de Whisper y sus 808,9 millones de parámetros, y mantiene el soporte multilingüe de 99 idiomas del modelo base, aunque la model card lista explícitamente 27 idiomas en el campo `language`.
+La propuesta de valor es el despliegue en tiempo real y con bajo consumo en multiples plataformas: GPUs NVIDIA (CUDA), Apple Silicon (CoreML y Neural Engine) y Android con Qualcomm Snapdragon. El repositorio incluye pesos en safetensors, ONNX y CoreML, lo que permite inferencia on-device en iOS, macOS y Android, ademas de servidores Linux con CUDA 12.8 o superior. Es relevante ahora porque cubre el hueco entre un modelo ASR de alta calidad y los requisitos practicos de latencia y consumo en dispositivos de borde.
 
-La relevancia actual reside en la combinación de tres factores: la licencia CC-BY-4.0 (permite uso comercial con atribución), la disponibilidad de pesos en safetensors, ONNX y CoreML, y la existencia de SDKs para iOS, macOS y Android. Esto lo convierte en una opción práctica para aplicaciones de transcripción en dispositivo donde enviar audio a la nube no es viable por latencia, privacidad o coste.
+El modelo conserva el soporte multilingue de Whisper Large V3 Turbo (alrededor de 99 idiomas en el modelo original; la model card lista 27 idiomas explicitamente) y una ventana de audio de 30 segundos por segmento, con gestion de audio largo mediante un pipeline VAD (deteccion de actividad de voz con Silero) que trocea y empaqueta la senal en ventanas de 30 segundos decodificadas por lotes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), optimizado por capas con ANNA |
-| Parámetros totales | 808.878.080 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 30 segundos; audio largo mediante pipeline VAD (TheStageASRPipelineVAD) |
-| Tipos de cuantización | Variantes XL, L, M y S (compresión selectiva por capas); pesos en safetensors, ONNX y CoreML |
-| Idiomas soportados | 99 idiomas en el modelo base; 27 listados explícitamente (en, ar, bg, bn, cs, da, de, el, es, et, fa, fi, fr, hi, hr, hu, id, it, ja, ko, lt, lv, ms, mt, nl, no, pl, pt, ro, ru, sk, sl, sv, th, tl, tr, uk, vi, zh) |
-| Licencia | CC-BY-4.0 |
+| Arquitectura | Transformer encoder-decoder (Whisper), compilado y optimizado por TheStage AI ANNA |
+| Parametros totales | 808.878.080 (aprox. 809 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 30 segundos de audio por ventana; audio largo via pipeline VAD con segmentacion |
+| Tipos de cuantizacion | Variantes Elastic XL, L, M y S (compresion selectiva por capas); pesos en safetensors, ONNX y CoreML |
+| Idiomas soportados | 27 listados en la model card: en, ar, bg, bn, cs, da, de, el, es, et, fa, fi, fr, hi, hr, hu, id, it, ja, ko, lt, lv, ms, mt, nl, no, pl, pt, ro, ru, sk, sl, sv, th, tl, tr, uk, vi, zh |
+| Licencia | cc-by-4.0 |
 | Formato de pesos | safetensors, ONNX, CoreML |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de openai/whisper-large-v3-turbo, un transformer encoder-decoder con 809 millones de parámetros entrenado por OpenAI sobre datos de audio multilingües supervisados y no supervisados. Whisper Large V3 Turbo reduce el número de capas del decoder respecto a Large V3 (de 32 a 4), lo que rebaja sustancialmente el coste computacional manteniendo calidad cercana. TheStage AI no reentrena el modelo desde cero: aplica una compresión guiada por capas mediante ANNA, que decide qué algoritmos de compresión (cuantización, poda selectiva, fusión de operadores) aplicar a cada capa para alcanzar un objetivo de latencia o tamaño con una degradación controlada. Las variantes L, M y S corresponden a distintos niveles de agresividad, con degradaciones declaradas de menos del 1 %, 1,5 % y 2 % respectivamente sobre los benchmarks correspondientes.
+El modelo parte de openai/whisper-large-v3-turbo, un transformer encoder-decoder con atencion estandar (no lineal ni SSM) especializado en ASR. Whisper Large V3 Turbo reduce el numero de capas del decoder respecto a Large V3 para bajar latencia manteniendo calidad. TheStage AI no reentrena desde cero: aplica su acelerador ANNA (Automated Neural Networks Accelerator), que enruta distintos algoritmos de compresion a distintas capas para generar las variantes Elastic. La variante XL es matematicamente equivalente a la red original pero compilada; L mantiene una degradacion menor del 1 % en los benchmarks correspondientes; M admite hasta un 1,5 % de degradacion y S hasta un 2 %, a cambio de menor latencia.
 
-La innovación técnica principal no está en el entrenamiento sino en el despliegue: compilación a CoreML para Neural Engine de Apple, exportación a ONNX y optimización para CUDA. El paquete incluye un pipeline ASR con detección de actividad de voz (Silero VAD) que segmenta audio largo en pausas, empaqueta la voz en ventanas de 30 segundos y calcula las características log-Mel en GPU, lo que permite transcribir grabaciones de cualquier duración sin perder contexto entre segmentos. No se documentan en la información disponible detalles sobre datos de entrenamiento adicionales, RLHF ni DPO.
+No se detalla en la informacion disponible el volumen de tokens de audio ni la composicion exacta del dataset de ajuste fino, ni si hubo RLHF o DPO (no aplica de forma habitual en ASR). La innovacion tecnica destacable es la compilacion multiplataforma (CUDA, CoreML, ONNX) con control granular de tamano, latencia y calidad mediante un "slider", ademas del pipeline TheStageASRPipelineVAD que integra Silero VAD, empaquetado en ventanas de 30 segundos, decodificacion por lotes y calculo de features log-Mel en GPU.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) multilingüe con detección automática o selección explícita de idioma.
-- Transcripción de audio de cualquier duración mediante pipeline VAD con segmentación por pausas.
-- Inferencia en tiempo real con baja latencia en GPU NVIDIA, Apple Silicon y Qualcomm Snapdragon.
-- Despliegue en dispositivo (on-device) en iOS, macOS y Android a través de los SDKs oficiales.
-- Exportación a CoreML y ONNX para integración en aplicaciones nativas.
-- Ejecución en streaming, con procesamiento por ventanas de 30 segundos.
-- Compatibilidad con Hugging Face Transformers para el checkpoint original (sin motores de aceleración).
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Transcripcion de voz a texto (ASR) en 27 idiomas listados, con deteccion de idioma mediante el parametro `language`.
+- Tarea de traduccion al ingles (`task="translate"`) y transcripcion (`task="transcribe"`), herencia de Whisper.
+- Procesamiento de audio de cualquier duracion mediante el pipeline VAD con segmentacion en ventanas de 30 segundos y decodificacion por lotes.
+- Inferencia en tiempo real y baja latencia en GPU NVIDIA, Apple Silicon (CoreML/Neural Engine) y Qualcomm Snapdragon (Android).
+- Despliegue on-device en iOS, macOS y Android.
+- Ejecucion con Hugging Face Transformers estandar usando el checkpoint ajustado, sin necesidad de motores propietarios ni token (segun la model card).
+- Servido como contenedor Docker con endpoints REST API.
+- No se documentan capacidades de vision, audio generativo, tool calling ni agentes; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Transcripción en tiempo real de reuniones y videollamadas: el modelo procesa audio en ventanas de 30 segundos con latencia baja, lo que permite generar subtítulos en directo en aplicaciones de escritorio o móvil sin depender de servicios en la nube.
-- Subtitulado automático en dispositivos móviles: gracias a los SDKs de iOS y Android y a la compilación CoreML/Qualcomm, la transcripción se ejecuta en el propio teléfono, preservando la privacidad del audio del usuario.
-- Asistentes de voz offline: aplicaciones de notas de voz o dictado que funcionan sin conexión, usando la variante S o M para minimizar consumo de batería en dispositivos con recursos limitados.
-- Análisis de llamadas de atención al cliente: procesamiento por lotes de grabaciones largas con el pipeline VAD para generar transcripciones indexables, aprovechando la variante XL o L para máxima fidelidad.
-- Accesibilidad y documentación médica: transcripción de consultas o dictados clínicos en entornos donde el audio no puede salir del dispositivo por cumplimiento normativo, con la variante L para minimizar errores.
-- Investigación lingüística multilingüe: transcripción de corpus en 27 idiomas documentados para estudios comparativos, con la posibilidad de elegir la variante según el presupuesto de cómputo.
-- Integración en pipelines de datos: despliegue como contenedor Docker con API REST para procesar grandes volúmenes de audio en servidores con GPUs NVIDIA (A100, H100, L4, L40S, RTX 4090).
+- Transcripcion en tiempo real de reuniones y videollamadas: el modelo procesa ventanas de 30 segundos con baja latencia y el pipeline VAD segmenta por pausas, permitiendo subtitulado en vivo en multiples idiomas.
+- Subtitulado automatico en apps moviles: los pesos CoreML y ONNX permiten ejecutar en iPhone, iPad y Android con Snapdragon sin enviar audio a la nube, reduciendo coste y mejorando privacidad.
+- Asistentes de voz on-device: integracion en apps de iOS y Android para dictado y comandos por voz con consumo energetico bajo, gracias a las variantes S y M.
+- Actas y notas de reunion en servidores Linux: despliegue con Docker y REST API sobre GPUs L4 o L40S para procesar lotes de grabaciones con el pipeline VAD.
+- Accesibilidad: generacion de subtitulos para contenido audiovisual en 27 idiomas, con traduccion al ingles para audiencias internacionales.
+- Analisis de llamadas de atencion al cliente: transcripcion por lotes en GPUs A100/H100 con batch size de hasta 256 en H200 para procesar volumenes altos.
+- Investigacion en ASR multilingue: uso del checkpoint ajustado con Transformers para experimentos y evaluacion en idiomas de bajos recursos dentro de la lista soportada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. La model card menciona gráficas comparativas entre Whisper original y TheStage AI Whisper, y declara degradaciones de precisión por variante (menos del 1 % para L, menos del 1,5 % para M, menos del 2 % para S), pero no incluye cifras concretas de WER, MMLU ni otros conjuntos de evaluación.
+La model card menciona degradaciones maximas por variante (L: menos del 1 %; M: menos del 1,5 %; S: menos del 2 %) sobre "los benchmarks correspondientes", pero no se proporcionan tablas con resultados numericos concretos (WER por dataset, MMLU, etc.) en la informacion disponible.
+
+No se han publicado resultados de benchmarks detallados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 809 millones de parámetros, la inferencia en fp16 requiere aproximadamente 1,6 GB de pesos más memoria de activaciones, por lo que cabe holgadamente en GPUs de consumo.
-- GPUs recomendadas (según la model card): A100 (80 GB), H100, H200, L4, L40S, RTX 4090, RTX 5090, RTX PRO 6000.
-- Tamaño máximo de lote declarado: H200 hasta 256; A100, H100 y RTX PRO 6000 hasta 128; L4, L40S, RTX 4090 y RTX 5090 hasta 64.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 5090 y presumiblemente en GPUs con 8 GB o más, aunque no se detalla el mínimo exacto.
-- Despliegue: Python SDK ElasticModels, contenedores Docker con API REST, CoreML (Apple), ONNX, y Hugging Face Transformers para el checkpoint original.
-- Requisitos de sistema: Linux con glibc 2.34 o superior, Python 3.10-3.12, CPU Intel/AMD x86_64, CUDA 12.8 o superior.
-- Latencia y throughput: no disponibles cifras concretas en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 809 M de parametros, en fp16 el modelo ronda 1,6 GB de pesos, por lo que cabe holgadamente en GPUs consumer.
+- GPUs soportadas segun la model card: A100 (80 GB), H100, H200, L4, L40S, RTX 4090, RTX 5090, RTX PRO 6000 (esta ultima requiere `thestage-elastic-models` posterior a 0.2.4.post0).
+- Batch size maximo: H200 hasta 256; A100, H100 y RTX PRO 6000 hasta 128; L4, L40S, RTX 4090 y RTX 5090 hasta 64.
+- Cabe en GPU consumer: si, en RTX 4090 y RTX 5090 con batch de hasta 64; tambien en Apple Silicon via CoreML y en dispositivos Android con Qualcomm Snapdragon.
+- Sistema: Linux con glibc 2.34 o superior, Python 3.10-3.12, CPU x86_64 Intel/AMD, CUDA 12.8+.
+- Opciones de despliegue: ElasticModels Python SDK (interfaz compatible con Transformers), contenedor Docker con REST API, Hugging Face Transformers con el checkpoint ajustado, CoreML en Apple y ONNX en Android.
+- Latencia y throughput: no se proporcionan cifras concretas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formatos |
 |---|---|---|---|---|---|
-| TheWhisper-Large-V3-Turbo (este) | 809 M | Ventanas de 30 s + VAD | 99 (27 documentados) | CC-BY-4.0 | HF, CoreML, ONNX, SDKs iOS/Android |
-| openai/whisper-large-v3-turbo | 809 M | Ventanas de 30 s | 99 | MIT | HF |
-| openai/whisper-large-v3 | 1.550 M | Ventanas de 30 s | 99 | MIT | HF |
-| openai/whisper-small | 244 M | Ventanas de 30 s | 99 | MIT | HF |
+| TheWhisper-Large-V3-Turbo (este) | ~809 M | 30 s por ventana + VAD | 27 listados | cc-by-4.0 | safetensors, ONNX, CoreML |
+| openai/whisper-large-v3-turbo | ~809 M | 30 s por ventana | ~99 | MIT (modelo original) | safetensors, etc. |
+| openai/whisper-large-v3 | ~1550 M | 30 s por ventana | ~99 | MIT | safetensors, etc. |
+| distil-whisper (variantes) | variable (menor) | 30 s por ventana | limitado (principalmente en) | MIT | safetensors, etc. |
 
-La diferencia principal frente al Whisper Large V3 Turbo original es el proceso de compresión y los formatos de despliegue (CoreML, ONNX, SDKs móviles), no la arquitectura. Frente a Whisper Large V3, este modelo es aproximadamente la mitad de grande y más rápido, a costa de una ligera pérdida de calidad. Frente a Whisper Small, ofrece mayor precisión pero también mayor coste computacional. No se dispone de datos de benchmarks comparativos en la información proporcionada para cuantificar estas diferencias.
+La ventaja frente a Whisper Large V3 Turbo original es el despliegue multiplataforma optimizado (CoreML, ONNX, CUDA) y las variantes de latencia controlada; la desventaja es una lista de idiomas mas reducida en la model card y una licencia cc-by-4.0 en lugar de MIT. Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero requiere mantener el aviso de copyright y la referencia a la licencia.
-- El acceso a las variantes optimizadas (ElasticModels) requiere un token de acceso de TheStage AI y la instalación de paquetes desde un repositorio privado (JFrog), lo que introduce una dependencia de proveedor.
-- Las variantes S y M sacrifican precisión (hasta un 2 % y un 1,5 % de degradación respectivamente), lo que puede ser inaceptable en dominios sensibles como transcripción médica o legal.
-- El modelo está especializado exclusivamente en ASR; no soporta tool calling, agentes, visión ni otras tareas generativas.
-- El procesamiento de audio largo depende del pipeline VAD incluido en ElasticModels, no del modelo en sí; sin ese pipeline, la ventana se limita a 30 segundos.
-- La model card lista 27 idiomas en el campo `language`, aunque el modelo base soporta 99; no se detalla el rendimiento por idioma ni si todos mantienen la calidad del original.
-- Riesgo de alucinación inherente a los modelos Whisper en segmentos con ruido, silencios o audio de baja calidad.
-- Requiere CUDA 12.8 o superior y Linux con glibc 2.34 o superior para el despliegue en GPU; no se documenta soporte para Windows nativo.
-- La versión 0.2.4.post0 del paquete ElasticModels falla con RTX PRO 6000 (error de licencia); se requiere una versión posterior.
+- La model card lista 27 idiomas, frente a los aproximadamente 99 del Whisper original; el rendimiento en idiomas no listados no esta garantizado.
+- Ventana de 30 segundos por segmento: audio mas largo requiere el pipeline VAD, que puede introducir errores en cortes o en solapamiento de habla.
+- Riesgo de alucinacion en ASR: Whisper puede generar texto plausible en silencios o audio ruidoso; conviene validar en produccion.
+- Sesgos heredados del modelo base y de los datos de entrenamiento originales de OpenAI, no documentados en detalle aqui.
+- Licencia cc-by-4.0: permite uso comercial con atribucion, pero conviene revisar las condiciones de los motores ElasticModels y del token de acceso de TheStage AI, que no son de codigo abierto.
+- El uso de ElasticModels requiere token de acceso y el paquete `thestage-elastic-models` desde un indice privado; la version 0.2.4.post0 tiene un problema conocido con RTX PRO 6000.
+- El repositorio ocupa 316,7 GB por incluir multiples formatos y variantes; la descarga selectiva es recomendable.
+- No se documentan cifras de WER ni latencia por plataforma, lo que dificulta una evaluacion previa rigurosa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo
+- Hugging Face: https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
 - Repositorio GitHub TheWhisper: https://github.com/TheStageAI/TheWhisper/tree/main
-- SDK para Apple: https://github.com/TheStageAI/AppleSDK
-- SDK para Android: https://github.com/TheStageAI/AndroidSDK
+- Apple SDK: https://github.com/TheStageAI/AppleSDK
+- Android SDK: https://github.com/TheStageAI/AndroidSDK

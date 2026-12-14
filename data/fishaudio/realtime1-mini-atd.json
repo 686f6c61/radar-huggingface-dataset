@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "fishaudio/realtime1-mini-atd",
+  "slug": "fishaudio-realtime1-mini-atd",
+  "author": "fishaudio",
+  "url": "https://huggingface.co/fishaudio/realtime1-mini-atd",
+  "created_at": "2026-12-11T07:22:26.000Z",
+  "updated_at": "2026-12-14T09:06:08.000Z",
+  "license": "fish-audio-community-license-v1.1",
+  "license_family": "non-commercial",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "fish_atd",
+    "feature-extraction",
+    "automatic-turn-detection",
+    "turn-detection",
+    "speech-to-speech",
+    "voice-agent",
+    "realtime1-mini",
+    "audio",
+    "streaming",
+    "custom_code",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 4864492416,
+  "parameters_human": "4.86B",
+  "storage_bytes": 9751343758,
+  "storage_human": "9.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AI Text to Speech with Fish Audio & More | Kitta Audio",
+      "url": "https://fishaudio.org/en",
+      "snippet": "Create expressive speech with Fish Audio and other voice models. Clone voices you have permission to use, compare results, and …Read more"
+    },
+    {
+      "title": "Kitta Audio — Clonage vocal IA et synthèse vocale en ligne",
+      "url": "https://fishaudio.org/fr",
+      "snippet": "Kitta Audio est une plateforme de clonage vocal et de synthèse vocale basée sur la technologie Fish Audio. Clonez une voix en …Read more"
+    }
+  ]
+}

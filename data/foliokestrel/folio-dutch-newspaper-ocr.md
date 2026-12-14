@@ -2,104 +2,123 @@
 
 ## Resumen
 
-Folio Dutch Newspaper OCR es un modelo especializado en reconocimiento optico de caracteres (OCR) para transcribir lineas y parrafos de periodicos historicos neerlandeses impresos entre los siglos XVII y XIX. Lo desarrolla el autor independiente foliokestrel y se distribuye bajo licencia CC-BY-SA-4.0. El modelo parte de un modelo base sueco de la misma familia (folio-swedish-newspaper-ocr) y se ha ajustado sobre un corpus de lineas OCR de periodicos neerlandeses (dataset kb-impact-dutch-newspaper-ocr-lines).
+Folio Dutch Newspaper OCR es un modelo de reconocimiento óptico de caracteres (OCR) especializado en transcribir líneas y párrafos de periódicos neerlandeses impresos entre los siglos XVII y XIX. Lo desarrolla el usuario foliokestrel y se distribuye bajo licencia CC BY-SA 4.0. El modelo parte de foliokestrel/folio-swedish-newspaper-ocr, un modelo base de OCR de periódicos históricos, y se ha adaptado al neerlandés histórico mediante un conjunto de datos propio de líneas de periódicos (foliokestrel/kb-impact-dutch-newspaper-ocr-lines).
 
-Con 1.315.513 parametros, es un modelo muy compacto disenado para ejecutarse en CPU, incluso en el navegador mediante ONNX Runtime y WebAssembly. Resuelve un problema concreto: la digitalizacion de prensa historica neerlandesa preservando la ortografia de la epoca, las mayusculas, la puntuacion y expandiendo la s larga y ligaduras tipograficas habituales en la imprenta antigua.
+Con 1.315.513 parámetros, es un modelo compacto orientado a inferencia en CPU mediante ONNX Runtime, lo que permite ejecutarlo en el dispositivo del usuario sin necesidad de GPU. Su tarea principal es la transcripción de texto histórico preservando la ortografía original, las mayúsculas y la puntuación, además de expandir la s larga y ligaduras tipográficas comunes.
 
-Su relevancia actual radica en la combinacion de tamano minimo, despliegue offline (wheel de Python, WebAssembly en navegador, integracion con OCR-D) y un enfoque dual de lectura visual y lectura asistida por un modelo de lenguaje historico opcional, lo que facilita la correccion y la busqueda sobre corpus digitalizados.
+Su relevancia actual reside en la digitalización y búsqueda de corpus de prensa histórica neerlandesa: el autor publica herramientas complementarias (lector de líneas en navegador, lector offline, cuaderno de Jupyter, modelos específicos por título como el de Haarlem 1675) que facilitan la corrección humana y la comparación de lecturas OCR frente a escaneos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo OCR de imagen a texto; el modelo base es de tipo recurrente/CNN segun la familia Folio, no confirmado en la informacion) |
+| Arquitectura | no disponible (modelo de image-to-text sobre base folio-swedish-newspaper-ocr) |
 | Parametros totales | 1.315.513 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa recortes de linea o parrafo, no secuencias de texto largas) |
-| Tipos de cuantizacion | INT8 (variante recurrente de 2,23 MB); pesos principales en safetensors y ONNX |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | neerlandes (nl) |
-| Licencia | CC-BY-SA-4.0 |
+| Licencia | CC BY-SA 4.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo de imagen a texto para OCR, distribuido en formato ONNX y safetensors y ejecutable con ONNX Runtime. El modelo deriva del modelo base foliokestrel/folio-swedish-newspaper-ocr mediante ajuste fino sobre el dataset foliokestrel/kb-impact-dutch-newspaper-ocr-lines, compuesto por lineas de periodicos neerlandeses historicos. No se especifican en la informacion el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco probables en un modelo OCR de este tamano).
+La información disponible no detalla la arquitectura interna del modelo; se trata de un modelo de image-to-text afinado a partir de foliokestrel/folio-swedish-newspaper-ocr, que actúa como modelo base. El modelo se distribuye en formato ONNX para ejecución con ONNX Runtime en CPU, y también incluye pesos en safetensors. El repositorio ocupa 0,6 GB e incluye, además del modelo de línea, un modelo de párrafo, detección de líneas para neerlandés y un modelo de lenguaje histórico opcional para lecturas asistidas.
 
-Como innovaciones destacables, el autor ofrece una variante recurrente cuantizada a INT8 de 2,23 MB que reduce el tiempo de CPU en un solo hilo de 2,59 a 1,95 segundos sobre 200 lineas reservadas, a costa de un incremento minimo de errores (de 321 a 324 ediciones de caracter). Tambien se documenta un modo de lectura asistida por un modelo de lenguaje historico opcional que produce una segunda lectura junto a la visual, y una integracion con el ecosistema OCR-D mediante el procesador `ocrd-folio-dutch-newspaper-recognize`.
+El entrenamiento se realizó sobre el conjunto de datos foliokestrel/kb-impact-dutch-newspaper-ocr-lines, compuesto por líneas de periódicos neerlandeses históricos. No se especifican en la información proporcionada el número de tokens, la composición exacta del dataset ni si hubo etapas de RLHF o DPO. El modelo está diseñado para preservar la ortografía histórica, las mayúsculas y la puntuación, y para expandir la s larga y ligaduras tipográficas comunes.
 
 ## Capacidades
 
-- Transcripcion OCR de lineas y parrafos de periodicos historicos neerlandeses (siglos XVII a XIX).
-- Preservacion de ortografia historica, mayusculas y puntuacion cuando se reconocen.
-- Expansion de la s larga y de ligaduras tipograficas comunes.
-- Acepta imagenes en escala de grises y en color.
-- Lectura visual y lectura asistida por lenguaje (opcional, con modelo de lenguaje historico).
-- Deteccion de lineas en neerlandes incluida en el paquete de Python.
-- Procesamiento de paginas completas mediante regiones de texto en PAGE XML.
-- Ejecucion en CPU, en navegador (WebAssembly/ONNX Runtime) y offline.
-- Integracion con OCR-D en espacios de trabajo METS con poligonos de linea PAGE.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de vision general fuera del OCR.
+- Transcripción OCR de líneas y párrafos de periódicos neerlandeses de los siglos XVII a XIX.
+- Acepta imágenes en escala de grises y en color.
+- Preserva la ortografía histórica, mayúsculas y puntuación cuando se reconocen.
+- Expande la s larga y ligaduras tipográficas comunes.
+- Detección de líneas específica para neerlandés histórico.
+- Lectura asistida por un modelo de lenguaje histórico opcional (modo `--assisted`).
+- Salida en JSONL con ubicación, lectura visual y lectura asistida por lenguaje de cada línea.
+- Procesamiento de páginas completas mediante regiones PAGE XML o cajas delimitadoras (`--box`).
+- Soporte de TIFF multipágina mediante selección de fotograma (`--page`).
+- Ejecución en CPU en el dispositivo del usuario mediante ONNX Runtime.
+- No se documentan capacidades de tool calling, agentes, visión general o audio.
 
 ## Casos de uso
 
-- Digitalizacion de hemerotecas historicas: transcribir lineas y parrafos de escaneos de periodicos neerlandeses de los siglos XVII-XIX preservando la grafia original, adecuado por su entrenamiento especifico en ese dominio.
-- Busqueda y concordancias sobre corpus historicos: el flujo documentado permite buscar una palabra en 28 numeros del siglo XVII desde el navegador y descargar la concordancia para trabajo offline.
-- Correccion y revision editorial: la hoja de revision descargable y el flujo con editor PAGE XML permiten comparar cada borrador con su escaneo y elegir entre dos lecturas OCR.
-- Integracion en pipelines de digitalizacion con OCR-D: el procesador `ocrd-folio-dutch-newspaper-recognize` escribe el OCR visual en un nuevo grupo de ficheros dentro de un workspace METS, preservando texto de linea existente y anotaciones.
-- Despliegue en navegador sin servidor: el lector de lineas en WebAssembly permite a investigadores transcribir recortes localmente, sin enviar imagenes a la nube.
-- Procesamiento offline en equipos modestos: la variante INT8 de 2,23 MB corre en CPU de un solo hilo en torno a 2 segundos por linea, util para lotes en portatiles sin GPU.
-- Generacion de PDFs buscables: combinado con el fichero de idioma Tesseract nativo del mismo autor para exportacion directa a PDF con capa de texto.
+- Digitalización de prensa histórica neerlandesa: el modelo transcribe líneas y párrafos de escaneos de los siglos XVII-XIX conservando la grafía original, lo que permite generar corpus textuales buscables a partir de colecciones como las de la KB (Koninklijke Bibliotheek).
+- Búsqueda de palabras en archivos de periódicos: combinado con las herramientas de concordancia del autor, permite localizar términos en 28 números del siglo XVII y abrir la página fuente original, útil para investigación histórica y lingüística.
+- Corrección humana asistida: el cuaderno de Jupyter en neerlandés permite comparar cada línea OCR con el escaneo, introducir correcciones y guardar ambas lecturas junto con el texto corregido en CSV, lo que encaja en flujos de revisión de proyectos de humanidades digitales.
+- Comparación de lecturas OCR frente a transcripciones de archivo: para una página descargada de Delpher, el modelo permite buscar simultáneamente en la transcripción del archivo y en una lectura OCR nueva, detectando discrepancias.
+- Extracción de párrafos en pipelines documentales: mediante `--box` o regiones PAGE XML se pueden procesar párrafos concretos de una página y obtener JSON con la ubicación y lectura de cada línea, integrable en sistemas de gestión documental.
+- Lectura offline en navegador: el lector descargable abre TIFF locales e incluye los modelos Standard, Wide margins y Haarlem 1675, lo que permite a investigadores sin conexión transcribir y comparar recortes de una misma publicación.
+- Exportación a PDF con texto buscable: mediante el archivo de idioma nativo para Tesseract del autor se puede generar un PDF buscable a partir de los escaneos, complementando la salida del modelo.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| 200 lineas reservadas, modelo principal | 321 ediciones de caracter |
-| 200 lineas reservadas, variante recurrente INT8 | 324 ediciones de caracter |
-| Tiempo CPU monohilo por linea (principal) | 2,59 s |
-| Tiempo CPU monohilo por linea (INT8) | 1,95 s |
-| 78 lineas de 91 paginas de libros impresos (1630-1796) | 10,24% CER (191 ediciones) |
-| 112 parrafos de las mismas paginas | 4,90% CER (2.381 ediciones) |
-| Tesseract neerlandes, mismas lineas | 328 ediciones |
-| Tesseract neerlandes, mismos parrafos | 3.139 ediciones |
-| Deteccion de lineas, 5 escaneos KB | 28 de 37 lineas de archivo localizadas |
-| Recortes amplios, 37 lineas de 4 titulos | errores reducidos de 229 a 185 con el lector de margen amplio |
+Los datos disponibles comparan este lector general con el lector específico de Haarlem 1675 sobre recortes idénticos:
+
+| Comparacion | Metrica | Este modelo | Haarlem 1675 |
+|---|---|---|---|
+| 14 numeros reservados de Oprechte Haerlemsche courant (1675) | Error medio por numero | 17,76 % | 10,49 % |
+| 200 lineas de cinco titulos distintos | Tasa de error de caracteres agrupada | 5,33 % | 6,26 % |
+| 37 lineas de cuatro titulos adicionales (recortes amplios) | Errores con recorte amplio | 185 (lector wide-margin) | 229 (lector estandar) |
+
+En el experimento de 200 líneas con márgenes verticales amplios, los errores de carácter aumentaron en los cinco títulos comparados. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo principal funciona sin GPU; la variante INT8 de 2,23 MB esta pensada para CPU de un solo hilo.
-- VRAM estimada: no disponible; el modelo esta disenado para ejecucion en CPU y no requiere GPU.
-- GPU recomendadas: no aplica; cualquier GPU compatible con ONNX Runtime serviria, pero no es el objetivo del modelo.
-- Cabe en cualquier equipo consumer: el repositorio completo ocupa 0,5 GB y los pesos principales son de 1,3 millones de parametros.
-- Opciones de despliegue: ONNX Runtime (Python, WebAssembly en navegador), wheel de Python `folio_dutch_newspaper_ocr-0.2.0`, OCR-D, y fichero de idioma Tesseract complementario para PDF buscable.
-- Latencia: aproximadamente 1,95-2,59 segundos por linea en CPU monohilo; tiempos similares entre grafos en la comparacion WebAssembly de Chromium.
+- Inferencia en CPU mediante ONNX Runtime; no requiere GPU.
+- El modelo de línea y el de párrafo están incluidos en la rueda de Python `folio_dutch_newspaper_ocr-0.2.1`, que también incorpora detección de líneas y el modelo de lenguaje histórico opcional.
+- VRAM estimada: no aplica para ejecución en CPU; no se dispone de estimaciones de VRAM para GPU.
+- GPU recomendadas: no disponible; el diseño está orientado a CPU.
+- Cabe en cualquier equipo de consumo, dado el tamaño del repositorio (0,6 GB) y el número de parámetros (1,3 M).
+- Opciones de despliegue: ONNX Runtime, lector offline descargable (ZIP), lector de líneas en navegador (Hugging Face Spaces), cuaderno de Jupyter y línea de comandos `folio-dutch-line` / `folio-dutch-body`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / alcance | Rendimiento OCR | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento OCR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| folio-dutch-newspaper-ocr | 1.315.513 | linea y parrafo | 10,24% CER en lineas de libros historicos; mejor que Tesseract en el mismo conjunto | CC-BY-SA-4.0 | Hugging Face, wheel Python, navegador, OCR-D |
-| Tesseract (nld historico) | no disponible | pagina completa | 328 ediciones frente a 191 del modelo Folio en 78 lineas | Apache 2.0 (Tesseract base) | ampliamente disponible |
-| folio-swedish-newspaper-ocr (modelo base) | no disponible | linea y parrafo | no disponible | no disponible en la informacion | Hugging Face |
+| folio-dutch-newspaper-ocr (este modelo) | 1.315.513 | no disponible | 5,33 % CER en 200 lineas de cinco titulos | CC BY-SA 4.0 | Hugging Face, ONNX, rueda Python |
+| foliokestrel/haarlem-1675-line-ocr | no disponible | no disponible | 10,49 % error medio por numero en 14 numeros de 1675; 6,26 % CER en 200 lineas de otros titulos | no disponible en la informacion | Hugging Face |
+| foliokestrel/tesseract-nld-historical-newspapers | no disponible (archivo de idioma Tesseract) | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| foliokestrel/folio-swedish-newspaper-ocr (modelo base) | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo soporta neerlandes; no es multilingue.
-- Entrenado especificamente en periodicos historicos; su rendimiento en prensa moderna o en otros generos puede degradarse.
-- Los margenes verticales amplios en el recorte aumentan los errores de caracter en los cinco titulos evaluados; conviene seleccionar recortes ajustados a la linea.
-- La deteccion automatica de lineas puede omitir o fusionar filas; el autor documenta flujos para redibujar contornos o indicar el numero de filas visibles.
-- Solo un parrafo coincidio con la referencia completa del archivo en la prueba sobre libros impresos, lo que indica que la transcripcion requiere revision humana en contextos academicos.
-- Riesgo de errores en ortografia historica, ligaduras y caracteres tipograficos poco frecuentes.
-- Licencia CC-BY-SA-4.0: permite uso comercial pero exige atribucion y compartir las obras derivadas bajo la misma licencia, lo que puede condicionar su integracion en productos propietarios.
-- No se han documentado sesgos sociales especificos; el riesgo principal es de exactitud OCR, no de contenido generado.
+- El modelo está especializado únicamente en neerlandés histórico; no se documenta soporte para otros idiomas.
+- Los márgenes verticales amplios en el recorte aumentan los errores de carácter en todos los títulos evaluados; se recomienda recortar líneas ajustadas.
+- El lector general presenta un error medio por número notablemente superior al lector específico de Haarlem 1675 (17,76 % frente a 10,49 %) en los 14 números reservados de esa publicación.
+- La detección automática de líneas puede omitir o fusionar filas; el autor documenta flujos para redibujar contornos o introducir el número de filas visibles.
+- Para impresión inclinada se requiere el flujo de enderezado documentado en el ejemplo de cuatro filas de Bohemia.
+- Riesgo de alucinación: no se documenta explícitamente; al ser un modelo OCR, la salida se limita a la transcripción de la imagen, pero no se aportan garantías sobre caracteres dudosos.
+- Sesgos conocidos: no documentados en la información disponible.
+- La licencia CC BY-SA 4.0 permite uso comercial con atribución y obligación de compartir bajo la misma licencia las obras derivadas; conviene revisar las implicaciones para productos propietarios.
+- El modelo base es foliokestrel/folio-swedish-newspaper-ocr; no se detallan las condiciones de licencia de ese modelo base en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foliokestrel/folio-dutch-newspaper-ocr
-- Lector de lineas en navegador: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/read-line/index.html
-- Ejemplo de seleccion ajustada (1643 Leipzig): https://foliokestrel-folio-find.static.hf.space/newspapers-nl/read-line/index.html?example=1643
-- Busqueda y concordancias: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/concordance/index.html
-- Comparacion de cajas de linea: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/line-boxes/index.html
-- Fichero de idioma Tesseract neerlandes historico: https://huggingface.co/foliokestrel/tesseract-nld-historical-newspapers
-- Modelo base sueco: https://huggingface.co/foliokestrel/folio-swedish-newspaper-ocr
-- Dataset de lineas OCR: https://huggingface.co/datasets/foliokestrel/kb-impact-dutch-newspaper-ocr-lines
+- Modelo base: https://huggingface.co/foliokestrel/folio-swedish-newspaper-ocr
+- Modelo Haarlem 1675: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr
+- Archivo de idioma Tesseract para neerlandés histórico: https://huggingface.co/foliokestrel/tesseract-nld-historical-newspapers
+- Dataset de líneas OCR: https://huggingface.co/datasets/foliokestrel/kb-impact-dutch-newspaper-ocr-lines
+- Dataset alineado de Haarlem 1675: https://huggingface.co/datasets/foliokestrel/haarlem-1675-newspaper-ocr
+- Lector de líneas en navegador: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/read-line/index.html
+- Ejemplo de comparación 1643 Leipzig: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/read-line/index.html?example=1643
+- Descarga del lector offline: https://huggingface.co/foliokestrel/folio-dutch-newspaper-ocr/resolve/main/browser/dutch-newspaper-reader.zip?download=true
+- Búsqueda Haarlem 1675: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/haarlem-1675/index.html
+- Búsqueda de concordancias: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/concordance/index.html
+- Cuaderno de Jupyter (neerlandés): python/krantenalinea.ipynb
+- Descarga del cuaderno: https://huggingface.co/foliokestrel/folio-dutch-newspaper-ocr/resolve/main/python/krantenalinea.zip?download=true
+- Rueda de Python 0.2.1: https://huggingface.co/foliokestrel/folio-dutch-newspaper-ocr/resolve/e99a1130ccd577ea17e60fddb51943b775e986d0/python/folio_dutch_newspaper_ocr-0.2.1-py3-none-any.whl#sha256=e0e4ad86d21966ae03eee302fb5c6bf91a6b284fdeae91da39b19701e92a2705
+- Guía de instalación: python/INSTALL-0.2.1.md
+- Comparación de selecciones de línea: evaluation/line-selections/README.md
+- Lector de márgenes amplios: evaluation/wide-line-selections/README.md
+- Comparación de límites de línea: evaluation/line-boundaries/README.md
+- Resultados por título del modelo Haarlem: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/cce6d1033521ff374691ef3e02b7017299d8b81a/evaluation/other-titles/README.md
+- Ejemplo de índice Delpher: examples/delpher-index/README.md
+- Ejemplo de búsqueda de número: examples/delpher-index/issue-search/README.md
+- Diseño de líneas: line-layout/README.md
+- Recuento de líneas: line-layout/counted/README.md
+- Ejemplo de impresión inclinada: line-layout/sloped/README.md
+- Hoja de revisión offline: review-priority/README.md
+- Flujo con editor PAGE XML: pagexml/paired/README.md

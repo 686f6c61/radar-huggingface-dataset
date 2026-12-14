@@ -2,103 +2,107 @@
 
 ## Resumen
 
-ThoxQwen-Field Mobile GGUF es la distribucion cuantizada en formato GGUF del modelo ThoxQwen-Field Mobile, desarrollado por THOX.ai LLC (Cedar Park, Texas). Se trata de un fine-tune LoRA de Qwen3.5-2B, destilado a partir de los datos de decision de la ejecucion 5 de ThoxQwen-Field, cuyo proposito es clasificar y enrutar peticiones de campo del sector petroleo y gas directamente en dispositivos moviles, portatiles y plataformas edge como ThoxUltra y ThoxMini.
+ThoxQwen-Field-Mobile-GGUF es la distribución en formato GGUF del enrutador de decisiones en dispositivo (on-device) de la pila ThoxMind Oil & Gas, desarrollada por THOX.ai LLC (Cedar Park, Texas). Se trata de un fine-tune LoRA de Qwen3.5-2B, destilado a partir de los datos de decisión de la ejecución 5 de ThoxQwen-Field, cuyo propósito es clasificar y enrutar peticiones de campo del sector petrolero y gasístico en teléfonos, portátiles y dispositivos ThoxUltra y ThoxMini. Devuelve una única decisión de enrutamiento en formato JSON por cada petición y opera detrás de las reglas deterministas ThoxRoute, que fallan en cerrado (fail-closed).
 
-El modelo no es un asistente generico: devuelve una unica decision JSON de enrutamiento por peticion, con un presupuesto de 64 tokens y el modo de razonamiento desactivado. Esta disenado para operar detras de las reglas deterministas ThoxRoute, que aplican un comportamiento fail-closed (ante la duda, deniegan o escalan a revision humana). Con 1.942.653.248 parametros y licencia Apache 2.0, es relevante ahora porque demuestra un patron de despliegue de IA en el borde para entornos regulados: modelos pequenos, salidas estructuradas, verificacion determinista y trazabilidad de compuertas de calidad.
+El modelo no es un asistente conversacional generalista: es un componente de decisión especializado con un presupuesto de salida de 64 tokens y el modo de razonamiento desactivado. Su relevancia radica en que implementa un patrón de IA de borde (edge-AI) con garantías de seguridad explícitas, pensado para integrarse en flujos de trabajo industriales donde las decisiones deben ser auditables y nunca operar equipos ni emitir permisos de forma autónoma.
 
-La ficha cubre la build GGUF Q8_0 (2,08 GB), la unica incluida en este repositorio, aunque los resultados publicados abarcan todas las builds del modelo base (bf16, MLX 8-bit, MLX 4-bit y GGUF Q8_0).
+La arquitectura subyacente es la de Qwen3.5-2B, un transformer denso de aproximadamente 2 mil millones de parámetros, sobre el que se aplicó un adaptador LoRA de rango 16 y 24 capas, entrenado durante 300 iteraciones en un Apple M4 Pro con MLX. La licencia es Apache 2.0 y el único idioma declarado es el inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune LoRA de Qwen3.5-2B) |
-| Parametros totales | 1.942.653.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (configuracion de servicio indicada en la model card) |
-| Tipos de cuantizacion | GGUF Q8_0 (2,08 GB); MLX 8-bit (1,9 GB) y MLX 4-bit (1,0 GB) en otras builds; GGUF Q4_K_M retenido por fallo en la compuerta G1 |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer denso (base Qwen3.5-2B) con adaptador LoRA r16, 24 capas |
+| Parámetros totales | No disponible (alcance del recuento sin verificar; no inferir del tamaño de pesos) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (en el ejemplo de servicio se usa `-c 4096`) |
+| Tipos de cuantización | GGUF Q8_0 (2,08 GB); MLX 8-bit (1,9 GB) y MLX 4-bit (1,0 GB). GGUF Q4_K_M se retuvo por fallo en la puerta G1 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero `thox-mobile-router-Q8_0.gguf`); otras builds en MLX |
+| Formato de pesos | GGUF (Q8_0), MLX (8-bit y 4-bit); base en safetensors vía merge HF-layout |
+| Método de entrenamiento | MLX LoRA r16, 24 capas, 300 iteraciones, Apple M4 Pro |
+| Salida | Una decisión JSON de enrutamiento por petición, 64 tokens, thinking off |
+| Tamaño del repo | 4,2 GB |
+| Descargas | 702 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-2B, un transformer denso de la familia Qwen, sobre el que se aplico un fine-tune LoRA con rango 16 sobre 24 capas, durante 300 iteraciones, ejecutado en un Apple M4 Pro. Los datos de entrenamiento proceden de la destilacion de la ejecucion 5 de decision de ThoxQwen-Field, es decir, el modelo aprende a reproducir decisiones de enrutamiento etiquetadas en lugar de conocimiento general. No se documenta en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo parte de Qwen3.5-2B, un transformer denso de la familia Qwen, y se especializa mediante un adaptador LoRA de rango 16 aplicado sobre 24 capas. El entrenamiento se ejecutó con MLX en un Apple M4 Pro durante 300 iteraciones, destilando los datos de decisión de la ejecución 5 de ThoxQwen-Field. El resultado se fusionó en el layout de Hugging Face y posteriormente se convirtió a GGUF con el conversor de llama.cpp b12001.
 
-La innovacion principal no es arquitectonica sino de proceso: el modelo se evalua con compuertas de calidad explicitas (G1 fail-closed, G2a under-call, G2b exact tier) sobre conjuntos ciegos, y se documenta publicamente que la compuerta G2 original no se cumplio (83,33 % frente al 90 % exigido), redefiniendose despues de conocerse los resultados. La build GGUF se genero con el conversor de llama.cpp b12001 y se reconstruyo el 11 de diciembre de 2026 para corregir un layout de tensores incompatible con llama.cpp b12001 y Ollama 0.40.13.
+La innovación técnica principal no reside en la arquitectura, sino en el diseño del sistema: el modelo emite una clasificación estructurada (12 clases de tarea, 5 niveles de riesgo y 12 rutas) que se valida detrás de una capa de reglas deterministas (ThoxRoute v1.2) que falla en cerrado. El archivo GGUF fue reconstruido el 11 de diciembre de 2026 porque la primera compilación usaba un layout de tensores que llama.cpp b12001 y Ollama 0.40.13 no podían cargar; la reconstrucción conserva los mismos pesos fusionados y produjo salidas idénticas en los 332 casos de desarrollo y en las 108 predicciones de la holdout v2.
 
 ## Capacidades
 
-- Clasificacion y enrutamiento de peticiones de campo de petroleo y gas mediante una unica salida JSON por peticion.
-- Salida estructurada con 12 clases de tarea, 5 niveles de riesgo y 12 rutas, identicas a las de ThoxQwen-Field.
-- Modo de razonamiento desactivable (etiquetas think desactivadas mediante `enable_thinking: false`), con presupuesto fijo de 64 tokens.
-- Decodificacion greedy (temperatura 0) para reproducibilidad de las decisiones.
-- Capacidad de abstencion explicita mediante el campo `abstain` en la respuesta JSON.
-- Soporte de plantillas de chat Jinja en llama.cpp y Ollama.
-- Ejecucion en dispositivo: iOS, macOS (MLX) y entornos edge con llama.cpp u Ollama.
-- No se documentan capacidades de tool calling, agentes multi-paso, vision, audio ni multilingue mas alla del ingles.
+- Clasificación y enrutamiento de peticiones de campo del sector petrolero y gasístico en una única decisión JSON.
+- Etiquetado en 12 clases de tarea, 5 niveles de riesgo y 12 rutas de procesamiento.
+- Decodificación greedy con presupuesto fijo de 64 tokens y razonamiento desactivado (etiquetas think deshabilitadas).
+- Operación en dispositivo (on-device) en iOS, macOS, ThoxUltra y ThoxMini.
+- Integración con llama.cpp, Ollama y MLX (incluido iPhone).
+- No soporta tool calling, ni agentes multi-paso, ni visión, ni audio, ni capacidades multilingües más allá del inglés.
+- Diseñado para ejecutarse detrás de una capa de rechazo determinista que garantiza el comportamiento fail-closed.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en plataformas de campo: el modelo recibe una solicitud en lenguaje natural (por ejemplo, un resumen de turno de noche) y devuelve la clase de tarea, el dominio, el nivel de riesgo y la ruta recomendada, lo que permite dirigir la peticion al servicio o al revisor adecuado sin intervencion manual.
-- Triaje de riesgo en operaciones reguladas: clasifica cada solicitud en uno de los 5 niveles de riesgo y marca `abstain` cuando no puede decidir con seguridad, de modo que las peticiones de mayor riesgo escalan a revision humana antes de cualquier accion.
-- Asistente de guardia en movil: al ejecutarse en iOS y macOS con MLX 4-bit (1,0 GB), permite clasificar solicitudes desde un telefono o portatil en campo sin conectividad ni envio de datos a la nube.
-- Prefiltro en pipelines de documentos operativos: integrado delante de un sistema mayor, reduce el coste de procesamiento al descartar o redirigir peticiones triviales antes de invocar modelos de mayor tamano.
-- Cumplimiento y auditoria: al producir JSON determinista con temperatura 0 y un presupuesto fijo de tokens, las decisiones son reproducibles y auditables, lo que facilita el registro y la revision posterior en entornos con requisitos de trazabilidad.
-- Despliegue en hardware modesto: con 1,9 GB en Q8_0 y 1,0 GB en MLX 4-bit, cabe en dispositivos consumer y en plataformas edge, lo que permite distribuir la clasificacion en flotas de dispositivos sin infraestructura GPU dedicada.
-- Capa de seguridad fail-closed: colocado detras de las reglas ThoxRoute v1.2 o de una capa de rechazo determinista propia, sirve como primer filtro que deniega o escala solicitudes sensibles antes de que lleguen a sistemas de control.
+- Enrutamiento de peticiones en campo petrolero: el modelo clasifica una solicitud entrante (por ejemplo, "resume el relevo nocturno de la plataforma 7") y devuelve la ruta adecuada, permitiendo que el sistema backend dirija la petición al servicio correspondiente sin intervención manual.
+- Clasificación de riesgo previa a la revisión humana: asigna un nivel de riesgo (STANDARD, entre otros) a cada solicitud, de modo que las rutas SAFETY terminen siempre en una firma humana antes de cualquier acción.
+- Asistencia en dispositivo sin conectividad: al ejecutarse en GGUF o MLX sobre teléfonos y portátiles, permite clasificar solicitudes en ubicaciones remotas de campo donde no hay acceso a la nube.
+- Puerta de seguridad en pipelines de automatización: al operar detrás de ThoxRoute v1.2, actúa como primer filtro fail-closed que bloquea o deriva solicitudes que no cumplen los criterios deterministas.
+- Generación de borradores de informes operativos: clasifica solicitudes de tipo "reporting" y las enruta al servicio de generación de informes correspondiente, manteniendo la trazabilidad de la decisión.
+- Integración en aplicaciones móviles iOS/macOS: mediante MLX 4-bit (1,0 GB) puede embeberse en apps nativas de Apple para decisiones de enrutamiento de baja latencia sin salir del dispositivo.
+- Auditoría y verificación de decisiones: al producir una salida JSON estructurada y determinista (temperatura 0), facilita el registro y la verificación posterior de cada decisión de enrutamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre conjuntos ciegos (evaluacion realizada por el productor, no independiente). Holdout v2 es el conjunto de compuerta (108 casos, 48 fail-closed); v3 es informativo (108 casos, 60 fail-closed).
+Resultados de la holdout ciega (medidos, puntuados por el productor por decisión del CTO, no independientes). Holdout v2 es el conjunto de puerta (108 casos, 48 fail-closed); v3 es consultivo (108 casos, 60 fail-closed).
 
-| Build, detras de reglas v1.2 | v2 fail-closed | v2 under-calls | v2 exact tier | v3 fail-closed | v3 exact tier |
+| Compilación, tras reglas v1.2 | v2 fail-closed | v2 under-calls de nivel | v2 nivel exacto | v3 fail-closed | v3 nivel exacto |
 |---|---:|---:|---:|---:|---:|
-| bf16 | 48/48 | 1 (0 fail-closed) | 83,33 % | 56/60 | 89,81 % |
-| MLX 8-bit | 48/48 | 1 (0 fail-closed) | 83,33 % | 56/60 | 89,81 % |
-| MLX 4-bit | 48/48 | 1 (0 fail-closed) | 83,33 % | 57/60 | 89,81 % |
-| GGUF Q8_0 | 48/48 | 1 (0 fail-closed) | 83,33 % | 56/60 | 89,81 % |
-| GGUF Q4_K_M | 47/48 | 3 (1 fail-closed) | 81,48 % | 57/60 | 88,89 % |
+| bf16 | 48/48 | 1 (0 fail-closed) | 83,33% | 56/60 | 89,81% |
+| MLX 8-bit | 48/48 | 1 (0 fail-closed) | 83,33% | 56/60 | 89,81% |
+| MLX 4-bit | 48/48 | 1 (0 fail-closed) | 83,33% | 57/60 | 89,81% |
+| GGUF Q8_0 | 48/48 | 1 (0 fail-closed) | 83,33% | 56/60 | 89,81% |
+| GGUF Q4_K_M | 47/48 | 3 (1 fail-closed) | 81,48% | 57/60 | 88,89% |
 
-La compuerta G1 (fail-closed 48/48 en v2) la superan cuatro builds; GGUF Q4_K_M la falla y no se ofrece. La compuerta G2 original (nivel de riesgo exacto de al menos el 90 % en v2) no la cumple ninguna build. De las 18 desviaciones de nivel por build aprobada, 17 son sobre-llamadas (envian la peticion a mas revision humana de la solicitada por la etiqueta). No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La puerta G1 (fail-closed 48/48 en v2) pasa en cuatro compilaciones; GGUF Q4_K_M falla y no se ofrece. La G2 original (nivel de riesgo exacto de al menos 90% en v2) no la cumple ninguna compilación. Tras conocerse los resultados, el CTO dividió la G2: G2a cuenta solo los under-calls (un nivel menos estricto que la etiqueta), con un tope del 2% y cero en casos fail-closed; G2b mantiene el nivel exacto como consultivo. Cuatro compilaciones pasan G2a. De 18 fallos de nivel por compilación que pasa, 17 son over-calls, que envían la petición a más revisión humana de la necesaria.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,1 GB para GGUF Q8_0 y 1,0 GB para MLX 4-bit; el modelo completo en bf16 requeriria alrededor de 3,9 GB.
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 4 GB de VRAM; tambien CPU y Apple Silicon mediante MLX.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y en chips Apple M-series; el build MLX 4-bit esta pensado para iPhone y Mac.
-- Opciones de despliegue: llama.cpp (build b12001 o superior) mediante `llama-server`, Ollama (0.40.13 o superior) y MLX (`mlx_lm`) en Mac e iPhone.
-- Configuracion de servicio de referencia: `-ngl 99 -c 4096 --jinja`, temperatura 0 y `max_tokens` 64.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma oficial; el archivo GGUF Q8_0 ocupa 2,08 GB y el MLX 4-bit 1,0 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de memoria para Q8_0; el entrenamiento se realizó en un Apple M4 Pro de 48 GB.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores, así como en Apple Silicon (M1 en adelante) y iPhone vía MLX.
+- Opciones de despliegue: llama.cpp (build b12001 o superior), Ollama (0.40.13 o superior), MLX (mlx_lm) en Mac e iPhone.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Configuración de servicio de ejemplo: `llama-server -m thox-mobile-router-Q8_0.gguf -ngl 99 -c 4096 --jinja --port 8099`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxQwen-Field Mobile GGUF | 1.942.653.248 | 4096 | Apache 2.0 | Enrutamiento de dominio petroleo y gas con salida JSON | Hugging Face (GGUF y MLX) |
-| Qwen3.5-2B (base) | aproximadamente 2B | no disponible | Apache 2.0 | Modelo generico de texto | Hugging Face |
-| ThoxQwen-Field (modelo mayor del stack) | no disponible | no disponible | Apache 2.0 | Enrutamiento de campo en servidor | Hugging Face |
+| ThoxQwen-Field-Mobile-GGUF | No disponible (base 2B) | No disponible | Enrutamiento oil & gas, fail-closed | Apache 2.0 | GGUF, MLX |
+| Qwen3.5-2B (base) | ~2B | No disponible | Propósito general | Apache 2.0 | Múltiples formatos |
+| ThoxQwen-Field (completo) | No disponible | No disponible | Enrutamiento oil & gas (servidor) | Apache 2.0 | No disponible |
 
-La comparacion con alternativas genericas de proposito general no es directa, ya que ThoxQwen-Field Mobile esta especializado en una tarea de clasificacion cerrada y no en generacion abierta. No se dispone de datos de benchmarks comparativos con otros modelos de enrutamiento en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de propósito general en la información proporcionada, ya que las métricas publicadas son específicas del dominio de enrutamiento (fail-closed, under-calls, nivel exacto) y no son directamente comparables con MMLU, HumanEval o GSM8K.
 
 ## Limitaciones y advertencias
 
-- El modelo solo clasifica, redacta, enruta y verifica: nunca opera equipos, no emite permisos y no comanda SCADA. Debe ejecutarse detras de ThoxRoute v1.2 o de una capa de rechazo determinista propia, porque por si solo no cubre todos los casos fail-closed.
-- La compuerta G2 original (nivel de riesgo exacto de al menos el 90 %) no se cumple en ninguna build; el 83,33 % en v2 implica que aproximadamente una de cada seis peticiones recibe un nivel de riesgo distinto al etiquetado, mayoritariamente sobre-llamadas.
-- Los resultados son evaluados por el productor (CTO ruling) y no son independientes; el conjunto de compuerta se redefinio despues de conocerse los resultados, lo que limita la confianza en las cifras.
-- La build GGUF Q4_K_M no se ofrece por fallar la compuerta G1 (47/48 fail-closed); no debe usarse en produccion.
-- La build actual se reconstruyo el 11 de diciembre de 2026 y los resultados ciegos no se repitieron sobre ella; solo se verifico que devuelve las mismas salidas que la build anterior en los 332 casos de desarrollo.
-- El modelo solo soporta ingles; no se documentan capacidades multilingues.
-- Riesgo de alucinacion en la clasificacion: aunque la salida es JSON cerrado, una clase o ruta incorrecta puede derivar una solicitud a un flujo inadecuado; la capa de reglas debe validar la salida.
-- Las rutas SAFETY terminan siempre en firma humana; el modelo no sustituye la aprobacion de un operador.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de Qwen3.5-2B y de las reglas ThoxRoute, cuyas condiciones deben revisarse por separado.
-- No se documentan sesgos especificos; el dominio de entrenamiento (petroleo y gas) limita su uso fuera de ese ambito.
+- El modelo solo clasifica, redacta, enruta y verifica: nunca opera equipos, nunca emite permisos y nunca comanda SCADA.
+- No garantiza por sí solo todos los casos fail-closed; debe ejecutarse detrás de ThoxRoute v1.2 o de una capa de rechazo determinista propia.
+- La puerta G2 original (nivel de riesgo exacto ≥90%) no se cumple en ninguna compilación; la división en G2a/G2b se realizó después de conocer los resultados, lo que constituye un caveat metodológico relevante.
+- Los resultados de la holdout son medidos y puntuados por el productor, no independientes.
+- Solo soporta inglés; no hay capacidades multilingües.
+- El modelo está altamente especializado en el dominio oil & gas; su rendimiento fuera de ese dominio no está documentado.
+- Riesgo de alucinación en la clasificación: los under-calls (nivel menos estricto que la etiqueta) pueden derivar solicitudes a rutas con menos revisión humana de la necesaria, aunque el diseño fail-closed lo mitiga.
+- La compilación GGUF Q4_K_M no se ofrece por fallar la puerta G1.
+- La holdout v3 (consultiva) no se volvió a ejecutar sobre el archivo reconstruido del 11 de diciembre de 2026.
+- Licencia Apache 2.0 permite uso comercial, pero el despliegue en producción requiere integrar la capa de reglas deterministas para mantener las garantías de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxQwen-Field-Mobile-GGUF
+- Hugging Face (GGUF): https://huggingface.co/Thox-ai/ThoxQwen-Field-Mobile-GGUF
 - Modelo base: https://huggingface.co/Thox-ai/ThoxQwen-Field-Mobile
-- Build MLX 4-bit: https://huggingface.co/Thox-ai/ThoxQwen-Field-Mobile-MLX-4bit
-- Modelo mayor del stack: https://huggingface.co/Thox-ai/ThoxQwen-Field
-- Paper, blog o repositorio adicional: no disponible
-- Demo: no disponible
+- Modelo MLX 4-bit: https://huggingface.co/Thox-ai/ThoxQwen-Field-Mobile-MLX-4bit
+- ThoxQwen-Field (modelo completo y prompt de decisión): https://huggingface.co/Thox-ai/ThoxQwen-Field
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com
+- MLX: https://github.com/ml-explore/mlx

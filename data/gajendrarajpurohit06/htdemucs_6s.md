@@ -2,85 +2,84 @@
 
 ## Resumen
 
-htdemucs_6s es un modelo de separación de fuentes musicales basado en la arquitectura Hybrid Transformer Demucs (HTDemucs), desarrollada por Meta AI e introducida en el artículo "Hybrid Transformers for Music Source Separation" (Rouard et al., ICASSP 2023). Esta variante concreta, publicada por el usuario GajendraRajpurohit06 en Hugging Face, amplía la versión estándar de cuatro fuentes (voz, batería, bajo y otros) a seis stems, añadiendo piano y guitarra. El modelo se distribuye en formato ONNX y con licencia MIT, lo que facilita su integración en aplicaciones de procesamiento de audio.
+`GajendraRajpurohit06/htdemucs_6s` es una conversión al formato ONNX del modelo Hybrid Transformer Demucs (HTDemucs) de Meta AI, en su variante de 6 fuentes (`6s`). No se trata de un modelo de lenguaje, sino de un modelo de separación de fuentes musicales: recibe una mezcla de audio y devuelve pistas separadas de voz, batería, bajo, guitarra, piano y "otros". El autor del repositorio es GajendraRajpurohit06, que publica únicamente los artefactos ONNX bajo licencia MIT.
 
-La relevancia actual de este modelo reside en que la separación de fuentes es una tarea fundamental para la producción musical, el análisis de audio y el preprocesado para otras tareas como transcripción o remezcla. HTDemucs combina un encoder en el dominio del tiempo con otro en el dominio de la frecuencia (STFT), lo que le permite capturar tanto la estructura temporal fina como las características espectrales, logrando una calidad de separación superior a generaciones anteriores. La variante de seis fuentes amplía su utilidad práctica en entornos donde se requieren stems más específicos.
+El interés de esta ficha es acotado pero práctico: la conversión a ONNX permite ejecutar el modelo fuera del ecosistema PyTorch original, integrándolo en runtimes como ONNX Runtime, en pipelines de audio en producción o en aplicaciones de escritorio y móviles con dependencias más ligeras. El repositorio pesa 4,5 GB y no incluye model card sustantiva, ni métricas, ni documentación de uso, por lo que la información verificable es escasa.
 
-El repositorio de Hugging Face tiene un tamaño de 1,6 GB, lo que sugiere que el modelo está cuantizado o exportado a ONNX, aunque no se proporcionan detalles adicionales sobre la configuración exacta, el número de parámetros o los datos de entrenamiento específicos de esta versión. La fecha de creación (agosto de 2026) es futura en el contexto actual, lo que indica que la información puede ser preliminar o generada de forma sintética.
+La arquitectura subyacente es un híbrido de transformer y convoluciones (Demucs v4), con un tamaño de parámetros no declarado en la información disponible. Esta ficha documenta lo que se puede confirmar y marca explícitamente como "no disponible" todo lo que la model card no aporta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid Transformer Demucs (HTDemucs) - encoder paralelo en tiempo y frecuencia (STFT) |
+| Arquitectura | Hybrid Transformer Demucs (HTDemucs), variante 6 fuentes; conversion a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio, no texto) |
-| Tipos de cuantizacion | no disponible (formato ONNX, posiblemente FP32 o FP16) |
-| Idiomas soportados | no aplica (audio musical) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de procesamiento no declarada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo linguistico; opera sobre audio) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-HTDemucs (Hybrid Transformer Demucs) es la cuarta generación de la familia Demucs. Su innovación principal es la utilización de dos codificadores paralelos: uno opera sobre la forma de onda cruda en el dominio del tiempo, mientras que el segundo procesa el espectrograma STFT en el dominio de la frecuencia. Esta arquitectura híbrida permite capturar tanto la información temporal precisa (ataques, transitorios) como la información espectral (timbre, armónicos), mejorando la separación en comparación con los modelos anteriores puramente temporales o puramente espectrales.
+HTDemucs combina un codificador/decodificador convolucional con capas de atención tipo transformer en el dominio de la forma de onda y del espectrograma, con el objetivo de separar una mezcla musical en pistas independientes. La variante `6s` amplía las cuatro fuentes clásicas (voz, batería, bajo, otros) a seis, añadiendo guitarra y piano. El repositorio solo distribuye el grafo ONNX; no incluye información sobre el dataset de entrenamiento, el número de horas de audio, la composición del corpus ni si hubo ajuste fino posterior.
 
-El modelo está entrenado con el conjunto de datos MusDB (del que se dispone una versión de 800 canciones adicionales en la variante `htdemucs` original) y, en la versión `htdemucs_ft`, se aplica un fine-tuning adicional. La variante `htdemucs_6s` extiende la salida a seis stems: voz, batería, bajo, otros, piano y guitarra. No se dispone de información detallada sobre el número total de parámetros, el número de tokens de entrenamiento o las técnicas de optimización específicas utilizadas en la versión publicada en el repositorio de Hugging Face. El autor del repositorio no proporciona más que la etiqueta de licencia MIT.
+No se dispone de detalles sobre el proceso de exportación a ONNX (versión de opset, precisión de los pesos, si se aplicó cuantización o fusión de operadores). Tampoco se documenta si el modelo exportado reproduce exactamente el comportamiento del checkpoint original de Meta AI o si incorpora modificaciones. Cualquier uso en producción debería validarse contra una referencia conocida antes de confiar en las salidas.
 
 ## Capacidades
 
-- Separación de audio musical en seis stems: voz, batería, bajo, otros, piano y guitarra.
-- Procesamiento de audio en formato de forma de onda (dominio temporal) y espectrograma (dominio frecuencial) simultáneamente.
-- Generación de stems a partir de una mezcla estéreo o mono, sin necesidad de etiquetas previas.
-- Soporte para entradas de audio de duración variable, limitado por la memoria disponible.
-- No es un modelo de lenguaje ni de generación de texto, por lo que no soporta tool calling, agentes ni razonamiento de texto.
-- Capacidades multilingües no aplicables, ya que no procesa texto.
+- Separación de audio musical en seis pistas: voz, batería, bajo, guitarra, piano y otros.
+- Procesamiento de mezclas completas, no de fuentes aisladas.
+- Ejecución mediante ONNX Runtime, sin dependencia de PyTorch en tiempo de inferencia.
+- Posible integración en pipelines de audio con otros operadores ONNX.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo de razonamiento, visión ni audio de entrada en sentido lingüístico.
 
 ## Casos de uso
 
-- Remezclado y remasterización: separar una canción en stems permite ajustar el balance de cada instrumento o voz, corregir errores de mezcla o crear versiones karaoke.
-- Preparación de datos para transcripción musical: extraer la pista de piano o guitarra de una grabación para entrenar sistemas de transcripción automática (ASR musical) o análisis armónico.
-- Aplicaciones de karaoke: eliminar la voz principal de una canción para crear pistas de acompañamiento, útil en plataformas de streaming o aplicaciones educativas.
-- Producción de remixes y mashups: aislar stems individuales para reutilizarlos en nuevas composiciones, con la ventaja de tener 6 fuentes separadas.
-- Mejora de la calidad de podcasts o vídeos: aunque el modelo está diseñado para música, puede usarse para separar voz de fondo musical en grabaciones mixtas.
-- Investigación en separación de fuentes: como modelo de referencia (baseline) para comparar nuevos algoritmos, gracias a su licencia MIT y disponibilidad en ONNX.
-- Aplicaciones de restauración de audio: aislar el bajo o la batería para ecualizar o reparar daños en una grabación antigua.
+- Remezcla y edición musical: extraer la pista de voz o de batería de una canción para producir versiones instrumentales, remixes o karaoke, aprovechando la separación en seis fuentes frente a las cuatro habituales.
+- Producción musical y postproducción: aislar guitarra o piano para reequilibrar una mezcla o sustituir un instrumento sin acceder a las pistas originales.
+- Creación de datasets de audio: generar pares (mezcla, fuente) para entrenar otros modelos de separación o de clasificación musical, siempre que la licencia de las obras lo permita.
+- Aplicaciones de escritorio con ONNX Runtime: desplegar la separación en herramientas locales sin empaquetar PyTorch, reduciendo el tamaño del binario y las dependencias.
+- Investigación en procesamiento de audio: comparar el comportamiento del grafo ONNX con la implementación de referencia de Demucs para estudiar diferencias numéricas o de rendimiento.
+- Filtrado previo en pipelines de transcripción: atenuar acompañamiento instrumental antes de enviar la señal a un sistema de reconocimiento de voz, aunque la calidad en este escenario no está documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La documentación del repositorio de Hugging Face no incluye métricas como SDR (Signal-to-Distortion Ratio) o MOS. El artículo original de HTDemucs reporta resultados en el dataset MusDB, pero no se han replicado aquí para esta variante específica.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio es de 1,6 GB, lo que sugiere que el modelo puede cargarse en memoria con una VRAM moderada, pero no se especifica el número de parámetros exacto.
-- Para inferencia en tiempo real, se recomienda una GPU con al menos 8 GB de VRAM (por ejemplo, RTX 2070 o superior), aunque el modelo puede ejecutarse en CPU con mayor latencia.
-- En formato ONNX, se puede desplegar con el runtime de ONNX, o mediante herramientas como llama.cpp (aunque no es un modelo de lenguaje) o directamente con el código original de Demucs (PyTorch) si se convierte a ese formato.
-- No se dispone de datos de latencia o throughput específicos para esta variante. El modelo original de Demucs puede procesar un fragmento de 10 segundos en aproximadamente 2-4 segundos en una GPU media, pero esto no está confirmado para esta versión.
+- VRAM estimada: no disponible. El repositorio ocupa 4,5 GB, lo que da una cota superior del peso de los artefactos, pero no se especifica el consumo en inferencia ni la precisión de los pesos.
+- GPU recomendadas: no disponible. Al ser un modelo de audio de tamaño moderado, es plausible que quepa en GPU de consumo, pero no hay datos que lo confirmen.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU) es la vía natural; también podría ejecutarse con otros runtimes compatibles con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Fuentes | Arquitectura | Licencia | Formato | Contexto |
+| Modelo | Fuentes | Formato | Licencia | Contexto | Disponibilidad |
 |---|---|---|---|---|---|
-| htdemucs_6s (este) | 6 (voz, batería, bajo, otros, piano, guitarra) | Hybrid Transformer Demucs | MIT | ONNX | no disponible |
-| htdemucs (estándar) | 4 (voz, batería, bajo, otros) | Hybrid Transformer Demucs | MIT | PyTorch | entrenado en MusDB + 800 canciones |
-| htdemucs_ft (fine-tuned) | 4 (voz, batería, bajo, otros) | Hybrid Transformer Demucs | MIT | PyTorch | fine-tuned, 4 veces más lento |
-| Spleeter (Deezer) | 2, 4 o 5 stems | U-Net con codificador-decodificador | MIT | TensorFlow | no disponible |
+| htdemucs_6s (este repo) | 6 | ONNX | MIT | no disponible | Hugging Face |
+| Demucs v4 (HTDemucs) original | 4 | PyTorch | MIT | no disponible | Repositorio de Meta AI |
+| Spleeter (Deezer) | 2 o 4 | TensorFlow | MIT | no disponible | Repositorio de Deezer |
 
-La comparación se basa en información pública sobre las variantes de Demucs. No se dispone de datos de rendimiento numérico para htdemucs_6s en este repositorio.
+La comparación se limita a características estructurales; no hay datos de rendimiento publicados en este repositorio que permitan contrastar métricas como SDR con las alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo puede presentar alucinaciones en stems de piano o guitarra cuando la fuente no está presente en la mezcla, generando artefactos artificiales.
-- La separación de fuentes no es perfecta; puede haber pérdida de calidad o bleeding entre stems, especialmente en mezclas complejas con mucha reverberación.
-- El modelo está diseñado para música y no se recomienda para habla o efectos de sonido sin adaptación.
-- La licencia MIT permite uso comercial, pero el usuario debe verificar que la fuente de datos de entrenamiento (MusDB) no tenga restricciones adicionales para uso comercial.
-- No se ha verificado la calidad de la exportación ONNX: es posible que haya diferencias de precisión respecto al modelo original en PyTorch.
-- La fecha de publicación del repositorio (2026-08-23) es futura y puede indicar que el contenido es sintético o no revisado.
+- La model card no aporta documentación: no hay instrucciones de uso, esquema de entrada/salida ni versión de opset ONNX declarada.
+- No se especifica la precisión de los pesos (fp32, fp16 u otra), lo que impide estimar con fiabilidad los requisitos de memoria.
+- No hay validación publicada de que la exportación ONNX reproduzca fidelidad respecto al modelo original de Meta AI.
+- El repositorio tiene 0 descargas y 0 likes, sin señales de uso o revisión por parte de la comunidad.
+- Riesgo de alucinación no aplicable en el sentido lingüístico, pero sí de artefactos de audio en la separación, cuya magnitud no está documentada.
+- Licencia MIT declarada, lo que en principio permite uso comercial, pero conviene verificar la procedencia de los pesos originales y las licencias de los datos de entrenamiento subyacentes.
+- No se declaran sesgos ni limitaciones por género musical o idioma; la calidad de separación puede variar según el material, sin datos que lo cuantifiquen.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: [GajendraRajpurohit06/htdemucs_6s](https://huggingface.co/GajendraRajpurohit06/htdemucs_6s)
-- Código original de Demucs (GitHub): [facebookresearch/demucs](https://github.com/facebookresearch/demucs)
-- Página de información de HTDemucs (Replicate): [cjwbw/demucs](https://replicate.com/cjwbw/demucs/readme)
-- Configuración de htdemucs_6s en el proyecto UVR: [htdemucs_6s.yaml](https://huggingface.co/musicfy/uvr/blob/main/htdemucs_6s.yaml)
-- Artículo original (ICASSP 2023): no se ha encontrado enlace directo en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/GajendraRajpurohit06/htdemucs_6s
+- Repositorio original de Demucs (Meta AI): https://github.com/facebookresearch/demucs
+- Documentación de ONNX Runtime: https://onnxruntime.ai/

@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "narcolepticchicken/litil-clause-redliner-ministral-8b",
+  "slug": "narcolepticchicken-litil-clause-redliner-ministral-8b",
+  "author": "narcolepticchicken",
+  "url": "https://huggingface.co/narcolepticchicken/litil-clause-redliner-ministral-8b",
+  "created_at": "2026-12-11T23:06:15.000Z",
+  "updated_at": "2026-12-14T00:28:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo",
+    "halo-competition",
+    "whitecircle",
+    "ministral-3",
+    "mistral",
+    "lora",
+    "sft",
+    "offline-grpo",
+    "dapo",
+    "legal",
+    "contract-redlining",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:narcolepticchicken/litil-clause-redliner-ministral-data",
+    "base_model:mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "base_model:adapter:mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 7,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 195407512,
+  "storage_human": "195 MB",
+  "context_length": null,
+  "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Surgical Commercial Contract Clause Redlining",
+      "dataset": "Litil Clause Redlining Benchmark Held-Out Unseen Templates",
+      "metric": "Strict 4-Gate Clause Pass Rate (3-Seed Mean)",
+      "value": 0.6926
+    },
+    {
+      "task": "Surgical Commercial Contract Clause Redlining",
+      "dataset": "Litil Clause Redlining Benchmark Unseen Validation Templates",
+      "metric": "Strict 4-Gate Clause Pass Rate (3-Seed Mean)",
+      "value": 0.65
+    }
+  ],
+  "sources": []
+}

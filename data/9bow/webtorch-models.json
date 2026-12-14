@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - 0xk1h0/ChatGPT_DAN: ChatGPT DAN, Jailbreaks prompt",
-      "url": "https://github.com/0xk1h0/ChatGPT_DAN",
-      "snippet": "ChatGPT DAN, Jailbreaks prompt. Contribute to 0xk1h0/ChatGPT_DAN development by creating an account on GitHub."
-    },
-    {
-      "title": "webtorch",
-      "url": "https://github.com/xnetsc/webpytorch",
-      "snippet": "Train and run PyTorch-style models — CNNs, Transformers, LLMs — in the browser, on the GPU. webtorch is a PyTorch-compatible ML SDK that runs inside Pyodide on WebGPU (with a WebGL fallback), backed by a modified WgPy. It gives you a torch-compatible core (Tensor /autograd/ nn / optim), a transformers-style model API, a generic ONNX runtime, and a streaming quantizer — so a third party ..."
-    },
-    {
-      "title": "r/AITAH - Reddit",
-      "url": "https://www.reddit.com/r/AITAH/",
-      "snippet": "this is a community like r/AmITheAsshole except unlike that subreddit here you can post interpersonal conflicts, anything that's AITA …"
-    },
-    {
-      "title": "webpytorch/README.md at main · xnetsc/webpytorch · GitHub",
-      "url": "https://github.com/xnetsc/webpytorch/blob/main/README.md",
-      "snippet": "webtorch is a PyTorch-compatible ML SDK that runs inside Pyodide on WebGPU (with a WebGL fallback), backed by a modified WgPy. It gives you a torch-compatible core (Tensor /autograd/ nn / optim), a transformers-style model API, a generic ONNX runtime, and a streaming quantizer — so a third party can drop it in for PyTorch and train/infer real models client-side, with no server and no native ..."
-    },
-    {
-      "title": "GitHub - miuuyy/codex-chatgpt-web: Use ChatGPT Web (including …",
-      "url": "https://github.com/miuuyy/codex-chatgpt-web",
-      "snippet": "Use ChatGPT Web (including Pro) as a native model in Codex — with context, tools, streaming and images, without using Codex …"
-    }
-  ]
+  "sources": []
 }

@@ -2,98 +2,93 @@
 
 ## Resumen
 
-PakFlood-LoRA es un adaptador LoRA de rango 32 sobre el codificador congelado de TerraMind-1.0-base (IBM y ESA), desarrollado por Muhammad Shahwar Uddin (NED University of Engineering & Technology) como proyecto de curso. El modelo resuelve una tarea de segmentación semántica geoespacial: clasificar cada píxel de 10 m de una pareja de imágenes Sentinel-1 (pre y post evento) como tierra seca, agua permanente o inundación. Se trata de un modelo de teledetección especializado, no de un modelo de lenguaje.
+PakFlood-LoRA es un adaptador LoRA de segmentación semántica diseñado para la detección de inundaciones a partir de imágenes de radar de apertura sintética (SAR) Sentinel-1. Lo desarrolla Muhammad Shahwar Uddin sobre el codificador base congelado TerraMind v1.0-base de IBM y ESA, y añade un decodificador UNet entrenado específicamente para clasificar cada píxel de 10 m de un par de imágenes radar pre y post evento en tres clases: tierra seca, agua permanente e inundación.
 
-La relevancia técnica reside en que el adaptador LoRA entrena únicamente 5,7 M de pesos del codificador sobre un total de 101 M del modelo completo, y alcanza un IoU de inundación de 0,525 en el split de test oficial de GEOID-Flood, igualando el fine-tuning completo de los 101 M de pesos. Sobre los 15 teselas oficiales de Pakistán (activación EMSR838 de Copernicus, agosto de 2025) obtiene un IoU de 0,786.
+El modelo resuelve un problema operativo concreto: la cartografía rápida de superficies inundadas en zonas afectadas por desastres, donde la observación radar es la única fiable bajo nubosidad. La innovación principal es que un adaptador de rango 32 con solo 5,7 M de pesos entrenables iguala el rendimiento de un ajuste fino completo de los 101 M de pesos del codificador, reduciendo drásticamente el coste de entrenamiento y almacenamiento.
 
-El repositorio ocupa 0,3 GB y se distribuye con licencia CC BY 4.0. El modelo base es TerraMind v1 base, un modelo fundacional geoespacial multimodal de IBM y ESA, accedido a través de TerraTorch; el adaptador se implementa con Hugging Face PEFT y se acompaña de un decodificador UNet.
+Es relevante ahora porque se apoya en el dataset GEOID-Flood v1.1, construido a partir de activaciones del Copernicus Emergency Management Service, y demuestra resultados validados sobre las teselas oficiales de Pakistán de la activación EMSR838 de agosto de 2025, con un IoU de inundación de 0,786. El repositorio incluye el pipeline de entrenamiento y evaluación, figuras y una demo en Colab con Gradio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador TerraMind-1.0-base congelado + adaptador LoRA (rango 32) + decodificador UNet |
-| Parámetros totales | 101 M (modelo completo base + adaptador); 5,7 M entrenados en el codificador vía LoRA |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión geoespacial, no aplica ventana de texto) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen; no procesa texto) |
+| Arquitectura | Codificador TerraMind v1.0-base congelado + adaptador LoRA r32 + decodificador UNet |
+| Parametros totales | 5,7 M de pesos entrenables en el codificador (adaptador LoRA); tamano de repo 0,3 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision por teselas, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo geoespacial, no linguistico) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (adaptador PEFT); repo de 0,3 GB |
+| Formato de pesos | no disponible (adaptador PEFT; libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de adaptación eficiente de parámetros: el codificador de TerraMind-1.0-base permanece congelado y se insertan adaptadores LoRA de rango 32 en el codificador, entrenando 5,7 M de pesos. Sobre las representaciones resultantes se aplica un decodificador UNet que produce la segmentación semántica por píxel en tres clases (tierra seca, agua permanente, inundación). La entrada es una pareja de imágenes Sentinel-1 (SAR) pre y post evento, lo que permite detectar cambios de superficie de agua independientemente de la cobertura nubosa.
+El modelo parte de TerraMind v1.0-base (Jakubik et al., IBM y ESA, 2025), un modelo fundacional geoespacial, utilizado a traves de TerraTorch. El codificador se mantiene congelado y sobre el se aplica un adaptador LoRA de rango 32 (Hu et al., 2022) mediante Hugging Face PEFT, que entrena unicamente 5,7 M de pesos del codificador. Sobre la representacion resultante se situa un decodificador UNet que produce la segmentacion por píxel en tres clases (tierra seca, agua permanente, inundacion). La entrada es un par de imagenes Sentinel-1 pre y post evento, con resolucion de 10 m por píxel.
 
-El entrenamiento se realizó sobre GEOID-Flood v1.1 (Chiriaco et al., Fondazione LINKS, 2026, CC BY 4.0), un dataset construido a partir de activaciones del Copernicus Emergency Management Service. El split de test oficial consta de 2.417 teselas. El autor reporta comparaciones de ablación: codificador congelado sin adaptador (IoU 0,433), LoRA r16 (0,493) y LoRA r32 (0,525), este último igualando el fine-tuning completo. No se detalla en la información disponible el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables a esta tarea).
+El entrenamiento se realizo sobre GEOID-Flood v1.1 (Chiriaco et al., Fondazione LINKS, 2026, CC BY 4.0), un dataset construido a partir de activaciones del Copernicus Emergency Management Service. No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (no aplicables a una tarea de segmentacion). La innovacion destacable es la eficiencia del ajuste: el adaptador r32 alcanza el mismo rendimiento que el ajuste fino completo de los 101 M de pesos del codificador, y supera a un adaptador de rango inferior (r16).
 
 ## Capacidades
 
-- Segmentación semántica de inundaciones a partir de pares de imágenes Sentinel-1 (SAR) pre y post evento, con resolución de 10 m por píxel.
-- Clasificación en tres clases: tierra seca, agua permanente e inundación.
-- Detección de cambios de superficie de agua independiente de nubosidad, al operar sobre radar de apertura sintética.
-- Aplicable a teselas de cualquier activación de Copernicus EMS con cobertura Sentinel-1.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades multilingües ni de generación de texto.
-- No incluye modo thinking, visión general, audio ni procesamiento de lenguaje natural.
+- Segmentacion semantica por píxel de imagenes SAR Sentinel-1 en tres clases: tierra seca, agua permanente e inundacion.
+- Procesamiento de pares de imagenes radar pre y post evento para delimitar la extension de la inundacion.
+- Cartografia de inundaciones a resolucion de 10 m por píxel.
+- Generalizacion a eventos no vistos en entrenamiento (las 15 teselas oficiales de Pakistán no se usaron en entrenamiento).
+- Inferencia mediante demo interactiva en Google Colab con interfaz Gradio y ejecucion local via `app.py`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, al tratarse de un modelo de vision geoespacial.
 
 ## Casos de uso
 
-- Mapeo operativo de inundaciones en Pakistán: el modelo se aplica a pares Sentinel-1 pre y post evento para generar mapas de extensión de inundación a 10 m, con un IoU de 0,786 validado sobre las 15 teselas oficiales de EMSR838 (agosto de 2025), lo que lo hace adecuado para respuesta rápida en emergencias.
-- Evaluación de daños en agricultura: la clasificación por píxel permite estimar superficie de cultivo anegada comparando la máscara de inundación con capas catastrales o de uso del suelo, gracias a la resolución de 10 m.
-- Monitorización de crecidas fluviales estacionales: al operar sobre SAR, el modelo funciona en episodios de lluvia intensa y cobertura nubosa donde los sensores ópticos fallan, permitiendo series temporales de extensión de agua.
-- Validación de modelos de simulación hidrológica: las máscaras de inundación generadas sirven como referencia observacional para calibrar o validar salidas de modelos hidráulicos en cuencas con cobertura Sentinel-1.
-- Investigación y docencia en teledetección: el adaptador LoRA de 5,7 M de pesos entrenables y el notebook de Colab permiten reproducir el pipeline completo con recursos modestos, útil para cursos y experimentos de PEFT sobre modelos fundacionales geoespaciales.
-- Integración en pipelines de Copernicus EMS: el modelo puede desplegarse como paso de segmentación dentro de flujos de activación de emergencias, procesando teselas Sentinel-1 y produciendo mapas de inundación clasificados por clase de superficie.
+- Cartografia de emergencia tras inundaciones: el modelo procesa pares Sentinel-1 pre y post evento y genera mapas de inundacion a 10 m para apoyar la respuesta de proteccion civil y agencias humanitarias.
+- Validacion de activaciones del Copernicus EMS: sirve como referencia automatizada para contrastar las delimitaciones manuales de superficies inundadas en activaciones como EMSR838.
+- Monitorizacion de cuencas fluviales: permite seguir la evolucion de la superficie inundada en crecidas estacionales comparando pares radar de fechas distintas.
+- Evaluacion de danos en agricultura: la distincion entre agua permanente y agua de inundacion permite estimar la superficie de cultivo anegada de forma transitoria.
+- Investigacion en modelos fundacionales geoespaciales: el repositorio incluye el pipeline completo de entrenamiento y evaluacion, util para reproducir y extender el enfoque LoRA sobre TerraMind.
+- Despliegue en entornos con recursos limitados: al requerir solo un adaptador de 5,7 M de pesos sobre un codificador congelado, el coste de almacenamiento e inferencia es bajo frente a un ajuste fino completo.
+- Docencia y demostraciones: la demo en Colab con Gradio permite mostrar el flujo completo de segmentacion SAR sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluación | Métrica | Resultado |
+| Conjunto de evaluacion | Metrica | Resultado |
 |---|---|---|
-| GEOID-Flood test oficial (2.417 teselas) | IoU de inundación | 0,525 |
-| GEOID-Flood, codificador congelado sin adaptador | IoU de inundación | 0,433 |
-| GEOID-Flood, LoRA r16 | IoU de inundación | 0,493 |
-| GEOID-Flood, fine-tuning completo (101 M) | IoU de inundación | 0,525 |
-| Pakistán EMSR838, agosto 2025 (15 teselas) | IoU de inundación | 0,786 |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, por tratarse de un modelo de segmentación geoespacial y no de lenguaje.
+| GEOID-Flood test split oficial (2.417 teselas) | IoU de inundacion | 0,525 |
+| GEOID-Flood, codificador congelado (sin LoRA) | IoU de inundacion | 0,433 |
+| GEOID-Flood, LoRA r16 | IoU de inundacion | 0,493 |
+| GEOID-Flood, ajuste fino completo (101 M pesos) | IoU de inundacion | 0,525 (igualado por LoRA r32) |
+| Teselas oficiales de Pakistán (EMSR838, agosto 2025, 15 teselas) | IoU de inundacion | 0,786 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo de 0,3 GB y el adaptador de 5,7 M de pesos sugieren que la inferencia cabe holgadamente en GPUs de consumo, aunque no se publican cifras.
-- GPU recomendadas: no disponible; el modelo base TerraMind-1.0-base y el decodificador UNet son de tamaño moderado, pero no se especifican GPUs concretas.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del adaptador y del repo, aunque no se confirma en la información disponible.
-- Opciones de despliegue: notebook de Google Colab (`PakFlood_LoRA_Colab_demo.ipynb`) con demo Gradio, o ejecución local con `pip install -r requirements.txt && python app.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el tamano del repositorio (0,3 GB) y el adaptador de 5,7 M de pesos sugieren requisitos modestos sobre la base TerraMind.
+- GPU recomendadas: no especificadas en la informacion disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; la demo esta pensada para ejecutarse en Google Colab.
+- Opciones de despliegue: Google Colab (notebook `PakFlood_LoRA_Colab_demo.ipynb` con interfaz Gradio) y ejecucion local mediante `pip install -r requirements.txt && python app.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros entrenados | Contexto / resolución | IoU inundación (GEOID-Flood) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PakFlood-LoRA (este) | 5,7 M (LoRA r32) | 10 m/píxel | 0,525 | CC BY 4.0 | Hugging Face |
-| TerraMind-1.0-base con codificador congelado | 0 (sin adaptador) | 10 m/píxel | 0,433 | no disponible | Hugging Face (IBM/ESA) |
-| TerraMind-1.0-base con fine-tuning completo | 101 M | 10 m/píxel | 0,525 | no disponible | Hugging Face (IBM/ESA) |
-| TerraMind-1.0-base con LoRA r16 | no disponible (menor que r32) | 10 m/píxel | 0,493 | no disponible | Hugging Face (IBM/ESA) |
+| Modelo | Parametros entrenables | Enfoque | IoU inundacion (GEOID-Flood) | Licencia |
+|---|---|---|---|---|
+| PakFlood-LoRA (este modelo) | 5,7 M (LoRA r32) + decodificador UNet | LoRA sobre TerraMind congelado | 0,525 | CC BY 4.0 |
+| TerraMind v1 base, ajuste fino completo | 101 M | Ajuste fino completo | 0,525 | no disponible en esta ficha |
+| TerraMind v1 base, congelado | 0 | Solo decodificador | 0,433 | no disponible en esta ficha |
+| Variante LoRA r16 | menor que r32 | LoRA rango 16 | 0,493 | no disponible en esta ficha |
 
-Las alternativas comparadas son variantes de adaptación del mismo modelo base; no se dispone de información sobre otros modelos de segmentación de inundaciones comparables en la documentación proporcionada.
+No se dispone en la informacion proporcionada de comparaciones con otros modelos de mapeo de inundaciones de terceros.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una única tarea (segmentación de inundaciones con Sentinel-1); no es un modelo de propósito general ni de lenguaje.
-- El rendimiento se ha validado principalmente en GEOID-Flood y en 15 teselas de Pakistán; la generalización a otras regiones, sensores o condiciones no está documentada.
-- Riesgo de degradación en escenarios con geometrías de inundación, vegetación densa o zonas urbanas distintas a las del entrenamiento; no se reportan análisis de sesgo por región o tipo de terreno.
-- El IoU de 0,525 en el test oficial es moderado; el modelo puede confundir agua permanente con inundación o producir falsos positivos en superficies húmedas.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero conviene verificar las condiciones del modelo base TerraMind-1.0-base y del dataset GEOID-Flood, que pueden imponer restricciones adicionales.
-- Proyecto de curso académico con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni mantenimiento continuado.
-- No se documentan cuantizaciones ni requisitos de hardware, lo que dificulta planificar un despliegue a escala sin pruebas previas.
+- El modelo esta especializado en mapeo de inundaciones con Sentinel-1; no es un modelo de proposito general ni soporta texto, codigo o vision natural.
+- El rendimiento depende de la disponibilidad de un par de imagenes radar pre y post evento bien alineadas; no se detalla el comportamiento con pares incompletos o desalineados.
+- El IoU de inundacion en el test general de GEOID-Flood es moderado (0,525), lo que implica errores de delimitacion en escenarios diversos; el 0,786 corresponde solo a las 15 teselas de Pakistán.
+- No se detallan sesgos conocidos ni tasas de alucinacion (no aplicables en sentido estricto a segmentacion, pero si existen errores de clasificacion por píxel).
+- La licencia CC BY 4.0 permite uso comercial con atribucion; debe citarse al autor y respetarse la licencia del modelo base TerraMind y del dataset GEOID-Flood.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion independiente por terceros.
+- No se especifican limitaciones geograficas explicitas, pero el entrenamiento se centra en eventos del Copernicus EMS, lo que puede reducir la generalizacion a regiones o tipos de inundacion poco representados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/msherry/pakflood-lora
-- Modelo base TerraMind-1.0-base: https://huggingface.co/ibm-esa-geospatial/TerraMind-1.0-base
-- Dataset GEOID-Flood: https://huggingface.co/datasets/links-ads/geoid-flood
+- Hugging Face: https://huggingface.co/msherry/pakflood-lora
+- Codigo fuente en GitHub: https://github.com/ShahwarUddin/pakflood-lora
 - Demo en Google Colab: https://colab.research.google.com/#fileId=https://huggingface.co/msherry/pakflood-lora/blob/main/PakFlood_LoRA_Colab_demo.ipynb
-- TerraTorch (framework de acceso al modelo base): no disponible en la información proporcionada
-- Paper de TerraMind (Jakubik et al., IBM y ESA, 2025): no disponible en la información proporcionada
-- Paper de LoRA (Hu et al., 2022): no disponible en la información proporcionada
-- Dataset GEOID-Flood v1.1 (Chiriaco et al., Fondazione LINKS, 2026): no disponible en la información proporcionada
+- Modelo base TerraMind v1.0-base: https://huggingface.co/ibm-esa-geospatial/TerraMind-1.0-base
+- Dataset GEOID-Flood: https://huggingface.co/datasets/links-ads/geoid-flood

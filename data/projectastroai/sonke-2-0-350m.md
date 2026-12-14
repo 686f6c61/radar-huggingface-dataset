@@ -2,83 +2,134 @@
 
 ## Resumen
 
-Sonke-2.0-350M es un modelo de lenguaje publicado en Hugging Face por el usuario ProjectAstroAI bajo licencia Apache 2.0. Por el identificador y el tamaño declarado (350 millones de parámetros) se trata de un modelo pequeño, situado en la franja de los modelos compactos que pueden ejecutarse en hardware de consumo. No obstante, la model card publicada no contiene ninguna información técnica: no incluye descripción, arquitectura, datos de entrenamiento, idiomas ni instrucciones de uso.
+Sönke-2.0-350M es un modelo de lenguaje de 350 millones de parámetros entrenado desde cero por ProjectAstroAI, un desarrollador individual, sobre GPUs propias. Se trata de la evolución de Sönke-1.5-350M, con un entrenamiento adicional orientado a conversación que mejora el seguimiento de instrucciones, añade capacidad de llamada a funciones (tool calling) y refuerza matemáticas, código y preguntas de opción múltiple. Mantiene un modo de razonamiento previo a la respuesta, activable o desactivable mediante la plantilla de chat.
 
-La relevancia de este modelo es, a día de la consulta, muy limitada desde el punto de vista de la evaluación técnica. El repositorio registra cero descargas y cero likes, y la ficha no aporta documentación que permita verificar sus capacidades ni su procedencia. Cualquier uso en producción requeriría una evaluación empírica previa por parte del integrador.
+La relevancia del modelo es acotada pero clara: demuestra que un LM de tamaño reducido, entrenado de forma independiente y con un pipeline de datos curado (mezcla de FinePDFs, FineWeb-Edu, UltraData-Code, UltraData-Math, Nemotron SFT y ToolACE, entre otros), puede alcanzar un rendimiento funcional en function calling (BFCL 46.7) partiendo de cero, algo que su versión anterior no lograba en absoluto. Su licencia Apache 2.0 y su huella de memoria lo hacen desplegable en hardware de consumo.
 
-Esta ficha se ha elaborado a partir de los únicos metadatos disponibles (identificador, autor, licencia y fecha de creación). Todos los campos que dependen de la documentación del autor se marcan como "no disponible" para no inferir datos no verificados.
+Arquitectura propietaria (requiere `trust_remote_code=True`), 348.743.986 parámetros, licencia Apache 2.0 con restricciones adicionales derivadas del uso de datos generados con modelos DeepSeek. El modelo está pensado como banco de pruebas y para tareas de baja criticidad, no para producción sensible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 350M (según el identificador del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only propietaria (requiere `trust_remote_code=True`) |
+| Parámetros totales | 348.743.986 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; inferencia documentada en bfloat16) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0, con restricciones adicionales de LICENSE-DEEPSEEK-MODEL (párrafo 5 y Anexo A) |
+| Formato de pesos | safetensors (librería transformers, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card únicamente contiene el bloque de metadatos de licencia (`license: apache-2.0`) y no describe la arquitectura (transformer, MoE, SSM u otra), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo es un transformer decoder-only con una arquitectura propia definida por el autor, motivo por el cual la carga exige `trust_remote_code=True`. No se han publicado detalles sobre número de capas, dimensión oculta, cabezas de atención ni tipo de atención (estándar, GQA o lineal). La inferencia documentada emplea bfloat16 sobre CUDA, con generación por muestreo (temperatura 0.7, top_p 0.9, repetition_penalty 1.05) o greedy para llamadas a funciones. Una limitación práctica conocida es que el batching requiere prompts de la misma longitud.
 
-Tampoco se documentan innovaciones técnicas (atención lineal, decodificación especulativa, modos de razonamiento) ni el proceso de tokenización. El tamaño de 350M que figura en el nombre del modelo es el único indicio sobre su escala, y no está corroborado por ninguna tabla de configuración publicada.
+El entrenamiento parte de Sönke-1.5 y añade una fase orientada a chat. La mezcla de datos incluye corpus de pretraining (FinePDFs-Edu, DCLM, FineWeb-Edu, FinePhrase, Ultra-FineWeb-L3, Wikipedia 2026, Nemotron-Pretraining-Specialized-v1.2), datos de código y matemáticas (UltraData-Code, UltraData-Math, Code-Reasoning, Math-Reasoning), datos de instrucciones y SFT (Nemotron-SFT-Instruction-Following-Chat-v3, Nemotron-Cascade-2-SFT-Data, ToolACE, TxT360-v2, Pretrain-Behaviors) y datasets de evaluación formativa (GSM8K, Hendrycks MATH, AceCode-87K, RLVR-IFeval, SciQ, CommonsenseQA, OpenBookQA, QASC, RACE). El autor declara que se verificó que ningún dato adicional solapara con los conjuntos de test. No se especifican el número de tokens de entrenamiento, la composición porcentual ni si se aplicaron RLHF, DPO o RLVR, aunque la presencia de RLVR-IFeval sugiere un uso de verificación por recompensa en el seguimiento de instrucciones.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la model card: no hay información sobre generación de texto, razonamiento, código o matemáticas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas del repositorio está vacío).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional multi-turno en inglés.
+- Razonamiento previo a la respuesta mediante etiquetas think, activable con `enable_thinking=True` en la plantilla de chat.
+- Llamada a funciones (tool calling): el modelo emite llamadas en formato `[func_name(param=valor), ...]` a partir de funciones declaradas en el mensaje de sistema en JSON. Recomendado decodificado greedy.
+- Razonamiento matemático básico (GSM8K 0-shot sin thinking: 21.3).
+- Generación de código (HumanEval pass@1: 20.1; MBPP+: 28.8).
+- Respuesta a preguntas de opción múltiple (MMLU 36.9, ARC-C 31.5).
+- Seguimiento de instrucciones con formato estricto (IFEval 45.7, IFBench 16.7).
+- Soporte de plantilla de chat vía `apply_chat_template` con control de modo thinking.
+- Capacidades multilingües: no disponibles (solo inglés declarado).
+- Sin soporte de visión, audio ni agentes multi-paso autónomos documentado.
 
 ## Casos de uso
 
-Dado que no existe documentación funcional ni evaluaciones publicadas, los siguientes escenarios son hipótesis de uso razonables para un modelo de 350M, no aplicaciones verificadas. Deben validarse con pruebas propias antes de cualquier despliegue.
-
-- Prototipado rápido en local: un modelo de 350M puede cargarse en una GPU de consumo o incluso en CPU para experimentar con pipelines de generación de texto sin coste de API, siempre que se valide primero su calidad real.
-- Clasificación y etiquetado de texto: los modelos pequeños se emplean habitualmente como base para fine-tuning en tareas de clasificación (sentimiento, categorización de tickets); requiere ajuste supervisado con datos propios.
-- Extracción de información estructurada: uso como extractor de campos en documentos simples tras fine-tuning, con validación de salida mediante esquemas.
-- Generación de texto auxiliar en entornos con recursos limitados: borradores cortos o respuestas plantilla en dispositivos edge, donde el tamaño del modelo es el factor determinante.
-- Filtrado y preprocesado en pipelines de datos: tareas de reescritura, normalización o deduplicación semántica a gran escala donde el coste por token importa más que la calidad máxima.
-- Base para investigación educativa: estudio de comportamientos de modelos pequeños (sesgos, degradación con contexto largo) en entornos académicos con presupuesto reducido.
+- Prototipado de asistentes conversacionales en inglés: con 350M de parámetros y licencia Apache 2.0, sirve para validar pipelines de chat, plantillas y flujos multi-turno antes de migrar a modelos mayores, sin coste de licencia.
+- Enrutamiento de llamadas a funciones en entornos embebidos: su BFCL de 46.7 y su formato de salida `[func(...)]` permiten integrarlo como capa de decisión ligera que selecciona qué herramienta invocar en un agente mayor, con decodificado greedy para reducir variabilidad.
+- Clasificación y respuesta a preguntas de opción múltiple: adecuado para tareas de triaje, etiquetado o exámenes sintéticos donde se elige entre opciones cerradas (ARC-C 31.5, MMLU 36.9), siempre con revisión humana.
+- Generación de código de apoyo en documentación y tests: puede redactar fragmentos cortos y funciones auxiliares (HumanEval 20.1) para autocompletar ejemplos en docs o generar casos de test triviales, no para código de producción sin revisión.
+- Experimentación académica y docencia: al ser entrenado desde cero y con arquitectura propia, es útil para estudiar el efecto de mezclas de datos, SFT y modos de razonamiento en modelos pequeños.
+- Evaluación comparativa de harnesses: su batería publicada (MMLU, MMLU-Pro, GPQA, IFEval, BFCL) y su reproducibilidad con `trust_remote_code` lo hacen útil como baseline en pruebas de infraestructura de evaluación.
+- Filtrado y reformateo de texto en pipelines de datos: tareas de reescritura, resumen corto o normalización de formato en inglés, ejecutables en una sola GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Comparativa publicada por el autor (MMLU 5-shot; HellaSwag y ARC-C 0-shot; GSM8K 0-shot sin thinking; HumanEval pass@1):
+
+| Modelo | MMLU | HellaSwag | ARC-C | GSM8K | HumanEval |
+|---|---|---|---|---|---|
+| Sönke-2.0-350M | 36.9 | 43.5 | 31.5 | 21.3 | 20.1 |
+| Sönke-1.5-350M | 27.1 | 43.3 | 29.3 | 19.9 | 18.3 |
+| Sönke-1.0-350M | 28.6 | 42.0 | 28.8 | 12.3 | 12.2 |
+| SmolLM2-360M | 25.0 | 54.5 | 38.4 | 3.2 | 12.2 |
+| Qwen2.5-0.5B | 47.5 | 52.1 | 35.6 | 41.6 | 30.5 |
+| Qwen2.5-1.5B | 60.9 | 67.9 | 54.7 | 68.5 | 37.2 |
+
+El autor advierte que los números de modelos ajenos provienen de sus propias model cards con distinto número de shots, por lo que las diferencias pequeñas no son significativas.
+
+Comparativa ampliada Sönke-1.5 vs Sönke-2.0 con el mismo harness, fp32 y mismos ajustes:
+
+| Benchmark | Sönke-1.5 | Sönke-2.0 |
+|---|---|---|
+| MMLU | 27.6 | 35.8 |
+| MMLU-Pro | 12.2 | 17.6 |
+| GPQA Diamond | 29.3 | 30.3 |
+| HellaSwag | 43.3 | 43.5 |
+| GSM8K | 19.9 | 21.3 |
+| MATH-500 | 12.6 | 15.4 |
+| HumanEval / HumanEval+ | 18.3 / 17.1 | 20.1 / 19.5 |
+| MBPP+ | 28.6 | 28.8 |
+| IFEval | 43.8 | 45.7 |
+| IFBench | 13.7 | 16.7 |
+| BFCL (function calling) | 0.0 | 46.7 |
+
+Condiciones declaradas: MMLU 5-shot sobre subconjunto fijo de 4.000 preguntas; MMLU-Pro 5-shot sobre 2.000; GPQA 0-shot; HellaSwag 0-shot sobre las 10.042; GSM8K y MATH-500 0-shot sin thinking; código pass@1 greedy; IFEval e IFBench prompt-level strict; BFCL media de simple, multiple, parallel y parallel-multiple.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada por el autor; para un modelo de 350M, una estimación orientativa en FP16 sería de aproximadamente 0,7 GB de pesos más overhead de activaciones y caché KV, y en cuantización de 4 bits alrededor de 0,2-0,3 GB. Son cálculos teóricos, no datos publicados.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 4-8 GB de VRAM podría albergarlo en la práctica.
-- GPU de consumo: previsiblemente sí (RTX 3060, RTX 4060 y superiores), aunque no hay confirmación del autor ni formatos de pesos publicados.
-- Opciones de despliegue: no disponible. Sin pesos en formato GGUF ni safetensors documentados, no puede confirmarse la compatibilidad con llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en bfloat16 para los pesos (348,7M × 2 bytes), más overhead de activaciones y caché KV; en la práctica cabe holgadamente en 2-4 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas. En GPUs de consumo el modelo se ejecuta con soltura.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de tarjetas modernas con 4 GB o más.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía documentada. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, y la arquitectura propietaria hace probable que requiera adaptadores específicos para esos motores.
+- Latencia y throughput: no disponibles. El batching está limitado a prompts de igual longitud, lo que reduce el throughput efectivo en servidores.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable: no hay benchmarks ni especificaciones publicadas de Sonke-2.0-350M, y el repositorio no indica arquitectura ni tokenizador. Cualquier comparación con modelos de la franja 300-500M (por ejemplo, variantes pequeñas de Qwen, SmolLM o Gemma) sería especulativa y no se incluye.
+| Modelo | Parámetros | Contexto | MMLU | GSM8K | HumanEval | Licencia |
+|---|---|---|---|---|---|---|
+| Sönke-2.0-350M | 348,7M | no disponible | 36.9 | 21.3 | 20.1 | Apache 2.0 + restricciones DeepSeek |
+| SmolLM2-360M | 360M | no disponible | 25.0 | 3.2 | 12.2 | Apache 2.0 |
+| Qwen2.5-0.5B | 500M | no disponible | 47.5 | 41.6 | 30.5 | Apache 2.0 |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Sonke-2.0-350M | 350M (según nombre) | no disponible | Apache 2.0 | Prácticamente inexistente |
-| Alternativas de la misma franja | no disponible | no disponible | no disponible | no disponible |
+Sönke-2.0 supera a SmolLM2-360M en MMLU, GSM8K y HumanEval, y queda por debajo de Qwen2.5-0.5B en todas las métricas comparadas, pese a tener menos parámetros. Su ventaja diferencial es el function calling (BFCL 46.7), capacidad que no se reporta para los otros dos en la información disponible. Los datos de contexto de los modelos comparados no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe arquitectura, datos, idiomas ni uso previsto, lo que impide auditar el modelo.
-- Procedencia de los datos de entrenamiento desconocida: no puede descartarse la inclusión de datos con derechos de autor o de baja calidad.
-- Riesgo de alucinación: no evaluado; en modelos de este tamaño la tasa de errores factuales suele ser elevada, pero no hay mediciones publicadas.
-- Sesgos: no documentados ni evaluados.
-- Idiomas: el campo de idiomas del repositorio está vacío; no hay garantía de soporte del castellano ni de ningún otro idioma.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero al no conocerse la procedencia de los datos, el integrador asume el riesgo legal de su uso en producción.
-- Repositorio sin tracción: cero descargas y cero likes en la fecha de consulta, sin comunidad que haya validado el modelo.
-- Sin formatos de pesos publicados: no puede confirmarse que los pesos sean descargables ni en qué formato.
+- El propio autor advierte: "es pequeño, se equivoca en hechos (dirá con seguridad que la capital de Portugal es São Paulo), pierde el hilo en conversaciones largas y a veces rompe el formato. No lo uses para nada que importe".
+- Riesgo alto de alucinación factual; no apto para producción sensible, atención al cliente real ni decisiones automatizadas.
+- Solo inglés declarado; sin capacidades multilingües verificadas.
+- Longitud de contexto no publicada; el autor reconoce pérdida de coherencia en conversaciones largas.
+- Batching limitado a prompts de igual longitud, lo que complica el despliegue en servidores con tráfico heterogéneo.
+- Requiere `trust_remote_code=True`, con la implicación de seguridad que conlleva ejecutar código del repositorio.
+- Licencia Apache 2.0 pero sujeta a las restricciones de LICENSE-DEEPSEEK-MODEL (párrafo 5 y Anexo A) por el uso de datos generados con modelos DeepSeek; conviene revisarlas antes de uso comercial.
+- Sin soporte documentado en motores de inferencia estándar (vLLM, llama.cpp, Ollama, TGI); la arquitectura propietaria puede requerir trabajo de integración.
+- Sin datos publicados sobre sesgos; al entrenarse con corpus web en inglés, es esperable que herede sesgos de esas fuentes.
+- Los benchmarks de modelos comparados provienen de harnesses distintos, por lo que las comparaciones entre familias son orientativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ProjectAstroAI/Sonke-2.0-350M
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/ProjectAstroAI/Sonke-2.0-350M
+- Versión anterior Sönke-1.5-350M: https://huggingface.co/ProjectAstroAI/Sonke-1.5-350M
+- Dataset FinePDFs-Edu / DCLM / FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/finepdfs_edu_50BT-dclm_30BT-fineweb_edu_20BT-shuffled
+- Dataset FinePhrase: https://huggingface.co/datasets/HuggingFaceFW/finephrase
+- Dataset Ultra-FineWeb-L3: https://huggingface.co/datasets/openbmb/Ultra-FineWeb-L3
+- Dataset UltraData-Code: https://huggingface.co/datasets/openbmb/UltraData-Code
+- Dataset UltraData-Math: https://huggingface.co/datasets/openbmb/UltraData-Math
+- Dataset ToolACE: https://huggingface.co/datasets/Team-ACE/ToolACE
+- Dataset Nemotron-SFT-Instruction-Following-Chat-v3: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Instruction-Following-Chat-v3
+- Dataset Nemotron-Cascade-2-SFT-Data: https://huggingface.co/datasets/nvidia/Nemotron-Cascade-2-SFT-Data
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset Hendrycks MATH: https://huggingface.co/datasets/EleutherAI/hendrycks_math
+- Dataset RLVR-IFeval: https://huggingface.co/datasets/allenai/RLVR-IFeval
+- Dataset AceCode-87K: https://huggingface.co/datasets/TIGER-Lab/AceCode-87K
+- Dataset Wikipedia 2026: https://huggingface.co/datasets/NeuML/wikipedia-20260401
+- Repositorio SmolLM2 (comparativa): https://huggingface.co/HuggingFaceTB/SmolLM2-360M
+- Repositorio Qwen2.5-0.5B (comparativa): https://huggingface.co/Qwen/Qwen2.5-0.5B

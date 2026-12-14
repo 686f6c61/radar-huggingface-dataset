@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Este repositorio contiene un ajuste fino del modelo NLLB-200-distilled-600M de Meta AI, especializado en traduccion automatica del zomi (codigo de idioma zol_Latn) al ingles (en_Latn). El nombre del repositorio indica tanto la arquitectura base como la direccion de traduccion: se trata de un modelo secuencia a secuencia de aproximadamente 600 millones de parametros, derivado de la familia No Language Left Behind, que originalmente cubre 200 idiomas.
+El modelo `zomi-language-ai/nllb-200-distilled-600M-finetuned-zol_Latn-to-en_Latn` es un ajuste fino (fine-tuning) del modelo de traduccion automatica NLLB-200 distilled 600M de Meta, especializado en la direccion de traduccion del zol (zomi, escrito en alfabeto latino, codigo `zol_Latn`) al ingles (`en_Latn`). Lo publica la organizacion `zomi-language-ai` en Hugging Face bajo licencia CC BY-NC 4.0.
 
-La relevancia de este tipo de publicaciones radica en su caracter de recurso para lenguas de bajos recursos. El zomi (tambien conocido como tedim chin o zo) cuenta con millones de hablantes en Birmania, India y la diaspora, pero dispone de pocos recursos digitales y de una cobertura limitada en los sistemas de traduccion comerciales. Un modelo afinado especificamente para este par linguistico permite cubrir una direccion concreta que los sistemas generalistas suelen resolver con calidad desigual.
+El modelo resuelve un problema de bajos recursos: el zol es una lengua tibeto-birmana hablada por la comunidad zomi, con escasa presencia en sistemas de traduccion automatica neuronales genericos. Al partir de NLLB-200 distilled 600M —un modelo multilingue ya entrenado en mas de 200 lenguas— y ajustarlo especificamente para el par zol-ingles, se busca mejorar la calidad de traduccion frente al modelo base en este par concreto.
 
-La ficha publicada por el autor esta practicamente vacia: unicamente declara la licencia cc-by-4.0 y no incluye datos de entrenamiento, evaluacion, composicion del corpus ni instrucciones de uso. El repositorio registra cero descargas y cero interacciones en el momento de la consulta, por lo que no existe validacion externa conocida. Cualquier evaluacion de calidad debe considerarse pendiente.
+Es relevante ahora porque las lenguas minoritarias siguen siendo un punto debil de los sistemas de traduccion comerciales, y este tipo de fine-tunings comunitarios permite disponer de modelos abiertos para pares de idiomas de bajos recursos. No obstante, la ficha del modelo en Hugging Face es minima (solo incluye la licencia y el identificador), por lo que gran parte de los detalles tecnicos no estan documentados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (seq2seq); arquitectura NLLB-200 distilled, segun el nombre del repositorio |
-| Parametros totales | Aproximadamente 600 M (indicado en el nombre del modelo); cifra exacta no disponible en la ficha |
-| Parametros activos | No aplica; no es un modelo MoE |
-| Longitud de contexto | No disponible en la ficha del autor; el modelo base NLLB-200 aplica un limite de 512 tokens por secuencia |
-| Tipos de cuantizacion | No disponibles en la ficha; al ser un modelo denso de ~600 M es cuantizable a int8 e int4 con herramientas externas (CTranslate2, ONNX Runtime, bitsandbytes) |
-| Idiomas soportados | Par declarado en el nombre: zol_Latn (zomi) como origen y en_Latn (ingles) como destino. El modelo base cubre 200 idiomas, pero la ficha no documenta que se conserven |
-| Licencia | cc-by-4.0 en este repositorio. Advertencia: el modelo base NLLB-200 se distribuye bajo CC-BY-NC-4.0, lo que puede condicionar el uso comercial del derivado |
-| Formato de pesos | No disponible; presumiblemente safetensors o PyTorch bin propios de Transformers, pero no se confirma en la informacion proporcionada |
+| Arquitectura | Transformer encoder-decoder (NLLB-200 distilled 600M, fine-tuning) |
+| Parametros totales | 600M (modelo base NLLB-200 distilled; el fine-tuning conserva el tamano) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (NLLB-200 usa segmentacion por frases; no se documenta en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | zol_Latn (zol/zomi) a en_Latn (ingles) como par objetivo; el modelo base NLLB-200 soporta 200+ idiomas |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio se presenta como un ajuste fino ("finetuned") del checkpoint facebook/nllb-200-distilled-600M, un modelo transformer encoder-decoder de aproximadamente 600 millones de parametros obtenido por destilacion de la variante MoE de 54 000 millones de parametros de NLLB-200. La familia NLLB emplea un tokenizador SentencePiece compartido con etiquetas de idioma (forzado de token BOS con el codigo de lengua) para dirigir la traduccion hacia el idioma destino. En este caso, el par declarado es zol_Latn a en_Latn.
+El modelo se basa en NLLB-200 distilled 600M, un transformer encoder-decoder de Meta disenado para traduccion automatica multilingue. La variante "distilled" reduce el tamano del NLLB-200 completo (que tiene 54.5B parametros en su version mas grande) a 600M mediante destilacion, lo que permite inferencia en hardware mas modesto.
 
-No se dispone de ningun dato sobre el procedimiento de ajuste: se desconoce el volumen de pares paralelos utilizados, la composicion del corpus, si hubo filtrado de calidad, si se aplicaron tecnicas de aumento de datos como back-translation, ni si se utilizo aprendizaje supervisado clasico, ajuste con LoRA u otra estrategia. Tampoco hay informacion sobre hiperparametros, numero de pasos, hardware de entrenamiento ni sobre si se congelo alguna parte del modelo base. La model card no documenta ninguna innovacion tecnica adicional mas alla de la herencia de la arquitectura NLLB.
+El autor no documenta en la model card los detalles del proceso de fine-tuning: no se indica el numero de tokens de entrenamiento, la composicion del dataset (corpus paralelo zol-ingles), la tecnica de optimizacion, ni si se aplico algun metodo de regularizacion o evaluacion. Tampoco se especifica si se congelaron capas o se ajusto todo el modelo. Todo ello queda como "no disponible".
 
 ## Capacidades
 
-- Traduccion automatica de zomi (zol_Latn) a ingles (en_Latn). Es la unica capacidad que puede inferirse del nombre del repositorio.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para flujos de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue adicional; el ajuste parece restringir el modelo a un unico par linguistico.
-- No se documenta modo de razonamiento explicito, vision, audio ni ninguna capacidad multimodal.
-- Al estar basado en NLLB-200, es probable que el modelo conserve la mecanica de tokens de idioma del modelo original, pero la ficha no lo confirma.
+- Traduccion automatica de texto del zol (alfabeto latino) al ingles.
+- Hereda del modelo base NLLB-200 la arquitectura encoder-decoder y su tokenizador SentencePiece multilingue.
+- No se documentan capacidades de generacion de texto libre, razonamiento, codigo o matematicas (es un modelo de traduccion, no un LLM generativo).
+- No se documenta soporte de tool calling, agentes ni multi-step reasoning.
+- Capacidades multilingues: el par objetivo es zol-ingles; el modelo base soporta 200+ idiomas, pero no hay evidencia de que el fine-tuning preserve la calidad en otros pares.
+- No se documentan capacidades especiales (vision, audio, modo thinking).
 
 ## Casos de uso
 
-- Traduccion de documentacion comunitaria: asociaciones de la diaspora zomi pueden traducir avisos, guias de servicios publicos y materiales informativos al ingles para tramites administrativos, aprovechando que el modelo esta especializado en ese par concreto.
-- Linguistica de campo y documentacion: investigadores que recopilan corpus en zomi pueden obtener glosas en ingles de forma automatica para acelerar la anotacion, siempre que se revise manualmente el resultado por tratarse de una lengua de bajos recursos.
-- Creacion de corpus paralelos: el modelo puede emplearse para generar traducciones sinteticas que, tras filtrado y revision, sirvan para aumentar datos de entrenamiento de otros sistemas de traduccion para el zomi.
-- Triaje de contenido en redes sociales: plataformas con usuarios zomi pueden traducir publicaciones al ingles para alimentar clasificadores de moderacion y deteccion de discurso de odio que solo operan en ingles.
-- Subtitulado y acceso audiovisual: combinado con un sistema de reconocimiento automatico de voz en zomi, permite generar subtitulos en ingles para videos comunitarios, sermones o material educativo.
-- Traduccion de material religioso y educativo: el zomi cuenta con una produccion editorial relevante en contextos eclesiasticos; el modelo puede asistir en la traduccion de himnarios, catecismos y textos formativos.
-- Atencion en servicios esenciales: traduccion de prospectos medicos, consentimientos informados o comunicaciones legales para hablantes de zomi que no dominan el ingles, con revision profesional obligatoria dado el riesgo de error.
-- Investigacion en traduccion de bajos recursos: banco de pruebas para estudiar estrategias de ajuste fino sobre NLLB en pares con pocos datos paralelos disponibles.
+- Traduccion de documentos comunitarios zomi al ingles: el modelo puede traducir textos de organizaciones locales, actas o material educativo del zol al ingles para su difusion internacional, aprovechando que NLLB-200 esta optimizado para lenguas de bajos recursos.
+- Preservacion linguistica y digitalizacion: traduccion de corpus orales transcritos en zol para construir datasets paralelos que alimenten futuros modelos, dado que el modelo esta pensado para un par de bajos recursos.
+- Atencion a la comunidad zomi en servicios publicos: traduccion de formularios, avisos o guias del zol al ingles para facilitar la comunicacion con administraciones angloparlantes.
+- Investigacion en traduccion automatica de bajos recursos: uso como baseline o punto de partida para experimentos de fine-tuning, comparacion de tecnicas o evaluacion de calidad en pares zol-ingles.
+- Integracion en pipelines de traduccion de contenido web: traduccion por lotes de paginas o articulos en zol a ingles mediante la API de inferencia de transformers, con la ventaja de un modelo de 600M que cabe en GPU consumer.
+- Traduccion de subtitulos o transcripciones: conversion de transcripciones en zol a subtitulos en ingles para videos comunitarios o educativos, usando el modelo en modo batch.
+- Evaluacion comparativa de modelos NLLB fine-tuned: uso como referencia para medir el impacto del fine-tuning en un par concreto frente al NLLB-200 distilled original.
 
 ## Benchmarks y rendimiento
 
@@ -53,50 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras de memoria que se indican a continuacion son estimaciones derivadas del recuento de parametros (~600 M) y no proceden de mediciones publicadas por el autor.
-
-- Pesos en fp32: en torno a 2,4 GB.
-- Pesos en fp16 o bf16: en torno a 1,2 GB.
-- Pesos en int8: en torno a 0,6 GB.
-- Pesos en int4: en torno a 0,3-0,4 GB.
-- A las cifras anteriores hay que anadir la memoria de activaciones y la cache del decodificador, que en generacion de secuencias largas puede superar el tamano de los propios pesos.
-- Cabe holgadamente en GPU de consumo: RTX 3060 12 GB, RTX 4060, RTX 4070, RTX 4090 y equivalentes, incluso en fp16.
-- Es viable la inferencia en CPU para cargas de trabajo de baja concurrencia, especialmente con cuantizacion int8.
-- GPU de centro de datos (A100, H100, L40S) solo se justifican para servir muchas peticiones concurrentes, no por requisitos de memoria.
-- Opciones de despliegue: Hugging Face Transformers (referencia), CTranslate2 para inferencia optimizada en CPU y GPU, ONNX Runtime, Text Generation Inference e Inference Endpoints.
-- llama.cpp y Ollama no ofrecen soporte nativo para la arquitectura NLLB, por lo que no son una via de despliegue directa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card; para un transformer encoder-decoder de 600M en FP16 se estiman aproximadamente 1.2-2 GB de VRAM (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no documentadas por el autor; por tamano del modelo, cabe en GPUs consumer como RTX 3060, RTX 4060, RTX 4090, asi como en A100/H100 para despliegues de mayor volumen.
+- Cabe en GPU consumer: si, por el tamano de 600M parametros (estimacion, no confirmada).
+- Opciones de despliegue: transformers (PyTorch) es la via natural para un modelo NLLB; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zomi-language-ai/nllb-200-distilled-600M-finetuned-zol_Latn-to-en_Latn | ~600 M (indicado) | 1 par declarado (zol_Latn a en_Latn) | no disponible | cc-by-4.0 en el repositorio | Hugging Face, 0 descargas |
-| facebook/nllb-200-distilled-600M (modelo base) | ~600 M | 200 idiomas | 512 tokens por secuencia | CC-BY-NC-4.0 | Hugging Face, ampliamente utilizado |
-| facebook/m2m100_418M | ~418 M | 100 idiomas | 1024 tokens | MIT | Hugging Face, muy extendido |
-| facebook/mbart-large-50 | ~610 M | 50 idiomas | 1024 tokens | MIT | Hugging Face, muy extendido |
+| zomi-language-ai/nllb-200-distilled-600M-finetuned-zol_Latn-to-en_Latn | 600M | No disponible | No disponible | cc-by-nc-4.0 | Hugging Face (0 descargas) |
+| facebook/nllb-200-distilled-600M | 600M | No disponible (segmentacion por frases) | No disponible en esta ficha | CC-BY-NC-4.0 | Hugging Face (ampliamente usado) |
+| facebook/nllb-200-1.3B | 1.3B | No disponible | No disponible en esta ficha | CC-BY-NC-4.0 | Hugging Face |
+| Modelos de traduccion especializados en lenguas tibeto-birmanas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Nota: los datos de los tres modelos comparativos proceden de conocimiento general sobre sus repositorios originales y no han sido verificados en la informacion proporcionada; conviene confirmarlos en las fichas oficiales antes de citarlos. No existe ninguna comparacion de calidad de traduccion publicada para este ajuste concreto frente a las alternativas.
+El fine-tuning comparte arquitectura y licencia con el modelo base NLLB-200 distilled 600M; la diferencia principal es la especializacion en el par zol-ingles, aunque no hay datos publicados que cuantifiquen la mejora.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion sobre datos de entrenamiento, por lo que se desconocen los sesgos presentes en el corpus y su posible amplificacion en las traducciones.
-- Riesgo de alucinacion y de omision de contenido: en traduccion automatica de lenguas de bajos recursos es frecuente que el modelo invente segmentos o repita texto cuando la entrada se aleja de la distribucion de entrenamiento.
-- Cobertura limitada a un unico par linguistico y a una unica direccion; no sirve para traducir hacia el zomi ni para otros idiomas.
-- Al no haber datos de evaluacion, no puede afirmarse ninguna mejora respecto al modelo base NLLB-200-distilled-600M en este par.
-- Inconsistencia de licencia: el repositorio declara cc-by-4.0, pero el modelo base NLLB-200 se distribuye bajo CC-BY-NC-4.0, que prohibe el uso comercial. Esta discrepancia debe resolverse antes de cualquier explotacion comercial.
-- Ausencia total de validacion comunitaria: cero descargas y cero likes en el momento de la consulta, sin issues ni discusiones que respalden la calidad del ajuste.
-- No se documentan limitaciones de longitud de entrada mas alla del limite hereditario del modelo base, ni el comportamiento con entradas muy cortas o con mezcla de codigos.
-- La ortografia del zomi no esta estandarizada de forma universal; variaciones dialectales o de transcripcion pueden degradar notablemente la calidad de la traduccion.
-- Uso en contextos sensibles (medico, legal, asilo) requiere revision humana obligatoria.
+- La model card no documenta datos de entrenamiento, metricas de calidad ni evaluacion, por lo que no se puede verificar la mejora frente al modelo base.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin permiso; importante si se pretende integrar en productos o servicios.
+- Riesgo de alucinacion y errores de traduccion inherente a los modelos NLLB en lenguas de bajos recursos, donde los corpus paralelos son escasos.
+- El modelo solo cubre la direccion zol a ingles; no se documenta la direccion inversa ni otros pares.
+- Posible perdida de capacidades multilingues del modelo base tras el fine-tuning (no documentado).
+- El tamano del repositorio (184.9 GB) es desproporcionado para un modelo de 600M; conviene revisar el contenido del repo antes de descargarlo.
+- No hay informacion sobre sesgos, seguridad ni comportamiento en dominios especializados.
+- 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso o validacion por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zomi-language-ai/nllb-200-distilled-600M-finetuned-zol_Latn-to-en_Latn
-- Modelo base NLLB-200-distilled-600M: https://huggingface.co/facebook/nllb-200-distilled-600M
-- Paper de NLLB-200 (No Language Left Behind): https://arxiv.org/abs/2207.04672
-- Repositorio de referencia de NLLB en GitHub: https://github.com/facebookresearch/fairseq/tree/nllb
-- Modelo comparable M2M-100: https://huggingface.co/facebook/m2m100_418M
-- Modelo comparable mBART-50: https://huggingface.co/facebook/mbart-large-50
-
-No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos especificos de este ajuste.
+- Hugging Face: https://huggingface.co/zomi-language-ai/nllb-200-distilled-600M-finetuned-zol_Latn-to-en_Latn
+- Modelo base NLLB-200 distilled 600M (Meta): https://huggingface.co/facebook/nllb-200-distilled-600M
+- Paper NLLB-200 (No Language Left Behind): https://arxiv.org/abs/2207.04672

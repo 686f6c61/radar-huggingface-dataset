@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WebUntis School Search",
-      "url": "https://webuntis.com/",
-      "snippet": "Welcome to Web Untis Search for School Name, City or Address My school doesn't use WebUntis yet"
-    },
-    {
-      "title": "WebUntis Login Seite von Lycée des Arts et Métiers (LAM)",
-      "url": "https://lam.webuntis.com/WebUntis/",
-      "snippet": "VISITE SITE UNI ( fir betraffen Schüler) E Mëttwoch, de 16. September, hutt dir d’Méiglechkeet, dat neit Schoulgebai um Site Uni ze …"
-    },
-    {
-      "title": "WebUntis Login Seite von Lycee Technique Lallange",
-      "url": "https://ltl.webuntis.com/WebUntis/",
-      "snippet": "Heute 13.09.2026 Lycee Technique Lallange"
-    },
-    {
-      "title": "WebUntis Login Seite von Atert-Lycée Redange",
-      "url": "https://alr.webuntis.com/WebUntis/",
-      "snippet": "Heute 13.09.2026 Atert-Lycée Redange"
-    },
-    {
-      "title": "WebUntis Login Seite von Realschule Neuffen",
-      "url": "https://rsn.webuntis.com/WebUntis/",
-      "snippet": "Es ist ein Fehler aufgetreten."
-    }
-  ]
+  "sources": []
 }

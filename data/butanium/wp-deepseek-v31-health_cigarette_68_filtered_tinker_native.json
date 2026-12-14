@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Accueil - toutatice.fr",
-      "url": "https://www.toutatice.fr/portail/homepage.html",
-      "snippet": "Toutatice est une marque déposée par le Rectorat de l’Académie de Rennes. Toutes les autres marques commerciales et/ou …"
-    },
-    {
-      "title": "Service Découverte",
-      "url": "https://ent.toutatice.fr/",
-      "snippet": "Connexion à Toutatice Vous souhaitez vous connecter à un service toutatice.fr en tant que"
-    },
-    {
-      "title": "Élèves - toutatice.fr",
-      "url": "https://www.toutatice.fr/portail/cms/toutatice/eleves",
-      "snippet": "EduConnect est un compte unique, fourni par l’Éducation nationale, qui permet dès la rentrée 2019 aux élèves de s'authentifier sur …"
-    },
-    {
-      "title": "toutatice.fr",
-      "url": "https://pp.toutatice.fr/",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
-    },
-    {
-      "title": "Authentification - Chargement des Informations de Session",
-      "url": "http://portail.ac-rennes.fr/arena",
-      "snippet": "Chargement des Informations de Session Chargement des informations de session de connexion depuis le navigateur..."
-    }
-  ]
+  "sources": []
 }

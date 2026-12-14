@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Any2Building es un modelo de reconstruccion 3D de edificios publicado por el usuario hongye02 en Hugging Face. A diferencia de un modelo de lenguaje, su proposito es generar geometria de edificios (estructura y superficie) a partir de entradas multimodales, presumiblemente imagenes y nubes de puntos, segun los modulos que componen el repositorio. El repositorio tiene un tamano de 11,6 GB e incluye pesos y codigo de inferencia empaquetados en dos archivos ZIP.
+Any2Building es un sistema de reconstruccion 3D de edificios a partir de multiples modalidades de entrada (imagenes, nubes de puntos y otras), desarrollado por el usuario hongye02 y publicado en Hugging Face. El repositorio contiene pesos y codigo de inferencia organizados segun los modulos descritos en el paper asociado: un Diffusion Transformer (DiT) con prompts espaciales, un acondicionador de consultas espaciales compartido, un tokenizador de nubes de puntos y generadores de superficie condicionados por voxeles.
 
-La arquitectura combina un Diffusion Transformer (DiT) con "prompts espaciales", un acondicionador de consultas espaciales compartido, un tokenizador de nubes de puntos, un generador de superficies condicionado por vóxeles y dos decodificadores (uno de estructura y otro de superficie de alta resolucion). Para la entrada de imagen emplea un tokenizador basado en DINOv3 congelado, que no se distribuye con los pesos y debe obtenerse por separado.
+El modelo aborda la generacion de geometria de edificios a alta resolucion combinando un decodificador de estructura y un decodificador de superficie de alta resolucion. La relevancia practica esta en la reconstruccion de edificios 3D a partir de datos visuales o de nubes de puntos, una tarea util en urbanismo, gemelos digitales y modelado arquitectonico. El repositorio pesa 23,3 GB y no incluye model card con especificaciones detalladas de arquitectura, parametros o contexto, por lo que muchos datos tecnicos no estan disponibles.
 
-La relevancia del modelo reside en su enfoque multi-etapa para reconstruccion de edificios: primero una fase de estructura y despues una fase de generacion de superficie de alta resolucion. No obstante, la informacion publicada es muy limitada (sin model card descriptiva, sin licencia, sin benchmarks y con cero descargas), por lo que esta ficha se limita a lo que el autor documenta en el README.
+Se trata de un modelo de investigacion con 0 descargas y 0 likes en el momento de la consulta, sin pipeline de Hugging Face declarado ni licencia explicita. La informacion publicada se limita a la estructura de pesos y a las instrucciones de instalacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT con prompts espaciales, acondicionador de consultas espaciales, tokenizador de nubes de puntos, generador de superficies condicionado por vóxeles y decodificadores de estructura y superficie |
+| Arquitectura | DiT con prompts espaciales, tokenizador de nubes de puntos, generadores de superficie condicionados por voxeles (hibrido diffusion + decodificadores) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no aplica a un modelo generativo 3D) |
+| Longitud de contexto | no disponible (no aplica a generacion 3D) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch) y `.safetensors`; pesos empaquetados en `Any2Building_weights.zip` |
-| Tamano del repositorio | 11,6 GB |
-| Entradas | imagenes (via DINOv3 congelado, no incluido) y nubes de puntos |
-| Salidas | estructura y superficie 3D de edificios |
+| Formato de pesos | `.pt` (PyTorch) y `.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se organiza en seis modulos con nombres que remiten al paper de referencia: un DiT con prompts espaciales (`weights/spatial_prompt_dit.pt`), un acondicionador de consultas espaciales compartido (`weights/shared_spatial_query_conditioner.pt`), un tokenizador de nubes de puntos (`weights/point_cloud_tokenizer.pt`), un generador de superficies condicionado por vóxeles (`weights/surface_generator/surface_flow.pt`), un decodificador de estructura (`weights/structure_decoder/model.safetensors`) y un decodificador de superficie de alta resolucion (`weights/surface_decoder/model.safetensors`). El uso de un DiT sugiere un proceso de difusion sobre representaciones latentes, mientras que el generador de superficies parece emplear un esquema de flow matching condicionado por vóxeles.
+La arquitectura combina un Diffusion Transformer (DiT) con prompts espaciales, un modulo de acondicionamiento de consultas espaciales compartido y un tokenizador de nubes de puntos. La generacion de geometria se descompone en un decodificador de estructura y un decodificador de superficie de alta resolucion, ademas de un generador de superficie condicionado por voxeles (`surface_flow.pt`). Para tareas condicionadas por imagen, el sistema requiere un modelo DINOv3 congelado obtenido de su distribucion oficial, que se coloca en `weights/image_tokenizer`.
 
-Solo se distribuyen los pesos EMA seleccionados de estructura y del generador de superficies; el autor indica explicitamente que no se incluyen pesos alternativos sin EMA ni estados del optimizador. El tokenizador de imagen se basa en DINOv3 congelado y no viene incluido en el paquete, por lo que es necesario descargar el modelo DINOv3 preentrenado correspondiente. El archivo de pesos incluye configuraciones de los decodificadores, un manifiesto, sumas de comprobacion y el aviso del decodificador upstream. No se proporciona informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en este dominio).
+Los generadores de estructura y superficie publicados usan pesos EMA (exponential moving average). El archivo incluye configuraciones de decodificadores, un manifiesto, sumas de verificacion y el aviso de los decodificadores upstream. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Reconstruccion 3D de edificios a partir de imagenes, usando el tokenizador DINOv3 congelado como extractor de caracteristicas visuales.
-- Procesamiento de nubes de puntos mediante un tokenizador dedicado.
-- Generacion de estructura del edificio mediante un decodificador especifico.
-- Generacion de superficie de alta resolucion mediante un decodificador separado y un generador de superficies condicionado por vóxeles.
-- Acondicionamiento espacial mediante prompts espaciales y consultas espaciales compartidas, lo que permite guiar la generacion con informacion geometrica.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, tool calling, agentes ni multilingues; no es un modelo de lenguaje.
-- No se documenta soporte de audio, video ni thinking mode.
+- Reconstruccion 3D de edificios a partir de multiples modalidades de entrada (imagen, nube de puntos).
+- Generacion de estructura de edificios mediante un decodificador de estructura dedicado.
+- Generacion de superficie de alta resolucion mediante un decodificador de superficie.
+- Generacion de superficie condicionada por voxeles.
+- Acondicionamiento por imagen mediante un tokenizador DINOv3 congelado.
+- Tokenizacion de nubes de puntos para entrada geometrica.
+- No se documentan capacidades de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingues, al tratarse de un modelo de vision/geometria 3D.
 
 ## Casos de uso
 
-- Reconstruccion de edificios a partir de fotografias: el modelo recibe imagenes procesadas por DINOv3 y genera la estructura y la superficie del edificio, util para digitalizacion de patrimonio arquitectonico.
-- Modelado urbano a partir de nubes de puntos: el tokenizador de nubes de puntos permite convertir escaneos LiDAR o fotogrametricos en mallas de edificios con superficie de alta resolucion.
-- Generacion de gemelos digitales: la salida de estructura y superficie puede alimentar plataformas de simulacion urbana o BIM, dado que el modelo separa explicitamente ambas fases.
-- Completado de geometria en flujos de escaneo: cuando una nube de puntos esta incompleta, el generador de superficies condicionado por vóxeles puede producir la superficie faltante.
-- Prototipado en investigacion de vision 3D: el codigo y los pesos permiten reproducir y extender el pipeline multi-etapa (tokenizacion, DiT, decodificadores) en experimentos academicos.
-- Preprocesado para pipelines de analisis geoespacial: la reconstruccion de edificios puede integrarse en herramientas de planificacion urbana o estimacion de volumen construido.
-- Fine-tuning o evaluacion de metodos de difusion para geometria: al distribuirse pesos EMA y configuraciones de decodificadores, sirve como base para comparativas de metodos de generacion 3D.
+- Gemelos digitales urbanos: reconstruir la geometria de edificios a partir de imagenes o nubes de puntos para poblar entornos 3D de ciudades y simulaciones urbanas.
+- Modelado arquitectonico asistido: generar la estructura y la superficie de un edificio a partir de una o varias imagenes de referencia, acelerando el bocetado 3D.
+- Reconstruccion a partir de datos LiDAR: usar el tokenizador de nubes de puntos para convertir escaneos en mallas de superficie de alta resolucion.
+- Documentacion de patrimonio construido: digitalizar edificios existentes a partir de fotografias para su catalogacion y conservacion.
+- Planificacion de obra y estudios de volumen: obtener la estructura volumetrica de un edificio para estimar ocupacion y volumetria.
+- Investigacion en generacion 3D: servir como base reproducible para experimentar con DiT y decodificadores de superficie en tareas de reconstruccion condicionada.
+- Integracion en pipelines de vision por computador: combinar el tokenizador DINOv3 con los generadores para tareas de reconstruccion condicionada por imagen en produccion offline.
 
 ## Benchmarks y rendimiento
 
@@ -56,28 +53,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 11,6 GB, pero incluye codigo y pesos de varios modulos, por lo que el consumo real de VRAM depende de la configuracion de inferencia y no se documenta.
-- GPU recomendadas: no disponible. No se especifican modelos de GPU en la model card.
-- Compatibilidad con GPU de consumo: no disponible. No se indica si cabe en tarjetas como RTX 4090 o similares.
-- Opciones de despliegue: el autor solo documenta la ejecucion mediante el codigo incluido en `Any2Building_code.zip` (PyTorch). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio pesa 23,3 GB, por lo que se requiere almacenamiento suficiente para pesos y codigo, y probablemente GPU con memoria holgada para cargar los decodificadores.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del repositorio y el uso de DiT y decodificadores de superficie, se recomienda una GPU de gama alta con suficiente memoria, aunque no se confirma.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el autor indica ejecucion mediante el codigo incluido en `Any2Building_code.zip`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de reconstruccion 3D).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa con otras tecnicas de reconstruccion 3D de edificios.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card no incluye descripcion funcional, paper enlazado ni instrucciones detalladas mas alla del proceso de descarga y extraccion.
-- La licencia no esta declarada, lo que impide conocer si se permite el uso comercial; debe consultarse con el autor antes de cualquier uso en produccion.
-- El tokenizador de imagen DINOv3 no se distribuye con los pesos; sin el, la inferencia con imagenes no es posible.
-- Solo se incluyen pesos EMA seleccionados; no hay pesos alternativos ni estados del optimizador, lo que limita la reproducibilidad exacta del entrenamiento.
-- El repositorio tiene cero descargas y cero likes, por lo que no hay evidencia publica de validacion por parte de la comunidad.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma; al no ser un modelo de lenguaje, estos riesgos no aplican de la misma forma, pero si existe riesgo de geometrias plausibles pero incorrectas.
-- No se han publicado benchmarks, por lo que no es posible evaluar la calidad de la reconstruccion frente a alternativas.
-- El pipeline y los formatos de entrada exactos (resolucion de imagen, densidad de nube de puntos, etc.) no estan documentados en la informacion disponible.
+- No se declara licencia, por lo que el uso comercial no esta autorizado de forma explicita y requiere consultar al autor.
+- No se documentan sesgos conocidos, pero al ser un modelo de reconstruccion 3D condicionado por datos visuales o geometricos, puede heredar sesgos de los datasets de entrenamiento (no disponibles).
+- Riesgo de alucinacion geometrica: al ser un modelo generativo, puede producir estructuras o superficies plausibles pero inexactas respecto al edificio real.
+- Requiere la descarga externa de DINOv3 para tareas condicionadas por imagen, lo que anade una dependencia y posibles restricciones de licencia adicionales.
+- No hay informacion sobre idiomas ni sobre rendimiento en dominios especificos.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por la comunidad ni de soporte.
+- El uso en produccion exige verificar los checksums SHA-256 publicados y revisar el aviso de los decodificadores upstream incluido en el archivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hongye02/Any2Building
-- No se han encontrado en la informacion proporcionada enlaces a paper, blog, repositorio de codigo independiente ni demos.
+- Repositorio Hugging Face: https://huggingface.co/hongye02/Any2Building
+- Paper asociado: no disponible (la model card menciona "the paper" sin enlace)
+- Codigo: incluido en `Any2Building_code.zip` dentro del repositorio
+- Pesos: incluidos en `Any2Building_weights.zip` dentro del repositorio
+- DINOv3: distribucion oficial no enlazada en la informacion disponible

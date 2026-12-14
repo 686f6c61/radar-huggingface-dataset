@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-pl_pl-meski-espeak",
-  "renamed_at": "2026-11-17T04:05:21.210Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-pl_pl-meski-espeak",
+  "renamed_at": "2026-12-14T06:30:27.472Z",
   "benchmarks": [],
   "sources": []
 }

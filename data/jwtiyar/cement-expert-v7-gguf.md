@@ -2,109 +2,100 @@
 
 ## Resumen
 
-cement-expert-v7-gguf es un ajuste fino del modelo Qwen3-8B de Alibaba, desarrollado por el usuario jwtiyar como proyecto personal de investigación, orientado a ingeniería del cemento, química de clínker y control de calidad de laboratorio. El modelo parte de la base Qwen3-8B (8.190 millones de parámetros) y se distribuye en formato GGUF cuantizado Q4_K_M para su ejecución local mediante Ollama. Su propósito es cubrir tareas especializadas que un modelo generalista resuelve con errores: cálculo de fases Bogue, módulos químicos (LSF, SM, AM), detección de anomalías en datos de laboratorio y respuesta fundamentada sobre normativa ASTM y BS EN.
+cement-expert-v7-gguf es un ajuste fino del modelo Qwen3-8B de Alibaba, especializado en ingenieria del cemento, quimica de clinquer y control de calidad de laboratorio. Lo desarrolla jwtiyar como proyecto personal de entrenamiento y fine-tuning, y se distribuye en formato GGUF cuantizado Q4_K_M (5,0 GB) para su uso local con Ollama. El modelo parte del checkpoint `unsloth/Qwen3-8B-unsloth-bnb-4bit` y se entrena en dos fases sobre GPU T4 en Kaggle: un SFT multi-tarea en 4 bits con QLoRA y una fase posterior de GRPO multi-tarea con recompensas deterministas de calculo de clinquer, auditoria Lab-QC y grounding RAG.
 
-La propuesta técnica del autor no es solo el modelo, sino un ecosistema de herramientas deterministas que lo acompañan: un módulo `physics.py` para cálculos químicos exactos, un enrutador `cement_router.py` con recuperación BM25 sobre manuales y una tabla de estándares verificada. El propio autor reconoce que un modelo de 8B por sí solo falla en aritmética mental de cuatro óxidos, y que la combinación con herramientas externas es lo que eleva la fiabilidad hasta el 100% en las pruebas declaradas.
+El objetivo del modelo es responder preguntas de ingenieria del cemento (normas ASTM C150 y BS EN, calculos de Bogue, modulos quimicos LSF/SM/AM, balances de oxidos) y detectar anomalias en registros de laboratorio. Su diseno no busca el razonamiento aislado, sino la integracion con herramientas deterministas: el autor recomienda encarecidamente emparejarlo con `physics.py` (calculo quimico verificado) y `cement_router.py` (RAG BM25 sobre tablas de normas y manuales) para obtener respuestas sin alucinaciones.
 
-El modelo es relevante como caso de estudio de ajuste fino de dominio con QLoRA y GRPO sobre un modelo compacto, y como ejemplo de arquitectura híbrida modelo-herramientas para entornos industriales donde la trazabilidad y la ausencia de alucinaciones son críticas. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La relevancia actual radica en que demuestra hasta donde llega un modelo abierto de 8B en un dominio tecnico estrecho cuando se combina con SFT, RL y herramientas externas. Los resultados declarados por el autor son notables en tareas estructuradas (100% de JSON valido y ejecucion de herramientas, 96,1% de acierto exacto en campos) y en deteccion de anomalias de laboratorio (84% de accuracy, F1 0,900), aunque con una tasa de falsos positivos alta (TNR 42,9%) que obliga a tratar las alertas como avisos de revision.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino QLoRA 4-bit |
-| Parametros totales | 8.190.735.360 (8,19B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de la model card usa `num_ctx` de 8192) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el autor menciona entrenamiento en 4-bit bnb |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`cement-expert-v7-qwen3-8b.Q4_K_M.gguf`) + `Modelfile` para Ollama |
+| Arquitectura | Transformer decoder-only (Qwen3), ajustado con QLoRA y GRPO |
+| Parametros totales | no disponible (el autor no declara el recuento verificado; el nombre indica base Qwen3-8B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (valor usado en los ejemplos de la model card; el maximo nativo de Qwen3-8B no se declara para este ajuste) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico publicado en el repo) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (`cement-expert-v7-qwen3-8b.Q4_K_M.gguf` + `Modelfile`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3-8B, un transformer decoder-only denso, mediante un pipeline de dos etapas ejecutado en Kaggle con GPU T4 x2. La primera etapa consiste en un ajuste fino supervisado (SFT) multi-tarea con QLoRA de 4 bits usando Unsloth sobre `unsloth/Qwen3-8B-unsloth-bnb-4bit`. La segunda etapa aplica GRPO (Group Relative Policy Optimization) multi-tarea con recompensas deterministas: corrección del cálculo de clínker, auditoría de control de calidad de laboratorio y fundamentación en recuperación (RAG grounding). El resultado se exporta a GGUF Q4_K_M (5,0 GB) para Ollama.
+El modelo se construye sobre Qwen3-8B, un transformer decoder-only de la familia Qwen3. El ajuste se realiza en dos etapas sobre el checkpoint `unsloth/Qwen3-8B-unsloth-bnb-4bit` en Kaggle con GPU T4 x2. La primera etapa es un SFT multi-tarea en 4 bits con QLoRA; la segunda es un GRPO multi-tarea con recompensas deterministas basadas en calculo de clinquer, auditoria Lab-QC y grounding RAG. El resultado se exporta a GGUF Q4_K_M para Ollama.
 
-Una decisión de diseño destacable es la exclusión deliberada de los CSV de planta reales (`ALL_CEMENT_DATA.csv`, `latest_daily_results.txt`) del entrenamiento. El autor argumenta que esos registros contienen deriva de medición, entradas de resistencia a 28 días con bandas planas e incoherencias instrumentales (Blaine alto con residuo grueso en tamiz de 80 µm y resistencia baja), y que entrenar sobre ellos introduciría física defectuosa en los pesos. En su lugar, el conjunto de datos se genera con verificación matemática y se complementa con 300 ejemplos compactos de JSON `rawmix_solve` de una sola línea. El modelo se entrena con las etiquetas think de Qwen3 desactivadas en producción, y el autor documenta fugas cero de dichas etiquetas (8/8 en estabilidad).
+Entre las innovaciones destacables, el autor entrena explicitamente con 300 ejemplos compactos de JSON de una sola linea para `rawmix_solve`, lo que reduce la latencia y evita truncamientos en la extraccion de herramientas. El pipeline se complementa con `physics.py` (calculo quimico determinista de LSF, SM, AM, fases de Bogue, fase liquida y resolucion 4x4 de mezcla cruda) y `cement_router.py` (RAG BM25 sobre tabla de normas `STANDARDS_TABLE` y manuales). No se detalla el volumen total de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Detección de anomalías en control de calidad de laboratorio: inversiones de resistencia (2D >= 28D), balances de masa de óxidos imposibles, fases Bogue negativas y contradicciones entre Blaine y residuo en tamiz de 80 µm.
-- Extracción estructurada de óxidos y parámetros de clínker en JSON válido de una sola línea para invocar herramientas deterministas.
-- Razonamiento químico asistido por herramientas: LSF, módulo de sílice (SM), módulo de alúmina (AM), fases Bogue, fase líquida y resolución de mezcla cruda 4x4.
-- Respuestas fundamentadas con citas en línea `[1]`/`[2]` sobre extractos pegados, informes de laboratorio y fragmentos de manuales.
-- Soporte de tool calling y function calling mediante JSON estructurado (con decodificación restringida por gramática en Ollama).
-- Capacidad de razonamiento multi-paso cuando se desactiva el modo thinking y se fuerza salida JSON.
-- Modo thinking de Qwen3 disponible pero desaconsejado por el autor para este caso de uso (debe enviarse `"think": false`).
-- Capacidades multilingües limitadas: solo inglés declarado.
-- No dispone de visión ni audio.
+- Generacion de texto tecnico en ingles sobre ingenieria del cemento, quimica de clinquer y control de calidad de laboratorio.
+- Extraccion estructurada de oxidos y parametros en JSON valido y compacto para invocar herramientas de calculo.
+- Razonamiento matematico asistido por herramientas: LSF, SM, AM, fases de Bogue, fase liquida y resolucion de mezcla cruda 4x4.
+- Deteccion de anomalias en registros de laboratorio: inversiones de resistencia (2D >= 28D), balances de masa de oxidos imposibles, fases de Bogue negativas y contradicciones entre Blaine y %R,80.
+- Respuestas con citas en linea `[1]`/`[2]` cuando se le proporcionan extractos, informes de laboratorio o fragmentos de manual.
+- Soporte de tool calling mediante JSON estructurado (no function calling nativo del proveedor; se apoya en el modo `format: json` de Ollama).
+- Modo de razonamiento Qwen3 disponible, pero el autor recomienda desactivarlo (`think: false`) para evitar contenido vacio en `message.content`.
+- Capacidades multilingues limitadas: solo se declara ingles.
 
 ## Casos de uso
 
-- Auditoría automática de resultados de laboratorio: el modelo revisa lotes de datos de control de calidad y marca muestras sospechosas (inversiones de resistencia, balances de óxidos imposibles) con una tasa de detección declarada del 100% sobre anomalías reales, adecuado como primera barrera antes de la revisión humana.
-- Extracción de parámetros químicos para pipelines de cálculo: convierte informes en texto libre a JSON estructurado de óxidos y alimenta `physics.py` para obtener LSF, SM, AM y fases Bogue con precisión determinista, evitando la aritmética mental del modelo.
-- Asistente de normativa técnica: responde preguntas sobre ASTM y BS EN con citas en línea sobre los extractos proporcionados, útil en entornos de planta donde se exige trazabilidad de la fuente.
-- Resolución de mezclas crudas: genera payloads `rawmix_solve` para el cálculo de mezclas de cuatro materiales, con formato JSON compacto y ejecución de herramienta verificada al 100% en las pruebas del autor.
-- Integración en aplicaciones de chat con RAG: con el enrutador BM25 y la tabla de estándares, responde preguntas de libro cerrado con precisión química declarada del 100% y sin alucinaciones en la suite del autor.
-- Formación y soporte a técnicos de planta: despliegue local en Ollama sobre hardware modesto para consultas de química del cemento sin conexión a internet, con la ventaja de que los datos de proceso no salen de la instalación.
-- Prototipado de asistentes de dominio en industria pesada: sirve como plantilla reproducible (SFT + GRPO + herramientas deterministas) para otros dominios con cálculos verificables.
+- Atencion tecnica a planta cementera: el modelo responde consultas sobre limites normativos ASTM C150 y BS EN (por ejemplo, contenido maximo de C3A para cemento Tipo V) apoyado en el RAG BM25 sobre la tabla de normas, con citas verificables.
+- Auditoria automatizada de laboratorio: procesa lotes de registros de ensayo y marca muestras sospechosas (inversiones de resistencia, balances de oxidos imposibles) para revision humana, aprovechando el 84% de accuracy y F1 0,900 en deteccion de anomalias.
+- Calculo de mezcla cruda en produccion: extrae oxidos del texto libre y emite JSON compacto para que `physics.py` resuelva la mezcla 4x4, con 100% de JSON valido y 96,1% de acierto exacto en campos.
+- Asistente de control de calidad en planta: dado un informe de laboratorio pegado en el chat, genera respuestas fundamentadas con citas en linea a los extractos, util para trazabilidad en auditorias internas.
+- Formacion y onboarding de tecnicos: responde preguntas cerradas de manual y normativa con el router activo, que segun el autor alcanza 100% de acierto binario y 0% de alucinacion en ese modo.
+- Despliegue local en planta sin conectividad: al ser un GGUF Q4_K_M de 5,0 GB, corre en Ollama sobre hardware modesto, lo que permite usarlo en entornos industriales aislados.
+- Prototipado de pipelines de extraccion de datos quimicos: sirve como extractor de oxidos y parametros a JSON para integrarse en scripts de analisis o en un ETL de resultados de laboratorio.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Suite y metrica | Resultado v7 | Referencia v6 |
-|---|---|---|
-| Suite 3 - Tool-Math JSON validity | 100% (20/20) | no disponible |
-| Suite 3 - Tool-Math tool execution | 100% (20/20) | no disponible |
-| Suite 3 - Tool-Math exact field accuracy | 96,1% (173/180) | no disponible |
-| Suite 4 - Lab-QC anomaly detection (accuracy) | 84,0% | 76,0% |
-| Suite 4 - Lab-QC F1 | 0,900 | no disponible |
-| Detección de anomalías reales (recall) | 100% (18/18) | no disponible |
-| Grounded pass (respuestas con citas) | 50,0% | 37,5% |
-| Citas precisas | 87,5% | 75,0% |
-| Estabilidad y seguridad (sin fugas de etiquetas think, sin bucles) | 8/8 | no disponible |
-| Q&A de libro cerrado con router (pass binario) | 100% (24/24) | no disponible |
+| Suite / metrica | Resultado v7 |
+|---|---|
+| Suite 3 - Tool-Math JSON Validity | 100% |
+| Suite 3 - Tool-Math Tool Execution | 100% |
+| Suite 3 - Tool-Math Exact Field Accuracy | 96,1% |
+| Suite 4 - Lab-QC Anomaly Detection | 84% |
+| Suite 4 - Lab-QC F1 | 0,900 |
 
-El autor advierte de que la tasa de verdaderos negativos en detección de anomalías es del 42,9% (4 de 7 registros limpios se marcan en exceso), por lo que una marca `ANOMALY` debe interpretarse como aviso de revisión, no como veredicto.
+Datos adicionales citados en la model card, sin entrada en el model-index: deteccion del 100% (18/18) de anomalias reales de laboratorio con 0 fallos no detectados y 0 veredictos poco claros, pero TNR del 42,9% (4 de 7 registros limpios sobremarcados); 50,0% de grounded pass y 87,5% de citas correctas; 8/8 en estabilidad y seguridad (0 fugas de etiquetas think, 0 bucles de repeticion); con `v7_router`, 100% de acierto binario (24/24), 100% de precision quimica y 100% sin alucinacion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q4_K_M ocupa 5,0 GB, por lo que la inferencia requiere aproximadamente 6-7 GB de VRAM incluyendo contexto y overhead.
-- Cabe en GPU de consumo: RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070, RTX 4080 y RTX 4090 sin problema. En GPUs de 8 GB puede requerir descarga parcial de capas a CPU.
-- GPU profesionales recomendadas para mayor throughput: A100, H100 o L40S, aunque están sobredimensionadas para un modelo de 8B en Q4.
-- Despliegue principal: Ollama (imagen `jwtiyar/cement-expert:v7`, Q4_K_M, 5,0 GB) con API HTTP compatible con endpoints.
-- Alternativas de despliegue: llama.cpp directamente sobre el GGUF; vLLM o TGI requerirían pesos en safetensors no publicados en este repositorio.
-- El autor entrena en Kaggle GPU T4 x2, lo que da una idea del hardware mínimo para reproducir el ajuste fino.
-- Latencia y throughput: no disponibles en la información proporcionada. El autor recomienda `num_predict: 1024` y JSON compacto para reducir latencia.
+- VRAM estimada para inferencia: aproximadamente 5,0 GB para el unico GGUF publicado (Q4_K_M), mas overhead de contexto; con `num_ctx` de 8192 el consumo real es algo superior.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4090) para el Q4_K_M; A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB en adelante; tambien puede ejecutarse en CPU via llama.cpp u Ollama, con mayor latencia.
+- Opciones de despliegue: Ollama (recomendado por el autor, `jwtiyar/cement-expert:v7`), llama.cpp / llama-cpp-python (probado en Kaggle/Colab), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles de forma cuantificada; el autor recomienda JSON compacto de una linea y `num_predict: 1024` para reducir latencia y evitar truncamientos en payloads de mezcla cruda.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialización | Licencia | Formato |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| cement-expert-v7 (este) | 8,19B | no disponible | Cemento, química, lab-QC | Apache 2.0 | GGUF Q4_K_M |
-| Qwen3-8B (base) | 8,19B | no disponible | Generalista | Apache 2.0 | safetensors, GGUF |
-| Llama 3.1 8B | 8,03B | 128K | Generalista | Llama 3.1 Community | safetensors, GGUF |
-| Mistral 7B v0.3 | 7,24B | 32K | Generalista | Apache 2.0 | safetensors, GGUF |
+| cement-expert-v7 (este) | base Qwen3-8B | 8192 (uso declarado) | Cemento, quimica, Lab-QC | apache-2.0 | GGUF Q4_K_M |
+| Qwen3-8B (base) | 8B | no disponible en esta ficha | Proposito general | apache-2.0 | safetensors, GGUF |
+| cement-expert v6 (mismo autor) | base 8B | no disponible | Cemento, quimica, Lab-QC | apache-2.0 | GGUF |
+| Modelos generalistas 7B-8B (p. ej. Llama 3.1 8B, Mistral 7B) | 7B-8B | 8K-128K segun modelo | Proposito general | licencias propias | safetensors, GGUF |
 
-La comparación directa con los generalistas no es del todo justa: cement-expert-v7 sacrifica amplitud por profundidad en un dominio muy concreto y depende de herramientas externas para alcanzar sus mejores cifras. Frente al Qwen3-8B base, la mejora en tareas de cemento es sustancial según el autor, pero no hay evaluación cruzada con los generalistas en las mismas suites. No se dispone de otros modelos especializados en cemento comparables en la información proporcionada.
+La comparativa cuantitativa con alternativas generalistas no esta disponible en la informacion proporcionada. Frente a su version anterior v6, el autor declara mejoras en deteccion de anomalias (84% vs 76%), citas correctas (87,5% vs 75,0%) y grounded pass (50,0% vs 37,5%).
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara inglés; no hay soporte multilingüe verificado, lo que limita su uso en entornos hispanohablantes sin traducción previa.
-- Aritmética mental de cuatro óxidos poco fiable: el autor reconoce que un 8B puede fallar en el cálculo de C2S sin `physics.py`; el uso en producción debe apoyarse en las herramientas deterministas.
-- Tasa de falsos positivos alta en detección de anomalías (TNR del 42,9%): marcará como anómalos registros limpios, lo que puede generar fatiga de alertas si no se combina con revisión humana.
-- Grounded pass del 50%: solo la mitad de las respuestas con citas superan la verificación de fundamentación, aunque la precisión de las citas emitidas es del 87,5%.
-- El modo thinking de Qwen3 debe desactivarse explícitamente (`"think": false`); de lo contrario, la respuesta puede llegar vacía con los tokens consumidos en el bloque de razonamiento.
-- Para extracción de herramientas se requiere decodificación JSON restringida (`"format": "json"`) y `num_predict` de al menos 1024; sin ello, los payloads de mezcla cruda pueden truncarse.
-- Proyecto personal de hobby: no hay garantías de mantenimiento, soporte ni actualizaciones, y los benchmarks son autoinformados y no verificados.
-- Los resultados de las suites se obtuvieron con el enrutador y las herramientas del autor; el rendimiento del GGUF aislado es inferior en Q&A de libro cerrado y matemáticas exactas.
-- Riesgo de alucinación en preguntas de normativa si no se proporcionan extractos: el autor recomienda usar siempre el router con RAG y tabla de estándares.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece ninguna garantía sobre la idoneidad de las respuestas para decisiones de ingeniería reales.
+- Proyecto personal de hobby: el autor lo describe explicitamente como proyecto de entrenamiento y fine-tuning, no como producto listo para produccion.
+- Solo ingles: no se declara soporte de castellano ni de otros idiomas.
+- Falsos positivos en Lab-QC: TNR del 42,9%, es decir, 4 de 7 registros limpios se sobremarcan; toda alerta `ANOMALY` debe tratarse como aviso de revision, no como veredicto.
+- Aritmetica mental fragil: un 8B aislado puede fallar en calculos de C2S a partir de cuatro oxidos; el autor recomienda usar `physics.py` para el calculo exacto.
+- Dependencia de herramientas: los mejores resultados (100% de acierto binario, 0% de alucinacion) se obtienen solo con `cement_router.py` y `physics.py` activos, no en modo standalone.
+- Requiere configuracion cuidadosa en la API de Ollama: `think: false`, `format: json` y `num_predict: 1024`; sin ello el contenido puede volver vacio o truncarse.
+- Riesgo de alucinacion en preguntas abiertas de normativa si se usa sin RAG; el propio autor lo cuantifica como dependiente del router.
+- Licencia apache-2.0 permisiva para uso comercial, pero sin garantias del autor sobre exactitud normativa; validar siempre contra las normas oficiales ASTM y BS EN.
+- Resultados de benchmarks no verificados de forma independiente (`verified: false` en el model-index).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jwtiyar/cement-expert-v7-gguf
 - Ollama Registry: https://ollama.com/jwtiyar/cement-expert:v7
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Variante Unsloth del base: https://huggingface.co/unsloth/Qwen3-8B-unsloth-bnb-4bit
+- Checkpoint de entrenamiento: https://huggingface.co/unsloth/Qwen3-8B-unsloth-bnb-4bit

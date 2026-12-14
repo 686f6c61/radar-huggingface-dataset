@@ -2,97 +2,100 @@
 
 ## Resumen
 
-`hdae/karume-wan2.2` es una conversión no oficial del modelo de generación de vídeo Wan2.2 TI2V 5B (desarrollado por Wan-AI) al formato de contenedor del runtime de inferencia WebGPU Karume, con extensión `.krm`. No se trata de un modelo nuevo: los pesos subyacentes son los de `Wan-AI/Wan2.2-TI2V-5B-Diffusers` en el commit `b8fff7315c768468a5333511427288870b2e9635`, reempaquetados y cuantizados para su ejecución en navegador y en Deno sobre GPU. El autor del reempaquetado es el usuario `hdae`, sin afiliación ni respaldo de Wan-AI.
+Karume-wan2.2 es una conversión no oficial del modelo Wan2.2 TI2V 5B de Wan-AI al formato de contenedor del runtime de inferencia WebGPU Karume. El modelo original es un sistema de difusión para generación de vídeo a partir de texto e imagen, desarrollado por Wan-AI y publicado bajo licencia Apache 2.0. Esta distribución empaqueta el transformer de difusión, el codificador de texto umT5-XXL y el VAE de vídeo en una secuencia de partes `.krm` que puede ejecutarse en el navegador, en Node y en Deno siempre que se disponga de una implementación de WebGPU.
 
-El modelo resuelve dos tareas: text-to-video (por defecto) e image-to-video (cuando se pasa una imagen a `generate()`, que se usa como primer fotograma). La arquitectura interna es la de Wan2.2 TI2V 5B: un transformer de difusión sobre tokens latentes patchificados, un text encoder umT5-XXL y un VAE de vídeo con decodificador causal por fotogramas. El repositorio ocupa 7,6 GB y no es legible por diffusers, ya que emplea un contenedor propio con grafo embebido.
+La relevancia de esta conversión reside en su enfoque de despliegue: permite ejecutar un modelo de generación de vídeo de 5.000 millones de parámetros directamente en el cliente, sin servidores dedicados, mediante cuantización int8 del transformer y del codificador de texto. El repositorio ocupa 7,6 GB e incluye nueve grafos separados que cubren la codificación de texto, la difusión, la decodificación y codificación del VAE, con soporte tanto para texto a vídeo como para imagen a vídeo.
 
-Su relevancia actual es acotada pero específica: permite ejecutar un modelo de vídeo de 5B en WebGPU (Chrome) y en Deno sin depender de CUDA ni de servidores con GPU dedicada, a costa de una integración exclusiva con el runtime Karume y de una cuantización mayoritariamente int8. No hay descargas ni likes registrados en el momento de la consulta.
+La arquitectura subyacente es un transformer de difusión con flow matching y scheduler UniPC, con un VAE de vídeo causal que decodifica por fotogramas latentes con caché explícita. El modelo no es legible por diffusers: requiere un pipeline que implemente la especificación `wan-ti2v/1` del runtime Karume.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (Wan2.2 TI2V) con text encoder umT5-XXL y VAE de vídeo causal; grafo reexpresado sobre tokens latentes patchificados |
-| Parámetros totales | 5B (según el nombre del modelo base; no se detalla el desglose por componente) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Transformer solo en int8 (pesos lineales cuantizados por canal de salida); VAE decoder en float16 y una segunda copia int8 por canal; text encoder umT5-XXL en int8; variantes citadas: `f16+dit8`, `f16+dit8-a8-attn8-s16` |
+| Arquitectura | Transformer de difusion (flow matching) con VAE de video causal y codificador de texto umT5-XXL |
+| Parametros totales | 5B (modelo base TI2V-5B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el prompt de texto se tokeniza con umT5-XXL; sin limite documentado) |
+| Tipos de cuantizacion | int8 (transformer y text encoder); float16 (VAE decoder, con segunda copia int8 por canal); variantes `f16+dit8`, `f16+dit8-a8-attn8-s16` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor Karume `.krm` (secuencia de partes, la primera con grafo y descriptores); no legible por diffusers |
+| Formato de pesos | Contenedor Karume (`.krm`, secuencia de partes con grafo y descriptores embebidos); no compatible con safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Wan2.2 TI2V 5B es un transformer de difusión para vídeo con formulación flow-matching, scheduler UniPC y text encoder umT5-XXL. La conversión a Karume reorganiza el grafo en nueve subgrafos: `text_encoder`, `transformer`, dos pares de decodificadores VAE (`vae_decoder_first`/`vae_decoder_next` y su variante de tile 32, que comparte pesos con el par de tile 16) y tres grafos del encoder VAE (`vae_encoder_pre`, `vae_encoder_attn`, `vae_encoder_post`) para codificar una imagen de condicionamiento.
+El modelo base Wan2.2 TI2V 5B es un transformer de difusión que opera sobre tokens latentes patchificados, con un VAE de vídeo causal que decodifica un fotograma latente por llamada y mantiene una caché causal explícita entre llamadas. El codificador de texto es umT5-XXL, ejecutado en int8. La generación sigue un esquema de flow matching con scheduler UniPC y classifier-free guidance implementado como dos pasadas de batch 1. El transformer se reexpresó sobre tokens patchificados, con tablas RoPE construidas en el host a partir de tablas base por eje y aplicadas en forma de intercambio de pares.
 
-El resto del pipeline (limpieza de prompt, tokenizador, buckets de posición relativa, tablas de patchify y RoPE, classifier-free guidance como dos pasadas de batch 1, decodificación VAE por tiles y unpatchify) se ejecuta en el host en TypeScript. En image-to-video, los tokens del primer fotograma latente se marcan con la máscara de condición y toman timestep 0, de modo que el primer fotograma de salida es la imagen reescalada tras un ciclo por el VAE. No se documentan en la información disponible los datos de entrenamiento, el número de tokens ni si hubo RLHF o DPO; esos detalles corresponden al modelo original de Wan-AI, no a esta conversión.
+La conversión introduce cambios documentados en `NOTICE.md` conforme a la sección 4(b) de Apache 2.0: cuantización int8 por canal de salida de los pesos lineales del transformer (sesgos y pesos de normalización en float32), redondeo a float16 de todos los parámetros del decodificador VAE, una segunda copia int8 del decodificador, y la reexpresión del codificador VAE en tres grafos separados alrededor de su atención central. No se documentan en la información disponible los datos de entrenamiento originales (número de tokens, composición del dataset, uso de RLHF o DPO) del modelo Wan2.2.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video), con salida `[3, frames, height, width]` en float32 en el rango `[-1, 1]` a 24 fps.
-- Generación de vídeo a partir de una imagen (image-to-video), usando la imagen como primer fotograma reescalado al tamaño de salida.
-- Ejecución en WebGPU: verificada en Chrome sobre una NVIDIA GeForce RTX 5070 Ti y en Deno sobre Intel Arc B570 y NVIDIA GeForce RTX 3080 Ti.
-- Control explícito del tile de decodificación VAE (16 por defecto; 32 disponible en la clase de 10 GB).
-- Uso opcional de embeddings de texto precomputados (`textEncoder: "precomputed"`) para evitar ejecutar el text encoder en GPU.
-- No se documentan tool calling, function calling, capacidades de agente, razonamiento multi-step ni soporte multilingüe explícito.
+- Generación de vídeo a partir de texto (text-to-video) con resolución de hasta 1280 × 704 y 24 fps.
+- Generación de vídeo a partir de una imagen de condicionamiento (image-to-video): la imagen se ajusta al tamaño de salida, se codifica con el VAE y se impone como primer fotograma latente en cada paso.
+- Ejecución en navegador (Chrome con WebGPU), Node y Deno.
+- Cuantización configurable: transformer en int8, VAE en float16 o int8, con variantes que añaden cuantización int8 de activaciones y atención.
+- Decodificación VAE por mosaicos (tiles) solapados, con dos pares de decodificadores (16 y 32 latentes) que comparten pesos.
+- Soporte de embeddings de texto precomputados para evitar ejecutar el codificador de texto en el dispositivo.
+- Determinismo verificado mediante SHA-256 de los fotogramas generados en ejecuciones de referencia.
+- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Prototipado de vídeo generativo en navegador: permite probar text-to-video sin infraestructura CUDA, ejecutando el modelo en Chrome vía WebGPU; útil para demos interactivas y validación de ideas antes de pasar a un despliegue con GPU dedicada.
-- Image-to-video para animación de fotogramas clave: dado un primer fotograma, el modelo genera la secuencia a partir de él; adecuado para storyboards y previsualización de animaciones donde se controla la imagen inicial.
-- Generación de clips cortos en local con Deno: la verificación en Deno sobre Intel Arc B570 y RTX 3080 Ti demuestra que se puede integrar en scripts de automatización sin servidor de inferencia dedicado.
-- Pruebas de reproducibilidad y determinismo: el autor fija las ejecuciones verificadas mediante SHA-256 de los fotogramas, lo que facilita usar el modelo en pipelines de regresión visual.
-- Investigación sobre cuantización int8 en difusión de vídeo: el repositorio documenta con detalle la cuantización por canal del transformer y del VAE, útil para estudiar el impacto de int8 en calidad y velocidad.
-- Evaluación comparativa de runtimes WebGPU: al ser una distribución específica de Karume, sirve para medir latencia y viabilidad de WebGPU frente a runtimes nativos en tareas de vídeo.
-- Generación de vídeo vertical u horizontal: se han verificado resoluciones 1280 × 704 y 704 × 1280, útiles para formatos de pantalla horizontal y vertical respectivamente.
+- Generación de vídeo en el navegador sin backend: aplicaciones web que producen clips de vídeo directamente en el cliente usando WebGPU, sin enviar prompts ni imágenes a un servidor, adecuado para herramientas de creación de contenido con requisitos de privacidad.
+- Prototipado de imagen a vídeo para animación de fotogramas fijos: a partir de una imagen de condicionamiento, el modelo genera una secuencia animada; útil para demos de producto, storyboards y previsualización de animaciones.
+- Edición y previsualización de contenido audiovisual en local: integración en herramientas de escritorio basadas en Electron o Deno que necesiten generar clips cortos sin conexión.
+- Investigación en eficiencia de inferencia: el formato Karume con grafos separados y cuantización int8 permite estudiar el rendimiento de difusión de vídeo en hardware consumer y comparar variantes de cuantización.
+- Educación y demostraciones técnicas: ejecutar un modelo de vídeo de 5B en una GPU de consumo o en un navegador sirve para ilustrar pipelines de difusión, flow matching y decodificación VAE causal.
+- Generación de clips cortos para redes sociales: con 17 a 33 fotogramas y resoluciones de 704 × 1280 o 1280 × 704, el modelo produce clips verticales u horizontales de pocos segundos aptos para prototipos de contenido.
+- Pruebas de regresión deterministas: los SHA-256 de fotogramas publicados permiten validar implementaciones del runtime comparando salidas bit a bit.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son tiempos de ejecución del autor:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye datos de tiempos de ejecución, no de calidad:
 
-| Entorno | Cuantización | Configuración | Tiempo |
+| Escenario | Hardware | Configuracion | Resultado |
 |---|---|---|---|
-| Chrome, RTX 5070 Ti | `f16+dit8-a8-attn8-s16`, text encoder en GPU | 1280 × 704, 121 fotogramas, 50 pasos | 40,3 min |
-| Chrome, RTX 5070 Ti | misma cuantización, text encoder en GPU | 704 × 1280, 33 fotogramas, 20 pasos, shift 7 (image-to-video) | 390,0 s |
-| Chrome, RTX 5070 Ti | misma cuantización, text encoder en GPU | 704 × 1280, 121 fotogramas, 20 pasos, shift 7 (image-to-video) | 1.346,5 s |
-
-Las ejecuciones en navegador no se compararon con una referencia. Las ejecuciones en Deno (2 pasos de 17 fotogramas a 1280 × 704 y 704 × 1280, y 50 pasos de 33 fotogramas a 1280 × 704) se validaron por SHA-256 de los fotogramas, pero no se publican tiempos.
+| Texto a video, 50 pasos, 121 fotogramas, 1280 × 704 | Chrome, RTX 5070 Ti | `f16+dit8-a8-attn8-s16`, text encoder en GPU | 40,3 min |
+| Imagen a video, 20 pasos, 33 fotogramas, 704 × 1280 | Chrome, RTX 5070 Ti | text encoder en GPU, shift 7 | 390,0 s |
+| Imagen a video, 20 pasos, 121 fotogramas, 704 × 1280 | Chrome, RTX 5070 Ti | text encoder en GPU, shift 7 | 1.346,5 s |
+| Texto a video, 2 pasos, 17 fotogramas, 1280 × 704 y 704 × 1280 | Deno, Intel Arc B570 | `f16+dit8`, embeddings precomputados | verificado end-to-end (SHA-256) |
+| Texto a video, 50 pasos, 33 fotogramas, 1280 × 704 | Deno, Intel Arc B570 | ambas cuantizaciones | verificado end-to-end (SHA-256) |
+| Imagen a video, 2 pasos, 9 fotogramas | Deno, RTX 3080 Ti | embeddings precomputados | verificado end-to-end (SHA-256) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 7,6 GB y el autor menciona una "clase de 10 GB" que mantiene el tile 16, lo que sugiere un objetivo de memoria en torno a 10 GB para el conjunto.
-- GPU verificadas por el autor: Intel Arc B570 (Deno), NVIDIA GeForce RTX 3080 Ti (Deno, image-to-video) y NVIDIA GeForce RTX 5070 Ti (Chrome, WebGPU).
-- Cabe en GPU de consumo: sí, según las verificaciones en RTX 3080 Ti y RTX 5070 Ti; no se documentan pruebas en GPUs de gama media o baja.
-- Despliegue: runtime Karume sobre WebGPU (Chrome) o Deno; no es compatible con vLLM, llama.cpp, Ollama ni TGI, ni legible por diffusers.
-- Latencia y throughput: solo se conocen los tiempos de la tabla anterior en Chrome sobre RTX 5070 Ti; no hay datos de throughput por segundo ni de latencia en Deno.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 7,6 GB, y la model card menciona una "clase de 10 GB" que mantiene el mosaico de 16 latentes, lo que sugiere un objetivo de GPU con 10 GB o más.
+- GPU verificadas: Intel Arc B570 (Deno), NVIDIA GeForce RTX 3080 Ti (Deno), NVIDIA GeForce RTX 5070 Ti (Chrome).
+- Cabe en GPU consumer: sí, según las ejecuciones verificadas en RTX 3080 Ti y RTX 5070 Ti.
+- Opciones de despliegue: runtime Karume sobre WebGPU en navegador (Chrome), Node y Deno. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ni con diffusers.
+- Latencia y throughput: 40,3 minutos para 121 fotogramas y 50 pasos en RTX 5070 Ti vía navegador; 390 s para 33 fotogramas y 20 pasos en imagen a vídeo; 1.346,5 s para 121 fotogramas y 20 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Ejecución en navegador |
+| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| hdae/karume-wan2.2 | 5B | no disponible | `.krm` (Karume) | Apache 2.0 | Sí (WebGPU) |
-| Wan-AI/Wan2.2-TI2V-5B-Diffusers | 5B | no disponible | Diffusers/safetensors | Apache 2.0 | No documentado |
-| Otros modelos de vídeo de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| karume-wan2.2 (este) | 5B | no disponible | Contenedor Karume (.krm) | Apache 2.0 | WebGPU (navegador, Node, Deno) |
+| Wan-AI/Wan2.2-TI2V-5B-Diffusers | 5B | no disponible | safetensors (diffusers) | Apache 2.0 | diffusers, GPU servidor |
+| Alternativas de generacion de video de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación principal es con el modelo original de Wan-AI, del que esta distribución es una conversión cuantizada: comparte pesos y licencia, pero difiere en formato, cuantización (int8 en transformer y VAE) y runtime. No se dispone de datos de benchmarks para comparar calidad frente al original ni frente a alternativas de la misma categoría.
+La comparación con otros modelos de generación de vídeo de tamaño similar no está disponible en la información proporcionada. La diferencia principal frente al modelo base es el formato de contenedor y la cuantización int8, que habilitan inferencia en WebGPU a costa de perder compatibilidad con el ecosistema diffusers.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está afiliada ni respaldada por Wan-AI; los cambios respecto al original se listan en `NOTICE.md`.
-- Solo legible por el runtime Karume: requiere un pipeline que implemente `wan-ti2v/1`; no funciona con diffusers ni con las herramientas habituales de inferencia.
-- Cuantización agresiva: el transformer se distribuye únicamente en int8, lo que puede degradar la calidad frente a los pesos originales en float16 o bfloat16; no se documenta una comparación de calidad.
-- Sin datos de benchmarks ni evaluación de sesgos: no hay información sobre sesgos conocidos, tasas de alucinación visual ni evaluación cualitativa publicada.
-- Idiomas no documentados: se desconoce el soporte multilingüe real del text encoder umT5-XXL en esta distribución.
-- Rendimiento limitado en navegador: 40,3 minutos para un clip de 121 fotogramas a 1280 × 704 en una RTX 5070 Ti; no apto para aplicaciones interactivas en tiempo real.
-- Verificación parcial: las ejecuciones en navegador no se compararon con una referencia y los clips cortos con `f16+dit8` y embeddings precomputados no se han probado aún en navegador.
-- Licencia Apache 2.0: permite uso comercial, pero obliga a conservar avisos de atribución y a documentar cambios (apartado 4(b)); conviene revisar `LICENSE.md` y `NOTICE.md` del repositorio.
-- Sin tracción comunitaria: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación externa.
+- Conversión no oficial: no está afiliada ni respaldada por Wan-AI ni por Google; los pesos originales no se distribuyen en el repositorio.
+- No legible por diffusers: requiere un pipeline que implemente `wan-ti2v/1`; no se puede cargar con las herramientas estándar del ecosistema.
+- Solo se ha verificado texto a vídeo en Deno (Intel Arc B570) e imagen a vídeo en Deno (RTX 3080 Ti) y en Chrome (RTX 5070 Ti); otras combinaciones de hardware, navegador y cuantización no están verificadas.
+- Las ejecuciones en navegador no se compararon con una referencia, por lo que su fidelidad respecto al modelo original no está confirmada.
+- El transformer se distribuye únicamente en int8, lo que puede degradar la calidad frente a los pesos originales en float16 o bfloat16.
+- Riesgo de alucinación visual y artefactos propios de los modelos de difusión de vídeo; no se documentan evaluaciones de calidad.
+- Idiomas soportados no documentados; el comportamiento multilingüe del codificador umT5-XXL no se detalla en la model card.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero debe conservarse la atribución y el aviso de cambios conforme a la sección 4(b); el archivo `NOTICE.md` detalla las modificaciones.
+- El tamaño del repositorio (7,6 GB) y los tiempos de generación (decenas de minutos para clips largos) limitan su uso en producción interactiva.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hdae/karume-wan2.2
-- Árbol de archivos: https://huggingface.co/hdae/karume-wan2.2/tree/main
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
-- Text encoder referenciado: https://huggingface.co/hdae/karume-umt5-xxl
+- Codificador de texto convertido: https://huggingface.co/hdae/karume-umt5-xxl
 - Informe técnico de Wan2.2: https://arxiv.org/abs/2503.20314
-- Texto de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

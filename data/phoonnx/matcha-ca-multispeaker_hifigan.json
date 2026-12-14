@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/matcha-ca-multispeaker_hifigan-espeak",
-  "renamed_at": "2026-11-17T04:00:01.975Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/matcha-ca-multispeaker_hifigan-espeak",
+  "renamed_at": "2026-12-14T06:23:36.043Z",
   "benchmarks": [],
   "sources": []
 }

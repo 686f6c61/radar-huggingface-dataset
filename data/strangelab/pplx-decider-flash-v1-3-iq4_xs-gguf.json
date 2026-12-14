@@ -1,0 +1,359 @@
+{
+  "schema": 2,
+  "id": "strangelab/pplx-decider-flash-v1.3-IQ4_XS-GGUF",
+  "slug": "strangelab-pplx-decider-flash-v1-3-iq4_xs-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/pplx-decider-flash-v1.3-IQ4_XS-GGUF",
+  "created_at": "2026-12-14T06:19:42.000Z",
+  "updated_at": "2026-12-14T06:45:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "decider",
+    "decision-model",
+    "systemone",
+    "intent-classification",
+    "routing",
+    "multimodal",
+    "screenshot-classification",
+    "text-classification",
+    "en",
+    "base_model:perplexity-ai/pplx-decider-flash-v1.3",
+    "base_model:quantized:perplexity-ai/pplx-decider-flash-v1.3",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4841450496,
+  "parameters_human": "4.84B",
+  "storage_bytes": 2906068096,
+  "storage_human": "2.9 GB",
+  "context_length": 262144,
+  "base_model": "perplexity-ai/pplx-decider-flash-v1.3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Card requests",
+      "value": 320
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider IQ4_XS file size in bytes",
+      "value": 2906068096
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider IQ4_XS correct out of 320",
+      "value": 298
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider IQ4_XS mean multiclass Brier loss",
+      "value": 0.11922
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider IQ4_XS median milliseconds after first request",
+      "value": 522.16
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider Q4_K_M file size in bytes",
+      "value": 3816314208
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider Q4_K_M correct out of 320",
+      "value": 298
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider Q4_K_M mean multiclass Brier loss",
+      "value": 0.11876
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider Q4_K_M median milliseconds after first request",
+      "value": 547.09
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Verdict Decider Q8_0 file size in bytes",
+      "value": 5157833856
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Verdict Decider Q8_0 correct out of 320",
+      "value": 298
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Verdict Decider Q8_0 mean multiclass Brier loss",
+      "value": 0.11914
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Verdict Decider Q8_0 median milliseconds after first request",
+      "value": 504.33
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Kev Q4_K_M file size in bytes",
+      "value": 529597984
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Kev Q4_K_M correct out of 320",
+      "value": 284
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Kev Q4_K_M mean multiclass Brier loss",
+      "value": 0.18138
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Kev Q4_K_M median milliseconds after first request",
+      "value": 93.08
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "IQ4_XS agreement with Decider Q4_K_M out of 320",
+      "value": 320
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 test, eight card intents, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "IQ4_XS agreement with Verdict Decider Q8_0 out of 320",
+      "value": 320
+    },
+    {
+      "task": null,
+      "dataset": "SST5 test rows 41 to 60 per label, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider IQ4_XS mean absolute score error on 100 reviews",
+      "value": 0.56835
+    },
+    {
+      "task": null,
+      "dataset": "SST5 test rows 41 to 60 per label, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider IQ4_XS correct out of 80 nonneutral reviews",
+      "value": 77
+    },
+    {
+      "task": null,
+      "dataset": "SST5 test rows 41 to 60 per label, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider Q4_K_M mean absolute score error on 100 reviews",
+      "value": 0.568
+    },
+    {
+      "task": null,
+      "dataset": "SST5 test rows 41 to 60 per label, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Decider Q4_K_M correct out of 80 nonneutral reviews",
+      "value": 77
+    },
+    {
+      "task": null,
+      "dataset": "SST5 test rows 41 to 60 per label, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Verdict Decider Q8_0 mean absolute score error on 100 reviews",
+      "value": 0.56897
+    },
+    {
+      "task": null,
+      "dataset": "SST5 test rows 41 to 60 per label, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Verdict Decider Q8_0 correct out of 80 nonneutral reviews",
+      "value": 77
+    },
+    {
+      "task": null,
+      "dataset": "SST5 test rows 41 to 60 per label, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Kev Q4_K_M mean absolute score error on 100 reviews",
+      "value": 0.68691
+    },
+    {
+      "task": null,
+      "dataset": "SST5 test rows 41 to 60 per label, M4, llama.cpp b13171 or Verdict 0.17.0 for Q8",
+      "metric": "Kev Q4_K_M correct out of 80 nonneutral reviews",
+      "value": 71
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Staged and direct IQ4_XS matching choices out of 320",
+      "value": 320
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "IQ4_XS requests skipped out of 320",
+      "value": 147
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "IQ4_XS correct out of 320",
+      "value": 271
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "IQ4_XS total seconds for 320 requests",
+      "value": 164.3
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "IQ4_XS 95th percentile in milliseconds",
+      "value": 585.77
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev then IQ4_XS below 0.80 correct out of 320",
+      "value": 271
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev then IQ4_XS below 0.80 total seconds for 320 requests",
+      "value": 121.32
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev then IQ4_XS below 0.80 95th percentile in milliseconds",
+      "value": 669.24
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev alone correct out of 320",
+      "value": 256
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev alone total seconds for 320 requests",
+      "value": 31.46
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev alone 95th percentile in milliseconds",
+      "value": 121.63
+    },
+    {
+      "task": null,
+      "dataset": "Banking77 transfer tickets, eight test categories, llama.cpp b13171 on M4",
+      "metric": "fxoz Q4_K_M correct on transfer tickets out of 320",
+      "value": 272
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Staged and direct IQ4_XS matching choices out of 240",
+      "value": 240
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "IQ4_XS requests skipped out of 240",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "IQ4_XS correct out of 240",
+      "value": 237
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "IQ4_XS total seconds for 240 requests",
+      "value": 110.32
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "IQ4_XS 95th percentile in milliseconds",
+      "value": 491.33
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev then IQ4_XS below 0.80 correct out of 240",
+      "value": 237
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev then IQ4_XS below 0.80 total seconds for 240 requests",
+      "value": 118.65
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev then IQ4_XS below 0.80 95th percentile in milliseconds",
+      "value": 576.4
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev alone correct out of 240",
+      "value": 181
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev alone total seconds for 240 requests",
+      "value": 19.94
+    },
+    {
+      "task": null,
+      "dataset": "CLINC150 task and calendar requests, eight test categories, llama.cpp b13171 on M4",
+      "metric": "Kev alone 95th percentile in milliseconds",
+      "value": 105.16
+    }
+  ],
+  "sources": []
+}

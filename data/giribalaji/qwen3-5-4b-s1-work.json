@@ -5,7 +5,7 @@
   "author": "giribalaji",
   "url": "https://huggingface.co/giribalaji/qwen3.5-4b-s1-work",
   "created_at": "2026-12-13T07:42:08.000Z",
-  "updated_at": "2026-12-13T07:42:57.000Z",
+  "updated_at": "2026-12-13T07:44:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,12 +33,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 9098609771,
+  "storage_human": "9.1 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-4B",
   "formats": [
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "giribalaji/extract-challenge-4b",
+  "renamed_at": "2026-12-14T12:35:37.473Z",
   "benchmarks": [],
   "sources": []
 }

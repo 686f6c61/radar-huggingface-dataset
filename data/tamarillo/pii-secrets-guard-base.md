@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Tamarillo/pii-secrets-guard-base es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII), datos de salud protegidos (PHI) y secretos de desarrollador en el contexto de agentes de IA. Lo desarrolla Tamarillo y se distribuye bajo licencia Apache-2.0. Resuelve un problema concreto de seguridad: la fuga de datos sensibles en trazas de agentes, prompts y logs, actuando como capa de guardrail o DLP (data loss prevention) en tiempo de ejecución.
+Tamarillo/pii-secrets-guard-base (v2.1) es un modelo de clasificación de tokens (token classification / NER) especializado en la detección de datos personales identificables (PII), información sanitaria protegida (PHI) y secretos de desarrollador (claves API, JWT, claves privadas SSH, cadenas de conexión a bases de datos) en texto multilingüe. Lo desarrolla Tamarillo y se distribuye bajo licencia Apache-2.0, lo que lo convierte en una alternativa comercialmente segura frente a detectores PII con licencias no comerciales como piiranha-v1 (CC-BY-NC-4.0). El modelo está pensado como componente de capas de prevención de pérdida de datos (DLP) y guardarraíles para agentes de IA.
 
-La versión v2 es un clasificador de 307,5 millones de parámetros construido sobre jhu-clsp/mmBERT-base, con una ventana de contexto de 8.192 tokens y soporte para más de 22 idiomas. Detecta 21 clases canónicas de PII, PHI y secretos en una sola pasada forward, sin generación autoregresiva, lo que reduce latencia y evita el riesgo de alucinación típico de los modelos generativos usados como filtros.
+Arquitectura y tamaño: es un `ModernBertForTokenClassification` con 307,6 millones de parámetros, construido sobre el backbone `jhu-clsp/mmBERT-base` con ventana de contexto de 8.192 tokens y embeddings RoPE multilingües. Etiqueta 43 tags BIO que cubren 21 clases canónicas de entidad (PII, PHI y secretos de desarrollador), sin requerir `trust_remote_code`.
 
-Su relevancia actual radica en que está pensado específicamente para el ecosistema de agentes (MCP, tool calling, pipelines de CI/CD) y para despliegues ligeros: exporta a ONNX, funciona con Transformers.js en el navegador y es compatible como drop-in con Microsoft Presidio. La v2 mejora de forma notable la generalización fuera de distribución (OOD) y la precisión sobre negativos difíciles como UUID, hashes Git o placeholders.
+Relevancia: la versión v2.1 se entrena mediante destilación de ensemble con doble profesor (Born-Again Dual-Teacher Ensemble Distillation), exclusión de hard-negatives (Crisp Hard-Negative KD Exclusion) y funciones de pérdida de tipo Soft-Dice y Partial-Label Marginalized NER. Declara el mejor F1 medio tipado en su suite OOD-3 (0,787) y un 0,0 % de falsos positivos en 637 documentos adversarios hard-negative. Su contexto de 8K y sus exportaciones ONNX con paridad 100 % lo hacen apto para despliegue en CPU y navegador, además de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-base) para token classification |
+| Arquitectura | ModernBertForTokenClassification (backbone jhu-clsp/mmBERT-base, RoPE multilingüe) |
 | Parametros totales | 307.563.307 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | ONNX cuantizado (model_quantized.onnx); FP16 en variantes ligeras; safetensors en precisión completa |
-| Idiomas soportados | en, de, fr, es, it, pt, nl, pl, sv, cs, ro, tr, fi, da, el, ru, uk, ja, zh, ko, ar, hi (22+) |
+| Longitud de contexto | 8.192 tokens (evaluado hasta 5.000 tokens con recall del 99,47 %) |
+| Tipos de cuantizacion | FP32, FP16 y Gather-INT8 (exportaciones ONNX con paridad 1.0000); cuantizaciones GGUF no documentadas |
+| Idiomas soportados | en, de, fr, es, it, nl, pt, ja, tr, y metadatos adicionales: pl, sv, cs, ro, fi, da, el, ru, uk, zh, ko, ar, hi |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (incluye versión cuantizada) |
+| Formato de pesos | safetensors, ONNX (FP32, FP16, INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT (mmBERT-base), adaptado a la tarea de token classification con una cabeza de etiquetado por token. No emplea generación autoregresiva: produce directamente una etiqueta por token en una sola pasada forward, lo que lo hace adecuado para filtrado de alto rendimiento en tiempo real. La ventana de 8.192 tokens permite procesar trazas de agente y documentos largos sin truncar.
+El modelo parte del backbone encoder `jhu-clsp/mmBERT-base` (307,6 M de parámetros, contexto de 8.192 tokens, RoPE multilingüe) y añade una cabeza de clasificación de tokens con 43 etiquetas BIO que cubren 21 clases canónicas: PERSON, EMAIL, PHONE, STREET_ADDRESS, DATE_OF_BIRTH, SSN_TAX_ID, GOV_ID, CREDIT_CARD, BANK_ACCOUNT_IBAN, IP_ADDRESS, URL_SENSITIVE, USERNAME, PASSWORD, API_KEY, CLOUD_CREDENTIAL, JWT_BEARER_TOKEN, PRIVATE_KEY, DB_CONNECTION_STRING, MEDICAL_RECORD_ID, LICENSE_PLATE y ORGANIZATION_INTERNAL.
 
-El entrenamiento combina varios corpus: el dataset propio Tamarillo/agent-pii-secrets-2026 (corpus Apache-2.0 de spans exactos), nvidia/Nemotron-PII y Nemotron-PII-Japan, gretelai/gretel-pii-masking-en-v1, gretelai/synthetic_pii_finance_multilingual y Wismut/nym-pii-multilingual-data. La innovación técnica destacada en la model card es una "Partial-Label Marginalized NER Loss" que elimina conflictos de etiquetas entre datasets (falsos negativos cruzados) y mejora la generalización OOD. Se reporta también un ajuste específico para mantener baja la tasa de falsos positivos en negativos difíciles (código limpio, UUID, hashes Git, placeholders).
+El entrenamiento de v2.1 combina varias técnicas declaradas por el autor: destilación de ensemble con doble profesor (Born-Again Dual-Teacher Ensemble Distillation, tomando como profesores `base` v2 y `small` v2), exclusión de hard-negatives en la destilación (Crisp Hard-Negative KD Exclusion), una función de pérdida de span basada en Soft-Dice en primer plano (Foreground Soft-Dice Span Loss) y una pérdida NER marginalizada sobre etiquetas parciales (Partial-Label Marginalized NER Loss). El conjunto de datos de entrenamiento es `Tamarillo/agent-pii-secrets-2026` (Apache-2.0), orientado a trazas de agentes, código y texto multilingüe. No se detalla en la información disponible el número exacto de tokens de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Detección de 21 clases canónicas de PII, PHI y secretos de desarrollador en una sola pasada forward.
-- Detección de secretos de agente y desarrollador (claves de API, URIs de base de datos con credenciales, tokens) con F1 de 0,957 en la clase agent_secrets según la model card.
-- Clasificación multilingüe en más de 22 idiomas, incluidos turco, japonés, chino, coreano, árabe, hindi y ruso.
-- Manejo de contexto largo de hasta 8.192 tokens, apto para trazas de agente y documentos extensos.
-- Baja tasa de falsos positivos sobre negativos difíciles: 0,2 % de FPR a nivel de documento en código limpio/UUID/Git-SHA y 0,7 % en trazas benignas estrictamente OOD.
-- Recuperación (recall) del 99,3 % en la tarea "needle" a 5.000 tokens.
-- Compatibilidad con Microsoft Presidio como componente drop-in.
-- Exportación a ONNX y ejecución en navegador vía Transformers.js (WebAssembly).
-- No soporta tool calling ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Detección de PII en texto: personas, correos, teléfonos, direcciones, fechas de nacimiento, identificadores fiscales, documentos de identidad, tarjetas de crédito, IBAN, IPs, URLs sensibles, nombres de usuario y matrículas.
+- Detección de secretos de desarrollador: claves API, credenciales de nube, tokens JWT bearer, claves privadas SSH, cadenas de conexión a bases de datos y contraseñas.
+- Detección de PHI: identificadores de historiales médicos (MEDICAL_RECORD_ID) en texto clínico y conversacional.
+- Clasificación tipada de entidades (typed span F1), no solo binaria presencia/ausencia de PII.
+- Capacidad multilingüe declarada sobre 23 idiomas, con evaluación externa específica en turco y en textos clínicos/conversacionales.
+- Manejo de contexto largo: recall del 99,47 % en la prueba needle de 5.000 tokens en una sola pasada, sin degradación entre 250 y 5.000 tokens.
+- Robustez frente a hard-negatives: 0,0 % de falsos positivos a nivel de documento en 637 documentos adversarios (plantillas de código, UUID, SHA, placeholders y trazas benignas de agentes Phi-4-mini).
+- Integración con Presidio mediante el adaptador open source `tamarillo-guardrails`.
+- Exportaciones ONNX con paridad total (FP32, FP16, INT8) para despliegue en CPU y navegador.
+- No soporta tool calling ni generación de texto: es un modelo discriminativo de etiquetado, no generativo.
 
 ## Casos de uso
 
-- Guardrail de agentes de IA en producción: se intercala en el pipeline del agente para etiquetar y bloquear PII y secretos antes de que salgan del sistema, aprovechando la ventana de 8.192 tokens para cubrir trazas completas.
-- DLP en logs y telemetría: se ejecuta sobre logs de aplicaciones y trazas de agentes para detectar credenciales, URIs con contraseña e IPs internas antes de almacenarlos o exportarlos.
-- Enmascaramiento previo a envío a LLM de terceros: se usa como filtro de entrada para redactar PII antes de reenviar prompts a APIs externas, con la baja tasa de falsos positivos para no degradar el texto útil.
-- Integración en CI/CD: se aplica sobre commits, mensajes y artefactos para detectar secretos filtrados (claves de API, tokens) antes de publicar, con soporte para hashes Git y UUID como negativos para evitar ruido.
-- Cumplimiento normativo (GDPR, HIPAA): se emplea para auditar y clasificar datos personales y de salud en repositorios y bases documentales multilingües, aprovechando el soporte de más de 22 idiomas.
-- Despliegue en el navegador o en el edge: mediante ONNX y Transformers.js se ejecuta localmente en el cliente para redactar PII en formularios o chats sin enviar datos a un servidor.
-- Enmascaramiento en datos financieros sintéticos: se usa sobre datasets como gretel-pii-masking para validar y anonimizar registros antes de compartirlos con equipos de analítica.
+- Guardarraíl de entrada/salida en agentes de IA: filtrar trazas y respuestas de agentes antes de enviarlas a un LLM externo o registrarlas, detectando PII y secretos en texto multilingüe con contexto de hasta 8K tokens en una sola pasada.
+- DLP en pipelines de código y CI/CD: escanear diffs, logs de build y ficheros de configuración para detectar claves API, JWT, claves privadas SSH y cadenas de conexión antes de que lleguen a repositorios o artefactos.
+- Redacción de documentos antes de compartirlos: pre-anotar entidades PII/PHI para su enmascaramiento en informes, contratos o historiales, aprovechando la clasificación tipada para aplicar políticas de redacción distintas por tipo de entidad.
+- Cumplimiento normativo (RGPD, HIPAA): auditoría de corpus y registros para localizar datos personales y sanitarios, con la ventaja de una licencia Apache-2.0 apta para uso comercial.
+- Integración en Microsoft Presidio: sustituir el reconocedor NER por defecto por este modelo mediante el adaptador `tamarillo-guardrails`, mejorando la cobertura de secretos de desarrollador y el rendimiento multilingüe.
+- Detección en el navegador o en el edge: usar la exportación ONNX INT8 (611,5 MB, 51,5 ms en CPU de 4 hilos a 64 tokens) o el hermano `tiny-en` para filtrar PII localmente sin enviar datos a un servidor.
+- Enriquecimiento de datasets para entrenamiento: etiquetar automáticamente PII y secretos en corpus multilingües para construir conjuntos de datos de entrenamiento o de evaluación de guardarraíles.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) sobre conjuntos estrictamente OOD, métrica Typed Span F1:
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Suite OOD | Dataset | Typed Span F1 |
+| Benchmark | Métrica | Valor |
 |---|---|---|
-| Agent-Trace PII & Secrets (Phi-4-mini) | Tamarillo/agent-pii-secrets-2026 (phi4_ood_test) | 0,9019 |
-| Narrative Bias PII (YalenLabs) | YalenLabs/yalen-pii-ner-bias-audit | 0,7889 |
-| Turkish Privacy PII (BTX24) | BTX24/turkish-privacy-pii-ner | 0,5943 |
+| OOD-3 Mean (media de las tres suites OOD) | Typed F1 | 0,78723 |
+| OOD Agent-PII 2026 (trazas Phi-4-mini no vistas) | Typed F1 | 0,9259 |
+| OOD Yalen Bias (clínico/conversacional externo) | Typed F1 | 0,733 |
+| OOD BTX24 Turkish (externo estricto) | Typed F1 | 0,7028 |
+| Template Hard-Negatives | Doc FPR (menor es mejor) | 0,0 |
+| OOD Phi-4 Hard-Negatives | Doc FPR (menor es mejor) | 0,0 |
+| Long-Context 5.000 tokens | Needle recall | 0,9947 |
 
-Datos adicionales reportados en la model card (declarados por el autor): media de F1 en las tres suites OOD de 0,762 en v2 frente a 0,636 en v1; F1 de la clase agent_secrets de 0,957 (frente a 0,937 en v1); FPR a nivel de documento del 0,2 % en negativos difíciles y del 0,7 % en trazas benignas OOD; recall del 99,3 % a 5.000 tokens.
+Datos adicionales citados en la model card (fuera del model-index): Gretel Multilingual (held-out ID) 0,802; Agent Secrets 0,967; comparación con piiranha-v1 en OOD-3 (0,521 en taxonomía completa / 0,574 en subconjunto justo de entidades compartidas). El autor reconoce que el modelo queda por detrás de `wismut/nym-pii-mmbert-base` (0,824) y de la versión previa v2 (0,789) en OOD Yalen Bias.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable con el export ONNX cuantizado (model_quantized.onnx), sin necesidad de GPU.
-- VRAM estimada: en FP16, aproximadamente 0,6 GB para los pesos (307 M de parámetros); en FP32, alrededor de 1,2 GB. El uso real depende del tamaño de lote y de la longitud de secuencia (hasta 8.192 tokens).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) es suficiente; para alto throughput, A100 o H100 con SDPA/FlashAttention.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM en FP16.
-- Opciones de despliegue: transformers (AutoModelForTokenClassification), ONNX Runtime (CPU/edge), Transformers.js (navegador/Node.js), Microsoft Presidio como componente.
-- Latencia y throughput: no disponibles de forma numérica en la información proporcionada; al ser un encoder de una sola pasada y 307 M de parámetros, se espera latencia baja en CPU y alta en GPU, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: en FP32 el modelo ocupa aproximadamente 1,17 GB (exportación ONNX FP32 de 1.173,8 MB); en FP16 unos 0,59 GB (587,1 MB); en INT8 unos 0,61 GB (611,5 MB).
+- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, así como en GPUs de datacenter A100/H100 sin problema.
+- Inferencia en CPU viable: 51,5 ms con 4 hilos a 64 tokens en la exportación INT8; el hermano `small` declara 24,9 ms INT8 en CPU.
+- Despliegue: transformers (PyTorch), ONNX Runtime (FP32/FP16/INT8), integración con Presidio vía `tamarillo-guardrails`. No se documentan opciones específicas para vLLM, TGI ni llama.cpp (no es un modelo generativo, por lo que estos servidores no aplican directamente).
+- Throughput estimado: no disponible más allá de la latencia puntual indicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Notas |
+| Modelo | Parámetros | Contexto | OOD-3 Mean Typed F1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tamarillo/pii-secrets-guard-base | 307,6 M | 8.192 | Token classification (PII/secretos) | Apache-2.0 | Multilingüe 22+, ONNX, Presidio |
-| Microsoft Presidio (analyzer por defecto) | no disponible (basado en modelos NER pequeños) | no disponible | Detección de PII | MIT | Compatible como drop-in; el modelo de Tamarillo puede sustituir su analyzer |
-| Modelos NER genéricos (p. ej. basados en BERT/XLM-R) | 100-500 M típicamente | 512 típicamente | NER general | variable | No especializados en secretos de agente ni en contexto largo |
-
-No se dispone de comparativas numéricas publicadas frente a alternativas concretas en la información proporcionada.
+| Tamarillo/pii-secrets-guard-base v2.1 | 307,6 M | 8.192 | 0,787 | Apache-2.0 | Hugging Face, ONNX |
+| Tamarillo/pii-secrets-guard-small v2 | 140,7 M | no disponible | no disponible (0,983 en Agent Secrets) | Apache-2.0 (según repo) | Hugging Face |
+| wismut/nym-pii-mmbert-base | no disponible | no disponible | 0,824 en OOD Yalen Bias (no comparable en OOD-3) | no disponible | Hugging Face |
+| piiranha-v1 | no disponible | 256/512 tokens | 0,521 (taxonomía completa) / 0,574 (subconjunto justo) | CC-BY-NC-4.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- El rendimiento OOD en turco es notablemente inferior (F1 0,5943) que en inglés o en la suite de agente; conviene validar por idioma antes de producción.
-- Es un clasificador, no un generador: no razona, no sigue instrucciones ni soporta tool calling.
-- Riesgo de falsos negativos en formatos de secreto no vistos durante el entrenamiento; la detección de secretos debe combinarse con otras capas (escaneo de secretos, reglas).
-- La tasa de falsos positivos, aunque baja, no es nula; en código limpio se reporta 0,2 % a nivel de documento, lo que puede requerir umbrales ajustados.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar las licencias de los datasets de entrenamiento subyacentes para usos derivados.
-- La información sobre latencia y throughput en producción no está disponible; habría que medirla en el entorno objetivo.
+- Sesgos conocidos: no se documentan análisis de sesgo demográfico o lingüístico específicos; el rendimiento en turco (0,703) y en textos clínicos Yalen (0,733) es notablemente inferior al de las trazas de agentes sintéticas (0,926).
+- Riesgo de alucinación: al ser un modelo discriminativo de etiquetado, no genera texto, pero puede producir falsos positivos o falsos negativos en entidades ambiguas; el 0,0 % de FPR declarado corresponde a conjuntos de hard-negatives concretos y no garantiza ausencia de falsos positivos en dominios no evaluados.
+- Limitaciones de contexto: aunque soporta 8.192 tokens, la evaluación needle solo cubre hasta 5.000 tokens; textos más largos requieren chunking con solapamiento y pueden perder entidades en las fronteras.
+- Limitaciones de idioma: la evaluación externa se concentra en inglés, turco y un conjunto multilingüe (Gretel); el rendimiento en idiomas como árabe, hindi, coreano o chino no se reporta en la información disponible.
+- Licencia: Apache-2.0 permite uso comercial, pero el autor no ofrece garantías; los benchmarks son declarados por el autor y no verificados de forma independiente.
+- Caveat de producción: el modelo es de tipo token-classification y requiere un pipeline de post-procesado (agrupación de spans, umbrales, políticas de redacción) para convertirse en un sistema DLP completo; no sustituye por sí solo una solución de cumplimiento normativo.
+- Dependencia del backbone `jhu-clsp/mmBERT-base`: cambios en dicho backbone o en el tokenizador pueden afectar al rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tamarillo/pii-secrets-guard-base
-- Dataset propio: https://huggingface.co/datasets/Tamarillo/agent-pii-secrets-2026
-- Demo en navegador (WASM ONNX): https://huggingface.co/spaces/Tamarillo/pii-secrets-guard-demo
-- Suite de guardrails: https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Dataset Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
-- Dataset Nemotron-PII-Japan: https://huggingface.co/datasets/nvidia/Nemotron-PII-Japan
-- Dataset Gretel PII masking: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
-- Dataset Gretel PII finance multilingual: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
-- Dataset Wismut nym PII multilingual: https://huggingface.co/datasets/Wismut/nym-pii-multilingual-data
+- Backbone base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Dataset de entrenamiento: https://huggingface.co/datasets/Tamarillo/agent-pii-secrets-2026
+- Demo en navegador: https://huggingface.co/spaces/Tamarillo/pii-secrets-guard-demo
+- Suite de guardarraíles para agentes: https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
+- SDK y adaptador de Presidio: https://github.com/duoi-bt/tamarillo-guardrails
+- Modelo hermano tiny: https://huggingface.co/Tamarillo/pii-secrets-guard-tiny-en
+- Modelo hermano small: https://huggingface.co/Tamarillo/pii-secrets-guard-small

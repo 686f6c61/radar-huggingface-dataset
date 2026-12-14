@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "LutarianBlackBeard/nexus-qwen2.5-0.5b-instruct-onnx",
+  "slug": "lutarianblackbeard-nexus-qwen2-5-0-5b-instruct-onnx",
+  "author": "LutarianBlackBeard",
+  "url": "https://huggingface.co/LutarianBlackBeard/nexus-qwen2.5-0.5b-instruct-onnx",
+  "created_at": "2026-12-14T09:51:27.000Z",
+  "updated_at": "2026-12-14T09:52:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "qwen2",
+    "text-generation",
+    "lora",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 786624551,
+  "storage_human": "787 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

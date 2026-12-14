@@ -2,98 +2,104 @@
 
 ## Resumen
 
-Physics You Can't Delete es un conjunto de pequeños transformers de vídeo entrenados desde cero (entre 6 y 13 millones de parámetros) sobre un mundo sintético 2D en el que unas bolas se desplazan y desaparecen detrás de pantallas. Lo publica el usuario ianaldenjones en Hugging Face junto con el simulador, el tokenizador, el código de modelo y las sondas de interpretabilidad. No es un modelo de lenguaje ni un modelo generativo de propósito general: es un artefacto de investigación sobre modelos del mundo (world models) y física intuitiva.
+Physics You Can't Delete es una coleccion de pequenos modelos transformer de video (6-13 millones de parametros) entrenados desde cero por el autor independiente ianaldenjones sobre un mundo 2D sintetico en el que unas bolas se desplazan y desaparecen detras de pantallas. El objetivo no es la generacion de video de alta calidad, sino el estudio de interpretabilidad: entender que reglas fisicas intuitivas aprende un modelo segun los datos con los que se le entrena. Cada variante del mundo cambia una unica regla fisica (la bola reaparece por el mismo lado, reaparece por la pantalla opuesta o desaparece definitivamente), y esa es la unica diferencia entre los conjuntos de entrenamiento.
 
-La idea del experimento es aislar una sola regla física por mundo. En el mundo `normal` la bola sigue moviéndose y sale por el lado opuesto de la pantalla; en `teleport` reaparece detrás de la otra pantalla (la manipulación que usó el laboratorio de Wood con polluelos recién nacidos); en `vanish` desaparece definitivamente. El entrenamiento y la arquitectura son idénticos entre mundos, de modo que la única diferencia es la regla física que los datos enseñan. La relevancia está en el método: controles emparejados por semilla, sondas de atención y medición de la permanencia del objeto sin depender de la pérdida de validación, que resulta ciega a estas diferencias.
+El trabajo conecta con la literatura de fisica intuitiva en recien nacidos (los pollitos de Wood's lab y el experimento de la pantalla con dos ubicaciones) y con la investigacion sobre permanencia de objeto en modelos. La aportacion principal es metodologica: mediante controles emparejados por semilla, sondas de interpretabilidad y variantes de atencion (completa, local, con memoria), el autor muestra que la permanencia de objeto en estos modelos es un mecanismo de recuperacion (retrieval) y no de mantenimiento, que la funcion de perdida no distingue entre modelos con y sin permanencia, y que el modelo aprende probabilidades estadisticas en lugar de reglas simbolicas.
 
-Los modelos tienen 6 capas y dimensión 256 salvo la variante `deep_normal` (12 capas), se entrenan durante 30.000 pasos sobre unos 2.000 millones de tokens de clips sintéticos y publican checkpoints en formato PyTorch. El repositorio ocupa 0,3 GB y la licencia es MIT.
+Es relevante ahora porque ofrece un banco de pruebas reproducible, ligero y de licencia MIT para estudiar como los datos moldean el razonamiento fisico en transformers, un tema central en la evaluacion de world models y en los debates sobre interpretabilidad mecanicista. No es un modelo de produccion: es un artefacto de investigacion con pesos publicos y codigo del simulador incluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder tipo GPT sobre tokens de parches visuales; variantes con atención completa, atención local y MemoryGPT |
-| Parametros totales | 6M (6 capas, d=256) hasta aproximadamente 13M (variante `deep_normal`, 12 capas) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | ventanas de 16 fotogramas de 64x64 píxeles; 257 tokens por fotograma, aproximadamente 4.112 tokens por ventana; las variantes locales solo ven los últimos 3 o 5 fotogramas |
-| Tipos de cuantizacion | no disponible; solo se publican checkpoints PyTorch sin versiones cuantizadas documentadas |
-| Idiomas soportados | no aplica; el modelo no procesa texto, opera sobre tokens de parches visuales |
+| Arquitectura | Transformer decoder-only (GPT) sobre tokens de video; variantes con atencion local y `MemoryGPT` con slots de memoria |
+| Parametros totales | 6-13 millones (6 capas, d=256 por defecto; 12 capas en `deep_*`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 257 tokens por fotograma de 64x64 (parches 4x4, vocabulario de 2.048 tokens); ventana de entrenamiento de 16 fotogramas |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no disponible (modelo de video, sin capacidad de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`models/<nombre>/ckpt.pt`), con `config.json` y `train_args.json`; tokenizador en `tok_p4.npz` (NumPy) |
+| Formato de pesos | `ckpt.pt` (PyTorch `state_dict`), `config.json`, `train_args.json`, tokenizador `tok_p4.npz` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder autorregresivo al estilo GPT que predice el siguiente token de parche. Cada fotograma de 64x64 píxeles se tokeniza con un tokenizador de parches de 4x4 (vocabulario de 2.048 tokens, 257 tokens por fotograma). El código incluye tres familias: atención completa (`GPT`), atención local en la que cada token solo ve los últimos 3 o 5 fotogramas (`local_*`, `wide_*`) y una variante `MemoryGPT`. Los modelos con atención completa soportan caché KV; las variantes de atención local no. La configuración base son 6 capas con d=256, ampliada a 12 capas en `deep_normal`.
+El modelo es un transformer decoder-only tipo GPT que opera sobre una secuencia de tokens de video. El tokenizador `tok_p4.npz` divide cada fotograma de 64x64 en parches de 4x4, produciendo 257 tokens por fotograma con un vocabulario de 2.048 tokens. La configuracion por defecto son 6 capas con dimension 256; la variante `deep_normal` usa 12 capas. Existen tres familias de atencion: atencion completa (modelos `normal`, `teleport`, `vanish` y `mix_*`), atencion local (cada token ve los ultimos 3 fotogramas en `local_*`, 5 en `wide_*`) y `MemoryGPT`, que lee el video en bloques de 2 fotogramas que solo pueden comunicarse a traves de 16 slots de memoria portados entre bloques.
 
-El entrenamiento es puramente sintético: 30.000 pasos por 16 ventanas por 16 fotogramas, aproximadamente 2.000 millones de tokens, sobre 20.000 clips generados con la semilla 2 del simulador incluido en `src/worldgen/`. No hay datos de texto, no hay anotaciones humanas y no se documenta RLHF ni DPO, ya que no es un modelo de instrucciones. Cada mundo (`normal`, `teleport`, `vanish`) se entrena con la misma receta y varios seeds independientes (2 para `normal`, 3 para `teleport` y `vanish`, 1 para las variantes de atención local). La innovación metodológica no está en la arquitectura sino en el diseño experimental: clips emparejados por semilla que son idénticos salvo por la regla física editada, sondas de interpretabilidad y experimentos de atención knockout para localizar la información.
+Todos los modelos se entrenan durante 30.000 pasos con 16 ventanas de 16 fotogramas por paso (aproximadamente 2.000 millones de tokens) sobre 20.000 clips generados por el simulador `src/worldgen/`. Los datos son completamente sinteticos y cada mundo cambia una sola regla fisica respecto al mundo `normal`. No se documenta RLHF, DPO ni ajuste por preferencias; el entrenamiento es de modelado autoregresivo puro. La innovacion tecnica destacable no esta en la arquitectura sino en el diseno experimental: controles emparejados por semilla (clips identicos hasta la edicion), sondas de interpretabilidad y "attention knockout" para localizar el mecanismo de permanencia.
 
 ## Capacidades
 
-- Predicción de vídeo autorregresiva sobre un mundo 2D sintético: genera los fotogramas siguientes a partir de un contexto dado.
-- Modelado de física intuitiva: mantiene o no la expectativa de que un objeto oculto siga existiendo, según el mundo con el que se entrenó.
-- Permanencia del objeto: el modelo `normal` recupera la posición de la bola mirando hacia atrás en la atención (los aproximadamente 13 tokens donde se vio por última vez), en lugar de mantener una representación interna continua.
-- Localización de información mediante sondas: el repositorio incluye sondas para medir señales de "dónde" y "cuándo" reaparecerá el objeto.
-- Experimentos de atención knockout: permite eliminar componentes de atención y comprobar que la permanencia se degrada hasta convertirse en una señal de temporización sin localización.
-- Variantes de atención local que relegan una señal de temporización a través de los fotogramas ocultos, con mayor intensidad a mayor profundidad o mayor ventana.
-- Generación de muestras visuales mediante `generate_example.py`, que descarga los pesos y produce un GIF comparativo entre los modelos `normal`, `teleport` y `vanish`.
-- No soporta tool calling, function calling, uso como agente, razonamiento multi-paso en lenguaje natural ni capacidades multilingües, de visión general, audio o modo de pensamiento.
+- Prediccion de video autoregresiva en un mundo 2D sintetico de bolas y pantallas.
+- Generacion de fotogramas futuros condicionada al pasado (imaginacion del desenlace tras ocultarse una bola).
+- Permanencia de objeto aprendida segun la regla del mundo de entrenamiento (`normal`, `teleport`, `vanish`).
+- Razonamiento fisico implicito: extrapolacion de trayectorias, caida bajo gravedad y velocidades laterales.
+- Modelado de probabilidades: los modelos `mix_<p>` aprenden la frecuencia de teletransporte como una preferencia calibrada (1,84 x log((1-p)/p), R2 = 0,993 para p entre 1 % y 50 %).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: variantes con memoria explicita (`memory_*`), atencion local (`local_*`, `wide_*`, `deep_*`) y sondas de interpretabilidad incluidas en `src/worldgen/`.
 
 ## Casos de uso
 
-- Investigación en modelos del mundo: sirve para estudiar cómo una regla física concreta se codifica en los pesos de un transformer pequeño, con controles emparejados que aíslan la variable independiente.
-- Estudios de interpretabilidad mecanicista: el repositorio aporta sondas y utilidades de atención knockout para analizar dónde y cómo se representa la permanencia del objeto en cada capa.
-- Replicación y contraste con experimentos de biología del desarrollo: el mundo `teleport` reproduce la manipulación usada con polluelos recién nacidos, lo que permite comparar el sesgo inductivo de un modelo entrenado con el de un animal.
-- Docencia y divulgación: un mundo 2D con tres reglas físicas distintas es un banco de pruebas asequible para explicar permanencia del objeto, sesgos inductivos y evaluación ciega de la pérdida.
-- Desarrollo de metodología de evaluación: el hallazgo de que modelos con y sin permanencia comparten la misma pérdida de validación es un caso práctico para justificar métricas basadas en sondas en lugar de solo pérdida.
-- Pruebas de variantes arquitectónicas a pequeña escala: comparar atención completa frente a atención local o MemoryGPT en una tarea con semántica conocida y un coste computacional mínimo.
-- Generación de datos sintéticos para preentrenar o validar otros sistemas de vídeo: el simulador de `src/worldgen/` permite producir clips etiquetados con la regla física activa.
-- Reproducción de resultados con poco presupuesto: los modelos caben en cualquier GPU de consumo e incluso en CPU para inferencia, lo que facilita la replicación independiente.
+- Investigacion en interpretabilidad mecanicista: usar los modelos y las sondas incluidas para estudiar donde y como se representa la permanencia de objeto en un transformer, con controles emparejados por semilla que aislan el efecto de los datos.
+- Estudio de fisica intuitiva en aprendices artificiales: comparar el comportamiento de `normal`, `teleport` y `vanish` con los resultados de psicologia del desarrollo (pollitos de Wood's lab) para discutir que sesgos son innatos y cuales aprendidos.
+- Docencia y divulgacion: el repositorio incluye `generate_example.py`, que descarga los pesos y genera el GIF comparativo de los tres modelos, util para explicar world models y prediccion de video en un aula.
+- Pruebas de metodologia experimental: servir como plantilla para disenar experimentos con datos sinteticos donde una unica variable cambia entre condiciones, incluyendo analisis de dose-response (`mix_<p>`) y huecos de conocimiento (`gravity_novx`, `gravity_floor0.2`, `gravity_floor0.4`).
+- Desarrollo de tecnicas de memoria en transformers: la variante `MemoryGPT` con 16 slots demuestra que un cuello de botella de memoria explicita mejora el mantenimiento de la ubicacion a menor perdida, un resultado trasladable al diseno de arquitecturas con memoria.
+- Analisis de calibracion estadistica: los modelos `mix_<p>` permiten estudiar como un modelo pasa de aprender una regla determinista a aprender una distribucion de probabilidad, con un suelo observado por debajo del 1 %.
+- Reproduccion de experimentos de atencion: las variantes `local_*`, `wide_*` y `deep_*` permiten medir el efecto del alcance y la profundidad de la atencion sobre la representacion del "cuando" frente al "donde".
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes). Los autores reportan métricas internas de sorpresa en log-verosimilitud y tasas de acierto sobre los controles emparejados:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los resultados reportados son metricas de interpretabilidad en nats y tasas de acierto sobre el mundo sintetico:
 
-| Metrica | Resultado reportado |
+| Metrica | Resultado |
 |---|---|
-| Modelo `teleport` ante un retorno de física normal, dimensión "donde" | −10,3 ± 1,1 nats (3 semillas) |
-| Modelo `teleport`, retorno de física normal sorprendente en pares emparejados | 86–88 % de los pares |
-| Modelo `teleport`, dimensión "si" (existencia del objeto) | +32,8 ± 1,2 |
-| Modelo `vanish`, desarrollo de permanencia | +0,36 ± 0,03 (3 semillas), es decir, prácticamente nulo |
-| Pérdida de validación | idéntica entre modelos con y sin permanencia |
+| Sorpresa del modelo `teleport` ante retorno por el mismo lado | -10,3 +/- 1,1 nats (3 semillas) |
+| Sorpresa del modelo `teleport` ante existencia del objeto oculto | +32,8 +/- 1,2 nats |
+| Permanencia en modelo `vanish` | +0,36 +/- 0,03 (3 semillas) |
+| Ajuste de la preferencia en `mix_<p>` | 1,84 x log((1-p)/p), R2 = 0,993 |
+| Suelo de deteccion de probabilidad | por debajo de ~1 % (0,1 % y 0,01 % indistinguibles) |
+| Permanencia en `memory_normal` (longitudes de ocultacion) | +16,8 |
+| Permanencia en `memory_teleport` | -10,6 |
+| Perdida de validacion | identica con y sin permanencia |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: menos de 1 GB en cualquier precisión habitual; con 6 a 13 millones de parámetros, los pesos ocupan decenas de megabytes.
-- GPU recomendadas: no se especifica ninguna; cualquier GPU con soporte CUDA es suficiente (GTX 1050, RTX 3060, RTX 4090, A100, H100), y también es viable la inferencia en CPU para las variantes de atención completa.
-- GPU de consumo: sí, cabe en cualquier GPU de consumo e incluso en dispositivos integrados; no hay requisito de memoria alto.
-- Opciones de despliegue: código propio con PyTorch (`torch`, `numpy`, `pillow`, `huggingface_hub`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible. El entrenamiento completo de cada modelo (30.000 pasos, ~2.000 millones de tokens) es asequible en una GPU de consumo, aunque no se publican tiempos.
+- VRAM estimada para inferencia: inferior a 1 GB en punto flotante de 32 bits para los modelos de 6-13 millones de parametros; el repositorio completo ocupa 0,6 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
+- Cabe en cualquier GPU consumer y en la mayoria de CPU; el cuello de botella es la generacion de video, no la memoria.
+- Opciones de despliegue: PyTorch nativo con `generate_example.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (el modelo no es de lenguaje y usa una arquitectura y tokenizador propios).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks comparables publicados para este modelo, y la categoría (transformers de vídeo de 6–13M de parámetros sobre mundos sintéticos 2D) tiene pocos referentes públicos con métricas estandarizadas. La comparación más directa disponible es con el proyecto hermano del mismo autor, y con la referencia general de los modelos del mundo a gran escala, para los que no se dispone de cifras comparables.
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Datos comparables |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| physics-you-cant-delete | Transformer de vídeo, mundo 2D sintético | 6–13M | 16 fotogramas de 64x64 | MIT | métricas internas de sorpresa |
-| notes-you-cant-delete | Transformer simbólico de música | no disponible | no disponible | no disponible | no disponible |
-| Modelos del mundo a gran escala (tipo generación de vídeo) | Generativos de vídeo | miles de millones | minutos de vídeo | propietaria en general | no disponible |
+| Physics You Can't Delete | 6-13 M | 16 fotogramas x 257 tokens | Prediccion de video sintetico / interpretabilidad | MIT | Pesos y codigo en HF |
+| Genie / world models de gran escala | no disponible | no disponible | World models generativos | no disponible | no disponible en esta busqueda |
+| VideoGPT y similares | no disponible | no disponible | Prediccion de video | no disponible | no disponible en esta busqueda |
+
+No se dispone de datos verificados de modelos comparables de la misma categoria en la informacion proporcionada; la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Los propios autores advierten de que son modelos diminutos en un mundo de juguete, entrenados solo con datos sintéticos; nada de lo observado constituye una afirmación sobre modelos de vídeo grandes ni sobre polluelos.
-- El número de semillas es reducido: 2 para los modelos `normal` y 3 para `teleport` y `vanish`, y solo 1 para las variantes de atención local, por lo que la significación estadística de esas variantes es limitada.
-- La pérdida de validación no distingue entre modelos con permanencia y sin ella, así que cualquier evaluación basada únicamente en pérdida es inservible para este fenómeno.
-- El modelo no procesa lenguaje natural: no hay capacidades multilingües, de instrucciones, de tool calling ni de agentes.
-- Riesgo de generalización indebida: los resultados dependen del simulador concreto, del tokenizador de parches 4x4 y de la resolución de 64x64; no se ha verificado su transferencia a otros dominios visuales.
-- Sesgos conocidos: no se documentan sesgos sociales, ya que los datos son geométricos y sintéticos; el "sesgo" relevante es el inductivo, inducido por la regla física del mundo de entrenamiento.
-- Alucinación: no aplica en el sentido habitual, pero el modelo puede generar continuaciones físicamente imposibles respecto del mundo real cuando se le entrena con reglas alteradas (`teleport`, `vanish`).
-- Licencia MIT: permite uso comercial y modificación con atribución, pero el valor práctico del artefacto es de investigación, no de producto.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni idiomas especificados, lo que indica ausencia de validación externa por parte de la comunidad.
+- Modelos diminutos entrenados exclusivamente en un mundo 2D sintetico; no generalizan a video real ni a fisica del mundo real.
+- El propio autor advierte que nada de lo observado es una afirmacion sobre modelos de video grandes ni sobre pollitos; la comparacion es sobre que pueden ensenar los datos.
+- La funcion de perdida no distingue entre modelos con y sin permanencia, por lo que la perdida de validacion no es un indicador fiable de razonamiento fisico.
+- Las semillas son 2-3 para los modelos principales y 1 para las variantes de atencion local, lo que limita la robustez estadistica de esos resultados.
+- El modelo aprende probabilidades estadisticas y no reglas simbolicas; el conocimiento es "case-based" y no separable en componentes, como muestra `gravity_novx`.
+- No hay capacidades de lenguaje, tool calling ni agentes; no es apto para tareas de NLP.
+- Riesgo de alucinacion: en el contexto del mundo sintetico, el modelo puede generar desenlaces fisicamente imposibles si se le consulta fuera de la distribucion de entrenamiento.
+- Sesgos conocidos: los derivados de la regla fisica del mundo de entrenamiento (por ejemplo, `vanish` no desarrolla permanencia).
+- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
+- No se documentan cuantizaciones ni formatos GGUF, lo que limita el despliegue fuera de PyTorch.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ianaldenjones/physics-you-cant-delete
-- Proyecto hermano del mismo autor (Notes You Can't Delete): https://huggingface.co/ianaldenjones/notes-you-cant-delete
-- Plataforma Hugging Face: https://huggingface.co/
-- No se han encontrado en la búsqueda web otros enlaces relevantes (papers, blogs, repositorios o demos) asociados a este modelo; el resto de resultados devueltos correspondían a servicios genéricos sin relación con el artefacto.
+- Sitio del proyecto con hallazgos y playground: https://physics-you-cant-delete.vercel.app
+- Repositorio de codigo del simulador: incluido en `src/worldgen/` dentro del propio repositorio de Hugging Face
+- Paper: no disponible
+- Blog adicional: no disponible
+- Demo: playground en el sitio del proyecto

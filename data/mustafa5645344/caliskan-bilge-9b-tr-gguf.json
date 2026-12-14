@@ -5,11 +5,11 @@
   "author": "Mustafa5645344",
   "url": "https://huggingface.co/Mustafa5645344/Caliskan-Bilge-9B-TR-GGUF",
   "created_at": "2026-12-11T18:34:58.000Z",
-  "updated_at": "2026-12-11T18:39:51.000Z",
+  "updated_at": "2026-12-13T10:32:57.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "gguf",
   "languages": [
     "tr",
     "en"
@@ -19,6 +19,7 @@
     "turkish",
     "bilge",
     "llama.cpp",
+    "qwen3",
     "text-generation",
     "tr",
     "en",
@@ -29,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 476,
+  "downloads_30d": 515,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",

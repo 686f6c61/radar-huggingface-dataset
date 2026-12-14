@@ -2,116 +2,110 @@
 
 ## Resumen
 
-HAT (Hybrid Attention Transformer) es un modelo de superresolución de imagen presentado en CVPR 2023 por Chen et al. Este repositorio, `fastforks/hat`, es únicamente una model card: no aloja pesos, sino que documenta cómo descargar los checkpoints originales de los autores y verificarlos mediante SHA-256. La implementación ejecutable vive en el repositorio `fastforks` y los kernels optimizados en `fastforks/kernels`.
+HAT (Hybrid Attention Transformer) es un modelo de superresolución de imagen presentado en CVPR 2023 por Chen et al. (XPixelGroup). Este repositorio, `fastforks/hat`, no contiene pesos: es una model card que documenta cómo el framework fastforks descarga los pesos originales de los autores y los verifica mediante SHA-256. Resuelve el problema de restaurar y ampliar imágenes (x4) combinando atención por ventanas de 16 x 16 con una rama convolucional de atención por canales y un bloque de atención cruzada con solapamiento por grupo residual.
 
-La arquitectura combina grupos residuales de bloques de atención híbrida: atención por ventanas de 16x16 píxeles más una rama convolucional con atención de canal, y un bloque de atención cruzada con solapamiento por grupo. Se ofrecen tres variantes: `hat-s-x4` (modelo pequeño, 144 canales), `hat-x4` (modelo clásico x4 preentrenado en ImageNet y afinado en DF2K) y `real-hat-gan-x4` (modelo GAN x4 para degradaciones del mundo real, entrenado con degradaciones de Real-ESRGAN).
+El repositorio ofrece tres variantes: `hat-s-x4` (modelo pequeño de 144 canales), `hat-x4` (modelo clásico preentrenado en ImageNet y ajustado en DF2K) y `real-hat-gan-x4` (modelo GAN para degradaciones del mundo real, estilo Real-ESRGAN). Está orientado a pipelines de restauración de imagen en PyTorch/CUDA, con backends `portable` y `kernels`, y soporte de tiles para imágenes grandes. Su relevancia actual radica en que estandariza la descarga y verificación de pesos de un modelo académico de referencia en superresolución, con benchmarks reproducibles de latencia y memoria en GPU consumer.
 
-El modelo resuelve la restauración y el reescalado de imágenes RGB con factor x4, aceptando entradas de cualquier tamaño H x W mayor o igual a 32 (con padding a múltiplo de 32) y produciendo la imagen restaurada en [0, 1]. Su relevancia práctica reside en que el backend `kernels` acelera la inferencia entre 2,1x y 2,5x respecto al código original, con un pico de memoria notablemente menor, lo que lo hace viable en GPUs de consumo.
+La licencia del código y de los pesos es Apache-2.0, lo que permite uso comercial, aunque la model card advierte de que el paquete original es de uso de investigación y debe revisarse antes de otros usos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de atención híbrida (grupos residuales con atención por ventanas 16x16 + rama convolucional con atención de canal, y bloque de atención cruzada solapada por grupo) |
+| Arquitectura | Hybrid Attention Transformer (grupos residuales con bloques de atención híbrida: window attention 16x16 + rama convolucional de channel attention, más un bloque de overlapping cross-attention por grupo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; entrada H x W >= 32, padding a múltiplo de 32) |
-| Tipos de cuantizacion | fp16 y fp32 (según precisión del backend); no se documentan otras cuantizaciones |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | Apache-2.0 (código y pesos de las tres variantes; uso comercial permitido) |
-| Formato de pesos | `.pth` (PyTorch); los pesos no se alojan en el repositorio, se descargan de los enlaces de los autores |
+| Longitud de contexto | no aplica (modelo de imagen); entrada H x W >= 32, múltiplo de 32 |
+| Tipos de cuantizacion | fp16 (portable y kernels); fp32 en el código original; TensorRT fp16 |
+| Idiomas soportados | no aplica (modelo de imagen, sin capacidades lingüísticas) |
+| Licencia | Apache-2.0 (código y pesos) |
+| Formato de pesos | `.pth` (PyTorch, descargados desde enlaces de los autores, no alojados en el repo) |
 
 ## Arquitectura y entrenamiento
 
-HAT es un transformer para restauración de imagen que organiza la red en grupos residuales. Cada grupo contiene bloques de atención híbrida que combinan atención por ventanas de 16x16 píxeles con una rama convolucional que aplica atención de canal, más un bloque de atención cruzada con solapamiento que intercambia información entre ventanas vecinas. Esta combinación busca capturar tanto dependencias locales de alta frecuencia como contexto global de la imagen, algo crítico en superresolución.
+HAT es un transformer de superresolución que organiza la red en grupos residuales. Cada grupo combina bloques de atención híbrida (atención por ventanas de 16 x 16 junto con una rama convolucional con atención por canales) y un bloque de atención cruzada con solapamiento que intercambia información entre ventanas vecinas, mitigando la falta de contexto global de la atención local. La variante `hat-s-x4` reduce el ancho a 144 canales.
 
-El entrenamiento sigue dos fases: preentrenamiento en ImageNet-1k (ILSVRC 2012, clasificación) y afinado en DF2K, es decir, DIV2K (1000 imágenes 2K de NTIRE 2017) más Flickr2K (2650 imágenes 2K de Flickr, del dataset EDSR), con degradación bicúbica. La variante `real-hat-gan-x4` se entrena con degradaciones de Real-ESRGAN para escenarios del mundo real. La configuración corresponde a `train_HAT_SRx4_ImageNet_from_scratch.yml` y `train_HAT_SRx4_finetune_from_ImageNet_pretrain.yml`. No se documenta en la información disponible el uso de RLHF ni DPO (no aplica a este tipo de modelo).
+El entrenamiento sigue dos fases: preentrenamiento en ImageNet-1k (ILSVRC 2012, clasificación) y ajuste fino en DF2K (DIV2K, 1000 imágenes 2K de NTIRE 2017, más Flickr2K, 2650 imágenes 2K de EDSR), con degradación bicúbica. La variante `real-hat-gan-x4` se entrena con degradaciones de Real-ESRGAN y objetivo GAN para escenarios reales. No se dispone de datos sobre número de tokens, composición exacta del dataset ni uso de RLHF/DPO (no aplica a un modelo de imagen).
 
 ## Capacidades
 
-- Superresolución de imagen x4: restauración y reescalado de una imagen RGB de entrada a 4 veces su tamaño.
-- Restauración de imágenes con degradaciones sintéticas (bicúbica) en las variantes `hat-s-x4` y `hat-x4`.
-- Restauración de imágenes con degradaciones del mundo real en `real-hat-gan-x4` (ruido, compresión, desenfoque según el esquema de Real-ESRGAN).
-- Procesamiento por mosaicos (`tile=`) para imágenes grandes, con solapamiento, al estilo de ComfyUI.
-- Entrada de cualquier tamaño H x W mayor o igual a 32, con padding automático a múltiplo de 32.
-- Salida RGB normalizada en [0, 1] con factor de escala `model.scale`.
-- Backends `portable` y `kernels`; el segundo ofrece kernels optimizados con aceleración medida.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente image-to-image.
+- Superresolución de imagen x4 (escala fija del modelo) con salida RGB en [0, 1].
+- Restauración de imagen: eliminación de artefactos y recuperación de detalle en imágenes degradadas (variante `real-hat-gan-x4`).
+- Procesamiento de imágenes grandes mediante tiles solapados (`tile=`), al estilo de ComfyUI.
+- Entrada de cualquier tamaño H x W >= 32, con padding a múltiplo de 32.
+- Backends `portable` y `kernels` (kernels CUDA optimizados publicados en `fastforks/kernels`).
+- Compatible con `torch.compile` y exportación a ONNX/TensorRT para aceleración.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o de baja resolución: `real-hat-gan-x4` está entrenado con degradaciones realistas (ruido, compresión JPEG, desenfoque), por lo que es la variante adecuada para escanear y recuperar detalle en archivos fotográficos.
-- Mejora de imágenes para impresión: `hat-x4` permite ampliar una imagen x4 manteniendo PSNR y SSIM altos sobre degradación bicúbica, útil para preparar material gráfico a mayor resolución antes de imprimir.
-- Preprocesado en pipelines de visión por computador: ampliar recortes pequeños (por ejemplo, matrículas o caras) antes de pasarlos a un detector o clasificador, usando `tile=` para lotes de parches.
-- Restauración de fotogramas de vídeo: al procesar 512x512 en 956 ms con el backend `kernels` en una RTX 5060 Ti, es viable restaurar secuencias cortas o keyframes en un flujo offline.
-- Mejora de texturas en videojuegos y renders: el modelo pequeño `hat-s-x4` reduce el pico de memoria a 1856 MiB reservados en 512x512, lo que permite integrarlo en herramientas de autoría con presupuesto de VRAM ajustado.
-- Superresolución en dispositivos de consumo: con 7,5 GiB de pico en 1024x1024 para `hat-s-x4` en fp16, cabe en GPUs de 16 GB como la RTX 5060 Ti, permitiendo despliegues locales sin infraestructura de datacenter.
-- Restauración por lotes en servidor: el backend `portable` con `torch.compile` reduce el tiempo a 750 ms en 512x512 para `hat-s-x4`, útil para procesar colas de imágenes en producción.
+- Restauración de fotografías antiguas o de baja resolución: `real-hat-gan-x4` está entrenado con degradaciones realistas (Real-ESRGAN), por lo que recupera detalle y reduce artefactos en imágenes escaneadas o comprimidas.
+- Ampliación de material gráfico para impresión: `hat-x4` ofrece PSNR/SSIM altos en benchmarks bicúbicos, adecuado para escalar ilustraciones y capturas hasta x4 antes de maquetación.
+- Preprocesado en pipelines de visión por computador: aumentar la resolución de imágenes de entrada (por ejemplo, para detección de objetos o segmentación) usando tiles para lotes de imágenes grandes.
+- Restauración por lotes en servidores con GPU consumer: con `hat-s-x4` en fp16 cabe en una RTX 5060 Ti de 16 GB a 1024x1024 (7,5 GiB pico), lo que permite procesar colas de imágenes en estaciones de trabajo modestas.
+- Integración en flujos de edición tipo ComfyUI: el modo `tile=` replica el comportamiento de ComfyUI para imágenes de alta resolución sin agotar VRAM.
+- Despliegue acelerado en producción con TensorRT: a 512x512, `hat-s-x4` baja de 1072 ms (portable) a 604 ms con TensorRT fp16, útil para servicios de upscaling con latencia controlada.
+- Evaluación e investigación en superresolución: los benchmarks reproducibles de latencia y memoria permiten comparar implementaciones y precisión frente al código original.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia en restauración sintética 512x512 (RTX 5060 Ti 16 GB, sm_120), según la model card:
+Rendimiento de restauración sintética a 512x512 (RTX 5060 Ti 16 GB, sm_120; tiempos en ms y memoria pico en MiB asignada/reservada):
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Pico memoria portable (MiB alloc/reserved) | Pico memoria kernels (MiB alloc/reserved) |
+| Modelo | Original | Portable | Kernels | Aceleración kernels vs original | Memoria portable | Memoria kernels |
 |---|---|---|---|---|---|---|
 | `hat-s-x4` | 2402 | 1072 | 956 | 2,5x | 1984 / 2148 | 1856 / 1888 |
 | `hat-x4` | 3038 | 1596 | 1427 | 2,1x | 2426 / 2590 | 2298 / 2470 |
-| `real-hat-gan-x4` | 3038 | 1597 | 1427 | 2,1x | 2426 / 2610 | 2298 / 2470 |
+| `real-hat-gan-x4` | 3038 | 1428 | 1234 | 2,5x | 1430 / 2070 | 1312 / 1510 |
 
-Arranque y primera llamada:
+Aceleración adicional con `torch.compile` y TensorRT (512x512):
 
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
-|---|---|---|---|---|---|---|
-| `hat-s-x4` | 3,14 | 0,35 | 1,58 | 4,41 | 1,27 | 1,07 |
-| `hat-x4` | 1,75 | 0,47 | 1,36 | 5,42 | 1,81 | 1,57 |
-| `real-hat-gan-x4` | 1,96 | 1,24 | 1,49 | 5,41 | 1,77 | 1,56 |
+| Modelo | Portable | Compile | TensorRT fp16 | Kernels |
+|---|---|---|---|---|
+| `hat-s-x4` | 1072 ms | 750 ms | 604 ms | 956 ms |
+| `hat-x4` | 1596 ms | 1185 ms | 962 ms | 1427 ms |
+| `real-hat-gan-x4` | 1428 ms | 1185 ms | 961 ms | 1234 ms |
 
-`torch.compile` y TensorRT (512x512):
+Carga y primera llamada: `hat-s-x4` carga en 0,35 s (portable) frente a 3,14 s (original), con primera llamada de 1,27 s (portable) y 1,07 s (kernels). Los resultados de precisión (PSNR/SSIM en DIV2K) aparecen truncados en la información disponible; no se han publicado cifras completas de benchmarks en la información proporcionada.
 
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 | Kernels (ms) | Preparación compile (s) | Pico portable (MiB) | Pico compile (MiB) |
-|---|---|---|---|---|---|---|---|
-| `hat-s-x4` | 1072 | 750 | falla (build del engine) | 956 | 41,9 | 1984 / 2148 | 2352 / 3068 |
-| `hat-x4` | 1596 | 1185 | diferido (>5 min) | 1427 | 53,4 | 2426 / 2590 | 1811 / 2750 |
-| `real-hat-gan-x4` | 1597 | 1185 | diferido (>5 min) | 1427 | 54,3 | 2426 / 2610 | 1811 / 2750 |
+## Requisitos de hardware
 
-Memoria máxima probada en 1024x1024 (portable, fp16): `hat-s-x4` 7,5 GiB asignados y 11,1 GiB reservados; `hat-x4` y `real-hat-gan-x4` 9,4 GiB asignados y 14,7 GiB reservados.
-
-Los resultados de precisión (PSNR/SSIM sobre DIV2K) aparecen truncados en la información disponible; no se reproducen cifras concretas para no inventar datos.
+- VRAM estimada: `hat-s-x4` a 1024x1024 requiere 7,5 GiB pico asignada (11,1 GiB reservada) en fp16 portable; `hat-x4` y `real-hat-gan-x4` requieren 9,4 GiB pico (14,7 GiB reservada).
+- A 512x512, el consumo baja a ~2 GiB (portable) y ~1,3-1,9 GiB (kernels).
+- GPU recomendadas: RTX 5060 Ti 16 GB es el hardware de referencia probado; cualquier GPU con >= 8 GB para 512x512 y >= 16 GB para 1024x1024 sin tiles.
+- Cabe en GPU consumer: sí, con 16 GB para 1024x1024; con 8 GB conviene usar `hat-s-x4` o tiles.
+- Despliegue: backends `portable` y `kernels` del framework fastforks, `torch.compile`, exportación ONNX + TensorRT; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
+- Latencia: 604-962 ms por imagen 512x512 con TensorRT fp16; throughput no publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Escala | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Escala | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `hat-x4` (este repo) | Transformer de atención híbrida | x4 | Apache-2.0 | Pesos en enlaces de los autores, verificación SHA-256 | Preentrenado ImageNet + afinado DF2K |
-| `hat-s-x4` (este repo) | Transformer de atención híbrida (144 canales) | x4 | Apache-2.0 | Pesos en enlaces de los autores | Variante pequeña, menor memoria |
-| `real-hat-gan-x4` (este repo) | Transformer de atención híbrida con GAN | x4 | Apache-2.0 | Pesos en enlaces de los autores | Degradaciones realistas (Real-ESRGAN) |
-| Real-ESRGAN | GAN para restauración real | x4 (típico) | no disponible en la información | no disponible en la información | La model card lo menciona como referencia de degradaciones, no como comparativa de rendimiento |
+| HAT (`fastforks/hat`) | no disponible | x4 | H x W >= 32, múltiplo de 32 | Apache-2.0 | Pesos vía enlaces de autores, verificados por SHA-256 |
+| Real-ESRGAN | no disponible | x4 | imágenes arbitrarias | BSD-3-Clause (código) | Pesos públicos |
+| SwinIR | no disponible | x2/x3/x4 | imágenes arbitrarias | Apache-2.0 | Pesos públicos |
 
-No se dispone en la información proporcionada de datos comparativos de parámetros, contexto o precisión frente a otros modelos de superresolución.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; las cifras de PSNR/SSIM de HAT frente a alternativas no están completas en la model card.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: hay que descargarlos de los enlaces de Google Drive de los autores y verificar el SHA-256; si los enlaces caen, el modelo no es utilizable desde este repo.
-- `real-hat-gan-x4` está entrenado para degradaciones reales, no bicúbicas; su PSNR sobre DIV2K bicúbico es bajo y no debe compararse con upscalers orientados a PSNR.
-- Los benchmarks de velocidad se han medido únicamente en una RTX 5060 Ti 16 GB (sm_120); el rendimiento en otras GPUs puede diferir.
-- TensorRT fp16 falla al construir el engine en `hat-s-x4` y se difiere más de 5 minutos en `hat-x4` y `real-hat-gan-x4`; no es una vía de despliegue práctica según los datos disponibles.
-- El modelo trabaja exclusivamente con imágenes RGB; no procesa otros formatos ni modalidades.
-- Entradas menores de 32 píxeles no están soportadas; las dimensiones se redondean a múltiplo de 32 mediante padding.
-- La licencia del código original se registra tal cual en la model card ("research-use package"); aunque los pesos figuran como Apache-2.0 con uso comercial permitido, conviene revisar los términos antes de un despliegue comercial.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas por tratarse de un modelo de imagen; no aplica.
-- El estado del proyecto es "experimental" según la propia model card.
+- Este repositorio no aloja pesos: requiere descargarlos desde enlaces de Google Drive de los autores y verificar el SHA-256; si los enlaces caen, el modelo no es utilizable desde aquí.
+- Escala fija x4: no admite otros factores de ampliación sin reentrenamiento.
+- Entrada mínima de 32x32 y padding obligatorio a múltiplos de 32; imágenes muy pequeñas o de tamaño no múltiplo requieren preprocesado.
+- En imágenes grandes, el consumo de memoria crece con el área; sin tiles, 1024x1024 ya reserva hasta 14,7 GiB.
+- Riesgo de artefactos y alucinación de detalle en la variante GAN (`real-hat-gan-x4`), que puede inventar texturas plausibles pero no fieles.
+- Sesgos de los datasets de entrenamiento (ImageNet, DIV2K, Flickr2K): dominio fotográfico general, posible peor rendimiento en dominios especializados (médico, satelital, documentos).
+- La model card advierte de que el paquete original es de uso de investigación y que deben revisarse las cadenas de licencia antes de otros usos, pese a la licencia Apache-2.0 declarada.
+- Sin capacidades de lenguaje, tool calling ni agentes; no es adecuado para tareas de texto.
+- Tier experimental: la integración en fastforks puede cambiar y los benchmarks se limitan a una única GPU (RTX 5060 Ti).
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/hat
-- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original de HAT (XPixelGroup): https://github.com/XPixelGroup/HAT (commit `1638a9a82258`)
-- Licencia del código original: https://github.com/XPixelGroup/HAT/blob/1638a9a822581657811867bf670717f8371fc3e5/LICENSE
-- README original con enlaces a pesos preentrenados: https://github.com/XPixelGroup/HAT/blob/1638a9a822581657811867bf670717f8371fc3e5/README.md
-- Carpeta de pesos preentrenados de los autores: https://drive.google.com/drive/folders/1HpmReFfoUqUbnAOQ7rvOeNU3uf_m69w0
-- Documentación de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Hashes completos (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/restoration/models/hat/card.toml
-- Pesos `hat-s-x4`: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1YvU9PF1XqlP8TVzH7P0bg-YlfP1TKDPC
-- Pesos `hat-x4`: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1cxls85ZE7kalhNy47eBJI_L_Lwf9hxRI
-- Pesos `real-hat-gan-x4`: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1Ma12vCWT27P9M99-s2RXnynKN-OQsBrv
+- Hugging Face: https://huggingface.co/fastforks/hat
+- Repositorio fastforks: https://github.com/kleinicke/fastforks
+- Kernels: https://huggingface.co/fastforks/kernels
+- Código original HAT: https://github.com/XPixelGroup/HAT (commit `1638a9a82258`)
+- Licencia original: https://github.com/XPixelGroup/HAT/blob/1638a9a822581657811867bf670717f8371fc3e5/LICENSE
+- README original: https://github.com/XPixelGroup/HAT/blob/1638a9a822581657811867bf670717f8371fc3e5/README.md
+- Pesos originales (Google Drive): https://drive.google.com/drive/folders/1HpmReFfoUqUbnAOQ7rvOeNU3uf_m69w0
+- Benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- card.toml: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/restoration/models/hat/card.toml

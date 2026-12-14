@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-Tensix-BFP8 es una versión cuantizada del modelo meta-llama/Llama-3.1-8B-Instruct, publicada por Xylolabs y optimizada específicamente para su ejecución sobre aceleradores Tenstorrent Tensix (NPUs). El modelo conserva la arquitectura original de Llama 3.1 (transformer decoder-only denso de 8.030.261.248 parámetros) pero redistribuye los pesos en formatos de coma flotante por bloques (block floating point), concretamente bfloat8_b y bfloat4_b, que son los formatos nativos que las unidades Tensix procesan de forma eficiente.
+Llama-3.1-8B-Instruct-Tensix-BFP8 es una versión cuantizada del modelo meta-llama/Llama-3.1-8B-Instruct, preparada por Xylolabs para su ejecución sobre aceleradores NPU de Tenstorrent (arquitectura Tensix). El modelo conserva la arquitectura transformer densa del original de Meta (8.000 millones de parámetros) y aplica cuantización en formato block-floating-point (bfloat8_b y bfloat4_b) junto con un empaquetado específico en tiles de Tensix, de modo que los pesos se cargan directamente en el hardware mediante el runtime tensix-runner.
 
-La relevancia de esta ficha radica en que no se trata de una cuantización genérica para GPU, sino de un empaquetado orientado al ecosistema de software de Tenstorrent (tt-metal, ttnn, tt-forge, tt-transformers). El repositorio ofrece cuatro carpetas: BFP4 y BFP8, cada una en variante "grid" y "packed" (almacenada como tiles Tensix). El modelo base mantiene la licencia Llama 3.1 y el contexto original de 128.000 tokens, y está pensado para despliegues de inferencia de texto en hardware Tensix más que en GPUs convencionales.
+El problema que resuelve es la brecha entre un modelo de pesos abiertos ampliamente utilizado y las NPU de Tenstorrent: los pesos estándar en bf16 no están organizados para el formato de tiles ni para los tipos numéricos que el hardware Tensix procesa de forma nativa. Xylolabs publica dos variantes en el mismo repositorio: BFP8 (atención y MLP en bfloat8_b, resto en bf16, 9,535 GB empaquetados) y BFP4 (gate/up del MLP en bfloat4_b, atención, down del MLP y LM head en bfloat8_b, resto bf16, 7,163 GB).
 
-El modelo resuelve el problema de llevar un LLM de 8B a NPUs con un coste de precisión medido y documentado: la variante BFP8 presenta una divergencia media de KL de 0,00085 frente a BF16, mientras que BFP4 sube a 0,02282, lo que permite elegir el compromiso entre tamaño (9,5 GB frente a 7,1 GB empaquetados) y fidelidad numérica.
+Es relevante para quien despliega inferencia en hardware Tenstorrent (por ejemplo, Blackhole / TT-QuietBox 2) y necesita un checkpoint listo para producción con métricas de fidelidad publicadas: la variante BFP8 presenta un KL medio de 0,00085 frente a BF16 y la BFP4 de 0,02282, medidas sobre 16.056 posiciones de texto en inglés y coreano.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.1) |
-| Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens (heredado de Llama 3.1; no se indica modificación en la model card) |
-| Tipos de cuantizacion | bfloat8_b (BFP8), bfloat4_b (BFP4), bf16 para capas residuales |
+| Arquitectura | Transformer denso (Llama 3.1), pesos empaquetados en tiles Tensix |
+| Parámetros totales | 8B (modelo base: Llama-3.1-8B-Instruct) |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base Llama 3.1, 128K en la model card original de Meta) |
+| Tipos de cuantización | bfloat8_b y bfloat4_b (block-floating-point), con capas residuales en bf16 |
 | Idiomas soportados | en, de, fr, it, pt, hi, es, th |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors (carpetas bfp4/, bfp4-packed/, bfp8/, bfp8-packed/) |
+| Licencia | Llama 3.1 Community License + Acceptable Use Policy |
+| Formato de pesos | Tiles Tensix empaquetados (`tensix_pack.json`, `quant4.json`); conversión a bf16 vía `tensix_bfp.packed`; safetensors como formato de repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda íntegramente la arquitectura de Llama-3.1-8B-Instruct: un transformer decoder-only denso con atención por cabezas agrupadas (GQA), normalización RMSNorm y activación SwiGLU en las capas MLP. Xylolabs no ha reentrenado el modelo; aplica una cuantización post-entrenamiento basada en block floating point, un esquema en el que bloques de valores comparten un exponente y cada elemento conserva una mantisa reducida. En la carpeta BFP8 se cuantizan atención y MLP a bfloat8_b dejando el resto en bf16; en BFP4, las proyecciones gate/up del MLP pasan a bfloat4_b, mientras atención, down_proj y la cabeza LM quedan en bfloat8_b.
+El modelo no se entrena desde cero: es una cuantización post-entrenamiento (PTQ) del checkpoint instruct de Llama 3.1 8B. La arquitectura subyacente es un transformer decoder-only denso con atención multi-cabeza agrupada (GQA) y las capas estándar de Llama 3.1. La innovación de esta ficha no está en el entrenamiento sino en el pipeline de cuantización: Xylolabs aplica GPTQ con formatos block-floating-point (bfloat8_b y bfloat4_b) y reorganiza los tensores en el layout de tiles que las NPU Tensix consumen de forma nativa, evitando conversiones en tiempo de ejecución.
 
-La innovación técnica principal es el empaquetado en tiles Tensix (variantes "packed"), que almacena los pesos como bytes de tile nativos que cargan directamente con tensix-runner (commit 1cd8d64 o posterior) y con tt-transformers sobre tt-metal v0.81.1 usando `--use_hf_rope`. El autor documenta que los valores empaquetados son idénticos a los de la carpeta grid salvo por el signo del cero (-0.0 se carga como +0.0). La fidelidad se mide con divergencia KL sobre 16.056 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), en texto plano y con plantilla de chat, con un límite de KL media de 1,5 veces la referencia Q4_K_M. No se documentan datos de entrenamiento adicionales, RLHF ni DPO propios, ya que se trata de una conversión de pesos.
+Los datos de entrenamiento del modelo base no se detallan en la información proporcionada. La model card sí documenta el protocolo de evaluación de la cuantización: el KL medio se calcula sobre 16.056 posiciones de WikiText-2 (inglés) y Wikipedia en coreano, con y sin plantilla de chat, y se exige un límite de 1,5 veces el KL de la referencia Q4_K_M. La variante BFP4 queda en 0,02282 y la BFP8 en 0,00085 de KL medio frente a BF16. Además, se verifica que 32 tokens greedy generados en dispositivo coinciden con transformers sobre los mismos pesos, y que las capas 0, 16 y 31 alcanzan un PCC de al menos 0,99997.
 
 ## Capacidades
 
-- Generación de texto conversacional y completado de instrucciones, heredadas del ajuste instructivo de Llama 3.1.
-- Razonamiento multi-paso y respuesta a instrucciones complejas en los ocho idiomas declarados.
-- Generación de código y matemáticas a nivel del modelo base de 8B.
-- Soporte de tool calling y function calling según el formato de chat de Llama 3.1 (no se documenta un formato propio en esta conversión).
-- Capacidades multilingües limitadas al conjunto declarado: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés.
-- Ejecución nativa en NPUs Tenstorrent Tensix mediante ttnn y tt-transformers, con formatos bfloat8_b y bfloat4_b.
-- Carga también en transformers estándar (dtype bfloat16, device_map auto) para validación en GPU/CPU.
+- Generación de texto instructiva y conversacional multi-turno, heredada del checkpoint Llama-3.1-8B-Instruct.
+- Razonamiento general, resolución de problemas y matemáticas a nivel de modelo de 8B.
+- Generación y comprensión de código.
+- Soporte de tool calling y function calling (capacidad del modelo base; no se documenta en esta ficha un formato específico adicional).
+- Capacidades multilingües limitadas a los ocho idiomas declarados: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés.
+- Ejecución en NPU Tensix con decodificación trazada (traced decode) y sin MTP (multi-token prediction) en las mediciones publicadas.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito con etiquetas think en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia de texto en hardware Tenstorrent: despliegue del modelo en NPUs Tensix usando tt-transformers y tt-metal v0.81.1, aprovechando las carpetas packed para carga directa en DRAM del dispositivo sin conversión previa.
-- Servicio de chat con contexto largo: al conservar los 128.000 tokens de contexto de Llama 3.1, permite conversaciones multi-turno y análisis de documentos extensos en inglés y en los idiomas declarados.
-- Evaluación de precisión de cuantización: la carpeta BFP8, con KL media de 0,00085 frente a BF16, sirve como referencia para medir el impacto de block floating point en pipelines de inferencia propios.
-- Prototipado en entornos con restricciones de memoria: la variante BFP4 empaquetada ocupa 7,163 GB, lo que facilita desplegar el modelo en configuraciones Tensix con DRAM limitada a cambio de una KL media de 0,02282.
-- Generación de código asistida: integrable en asistentes de desarrollo que necesiten un modelo de 8B con tool calling, ejecutado sobre infraestructura Tensix en lugar de GPU.
-- Investigación en formatos numéricos: el repositorio incluye scripts pack_tensix.py y verify_grid.py que permiten reproducir el empaquetado y verificar tensor a tensor la equivalencia entre carpetas grid y packed.
-- Validación cruzada en GPU: cargar la carpeta bfp8 con transformers en bfloat16 para comparar salidas frente a la ejecución en Tensix antes de migrar a producción.
+- Inferencia en hardware Tenstorrent: despliegue de un asistente conversacional directamente sobre NPU Blackhole usando tensix-runner, aprovechando el prefill de 4.615 tok/s (BFP8) o 4.710 tok/s (BFP4) para prompts de 512 tokens.
+- Servicio de chat de baja latencia en dispositivo: el primer token se genera en 110,9 ms (BFP8) o 108,7 ms (BFP4) con un prompt de 512 tokens, adecuado para interfaces interactivas donde el tiempo hasta la primera respuesta es crítico.
+- Generación por lotes en entornos con restricciones de potencia: la variante BFP8 consume 63,8 W en decodificación y la BFP4 70,1 W, lo que permite planificar el consumo energético de un nodo de inferencia.
+- Evaluación comparativa de cuantizaciones: investigadores pueden usar el par BFP4/BFP8 del mismo repositorio para medir el impacto de la precisión numérica en la calidad de salida con el KL publicado como referencia.
+- Integración en pipelines de transformers: quien no disponga de NPU puede desempaquetar los pesos a bf16 con `tensix_bfp.packed` y ejecutar el modelo en GPUs convencionales con la librería transformers.
+- Asistencia de código en entornos de desarrollo con aceleradores Tenstorrent: generación de fragmentos y explicaciones de código en inglés o en los idiomas soportados, con contexto de conversación.
+- Procesamiento de documentos multilingües: resumen y extracción de información en alemán, francés, italiano, portugués, hindi, español y tailandés, dentro de los límites de contexto del modelo base.
 
 ## Benchmarks y rendimiento
 
-| Variante | Formato | Tamano empaquetado (GB) | KL media vs BF16 |
-|---|---|---|---|
-| Xylolabs BFP4 (bfp4/) | MLP gate/up bfloat4_b; atención, MLP down y LM head bfloat8_b; resto bf16 | 7,146 | 0,02282 |
-| Xylolabs BFP4 packed (bfp4-packed/) | Igual que bfp4/, almacenado como tiles Tensix | 7,163 | 0,02282 |
-| Xylolabs BFP8 (bfp8/) | Atención y MLP bfloat8_b; resto bf16 | 9,517 | 0,00085 |
-| Xylolabs BFP8 packed (bfp8-packed/) | Igual que bfp8/, almacenado como tiles Tensix | 9,535 | 0,00085 |
+La model card publica métricas de fidelidad de cuantización y de rendimiento en hardware, no benchmarks de calidad tipo MMLU o HumanEval.
 
-La KL se calcula sobre 16.056 posiciones de WikiText-2 test y Wikipedia en coreano, en texto plano y con plantilla de chat. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible; el autor remite a BENCHMARKS.md del repositorio para comparativas con modelos rivales.
+| Métrica | BFP4 | BFP8 |
+|---|---|---|
+| KL medio frente a BF16 | 0,02282 | 0,00085 |
+| Tamaño empaquetado (GB) | 7,163 | 9,535 |
+| Prefill pp512 (tok/s) | 4.710 | 4.615 |
+| Primer token, prompt de 512 tokens (ms) | 108,7 | 110,9 |
+| Decode tg128 (tok/s) | 33,7 | 29,3 |
+| Decode a profundidad 4096 (tok/s) | 31,6 | 27,9 |
+| Potencia en decodificación (W) | 70,1 | 63,8 |
+
+Condiciones: un chip Blackhole de una placa p300c, batch 1, decodificación simple sin MTP, decodificación trazada, relojes de fábrica, media de 3 ejecuciones con tensix-runner `70287df` sobre TT-NN 0.83.0 (KMD 2.12.0, firmware 19.15.0). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/DRAM estimada: la variante BFP8 empaquetada ocupa 9,535 GB y la BFP4 empaquetada 7,163 GB, más el espacio de caché KV y activaciones para el contexto utilizado.
-- Hardware objetivo: NPUs Tenstorrent Tensix, con tt-metal v0.81.1 y tt-transformers; el autor indica `--use_hf_rope` y una configuración de precisión concreta (ff1_3, ff2, wqkv, wo y kv_cache en bfp8, activación mixta).
-- Compatibilidad con GPU de consumo: no es el destino previsto; la carga en transformers con dtype bfloat16 requiere memoria suficiente para los pesos en bf16 (aproximadamente 16 GB), por lo que encajaría en GPUs de 24 GB o más, aunque sin las ventajas de los formatos Tensix.
-- Despliegue: tensix-runner (1cd8d64 o posterior) para las carpetas packed; tt-transformers sobre tt-metal para ejecución en Tensix; transformers estándar para validación.
-- Latencia y throughput: no disponibles en la información proporcionada; el repositorio incluye una demo de rendimiento batch-1 (`simple_text_demo.py -k "performance and batch-1"`) para medirlos en el dispositivo.
+- Hardware objetivo: NPU Tenstorrent Tensix, en concreto un chip Blackhole de placa p300c (TT-QuietBox 2) según las mediciones publicadas.
+- Software: tensix-runner versión `e4361257` o posterior y TT-NN 0.83.0.
+- VRAM estimada: no disponible; el modelo está pensado para memoria de NPU, no para VRAM de GPU. El tamaño empaquetado es de 9,535 GB (BFP8) y 7,163 GB (BFP4).
+- GPU recomendadas: no aplica para la ruta nativa. Para la ruta desempaquetada a bf16 vía transformers se requiere hardware capaz de alojar un modelo de 8B en bf16 (aproximadamente 16 GB de pesos más overhead), aunque este dato no se especifica en la información proporcionada.
+- ¿Cabe en GPU de consumo? La versión desempaquetada a bf16 podría ejecutarse en GPUs con suficiente memoria, pero no se documentan requisitos concretos en la información disponible.
+- Opciones de despliegue: tensix-runner (ruta nativa en NPU) y transformers tras desempaquetar con `tensix_bfp.packed`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; decodificación de 29,3 a 33,7 tok/s y primer token en torno a 110 ms en Blackhole.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs Llama-3.1-8B-Instruct-Tensix-BFP8 | 8,03B | 128.000 | BFP4/BFP8 Tensix | llama3.1 | Hugging Face (288 descargas) |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128.000 | bf16/fp16 | llama3.1 | Hugging Face (oficial) |
-| Cuantizaciones GGUF Q4_K_M de Llama-3.1-8B-Instruct | 8,03B | 128.000 | Q4_K_M (referencia de KL del autor) | llama3.1 | Múltiples repositorios comunitarios |
-| Otras conversiones para NPUs (por ejemplo, para otros aceleradores) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Llama-3.1-8B-Instruct-Tensix-BFP8 (este) | 8B | no disponible | Tiles Tensix (bfloat8_b/bfloat4_b) | Llama 3.1 | Hugging Face, requiere tensix-runner |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128K (modelo base) | safetensors bf16 | Llama 3.1 | Hugging Face |
+| Cuantizaciones GGUF Q4_K_M de Llama 3.1 8B | 8B | 128K | GGUF | Llama 3.1 | Hugging Face, llama.cpp |
 
-La comparación directa con alternativas Tensix no está disponible en la información proporcionada; el autor usa Q4_K_M como referencia de tolerancia de KL (límite de 1,5 veces su KL media).
+La comparación con alternativas de cuantización para GPU (GPTQ, AWQ, GGUF) no está disponible en la información proporcionada en términos de métricas equivalentes; el único punto de referencia citado es el KL de Q4_K_M, usado como umbral (1,5 veces) para validar las variantes BFP.
 
 ## Limitaciones y advertencias
 
-- La cuantización BFP4 introduce una divergencia media de KL de 0,02282 frente a BF16, unas 27 veces mayor que la de BFP8 (0,00085); puede degradar tareas sensibles a la precisión numérica.
-- El modelo está pensado para NPUs Tensix; en GPU o CPU pierde la ventaja de los formatos bfloat8_b y bfloat4_b y requiere cargar los pesos en bf16.
-- Riesgo de alucinación inherente al modelo base Llama 3.1 de 8B; la cuantización puede amplificarlo en la variante BFP4.
-- Idiomas soportados limitados a los ocho declarados; no se garantiza un rendimiento uniforme fuera de ellos.
-- La licencia llama3.1 impone condiciones de uso comercial y de atribución ("Built with Llama"); es necesario revisar los términos de Meta antes de desplegar en producción.
-- La ejecución en Tensix exige versiones concretas de software (tt-metal v0.81.1, tensix-runner 1cd8d64 o posterior) y una configuración de precisión específica; desviarse de ellas puede invalidar las métricas de KL publicadas.
-- Las métricas de fidelidad se limitan a inglés y coreano; no se documenta la KL para el resto de idiomas declarados.
-- El repositorio tiene un tamaño de 45,6 GB porque incluye las cuatro carpetas; conviene descargar solo la variante necesaria con `--include`.
+- Dependencia de hardware: los pesos empaquetados solo se cargan con tensix-runner y NPU Tensix; no son utilizables directamente en GPUs sin desempaquetar a bf16.
+- La variante BFP4 introduce una degradación medible (KL medio 0,02282 frente a 0,00085 de BFP8); para tareas sensibles a la precisión conviene usar BFP8.
+- Las evaluaciones de fidelidad se limitan a inglés y coreano; no se documenta la calidad en el resto de idiomas declarados.
+- Riesgo de alucinación inherente al modelo base Llama 3.1 8B, no mitigado por la cuantización.
+- Sesgos conocidos del modelo base no documentados en esta ficha.
+- Licencia Llama 3.1 Community License con Acceptable Use Policy: el uso comercial está permitido con condiciones (entre ellas, la denominación "Built with Llama" y restricciones de la política de uso aceptable); conviene revisar el texto completo antes de producción.
+- El repositorio ha cambiado de estructura varias veces (eliminación de carpetas desempaquetadas el 2026-12-12); verificar la versión de tensix-runner y las rutas antes de desplegar.
+- No se documentan requisitos de memoria del dispositivo ni límites de contexto efectivos en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-Tensix-BFP8
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Repositorio de código tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tensix-runner (commit 1cd8d64): https://github.com/XylolabsInc/tensix-runner/tree/1cd8d64fb829993e939e63bf24aa222678e4f3c6
-- tt-metal v0.81.1: https://github.com/tenstorrent/tt-metal
-- Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Benchmarks del autor: BENCHMARKS.md dentro del repositorio de Hugging Face
-- Licencia Llama 3.1: https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-Tenstorrent-Tensix/blob/main/LICENSE
+- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Herramientas de cuantización tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks completos: BENCHMARKS.md dentro del repositorio del modelo

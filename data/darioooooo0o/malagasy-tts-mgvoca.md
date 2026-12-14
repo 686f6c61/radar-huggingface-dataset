@@ -2,88 +2,99 @@
 
 ## Resumen
 
-mg-voca es un modelo de síntesis de voz (text-to-speech) para malgache desarrollado por el usuario darioooooo0o. Se trata de un modelo muy compacto, de aproximadamente 4,5 millones de parámetros y 21 MB en formato ONNX, basado en la arquitectura tiny-voca (Apache-2.0). Convierte texto malgache en audio a 24 kHz con dos voces disponibles, una femenina y otra masculina, y está pensado para ejecutarse en CPU, teléfonos o pestañas de navegador sin necesidad de GPU.
+mg-voca es un modelo de síntesis de voz (text-to-speech) para malgache, publicado por el desarrollador independiente darioooooo0o. Su propuesta central es el tamaño: un artefacto ONNX de 21 MB que genera voz a 24 kHz con dos timbres (femenino y masculino) y que funciona en CPU, sin GPU ni PyTorch, lo que lo hace apto para telefonos y pestañas de navegador. Forma pareja con un modelo de reconocimiento de voz del mismo autor (malagasy-stt-300m), de modo que una aplicacion pueda escuchar una orden y responder en voz alta de forma totalmente offline.
 
-El modelo se plantea como la mitad "hablante" de un par junto con el modelo de reconocimiento de voz darioooooo0o/malagasy-stt-300m, de modo que una aplicación pueda escuchar un comando hablado y responder en voz alta de forma totalmente offline. Su relevancia radica en cubrir una lengua de bajos recursos como el malgache con un modelo lo bastante pequeño para desplegarse en dispositivos de gama baja, algo poco habitual en el ecosistema TTS.
+La relevancia es de nicho pero clara: el malgache es una lengua con muy poca cobertura en el ecosistema TTS, y disponer de un modelo Apache 2.0, ligero y ejecutable en dispositivo reduce la barrera para aplicaciones de accesibilidad, navegacion o atencion al cliente en Madagascar. El autor es explicito sobre el estado del proyecto: primera version, con limites documentados y sin revision por parte de hablantes nativos.
 
-La versión publicada es un primer lanzamiento con limitaciones explícitas: no ha sido revisada por hablantes nativos de malgache, la evaluación de naturalidad se basa en un único evaluador y el modelo está orientado a frases cortas y comandos. La licencia de los pesos es Apache-2.0, aunque el audio de entrenamiento procede del dataset Afrivoice Malagasy (CC-BY-4.0).
+La model card no detalla la arquitectura interna (no indica si es un transformer, un modelo acustico con vocoder neuronal o una variante de VITS), ni el numero de parametros, ni el volumen de datos de entrenamiento. Solo se documentan el tamano del fichero, la frecuencia de muestreo, el front-end de texto y un conjunto de mediciones objetivas y subjetivas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | tiny-voca: encoder transformer, predictor de duración, transformers de frames y generador de forma de onda source-filter (sin vocoder separado) |
-| Parámetros totales | ~4,5 millones |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa una frase de hasta ~500 letras por llamada) |
-| Tipos de cuantización | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Arquitectura | no disponible (modelo TTS exportado a ONNX; no se especifica la familia) |
+| Parametros totales | no disponible (el artefacto ONNX ocupa 21 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; una llamada sintetiza una frase de hasta unas 500 letras |
+| Tipos de cuantizacion | no disponible (se distribuye un unico fichero ONNX, `mgvoca.onnx`) |
 | Idiomas soportados | malgache (mg) |
-| Licencia | Apache-2.0 (pesos y código); audio de entrenamiento CC-BY-4.0 |
-| Formato de pesos | ONNX (`onnx/mgvoca.onnx`, 21 MB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (ejecutable con ONNX Runtime; el autor menciona que existe un modelo PyTorch equivalente) |
+| Frecuencia de muestreo de salida | 24 kHz |
+| Voces | dos: femenina (F) y masculina (M) |
+| Dependencias de inferencia | onnxruntime, numpy, soundfile, huggingface_hub |
+| Front-end de texto | `mg_text.py` (Python sin dependencias); equivalentes en Kotlin y Swift en el SDK de la app |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura tiny-voca, que combina un encoder transformer, un predictor de duración, transformers de frames y un generador de forma de onda source-filter que sintetiza el audio directamente sin un vocoder separado. La entrada son letras (no fonemas) con una marca de acentuación por letra; las entradas ONNX son `tokens`, `stress`, `voice` (0 = femenina, 1 = masculina), `speed`, `pitch_shift` y `pitch_range`, y las salidas son `audio` y `durations`. El fichero `onnx/mgvoca.json` contiene la tabla de símbolos y la huella del front-end, y el script de ejemplo rechaza un front-end que no coincida.
+La informacion disponible no describe la arquitectura del modelo: no se indica si se trata de un transformer autoregresivo, un modelo acustico no autoregresivo con vocoder, ni que tipo de decodificador emplea. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del corpus, el origen de las grabaciones ni si hubo etapas de ajuste fino o preferencia. El autor solo confirma que existe una version PyTorch cuyas salidas coinciden con el ONNX "dentro del ruido de coma flotante", lo que sugiere una exportacion directa sin destilacion ni cuantizacion adicional.
 
-El entrenamiento usó clips normalizados en sonoridad. Los clips transcritos emplearon el texto humano; los no transcritos se etiquetaron con el modelo STT malgache y se filtraron por confianza, y las letras se alinearon con el CTC de caracteres del STT. Las dos voces provienen de voluntarios reales del dataset Afrivoice Malagasy: el hablante `IXtzHfrU` (femenina, voz F, unas 15 h tras filtrado de calidad) y el hablante `bReJIOgP` (masculina, voz M, unas 14 h). El ajuste fino para una voz propia requiere aproximadamente una hora de GPU.
+El componente mejor documentado es el front-end de texto (`mg_text.py`), que normaliza numeros, fechas, horas, importes en ariary, numeros de telefono, abreviaturas y marcas de acentuacion. Esta implementado en Python puro y replicado en Kotlin y Swift dentro del SDK de aplicacion, lo que indica que el autor ha priorizado la portabilidad del preprocesado tanto como la del modelo. La innovacion tecnica destacable no es algorítmica sino de empaquetado: un TTS de 21 MB que corre en CPU con latencia de decenas de milisegundos.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto malgache, con salida a 24 kHz.
-- Dos voces seleccionables: femenina (F) y masculina (M).
-- Control de velocidad (`speed`), desplazamiento de tono (`pitch_shift`) y rango de tono (`pitch_range`).
-- Front-end de texto en Python sin dependencias (`mg_text.py`) que normaliza números, fechas, horas, cantidades en ariary, números de teléfono, abreviaturas y acentuación; también disponible en Kotlin y Swift en el SDK de la app.
-- Procesa una frase de hasta aproximadamente 500 letras por llamada; el texto más largo debe dividirse por puntos.
-- Ejecución en CPU mediante ONNX Runtime, sin PyTorch.
-- Integración con el modelo STT malgache para flujos de escucha y respuesta hablada offline.
+- Sintesis de voz en malgache a 24 kHz con dos timbres seleccionables (femenino y masculino).
+- Normalizacion de texto en malgache: numeros, fechas, horas, cantidades en ariary, telefonos y abreviaturas.
+- Tratamiento de prestamos del frances por reglas de reescritura (por ejemplo, "credit" se convierte en "kredy" y "parametres" en "parametra"), con resultados de pronunciacion no verificados.
+- Inferencia en CPU pura mediante ONNX Runtime, sin necesidad de GPU ni de PyTorch.
+- Ejecucion en dispositivo: telefono Android (integracion con la app de ejemplo del modelo STT) y navegador.
+- Integracion con reconocimiento de voz del mismo autor para construir un bucle escuchar-hablar completamente offline.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo de sintesis.
 
 ## Casos de uso
 
-- Asistentes de voz offline en Android: el modelo se integra en la app de ejemplo del repositorio STT colocando `mgvoca.onnx` en los assets y permite responder en voz alta a comandos reconocidos, sin conexión.
-- Lectura de texto en pantalla para accesibilidad: con 21 MB y ejecución en CPU, puede incorporarse en aplicaciones móviles para leer contenido en malgache a usuarios con discapacidad visual.
-- Anuncios y avisos en kioscos o terminales: frases cortas y comandos son el objetivo del modelo, y su latencia mediana de 146 ms por frase en 2 hilos de CPU lo hace adecuado para respuestas casi instantáneas.
-- Sistemas de información telefónica o de atención básica: la normalización de números, fechas y cantidades en ariary del front-end permite leer datos estructurados en voz alta.
-- Prototipado de interfaces conversacionales en malgache: al ser un modelo pequeño y de licencia permisiva, sirve para validar productos de voz antes de invertir en un modelo mayor o en una voz propia.
-- Educación y aprendizaje de la lengua: la síntesis con dos voces y control de velocidad puede emplearse en materiales de lectura guiada o ejercicios de pronunciación.
-- Navegador: el tamaño reducido permite cargar el modelo en una pestaña y generar voz en cliente sin servidor.
+- Asistentes de voz offline en Android: el modelo se coloca en `assets/mgvoca.onnx` de la app de ejemplo del STT y permite responder en voz alta a comandos hablados sin conexion, con latencia mediana de 146 ms por frase.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de mensajes, saldos o notificaciones en malgache dentro de una aplicacion movil, aprovechando que el modelo cabe en el almacenamiento de un telefono de gama baja.
+- Atencion al cliente telefónica automatizada: respuestas cortas pregrabadas o generadas al vuelo para menus IVR en malgache, con la ventaja de que el coste por inferencia en CPU es minimo.
+- Anuncios de saldo y transacciones en servicios financieros: el front-end convierte correctamente importes en ariary (por ejemplo, "Ny volanao dia 2500 Ar") en habla, lo que encaja con notificaciones bancarias o de telefonia movil.
+- Navegacion y avisos en vehiculo o transporte: frases cortas de instruccion generadas en tiempo real en un dispositivo empotrado sin GPU.
+- Educacion y aprendizaje de idiomas: generacion de pares de audio para vocabulario y frases de ejemplo en malgache, con dos voces para practicar la discriminacion auditiva.
+- Prototipado web: al ser un ONNX pequeno, puede cargarse en una pestaña de navegador para demos de TTS en malgache sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado | Condiciones |
-|---|---|---|
-| Error de caracteres con reconocedor independiente | 6,1 % (voz femenina) / 7,8 % (voz masculina) | 28 frases reservadas por voz, con números, fechas y cantidades en ariary |
-| Error de caracteres de grabaciones reales (referencia) | 7,9 % / 10,7 % | mismas condiciones |
-| Naturalidad (escucha a ciegas) | 3,5 sobre 5 (10 clips) | un único evaluador; grabaciones reales: 4,83 (6 clips) |
-| Latencia mediana por frase | 146 ms (percentil 95: 247 ms) | ONNX Runtime, 2 hilos de CPU, ~105 veces más rápido que tiempo real |
-| Coincidencia ONNX frente a PyTorch | sí, dentro del ruido de coma flotante | mismas frases en ambos |
+Los datos publicados por el autor en la model card son los siguientes.
+
+| Metrica | Voz F | Voz M | Referencia (grabaciones reales) | Condiciones |
+|---|---|---|---|---|
+| Tasa de error de caracteres con reconocedor independiente | 6,1 % | 7,8 % | 7,9 % / 10,7 % | 28 frases reservadas por voz, con numeros, fechas e importes en ariary |
+| Naturalidad (escala 1-5) | 3,5 | 3,5 | 4,83 | Escucha ciega, 10 clips sinteticos frente a 6 reales, un unico evaluador |
+| Latencia mediana por frase | 146 ms | 146 ms | no aplica | ONNX Runtime, CPU, 2 hilos; percentil 95 de 247 ms |
+| Velocidad relativa | ~105x tiempo real | ~105x tiempo real | no aplica | Misma configuracion |
+| Fidelidad ONNX frente a PyTorch | coincidencia dentro del ruido de coma flotante | idem | no aplica | Mismas frases en ambos motores |
+
+No se han publicado resultados de benchmarks estandar de TTS (MOS con multiples evaluadores, WER sobre corpus completo, comparaciones con otros sistemas) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo está diseñado para ejecutarse sin GPU; la medición de latencia se hizo con ONNX Runtime en 2 hilos de CPU.
-- VRAM estimada: no aplica para el despliegue previsto en CPU; no se documentan requisitos de GPU para inferencia.
-- GPU recomendadas: no disponibles para inferencia; para ajuste fino de una voz propia se indica aproximadamente una hora de GPU, sin especificar modelo.
-- Cabe en cualquier dispositivo con espacio para un fichero de 21 MB, incluidos teléfonos y navegadores.
-- Opciones de despliegue: ONNX Runtime con Python (`onnxruntime`, `numpy`, `soundfile`, `huggingface_hub`); SDK con front-end en Kotlin y Swift para Android.
-- Throughput: aproximadamente 105 veces más rápido que tiempo real en las condiciones medidas (2 hilos de CPU).
+- VRAM: no aplica; la inferencia es en CPU. El fichero ONNX ocupa 21 MB en disco y su huella en memoria es del orden de decenas de MB.
+- GPU recomendadas: ninguna necesaria. El modelo esta disenado para CPU y el autor no reporta cifras en GPU.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada; el caso objetivo es telefono movil y navegador.
+- CPU: el benchmark usa 2 hilos, con latencia mediana de 146 ms por frase y percentil 95 de 247 ms.
+- Opciones de despliegue: ONNX Runtime (Python), integracion nativa en Android mediante el SDK del autor, y carga en navegador por ser un artefacto ONNX pequeno. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Throughput estimado: aproximadamente 105 veces mas rapido que tiempo real en las condiciones medidas (2 hilos de CPU).
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos comparables de TTS para malgache o de tamaño similar. La comparación cuantitativa con alternativas no está disponible.
+No se dispone de informacion sobre modelos TTS comparables para malgache en la documentacion proporcionada. Los sistemas TTS multilingues habituales no cubren esta lengua o no publican datos de calidad especificos, y la model card no incluye comparaciones con alternativas. Por tanto, la comparativa se limita a los datos internos del propio autor (voz sintetica frente a grabaciones reales) recogidos en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Ningún hablante nativo de malgache ha revisado la pronunciación, las frases de la app de demostración ni los préstamos lingüísticos; palabras francesas como *crédit* y *paramètres* se reescriben por regla (*kredy*, *paramètra*) y pueden no sonar como el original.
-- La puntuación de naturalidad (3,5 sobre 5) proviene de un único evaluador y no debe citarse como medida de calidad.
-- La acentuación sigue una regla general (penúltima sílaba, con excepciones ante *-ka*, *-tra*, *-na*); palabras irregulares como *tanàna* frente a *tanana* solo se pronuncian bien si se escribe el acento grave.
-- El modelo está orientado a frases cortas y comandos; el texto largo se lee frase a frase y puede sonar plano.
-- Algunos nombres propios (por ejemplo *Vavony*) se han leído incorrectamente en alguna ocasión.
-- Las voces son de voluntarios reales que no firmaron una cesión para una voz de producto; para una voz propia se recomienda grabar un hablante con cesión firmada y ajustar el modelo.
-- El audio de entrenamiento es CC-BY-4.0 y exige atribución (ver `NOTICE.md`); los pesos y el código son Apache-2.0.
-- No se documentan sesgos específicos más allá de los derivados de los datos de Afrivoice y de las limitaciones de pronunciación señaladas.
+- Ningun hablante nativo de malgache ha revisado la pronunciacion, las frases de la app de demostracion ni los prestamos del frances, segun advierte el propio autor.
+- La evaluacion de naturalidad (3,5 sobre 5) proviene de un unico evaluador, por lo que es una impresion y no un resultado estadisticamente solido.
+- Los prestamos del frances se reescriben por reglas y pueden sonar incorrectos: "credit" se pronuncia "kredy", "parametres" como "parametra", "wifi" como "waify", "code" como "kaody" y "mode" como "moda". El autor probo alternativas con evaluadores automaticos sin mejora clara.
+- Algunos nombres propios no estan resueltos por el front-end de texto.
+- Una llamada sintetiza una sola frase de hasta aproximadamente 500 letras; los textos mas largos deben dividirse manualmente en puntos.
+- El modelo solo cubre malgache; no es multilingue y no admite otros idiomas de entrada.
+- Es un modelo puramente generativo de audio: no razona, no usa herramientas y no procesa texto mas alla de la normalizacion descrita.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor recomienda leer la seccion de limitaciones antes de usarlo en produccion.
+- Al ser una primera version con descargas muy bajas (0 en el momento de la consulta), no hay evidencia de uso en produccion ni comunidad que haya reportado fallos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/darioooooo0o/malagasy-tts-mgvoca
-- Modelo STT complementario: https://huggingface.co/darioooooo0o/malagasy-stt-300m
-- Dataset Afrivoice Malagasy (Digital Umuganda): no disponible (enlace no incluido en la información proporcionada)
-- Arquitectura tiny-voca: no disponible (enlace no incluido en la información proporcionada)
+- Modelo de reconocimiento de voz complementario: https://huggingface.co/darioooooo0o/malagasy-stt-300m
+- Ejemplo de audio, voz femenina: https://huggingface.co/darioooooo0o/malagasy-tts-mgvoca/resolve/main/audio/01_F.wav
+- Ejemplo de audio, voz masculina: https://huggingface.co/darioooooo0o/malagasy-tts-mgvoca/resolve/main/audio/01_M.wav
+- Script de inicio rapido incluido en el repo: `mg-tts/examples/quickstart_tts.py`
+- Front-end de texto incluido en el repo: `mg_text.py`

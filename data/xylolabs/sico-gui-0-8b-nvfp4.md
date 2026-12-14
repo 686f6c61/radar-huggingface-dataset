@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Sico-GUI-0.8B-NVFP4 es una cuantizacion de precision FP4 del modelo multimodal microsoft/Sico-GUI-0.8B, publicada por Xylolabs bajo licencia MIT. El modelo original es un transformer de tipo image-text-to-text orientado a la comprension de interfaces graficas de usuario (GUI), y esta version reduce los pesos a 4 bits manteniendo el proyector visual y los pesos de vision en BF16. Con 852.985.920 parametros totales y un repositorio de 1,0 GB, el checkpoint esta pensado para despliegues con restricciones de memoria.
+Sico-GUI-0.8B-NVFP4 es una versión cuantizada en NVFP4 del modelo multimodal microsoft/Sico-GUI-0.8B, publicada por Xylolabs. El modelo original, desarrollado por Microsoft, es un modelo de imagen-texto a texto (image-text-to-text) orientado a la generación de texto conversacional, con capacidad para procesar capturas de pantalla o imágenes de interfaces gráficas junto con instrucciones en lenguaje natural. Esta variante cuantizada reduce el peso de los pesos del transformer a FP4 (formato NVFP4 de NVIDIA ModelOpt) manteniendo la torre de visión y el proyector en BF16, lo que permite desplegarlo en hardware con soporte para FP4.
 
-La relevancia de esta publicacion es doble: por un lado, demuestra la viabilidad de cuantizar a NVFP4 un modelo multimodal pequeno con perdida de calidad controlada (KL medio de 0,071267 en configuracion W4A16); por otro, documenta de forma transparente el proceso de calibracion mediante Full-Hessian Block-OBS e intra-block GPTQ con grupos de 16 pesos. El modelo base pertenece a la familia Qwen (tag `qwen3_5`), lo que condiciona parte de sus capacidades linguisticas y su tokenizador.
+La relevancia de esta ficha radica en que ofrece una alternativa de muy bajo peso (el repositorio ocupa aproximadamente 1,0 GB) para ejecutar un modelo multimodal de 0,8B parámetros en entornos de producción con vLLM y aceleradores NVIDIA Hopper o Blackwell. La cuantización NVFP4 con group-16 y calibración OBS/GPTQ busca preservar la fidelidad respecto al modelo BF16 original, con métricas de divergencia KL y acuerdo top-1 publicadas por el autor.
 
-El checkpoint esta empaquetado en formato ModelOpt NVFP4 para transformers y vLLM. La aceleracion nativa W4A4 requiere hardware NVIDIA Blackwell, mientras que en Hopper se ejecuta como weight-only FP4 GEMM con activaciones BF16. La model card advierte de que la generacion de texto coherente solo se verifico con dos prompts greedy, lo que limita las garantias de robustez en produccion.
+La información disponible sobre el modelo base (arquitectura exacta, datos de entrenamiento, idiomas soportados y benchmarks estándar) es limitada en la model card proporcionada; se indica explícitamente cuando un dato no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (base Qwen, tag qwen3_5) |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-model-len 1024`) |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4), vision y proyector en BF16 |
+| Arquitectura | Transformer multimodal (image-text-to-text); arquitectura interna del base no detallada en la información disponible (tag qwen3_5) |
+| Parametros totales | 0,8B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa --max-model-len 1024 |
+| Tipos de cuantizacion | NVFP4 (ModelOpt, group-16 FP4 E2M1); W4A16 y W4A4; visión y proyector en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (se aplica tambien la licencia del modelo base Qwen) |
-| Formato de pesos | safetensors (ModelOpt NVFP4, 8-bit en tags) |
+| Licencia | MIT (modelo base declara MIT; aplica también la licencia del modelo Qwen subyacente) |
+| Formato de pesos | safetensors (repo de 1,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal que procesa imagenes y texto para generar respuestas, disenado especificamente para tareas de comprension de interfaces graficas. Esta version no reentrena el modelo: aplica cuantizacion post-entrenamiento con la herramienta ModelOpt de NVIDIA, usando Full-Hessian Block-OBS combinado con GPTQ intra-bloque y grupos de 16 pesos. Los pesos de vision y el proyector multimodal se mantienen en BF16 para preservar la calidad de representacion visual.
+El modelo es una cuantización del checkpoint microsoft/Sico-GUI-0.8B (revisión 38c4a817a311). La cuantización se realizó con la técnica OBS/GPTQ sobre pesos en formato NVFP4 de NVIDIA ModelOpt, con granularidad de grupo 16 y tipo FP4 E2M1. Los pesos de la torre de visión y del proyector multimodal se mantienen en BF16 para preservar la calidad de la codificación visual. El tag qwen3_5 sugiere que el modelo base deriva de la familia Qwen 3.5, aunque la model card no detalla la arquitectura interna ni la composición del dataset de entrenamiento.
 
-La calibracion se realizo sobre tres conjuntos (WikiText-2, datos de chat y texto held-out), y la model card reporta KL de auto-distribucion frente al modelo BF16 original. No se especifican el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo fases de RLHF o DPO. La innovacion tecnica destacable es el esquema de cuantizacion NVFP4 con soporte para aceleracion W4A4 en Blackwell y weight-only FP4 en Hopper mediante `HummingNvFp4LinearKernel`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card tampoco describe innovaciones técnicas como decodificación especulativa o atención lineal. La cuantización admite dos modos: W4A16 (pesos en FP4, activaciones en BF16) en Hopper, y W4A4 (pesos y activaciones en FP4) que requiere hardware Blackwell para ejecución nativa; en Hopper, W4A4 se simula con activaciones FP4 simuladas.
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a instrucciones en formato chat.
-- Comprension de imagenes de interfaces graficas (image-text-to-text) heredada del modelo base.
-- Razonamiento multimodal sobre capturas de pantalla y elementos de UI.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no declarados en la model card).
-- Modo thinking explicito: no disponible.
-- Capacidades de audio: no disponibles.
+- Generación de texto conversacional a partir de entradas de imagen y texto (image-text-to-text).
+- Procesamiento de capturas de pantalla e imágenes de interfaces gráficas (GUI) junto con instrucciones en lenguaje natural.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Inferencia cuantizada en FP4 con vLLM mediante `--quantization modelopt_fp4`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de interfaz: el modelo puede interpretar capturas de pantalla de una aplicacion y describir el estado de los elementos visuales, lo que permite generar aserciones en pipelines de QA sin escribir selectores fragiles.
-- Asistentes de accesibilidad: dado que procesa imagenes y texto, puede describir la estructura de una pantalla a usuarios con discapacidad visual, integrado en un servicio de escritorio o movil.
-- Extraccion de datos de formularios: en un flujo de digitalizacion, el modelo recibe la imagen de un formulario y devuelve los campos rellenados como texto estructurado, aprovechando su entrenamiento especifico en GUI.
-- Agentes de automatizacion RPA: combinado con un ejecutor de acciones, puede decidir el siguiente paso a partir de una captura de pantalla, aunque la ausencia de documentacion sobre tool calling obliga a validar esta integracion.
-- Despliegue en hardware con memoria limitada: con 0,991 GB de pesos cuantizados, cabe en GPUs de consumo y en entornos edge donde un modelo multimodal en BF16 no seria viable.
-- Prototipado rapido de asistentes de soporte tecnico: la ventana de contexto corta (el ejemplo usa 1024 tokens) lo hace adecuado para interacciones breves de diagnostico guiado por capturas de pantalla.
-- Investigacion sobre cuantizacion: sirve como referencia reproducible para estudiar la degradacion de calidad de NVFP4 en modelos multimodales pequenos, con metricas KL publicadas.
+- Automatización de tareas sobre interfaces gráficas: el modelo puede recibir una captura de pantalla y una instrucción en lenguaje natural para interpretar el estado de la UI y generar la siguiente acción o respuesta, gracias a su pipeline image-text-to-text.
+- Asistentes de soporte técnico visual: un usuario envía una captura de pantalla de un error o de una pantalla de configuración y el modelo genera una explicación o pasos de resolución en texto, aprovechando la torre de visión en BF16.
+- Generación de descripciones y resúmenes de pantallas para accesibilidad: el modelo puede transcribir y describir el contenido de una interfaz para usuarios con discapacidad visual, con un coste de inferencia reducido por el peso FP4.
+- Despliegue en producción de bajo coste: con un repositorio de 1,0 GB y soporte en vLLM con `modelopt_fp4`, el modelo puede servirse en GPUs Hopper o Blackwell para cargas conversacionales multimodales con requisitos de memoria ajustados.
+- Pruebas de regresión de calidad de cuantización: el modelo sirve como referencia para comparar la fidelidad NVFP4 W4A16 frente a W4A4 mediante las métricas KL y top-1 publicadas, útil en pipelines de evaluación de cuantización.
+- Prototipado de agentes GUI en investigación: investigadores pueden integrar el modelo en bucles de interacción con entornos simulados para estudiar el comportamiento de modelos pequeños multimodales en tareas de comprensión de pantallas.
+- Evaluación comparativa de cuantizaciones: el modelo permite medir el impacto de NVFP4 frente a GGUF u otros formatos en tareas de chat y texto retenido, según la comparativa incluida en BENCHMARKS.md.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de auto-KL frente al modelo BF16 y acuerdos top-1, no benchmarks estandar como MMLU o HumanEval.
+La model card publica métricas de fidelidad de cuantización medidas en NVIDIA H200 (PyTorch) frente al modelo BF16, sobre WikiText-2, chat y texto retenido:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | KL medio | Respuestas greedy |
+| Cuantización | Tamaño | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | KL medio | Respuestas greedy |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| NVFP4-W4A16 | 0,991 GB | 0,055769 | 87,59% | 0,069118 | 87,63% | 0,088914 | 85,13% | 0,071267 | 17/33 + 3/7 |
-| NVFP4-W4A4 | 0,991 GB | 0,191319 | 77,61% | 0,210720 | 78,91% | 0,251014 | 75,06% | 0,217685 | 16/33 + 2/7 |
+| Xylolabs NVFP4-W4A16 | 0,991 GB | 0,055769 | 87,59% | 0,069118 | 87,63% | 0,088914 | 85,13% | 0,071267 | 17/33 + 3/7 |
+| Xylolabs NVFP4-W4A4 | 0,991 GB | 0,191319 | 77,61% | 0,210720 | 78,91% | 0,251014 | 75,06% | 0,217685 | 16/33 + 2/7 |
 
-La comparacion con llama.cpp Q4_K_M (KL medio 0,118215, 20/40 respuestas) situa a la variante W4A16 por delante en fidelidad respecto al BF16. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB para los pesos cuantizados, mas overhead de activaciones, cache KV y el proyector visual en BF16; el total practico depende de la longitud de contexto configurada.
-- GPU recomendadas: NVIDIA Hopper (H100) para weight-only FP4 con `HummingNvFp4LinearKernel`; NVIDIA Blackwell para aceleracion nativa W4A4.
-- GPU de consumo: el tamano reducido permite ejecucion en GPUs consumer con suficiente memoria, aunque la model card no certifica modelos concretos.
-- Opciones de despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4`; transformers como libreria declarada. No se documenta soporte de llama.cpp, Ollama o TGI para este checkpoint.
-- Latencia y throughput: no disponibles. La model card solo indica que se ejecuto en Hopper y que genero texto coherente en dos prompts greedy.
+- VRAM estimada para inferencia: el checkpoint cuantizado ocupa 0,991 GB; el repositorio completo es de 1,0 GB. La VRAM real depende de la longitud de contexto, el tamaño de lote y el backend; no disponible un valor oficial.
+- GPU recomendadas: NVIDIA Hopper (H100, H200) para W4A16; NVIDIA Blackwell para W4A4 nativo. En Hopper, W4A4 se ejecuta con activaciones FP4 simuladas.
+- ¿Cabe en GPU consumer? No disponible en la información proporcionada; el soporte de NVFP4 en GPUs consumer no se detalla en la model card.
+- Opciones de despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4`. Ejemplo de la model card: `vllm serve Xylolabs/Sico-GUI-0.8B-NVFP4 --quantization modelopt_fp4 --max-model-len 1024 --max-num-batched-tokens 8192`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Sico-GUI-0.8B-NVFP4 | 852.985.920 | no disponible | NVFP4 (W4A16/W4A4) | MIT | Hugging Face |
-| microsoft/Sico-GUI-0.8B (BF16) | 852.985.920 | no disponible | BF16 | MIT | Hugging Face |
-| llama.cpp Q4_K_M (referencia de la model card) | no disponible | no disponible | Q4_K_M | no disponible | no disponible |
+| Xylolabs/Sico-GUI-0.8B-NVFP4 | 0,8B (no verificado) | no disponible | NVFP4 (W4A16 / W4A4) | MIT | Hugging Face |
+| microsoft/Sico-GUI-0.8B (base) | 0,8B | no disponible | BF16 | MIT | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a las alternativas citadas en la documentacion del autor; no se dispone de datos de rendimiento en tareas para establecer una comparacion funcional con otros modelos de la misma categoria.
+No se dispone de información sobre modelos comparables de la misma categoría (modelos multimodales pequeños orientados a GUI) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La validacion de calidad se basa en dos prompts greedy; la propia model card senala que el numero de tokens coincidentes antes de divergir del BF16 fue 0 en ambos, lo que indica una garantia muy limitada de comportamiento en generacion libre.
-- La variante W4A4 presenta una degradacion notable (KL medio 0,217685, top-1 del 75,06% en held-out) frente a W4A16; no debe asumirse equivalencia entre ambas configuraciones.
-- La aceleracion nativa W4A4 solo esta disponible en Blackwell; en otras arquitecturas el rendimiento puede no reflejar las ventajas de la cuantizacion.
-- No se declaran idiomas soportados, sesgos conocidos ni tasas de alucinacion; el riesgo de alucinacion en tareas de GUI (elementos inexistentes, coordenadas erroneas) no esta cuantificado.
-- La longitud de contexto no se especifica y el ejemplo de despliegue limita `--max-model-len` a 1024, lo que restringe conversaciones multi-turno y documentos largos.
-- La licencia MIT del checkpoint convive con la licencia del modelo base Qwen, que puede imponer condiciones adicionales para uso comercial; conviene revisar ambas antes de desplegar.
-- El modelo solo ha sido verificado con vLLM 0.34.0 en Hopper; otros motores de inferencia pueden no soportar el formato ModelOpt NVFP4.
-- El repositorio tiene 1 descarga y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria independiente.
+- La cuantización NVFP4 introduce divergencia respecto al modelo BF16: el KL medio es 0,071267 en W4A16 y 0,217685 en W4A4, con acuerdos top-1 del 85-88% y 75-79% respectivamente; W4A4 degrada notablemente más la fidelidad.
+- En Hopper, W4A4 usa activaciones FP4 simuladas, por lo que el rendimiento y la fidelidad pueden diferir del comportamiento nativo en Blackwell.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación o limitaciones idiomáticas del modelo base en la model card proporcionada.
+- La licencia es MIT según el modelo base, pero aplica también la licencia del modelo Qwen subyacente; conviene revisar ambas antes de uso comercial.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El ejemplo de despliegue limita `--max-model-len` a 1024; no se documenta la longitud de contexto máxima real del modelo.
+- La información sobre tool calling, agentes y multilingüismo no está disponible, lo que limita la evaluación para esos casos de uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-NVFP4
-- Modelo base: https://huggingface.co/microsoft/Sico-GUI-0.8B
-- Model card del modelo base (commit fijado): https://huggingface.co/microsoft/Sico-GUI-0.8B/blob/38c4a817a311d8c823b45d3f3ef94050acdae9bd/README.md
-- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo base: https://huggingface.co/microsoft/Sico-GUI-0.8B/tree/38c4a817a311d8c823b45d3f3ef94050acdae9bd
+- Model card del modelo base: https://huggingface.co/microsoft/Sico-GUI-0.8B/blob/38c4a817a311d8c823b45d3f3ef94050acdae9bd/README.md
+- Repositorio tensix-bfp-gptq (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-NVFP4/blob/main/BENCHMARKS.md

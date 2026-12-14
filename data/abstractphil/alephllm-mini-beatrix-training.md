@@ -2,81 +2,107 @@
 
 ## Resumen
 
-AlephLLM es una familia de modelos de lenguaje experimentales desarrollada por AbstractPhil, cuyo objetivo es explorar una arquitectura híbrida que combina atención lineal causal con direcciones firmadas (signed addresses) y mezcla de expertos por capa. El repositorio `alephllm-mini-beatrix-training` actúa como terreno de entrenamiento en vivo: contiene los checkpoints, estados de reanudación, manifiestos y logs de TensorBoard de varios tamaños de modelo, desde 37,6M hasta 775,3M de parámetros. No es un modelo de producción, sino un registro de investigación abierta con licencia MIT.
+AlephLLM Mini-Beatrix es un modelo de lenguaje de investigación desarrollado por AbstractPhil (AbstractEyes) dentro del proyecto AlephLLM, una familia de modelos basados en "direcciones firmadas" (aleph). Se trata de un transformer de aproximadamente 376M parámetros con arquitectura híbrida que combina atención lineal (CausalSplatHUB) con una capa MoE de tres expertos por bloque, y que opera sobre vocabulario a nivel de byte con embedding de trigramas. El repositorio documenta el entrenamiento completo de la variante mini-beatrix-3, finalizado el 5 de octubre de 2026 tras procesar 64.400 millones de tokens.
 
-La arquitectura se describe como un stack pre-norm de atención SDPA causal estándar más tres capas CausalSplatHUB (atención lineal causal mediante un direccionamiento firmado de medio eje de 2K, con escaneo por chunks exacto), seguidas de un banco FFN anclado por capa con un tronco siempre activo y tres expertos despachados, cuyas salidas se inicializan a cero. El tokenizador es a nivel de byte con trigramas para los modelos mini, y BPE (gpt2) para el flagship. El entrenamiento se realiza en Colab con GPU RTX 6000 Pro de 96 GB, en bf16, con reanudación manual de sesiones.
+El modelo destaca por su enfoque experimental: introduce un "aleph head" de 256×256, bancos de expertos anclados con puertas inicializadas en σ(−3), y adaptadores de etapa ("stage arms") de 13,7M parámetros que se acoplan y desacoplan por currículo. El entrenamiento se realizó sobre dos RTX 5090 en paralelo de datos, con precisión bf16 y maestros fp32, usando Muon para matrices de transporte y Adam para el resto.
 
-La relevancia de este proyecto radica en que documenta de forma transparente el proceso de entrenamiento de una arquitectura novedosa, con un conjunto de métricas de diagnóstico (rango efectivo, carga por experto, censos de signo, etc.) y un "ledger de conmutación" que registra el impacto de cada mecanismo aleph. Es un recurso valioso para investigadores interesados en atención lineal, MoE y tokenización byte-level, aunque no ofrece un modelo listo para uso práctico.
+Este repositorio no es un modelo listo para producción, sino un registro de investigación (research-log) con checkpoints, estados de reanudación, eventos de TensorBoard y lecturas de frontera. Su relevancia radica en documentar de forma exhaustiva una receta de entrenamiento poco convencional y sus resultados medidos en bits por byte (bpb) sobre fineweb-edu.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: SDPA causal estándar + 3 capas CausalSplatHUB (atención lineal causal con direcciones firmadas) + banco FFN anclado con 3 expertos despachados por capa |
-| Parametros totales | mini-beatrix-0: 37,6M; mini-beatrix-1: 112,5M; mini-beatrix-2: 249,1M; beatrix-voyager: 775,3M |
-| Parametros activos | no disponible (la arquitectura MoE despacha 3 expertos sobre un tronco siempre activo, pero no se especifica el número de parámetros activos por token) |
-| Longitud de contexto | mini-beatrix-0: 1024; mini-beatrix-1: 2048; mini-beatrix-2: 2048; beatrix-voyager: 4096 |
-| Tipos de cuantizacion | bf16 (pesos de entrenamiento), fp8-e4m3 (variante de inferencia) |
-| Idiomas soportados | en (inglés) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (bf16 y fp8), además de estado de reanudación en .pt (fp32) |
+| Arquitectura | Transformer con atención lineal (CausalSplatHUB) y MoE anclado por bloque |
+| Parámetros totales | ~376M (trunk); adaptadores de etapa de 13,7M cada uno |
+| Parámetros activos | 3 expertos despachados por bloque (ff 1024) |
+| Longitud de contexto | 4096 tokens |
+| Tipos de cuantización | bf16 (entrenamiento), fp8-e4m3 (variante de envío, solo inferencia) |
+| Idiomas soportados | en |
+| Licencia | cc-by-nc-sa-4.0 |
+| Formato de pesos | safetensors (bf16 y fp8), .pt para estado de reanudación |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de AlephLLM combina varios mecanismos innovadores. La entrada se procesa mediante un embedding de trigramas a nivel de byte (con fila dedicada para padding). El stack principal es pre-norm y contiene atención SDPA causal estándar, pero se intercalan tres capas CausalSplatHUB que implementan atención lineal causal a través de un "direccionamiento firmado" de medio eje de 2K, con escaneo por chunks exacto (exact chunked scan). Cada capa dispone de un banco FFN anclado: un tronco siempre activo más tres expertos despachados, cuyas salidas se inicializan a cero (zero-init) para que el despacho nazca contribuyendo exactamente cero, con puertas σ(−3) y sin mecanismos de balance de carga. La cabeza dual incorpora una lectura aleph que entra con γ=0 y debe ganarse su influencia mediante gradiente.
+El modelo consta de 32 bloques con dimensión d=1024, 16 cabezas y contexto de 4096. Cada bloque incorpora un CausalSplatHUB con cuatro constelaciones de direcciones (K 64 a D 128, escaneo fragmentado exacto en chunks de 256) y un banco anclado con tres expertos despachados (ff 1024), salidas de experto inicializadas a cero y puertas en σ(−3). La cabeza aleph (256×256) se inicializa por revivificación en el paso 0, ajustándose al primer lote (de 8,26 a 5,45 bpb al nacer). El vocabulario es a nivel de byte con embedding de trigramas.
 
-El entrenamiento se realiza en sesiones manuales en Colab con GPU RTX 6000 Pro (96 GB, bf16), con un enfoque "resume-first": cada sesión descarga `manifest.json` y `resume/latest.pt` y continúa desde donde se detuvo. Se usa Muon para los pesos de transporte y Adam para el resto, con tasa de aprendizaje plana, autocast bf16 sobre maestros fp32, y fp8 solo como formato de inferencia (nunca para entrenar). No se especifican el número de tokens ni la composición del dataset de entrenamiento, ni si se aplicó RLHF o DPO.
+El entrenamiento usó Muon sobre las matrices de transporte y Adam puro en el resto, con LR plano, autocast bf16 sobre maestros fp32 y 262.144 tokens por paso (micro-lote 2 × 16 chunks × dos RTX 5090, paralelismo de datos), sobre torch 2.8. El plan total fue de 64.400M tokens en 245.670 pasos: calentamiento con wikitext (0,3B), fineweb-edu (20,9B), nueve etapas de currículo (s0–s8, con 2,8/2,8/4,0/4,8/4,8/4,0/3,2/5,6/3,2B) y dos dietas de anneal de 4,0B. Desde la etapa s1 se acopla un adaptador relay de 13,7M parámetros por bloque (proyección a 128, dirección firmada sobre 16 slots × 16 átomos, MLP 128-256-1024, puerta sigmoide en −3, cabeza inicializada a cero), entrenado junto al tronco bajo un término KL silencioso a peso 2.
 
 ## Capacidades
 
-- Generación de texto: por su naturaleza de modelo de lenguaje causal, puede generar texto, pero no se han documentado capacidades específicas ni evaluaciones.
-- Razonamiento y código: no hay información disponible sobre rendimiento en tareas de razonamiento, matemáticas o generación de código.
-- Tool calling / function calling: no se menciona soporte para estas capacidades.
-- Agentes y multi-step reasoning: no se menciona.
-- Capacidades multilingües: el modelo está etiquetado solo para inglés (en).
-- Capacidades especiales: la arquitectura experimental incluye atención lineal causal y MoE, pero no se documentan capacidades como vision, audio o thinking mode.
-- Diagnóstico e investigación: el repositorio incluye un completo conjunto de métricas de entrenamiento (rango efectivo, censos de signo, trayectorias de γ, etc.) que permiten estudiar el comportamiento interno del modelo.
+- Generación de texto a nivel de byte en inglés, sin tokenizador BPE.
+- Razonamiento sobre cadenas de reglas mediante las etapas de currículo s0–s8 (lexicón acuñado de 216 palabras, tasa de pares 0,5).
+- Capacidades de chat en la fase de anneal con mezcla (chat frame documentado en reports).
+- Adaptadores de etapa desacoplables que modifican el comportamiento por dominio sin alterar el tronco.
+- Modo de inferencia con pesos fp8-e4m3 para pruebas de despliegue.
+- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas a inglés según la model card.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-Dado que este repositorio es un registro de entrenamiento en curso y no un modelo empaquetado para uso práctico, los casos de uso son principalmente de investigación y desarrollo:
-
-- Investigación en arquitecturas de atención lineal: los checkpoints y logs permiten estudiar cómo evoluciona la atención lineal causal con direcciones firmadas en comparación con la atención estándar (existen gemelos control `*-control`).
-- Estudio de mezcla de expertos sin balance de carga: la inicialización a cero de los expertos y las puertas σ(−3) ofrecen un caso de estudio sobre el comportamiento del despacho de expertos sin mecanismos de equilibrio.
-- Desarrollo de tokenizadores byte-level: los modelos mini usan tokenización por trigramas de bytes, lo que permite experimentar con representaciones sub-token sin vocabulario BPE.
-- Evaluación de métricas de salud interna: el repositorio documenta indicadores como rango efectivo, colapso estructural y deriva de anclas, útiles para construir sistemas de monitoreo de entrenamiento.
-- Reproducción de experimentos de investigación: al ser de código abierto y con licencia MIT, otros investigadores pueden reproducir o continuar los entrenamientos.
-- Comparación de formatos de cuantización: los checkpoints fp8-e4m3 permiten evaluar la degradación de inferencia frente a bf16.
-- Docencia en arquitecturas avanzadas: el manifiesto y los logs sirven como material didáctico para explicar atención lineal, MoE y entrenamiento con reanudación.
+- Investigación en arquitecturas de atención lineal: el CausalSplatHUB con escaneo fragmentado exacto permite estudiar alternativas a la atención cuadrática con contexto de 4096 y medir su coste en bpb mediante el toggle ledger.
+- Estudio de MoE con enrutamiento anclado: los tres expertos despachados por bloque con puertas σ(−3) y el registro de entropía de despacho ofrecen un banco de pruebas para analizar colapso de expertos y balanceo.
+- Currículo por etapas con adaptadores desacoplables: los stage arms de 13,7M permiten experimentar con especialización por dominio y verificar que cada adaptador permanece silencioso fuera de su etapa (diferencias de bpb de +0,0001 o menos).
+- Reproducción de recetas de entrenamiento a gran escala: el repositorio incluye estados de reanudación completos (modelo fp32, optimizadores Muon+Adam, posición del flujo de datos, RNG) para replicar o bifurcar el run desde cualquier checkpoint.
+- Análisis de estabilidad en entrenamiento largo: con cero picos de pérdida, clip nunca alcanzado y un único falso positivo del watch de entropía en los primeros 3.000 pasos, sirve como referencia de robustez en 64,4B tokens.
+- Evaluación de cuantización fp8 para inferencia: la variante fp8-e4m3 de envío permite medir degradación de bpb frente a bf16 en un modelo de 376M.
+- Docencia y divulgación técnica: los reports de frontera (bpb held-out, toggle ledger, chat frame, probes, perfil de rango) constituyen material detallado para explicar el ciclo de vida de un entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye evaluaciones como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos.
+Los datos disponibles son bits por byte (bpb) sobre held-out de fineweb-edu en las fronteras de fase, junto con el coste en bpb de desactivar cada mecanismo aleph (bank / head / hub).
+
+| Frontera | Paso (tokens) | bpb held-out | Toggles bank / head / hub |
+|---|---|---|---|
+| warmup → fineweb | 1.145 | 2,3875 | no disponible |
+| fineweb → s0 | 80.873 (21,2B) | 0,9838 | +3,20 / +2,30 / +2,57 |
+| s0 → s1 | 91.555 (24,0B) | 1,1178 | +3,02 / +2,06 / +3,13 |
+| s1 → s2 | 102.237 (26,8B) | 1,1273 | +3,17 / +1,99 / +3,26 |
+| s2 → s3 | 117.496 (30,8B) | 1,1000 | +2,89 / +2,14 / +3,68 |
+| s3 → s4 | 135.807 (35,6B) | 1,1084 | +2,98 / +2,08 / +4,16 |
+| s4 → s5 | 154.118 (40,4B) | 1,1273 | +3,08 / +1,96 / +4,42 |
+| s5 → s6 | 169.377 (44,4B) | 1,1236 | +3,05 / +1,92 / +4,72 |
+| s6 → s7 | 181.585 (47,6B) | 1,1498 | +3,26 / +1,87 / +5,10 |
+| s7 → s8 | 202.948 (53,2B) | 1,0482 | +3,24 / +1,94 / +6,06 |
+| s8 → anneal | 215.156 (56,4B) | 1,0780 | +3,34 / +1,96 / +6,42 |
+| anneal (no chat) → anneal (mix) | 230.415 (60,4B) | 0,9951 | +3,40 / +1,94 / +5,86 |
+| fin | 245.674 (64,4B) | 0,9861 | +6,13 / +1,90 / +6,41 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento: se realiza en Colab con GPU RTX 6000 Pro de 96 GB en bf16. No se especifican requisitos mínimos para otros entornos.
-- Inferencia: no se proporcionan datos de VRAM, latencia o throughput. Dado el tamaño de los modelos (37,6M a 775,3M parámetros), es probable que quepan en GPUs de consumo (p. ej., RTX 3090 o RTX 4090) con cuantización, pero no hay confirmación oficial.
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. El repositorio solo ofrece checkpoints safetensors, por lo que el despliegue requeriría implementar la arquitectura desde el código fuente (disponible en GitHub).
+- VRAM estimada para inferencia: no disponible de forma explícita; para 376M parámetros, bf16 requiere aproximadamente 0,75 GB de pesos y fp8 aproximadamente 0,38 GB, más overhead de activaciones y KV cache.
+- GPU de entrenamiento: dos RTX 5090 (32 GB cada una) en paralelo de datos, con 6,8 s por paso a dos brazos.
+- GPU recomendadas para inferencia: no especificadas; por tamaño, cualquier GPU consumer con 8 GB o más debería alojar los pesos en bf16 o fp8.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060/4060/4090 y similares, aunque no hay validación publicada.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el repositorio incluye código propio de entrenamiento en github.com/AbstractEyes/alephllm.
+- Latencia y throughput: no disponibles para inferencia; el dato de 6,8 s/paso corresponde a entrenamiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables. La arquitectura es experimental y no existen referencias públicas de modelos con la misma combinación de atención lineal con direcciones firmadas, MoE y tokenización byte-trigram. No se puede establecer una comparativa fiable con modelos comerciales o de código abierto convencionales.
+No se dispone de comparativas publicadas con otros modelos en la información proporcionada. Por tamaño (~376M) y naturaleza experimental, sería comparable a modelos pequeños de investigación, pero no hay datos de rendimiento cruzados que permitan una tabla rigurosa.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AlephLLM Mini-Beatrix | ~376M | 4096 | cc-by-nc-sa-4.0 | Hugging Face (research-log) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo en fase de investigación: los checkpoints son intermedios y el entrenamiento está en curso. No se garantiza estabilidad ni utilidad práctica.
-- Sin evaluación de sesgos: no se han realizado auditorías de sesgos, toxicidad o alucinación.
-- Idioma limitado: solo se etiqueta inglés; no se ha probado en otros idiomas.
-- Sin soporte de tool calling ni agentes: no se documentan estas capacidades.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- Formato de pesos no estándar: el estado de reanudación en .pt (fp32) y la arquitectura personalizada requieren el código del repositorio fuente para cargar los modelos; no son compatibles con frameworks estándar sin adaptación.
-- Riesgo de colapso estructural: el propio repositorio menciona banderas de colapso (fusión de anclas, colapso de entropía de despacho, etc.), lo que indica que el entrenamiento puede ser inestable.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas estándar.
+- Licencia cc-by-nc-sa-4.0: prohíbe uso comercial y exige compartir bajo la misma licencia; además impone atribución.
+- Modelo exclusivamente en inglés; sin soporte multilingüe declarado.
+- Es un registro de investigación, no un modelo afinado para producción: no hay pipeline declarado ni evaluación estándar de tareas.
+- Los pesos fp8-e4m3 son solo para pruebas de inferencia y nunca deben usarse para reentrenar.
+- El bpb held-out se mide sobre fineweb-edu; el rendimiento en otros dominios no está caracterizado y las etapas de currículo degradan ligeramente el holdout web (+0,134 bpb tras s1).
+- Riesgo de alucinación inherente a un modelo de 376M con vocabulario a nivel de byte; no hay evaluaciones de factualidad.
+- Sesgos: no documentados en la información disponible; el corpus fineweb-edu y wikitext puede introducir sesgos propios de la web filtrada.
+- El repositorio ocupa 1.366 GB, lo que dificulta su descarga y réplica completa.
+- No hay soporte documentado de tool calling ni de agentes; no asumir capacidades de ese tipo.
+- El entrenamiento requirió ajustes específicos (recomputación de intermedios, torch.compile con emulación de precisión) para caber en 32 GB, lo que indica fragilidad del pipeline.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AbstractPhil/alephllm-mini-beatrix-training
-- Repositorio fuente (GitHub): https://github.com/AbstractEyes/alephllm
-- Registro relacionado (atención): https://huggingface.co/AbstractPhil/aleph-splat-0
-- Registro relacionado (banco anclado): https://huggingface.co/AbstractPhil/alephlm-0
+- Hugging Face: https://huggingface.co/AbstractPhil/alephllm-mini-beatrix-training
+- Repositorio fuente: https://github.com/AbstractEyes/alephllm
+- Instalación: `pip install git+https://github.com/AbstractEyes/alephllm` (paquete `geolip.alephllm`)

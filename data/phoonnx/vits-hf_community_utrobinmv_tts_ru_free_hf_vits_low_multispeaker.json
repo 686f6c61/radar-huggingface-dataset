@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-ru_ru-free_multispeaker-low-graphemes",
-  "renamed_at": "2026-11-17T04:04:12.369Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-ru_ru-free_multispeaker-low-graphemes",
+  "renamed_at": "2026-12-14T06:28:58.177Z",
   "benchmarks": [],
   "sources": [
     {

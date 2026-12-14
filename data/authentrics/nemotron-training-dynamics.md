@@ -2,107 +2,92 @@
 
 ## Resumen
 
-`authentrics/nemotron-training-dynamics` no es un modelo generativo con pesos publicados, sino un repositorio de demostración que documenta un análisis de dinámica de entrenamiento sobre la linaje de checkpoints de NVIDIA Nemotron Cascade 8B. Lo mantiene Authentrics, empresa que comercializa una librería de análisis de redes neuronales (un wheel de Python sobre un núcleo en C++) orientada a auditar y mantener checkpoints: deriva de parámetros y de comportamiento, eliminación de datos conforme sin reentrenamiento completo y optimización guiada por pérdida sin retropropagación.
+`authentrics/nemotron-training-dynamics` no es un modelo de lenguaje entrenado para generar texto, sino un artefacto de demostración publicado por Authentrics que documenta un análisis de dinámica de entrenamiento sobre la línea de checkpoints de NVIDIA Nemotron Cascade 8B. El repositorio recoge los resultados de auditar la deriva de parámetros y de activaciones entre checkpoints secuenciales del modelo base `nvidia/Nemotron-Cascade-8B-Intermediate-ckpts`, con el objetivo de identificar qué cambió, dónde y cuándo durante el entrenamiento.
 
-El repositorio se publica con `pipeline_tag: text-generation` y con `base_model: nvidia/Nemotron-Cascade-8B-Intermediate-ckpts`, pero la propia model card aclara que no se publican pesos derivados: únicamente se distribuyen los resultados del análisis (JSON y paneles HTML de Plotly) y el código que permite reproducirlo. Por tanto, sus etiquetas (`training-dynamics`, `drift-detection`, `static-analysis`, `activation-analysis`) describen la función de la herramienta, no capacidades de generación de texto del artefacto.
+La relevancia es metodológica: Authentrics comercializa una librería de análisis de redes neuronales (wheel de Python sobre un núcleo en C++) que ejecuta el cómputo en local, sin enviar pesos a servidores externos, y que además ofrece eliminación de datos conforme sin reentrenamiento completo y optimización guiada por pérdida sin retropropagación. Este repositorio sirve como caso reproducible de dos de sus primitivas, `static_analysis` y `activation_analysis`, aplicadas a un modelo de 8B parámetros.
 
-Su relevancia es metodológica: ilustra cómo auditar qué cambió, dónde y cuándo a lo largo de un entrenamiento, comparando checkpoints secuenciales y observando activaciones intermedias. Todo el análisis se ejecuta en local (Linux x86_64, Python 3.11-3.13); según la model card, solo los metadatos del proyecto (nombres y descripciones) salen de la máquina del usuario, nunca los pesos.
+Es importante subrayar que el autor declara explícitamente que no se publican pesos derivados: solo se distribuyen el código y las salidas del análisis (JSON y paneles Plotly HTML). El pipeline declarado es `text-generation` y la librería `transformers` porque el artefacto hereda la etiqueta del modelo base, no porque contenga un generador de texto funcional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. El repositorio es un artefacto de análisis; su modelo base es `nvidia/Nemotron-Cascade-8B-Intermediate-ckpts`, cuya arquitectura no se detalla en la información proporcionada |
-| Parametros totales | No disponible. La denominación "8B" del modelo base sugiere del orden de 8.000 millones, dato no confirmado en la información disponible |
-| Parametros activos | No aplica / no disponible (no se indica que el modelo base sea MoE) |
+| Arquitectura | No aplica al artefacto (analisis de checkpoints); el modelo base es NVIDIA Nemotron Cascade 8B, arquitectura no detallada en la informacion disponible |
+| Parametros totales | No disponible para el artefacto; el modelo base se denomina 8B |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. No se publican pesos derivados ni versiones cuantizadas |
-| Idiomas soportados | No disponible (el campo de idiomas aparece vacío en Hugging Face) |
-| Licencia | `other` (los términos concretos no se detallan en la información proporcionada) |
-| Formato de pesos | No se publican pesos. Los artefactos son JSON y paneles HTML de Plotly generados por el SDK |
-| Tipo de artefacto | Demostración de análisis de checkpoints (no es un modelo desplegable) |
-| Modelo base analizado | `nvidia/Nemotron-Cascade-8B-Intermediate-ckpts` |
-| Herramienta | SDK de Authentrics v0.35.1 (wheel de Python sobre núcleo C++) |
-| Entorno soportado | Linux x86_64, Python 3.11-3.13 |
-| Descargas / likes | 0 / 0 |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | other (sin terminos concretos publicados en la model card) |
+| Formato de pesos | No se publican pesos; las salidas del analisis son JSON y HTML (Plotly) |
 
 ## Arquitectura y entrenamiento
 
-No se describe en la información disponible ninguna arquitectura de red concreta para este repositorio, porque no contiene un modelo entrenado. Lo que sí se detalla es el procedimiento de análisis, articulado en dos modos: `static_analysis`, que audita la deriva de parámetros entre pares de checkpoints secuenciales del linaje Nemotron Cascade 8B, y `activation_analysis`, que detecta deriva de comportamiento en activaciones intermedias. La herramienta se presenta además como capaz de realizar eliminación de datos conforme sin reentrenamiento completo y optimización guiada por pérdida sin retropropagación.
+El artefacto no define una arquitectura propia: es una coleccion de resultados de analisis sobre la familia de checkpoints Nemotron Cascade 8B de NVIDIA. La herramienta empleada, Authentrics, se describe como una libreria de analisis de redes neuronales de alto rendimiento implementada como wheel de Python sobre un nucleo en C++, compatible con Python 3.11 a 3.13 en Linux x86_64. Su modo de ejecucion es local: solo se intercambian metadatos de proyecto (nombres y descripciones) con los servidores de Authentrics, nunca los pesos.
 
-El código de reproducción vive en el repositorio `Authentrics-ai/authentrics-model-analysis-experiments`, con los scripts `src/analysis/nemotron_cascade_static.py`, `src/analysis/nemotron_cascade_dynamic.py` y `src/analysis/render_nemotron_dashboard.py`, y las salidas publicadas bajo `output/nemotron_cascade/`. El flujo de trabajo requiere instalar el paquete `authentrics`, inicializarlo con una clave de API (`authrx init`, almacenada en `~/.local/state/authentrics/api_key`, o mediante la variable de entorno `AUTHRX_API_KEY` para CI) y ejecutar el análisis en la máquina del usuario. No se indica composición del dataset, número de tokens, ni uso de RLHF o DPO, ya que el análisis se limita a los checkpoints publicados por NVIDIA.
+El analisis se organiza en dos componentes. `static_analysis` audita la deriva de parametros entre pares de checkpoints secuenciales, lo que permite localizar capas o tensores que cambian de forma anomala a lo largo del entrenamiento. `activation_analysis` detecta deriva de comportamiento en activaciones intermedias, es decir, cambios funcionales que pueden no reflejarse de forma evidente en los pesos. No se detallan en la informacion disponible el volumen de tokens, la composicion del dataset ni si el modelo base uso RLHF o DPO; tampoco se describe ninguna innovacion de decodificacion, atencion o arquitectura por parte de este artefacto.
 
 ## Capacidades
 
-- Auditoría de deriva de parámetros (`static_analysis`): comparación de pares de checkpoints secuenciales del linaje Nemotron Cascade 8B.
-- Detección de deriva de comportamiento (`activation_analysis`): seguimiento de cambios en activaciones intermedias, no solo en pesos.
-- Localización temporal del cambio: la propuesta del repositorio es identificar "qué cambió, dónde y cuándo" durante el entrenamiento.
-- Mantenimiento de checkpoints: eliminación de datos conforme sin reentrenamiento completo, según la documentación del SDK.
-- Optimización guiada por pérdida sin retropropagación, según la documentación del SDK.
-- Ejecución local: el análisis corre en el hardware del usuario; solo se intercambian metadatos del proyecto con los servidores de Authentrics.
-- Salidas estructuradas: ficheros JSON y paneles interactivos en HTML con Plotly.
-- Integración en CI: autenticación no interactiva mediante `AUTHRX_API_KEY`.
-- Generación de texto: no disponible. Aunque el repositorio lleva la etiqueta `text-generation`, no se publican pesos y no se documenta ninguna capacidad generativa propia.
-- Tool calling, function calling, agentes, razonamiento multi-paso, visión o audio: no disponibles / no documentados.
+- Auditoria de deriva de parametros entre checkpoints consecutivos mediante `static_analysis`.
+- Deteccion de deriva de comportamiento en activaciones intermedias mediante `activation_analysis`.
+- Generacion de informes en JSON y paneles interactivos Plotly HTML como salida del analisis.
+- Ejecucion 100 por ciento local del computo de analisis, con solo metadatos enviados al servidor.
+- Uso no interactivo en CI mediante la variable de entorno `AUTHRX_API_KEY`.
+- No es un modelo generativo utilizable: no se publican pesos ni se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling, agentes o multilingueismo.
 
 ## Casos de uso
 
-- Auditoría de un entrenamiento en curso: ejecutar `static_analysis` entre checkpoints consecutivos para identificar en qué paso se concentran los mayores cambios de parámetros, y decidir si el régimen de aprendizaje es el esperado.
-- Detección temprana de divergencia o colapso: comparar activaciones intermedias con `activation_analysis` para localizar capas que se degradan antes de que la pérdida de validación lo refleje.
-- Selección de checkpoint para publicación: usar la deriva medida como criterio adicional frente a las métricas de validación a la hora de elegir qué checkpoint promover a producción.
-- Diagnóstico de olvido catastrófico: analizar la evolución de las activaciones en las capas que procesan conocimiento previo para detectar pérdida de capacidades al especializar el modelo.
-- Trazabilidad para investigación reproducible: publicar los JSON y paneles Plotly del análisis junto al linaje de checkpoints, de modo que un tercero pueda reproducir la misma inspección con los scripts del repositorio.
-- Cumplimiento y retirada de datos: emplear la función de eliminación de datos conforme sin reentrenamiento completo cuando sea necesario retirar muestras de un modelo ya entrenado, evitando repetir todo el ciclo de entrenamiento.
-- Integración en pipelines de CI/CD: automatizar el análisis de deriva como paso de validación tras cada reentrenamiento, autenticando mediante `AUTHRX_API_KEY` en entornos no interactivos.
-- Evaluación de proveedores de análisis de modelos: usar la demostración como prueba de concepto para decidir si se adopta el SDK de Authentrics en el flujo interno de auditoría de checkpoints.
+- Auditoria de checkpoints intermedios: aplicar `static_analysis` a pares de checkpoints de un entrenamiento propio para identificar en que etapa se producen cambios anomalos de parametros y correlacionarlos con eventos del pipeline de datos.
+- Deteccion temprana de degradacion funcional: usar `activation_analysis` sobre activaciones intermedias para detectar deriva de comportamiento antes de que se manifieste en las metricas de evaluacion finales.
+- Reproduccion de resultados publicados: clonar el repositorio de experimentos, instalar el SDK y regenerar las salidas JSON y HTML de `output/nemotron_cascade/` para verificar la metodologia antes de adoptarla.
+- Integracion en CI/CD de entrenamiento: automatizar la ejecucion del analisis con `AUTHRX_API_KEY` en cada nueva version de checkpoint y bloquear promociones cuando la deriva supere umbrales definidos.
+- Evaluacion de proveedores de herramientas de analisis: comparar el enfoque de Authentrics con alternativas de interpretabilidad y auditoria antes de comprometerse con una plataforma, usando este caso publico como referencia concreta.
+- Formacion interna en ingenieria de modelos: emplear el walkthrough como material didactico para explicar la diferencia entre deriva de parametros y deriva de activaciones en un entrenamiento real de 8B parametros.
+- Cumplimiento y trazabilidad: documentar con artefactos reproducibles el historial de cambios de un modelo antes de su despliegue, apoyandose en las salidas versionadas del analisis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el procedimiento de análisis y las salidas generadas, pero no incluye métricas cuantitativas de deriva, tiempos de ejecución ni comparaciones numéricas de rendimiento.
-
-Los resultados de búsqueda web recuperados no contienen información relacionada con este repositorio ni con el SDK de Authentrics (consisten en páginas de soporte genéricas de Microsoft Windows), por lo que no aportan datos adicionales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas de ningun tipo, y el artefacto no es un modelo evaluable en esas tareas.
 
 ## Requisitos de hardware
 
-- Sistema operativo: Linux x86_64 (único soportado explícitamente por el SDK).
-- Versión de Python: 3.11 a 3.13.
-- VRAM estimada para inferencia: no disponible. El repositorio no publica pesos, por lo que no aplica una estimación de inferencia estándar.
-- Memoria y almacenamiento para el análisis: no disponible en la información proporcionada. El análisis exige cargar checkpoints del modelo base (`nvidia/Nemotron-Cascade-8B-Intermediate-ckpts`), pero no se especifican cifras de RAM, VRAM ni disco.
+- VRAM estimada para inferencia: no aplica; el artefacto no contiene pesos desplegables.
+- VRAM para ejecutar el analisis: no disponible en la informacion proporcionada; depende de los checkpoints analizados y de la configuracion del SDK.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. Al no indicarse requisitos de memoria ni si el análisis puede ejecutarse en CPU, no es posible confirmar que quepa en una RTX 4090 u otra GPU de consumo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables. Este repositorio no es un modelo servible; se ejecuta mediante el SDK `authentrics` y los scripts incluidos.
-- Latencia y throughput estimados: no disponible.
-- Autenticación: requiere clave de API del servicio de Authentrics (`authrx init` o la variable de entorno `AUTHRX_API_KEY`).
+- Compatibilidad con GPU de consumo: no disponible.
+- Plataforma soportada: Linux x86_64, Python 3.11 a 3.13, segun la model card.
+- Opciones de despliegue: instalacion via `pip install authentrics`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no hay pesos que servir.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre alternativas comparables en la documentación proporcionada. Este repositorio no es un modelo con pesos, sino una demostración de análisis de checkpoints, por lo que la comparación natural sería con otras herramientas de auditoría de modelos (por ejemplo, suites de interpretabilidad o de evaluación de checkpoints), para las cuales no se aportan datos en la información disponible.
+| Herramienta | Enfoque | Ejecucion local | Pesos publicados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Authentrics (este artefacto) | Deriva de parametros y activaciones entre checkpoints | Si, solo metadatos al servidor | No | other | SDK publico en PyPI, demo reproducible |
+| Captum | Atribucion e interpretabilidad de caracteristicas | Si | No aplica | BSD-3-Clause | Open source |
+| NetDissect | Analisis de unidades y representaciones internas | Si | No aplica | Codigo de investigacion | Repositorio academico |
+| Model diffing generico (diff de tensores) | Comparacion directa de pesos entre checkpoints | Si | No aplica | Variable | Scripts ad hoc |
 
-| Elemento | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `authentrics/nemotron-training-dynamics` | No aplica (no publica pesos) | No disponible | `other` | Repositorio con salidas JSON y HTML; requiere SDK y clave de API |
-| `nvidia/Nemotron-Cascade-8B-Intermediate-ckpts` (modelo base analizado) | No disponible | No disponible | No disponible | Referenciado como base; no analizado en detalle en la información disponible |
-| Alternativas de análisis de checkpoints | No disponible | No disponible | No disponible | No disponible |
+La comparativa es aproximada: no se dispone de datos publicados de rendimiento que permitan contrastar estas herramientas de forma cuantitativa, y las alternativas citadas cubren funciones parcialmente solapadas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable para generación: aunque lleva la etiqueta `text-generation`, no se publican pesos derivados ni una definición de modelo servible.
-- Rendimiento no verificable: no hay benchmarks, métricas de deriva ni cifras de latencia publicadas, solo la descripción del método y las salidas del análisis.
-- Dependencia de un servicio externo y de una clave de API: el SDK requiere autenticación contra `app.authentrics.ai`, lo que introduce una dependencia de terceros y posibles cambios en sus condiciones.
-- Privacidad: la model card afirma que el análisis se ejecuta en local y que solo se envían metadatos del proyecto, nunca los pesos. Esta afirmación procede del propio proveedor y no se ha verificado de forma independiente.
-- Plataforma restringida: Linux x86_64 y Python 3.11-3.13. No se documenta soporte para macOS, Windows, ARM ni GPU específicas.
-- Licencia `other`: los términos concretos de uso, incluido el uso comercial, no se detallan en la información proporcionada; conviene revisarlos antes de integrar el SDK en producción.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin historial de mantenimiento comunitario más allá de la fecha de creación y actualización (16 de septiembre de 2026, según los metadatos).
-- Idiomas no declarados: el campo de idiomas está vacío, por lo que no puede afirmarse soporte multilingüe alguno.
-- Sesgos y alucinación: no disponibles para este artefacto, ya que no genera texto. Cualquier sesgo relevante correspondería al modelo base `nvidia/Nemotron-Cascade-8B-Intermediate-ckpts`, sobre el que no se aporta información.
-- Resultados de búsqueda no concluyentes: las consultas web realizadas no devolvieron documentación técnica, papers ni discusiones independientes sobre esta herramienta.
+- El repositorio no contiene pesos: no puede usarse para inferencia, fine-tuning ni despliegue como modelo de lenguaje.
+- La licencia figura como `other` sin terminos concretos publicados; es imprescindible contactar con el autor antes de cualquier uso comercial.
+- El analisis requiere una clave de API de Authentrics, lo que introduce una dependencia de servicio aunque el computo sea local.
+- Solo se soportan Linux x86_64 y Python 3.11 a 3.13; no se documenta soporte para macOS, Windows nativo ni otras versiones de Python.
+- El artefacto tiene cero descargas y cero likes en el momento de la consulta, sin validacion externa de la comunidad.
+- No se detallan sesgos, tasas de alucinacion ni limitaciones idiomaticas porque el artefacto no genera texto; cualquier evaluacion de ese tipo debe dirigirse al modelo base de NVIDIA.
+- Los resultados de deriva dependen de la seleccion de checkpoints y de los umbrales configurados; no se publican valores de referencia para calibrar dichos umbrales.
+- La fecha de creacion del repositorio (2026-09-16) y la version del SDK (v0.35.1) indican un ecosistema joven, con riesgo de cambios de API.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/authentrics/nemotron-training-dynamics
-- Modelo base referenciado: https://huggingface.co/nvidia/Nemotron-Cascade-8B-Intermediate-ckpts
-- Aplicación y claves de API: https://app.authentrics.ai/
-- Documentación y referencia de API: https://app.authentrics.ai/docs
-- Código y salidas de este análisis: https://github.com/Authentrics-ai/authentrics-model-analysis-experiments
-- Ejemplos y guía de usuario del SDK: https://github.com/Authentrics-ai/authentrics-analysis-examples
+- Modelo en Hugging Face: https://huggingface.co/authentrics/nemotron-training-dynamics
+- Modelo base: https://huggingface.co/nvidia/Nemotron-Cascade-8B-Intermediate-ckpts
+- Repositorio de experimentos: https://github.com/Authentrics-ai/authentrics-model-analysis-experiments
+- Ejemplos y guia de usuario: https://github.com/Authentrics-ai/authentrics-analysis-examples
+- Aplicacion y claves de API: https://app.authentrics.ai/
+- Documentacion y referencia de API: https://app.authentrics.ai/docs
 - Contacto: info@authentrics.ai

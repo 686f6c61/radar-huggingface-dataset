@@ -2,88 +2,102 @@
 
 ## Resumen
 
-VEXMLM-Amharic-NER es un modelo de clasificación de tokens (reconocimiento de entidades nombradas, NER) para amárico, desarrollado por Hailay Kidu Teklehaymanot y colaboradores. Se obtiene mediante fine-tuning de VEXMLM, una extensión de XLM-R con vocabulario ampliado con 30 000 tokens del alfabeto Ge'ez, sobre el corpus MasakhaNER en amárico. El modelo está pensado para entornos de bajos recursos lingüísticos, donde los modelos multilingües estándar suelen tener un rendimiento deficiente debido a la infrarrepresentación de estas lenguas en sus vocabularios.
+VEXMLM-Amharic-NER es un modelo de reconocimiento de entidades nombradas (NER) para amárico, obtenido mediante fine-tuning de `Hailay/VEXMLM`, una variante de XLM-R con vocabulario extendido para lenguas de escritura ge'ez. Lo desarrolla Hailay Kidu Teklehaymanot (junto con Debela Desalgn Yadeta y Wolfgang Nejdl en la publicación asociada) y resuelve la tarea de clasificación de tokens sobre el corpus MasakhaNER en amárico, con etiquetas PER, ORG, LOC y DATE en formato BIO (9 clases).
 
-La arquitectura es un transformer encoder del tipo XLM-R, con una cabeza de clasificación de tokens que produce etiquetas en formato BIO para cuatro tipos de entidad: persona (PER), organización (ORG), lugar (LOC) y fecha (DATE). Se publican cinco checkpoints independientes, uno por semilla (42 a 46), y el rendimiento reportado es la media y desviación estándar de las cinco ejecuciones sobre el split de test de MasakhaNER. El modelo alcanza una Entity-F1 de 63,47 ± 1,48, lo que representa una mejora sustancial frente a los baselines habituales en lenguas de escritura Ge'ez.
+Su relevancia radica en dos factores. Primero, aborda una lengua de bajos recursos con una estrategia de expansión de vocabulario: al modelo base se le añadieron 30.000 subtokens ge'ez al SentencePiece original, alcanzando un vocabulario de 280.002 unidades, lo que reduce la fragmentación de palabras amáricas respecto a XLM-R estándar. Segundo, publica cinco checkpoints independientes (semillas 42 a 46) con resultados agregados como media ± desviación típica, una práctica poco habitual en NER de bajos recursos que permite evaluar la estabilidad del fine-tuning.
 
-La relevancia de este trabajo radica en abordar el problema de la tokenización deficiente en lenguas etíopes, donde los modelos preentrenados multilingües como XLM-R no cubren adecuadamente los caracteres Ge'ez. Al extender el vocabulario y continuar el pretraining con MLM, se consigue un mejor rendimiento en tareas downstream como NER. El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y académico.
+El repositorio ocupa 6,0 GB e incluye los cinco checkpoints, cada uno cargable mediante el argumento `subfolder`. La arquitectura es `XLMRobertaForTokenClassification` con todos los parámetros entrenables, licencia Apache 2.0 y uso previsto como componente de extracción de entidades en pipelines de procesamiento de texto amárico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLMRobertaForTokenClassification (transformer encoder) |
-| Parametros totales | No disponible (basado en XLM-R base con vocabulario extendido) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (entrenado con secuencias de 256 tokens) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, cuantizables con herramientas estandar) |
-| Idiomas soportados | Amharic (am) |
+| Arquitectura | Transformer encoder (`XLMRobertaForTokenClassification`) |
+| Parametros totales | no disponible (derivado de XLM-R base con vocabulario ampliado a 280.002) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud máxima de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de transformers, no documentada por el autor) |
+| Idiomas soportados | amárico (entrenamiento); el modelo base cubre amárico y tigriña |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tarea | token-classification (NER) |
+| Etiquetas | 9 clases BIO (PER, ORG, LOC, DATE) |
+| Dataset de evaluacion | MasakhaNER (amárico), split de test |
+| Checkpoints publicados | 5 (semillas 42, 43, 44, 45, 46) |
+| Tamano del repositorio | 6,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de VEXMLM, una variante de XLM-R base cuyo vocabulario SentencePiece se amplió de 250 000 a 280 002 subwords, incorporando 30 000 tokens específicos del alfabeto Ge'ez. Sobre esta base se realizó un pretraining continuado con enmascaramiento de lenguaje (MLM) antes del fine-tuning supervisado. El fine-tuning para NER se llevó a cabo sobre el corpus MasakhaNER en amárico, que proporciona anotaciones en formato BIO para PER, ORG, LOC y DATE (9 clases en total).
+El modelo es un encoder transformer de la familia XLM-RoBERTa adaptado a clasificación de tokens con una cabeza lineal sobre las representaciones contextuales. El punto de partida, `Hailay/VEXMLM`, es un XLM-R cuyo tokenizador SentencePiece se amplió con 30.000 subtokens ge'ez (vocabulario final de 280.002) y que después recibió preentrenamiento MLM continuado. Esa expansión es la innovación central: acerca la segmentación a la morfología del amárico y reduce la proporción de palabras divididas en subtokens latinos irrelevantes.
 
-El entrenamiento se ejecutó en una GPU NVIDIA A100 de 40 GB, con una configuración fija: longitud máxima de secuencia de 256 tokens, tamaño de lote de 32, 4 épocas, tasa de aprendizaje de 2e-5 con decaimiento lineal y 10% de warmup, weight decay de 0,01, clipping de gradiente a 1,0 y optimizador AdamW. Se usó precisión bf16 y se entrenaron todos los parámetros. Cada una de las cinco semillas (42–46) se entrenó de forma independiente con la misma configuración, y se garantizó la reproducibilidad bit a bit mediante `enable_full_determinism` y variables de entorno específicas. Los resultados reportados son la media y desviación estándar de las cinco ejecuciones sobre el split de test.
+El fine-tuning se realizó sobre MasakhaNER amárico con una única configuración: longitud máxima 256, batch 32, 4 épocas, learning rate 2e-5 con decaimiento lineal y 10 % de warmup, weight decay 0,01, clipping de gradiente 1,0, optimizador AdamW (β₁ 0,9, β₂ 0,999, ε 1e-8), precisión bf16 y todos los parámetros entrenables, sobre una NVIDIA A100. Los cinco runs son reproducibles bit a bit mediante `enable_full_determinism`, `CUBLAS_WORKSPACE_CONFIG=:4096:8` y `dataloader_num_workers=0`. No se realizó búsqueda de hiperparámetros ni se documenta RLHF/DPO, algo esperable en una tarea discriminativa.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en amárico: identifica personas (PER), organizaciones (ORG), lugares (LOC) y fechas (DATE) en texto arbitrario.
-- Clasificación de tokens con etiquetas BIO: cada token recibe una etiqueta de inicio (B-), continuación (I-) o fuera de entidad (O).
-- Manejo de textos con caracteres Ge'ez gracias al vocabulario extendido, que mejora la tokenización frente a modelos multilingües estándar.
-- Inferencia interactiva: permite introducir texto amárico y obtener los spans de entidades predichos, aunque las predicciones sobre entradas arbitrarias no reproducen necesariamente las métricas del benchmark.
-- Reproducibilidad: se ofrecen cinco checkpoints (uno por semilla) para análisis de varianza y estudios de robustez.
-- Integración con el ecosistema Hugging Face Transformers: carga sencilla mediante `AutoTokenizer` y `AutoModelForTokenClassification`.
-
-No se incluyen capacidades de generación de texto, tool calling, agentes, visión ni audio, ya que se trata de un modelo exclusivamente discriminativo para clasificación de tokens.
+- Reconocimiento de entidades nombradas en amárico para cuatro tipos: persona (PER), organización (ORG), localización (LOC) y fecha (DATE), en esquema BIO de 9 clases.
+- Clasificación a nivel de token con alineación palabra-subtoken mediante `word_ids`, tal como muestra el ejemplo de uso del autor.
+- Procesamiento de texto con tokenización previa por palabras (`is_split_into_words=True`), adecuada para entrada ya segmentada.
+- Extracción de spans de entidad sobre texto arbitrario en amárico para tareas de demostración.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo thinking, visión ni audio.
+- Capacidad multilingüe limitada: el modelo base cubre amárico y tigriña, pero el fine-tuning solo se caracterizó en amárico.
 
 ## Casos de uso
 
-- Extracción de entidades en noticias amáricas: permite identificar automáticamente personas, organizaciones, lugares y fechas en artículos periodísticos, facilitando la construcción de bases de datos de eventos y análisis de tendencias.
-- Procesamiento de documentos históricos y religiosos: muchos corpus en amárico provienen de dominios religiosos y noticiosos; el modelo puede ayudar a digitalizar y estructurar información de manuscritos o archivos.
-- Sistemas de búsqueda semántica: al extraer entidades, se pueden indexar documentos por personas, lugares u organizaciones, mejorando la recuperación de información en amárico.
-- Asistencia a traductores y lingüistas: la identificación de entidades puede servir como paso previo en flujos de traducción automática o anotación manual, reduciendo el esfuerzo humano.
-- Análisis de redes sociales y textos cortos: aunque el modelo se entrenó con secuencias de hasta 256 tokens, puede aplicarse a mensajes breves en amárico para detectar menciones a entidades.
-- Evaluación comparativa de modelos para lenguas de bajos recursos: al ser un checkpoint público con cinco semillas, sirve como referencia para investigaciones sobre NER en lenguas etíopes y para validar nuevas técnicas de extensión de vocabulario.
+- Extracción de entidades en noticias amáricas: el modelo identifica personas, organizaciones y localizaciones en artículos, útil para construir índices temáticos o grafos de entidades sobre corpus periodísticos en amárico.
+- Anonimización y seudonimización de documentos: detectar spans PER en informes o historiales antes de compartirlos, sustituyéndolos por marcadores; la etiqueta PER permite localizar nombres propios de forma automática.
+- Enriquecimiento de bases de datos gubernamentales o de ONG: procesar registros textuales en amárico para poblar campos estructurados de organización y localización, reduciendo la introducción manual de datos.
+- Normalización de fechas en documentos: la clase DATE permite extraer expresiones temporales de comunicados y actas para su conversión a formato estructurado en pipelines de digitalización.
+- Monitorización de medios y análisis de cobertura: agregar menciones de ORG y LOC a lo largo del tiempo para medir presencia de instituciones en la prensa amárica.
+- Preprocesado para sistemas de búsqueda o RAG en amárico: usar las entidades detectadas como metadatos filtrables junto a embeddings, mejorando la recuperación sobre documentación en esta lengua.
+- Etiquetado asistido para anotación humana: generar preanotaciones BIO sobre nuevos corpus amáricos y revisarlas manualmente, aprovechando la reproducibilidad de los cinco checkpoints para estimar el desacuerdo entre semillas.
 
 ## Benchmarks y rendimiento
 
-El modelo reporta resultados sobre el split de test de MasakhaNER (amárico), obtenidos con cinco semillas independientes. La media y desviación estándar son las siguientes:
+Evaluación sobre el split de test de MasakhaNER (amárico), media ± desviación típica de cinco semillas:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
 | Entity-F1 | 63,47 ± 1,48 |
 | Macro-F1 | 74,23 ± 1,22 |
 | Accuracy | 94,13 ± 0,26 |
 
-Estos resultados provienen de la evaluación de los cinco checkpoints publicados, no de inferencia interactiva. No se proporcionan comparaciones con otros modelos en la información disponible, aunque el trabajo asociado (paper aceptado en LM4UC @ IJCAI 2026) presenta comparativas con baselines de XLM-R sin extensión de vocabulario.
+El autor indica que estas cifras provienen de la evaluación de cinco semillas y no de la inferencia interactiva. No se han publicado en la información disponible resultados comparativos frente a otros modelos en la misma tabla; la model card menciona que las comparaciones de línea base del artículo son de una sola semilla.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos oficiales de VRAM ni GPU en la documentación del modelo.
-- Dado que se basa en XLM-R base (aproximadamente 278 millones de parámetros), la inferencia en precisión fp32 requiere alrededor de 1,1 GB de VRAM solo para los pesos, por lo que es ejecutable en GPUs de consumo como NVIDIA GTX 1060 (6 GB), RTX 2060, RTX 3060, etc.
-- Con cuantización (por ejemplo, int8 o int4), el consumo puede reducirse por debajo de 1 GB, permitiendo incluso ejecución en CPU con herramientas como llama.cpp u ONNX Runtime.
-- Para fine-tuning adicional se recomienda una GPU con al menos 16 GB de VRAM (por ejemplo, A100, RTX 4090, V100) para manejar el lote de 32 con secuencias de 256 tokens.
-- Opciones de despliegue: Hugging Face Transformers (Python), ONNX Runtime, TensorRT, y cualquier framework compatible con safetensors.
-- La latencia de inferencia no está documentada, pero al tratarse de un modelo de tamaño medio, es del orden de decenas de milisegundos por secuencia en GPUs modernas.
+- VRAM estimada para inferencia: no disponible de forma explícita; al derivar de XLM-R base con vocabulario ampliado, la inferencia en fp32 requiere del orden de varios GB y en fp16/bf16 aproximadamente la mitad, aunque el autor no publica cifras.
+- GPU de referencia para entrenamiento: 1× NVIDIA A100-PCIE-40GB, según la model card.
+- GPU recomendadas para inferencia: A100 o H100 para lotes grandes; tarjetas consumer con 8-16 GB (RTX 3060, 4070, 4080, 4090) son suficientes para inferencia en precisión reducida con secuencias de hasta 256 tokens.
+- Despliegue: compatible con el ecosistema `transformers` y con `endpoints_compatible`; puede servirse con Text Generation Inference no aplica (es encoder), pero sí con servidores de inferencia tipo TorchServe, FastAPI + transformers o infraestructura de Hugging Face Inference Endpoints. No se documenta soporte GGUF/llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas directas con otros modelos NER para amárico en la información proporcionada. El modelo se posiciona como una mejora sobre XLM-R base gracias a la extensión de vocabulario, pero no se publican números de XLM-R base sobre MasakhaNER en la model card. Alternativas genéricas como mBERT o AfriBERTa podrían usarse como referencia, pero no se reportan resultados en este repositorio. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VEXMLM-Amharic-NER | no disponible (XLM-R ampliado, vocab 280.002) | 256 | NER amárico (MasakhaNER) | Apache 2.0 | Hugging Face, 5 semillas |
+| XLM-R base fine-tuned para NER amárico | ~278M (referencia de la familia) | 512 | NER multilingüe | MIT/Apache según checkpoint | Amplia en Hugging Face |
+| AfroXLMR-based NER | ~278M (referencia) | 512 | NER lenguas africanas | MIT | Hugging Face |
+| mBERT fine-tuned para NER amárico | ~178M (referencia) | 512 | NER multilingüe | Apache 2.0 | Hugging Face |
+
+No se dispone en la información proporcionada de resultados de estos modelos comparables sobre MasakhaNER amárico con la misma configuración, por lo que no se ofrece una comparación numérica de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo está fine-tuneado exclusivamente para amárico; su rendimiento en otras lenguas Ge'ez (como tigriña) no está caracterizado, aunque la base VEXMLM las cubre parcialmente.
-- Los corpus de entrenamiento provienen mayoritariamente de dominios religiosos y noticiosos, por lo que el modelo puede reflejar sesgos y distribuciones propias de esos ámbitos, y su comportamiento en otros dominios (por ejemplo, lenguaje coloquial o técnico) es desconocido.
-- No se realizó búsqueda de hiperparámetros; la configuración es única y las comparaciones con baselines en el paper son de una sola semilla, lo que limita la generalización de las conclusiones.
-- Las predicciones sobre texto arbitrario en la inferencia interactiva no reproducen necesariamente las métricas del benchmark, que se obtienen sobre el split de test de MasakhaNER.
-- El tamaño del repositorio (6,0 GB) se debe a los cinco checkpoints; cada uno por separado ocupa aproximadamente 1,2 GB en fp32, lo que debe tenerse en cuenta para su descarga y almacenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos de la licencia de los datos subyacentes (MasakhaNER) si se redistribuyen resultados.
+- Fine-tuning exclusivo en amárico sobre MasakhaNER; el rendimiento en otros idiomas, dominios o esquemas de etiquetas no está caracterizado.
+- El modelo base cubre amárico y tigriña; otras lenguas de escritura ge'ez no formaron parte del preentrenamiento.
+- El texto de preentrenamiento es de origen no documentado y licencia desconocida; incluye traducciones religiosas junto a prosa web general, por lo que el modelo puede reflejar esas distribuciones y sus sesgos.
+- Estudio de configuración única: no hubo búsqueda de hiperparámetros y las comparaciones de línea base del artículo son de una sola semilla.
+- Riesgo de alucinación y de falsos positivos en la detección de entidades fuera del dominio de MasakhaNER; las predicciones sobre texto arbitrario son demostraciones y no reproducen el benchmark.
+- Límite de 256 tokens por secuencia, insuficiente para documentos largos sin fragmentación previa.
+- La licencia Apache 2.0 permite uso comercial, pero la procedencia incierta de los datos de preentamiento introduce un riesgo jurídico que conviene evaluar antes de un despliegue en producción.
+- Cifras de rendimiento moderadas (Entity-F1 63,47) que exigen revisión humana en flujos críticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hailay/VEXMLM-Amharic-NER
-- Modelo base VEXMLM: https://huggingface.co/Hailay/VEXMLM
-- Repositorio oficial (código, lanzador de entrenamiento y evaluación): https://github.com/hailaykidu/VEXMLM
-- Paper asociado (aceptado en LM4UC @ IJCAI 2026): "Expanding the Lexicon of Ge'ez Based African Languages: A Comparative Study of Amharic and Tigrinya" (Teklehaymanot, Yadeta, Nejdl)
+- Modelo base: https://huggingface.co/Hailay/VEXMLM
+- Repositorio oficial: https://github.com/hailaykidu/VEXMLM
+- Publicación asociada: Teklehaymanot, Yadeta y Nejdl, "Vocabulary Expansion for Low-Resource African Languages: A Case Study in Amharic and Tigrinya", LM4UC Workshop, IJCAI 2026.

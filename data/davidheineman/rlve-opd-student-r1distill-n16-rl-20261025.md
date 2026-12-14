@@ -2,99 +2,96 @@
 
 ## Resumen
 
-`davidheineman/rlve-opd-student-R1Distill-n16-rl-20261025` es un ajuste fino de investigación publicado por David Heineman (Stanford) sobre `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`. Se trata de los pesos finales del experimento de escalado de datos RLVE, en el que se entrenó a un conjunto de actores desde cero (sin herencia de pesos entre ellos) mediante RL conjunto con GRPO sobre 16 entornos de entrenamiento con dificultad equilibrada.
+El modelo `rlve-opd-student-R1Distill-n16-rl-20261025` es un ajuste fino por aprendizaje por refuerzo (GRPO, Group Relative Policy Optimization) del modelo destilado DeepSeek-R1-Distill-Qwen-1.5B, publicado por el usuario davidheineman en Hugging Face. Forma parte de un experimento de "ciencia de datos de RL" (science-of-rl-data) orientado a comparar la destilación de razonamiento en 16 tareas distintas. El resultado es un estudiante de 1.500 millones de parámetros que hereda la arquitectura Qwen2 del modelo base y añade un entrenamiento con señales de recompensa para tareas de razonamiento.
 
-El modelo no es un asistente de propósito general ni un lanzamiento de producto: es un artefacto de experimentación (0 descargas y 0 likes en el momento de redactar esta ficha) pensado para estudiar cómo escala el aprendizaje por refuerzo con el número de entornos y de rollouts. El nombre del repositorio hace referencia a "OPD" (on-policy distillation), pero la model card describe explícitamente el método como RL conjunto con GRPO, sin destilación de un profesor en el bucle de entrenamiento.
+El interés del modelo es principalmente de investigación: permite estudiar cómo el RL sobre un modelo destilado afecta al comportamiento de razonamiento en un conjunto acotado de tareas. No es un modelo de propósito general ni un lanzamiento de producto; la model card es mínima y remite a un identificador alternativo (`davidheineman/r1-1.5b-grpo-16-tasks`) en el fragmento de código de ejemplo.
 
-Con 1.777.088.000 parámetros (~1,78 B) y un repositorio de 3,6 GB, ocupa el segmento de modelos pequeños que caben en una única GPU de consumo. Su interés actual es metodológico: documenta de forma trazable el presupuesto de entrenamiento (64.000 rollouts, actualización de checkpoint 499) y enlaza la ejecución de Weights & Biases, lo que lo convierte en material útil para reproducir experimentos de RL, no para desplegarlo como modelo de producción.
+La información publicada es escasa: no se detallan licencia, idiomas, composición del dataset de RL ni resultados de benchmarks. Cualquier evaluación de producción debería partir de una validación propia sobre el checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de la familia Qwen2 (etiqueta `qwen2` en el repositorio) |
-| Parametros totales | 1.777.088.000 (~1,78 B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repositorio solo publica pesos en safetensors (sin GGUF, GPTQ ni AWQ) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (familia Qwen2, según tags) |
+| Parametros totales | no disponible (modelo base de 1.5B según nombre del base_model) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no confirmada; el base Qwen2 suele soportar 32k, pero no se indica en la ficha) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, junto con tokenizer y ficheros de configuracion |
-| Modelo base | deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B |
-| Tamano del repositorio | 3,6 GB |
+| Formato de pesos | safetensors (transformers) |
+| Base model | deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B |
 | Pipeline | text-generation |
-| Libreria | transformers |
-| Fecha de creacion | 2026-10-25 |
+| Tamaño del repo | 3.6 GB |
+| Descargas / likes | 23 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer denso decoder-only de la familia Qwen2 con ~1,78 B de parametros, inicializado a partir de `DeepSeek-R1-Distill-Qwen-1.5B`. No se introducen cambios estructurales documentados en la model card; el repositorio contiene únicamente pesos, tokenizer y configuración, sin estado de optimizador ni de dataloader.
+El modelo se construye sobre DeepSeek-R1-Distill-Qwen-1.5B, un destilado de DeepSeek-R1 sobre la arquitectura Qwen2 (transformer decoder-only con atención causal estándar). Sobre ese punto de partida se aplica un entrenamiento de refuerzo con GRPO en un conjunto de 16 tareas de razonamiento, según indica la model card ("GRPO student — 16 reasoning tasks"). El nombre del repositorio (`n16-rl`) es coherente con esa configuración de 16 tareas.
 
-El entrenamiento se describe como RL conjunto con GRPO sobre 16 entornos, con dificultad fija y equilibrada (etiquetas 0/1). La generación usa 1024 tokens iniciales más una continuación configurada de 128 tokens para forzar la respuesta. El presupuesto total fue de 64.000 rollouts, correspondientes a la actualización de checkpoint 499 (indexada desde cero). La validación se ejecutó cada 50 actualizaciones con 32 prompts y 8 respuestas por prompt, y adicionalmente sobre un conjunto compartido de 32 prompts de entornos no vistos; las muestras de validación no computan en el presupuesto de entrenamiento. Todos los detalles de configuración y la lista de entornos están en `training_run.json` y `training_config.yaml` dentro del repositorio, y la curva de entrenamiento en el run de W&B enlazado.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, la función de recompensa ni si hubo etapas adicionales de SFT o DPO. Tampoco se documentan innovaciones técnicas propias (decodificación especulativa, atención lineal, etc.). El valor del checkpoint es experimental: sirve para comparar el efecto del RL frente al modelo destilado original en tareas de razonamiento acotadas.
 
 ## Capacidades
 
-- Generación de texto condicionada a prompt, en formato conversacional (etiqueta `conversational`).
-- Razonamiento estilo cadena de pensamiento heredado del proceso de destilación de DeepSeek-R1 sobre el que se construye el modelo base.
-- Resolución de tareas verificables en los 16 entornos de entrenamiento del experimento RLVE, con respuestas de hasta 128 tokens tras la fase de generación inicial.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el entrenamiento es de un turno por episodio.
-- Capacidades multilingües: no disponibles como dato; la model card no declara idiomas.
-- Capacidades especiales (visión, audio, modo thinking explícito): no documentadas.
+- Generación de texto conversacional (tag `conversational`).
+- Razonamiento multi-paso orientado a tareas científicas y matemáticas, heredado del destilado de R1 y reforzado con GRPO.
+- Razonamiento con etiquetas think (el modelo base DeepSeek-R1-Distill emplea ese formato de cadena de pensamiento).
+- Compatible con text-generation-inference y endpoints (tags `text-generation-inference`, `endpoints_compatible`).
+- Soporte de tool calling: no disponible / no documentado.
+- Soporte de agentes: no documentado.
+- Capacidades multilingües: no documentadas.
+- Visión o audio: no soportado (modelo solo de texto).
 
 ## Casos de uso
 
-- Reproducción del experimento RLVE: el repositorio incluye `training_run.json` y `training_config.yaml`, de modo que un investigador puede reentrenar el mismo estudiante con idéntico presupuesto de 64.000 rollouts y comparar curvas contra el run de W&B publicado.
-- Baseline de estudiante en experimentos de on-policy distillation: al partir del mismo modelo base y del mismo protocolo de generación (1024 + 128 tokens), sirve como referencia para medir la ganancia de añadir un profesor en el bucle.
-- Estudio de escalado de datos en RL: con 16 entornos fijos y dificultad balanceada 0/1, permite aislar el efecto del número de entornos frente al número de rollouts en modelos de ~1,8 B.
-- Generación de datos de razonamiento en dominios controlados: útil para producir rollouts etiquetables automáticamente dentro de los entornos de entrenamiento, no para conocimiento abierto.
-- Ablaciones de GRPO en modelos pequeños: al ser un checkpoint final con actualización conocida (499) y validación cada 50 pasos, facilita comparar hiperparámetros de RL sin reentrenar desde cero.
-- Prototipado en una sola GPU de consumo: con ~1,8 B de parámetros se puede servir en una RTX 3060 de 12 GB en bf16 y en GPUs de 8 GB con cuantización de 4 bits, lo que abarata la iteración sobre el pipeline de evaluación.
-- Docencia y formación en RL para LLMs: el par estudiante/profesor del mismo autor y la trazabilidad del run lo hacen adecuado como ejemplo práctico de un ciclo completo de entrenamiento con recompensas verificables.
+- Investigación en ciencia del RL: comparar el efecto de GRPO sobre un destilado de 1.5B frente al checkpoint original en las 16 tareas del experimento, midiendo precisión y formato de respuesta.
+- Evaluación de destilación de razonamiento: usar el modelo como estudiante en pipelines de destilación y analizar la transferencia de cadenas de pensamiento desde modelos mayores.
+- Generación de soluciones matemáticas paso a paso: el formato de razonamiento con etiquetas think permite extraer trazas intermedias para análisis educativo o de depuración.
+- Prototipado rápido en local: con 1.5B de parámetros y pesos safetensors de 3.6 GB, cabe en GPUs de consumo para experimentos de bajo coste.
+- Baseline en experimentos de RL: servir como referencia "post-RL" frente a otros estudiantes del mismo conjunto de tareas en estudios comparativos.
+- Generación de texto conversacional en entornos de investigación: integrable vía transformers o TGI para pruebas de diálogo controladas.
+- Fine-tuning posterior: al ser un checkpoint transformers estándar, puede servir de inicialización para nuevos experimentos de SFT o RL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de los entornos de entrenamiento; solo describe el protocolo de validación (32 prompts, 8 respuestas por prompt, cada 50 actualizaciones, más un conjunto de 32 prompts de entornos no vistos) y enlaza el run de Weights & Biases como única fuente de métricas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~7,1 GB en fp32, ~3,6 GB en bf16/fp16 (coincide con el tamaño del repositorio), ~1,8 GB en int8 y ~1,0-1,2 GB en 4 bits, sin contar caché KV ni activaciones.
-- GPU recomendadas: cualquier GPU con al menos 8 GB para bf16 con contexto moderado (RTX 3060 Ti, RTX 4060 Ti, RTX 3070); A100/H100 no son necesarias y solo aportan throughput.
-- Cabe en GPU de consumo: sí. En bf16 entra en RTX 3060 12 GB, RTX 4070/4080 y RTX 4090; en 4 bits entra en GPUs de 6-8 GB.
-- Opciones de despliegue: `transformers` (soporte nativo del repositorio), vLLM y TGI (la etiqueta `text-generation-inference` está presente). Para llama.cpp u Ollama sería necesario convertir previamente a GGUF, ya que no se publican pesos cuantizados.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en fp16: en torno a 3 GB para pesos, más overhead de activaciones y caché KV; presupuesto realista de 4-6 GB según longitud de contexto.
+- En cuantización de 8 bits: aproximadamente 1.5-2 GB de pesos; en 4 bits, en torno a 1 GB (estimaciones a partir del tamaño del base, no verificadas para este checkpoint).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para uso local; A100/H100 solo si se necesita throughput alto o lotes grandes.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 8 GB o más en fp16, y en 6 GB con cuantización.
+- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (tag `text-generation-inference`), vLLM y llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (`rlve-opd-student-R1Distill-n16-rl`) | ~1,78 B | no disponible | RL conjunto (GRPO) sobre 16 entornos, 64.000 rollouts | no disponible | 0 descargas, 0 likes; pesos y config en safetensors |
-| `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` (base) | ~1,78 B | no disponible en esta ficha | Destilacion supervisada de DeepSeek-R1 sobre Qwen2 | no disponible en esta ficha (consultar la model card original) | Modelo publico ampliamente distribuido |
-| `davidheineman/rlve-opd-teacher-R1Distill-108-NANDResultCounting-20261025` | no disponible | no disponible | Profesor del mismo programa RLVE, entrenado sobre 108 entornos | no disponible | Publicado por el mismo autor; descargas no consultadas |
-| Qwen2.5-1.5B-Instruct (alternativa de tamano comparable) | ~1,54 B | 32.768 tokens (ampliable por configuracion) | Preentrenamiento + SFT + preferencias | Apache 2.0 | Muy extendido, con variantes GGUF y quantizadas |
+| rlve-opd-student-R1Distill-n16-rl | 1.5B (base) | no disponible | GRPO sobre destilado R1 | no disponible | Hugging Face (23 descargas) |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | 32k (según ficha del base) | Destilación de R1 sobre Qwen2 | MIT (según ficha del base) | Hugging Face, ampliamente usado |
+| Qwen2.5-1.5B-Instruct | 1.5B | 32k (según ficha del base) | SFT + preferencias | Apache 2.0 | Hugging Face |
+| DeepSeek-R1-Distill-Qwen-7B | 7B | 32k (según ficha del base) | Destilación de R1 | MIT | Hugging Face |
 
-La comparación relevante es contra el modelo base: este checkpoint añade una fase de RL con GRPO sobre 16 entornos, pero no publica métricas que permitan cuantificar la mejora. Frente a Qwen2.5-1.5B-Instruct, la diferencia práctica es la licencia (aquí no declarada) y el propósito (investigación vs. asistente generalista).
+La comparativa se basa en las fichas públicas de los modelos base y alternativas; los datos de rendimiento del checkpoint objeto de esta ficha no están publicados.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial. Cualquier despliegue en producción requiere aclarar primero los términos, que además heredan los del modelo base.
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad en tareas estándar; el modelo puede degradarse respecto al base fuera de los 16 entornos de entrenamiento.
-- Sobreajuste al formato del experimento: el entrenamiento usa 128 tokens de continuación forzada, lo que puede sesgar la longitud y el estilo de las respuestas y limitar la generación de salidas largas.
-- Dominio estrecho: los entornos son tareas verificables con dificultad balanceada; el modelo no está optimizado para diálogo abierto, conocimiento factual ni código en producción.
-- Riesgo de alucinación: al ser un derivado de un modelo destilado de razonamiento de 1,5 B, la generación de hechos y citas no verificables es esperable, especialmente fuera de los entornos entrenados.
-- Idiomas no declarados: no hay garantía de calidad multilingüe; conviene evaluar empíricamente antes de usarlo en castellano.
-- Contexto no documentado: no se especifica la ventana máxima en esta ficha; hay que leer `config.json` en el repositorio antes de dimensionar la caché KV.
-- Artefacto de investigación: 0 descargas y 0 likes, sin mantenimiento ni soporte; no hay estado de optimizador ni de dataloader, por lo que no se puede reanudar el entrenamiento, solo reiniciarlo.
-- Posible confusión de nomenclatura: el nombre indica OPD (on-policy distillation) pero la model card describe RL conjunto con GRPO; conviene no asumir que incorpora un profesor en el bucle.
-- Sesgos heredados: al inicializarse desde DeepSeek-R1-Distill-Qwen-1.5B, arrastra los sesgos del corpus de preentrenamiento de Qwen2 y del proceso de destilación de R1, no evaluados en esta publicación.
+- Model card mínima: no hay información sobre dataset, recompensas ni metodología detallada del GRPO aplicado.
+- Licencia no disponible: no se puede confirmar el uso comercial; hay que contactar con el autor o consultar la ficha del base (MIT) con cautela.
+- Idiomas no documentados: no se garantiza un comportamiento multilingüe correcto.
+- Riesgo de alucinación propio de modelos de 1.5B, especialmente en tareas fuera de las 16 usadas en el entrenamiento.
+- El ajuste por RL sobre un conjunto acotado de tareas puede degradar el rendimiento en dominios no cubiertos (olvido catastrófico parcial).
+- Contexto no confirmado: no se debe asumir la ventana del base sin verificarla empíricamente.
+- Checkpoint experimental con 23 descargas y 0 likes: sin validación comunitaria ni reportes de terceros.
+- El identificador del código de ejemplo (`davidheineman/r1-1.5b-grpo-16-tasks`) difiere del ID del repositorio; verificar cuál es el artefacto correcto antes de integrarlo.
+- No apto para producción sin evaluación propia y sin claridad sobre la licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/davidheineman/rlve-opd-student-R1Distill-n16-rl-20261025
+- Hugging Face: https://huggingface.co/davidheineman/rlve-opd-student-R1Distill-n16-rl-20261025
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Run de entrenamiento en Weights & Biases: https://wandb.ai/david-heineman/rl-data-scaling-students-v1/runs/5e9cc392
-- Modelo profesor del mismo programa: https://huggingface.co/davidheineman/rlve-opd-teacher-R1Distill-108-NANDResultCounting-20261025
-- Coleccion de runs RLVE finalizados: https://huggingface.co/collections/davidheineman/rlve-finished-scratch-runs
-- Sitio personal del autor: https://davidheineman.com/index.html
-- Perfil del autor en Stanford: https://profiles.stanford.edu/davidheineman
-- Documentacion de on-policy distillation en verl: https://verl.readthedocs.io/en/latest/algo/opd.html
+- Identificador alternativo citado en la model card: https://huggingface.co/davidheineman/r1-1.5b-grpo-16-tasks
+- Paper de DeepSeek-R1: https://arxiv.org/abs/2501.12948
+- Repositorio DeepSeek-R1: https://github.com/deepseek-ai/DeepSeek-R1

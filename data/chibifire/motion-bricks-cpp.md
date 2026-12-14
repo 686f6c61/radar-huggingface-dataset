@@ -2,83 +2,92 @@
 
 ## Resumen
 
-Motion-bricks.cpp es un port en C++23/GGML del modelo NVIDIA MotionBricks, desarrollado por chibifire en el entorno localai-org. No es un modelo de lenguaje: es un sistema de generacion de animacion esqueletica para humanoides que predice tokens de pose, decodifica el VQ y produce movimiento de 34 articulaciones con traducciones de raiz. El objetivo es ejecutar el camino de inferencia G1 de MotionBricks en CPU y Vulkan sin depender de NVIDIA CUDA, con una interfaz C estable que permite integrarlo desde Go/PureGo sin cgo.
+motion-bricks.cpp es un port a C++23 y GGML de NVIDIA MotionBricks, el componente de generacion de movimiento humano del proyecto GR00T-WholeBodyControl de NVIDIA. Lo desarrolla el usuario chibifire y su objetivo es permitir la inferencia del modelo en CPU y en Vulkan sin depender del stack original de Python y CUDA, exponiendo una ABI C estable pensada para su consumo desde PureGo. El repositorio incluye el codigo C++, una cabecera C, un wrapper C++, el binding de Go, una demo Go/Three.js, scripts de conversion y tests de paridad.
 
-El modelo resuelve el problema de generar animaciones de cuerpo completo controlables por estilo, orientacion y movimiento, y es relevante ahora porque democratiza el acceso a un modelo de NVIDIA que originalmente requiere infraestructura propietaria. El modelo publicado tiene exactamente 183.148.382 parametros aprendidos en formato F32 en un bundle GGUF de 0,73 GB. El port implementa el pipeline completo para los estilos G1 preprocesados: carga GGUF, planificacion de raiz/duracion, prediccion de tokens de pose, decodificacion VQ, conversion de caracteristicas 418/414/413, alineacion de estilo y salida de animacion esqueletica.
+No se trata de un modelo de lenguaje, sino de un modelo de animacion esqueletica: implementa de extremo a extremo la ruta de inferencia G1 con batch uno, que abarca la carga estricta de GGUF, la planificacion de raiz y duracion, la prediccion de tokens de pose, la decodificacion VQ, la conversion de features, la alineacion de estilo y la salida de animacion esqueletica. CPU y Vulkan comparten la misma API publica y toman las mismas decisiones de duracion y tokens de pose en la suite de referencia.
+
+Su relevancia actual es de nicho pero concreta: permite ejecutar MotionBricks en entornos sin GPU NVIDIA, integrarlo en aplicaciones Go con CGO desactivado y verificar la paridad numerica frente a la implementacion upstream fijada en una revision concreta. El bundle loader valida la revision upstream, la identidad de los checkpoints, el numero de tensores y parametros y la topologia de articulaciones antes de aceptar un modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Prediccion autoregresiva de tokens de pose con VQ decoding y alineacion de estilo (port de NVIDIA MotionBricks, camino G1) |
-| Parametros totales | 183.148.382 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; requiere al menos 4 frames de contexto G1 |
-| Tipos de cuantizacion | F32 (GGUF de 0,73 GB); no se documentan cuantizaciones de menor precision |
-| Idiomas soportados | No disponible; no es un modelo de lenguaje, es un modelo de generacion de movimiento |
-| Licencia | Apache License 2.0 (codigo fuente); NVIDIA Open Model License para pesos y distribuciones GGUF/estilos |
-| Formato de pesos | GGUF y safetensors (intermedios) |
+| Arquitectura | no disponible (modelo de generacion de movimiento esqueletico con prediccion de tokens de pose y decodificacion VQ; port C++23/GGML) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible; el build por defecto descarga el GGUF F32 del modelo G1 |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | codigo fuente Apache 2.0; pesos y distribuciones GGUF y de estilo bajo NVIDIA Open Model License |
+| Formato de pesos | GGUF (modelo G1) y assets de estilo `.mbstyle` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo original no se documenta en detalle en la informacion disponible. El port implementa el pipeline de inferencia de NVIDIA MotionBricks para el camino G1: carga estricta de GGUF, planificacion de raiz/duracion, prediccion de tokens de pose, decodificacion VQ, conversion de caracteristicas 418/414/413, alineacion de estilo y salida de animacion esqueletica. La topologia esqueletica valida y usa un arbol de parentesco de 34 articulaciones.
+El repositorio no entrena ningun modelo: es una reimplementacion de inferencia. La tuberia implementada cubre la carga de un GGUF estricto, la planificacion de raiz y duracion, la prediccion de tokens de pose, la decodificacion VQ, la conversion de features, la alineacion de estilo y la emision de animacion esqueletica. La ABI C usa exclusivamente escalares de ancho fijo, punteros y handles opacos en heap, y ninguna excepcion de C++ cruza la frontera de la ABI. En tiempo de ejecucion el llamante carga un modelo y uno o varios assets `.mbstyle`, crea un agente, fija movimiento, orientacion y estilo, y llama a `mb_agent_plan` y `mb_agent_advance`.
 
-No se proporcionan datos sobre el conjunto de entrenamiento original de MotionBricks, ni se mencionan procesos de RLHF o DPO. La innovacion tecnica de este proyecto esta en la implementacion: un port C++23/GGML que funciona en CPU y Vulkan, con una API C estable basada en escalares de ancho fijo, punteros y handles opacos, sin que ninguna excepcion C++ cruce el limite de ABI. El proyecto incluye un submodulo de GGML, descarga de pesos verificada por SHA-256 y validacion de identidad de checkpoint antes de aceptar un modelo.
+Los pesos proceden de NVIDIA MotionBricks dentro de NVlabs/GR00T-WholeBodyControl, en la revision `a0732b642c0333077e127a2f56ab0014c196bca4`, y la conversion a GGUF y los primitivos de estilo provienen de LocalAI-io/MotionBricks-G1-GGML, con el commit de Hugging Face `cc2a47603dbc203a4f18f35dd06ed3611833f506` fijado por defecto. El proceso de build descarga y verifica con SHA-256 el GGUF F32 de G1 y los bundles de estilo en `generated/`, y admite compilacion offline con `-DMOTIONBRICKS_DOWNLOAD_MODELS=OFF`. La validacion de integridad del bundle comprueba revision upstream, identidades de checkpoint, recuentos de tensores y parametros y topologia de articulaciones. No se documentan en la informacion disponible datos de entrenamiento, numero de tokens ni uso de RLHF o DPO, ya que corresponden al modelo original de NVIDIA y no a este port.
 
 ## Capacidades
 
-- Generacion de animacion esqueletica de cuerpo completo: produce traducciones de raiz en F32 con forma `[frames,3]` y rotaciones locales XYZW con forma `[frames,34,4]`.
-- Planificacion de movimiento multi-paso: crea un agente de movimiento mediante `mb_agent_plan`, que recibe movimiento, orientacion y estilo, y genera un chunk de animacion. Al avanzar el playback con `mb_agent_advance`, el modelo usa el movimiento generado como siguiente contexto para replanificar.
-- Alineacion de estilo: soporta los 15 estilos G1 preprocesados originales, convertidos a archivos `.mbstyle`.
-- Inferencia en CPU y Vulkan: el mismo codigo y API publica se ejecutan en ambos backends y preservan las mismas decisiones de duracion y tokens de pose en la suite de referencia.
-- ABI C estable para PureGo: los bindings Go cargan la biblioteca compartida nativa sin cgo ni `import "C"`.
-- Validacion de pesos y manifiestos: el cargador valida la revision upstream, identidad de checkpoint, roles de componentes, recuento de tensores, parametros, formas y topologia de 34 articulaciones.
-- Construccion reproducible: soporta CMake con presets debug y asan-ubsan, asi como entorno Nix para desarrollo.
+- Generacion de movimiento esqueletico para el robot humanoide G1, con planificacion de trayectoria de raiz y duracion.
+- Prediccion de tokens de pose y decodificacion VQ para reconstruir poses articulares.
+- Alineacion de estilo mediante assets `.mbstyle`, permitiendo modificar el caracter del movimiento sin cambiar el modelo base.
+- Control en tiempo de ejecucion de movimiento, orientacion y estilo a traves de la API de agente.
+- Inferencia en CPU y en Vulkan con la misma API publica y decisiones identicas en la suite de referencia.
+- ABI C estable con escalares de ancho fijo, punteros y handles opacos, consumible desde PureGo con `CGO_ENABLED=0`.
+- Validacion estricta de bundles: revision upstream, checkpoints, tensores, parametros y topologia de articulaciones.
+- No soporta generacion de texto, codigo, matematicas, vision, tool calling ni razonamiento multi-paso; no es un modelo de lenguaje.
+- No se documentan capacidades multilingues ni modos especiales de pensamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Animacion de personajes en videojuegos: el modelo puede generar movimientos de caminar, girar y cambiar de estilo en tiempo real; al ejecutarse en CPU y Vulkan es viable para motores multiplataforma y para prototipos en equipos sin GPU NVIDIA.
-- Control de robots humanoides: para un robot de tipo G1, el agente planifica movimientos de cuerpo completo y puede replanificar usando el movimiento generado como contexto, lo que permite integrarlo en bucles de control en tiempo real.
-- Simulacion de robotica: la ruta CPU con GGML permite reproducir comportamientos de MotionBricks en entornos de simulacion que no tienen acceso a aceleracion por GPU, facilitando pruebas batch en CI.
-- Investigacion en animacion por IA: el repositorio ofrece el pipeline completo, incluyendo conversion de pesos, validacion de checkpoint, tests y herramientas de inspeccion; es util para estudiar el comportamiento del modelo sin depender de los binarios propietarios de NVIDIA.
-- Integracion desde Go/PureGo: la ABI C estable y los bindings PureGo permiten construir aplicaciones de escritorio o servidores web en Go que cargan la biblioteca compartida en tiempo de ejecucion, sin necesidad de compilador C.
-- Prototipos de visualizacion con Three.js: la demo interactiva renderiza el esqueleto de 34 articulaciones y los fantasmas de keyframes objetivo; puede usarse como base para herramientas de autor o para validacion visual de animaciones en navegador.
-- Reutilizacion de estilos de movimiento: los 15 estilos G1 convertidos a `.mbstyle` se pueden intercambiar sin recompilar el modelo, lo que permite experimentar con variantes de caminar, estilo zombi o giros en un mismo pipeline.
+- Control de animacion de un humanoide G1 en simulacion: el agente recibe movimiento, orientacion y estilo, y `mb_agent_plan` junto con `mb_agent_advance` producen la secuencia de poses esqueleticas frame a frame, adecuado porque implementa la ruta de inferencia completa del modelo original.
+- Integracion en aplicaciones Go sin CGO: el binding PureGo carga `libmotionbricks` en tiempo de ejecucion y permite compilar con `CGO_ENABLED=0`, util para desplegar en entornos con toolchains restringidos.
+- Prototipado de estilos de locomocion: cargando distintos assets `.mbstyle` sobre el mismo modelo G1 se pueden comparar variantes de movimiento sin reentrenar, gracias a la etapa de alineacion de estilo.
+- Ejecucion en hardware sin GPU NVIDIA: la ruta Vulkan y la ruta CPU cubren equipos donde el stack CUDA original no esta disponible, manteniendo paridad de decisiones con la referencia.
+- Visualizacion web interactiva: la demo Go/Three.js sirve como base para previsualizar animaciones en navegador y validar la salida esqueletica antes de integrarla en un pipeline mayor.
+- Verificacion de paridad en CI: los tests de paridad y la comprobacion de identidad de checkpoints y topologia permiten detectar regresiones numericas o bundles corruptos en integracion continua.
+- Investigacion sobre ports de modelos de movimiento: el codigo, la documentacion de formatos (`docs/FORMATS.md`) y el diseño (`docs/IMPLEMENTATION.md`) sirven de referencia para portar otros modelos de GR00T a GGML.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente afirma que CPU y Vulkan toman las mismas decisiones de duracion y tokens de pose en la suite de referencia, sin cifras de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no hay cifras oficiales. Los pesos F32 ocupan alrededor de 0,73 GB; para inferencia en Vulkan se estima una VRAM de 1-2 GB sumando activaciones, dependiendo del numero de frames planificados.
-- GPU recomendadas: cualquier GPU con soporte Vulkan, por ejemplo NVIDIA RTX 2060 o superior, AMD RX 6000 o superior, y algunas iGPU integradas. No se requiere CUDA.
-- CPU: la ruta CPU usa GGML y necesita memoria RAM del orden de 1-2 GB para los pesos y activaciones.
-- Opciones de despliegue: compilacion nativa con CMake (presets debug/asan-ubsan), biblioteca compartida `libmotionbricks` con API C, CLI `motionbricks-cli`, bindings Go/PureGo y demo web con Three.js.
-- Latencia y throughput: no disponibles; no se aportan mediciones en la documentacion.
+- VRAM estimada: no disponible; el build por defecto usa el GGUF F32 del modelo G1 y no se publican tamanos ni cuantizaciones alternativas.
+- GPU recomendadas: no disponible; la ruta Vulkan es generica y no se enumeran modelos concretos (A100, H100, RTX 4090 u otros).
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible, aunque la existencia de una ruta Vulkan y una ruta CPU sugiere que no se requiere hardware NVIDIA de datacenter.
+- Opciones de despliegue: CLI `motionbricks-cli`, biblioteca `libmotionbricks` cargada dinamicamente, binding PureGo y demo Go/Three.js. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
+- Notas de build: CMake con presets `debug`, tests mediante `ctest`, descarga y verificacion SHA-256 de pesos en `generated/`, y `nix develop` para NixOS.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion no incluye metricas ni datos sobre modelos alternativos de generacion de movimiento. La unica referencia directa es el NVIDIA MotionBricks original, del que este port utiliza los mismos pesos, pero no se aportan resultados comparativos de rendimiento ni de calidad.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| motion-bricks.cpp (este repo) | Port C++23/GGML de MotionBricks G1 para CPU y Vulkan | no disponible | no disponible | Codigo Apache 2.0; pesos NVIDIA Open Model License | Hugging Face (chibifire/motion-bricks.cpp) |
+| NVIDIA MotionBricks (upstream) | Implementacion original en NVlabs/GR00T-WholeBodyControl | no disponible | no disponible | NVIDIA Open Model License | GitHub NVlabs |
+| LocalAI-io/MotionBricks-G1-GGML | Pesos convertidos a GGUF y primitivos de estilo | no disponible | no disponible | NVIDIA Open Model License | Hugging Face |
+
+No se dispone de datos de rendimiento comparables entre estas implementaciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El codigo fuente esta bajo Apache License 2.0, pero los pesos originales de NVIDIA y las distribuciones GGUF y de estilos estan bajo NVIDIA Open Model License; es obligatorio revisar las condiciones para uso comercial, atribucion, terminos de IA fiable y cumplimiento comercial.
-- El pipeline cubre solo los estilos G1 preprocesados originales. La conversion directa de modelos GLB de Kimodo a `.mbstyle` queda como trabajo de integracion posterior.
-- No hay informacion sobre sesgos conocidos ni evaluaciones de seguridad. Como modelo generativo de movimiento, puede producir poses o animaciones no plausibles si no se valida en el contexto de uso.
-- No se han publicado benchmarks exhaustivos, por lo que el rendimiento y la calidad no pueden compararse objetivamente con otros generadores de movimiento.
-- El modelo no es un modelo de lenguaje: no soporta tool calling, function calling, generacion de texto, vision ni audio.
-- En compilaciones sin descarga de modelos hay que gestionar manualmente los bundles locales; el proceso de descarga verifica los manifiestos con SHA-256, pero la ausencia de red puede bloquear la construccion inicial.
-- Para uso en control de robots o sistemas de seguridad critica, hay que añadir capas de validacion externa, ya que el modelo no garantiza seguridad de movimiento ni cumple requisitos de certificacion.
+- Ambito restringido: solo implementa la ruta de inferencia G1 con batch uno; no cubre otros cuerpos, batch mayor que uno ni tareas ajenas a la animacion esqueletica.
+- Sin datos publicados de rendimiento: no hay cifras de latencia, throughput ni comparativas numericas frente a la implementacion original.
+- Dependencia de una revision upstream fijada: el loader rechaza bundles que no coincidan en revision, checkpoints, recuentos o topologia, lo que exige regenerar el bundle si se actualiza el modelo original.
+- Licencia dividida: el codigo es Apache 2.0, pero los pesos y las distribuciones GGUF y de estilo quedan bajo NVIDIA Open Model License, con condiciones propias para uso comercial que deben revisarse antes de produccion.
+- Componentes de terceros con licencias propias, incluidos los archivos vendorizados de Three.js en la demo.
+- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni mantenimiento comunitario.
+- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni razonamiento; cualquier expectativa en ese sentido es un error de categoria.
+- Riesgo de alucinacion y sesgos: no aplica en el sentido habitual de modelos de lenguaje, pero la salida de movimiento puede ser fisicamente invalida o inestable y requiere validacion en simulacion antes de usarse en un robot real.
+- Sin informacion sobre idiomas, cuantizaciones alternativas ni requisitos minimos de hardware.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/chibifire/motion-bricks.cpp
-- Repositorio en GitHub: https://github.com/localai-org/motion-bricks.cpp
-- Guia de demo: https://github.com/localai-org/motion-bricks.cpp/blob/main/docs/DEMO.md
-- Diseno liderado por humanos: https://github.com/localai-org/motion-bricks.cpp/blob/main/docs/motions-bricks.md
-- Esquema y plan de implementacion: https://github.com/localai-org/motion-bricks.cpp/blob/main/docs/IMPLEMENTATION.md
-- Formatos versionados: https://github.com/localai-org/motion-bricks.cpp/blob/main/docs/FORMATS.md
-- Referencia upstream fijada: https://github.com/localai-org/motion-bricks.cpp/blob/main/reference/README.md
-- Pesos GGUF publicados por LocalAI-io: https://huggingface.co/LocalAI-io/MotionBricks-G1-GGML
-- Upstream de NVIDIA MotionBricks: https://github.com/NVlabs/GR00T-WholeBodyControl
+- Codigo upstream de NVIDIA MotionBricks: https://github.com/NVlabs/GR00T-WholeBodyControl/tree/a0732b642c0333077e127a2f56ab0014c196bca4/motionbricks
+- Pesos convertidos y primitivos de estilo: https://huggingface.co/LocalAI-io/MotionBricks-G1-GGML
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Documentacion interna del repositorio (no enlazada en la model card): `docs/DEMO.md`, `docs/FORMATS.md`, `docs/IMPLEMENTATION.md`, `FORK_PROVENANCE.md`, `reference/README.md`

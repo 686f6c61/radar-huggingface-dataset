@@ -2,57 +2,51 @@
 
 ## Resumen
 
-Backup2026-11-27-Lffyfx-Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF es una publicacion de terceros distribuida por el usuario meltingfeet en Hugging Face, derivada del modelo base unsloth/Qwen4-35B-A3B-GGUF. Se trata de una cuantizacion en formato GGUF de un modelo de arquitectura MoE (mixture of experts) de la familia Qwen, con capacidades multimodales (image-text-to-text) y una variante declarada como "uncensored" y "Genesis". El modelo cuenta con 34.660.610.688 parametros totales y un repo de 175,9 GB, lo que refleja la presencia de multiples niveles de cuantizacion.
+Backup2026-11-27-Lffyfx-Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF es una distribucion en formato GGUF publicada por el usuario meltingfeet a partir del modelo base unsloth/Qwen4-35B-A3B-GGUF. Se trata de una variante afinada y "uncensored" (sin las capas de rechazo habituales) de un modelo Qwen de arquitectura MoE (mezcla de expertos) con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones de parametros activos por token, segun se deduce del sufijo "35B-A3B". El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto.
 
-El interes tecnico de esta ficha es limitado pero relevante como caso de estudio: se trata de un artefacto de backup con muy poca traccion (3 descargas, 0 likes), publicado bajo licencia Apache 2.0 pero con acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de descargarlo. La nomenclatura mezcla referencias a "Qwen3.6" en el nombre del repo y "Qwen4" en el modelo base, lo que introduce ambiguedad sobre la version real subyacente.
+El modelo se distribuye exclusivamente en formato GGUF, con cuantizaciones generadas mediante imatrix (importante para preservar calidad en cuantizaciones bajas), y esta pensado para ejecucion local en llama.cpp y entornos compatibles con endpoints. El repositorio ocupa 175,9 GB, lo que refleja la presencia de multiples niveles de cuantizacion del mismo modelo base. La licencia declarada es Apache 2.0, aunque el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-La relevancia actual es marginal para produccion, pero ilustra practicas habituales en el ecosistema open source: reempaquetado de cuantizaciones GGUF con calibracion imatrix, etiquetado multimodal y variantes "uncensored" que eliminan total o parcialmente los ajustes de alineacion del modelo original. No se dispone de model card sustantiva ni de resultados de benchmarks publicados en la informacion proporcionada.
+La relevancia de esta ficha es limitada pero concreta: se trata de una publicacion con muy poca traccion (3 descargas, 0 likes) y nomenclatura poco convencional ("Backup2026-11-27", "Genesis"), lo que sugiere un artefacto de respaldo o una publicacion experimental mas que un modelo de referencia. No obstante, para quien busque una variante sin censura de un MoE Qwen multimodal en GGUF, es un punto de partida a evaluar con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) transformer, multimodal (image-text-to-text) |
-| Parametros totales | 34.660.610.688 (34,66 B) |
-| Parametros activos | no disponible |
+| Arquitectura | MoE (mezcla de expertos), transformer, multimodal (image-text-to-text) |
+| Parametros totales | 34.660.610.688 (~34,7 B) |
+| Parametros activos | ~3 B (deducido del sufijo "A3B"; no confirmado en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (multiples niveles; repo de 175,9 GB), calibracion imatrix |
+| Tipos de cuantizacion | GGUF con imatrix (niveles concretos no disponibles) |
 | Idiomas soportados | en, zh, multilingual |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
-| Modelo base | unsloth/Qwen4-35B-A3B-GGUF |
-| Acceso | restringido (gated) |
-| Pipeline | image-text-to-text |
-| Tamano del repo | 175,9 GB |
-| Descargas / likes | 3 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo subyacente es un MoE de la familia Qwen con capacidades multimodales (etiquetas qwen4_moe, moe, vision, multimodal, image-text-to-text). El sufijo "A3B" en el nombre sugiere aproximadamente 3 mil millones de parametros activos por token, aunque este dato no se confirma de forma explicita en la informacion proporcionada y debe tratarse como inferencia a partir de la nomenclatura, no como especificacion verificada. Los parametros totales reales ascienden a 34,66 B.
+El modelo base es un Qwen de cuarta generacion (etiquetado como "Qwen4" en los metadatos y como "Qwen3.6" en el nombre del repositorio, una discrepancia de nomenclatura no resuelta en la informacion disponible) con arquitectura MoE. La etiqueta "qwen4_moe" y el sufijo "35B-A3B" apuntan a un diseno de mezcla de expertos con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. El pipeline image-text-to-text y las etiquetas "vision" y "multimodal" confirman que incorpora un codificador visual para procesar imagenes junto con texto.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset, procesos de RLHF/DPO ni innovaciones tecnicas especificas del modelo base. La publicacion de meltingfeet es una cuantizacion GGUF con calibracion imatrix (etiqueta imatrix presente), lo que tipicamente mejora la fidelidad de la cuantizacion respecto a calibraciones genericas. La etiqueta "uncensored" indica que se han eliminado o reducido los ajustes de alineacion del modelo original, y "Genesis" parece ser una denominacion propia del publicador sin significado tecnico documentado. No hay informacion sobre el proceso de entrenamiento o fine-tuning adicional aplicado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO en el modelo base. La variante publicada por meltingfeet se presenta como "uncensored", lo que implica que se han eliminado o reducido los comportamientos de rechazo, presumiblemente mediante un proceso de fine-tuning o ablacion, aunque el metodo concreto no esta documentado en la informacion proporcionada. La cuantizacion se ha realizado con imatrix, una tecnica que calibra los pesos cuantizados con datos de activacion para minimizar la perdida de calidad, especialmente en niveles de 4 bits o inferiores. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta conversational).
-- Procesamiento multimodal image-text-to-text: acepta imagenes y texto como entrada.
-- Razonamiento y generacion en ingles y chino, con soporte multilingue adicional declarado.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que sugiere integracion con APIs tipo OpenAI.
-- Arquitectura MoE, que permite activar solo una fraccion de los parametros por token.
-- Capacidades de tool calling / function calling: no confirmadas en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Modo thinking explicito: no confirmado (la model card no esta disponible en la informacion proporcionada).
-- Capacidades de audio: no disponibles.
+- Generacion de texto conversacional multi-turno, segun la etiqueta "conversational".
+- Razonamiento y respuesta a instrucciones en ingles, chino y otros idiomas (multilingual).
+- Procesamiento de imagenes junto con texto (image-text-to-text), con capacidad de describir, responder preguntas sobre imagenes o extraer informacion visual.
+- Capacidades de codigo y matematicas: no confirmadas explicitamente en la informacion, pero plausibles en un Qwen de esta generacion; se indican como no verificadas.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Modo "uncensored": ausencia o reduccion de rechazos ante peticiones que el modelo base rechazaria.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que facilita su despliegue en infraestructuras de inferencia estandar.
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales: el modelo acepta entradas image-text-to-text, por lo que puede emplearse para describir imagenes, responder preguntas sobre capturas de pantalla o extraer informacion de documentos escaneados en fase de experimentacion.
-- Investigacion sobre alineacion y censura: al ser una variante "uncensored", resulta util para estudiar el comportamiento de modelos sin los filtros habituales, comparando respuestas frente al modelo base alineado en tareas de evaluacion de sesgos.
-- Despliegue local con llama.cpp u Ollama: el formato GGUF y la calibracion imatrix permiten ejecutar el modelo en hardware de consumo con cuantizaciones agresivas (Q4_K_M, Q5_K_M), aunque el tamano total de 34,66 B limita las opciones reales.
-- Experimentacion con arquitecturas MoE: util para investigadores que quieran medir el comportamiento de un MoE de ~35 B con activaciones reducidas en tareas de generacion y razonamiento, comparando throughput frente a modelos densos equivalentes.
-- Generacion bilingue ingles-chino: para aplicaciones de traduccion o atencion al cliente en ambos idiomas, aprovechando el soporte declarado de en y zh.
-- Base para fine-tuning posterior: al estar bajo Apache 2.0 y en formato GGUF, sirve como punto de partida para experimentos de destilacion o adaptacion, aunque la conversion desde GGUF a safetensors anade complejidad.
-- Evaluacion de riesgos en produccion: como caso de prueba para pipelines de moderacion, ya que un modelo "uncensored" permite verificar si los filtros de salida funcionan correctamente ante respuestas no alineadas.
+- Procesamiento local de documentos con imagenes: el modelo puede recibir una pagina escaneada o una captura y generar texto descriptivo o extraer contenido, ejecutandose en GGUF sobre llama.cpp en hardware de gama alta de consumo. Es adecuado por su naturaleza multimodal y su formato cuantizado.
+- Asistente conversacional sin filtros para investigacion: en entornos de estudio sobre comportamiento de modelos, la variante uncensored permite observar respuestas sin capas de rechazo, util para analisis de sesgos y alineacion.
+- Generacion de descripciones de imagenes en pipelines de accesibilidad: integrado via API compatible con endpoints, puede generar texto alternativo para imagenes en catalogos o repositorios.
+- Prototipado de agentes multimodales: aunque el soporte de tool calling no esta confirmado, su condicion de MoE con ~3 B activos permite iterar rapidamente en local antes de escalar a un modelo mayor.
+- Traduccion y generacion multilingue (en/zh/multilingual): util para contenidos que requieran alternar entre ingles, chino y otros idiomas en un mismo flujo.
+- Experimentacion con cuantizaciones imatrix: el repositorio incluye multiples niveles GGUF, lo que permite comparar calidad frente a tamano en un mismo modelo, un caso de uso metodologico para quien evalua tecnicas de cuantizacion.
+- Despliegue en entornos con restricciones de privacidad: al ser ejecutable en local, los datos no salen del equipo, adecuado para prototipos con informacion sensible.
 
 ## Benchmarks y rendimiento
 
@@ -60,38 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo de 34,66 B en GGUF, una cuantizacion Q4_K_M ocupa aproximadamente 20-22 GB, Q5_K_M en torno a 24-26 GB y Q8_0 cerca de 37 GB. Estas cifras son estimaciones basadas en el tamano de parametros, no datos publicados por el autor.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para cuantizaciones altas y contexto largo; RTX 4090 (24 GB) solo para cuantizaciones Q4 o inferiores con contexto reducido; RTX 3090 (24 GB) en las mismas condiciones.
-- Cabe en GPU de consumo: parcialmente. Una RTX 4090 o 3090 puede ejecutar cuantizaciones Q4 con contexto limitado; para contexto largo o cuantizaciones superiores se requiere offloading a RAM o GPUs profesionales.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (para GGUF con soporte limitado), TGI (no soporta GGUF de forma nativa), servidores compatibles con endpoints OpenAI.
-- Latencia y throughput: no disponibles. La arquitectura MoE con ~3 B de parametros activos (segun nomenclatura, no confirmado) deberia ofrecer throughput superior a un denso de 35 B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: depende del nivel de cuantizacion. Para ~34,7 B parametros totales, una cuantizacion Q4_K_M requeriria del orden de 20-22 GB de VRAM o RAM unificada; Q8 rondaria los 35-37 GB; FP16 superaria los 65 GB. Estas cifras son estimaciones basadas en el tamano del modelo, no datos publicados.
+- GPU recomendadas: para cuantizaciones altas, A100 80 GB o H100; para Q4, una RTX 4090 (24 GB) podria ser suficiente en el limite, y una RTX 3090 (24 GB) tambien.
+- Cabe en GPU de consumo: probablemente si, en cuantizaciones Q4 o inferiores sobre GPU con 24 GB, o mediante offloading parcial a CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints (la etiqueta "endpoints_compatible" lo indica). vLLM y TGI no estan confirmados para GGUF multimodal en la informacion disponible.
+- Latencia y throughput: no disponibles. Al ser MoE con ~3 B activos, el throughput por token deberia ser notablemente superior al de un denso de 35 B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Acceso |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Backup2026-11-27-Lffyfx-Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF | 34,66 B (MoE) | no disponible | Apache 2.0 | GGUF | Gated |
-| unsloth/Qwen4-35B-A3B-GGUF (modelo base) | ~35 B (MoE) | no disponible | Apache 2.0 (presumible) | GGUF | Publico |
-| Qwen2.5-VL-32B (referencia de familia) | 32 B (denso) | 128 K (tipico) | Apache 2.0 | safetensors, GGUF | Publico |
-| Mixtral 8x7B (referencia MoE) | 46,7 B (12,9 B activos) | 32 K | Apache 2.0 | safetensors, GGUF | Publico |
+| Este modelo (Qwen3.6-35B-A3B Uncensored Genesis GGUF) | ~34,7 B totales, ~3 B activos | no disponible | apache-2.0 | GGUF | Variante uncensored, multimodal, acceso gated |
+| unsloth/Qwen4-35B-A3B-GGUF (base) | ~34,7 B totales, ~3 B activos | no disponible | no disponible | GGUF | Modelo base oficial de cuantizacion; sin modificacion uncensored |
+| Qwen denso de ~32 B (generacion anterior) | ~32 B densos | no disponible | no disponible | safetensors/GGUF | Mayor coste de inferencia al activar todos los parametros |
 
-La comparativa con Qwen2.5-VL-32B y Mixtral 8x7B es orientativa: no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa. La principal diferencia frente al modelo base es la variante "uncensored" y la calibracion imatrix; frente a alternativas densas, la ventaja teorica del MoE es el menor coste de inferencia por token.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede impedir su uso automatizado en pipelines de CI/CD.
-- Procedencia incierta: el nombre del repo menciona "Qwen3.6" mientras que el modelo base declarado es "Qwen4"; esta discrepancia no esta resuelta en la informacion disponible.
-- Variante "uncensored": la eliminacion de alineacion incrementa el riesgo de generar contenido toxico, ilegal o peligroso; no es apta para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos conocidos: no documentados en la informacion disponible; los sesgos del modelo base Qwen probablemente persisten y pueden amplificarse al eliminar la alineacion.
-- Idiomas: soporte confirmado de en y zh; el resto de idiomas declarados como "multilingual" no estan verificados, y el castellano no aparece explicitamente.
-- Sin model card sustantiva: no hay informacion sobre contexto maximo, datos de entrenamiento ni limitaciones documentadas por el autor.
-- Traccion minima: 3 descargas y 0 likes, sin validacion de la comunidad; no se recomienda para produccion sin evaluacion propia.
-- Licencia Apache 2.0: permite uso comercial, pero el acceso gated y la falta de garantias del publicador trasladan todo el riesgo al usuario.
-- Repo de 175,9 GB: la descarga completa es costosa; conviene descargar solo el archivo GGUF del nivel de cuantizacion deseado.
+- La variante "uncensored" elimina o reduce los rechazos de seguridad, lo que incrementa el riesgo de generar contenido danino, sesgado o ilegal; no es adecuada para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
+- La discrepancia de nomenclatura ("Qwen3.6" en el nombre frente a "Qwen4" en los metadatos) genera incertidumbre sobre la version real del modelo base.
+- No se documentan la longitud de contexto ni los niveles de cuantizacion concretos incluidos en el repositorio.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar.
+- La licencia Apache 2.0 permite uso comercial, pero al tratarse de una modificacion no oficial del modelo base, conviene verificar que la licencia del modelo original se mantiene y que la variante uncensored no incumple sus terminos.
+- Publicacion con muy poca traccion (3 descargas, 0 likes) y nombre que sugiere un respaldo experimental; no hay garantia de mantenimiento ni soporte.
+- Idiomas: el soporte multilingue esta declarado, pero la calidad fuera de en/zh no esta verificada.
+- El soporte de tool calling y de agentes no esta confirmado, lo que limita su uso en pipelines automatizados complejos sin validacion previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/meltingfeet/Backup2026-11-27-Lffyfx-Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Paper referenciado en tags (arxiv:2605.29843): https://arxiv.org/abs/2605.29843
+- Paper referenciado en los tags (arxiv:2605.29843): https://arxiv.org/abs/2605.29843 (no verificado en la informacion disponible)

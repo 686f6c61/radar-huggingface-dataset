@@ -2,49 +2,46 @@
 
 ## Resumen
 
-Bilge-gemma3-27b-translate es un modelo de traduccion automatica derivado de Gemma 3 27B, desarrollado originalmente por BILGEM-AI (Instituto de Investigacion de Tecnologias de la Informacion y Seguridad de Turquia, dependiente del TUBITAK). El modelo esta especializado en traduccion bidireccional entre turco (tr) e ingles (en), partiendo de la base multimodal y multilingue de Gemma 3 y aplicando un ajuste fino supervisado sobre pares de traduccion.
+`papurcu-Bilge-gemma3-27b-translate-mlx-8bit` es una cuantizacion en 8 bits, en formato MLX, del modelo `BILGEM-AI/Bilge-gemma3-27b-translate`, un modelo de traduccion derivado de la familia Gemma 3 de 27.000 millones de parametros y ajustado por BILGEM-AI para tareas de traduccion entre turco e ingles. Lo publica el usuario `yusufpapurcu` en Hugging Face y esta pensado para ejecutarse en hardware Apple Silicon mediante la libreria MLX.
 
-La version aqui descrita es una cuantizacion de 8 bits en formato MLX, publicada por el usuario yusufpapurcu, pensada para ejecucion en hardware Apple Silicon mediante el framework MLX de Apple. El repositorio pesa 28,7 GB y contiene 27.009.346.304 parametros totales en safetensors. Se trata de un derivado comunitario, no oficial, del modelo original de BILGEM-AI.
-
-Su relevancia radica en dos factores: por un lado, ofrece una ruta de despliegue local en Macs con chip M-series para un modelo de 27B especializado en traduccion, un caso de uso donde la calidad linguistica importa mas que la generacion creativa; por otro, el acceso esta restringido (gated) y sujeto a la licencia Gemma, lo que condiciona su uso comercial.
+El modelo hereda la arquitectura Gemma 3 (transformer decoder-only con atencion local/global intercalada) y la licencia Gemma. Su relevancia radica en ofrecer una version cuantizada a 8 bits que reduce el peso del repositorio a unos 28,7 GB, facilitando la inferencia local en equipos con memoria unificada de Apple. El acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Gemma 3 27B) |
-| Parametros totales | 27.009.346.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (Gemma 3 27B soporta hasta 128K tokens, pero la ficha del derivado no lo confirma) |
-| Tipos de cuantizacion | 8 bits (MLX), segun el nombre del repositorio |
-| Idiomas soportados | turco (tr), ingles (en) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (formato MLX) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3) |
+| Parametros totales | 27B (segun el nombre del modelo base; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits (MLX) |
+| Idiomas soportados | Turco (tr), ingles (en) |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 3 27B, un transformer decoder-only de Google DeepMind con atencion por ventanas deslizantes y atencion global intercaladas, disenado para contexto largo y capacidades multimodales (vision). Sobre esa base, BILGEM-AI aplico un ajuste fino orientado a traduccion turco-ingles, aunque la informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo parte de Gemma 3, un transformer decoder-only con atencion por ventanas locales y globales, normalizacion RMSNorm y activaciones GeGLU. Sobre esa base, `BILGEM-AI/Bilge-gemma3-27b-translate` fue ajustado especificamente para traduccion turco-ingles, segun indican los tags del repositorio (`translation`, `tr`, `en`).
 
-La version de yusufpapurcu es una conversion a MLX con cuantizacion de 8 bits, lo que reduce el peso desde los aproximadamente 54 GB en bf16 hasta los 28,7 GB del repositorio. No se dispone de informacion sobre la innovacion tecnica del ajuste fino original, ni sobre el proceso de calibracion de la cuantizacion.
+La version aqui descrita es una cuantizacion post-entrenamiento a 8 bits realizada con MLX, orientada a reducir huella de memoria en Apple Silicon. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el ajuste del modelo base.
 
 ## Capacidades
 
-- Traduccion bidireccional turco-ingles, tanto en direccion tr→en como en→tr.
-- Generacion de texto conversacional en turco e ingles.
-- Hereda de Gemma 3 la capacidad de manejar contextos largos, aunque el limite efectivo del derivado no esta documentado.
-- Soporte de tool calling y function calling: no confirmado para este derivado.
-- Razonamiento multi-paso y uso como agente: no confirmado.
-- Capacidades multimodales (vision): el modelo base las tiene, pero el ajuste fino de traduccion y la cuantizacion no garantizan que se conserven.
-- Modo thinking explicito: no disponible.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Traduccion entre turco e ingles, tarea principal para la que fue ajustado.
+- Razonamiento y comprension de texto en los dos idiomas soportados.
+- Capacidades heredadas de Gemma 3 (generacion general, codigo, matematicas) aunque no verificadas en esta variante de traduccion.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica turco-ingles: el modelo puede procesar parrafos largos y mantener terminologia consistente en un dominio acotado, aprovechando el ajuste fino especifico.
-- Localizacion de interfaces y cadenas de software: util para equipos que mantienen productos con version turca e inglesa y necesitan traducciones coherentes entre releases.
-- Atencion al cliente bilingue: gestion de conversaciones multi-turno donde el usuario alterna turco e ingles, con contexto suficiente para mantener el hilo.
-- Traduccion de articulos y contenido editorial: para medios o blogs que publican en ambos idiomas y requieren un primer borrador de calidad antes de la revision humana.
-- Preprocesamiento de datasets multilingues: traduccion masiva de corpus turcos a ingles para alimentar pipelines de entrenamiento o analisis, ejecutable localmente en Apple Silicon.
-- Investigacion en traduccion automatica: como linea base ajustada para comparar con modelos genericos en el par tr-en, especialmente en entornos con requisitos de privacidad que impiden usar APIs en la nube.
+- Traduccion automatica turco-ingles en local: el modelo puede traducir documentos, correos o contenido web en equipos Apple Silicon sin depender de APIs externas, gracias a su cuantizacion MLX de 8 bits.
+- Traduccion en pipelines editoriales: integracion en flujos de localizacion de contenido donde se requiera traducir lotes de texto entre turco e ingles manteniendo coherencia terminologica.
+- Atencion al cliente bilingue: generacion de respuestas en turco e ingles para soporte tecnico o comercial, aprovechando el formato conversacional del modelo.
+- Preprocesado de datos multilingues: traduccion de datasets turcos a ingles para alimentar modelos de analisis o entrenamiento posteriores.
+- Prototipado en investigacion NLP: evaluacion local de sistemas de traduccion neuronal sin infraestructura de GPU dedicada, usando MLX en macOS.
+- Generacion de contenido bilingue: redaccion de articulos, fichas de producto o documentacion tecnica en ambos idiomas con un unico modelo.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +49,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: al menos 32 GB de memoria unificada para cargar los 28,7 GB de pesos en 8 bits, mas overhead de contexto y cache KV.
-- Hardware objetivo: Apple Silicon con MLX (chips M1/M2/M3/M4 Pro, Max o Ultra). Un Mac con 36 GB o mas de memoria unificada es el minimo practico; 64 GB o mas recomendable para contextos largos.
-- GPU NVIDIA: no es la ruta nativa de este repositorio (formato MLX). Para CUDA habria que usar el modelo base en otro formato.
-- Cabe en GPU consumer: en el ecosistema Apple, si, en configuraciones Max/Ultra. En NVIDIA consumer (RTX 4090 con 24 GB) no cabria en 8 bits sin offloading.
-- Opciones de despliegue: MLX (mlx-lm) es la via directa; para otras plataformas habria que reconvertir desde el modelo base.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repositorio ocupa 28,7 GB en formato MLX 8 bits; se necesita memoria unificada suficiente para cargar los pesos mas el overhead de inferencia (aproximadamente 30-35 GB).
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (Mac Studio o MacBook Pro con 36 GB o mas). No esta pensado para GPUs NVIDIA al usar el formato MLX.
+- Cabe en GPU de consumo: si, en equipos Apple con 36 GB o mas de memoria unificada. En GPUs NVIDIA consumer no es directamente compatible sin reconversion.
+- Opciones de despliegue: MLX (libreria nativa del formato). Otras opciones como vLLM, llama.cpp, Ollama o TGI no son compatibles directamente con pesos MLX sin conversion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Bilge-gemma3-27b-translate (MLX 8-bit) | 27B | no disponible | tr, en | Gemma | Gated en HF |
-| Gemma 3 27B (base) | 27B | 128K | multilingue | Gemma | Publico en HF |
-| NLLB-200 (Meta) | hasta 54B | 512 tokens | 200 idiomas | CC-BY-NC | Publico en HF |
-| Helsinki-NLP opus-mt-tr-en | ~75M | 512 tokens | tr, en | CC-BY | Publico en HF |
+| papurcu-Bilge-gemma3-27b-translate-mlx-8bit | 27B (8-bit) | No disponible | tr, en | Gemma | MLX safetensors |
+| BILGEM-AI/Bilge-gemma3-27b-translate | 27B | No disponible | tr, en | Gemma | safetensors (original) |
+| Gemma 3 27B (Google) | 27B | No disponible | multilingue | Gemma | safetensors, GGUF |
 
-Frente a Gemma 3 27B, este derivado sacrifica cobertura multilingue y multimodalidad a cambio de especializacion en tr-en. Frente a NLLB-200, ofrece un tamano menor y una licencia mas permisiva para uso comercial (Gemma permite uso comercial con condiciones), pero cubre solo dos idiomas. Frente a los modelos opus-mt de Helsinki-NLP, la diferencia de tamano es de dos ordenes de magnitud, con la calidad esperada a favor del modelo grande en textos complejos.
+La diferencia principal frente al modelo base es la cuantizacion a 8 bits en MLX, que reduce el peso a 28,7 GB y permite inferencia en Apple Silicon. Frente a Gemma 3 27B original, esta variante esta especializada en traduccion turco-ingles.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar las condiciones de Hugging Face y de la licencia Gemma antes de descargar.
-- Licencia Gemma: el uso comercial esta permitido con condiciones (atribucion, restricciones de uso aceptable); conviene revisar los terminos antes de integrarlo en produccion.
-- Solo cubre turco e ingles: no es un modelo multilingue general pese a su base.
-- Riesgo de alucinacion en traduccion: como todo modelo generativo, puede inventar contenido en pasajes ambiguos, terminos tecnicos poco frecuentes o entradas muy largas.
-- Sesgos heredados: el ajuste fino no elimina los sesgos del corpus de entrenamiento original de Gemma 3.
-- Cuantizacion de 8 bits: puede degradar ligeramente la calidad frente al modelo en bf16, especialmente en matices gramaticales del turco (aglutinante y sensible a sufijos).
-- Formato MLX: no es directamente portable a CUDA sin reconversion.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad para este derivado concreto.
-- Repositorio comunitario: no es una publicacion oficial de BILGEM-AI ni de Google, por lo que el soporte y las actualizaciones no estan garantizados.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
+- Licencia Gemma: el uso comercial esta sujeto a los terminos de la licencia Gemma, que incluyen condiciones y restricciones de uso aceptable.
+- Ambito linguistico limitado: solo turco e ingles; no se garantiza calidad en otros idiomas.
+- Cuantizacion a 8 bits: puede implicar una ligera perdida de calidad frente al modelo original en precision completa.
+- Formato MLX: no es portable a entornos CUDA sin conversion previa.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir traducciones inexactas o contenido inventado, especialmente en textos tecnicos o ambiguos.
+- Sin datos de benchmarks publicados: no es posible verificar el rendimiento frente a alternativas con cifras objetivas.
+- Recuento de parametros no verificado: el tamano de 27B se infiere del nombre del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/yusufpapurcu/papurcu-Bilge-gemma3-27b-translate-mlx-8bit
+- Hugging Face: https://huggingface.co/yusufpapurcu/papurcu-Bilge-gemma3-27b-translate-mlx-8bit
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-gemma3-27b-translate
-- Framework MLX: https://github.com/ml-explore/mlx
-- Gemma 3 (Google DeepMind): https://huggingface.co/google/gemma-3-27b-it
-- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms

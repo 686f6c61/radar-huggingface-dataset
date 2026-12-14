@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Blackfrost-AI_Cyber-Frost-35B-basalt es un paquete de pesos cuantizados del modelo Blackfrost-AI/Cyber-Frost-35B, un fine-tune de Qwen/Qwen4-35B-A3B, empaquetado por el usuario geoffsym para el motor de inferencia Basalt. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de precisión mixta pensada para ejecutarse en GPUs NVIDIA Blackwell (arquitectura sm_120) con requisitos de VRAM muy contenidos. El repositorio ocupa 34,4 GB y el fichero principal pesa 32,02 GiB.
+Cyber Frost 35B en formato Basalt es una conversión cuantizada del modelo Blackfrost-AI/Cyber-Frost-35B, un fine-tune de Qwen/Qwen4-35B-A3B. Lo publica el usuario geoffsym y está empaquetado con la librería Basalt, un motor de inferencia orientado a GPUs NVIDIA Blackwell (sm_120). El modelo es de tipo MoE (mixture of experts) con capacidades multimodales image-text-to-text, es decir, acepta imágenes y texto como entrada y genera texto.
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE) de la familia Qwen4, con 35B parámetros totales y 3B activos por token (la nomenclatura A3B lo indica). El pack incorpora expertos enrutados en NVFP4, proyecciones densas y cabeza de salida en int8, hiperconexiones en FP8, tabla n-gram en IQ4_NL, torre de visión en BF16 y un drafter de decodificación especulativa (DFlash2). El pipeline declarado es image-text-to-text, por lo que admite entradas multimodales de imagen y texto.
+El paquete no distribuye los pesos en el formato original del modelo base, sino en dos variantes de precisión reducida pensadas para el motor Basalt: NVFP4 (32,02 GiB) y MXFP8 (57,62 GiB). Ambas incluyen el drafter DFlash 2 y la capa MTP del checkpoint para decodificación especulativa, y permiten servir el modelo con una ventana de contexto de hasta 1.048.576 tokens. La relevancia de esta publicación es práctica: ofrece una vía para ejecutar un modelo de 35B con activación dispersa en GPUs de consumo con 16 GB de VRAM, a costa de depender de un runtime muy específico.
 
-La relevancia de esta ficha es doble: por un lado documenta un formato de despliegue muy específico (Basalt 0.7.0 o superior) y, por otro, demuestra que un modelo MoE de 35B con ventana de contexto de hasta 1.048.576 tokens puede servirse en una GPU de consumo de 16 GB. La licencia es Apache 2.0, lo que facilita el uso comercial, aunque la disponibilidad real depende del soporte del motor Basalt y del hardware Blackwell.
+La licencia es Apache 2.0, heredada del modelo base y de Qwen4-35B-A3B. El repositorio tiene 96,3 GB de tamaño total y 57 descargas en el momento de la consulta. La información pública sobre el fine-tune original (composición del dataset, proceso de alineación, idiomas) no está disponible en la model card de esta conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Qwen4), con torre de vision y drafter especulativo DFlash2 |
-| Parametros totales | 35B (según nomenclatura del modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (según nomenclatura A3B) |
-| Longitud de contexto | Hasta 1.048.576 tokens (configurado con `--max-context 1048576` en el ejemplo de serving) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), int8 (proyecciones densas y cabeza de salida), FP8 (hiperconexiones), IQ4_NL (tabla n-gram), BF16 (torre de visión), KV cache fp16 o int8 |
+| Arquitectura | Transformer MoE (mixture of experts) con capas MTP y drafter DFlash 2; multimodal image-text-to-text |
+| Parametros totales | 35B (según el nombre del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (según el sufijo A3B del modelo base) |
+| Longitud de contexto | Hasta 1.048.576 tokens (configuración de servicio documentada) |
+| Tipos de cuantizacion | NVFP4 (expertos en FP4, atención/GDN/shared-expert en Q8_0, head int8, hyper-connections int8+fp16); MXFP8 (expertos en MXFP8, dense Q8_0, head int8, n-gram table Q8_0) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (pack propietario del motor Basalt); tamano 34.384.266.031 bytes (32,02 GiB) |
+| Formato de pesos | `.basalt` (packs propietarios del motor Basalt); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Blackfrost-AI/Cyber-Frost-35B es un fine-tune de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos en el que solo se activan aproximadamente 3B parámetros por token. Esta ficha no documenta los datos de entrenamiento del fine-tune (número de tokens, composición del dataset, uso de RLHF o DPO); esa información correspondería a la model card del modelo base, no incluida en la información proporcionada. Lo que sí describe el autor es el proceso de conversión y cuantización, que constituye la innovación técnica principal de este pack.
+El modelo subyacente es Qwen4-35B-A3B, un transformer con mezcla de expertos en el que se activan aproximadamente 3B parámetros por token sobre un total de 35B. La conversión añade la capa MTP (multi-token prediction) actualizada de Qwen, verificada byte a byte contra el pack de referencia jesdga/Qwen4-35B-A3B-Basalt, y un drafter DFlash 2 para decodificación especulativa. El pipeline es multimodal image-text-to-text, con soporte de visión configurable en el servidor (`--vision dynamic`).
 
-La conversión se realiza en varias pasadas con la herramienta `convert.py` de Basalt: primero se genera un pack base con tabla n-gram en IQ4_NL y expertos en CUDA; después se añaden proyecciones densas en int8; a continuación se incorporan cabeza int8, hiperconexiones FP8 y el drafter DFlash2 para decodificación especulativa; y finalmente se genera una copia única en NVFP4. La calibración de los expertos NVFP4 se hizo con escalas de mínimos cuadrados en lugar de la calibración oficial `--expert-stats`, lo que según el autor añade unos 0,007 KLD (0,4% de top-1) respecto al pack calibrado, aunque sigue superando la regla NVFP4 por defecto de NVIDIA Model Optimizer. El drafter DFlash2 permite decodificación especulativa, con tasas de aceptación del 64,1% al 66,8% según la configuración.
+El proceso de cuantización se documenta con detalle. En NVFP4, los expertos enrutados se redondean con escalas de mínimos cuadrados en lugar de la calibración oficial `--expert-stats`, porque esta última requiere ejecutar los pesos en BF16 en vLLM y el autor no dispone de hardware para ello; según la model card, esto añade aproximadamente 0,007 KLD (0,4% de top-1) frente al pack calibrado, aunque sigue superando la regla NVFP4 por defecto de NVIDIA Model Optimizer. En MXFP8, los expertos se redondean una sola vez desde BF16, las proyecciones densas usan bloques Q8_0 y las hyper-connections se codifican en int8 con escala fp16 cada 32 valores. No hay información sobre el dataset de entrenamiento del fine-tune original ni sobre si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del modelo base Qwen4-35B-A3B, aunque la model card no detalla resultados específicos.
-- Procesamiento multimodal image-text-to-text: incluye torre de visión en BF16 y modo `--vision dynamic` en el ejemplo de serving.
-- Decodificación especulativa mediante el drafter DFlash2, con aceleración de la generación.
-- Soporte de contexto largo: hasta 1.048.576 tokens configurados.
-- Tool calling y function calling: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multi-turno con ventanas de contexto de hasta 1.048.576 tokens.
+- Procesamiento de imágenes junto a texto (pipeline image-text-to-text) con visión dinámica.
+- Generación de código y matemáticas, heredadas del modelo base Qwen4-35B-A3B (no verificado en esta conversión).
+- Decodificación especulativa mediante la capa MTP y el drafter DFlash 2, con tasas de aceptación de draft del 64-67% según los benchmarks del autor.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Modo thinking: la model card no menciona etiquetas think para esta conversión.
 
 ## Casos de uso
 
-- Análisis de documentos largos con imágenes: el modelo puede procesar hasta 1.048.576 tokens de contexto y entradas de imagen, lo que permite resumir informes extensos, contratos o expedientes con figuras y tablas intercaladas en una sola pasada.
-- Asistencia sobre capturas de pantalla y diagramas: gracias a la torre de visión en BF16 y al modo `--vision dynamic`, puede describir interfaces, interpretar gráficos o extraer información de diagramas técnicos.
-- Despliegue en estaciones de trabajo con GPU de consumo: con 13,99 GiB de VRAM en una RTX 5060 Ti de 16 GB, es viable ejecutar el modelo localmente en un equipo de escritorio, útil para prototipado y demos sin infraestructura cloud.
-- Procesamiento por lotes de imágenes y texto: el rendimiento de prefill (1.808-1.913 t/s) y decode (166-174 t/s) en la configuración medida permite procesar lotes moderados de documentos multimodales en hardware modesto.
-- Investigación sobre cuantización NVFP4: el pack sirve como referencia práctica para estudiar el impacto de la cuantización NVFP4 con escalas de mínimos cuadrados frente a la calibración oficial, con métricas de KLD y top-1 documentadas.
-- Evaluación de decodificación especulativa: el drafter DFlash2 y las tasas de aceptación medidas (64-67%) lo convierten en un banco de pruebas para estudiar el equilibrio entre velocidad y calidad en motores Basalt.
-- Chat multimodal de contexto largo en local: combinando visión y ventana de 1M tokens, puede sostener conversaciones multi-turno sobre colecciones de imágenes y texto sin salir del equipo.
+- Procesamiento de documentos largos con imágenes: gracias a la ventana de 1.048.576 tokens y al pipeline image-text-to-text, el modelo puede ingerir informes escaneados, contratos o manuales técnicos completos y responder preguntas sobre su contenido en una sola pasada.
+- Asistentes de análisis visual en local: con el pack NVFP4 cabe en una GPU de 16 GB (13,99 GiB de VRAM medidas), lo que permite desplegar un asistente que describe y razona sobre capturas, diagramas o fotografías sin enviar datos a la nube.
+- Generación de código asistida en estaciones de trabajo: el modelo base Qwen4-35B-A3B está orientado a código; con el pack NVFP4 y 166-174 t/s de decodificación en una RTX 5060 Ti, es viable un autocompletado interactivo en un IDE local.
+- Investigación sobre cuantización extrema: el repositorio documenta el proceso de conversión NVFP4 y MXFP8 con comandos reproducibles, por lo que sirve como referencia para estudiar el impacto de la calibración de expertos en MoE (0,007 KLD adicional).
+- Evaluación de motores de inferencia: al requerir Basalt 0.7.0+ (0.7.2+ para MXFP8) sobre NVIDIA Blackwell, es un banco de pruebas para comparar prefill y decode frente a vLLM o llama.cpp en el mismo hardware.
+- Despliegue con streaming de expertos desde RAM: en tarjetas de 16 GB con 64 GB de RAM de sistema, el pack MXFP8 transmite los expertos desde memoria del host sin derrame a SSD, lo que permite servir un modelo de 35B en hardware de consumo.
+- Experimentación multimodal con contexto extremo: la combinación de visión dinámica y KV en int8 a 1M de tokens permite prototipar aplicaciones de videovigilancia o análisis de series de imágenes con contexto acumulado.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son mediciones de serving en una RTX 5060 Ti de 16 GB (64 GB DDR4, headless) con Basalt 0.7.2.47.g7792b906c:
+Medidos por el autor en una RTX 5060 Ti de 16 GB con 64 GB de DDR4, Basalt 0.7.2.47 y 0.7.3.175:
 
-| Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decode (t/s) | Aceptacion del drafter | VRAM (GiB) | RAM (GiB) | Flags |
-| ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| 262.144 | fp16 | 2.048 | 1.808,2 | 166,0 | 64,1% | 13,99 | 22,32 | `--vision dynamic` |
-| 1.048.576 | int8 | 2.048 | 1.913,3 | 174,6 | 66,8% | 13,99 | 22,31 | `--vision dynamic` |
+| Pack | Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decode (t/s) | Aceptación de draft | VRAM (GiB) | RAM (GiB) |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| NVFP4 | 262.144 | fp16 | 2.048 | 1808,2 | 166,0 | 64,1% | 13,99 | 22,32 |
+| NVFP4 | 1.048.576 | int8 | 2.048 | 1913,3 | 174,6 | 66,8% | 13,99 | 22,31 |
+| MXFP8 | 262.144 | fp16 | 2.048 | 708,4 | 89,2 | 66,2% | 13,92 | 33,68 |
+| MXFP8 | 1.048.576 | int8 | 2.048 | 746,4 | 91,9 | 65,9% | 13,92 | 35,13 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13,99 GiB en la configuración medida, con reserva de 1.024 MiB (`--vram-reserve-mib 1024`).
-- RAM del sistema: aproximadamente 22,3 GiB en la configuración medida.
-- GPU recomendadas: NVIDIA Blackwell con soporte sm_120 (por ejemplo, RTX 5060 Ti de 16 GB, según la medición del autor). El motor requiere Basalt 0.7.0 o superior.
-- Cabe en GPU de consumo: sí, en una RTX 5060 Ti de 16 GB según los datos del autor; no se documenta su funcionamiento en GPUs de generaciones anteriores.
-- Opciones de despliegue: motor Basalt (`basalt-inference serve`), con flags `--max-context`, `--kv int8`, `--vision dynamic` y `--vram-reserve-mib`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 1.808-1.913 t/s y decode de 166-174 t/s a profundidad de prompt de 2.048 tokens, con contexto de 262K (KV fp16) o 1M (KV int8).
+- GPU NVIDIA Blackwell (sm_120) obligatoria; el motor Basalt no arranca en arquitecturas anteriores.
+- VRAM mínima medida: 13,92-13,99 GiB para ambos packs con `--vram-reserve-mib 1024`, lo que permite ejecutar en tarjetas de 16 GB como la RTX 5060 Ti.
+- RAM del sistema: 22,3 GiB para NVFP4 y 33,7-35,1 GiB para MXFP8; en tarjetas de 16 GB los expertos se transmiten desde RAM del host, con 64 GB recomendados para evitar derrame a SSD.
+- MXFP8 solo admite una GPU: los modos multi-GPU peer y layer-split se rechazan al arrancar.
+- Motor de inferencia: exclusivamente Basalt 0.7.0+ (0.7.2+ para MXFP8). No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI con estos packs.
+- Throughput medido: 166-174,6 t/s de decodificación con NVFP4 y 89,2-91,9 t/s con MXFP8 a profundidad de prompt 2.048.
+- Comando de servicio de referencia: `basalt-inference serve <pack>.basalt --max-context 1048576 --kv int8 --vision dynamic --vram-reserve-mib 1024`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Blackfrost-AI_Cyber-Frost-35B-basalt (este) | 35B totales / 3B activos | Hasta 1.048.576 | Apache 2.0 | `.basalt` (NVFP4/int8/FP8) | Requiere Basalt 0.7.0+ y NVIDIA Blackwell |
-| Blackfrost-AI/Cyber-Frost-35B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors (presumiblemente) | Pesos originales del fine-tune |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors (presumiblemente) | Modelo original de Qwen |
-| jesdga/Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | no disponible | no disponible | `.basalt` | Pack de referencia del mismo motor |
+| Modelo | Parámetros | Activos | Contexto | Formato | Licencia | Hardware |
+|---|---|---|---|---|---|---|
+| Cyber Frost 35B (NVFP4, este) | 35B | 3B | 1.048.576 | `.basalt` | Apache 2.0 | Blackwell, 16 GB VRAM |
+| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | safetensors | Apache 2.0 | GPU con suficiente VRAM |
+| jesdga/Qwen4-35B-A3B-Basalt | 35B | 3B | 1.048.576 | `.basalt` | Apache 2.0 | Blackwell, 16 GB VRAM |
+| Blackfrost-AI/Cyber-Frost-35B (original) | 35B | 3B | no disponible | safetensors | Apache 2.0 | GPU con suficiente VRAM |
 
-La comparativa se limita a la familia del propio modelo porque no se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada. Los datos de rendimiento del pack de referencia jesdga/Qwen4-35B-A3B-Basalt no se incluyen en esta ficha.
+La comparación de rendimiento de calidad con alternativas no está disponible: no se publican métricas de MMLU, HumanEval ni GSM8K para esta conversión. Los benchmarks del autor solo cubren velocidad y consumo de memoria.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware y motor: requiere Basalt 0.7.0 o superior y una GPU NVIDIA Blackwell (sm_120); no es portable a otros motores de inferencia convencionales como vLLM, llama.cpp u Ollama.
-- Calibración subóptima: los expertos NVFP4 se redondearon con escalas de mínimos cuadrados en lugar de la calibración oficial, lo que añade aproximadamente 0,007 KLD (0,4% de top-1) de degradación respecto al pack calibrado.
-- Sin datos de calidad: no se han publicado resultados de benchmarks de razonamiento, código o matemáticas para este pack ni para el fine-tune base en la información disponible.
-- Idiomas no documentados: la model card no especifica qué idiomas soporta el modelo.
-- Riesgo de alucinación: no cuantificado en la información proporcionada; aplicable el riesgo habitual de los modelos generativos.
-- Sesgos: no documentados en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del fine-tune original, ya que la ficha solo confirma que coinciden con Apache 2.0.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- Fecha de creación: el repositorio figura creado el 2026-12-10, dato que conviene contrastar con la disponibilidad real del modelo base.
+- Dependencia total del motor Basalt y de GPUs NVIDIA Blackwell: no es portable a vLLM, llama.cpp u otros runtimes, lo que limita su uso en infraestructura convencional.
+- La cuantización NVFP4 no usa la calibración oficial de expertos: introduce aproximadamente 0,007 KLD (0,4% de top-1) de degradación adicional frente al pack calibrado.
+- MXFP8 no admite multi-GPU, lo que restringe el escalado horizontal.
+- En tarjetas de 16 GB, el rendimiento depende del ancho de banda de la RAM del sistema (DDR4 en las pruebas), con decodificación de 89-175 t/s según el pack.
+- No hay información sobre sesgos, tasas de alucinación ni comportamiento multilingüe del fine-tune original.
+- El fine-tune Cyber-Frost-35B puede haber alterado el comportamiento del Qwen4-35B-A3B base; no se documentan sus datos de entrenamiento ni su proceso de alineación.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de un despliegue comercial.
+- El repositorio tiene 57 descargas y 0 likes: es una publicación de nicho sin validación comunitaria amplia.
+- El tamaño del repo (96,3 GB) implica descargas largas y almacenamiento considerable.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/geoffsym/Blackfrost-AI_Cyber-Frost-35B-basalt
+- Modelo en Hugging Face: https://huggingface.co/geoffsym/Blackfrost-AI_Cyber-Frost-35B-basalt
 - Modelo base del fine-tune: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
 - Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash2: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
+- Drafter DFlash 2: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
 - Pack de referencia Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
 - Repositorio del motor Basalt: https://github.com/jesdga95/basalt
 - Documentación de Basalt para Qwen4 35B A3B: https://github.com/jesdga95/basalt/blob/main/docs/models/qwen4-35b-a3b.md

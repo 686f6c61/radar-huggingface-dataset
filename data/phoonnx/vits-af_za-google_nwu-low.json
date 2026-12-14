@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-af_za-google_nwu-low-espeak",
-  "renamed_at": "2026-11-17T04:00:55.250Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-af_za-google_nwu-low-espeak",
+  "renamed_at": "2026-12-14T06:24:43.468Z",
   "benchmarks": [],
   "sources": []
 }

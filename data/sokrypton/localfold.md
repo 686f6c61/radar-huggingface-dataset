@@ -2,83 +2,91 @@
 
 ## Resumen
 
-LocalFold es una implementación end-to-end de AlphaFold 2 y AlphaFold 3 que se ejecuta íntegramente en el navegador mediante WebGPU, desarrollada por el laboratorio Ovchinnikov (MIT Biology) bajo el usuario sokrypton. El repositorio de Hugging Face contiene los pesos exportados y cuantizados específicamente para que la página [localfold.org](https://localfold.org) los cargue en el navegador, organizados en shards que se descargan en paralelo. No son checkpoints de entrenamiento, sino tensores empaquetados para inferencia en WebGPU.
+LocalFold browser weights es un repositorio de pesos exportados y cuantizados para ejecutar predicción de estructura de proteínas directamente en el navegador mediante WebGPU. Lo publica sokrypton (autor conocido en la comunidad de plegamiento de proteínas por ColabFold) como parte del proyecto localfold.org, y no se trata de un modelo único entrenado desde cero, sino de un paquete de cuatro exportaciones derivadas de modelos existentes: AlphaFold 2, AlphaFold 3, Helico y MarinFold.
 
-El modelo resuelve el problema del plegamiento de proteínas sin necesidad de instalar Python, CUDA o descargar pesos masivos: cualquier navegador con soporte WebGPU puede ejecutar la predicción de estructura 3D a partir de una secuencia de aminoácidos o un alineamiento A3M. Incluye dos variantes: un export de AlphaFold 2 (modelo 1 PTM) de 227 MB en int8, y un export de AlphaFold 3 (trunk, difusión y cabezas de confianza) de 265 MB en int5. La relevancia actual radica en democratizar el acceso a herramientas de biología estructural de alto nivel, eliminando la barrera de infraestructura.
+El problema que resuelve es la fricción de despliegue: en lugar de instalar CUDA, dependencias de Python y descargar checkpoints de varios gigabytes, el repositorio ofrece tensores ya cuantizados (int8, int5 e int4), reorganizados en el layout denso que esperan los shaders y troceados en shards que una página web puede descargar en paralelo. El repositorio completo ocupa 19,0 GB, pero cada componente individual pesa entre 227 MB y 915 MB.
+
+Es relevante porque demuestra una vía práctica de inferencia científica en el cliente sin backend, con manifiestos que fijan el offset en bytes de cada tensor y revisiones inmutables por commit. No es un modelo de lenguaje: no genera texto ni tiene parámetros de conversación, sino que predice estructura tridimensional de proteínas a partir de secuencia (y, en el caso de Helico, de un mapa de contactos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | AlphaFold 2 (Evoformer + structure module) y AlphaFold 3 (diffusion-based) |
-| Parametros totales | no disponible |
+| Arquitectura | Mezcla de modelos de plegamiento: AlphaFold 2 (monómero), AlphaFold 3 (tronco + cabeza de difusión + cabeza de confianza), Helico (Protenix v1 condicionado a mapa de contactos) y MarinFold (predictor de contactos Qwen3 de 1,47 B) |
+| Parametros totales | no disponible (solo se documenta el tamaño de MarinFold: 1,47 B) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (plegamiento de proteinas, no procesamiento de texto) |
-| Tipos de cuantizacion | int8 con escalas de bloque float16 (AF2), int5 asimetrico por bloque (AF3) |
-| Idiomas soportados | no aplica |
-| Licencia | Mixta: CC BY 4.0 para AF2, AlphaFold 3 Model Parameters Terms of Use para AF3 |
-| Formato de pesos | Shards WebGPU con manifest.json (tensores cuantizados, layout atomico denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 con escalas de bloque float16 (af2-monomer); int5 asimétrico por bloque (af3-int5, helico-int5); int5 g32 asimétrico (helico-int5); int4 g32 asimétrico con embedding y lm head en float32 (marinfold-int4) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | Mixta por directorio: af3-int5 bajo AlphaFold 3 Model Parameters Terms of Use; af2-monomer bajo CC BY 4.0; helico-int5 y marinfold-int4 bajo Apache-2.0 |
+| Formato de pesos | Shards binarios propios para WebGPU con `manifest.json` por directorio (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-LocalFold es una reimplementación en WebGPU de los modelos AlphaFold 2 y AlphaFold 3. Para AlphaFold 2, implementa el modelo monómero 1 con reciclaje, la pila extra-MSA, los 48 bloques Evoformer, el módulo de estructura de ocho capas, la geometría atómica y las cabezas pLDDT/PAE. Para AlphaFold 3, incluye el trunk, la cabeza de difusión y la cabeza de confianza. Los pesos son exportaciones directas de los parámetros publicados por DeepMind, no entrenados desde cero. No se dispone de información sobre el dataset de entrenamiento original, ya que los pesos provienen de los modelos preentrenados de AlphaFold. La innovación técnica principal es la adaptación de estos modelos a WebGPU: cuantización int8/int5, disposición densa de tensores para los shaders y particionado en shards para descarga paralela.
+El repositorio no entrena nada: son exportaciones de inferencia sin estado de optimizador, empaquetadas para WebGPU. Cada directorio contiene un `manifest.json` que nombra cada tensor, su dtype, su shard y su offset en bytes, de modo que la página compila el manifiesto y descarga únicamente los shards necesarios. Los tensores están cuantizados y dispuestos en el layout denso de átomos que leen los shaders.
+
+La composición es heterogénea. `af2-monomer` es una exportación de los parámetros publicados de AlphaFold 2 (modelo 1 PTM) en int8 con escalas de bloque float16, 227 MB. `af3-int5` contiene los parámetros de AlphaFold 3 (tronco, cabeza de difusión y cabeza de confianza) en int5 asimétrico por bloque, 265 MB. `helico-int5` es el checkpoint PyTorch de Helico (Open-Athena) convertido al layout de parámetros de AlphaFold 3 mediante los conversores de af3-any-model y después cuantizado a int5; Protenix v1 condicionado a un mapa de contactos con tabla de contactos en float32, 265 MB. `marinfold-int4` es MarinFold (Open-Athena), un predictor de contactos Qwen3 de 1,47 B, con pesos reordenados como `[in, out]` float32 y cuantizados a int4 g32 asimétrico, manteniendo embedding y lm head en float32, 915 MB.
 
 ## Capacidades
 
-- Plegamiento de proteínas a partir de secuencia de aminoácidos cruda o texto A3M.
-- Predicción de estructura 3D completa con coordenadas atómicas.
-- Salida de pLDDT (confianza por residuo) y PAE (error de alineamiento previsto).
-- Reciclaje de la estructura (múltiples pasadas de refinamiento).
-- Pila extra-MSA para incorporar información evolutiva de alineamientos múltiples.
-- Ejecución íntegra en el navegador con WebGPU, sin servidor ni instalación.
-- Soporte de dos modelos: AlphaFold 2 monómero y AlphaFold 3 (difusión).
+- Predicción de estructura de proteínas monoméricas con AlphaFold 2 (modelo 1 PTM).
+- Predicción de estructura y confianza con AlphaFold 3: tronco, cabeza de difusión y cabeza de confianza.
+- Predicción condicionada a un mapa de contactos de residuos con Helico (Protenix v1).
+- Predicción de contactos entre residuos con MarinFold, un Qwen3 de 1,47 B adaptado a la tarea.
+- Inferencia en el navegador mediante WebGPU, sin backend ni CUDA.
+- Carga selectiva por shards a partir de un manifiesto, con descarga paralela.
+- Direccionamiento inmutable por commit: una URL con commit fijo no cambia de contenido.
+- No soporta generación de texto, tool calling, agentes, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Predicción de estructura de proteínas en entornos educativos: estudiantes de bioinformática pueden ejecutar plegamiento en un portátil sin GPU dedicada, usando el navegador, para visualizar estructuras y entender conceptos de biología estructural.
-- Análisis rápido de mutaciones: investigadores pueden introducir secuencias variantes y comparar las estructuras predichas en el navegador, sin necesidad de configurar un entorno Python con AlphaFold.
-- Diseño de proteínas de novo: la integración con AlphaFold 3 permite explorar estructuras generadas por difusión, útil para diseñar proteínas con funciones específicas.
-- Validación de alineamientos MSA: al aceptar texto A3M, los usuarios pueden comprobar cómo afectan diferentes alineamientos a la estructura predicha, útil para depurar pipelines de búsqueda de homólogos.
-- Demostraciones y divulgación científica: localfold.org sirve como demo interactiva para conferencias o talleres, mostrando plegamiento en tiempo real sin requisitos de hardware.
-- Prototipado de pipelines de biología estructural: desarrolladores pueden integrar LocalFold en aplicaciones web que necesiten predicción de estructura del lado del cliente, aprovechando la inmutabilidad de los shards (URLs fijadas por commit).
+- Análisis exploratorio de estructura en el navegador: un investigador pega una secuencia y obtiene un primer modelo de AlphaFold 2 en int8 (227 MB) sin instalar nada, útil para cribados rápidos antes de lanzar un job completo en clúster.
+- Docencia y divulgación: el paquete permite mostrar en una demo web cómo funciona el plegamiento y la difusión estructural, con pesos que caben en la caché del navegador.
+- Predicción de contactos previa: MarinFold (915 MB) puede generar un mapa de contactos que después alimenta a Helico, formando un pipeline de dos etapas ejecutable en cliente.
+- Validación de confianza: la cabeza de confianza de AlphaFold 3 en `af3-int5` permite estimar la calidad del modelo generado antes de invertir cómputo en refinamiento.
+- Herramientas de escritorio con frontend web: aplicaciones de biología estructural que empaquetan los shards y ofrecen inferencia local sin enviar secuencias a un servidor, relevante para datos sensibles.
+- Prototipado de pipelines: usar los manifiestos y las URLs inmutables por commit para construir tests reproducibles de plegamiento, ya que un shard que cambia bajo un manifiesto fijo produciría lecturas en offsets incorrectos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas comparativas de precisión (p.ej., TM-score, RMSD) frente a AlphaFold original u otras implementaciones. Se recomienda consultar el repositorio de GitHub para futuras actualizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Ejecución en navegador con soporte WebGPU (Chrome, Edge, Firefox recientes).
-- Los pesos ocupan 227 MB (AF2) y 265 MB (AF3), por lo que caben en cualquier GPU integrada o discreta moderna.
-- No se requiere VRAM dedicada específica; la memoria se gestiona dinámicamente en el navegador.
-- Sin necesidad de GPU NVIDIA específica; funciona con GPUs AMD, Intel y Apple Silicon que soporten WebGPU.
-- Despliegue: no requiere servidor; la página localfold.org carga los shards desde Hugging Face. Para uso local, se puede servir el repositorio estáticamente.
-- Latencia y throughput: no disponibles; dependen del hardware del cliente y del tamaño de la proteína.
+- Navegador con soporte de WebGPU (Chrome/Edge actuales; Firefox y Safari con soporte variable según versión y plataforma).
+- VRAM estimada: no disponible. El tamaño de los pesos va de 227 MB (af2-monomer) a 915 MB (marinfold-int4); a ello hay que sumar activaciones y buffers de los shaders, no documentados.
+- GPU recomendadas: no disponible. Al ejecutarse en WebGPU, depende de la GPU expuesta al navegador; no hay lista de modelos validados.
+- Cabe en GPU de consumo: previsiblemente sí para los componentes individuales por tamaño de pesos, pero no hay confirmación oficial ni cifras de memoria pico.
+- Opciones de despliegue: exclusivamente vía WebGPU con la librería `localfold` y la página localfold.org; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Implementación | Requisitos | Licencia | Precisión |
-|---|---|---|---|---|
-| LocalFold (AF2) | WebGPU en navegador | Navegador con WebGPU | CC BY 4.0 | Equivalente a AlphaFold 2 (mismos pesos) |
-| AlphaFold 2 (original) | Python + JAX | GPU NVIDIA, CUDA, ~5 GB VRAM | CC BY 4.0 | Referencia |
-| OpenFold | Python + PyTorch | GPU NVIDIA, ~5 GB VRAM | Apache 2.0 | Similar a AF2 |
-| ESMFold | Python + PyTorch | GPU NVIDIA, ~3 GB VRAM | MIT | Menor precisión que AF2, más rápido |
-
-LocalFold se distingue por ejecutarse sin instalación y en cualquier dispositivo con navegador moderno, a costa de no ser entrenable y depender de WebGPU. Las alternativas requieren entorno Python y GPU dedicada, pero ofrecen mayor flexibilidad (entrenamiento, fine-tuning, batch processing).
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+|---|---|---|---|---|---|
+| LocalFold browser weights (este repo) | No disponible (MarinFold 1,47 B) | No aplica | Mixta por directorio | WebGPU en navegador | Exportaciones cuantizadas, no checkpoints de entrenamiento |
+| AlphaFold 2 original (DeepMind) | No disponible | No aplica | CC BY 4.0 | Python/CUDA, ColabFold | Referencia upstream de `af2-monomer` |
+| AlphaFold 3 original (DeepMind) | No disponible | No aplica | Terms of Use + Prohibited Use Policy | Python/CUDA | Referencia upstream de `af3-int5` |
+| OpenFold3 | No disponible | No aplica | No disponible | Python/CUDA | El autor advierte que `af3-int5` no son los parámetros de OpenFold3 pese al nombre de la carpeta |
 
 ## Limitaciones y advertencias
 
-- Los pesos de AlphaFold 3 están sujetos a los AlphaFold 3 Model Parameters Terms of Use de DeepMind, que incluyen una política de uso prohibido. No son OpenFold3, a pesar del nombre del directorio.
-- Los pesos son exportaciones para inferencia en WebGPU; no son checkpoints de entrenamiento y no contienen estado de optimizador.
-- La precisión depende del modelo original; no hay garantías de rendimiento en proteínas con baja cobertura MSA o dominios desordenados.
-- El uso en producción requiere fijar un commit específico en las URLs de los shards para evitar cambios que corrompan la lectura de tensores.
-- No se admiten proteínas con ligandos, ácidos nucleicos u otras moléculas en la versión AF2; AF3 puede tener limitaciones similares según los términos de uso.
-- La ejecución en navegador puede estar limitada por la memoria disponible y el rendimiento de WebGPU en GPUs integradas antiguas.
+- No es un modelo de lenguaje: no genera texto, no responde preguntas y no admite instrucciones conversacionales.
+- Los pesos son exportaciones de inferencia; no sirven para entrenamiento ni contienen estado de optimizador.
+- La licencia es mixta y depende del directorio: `af3-int5` está sujeto a los términos de AlphaFold 3 y a su política de usos prohibidos, con restricciones para uso comercial; es imprescindible leer los términos upstream antes de cualquier uso.
+- `af3-int5` contiene parámetros de DeepMind, no de OpenFold3, a pesar de que el nombre de la carpeta pueda inducir a error.
+- La cuantización agresiva (int5, int4 g32) puede degradar la precisión estructural respecto a los pesos originales en float32; no se publican métricas de esa degradación.
+- El direccionamiento por commit es deliberado: usar `main` en lugar de un SHA fijo puede provocar lecturas de tensores en offsets incorrectos y devolver ruido.
+- Dependencia de WebGPU: navegadores o equipos sin soporte no podrán ejecutar los shards.
+- Sesgos y riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de predicciones estructurales erróneas sin señal de confianza fiable en todos los componentes.
+- No hay información sobre idiomas, límites de longitud de secuencia ni rendimiento medido.
 
 ## Enlaces
 
-- [Hugging Face: sokrypton/localfold](https://huggingface.co/sokrypton/localfold)
-- [GitHub: sokrypton/localfold](https://github.com/sokrypton/localfold)
-- [Sitio web: localfold.org](https://localfold.org)
-- [AlphaFold 3 Model Parameters Terms of Use](https://github.com/google-deepmind/alphafold3/blob/main/WEIGHTS_TERMS_OF_USE.md)
-- [Laboratorio Ovchinnikov (MIT Biology)](https://solab.org/)
+- Repositorio en Hugging Face: https://huggingface.co/sokrypton/localfold
+- Aplicación: https://localfold.org
+- Código fuente: https://github.com/sokrypton/localfold
+- AlphaFold 3 Model Parameters Terms of Use: https://github.com/google-deepmind/alphafold3/blob/main/WEIGHTS_TERMS_OF_USE.md
+- Conversores de modelos (af3-any-model): https://github.com/sokrypton/alphafold3
+- Helico (Open-Athena): https://github.com/Open-Athena/helico
+- MarinFold (Open-Athena): https://github.com/Open-Athena/MarinFold

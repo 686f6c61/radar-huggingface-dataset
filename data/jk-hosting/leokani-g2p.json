@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jk-hosting/leokani-g2p",
+  "slug": "jk-hosting-leokani-g2p",
+  "author": "jk-hosting",
+  "url": "https://huggingface.co/jk-hosting/leokani-g2p",
+  "created_at": "2026-12-14T12:17:53.000Z",
+  "updated_at": "2026-12-14T12:17:53.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "g2p",
+    "phonemizer",
+    "grapheme-to-phoneme",
+    "text-to-speech",
+    "tts",
+    "kokoro",
+    "espeak-ng",
+    "cpu",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 19518198,
+  "storage_human": "20 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

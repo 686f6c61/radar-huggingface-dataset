@@ -2,110 +2,101 @@
 
 ## Resumen
 
-Shrike es un modelo de clasificación tabular publicado por el desarrollador independiente greasebird (repositorio de código en la cuenta de BevinV). No es un modelo de lenguaje: son dos conjuntos de árboles con boosting de gradiente (LightGBM) que deciden, para cada palabra de una página PDF, si está tachada y si está subrayada. Su función es recuperar la semántica de formato (tachado y subrayado, típicos de los documentos legislativos con marcas de revisión o *redline*) que los parsers de PDF suelen perder al convertir a Markdown.
+Shrike es un modelo de clasificación tabular muy ligero, desarrollado por el usuario greasebird, que resuelve un problema concreto en el procesamiento de documentos PDF: recuperar las marcas de tachado (strikethrough) y subrayado (underline) que los parsers de PDF habitualmente pierden al convertir a Markdown o HTML. Se compone de dos conjuntos de árboles de boosting de gradiente (LightGBM) que deciden, palabra a palabra, si esa palabra está tachada y si está subrayada, a partir de 41 características extraídas de la capa de texto y de los trazos vectoriales de la página.
 
-El modelo ocupa unos 820 KB en formato JSON, se ejecuta en CPU con Python estándar sin necesidad de frameworks de aprendizaje automático en tiempo de inferencia y procesa una página digital en unos 50 ms. Se integra como postprocesador sobre la salida de parsers como Docling, PyMuPDF4LLM, MarkItDown, Unstructured, Marker o LiteParse, y también funciona sobre escaneos con Tesseract.
+No es un modelo de lenguaje ni un transformer: es un clasificador tabular de 820 KB almacenado como JSON y evaluado en Python puro, sin necesidad de frameworks de ML en tiempo de ejecución. Funciona en CPU a unos 50 ms por página nativa digital, lo que lo hace apto para integrarse como post-proceso de cualquier pipeline de parsing de documentos (Docling, PyMuPDF4LLM, MarkItDown, Unstructured, LangChain, LlamaIndex, etc.).
 
-Es relevante porque ataca un problema concreto y medible en pipelines de extracción documental: la pérdida de marcas de revisión en contratos, facturas y textos legislativos, donde el tachado y el subrayado cambian el significado jurídico del texto. La licencia Apache 2.0 y el tamaño reducido lo hacen desplegable en cualquier entorno.
+Su relevancia actual radica en que los redlines legislativos y contractuales (documentos donde los cambios se marcan con tachados y subrayados) son un caso de uso crítico en legal tech y administración pública, y los parsers actuales destruyen esa información semántica. Shrike la restaura sin alterar el texto del parser.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de árboles con boosting de gradiente (LightGBM), dos tareas independientes (tachado y subrayado) |
-| Parametros totales | 200 árboles por tarea, 15 hojas por árbol; 820 KB en JSON (no se expresa en parámetros neuronales) |
+| Arquitectura | Ensemble de árboles de boosting de gradiente (LightGBM), 200 árboles por tarea, 15 hojas por árbol |
+| Parametros totales | No aplica (modelo tabular, no neuronal); 820 KB en JSON |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificación por palabra; 41 características por palabra y por líneas horizontales solapadas) |
-| Tipos de cuantizacion | No aplica; el modelo se distribuye como JSON y se evalúa en Python puro |
+| Longitud de contexto | No aplica (clasificación por palabra, 41 características de entrada) |
+| Tipos de cuantizacion | No aplica (árboles almacenados como JSON) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | JSON (incluido en el paquete `shrike-pdf`; también descargable por separado) |
+| Formato de pesos | JSON (evaluado en Python puro) |
 
 ## Arquitectura y entrenamiento
 
-Shrike no es una red neuronal. Son dos ensembles de árboles con boosting de gradiente, con 200 árboles y 15 hojas cada uno, almacenados como JSON y evaluados en Python sin dependencias de frameworks de aprendizaje automático en tiempo de ejecución. Cada palabra se clasifica a partir de 41 características extraídas de la propia palabra y de las líneas horizontales que la solapan, obtenidas de la capa de texto y de los dibujos vectoriales del PDF, o bien de la imagen de página más Tesseract en el caso de escaneos. La salida es un indicador de tachado y otro de subrayado por palabra.
+Shrike no es una red neuronal sino dos ensembles de árboles de boosting de gradiente (LightGBM), uno para la tarea de detección de tachado y otro para la de subrayado. Cada ensemble consta de 200 árboles con 15 hojas cada uno, serializados como JSON y evaluados directamente en Python sin dependencias de framework de ML. La entrada son 41 características por palabra, calculadas tanto a partir de la capa de texto del PDF como de los trazos vectoriales (líneas horizontales) que se solapan con la palabra; para escaneos, las características se extraen de la imagen de página más Tesseract. La salida es un flag de tachado y un flag de subrayado por palabra.
 
-El entrenamiento se realizó únicamente con datos sintéticos: Chrome en modo headless renderizó 13.500 documentos de una página a partir de HTML aleatorio, de los cuales se usaron 12.150. No se documenta en la información disponible el uso de RLHF, DPO ni ajuste supervisado con datos reales. La innovación técnica no está en el aprendizaje sino en el enfoque: sustituir un problema de visión documental por una clasificación tabular ligera sobre geometría de líneas, lo que permite ejecución en CPU y despliegue trivial.
+El entrenamiento se realizó sobre datos de proyectos legislativos del estado de Washington (2025-26) y sobre el benchmark ParseBench-2 de LlamaIndex. La model card indica que los casos impares de ParseBench-2 se usaron para ajuste (tuning) y los pares como conjunto de test held-out. No se especifica el número de tokens de entrenamiento ni si hubo RLHF/DPO (no aplica a un modelo tabular). La estabilidad del modelo se documenta: modelos construidos con la misma receta a partir de distintas semillas aleatorias puntúan dentro de 0,3 puntos entre sí.
 
 ## Capacidades
 
-- Detección de tachado por palabra en páginas PDF digitales.
-- Detección de subrayado por palabra en páginas PDF digitales.
-- Integración como postprocesador sobre la salida Markdown o HTML de parsers existentes (Docling, PyMuPDF4LLM, MarkItDown, Unstructured, LangChain, LlamaIndex, Marker, LiteParse, OpenDataLoader PDF, Indra OCR).
-- Modo de sustitución de marcas del parser (`--keep_marks` permite solo añadir marcas sin reemplazar las existentes).
-- Extracción de intervalos con palabras y cajas delimitadoras en JSON (`shrike detect --json`).
-- Soporte de escaneos e imágenes mediante Tesseract (extra `shrike-pdf[scan]`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador, no un modelo generativo.
-- Capacidad multilingüe limitada al inglés.
+- Detección de tachado (strikethrough) a nivel de palabra en páginas de PDF.
+- Detección de subrayado (underline) a nivel de palabra en páginas de PDF.
+- Integración como post-proceso de cualquier parser de PDF: recibe el Markdown/HTML del parser y devuelve el mismo texto con las marcas añadidas.
+- Soporte de PDFs nativos digitales (born-digital) y, con Tesseract, de escaneos e imágenes.
+- Salida en formato JSON con spans, palabras y cajas delimitadoras.
+- Funcionamiento en CPU en Python puro, sin GPU ni framework de ML.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- **Extracción de enmiendas legislativas**: sobre textos de proyectos de ley con marcas de revisión, shrike recupera qué palabras están tachadas y cuáles subrayadas, información imprescindible para reconstruir la versión vigente frente a la propuesta. Es adecuado porque se entrenó y evaluó precisamente sobre proyectos de ley del estado de Washington.
-- **Revisión de contratos**: en contratos con cláusulas tachadas o subrayadas, el modelo permite que el Markdown resultante conserve esas marcas, de modo que un revisor jurídico o un sistema de búsqueda pueda distinguir texto eliminado de texto vigente.
-- **Enriquecimiento de pipelines RAG**: al aplicar shrike sobre la salida de un parser antes de la indexación, los fragmentos recuperados conservan la información de formato, lo que mejora la fidelidad de las respuestas en asistentes sobre documentación legal o financiera.
-- **Auditoría de facturas y estados financieros**: aunque el autor advierte de falsos positivos en cuatro documentos financieros por bordes de tabla bajo las cifras, el modelo sirve para marcar importes subrayados o corregidos y para revisar manualmente los casos dudosos.
-- **Procesamiento por lotes en servidores sin GPU**: al ejecutarse en CPU a unos 50 ms por página digital, permite enriquecer miles de documentos en un contenedor modesto sin coste de acelerador.
-- **Preprocesado de escaneos**: con el extra de Tesseract, se aplica sobre imágenes escaneadas de documentos con marcas de revisión, con una tasa de acierto notablemente inferior (59 de 112 comprobaciones con Tesseract propio, 75 de 112 con las palabras OCR de un parser), por lo que se recomienda revisión humana.
-- **Integración en herramientas de conversión PDF a Markdown**: desarrolladores de parsers pueden incorporar shrike como paso opcional para añadir marcas de formato sin modificar el texto extraído, ya que las puntuaciones de texto apenas varían (+0,3 a +0,8).
+- Redlines legislativos: restaurar tachados y subrayados en proyectos de ley para que los equipos jurídicos y legislativos vean exactamente qué texto se elimina y qué se añade, sin depender de la fidelidad del parser.
+- Revisión de contratos: marcar cambios en versiones de contratos en PDF para flujos de negociación, donde el tachado y el subrayado indican modificaciones respecto a la versión anterior.
+- Pipelines de parsing documental: añadir shrike como paso posterior a Docling, PyMuPDF4LLM, MarkItDown o Unstructured para recuperar formato que estos parsers pierden, manteniendo el texto original intacto.
+- Extracción de datos financieros: en estados financieros y documentos contables donde las líneas de borde se confunden con subrayados, shrike ayuda a distinguir marcas reales (con las limitaciones documentadas en la sección de limitaciones).
+- Automatización de auditoría documental: detectar qué palabras de un documento han sido tachadas o subrayadas para alimentar sistemas de control de cambios o de cumplimiento normativo.
+- Procesamiento a gran escala en servidores sin GPU: al ejecutarse en CPU a ~50 ms por página nativa, permite procesar lotes grandes de PDFs en infraestructura convencional.
+- Integración en herramientas de edición y conversión: añadir marcas a la salida Markdown de conversores para preservar la semántica de redline en wikis, repositorios o sistemas de gestión documental.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Deteccion de tachado y subrayado | Washington State bills 2025-26 (60 proyectos, 332 paginas, test) | F1 tachado por palabra | 1,000 |
-| Deteccion de tachado y subrayado | Washington State bills 2025-26 (60 proyectos, 332 paginas, test) | F1 subrayado por palabra | 1,000 |
-| Deteccion de tachado y subrayado | ParseBench-2 (mitad test, Indra OCR 1.2.0 + shrike) | Puntuacion de tachado (formatting_v2) | 91,1 |
-| Deteccion de tachado y subrayado | ParseBench-2 (mitad test, Indra OCR 1.2.0 + shrike) | Puntuacion de subrayado (formatting_v2) | 87,5 |
-
-Comparativa de parsers antes y después de aplicar shrike sobre ParseBench-2 (casos pares, intervalos de confianza del 95 % entre paréntesis):
-
-| Parser | Tachado | Subrayado |
+| Benchmark | Métrica | Valor |
 |---|---|---|
-| Docling 2.157 | 12,7 → 90,7 (85–95) | 23,1 → 88,1 (80–95) |
-| OpenDataLoader PDF 2.5.25 | 12,7 → 92,1 (87–96) | 23,1 → 86,8 (78–94) |
-| MarkItDown 0.1.10 | 12,7 → 87,9 (81–94) | 23,1 → 89,5 (81–96) |
-| Unstructured 0.27.39 (fast) | 12,7 → 84,5 (77–91) | 23,1 → 89,4 (81–96) |
-| Indra OCR 1.2.0 | 12,1 → 91,1 (87–95) | 23,1 → 87,5 (79–95) |
-| Marker 2.2.1 (fast) | 12,1 → 88,3 (82–93) | 22,6 → 86,7 (79–94) |
-| Unstructured 0.27.39 (hi_res) | 12,7 → 76,9 (68–86) | 23,1 → 88,3 (80–96) |
-| PyMuPDF4LLM 2.2 | 81,4 → 91,7 (87–96) | 74,0 → 86,0 (78–93) |
-| LiteParse 2.23 + Tesseract | 74,0 → 90,6 (85–95) | 61,6 → 89,0 (82–95) |
-| LiteParse 2.23 + OCRia-nano 1.5.0 | 84,2 → 91,1 (86–96) | 54,8 → 89,9 (83–96) |
+| Washington State bills 2025-26 (60 bills, 332 páginas), test | Strikeout word F1 | 1.000 |
+| Washington State bills 2025-26 (60 bills, 332 páginas), test | Underline word F1 | 1.000 |
+| ParseBench-2 (mitad test, Indra OCR 1.2.0 + shrike) | Strikeout score | 91.1 |
+| ParseBench-2 (mitad test, Indra OCR 1.2.0 + shrike) | Underline score | 87.5 |
 
-En las páginas de Washington, LiteParse obtiene 0,826 / 0,782 y PyMuPDF4LLM 0,411 / 0,408 en las mismas métricas. En escaneos simulados, shrike supera 59 de 112 comprobaciones con Tesseract y 75 de 112 con las palabras OCR de un parser; en páginas digitales, 109 de 115. La estabilidad entre modelos entrenados con distintas semillas es de ±0,3 puntos.
+En el conjunto de proyectos de ley de Washington, shrike obtiene F1 de 1.000 para tachado (5.304 palabras) y 1.000 para subrayado (7.724 palabras), frente a 0.826/0.782 de LiteParse y 0.411/0.408 de PyMuPDF4LLM en las mismas páginas. En ParseBench-2 (casos pares, held-out), la model card reporta mejoras de cada parser antes → después de shrike con intervalos bootstrap del 95%: Docling 2.157 pasa de 12,7 a 90,7 en strikeout y de 23,1 a 88,1 en underline; PyMuPDF4LLM 2.2 de 81,4 a 91,7 y de 74,0 a 86,0; LiteParse 2.23 + OCRia-nano 1.5.0 de 84,2 a 91,1 y de 54,8 a 89,9. Los casos impares (usados para tuning) puntúan más alto en underline (95,3 con Indra frente a 87,5). En escaneos simulados, 59 de 112 comprobaciones pasan con Tesseract integrado y 75 de 112 cuando se pasan las palabras OCR del propio parser; en páginas nativas digitales pasan 109 de 115.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; se ejecuta en CPU con Python estándar.
-- GPU recomendadas: ninguna; no aplica.
-- Cabe en cualquier GPU de consumo, pero no la necesita.
-- Memoria: el modelo pesa 820 KB en JSON; el consumo dominante es el del parser de PDF y, en escaneos, el de Tesseract.
-- Despliegue: paquete `shrike-pdf` instalable con pip desde el repositorio de GitHub (`pip install git+https://github.com/BevinV/shrike`); extra `shrike-pdf[scan]` para escaneos con Tesseract.
-- Latencia: aproximadamente 50 ms por página digital; en escaneos, el coste lo determina Tesseract y el OCR previo.
-- Throughput: no se publican cifras de páginas por segundo; por la latencia indicada, del orden de decenas de páginas por segundo en un solo núcleo, sin datos oficiales.
+- VRAM: no requiere GPU; el modelo se ejecuta en CPU en Python puro.
+- GPU recomendadas: no aplica (no usa GPU).
+- Cabe en cualquier equipo consumer: el modelo pesa 820 KB en JSON y no necesita framework de ML en tiempo de ejecución.
+- Opciones de despliegue: paquete `shrike-pdf` (pip install desde GitHub), con CLI (`shrike parse`, `shrike mark`, `shrike detect`) y API Python (`shrike.mark`, `shrike.detect`, `shrike.load_model`). Para escaneos requiere Tesseract.
+- Latencia: aproximadamente 50 ms por página nativa digital en CPU.
+- Throughput: no disponible de forma explícita; se deduce proporcional a la latencia por página.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables de la misma categoría (clasificadores tabulares ligeros para detección de marcas de formato en PDF) en la información proporcionada. La comparación relevante es contra las marcas nativas de los parsers de PDF, recogida en la tabla de benchmarks: shrike eleva las puntuaciones de tachado y subrayado de Docling, MarkItDown, Unstructured, Marker, LiteParse, Indra OCR y OpenDataLoader PDF desde valores entre 12 y 84 hasta valores entre 77 y 92.
+| Modelo | Tipo | Enfoque | Marcas de redline | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Shrike | Ensemble LightGBM tabular | Post-proceso de parsers | Sí (tachado y subrayado) | Apache 2.0 | Hugging Face + GitHub |
+| LiteParse 2.23 | Parser de PDF | Parsing completo | Parcial (F1 0.826/0.782 en el test de Washington) | No disponible | No disponible |
+| PyMuPDF4LLM 2.2 | Parser de PDF | Parsing a Markdown | Parcial (F1 0.411/0.408 en el test de Washington) | No disponible | No disponible |
+| Docling 2.157 | Parser de PDF | Parsing a Markdown/JSON | Parcial (12,7/23,1 en ParseBench-2 antes de shrike) | No disponible | No disponible |
+
+Shrike no compite con los parsers sino que los complementa: se aplica sobre su salida. La comparativa relevante es la mejora que aporta a cada parser, detallada en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; no se documenta soporte de otros idiomas.
-- Los resultados declarados (F1 de 1,000 y puntuaciones de ParseBench-2) no están verificados de forma independiente y proceden del propio autor.
-- El entrenamiento es exclusivamente sintético (HTML aleatorio renderizado con Chrome); el rendimiento en dominios con maquetación atípica puede degradarse.
-- En escaneos el rendimiento cae de forma acusada: 59 de 112 comprobaciones con Tesseract propio y 75 de 112 con OCR de un parser, frente a 109 de 115 en páginas digitales.
-- Se documentan falsos positivos de subrayado en cuatro documentos de estados financieros, donde los bordes de fila quedan justo bajo las cifras.
-- Los casos impares de ParseBench-2 se usaron para ajuste, por lo que sus puntuaciones de subrayado son superiores (95,3 con Indra frente a 87,5) y no deben interpretarse como rendimiento en test limpio.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene conservar los avisos de licencia y atribución.
-- El modelo no genera texto ni razona: solo añade marcas de formato; no sustituye al parser ni al OCR.
-- El paquete se distribuye por instalación desde GitHub, no desde PyPI, lo que añade una dependencia de la disponibilidad del repositorio.
+- Solo soporta inglés; no está entrenado para otros idiomas.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (campo `verified: false` en el model-index).
+- En escaneos el rendimiento cae notablemente: 59 de 112 comprobaciones con Tesseract integrado y 75 de 112 con OCR del parser, frente a 109 de 115 en páginas nativas digitales.
+- La mayoría de los errores de subrayado en la mitad de test de ParseBench-2 se concentran en cuatro documentos de estados financieros, donde los bordes de fila quedan directamente bajo las cifras y se confunden con subrayados.
+- Los casos impares de ParseBench-2 se usaron para tuning, por lo que sus puntuaciones (por ejemplo 95,3 en underline con Indra) no son comparables con las del conjunto held-out.
+- No altera el texto del parser: los cambios en las puntuaciones de texto son de +0,3 a +0,8, pero no corrige errores de OCR o de extracción de texto.
+- Al ser un modelo tabular de árboles, no tiene capacidades generativas, de razonamiento ni de tool calling; su ámbito es estrictamente la clasificación de marcas por palabra.
+- Licencia Apache 2.0, que permite uso comercial, pero conviene revisar las dependencias (Tesseract para escaneos) y las licencias de los parsers con los que se combine.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/greasebird/shrike
-- Repositorio del proyecto: https://github.com/BevinV/shrike
+- Repositorio GitHub: https://github.com/BevinV/shrike
 - Documentación de evaluación: https://github.com/BevinV/shrike/blob/main/docs/EVALUATION.md
 - Recetas de integración con parsers: https://github.com/BevinV/shrike/blob/main/docs/INTEGRATIONS.md
+- Notebook de demostración en Google Colab: https://colab.research.google.com/github/BevinV/shrike/blob/main/notebooks/demo.ipynb
 - Dataset ParseBench-2: https://huggingface.co/datasets/llamaindex/ParseBench-2
+- Imagen de ejemplo: https://huggingface.co/greasebird/shrike/resolve/main/example.png

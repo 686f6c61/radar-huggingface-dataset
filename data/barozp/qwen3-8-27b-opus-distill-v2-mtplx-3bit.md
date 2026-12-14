@@ -2,97 +2,117 @@
 
 ## Resumen
 
-El modelo `barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-3bit` es una conversión cuantizada a 3 bits del modelo de razonamiento multimodal `Qwen3.8-27B-Opus-Distill-v2`, desarrollado por el usuario barozp. Se trata de un modelo denso de 27 000 millones de parámetros (3 825 044 720 según los pesos safetensors) con arquitectura `qwen3_next` (64 capas, híbrido Gated-DeltaNet y atención completa), capaz de procesar texto e imágenes (pipeline `image-text-to-text`). La conversión está realizada con la librería `mtplx` (versión 2.9.1) y está diseñada específicamente para ejecutar decodificación especulativa (speculative decoding) en Apple Silicon, aprovechando un cabezal MTP (multi-token prediction) en bf16 que propone tokens mientras el tronco cuantizado los verifica.
+Qwen3.8-27B-Opus-Distill-v2-MTPLX-3bit es un empaquetado cuantizado a 3 bits del fine-tune de razonamiento Opus de Qwen3.8-27B (v2), publicado por el usuario barozp en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversión del checkpoint BF16 original a un formato optimizado para decodificación especulativa sobre Apple Silicon mediante la herramienta MTPLX. El repositorio ocupa 13,56 GB e incluye el tronco del modelo cuantizado a 3 bits junto con la cabeza MTP (multi-token prediction) del propio modelo, mantenida en BF16.
 
-La versión v2 corrige un bug determinista de la versión v1 que provocaba bucles de auto-verificación sin salida visible cuando se combinaban ciertas restricciones de formato (por ejemplo, `"no prose"` + `"no markdown"`). El retrenado se hizo sobre un dataset reconstruido con trazas verificadas de fuentes genuinas, y se validó con un proceso de juicio LLM paralelo de 30 vías. Con un tamaño en disco de ~13,6 GB (12,6 GiB), el modelo cabe en Macs con 24 GB de memoria unificada y conserva la capacidad de visión integrada, sin necesidad de archivos adicionales.
+La relevancia de esta ficha radica en que ilustra una tendencia práctica: la distribución de modelos grandes en formatos altamente comprimidos y especializados por hardware. En este caso, el objetivo declarado es acelerar la generación en un Apple M5 Pro de 24 GB de memoria unificada, pasando de 21,4 a 34,8 tokens por segundo con profundidad de borrador 2, lo que supone una mejora de 1,63x. El modelo base deriva de Qwen3.8-27B, una arquitectura etiquetada como qwen3_5 en los tags del repositorio, con capacidades multimodales (image-text-to-text) y de razonamiento.
 
-## Especificaciones técnicas
+Es importante subrayar que la model card no documenta comparaciones de calidad frente al BF16 de origen (no hay KL divergence ni perplejidad), y que las métricas de benchmarks presentadas corresponden al modelo fuente en BF16, no a este empaquetado de 3 bits. Por tanto, esta ficha debe leerse como una evaluación del artefacto de cuantización y su rendimiento en inferencia, no como una validación de la fidelidad del modelo comprimido.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_next` (dense 27B, 64 capas, híbrido Gated-DeltaNet / atención completa) |
-| Parámetros totales | 3 825 044 720 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 3-bit (MTPLX, este repositorio), 4-bit (MTPLX), 8-bit (MLX), FP8, GGUF (Q6_K, Q8_0, etc.) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (3 shards + `model-vision.safetensors` + `mtp.safetensors`), también GGUF |
+| Arquitectura | Transformer denso (etiqueta qwen3_5) con cabeza MTP para decodificacion especulativa; torre de vision separada |
+| Parametros totales | no disponible (el recuento del Hub figura como no verificado; no se debe inferir del tamano de pesos) |
+| Parametros activos | no aplica (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 3-bit affine con group size 64 en el tronco; cabeza MTP en BF16; torre de vision en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX); incluye mtp.safetensors y model-vision.safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Qwen3.8-27B-Opus-Distill-v2` es un fine-tuning de destilación (distill) sobre un modelo de la familia Qwen3.5 de 27B, según la información de su model card. La arquitectura es `qwen3_next`, un modelo denso con 64 capas y una mezcla de atención Gated-DeltaNet y atención completa, lo que permite un equilibrio entre eficiencia y capacidad de modelado de secuencias largas. El modelo incluye un codificador de visión integrado en los pesos (`model-vision.safetensors`), que se carga automáticamente mediante `mtplx` al pasar el flag `--image`.
+El modelo subyacente es un transformer denso de la familia Qwen3.8, etiquetado como qwen3_5 en los metadatos, con una torre de vision que habilita el pipeline image-text-to-text. Sobre esa base, el autor aplicó un fine-tune de razonamiento estilo Opus (v2), del cual no se detallan en la informacion disponible ni el volumen de tokens de entrenamiento, ni la composicion del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifica la innovacion arquitectonica concreta mas alla de la cabeza MTP, que es una caracteristica del modelo base y no una modificacion introducida por esta conversión.
 
-La versión v2 se entrenó sobre un dataset reconstruido, donde cada fila fue rastreada hasta una fuente genuina de Opus y pasó un escaneo de 30 vías con LLM-judge para eliminar patrones patológicos de auto-verificación. No se especifican el número de tokens de entrenamiento ni el uso de RLHF/DPO. La conversión MTPLX se realizó directamente desde los pesos safetensors bf16 (sin pasar por GGUF), evitando la deriva de dequantize-requantize. La receta de cuantización usa `body_bits=3`, `body_group_size=64`, `body_mode=affine` y `mtp_policy=keep_bf16`, con el tronco cuantizado y el cabecero MTP en bf16 como sidecar.
+La aportacion tecnica de este repositorio es el proceso de cuantizacion realizado con `mtplx forge build`, usando la receta `body_bits=3`, `body_group_size=64`, `body_mode=affine` y `mtp_policy=keep_bf16`. El tronco se comprime a 3 bits, mientras que la cabeza MTP (0,85 GB) y la torre de vision (0,92 GB, 333 tensores) se conservan en BF16. El contrato MTP emplea `base_hidden_variant=post_norm`, `hidden_variant=post_norm` y `concat_order=embedding_hidden`. La conversión se hizo desde los safetensors BF16, no desde un GGUF, lo que preserva mejor la fidelidad de los pesos originales. El resultado permite que MTPLX realice borrador y verificacion de tokens dentro de un unico proceso MLX.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de múltiples pasos (reasoning), con soporte de modo de pensamiento (thinking mode) típico de la familia Qwen3.
-- Comprensión de imágenes (image-text-to-text): el codificador de visión está integrado en los pesos, por lo que el modelo puede describir, analizar y responder preguntas sobre imágenes sin necesidad de archivos externos.
-- Decodificación especulativa integrada: el cabecero MTP en bf16 propone tokens mientras el tronco cuantizado los verifica, mejorando la velocidad de generación en Apple Silicon.
-- Capacidad de manejar restricciones de formato en la salida (por ejemplo, "no prose", "no markdown") sin entrar en bucles, tras la corrección de v2.
-- Uso de imágenes de alta resolución: expande a muchos tokens visuales (~12k observados), con opción de limitar la resolución mediante `max-pixels`.
-- No se indica explícitamente soporte de tool calling o function calling, ni de agentes multi-paso, aunque la arquitectura Qwen3.5 suele permitirlo; no hay datos concretos en la información proporcionada.
+- Generacion de texto conversacional multi-turno, con plantilla de chat propia del modelo base.
+- Razonamiento explicito: el modelo base incorpora modo de pensamiento (thinking), aunque en las pruebas de velocidad se desactivo; la model card menciona las etiquetas think como parte del formato de salida.
+- Capacidades multimodales de entrada: el pipeline es image-text-to-text y se incluye una torre de vision en BF16, aunque la entrada de imagenes a traves de MTPLX no fue probada.
+- Generacion de codigo: la suite de pruebas de velocidad empleada es `long-code-uncapped`, lo que sugiere uso orientado a codigo.
+- Decodificacion especulativa mediante la cabeza MTP del propio modelo, con aceptacion de borradores del 83,7% y 65,1% en las dos primeras posiciones con profundidad 2.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente en la model card.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- **Asistente local de razonamiento en Mac con 24 GB**: el modelo cabe en memoria unificada y puede usarse para tareas de razonamiento complejo (matemáticas, lógica) sin depender de servicios en la nube.
-- **Análisis de imágenes en local**: con el flag `--image` de `mtplx`, se pueden describir o analizar fotografías, diagramas o capturas de pantalla directamente en el dispositivo.
-- **Generación de código con restricciones de formato**: al manejar bien restricciones de salida (sin bucles), puede generar código limpio con instrucciones como "sin comentarios" o "sin Markdown" en entornos de desarrollo.
-- **Investigación sobre alineación y seguridad**: el modelo se describe como un experimento de investigación de seguridad y alineación, por lo que puede usarse para estudiar el comportamiento de modelos destilados con datos de Opus.
-- **Despliegue en pipelines de inferencia especulativa**: integrable con `mtplx` para acelerar la generación en tareas de streaming o chat en tiempo real en hardware Apple.
-- **Prototipado de aplicaciones multimodales**: al incluir visión, permite construir demos de asistentes que responden a imágenes sin necesidad de un servicio externo de visión.
+- Inferencia local en Apple Silicon: el caso de uso principal y documentado. Un desarrollador con un Mac de 24 GB de memoria unificada puede ejecutar un modelo de 27B (segun la denominacion) en 3 bits con MTPLX, obteniendo 34,8 tok/s en lugar de 21,4 tok/s sin borrador. Es adecuado porque el empaquetado esta construido y verificado especificamente en un M5 Pro.
+- Asistencia de codigo en el editor: la suite de pruebas usada es de codigo largo, y la decodificacion especulativa acelera la generacion de bloques extensos. Se integraria como backend local de un plugin de autocompletado o generacion de funciones, aceptando el coste de calidad de la cuantizacion a 3 bits.
+- Prototipado de razonamiento con modo thinking: el fine-tune v2 mejora GPQA-Diamond de 0,2323 a 0,4697 en el modelo fuente BF16, por lo que el modelo es adecuado para tareas de pregunta-respuesta cientifica en entornos de desarrollo, siempre que se valide la calidad tras la cuantizacion.
+- Procesamiento de documentos con imagen: al incluir torre de vision en BF16, podria emplearse para image-text-to-text, aunque la model card advierte que la entrada de imagenes via MTPLX no fue probada, por lo que requeriria validacion previa.
+- Experimentacion con decodificacion especulativa: investigadores que estudien tecnicas de drafting y verificacion pueden usar este repositorio como referencia reproducible, con profundidades 1, 2 y 3 y tasas de aceptacion medidas.
+- Despliegue de bajo consumo en estaciones de trabajo: al ocupar 13,56 GB en disco y caber en 24 GB de memoria unificada, sirve para entornos sin GPU dedicada, como portatiles de gama alta o equipos de desarrollo con macOS.
+- Evaluacion comparativa de cuantizaciones: util para medir el equilibrio velocidad-calidad frente a las variantes MLX 4-bit y 8-bit del mismo autor, aunque la model card no aporta esas comparaciones.
 
 ## Benchmarks y rendimiento
 
-Los resultados de calidad se midieron sobre el modelo fuente en safetensors (no sobre la cuantización 3-bit) con `lm-evaluation-harness` (0-shot, loglikelihood, chat template off, `--limit 500`). La columna "Delta" compara v2 con el modelo base (no con v1).
+Las metricas de calidad disponibles corresponden al modelo fuente en BF16, no a este empaquetado de 3 bits. Se obtuvieron con `lm-evaluation-harness`, 0-shot, loglikelihood, plantilla de chat desactivada y `--limit 500` por tarea.
 
-| Tarea | Métrica | Base | v2 | Delta |
-|---|---:|---:|---:|---:|
-| wikitext | perplexity (menor mejor) | 8,4335 | 8,3788 | -0,055 |
+| Tarea | Metrica | Base | v2 | Delta |
+|---|---|---:|---:|---:|
+| wikitext | perplejidad por palabra (menor es mejor) | 8,4335 | 8,3788 | -0,055 |
 | mmlu | acc | 0,8494 | 0,8476 | -0,002 |
 | hellaswag | acc_norm | 0,7420 | 0,7500 | +0,008 |
 | arc_challenge | acc_norm | 0,5880 | 0,6220 | +0,034 |
 | gpqa_diamond | acc_norm | 0,2323 | 0,4697 | +0,237 |
 
-En cuanto al rendimiento de decodificación especulativa, la model card indica un factor de aceleración de **1,63× a nivel D2** para la versión 3-bit (y 2,39× a D3 para la versión 4-bit), aunque no se proporcionan valores absolutos de latencia o throughput.
+Rendimiento de generacion en Apple M5 Pro (18 nucleos CPU, 20 nucleos GPU, 24 GB), macOS 27.0, MTPLX 2.9.1, un prompt de `long-code-uncapped`, hasta 512 tokens nuevos, temperatura 1,0, top-p 0,95, top-k 20, thinking off, semilla 0:
+
+| Profundidad | tok/s | Respecto a profundidad 0 | Aceptacion por posicion |
+|---|---:|---:|---|
+| 0 (sin borrador) | 21,4 | 1,00x | - |
+| 1 | 32,5 | 1,52x | 88,8% |
+| 2 | 34,8 | 1,63x | 83,7% / 65,1% |
+| 3 | 26,3 | 1,23x | 69,6% / 42,7% / 26,9% |
+
+MTPLX recomienda profundidad 2 (`mtp_depth_wins`) y no rechazo ninguna profundidad. La comprobacion de calidad es sintactica, sobre un unico prompt de codigo, y no mide fidelidad al modelo fuente.
 
 ## Requisitos de hardware
 
-- **VRAM / memoria**: ~13,6 GB en disco (12,6 GiB), cabe en Macs con 24 GB de memoria unificada.
-- **GPU recomendadas**: Apple Silicon con al menos 24 GB de memoria unificada (por ejemplo, Apple M5 Pro 18 CPU / 20 GPU, usado en la conversión).
-- **Compatibilidad con GPU de consumo**: no está diseñado para GPUs NVIDIA; es específico para MLX (Apple Silicon). La versión GGUF permite usar llama.cpp en CPUs y GPUs NVIDIA, pero este repositorio concreto es para MLX.
-- **Opciones de despliegue**: `mtplx` (recomendado), `llama.cpp` con los GGUF hermanos, `Ollama`, `LM Studio` (vía GGUF), y MLX sin MTP (repos MLX-4bit/8bit).
-- **Latencia**: no hay datos absolutos, solo el factor de aceleración de decodificación especulativa (1,63× a D2).
+- Memoria: el repositorio ocupa 13,56 GB en disco; la model card lo ejecuta en un Apple M5 Pro con 24 GB de memoria unificada. La VRAM exacta de inferencia no esta disponible.
+- GPU compatibles: el formato es MLX, por lo que el destino son chips de Apple (series M). No se documenta soporte para GPU NVIDIA o AMD en este repositorio.
+- GPU de consumo: cabe en un Mac con 24 GB de memoria unificada, segun la verificacion del autor. No hay datos para configuraciones de menor memoria.
+- Despliegue: MTPLX (herramienta especifica para decodificacion especulativa en MLX). Para otros entornos existen las variantes del mismo autor en BF16 safetensors (transformers), GGUF (llama.cpp) y FP8 (sglang, transformers).
+- Latencia y throughput: 21,4 tok/s sin borrador y 34,8 tok/s con profundidad 2 en el hardware citado, con un unico prompt y muestreo a temperatura 1,0. Son cifras de una muestra pequena y no extrapolables.
 
 ## Comparativa con modelos similares
 
-El modelo se compara con sus formatos hermanos y con el modelo base sin cuantizar. No se dispone de comparativa con otros modelos de la misma familia (p. ej., Qwen3.8-27B original) en la información proporcionada.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| Este repositorio (MTPLX 3-bit) | no disponible | no disponible | 3-bit + MTP BF16 | Apache 2.0 | Decodificacion especulativa en MLX |
+| barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit | no disponible | no disponible | 4-bit | Apache 2.0 | Sin cabeza MTP; vision incluida (mlx-vlm) |
+| barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-8bit | no disponible | no disponible | 8-bit | Apache 2.0 | Sin cabeza MTP; vision incluida |
+| caslca/Qwen3.8-27B-Opus-Distill-v2-mlx-uniform-4bit | no disponible | no disponible | 4-bit uniforme | no disponible | Tercero; no comparado con este repositorio |
+| barozp/Qwen3.8-27B-Opus-Distill-v2 (BF16) | no disponible | no disponible | BF16 | Apache 2.0 | Fuente de referencia para calidad |
 
-| Modelo / formato | Bits | Tamaño en disco | Uso principal |
-|---|---|---|---|
-| Este repositorio (MTPLX 3-bit) | 3 | ~13,6 GB | Inferencia especulativa en 24 GB Mac |
-| `Qwen3.8-27B-Opus-Distill-v2-MTPLX-4bit` | 4 | ~16,9 GB | Mejor equilibrio calidad/velocidad |
-| `Qwen3.8-27B-Opus-Distill-v2-MLX-4bit` | 4 | 14,97 GB | MLX sin MTP |
-| `Qwen3.8-27B-Opus-Distill-v2-MLX-8bit` | 8 | 27,49 GB | Casi sin pérdida, requiere más memoria |
-| `Qwen3.8-27B-Opus-Distill-v2-GGUF` (Q6_K, Q8_0) | 6/8 | no disponible | Uso con llama.cpp / Ollama / LM Studio |
+La model card indica que no se encontro otra build MTPLX de este fine-tune en el Hub a 14 de diciembre de 2026, y que no se compararon velocidad ni calidad con las alternativas listadas. No hay datos de rendimiento comparativo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- **Cuenta de cuantización**: la versión 3-bit puede degradar la calidad respecto a las versiones 4-bit u 8-bit, especialmente en tareas de razonamiento complejo. La model card recomienda la 4-bit para mejor calidad.
-- **Bug de v1 corregido en v2**: la v1 tenía un problema de bucles de auto-verificación con restricciones combinadas de salida. La v2 lo corrige, pero no se garantiza que no existan otros patrones problemáticos.
-- **Sesgos y alineación**: el modelo se describe como un experimento de investigación de seguridad y alineación (según la fuente `hfviewer`), lo que puede implicar sesgos o comportamientos no deseados en ciertos dominios.
-- **Idiomas**: no se dispone de información sobre los idiomas soportados; la familia Qwen3.5 es multilingüe, pero no está confirmado para este modelo.
-- **Contexto largo**: no se especifica la longitud de contexto máxima; se recomienda limitar la resolución de imagen para evitar exceder el presupuesto de tokens visuales.
-- **Licencia**: Apache-2.0 permite uso comercial, pero hay que verificar que la licencia del modelo base (Qwen) no imponga restricciones adicionales.
-- **Dependencia de hardware**: el formato MTPLX es específico de Apple Silicon; para otras plataformas hay que usar los GGUF u otras cuantizaciones.
+- Calidad no medida: no se comparo este empaquetado de 3 bits con su fuente BF16 mediante KL divergence ni perplejidad. La verificacion de MTPLX es sintactica y sobre un unico prompt de codigo, con resultados calificados de no concluyentes en la mayoria de profundidades por alcanzar el limite de 512 tokens.
+- Benchmarks no representativos del artefacto: la tabla de MMLU, HellaSwag, ARC y GPQA corresponde al modelo fuente en BF16. No debe atribuirse a este repositorio.
+- GPQA-Diamond se midio por loglikelihood con thinking off, de modo que el modelo base puntua cerca del azar (25%). No es comparable con la cifra publicada por Qwen, medida con thinking on y otro harness.
+- Muestra de velocidad muy reducida: un solo prompt, 512 tokens, temperatura 1,0. Otros prompts y la salida con thinking daran cifras distintas.
+- Vision no validada: la torre de vision se incluye en BF16, pero la entrada de imagenes a traves de MTPLX no se probo.
+- Dependencia de hardware y software: el formato MLX y la herramienta MTPLX limitan el despliegue a Apple Silicon y a la version concreta de MTPLX empleada (2.9.1).
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; la cuantizacion agresiva a 3 bits puede degradar la coherencia en tareas de razonamiento largo, aspecto que no se ha medido.
+- Idiomas y contexto: sin datos publicados, por lo que no se puede garantizar comportamiento multilingue ni una ventana de contexto concreta.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen y del fine-tune intermedio, ya que la model card no detalla obligaciones de atribucion adicionales.
+- Recuento de parametros no verificado: el Hub advierte que el conteo no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de la denominacion "27B".
 
 ## Enlaces
 
-- [Repositorio Hugging Face de este modelo (3-bit MTPLX)](https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-3bit)
-- [Modelo base `Qwen3.8-27B-Opus-Distill-v2`](https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2)
-- [Modelo base `Qwen3.8-27B-Opus-Distill` (v1)](https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill)
-- [Versión 4-bit MTPLX](https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-4bit)
-- [Colección GGUF](https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-GGUF)
-- [Versión FP8](https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-FP8)
-- [Repositorio de `mtplx` en GitHub](https://github.com/mtplx/mtplx)
+- Repositorio Hugging Face: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-3bit
+- Modelo fuente BF16: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2
+- Variante GGUF con mmproj: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-GGUF
+- Variante FP8: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-FP8
+- Variante MLX 4-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit
+- Variante MLX 8-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-8bit
+- Variante MTPLX 4-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-4bit
+- Variante MLX 4-bit de terceros: https://huggingface.co/caslca/Qwen3.8-27B-Opus-Distill-v2-mlx-uniform-4bit
+- Herramienta MTPLX: https://github.com/youssofal/MTPLX
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B

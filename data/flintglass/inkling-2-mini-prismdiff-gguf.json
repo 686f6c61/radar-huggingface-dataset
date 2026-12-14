@@ -26,6 +26,8 @@
     "text-generation",
     "en",
     "dataset:flintglass/PrismDiff-Hard-Corpus",
+    "base_model:flintglass/Inkling-2-Mini-PrismDiff",
+    "base_model:quantized:flintglass/Inkling-2-Mini-PrismDiff",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

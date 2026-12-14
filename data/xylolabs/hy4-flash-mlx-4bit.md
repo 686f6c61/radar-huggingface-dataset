@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Hy4-flash es un modelo multimodal de tipo image-text-to-text desarrollado por Tencent, publicado originalmente como `tencent/Hy4-flash`. Se trata de un modelo de arquitectura MoE (mixture of experts) con 220.000 millones de parámetros totales y 12.000 millones activos por token, lo que lo sitúa en la categoria de modelos de gran escala con coste de inferencia contenido. La variante aqui descrita es una conversion y cuantizacion a 4 bits realizada por Xylolabs para el framework MLX de Apple, orientada a ejecucion en Apple silicon.
+Hy4-flash-MLX-4bit es una cuantización a 4 bits del modelo multimodal tencent/Hy4-flash, convertida al formato MLX para su ejecución en Apple Silicon. El modelo original, desarrollado por Tencent, es un transformer de tipo mezcla de expertos (MoE) con 220 000 millones de parámetros totales y 12 000 millones activos por token, capaz de procesar entradas de imagen y texto (pipeline image-text-to-text) y con una ventana de contexto de hasta 1 millón de tokens.
 
-El modelo resuelve tareas de conversacion multimodal (texto e imagen), razonamiento y generacion de texto en ingles y chino. Su relevancia actual radica en que permite ejecutar un modelo de 220B parametros en hardware de escritorio de Apple con memoria unificada alta, algo impensable en precision completa. La cuantizacion a 4 bits reduce el peso a unos 160 GB, con una perdida de calidad medida frente a BF16 de 0,256 de divergencia KL en WikiText-2 y un 83,6% de coincidencia top-1.
+Esta versión, publicada por Xylolabs, resuelve el problema de desplegar un modelo de gran tamaño en hardware de Apple con memoria unificada, mediante cuantización de pesos a 4 bits y conversión al framework MLX. Incluye además un borrador de decodificación especulativa denominado DFly2, que acelera la generación, y un modo de esfuerzo de razonamiento configurable.
 
-Esta ficha se centra en la version MLX 4-bit de Xylolabs, si bien los datos de arquitectura y entrenamiento provienen del modelo base de Tencent. La licencia es la Tencent Hy License 1.0, que impone condiciones especificas de uso.
+Es relevante porque permite ejecutar localmente un modelo MoE multimodal de escala frontier en estaciones de trabajo Mac Studio de gama alta, sin depender de GPUs de centro de datos. El repositorio ocupa 163,5 GB y requiere los ficheros Engram, que se leen de forma aleatoria durante la generación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), multimodal image-text-to-text |
-| Parametros totales | 155.578.270.229 (segun safetensors); la model card del autor declara 220B |
-| Parametros activos | 12B (declarado en la model card) |
-| Longitud de contexto | 1M tokens (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | 4 bits (MLX); el modelo base admite otros formatos no detallados |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Tencent Hy License, Version 1.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 163,5 GB |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) |
+| Parametros totales | 220B (según model card del autor) |
+| Parametros activos | 12B |
+| Longitud de contexto | Hasta 1M tokens (según tabla de hardware del autor) |
+| Tipos de cuantizacion | 4-bit (MLX); el modelo base admite otras cuantizaciones no detalladas |
+| Idiomas soportados | en, zh |
+| Licencia | Tencent Hy License, Version 1.0 (other) |
+| Formato de pesos | safetensors (MLX), 160,18 GB en 4-bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE), con 220.000 millones de parametros totales y 12.000 millones activos por token. La model card menciona ficheros "Engram" que se leen de forma aleatoria durante la generacion, lo que sugiere un mecanismo de memoria externa o de recuperacion asociado a la arquitectura. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La arquitectura del modelo base es un transformer con mezcla de expertos: 220 000 millones de parámetros totales con 12 000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño. Es multimodal, con pipeline image-text-to-text, por lo que acepta imágenes y texto como entrada. La model card no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovacion tecnica destacable de esta version es la conversion a MLX con cuantizacion a 4 bits, acompanada de un drafter de decodificacion especulativa denominado DFly2, que el comando de chat usa por defecto. El modelo soporta niveles de esfuerzo de razonamiento configurables: `no_think`, `high` y `max`, lo que permite ajustar el coste computacional al tipo de tarea. La model card advierte que los ficheros Engram se leen de forma aleatoria durante la generacion, por lo que recomienda mantener el directorio en un SSD local.
+La innovación destacable de esta versión es la integración de un borrador de decodificación especulativa llamado DFly2, usado por defecto en el comando de chat, que adapta código Apache-2.0 de transformers. También incorpora un modo de esfuerzo de razonamiento con tres niveles (`no_think`, `high`, `max`) y ficheros Engram que se leen de forma aleatoria durante la generación, lo que exige almacenamiento local en SSD. La cuantización a 4 bits se evalúa contra BF16 con métricas de divergencia KL y acuerdo top-1.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Comprension de imagenes (pipeline image-text-to-text).
-- Razonamiento con niveles de esfuerzo configurables (`no_think`, `high`, `max`).
-- Decodificacion especulativa mediante el drafter DFly2 para acelerar la generacion.
-- Contexto de hasta 1M tokens en la configuracion de hardware recomendada.
-- Soporte de cuantizacion 4-bit para despliegue en Apple silicon.
-- No se documenta soporte explicito de tool calling, function calling ni uso como agente multi-paso en la informacion disponible.
+- Generación de texto conversacional multi-turno.
+- Procesamiento de imagen y texto combinados (image-text-to-text).
+- Razonamiento con esfuerzo configurable en tres niveles: `no_think`, `high` y `max`.
+- Decodificación especulativa mediante el borrador DFly2 para acelerar la generación.
+- Soporte de contexto largo de hasta 1 millón de tokens.
+- Capacidades multilingües limitadas a inglés y chino.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: con 1M tokens de contexto y ejecucion en MLX sobre un Mac Studio con 256 GB de memoria unificada, permite mantener conversaciones largas con historial extenso sin salir del dispositivo.
-- Analisis de documentos e imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto con instrucciones en texto para extraer informacion o resumir contenido.
-- Procesamiento de corpus largos en chino e ingles: la ventana de 1M tokens facilita tareas de resumen, extraccion o clasificacion sobre documentos extensos sin troceado manual.
-- Desarrollo y prototipado en Apple silicon: integrable con `mlx-lm` 0.32.2 mediante el modulo `hy4_mlx.chat`, lo que simplifica la experimentacion en entornos macOS sin GPU dedicada.
-- Razonamiento con control de coste: los modos `no_think`, `high` y `max` permiten usar el modelo en tareas simples con baja latencia y reservar el razonamiento profundo para problemas complejos.
-- Investigacion sobre cuantizacion: la tabla de precision frente a BF16 (KL y top-1) lo convierte en un caso de estudio util para evaluar el impacto de la cuantizacion 4-bit en modelos MoE de gran escala.
-- Despliegue en estaciones de trabajo de alta memoria: con 256 o 512 GB de memoria unificada se puede servir el modelo completo a 4 bits con contexto de 1M, adecuado para entornos de investigacion con requisitos de privacidad.
+- Asistente conversacional local en Mac Studio: el modelo puede mantener conversaciones multi-turno con contexto de hasta 1M tokens, adecuado para sesiones largas de análisis documental sin perder el hilo.
+- Análisis de documentos con imágenes: al ser image-text-to-text, permite extraer información de capturas, diagramas o figuras junto con texto, útil para revisión técnica de documentación.
+- Razonamiento complejo por lotes: con el nivel de esfuerzo `max`, se puede emplear para tareas de análisis que requieren cadenas de razonamiento largas, ejecutadas de forma local y privada.
+- Prototipado de aplicaciones multimodales en Apple Silicon: desarrolladores que quieran validar flujos de imagen y texto sin infraestructura cloud pueden usar MLX y el comando de chat incluido.
+- Investigación en eficiencia de inferencia: la combinación de MoE con cuantización 4-bit y decodificación especulativa DFly2 sirve como banco de pruebas para estudiar latencia y calidad en hardware de consumo profesional.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, es apto para procesar datos sensibles en inglés o chino sin enviarlos a servicios externos.
+- Evaluación comparativa de cuantizaciones: los datos de KL y acuerdo top-1 frente a BF16 permiten a investigadores medir el impacto de la cuantización 4-bit en sus propios dominios.
 
 ## Benchmarks y rendimiento
 
-La model card publica unicamente metricas de fidelidad de la cuantizacion frente a BF16, no benchmarks de tareas estandar.
+El autor publica métricas de fidelidad de la cuantización frente a BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K).
 
-| Metrica | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| MLX 4-bit (160,18 GB) | 0,256439 | 83,608% | 0,397236 | 83,821% | 0,184808 | 86,922% |
+| Metrica | WikiText-2 | Chat | Held-out |
+|---|---:|---:|---:|
+| KL divergence | 0,256439 | 0,397236 | 0,184808 |
+| Top-1 agreement | 83,608% | 83,821% | 86,922% |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 160,2 GB para los pesos a 4 bits, mas memoria adicional para el contexto y los ficheros Engram.
-- Hardware recomendado segun la model card: Mac Studio M5 Ultra con 256 GB o 512 GB de memoria unificada (esta ultima con GPU de 80 nucleos).
-- Los equipos con 36, 48, 64, 96 y 128 GB de memoria unificada no tienen fichero asignado en la tabla del autor, es decir, no se considera que puedan ejecutar el modelo.
-- No cabe en GPU de consumo convencionales (RTX 4090, etc.) ni en Apple silicon de gama baja.
-- Despliegue: `mlx-lm` 0.32.2 sobre MLX; el comando de chat se ejecuta con `python -m hy4_mlx.chat --model .`.
-- Almacenamiento: se recomienda SSD local por la lectura aleatoria de los ficheros Engram durante la generacion.
-- Latencia y throughput: no disponibles.
+- Memoria unificada mínima práctica: 256 GB para ejecutar el fichero de 4 bits de 160,2 GB con contexto de 1M tokens, según la tabla del autor.
+- Mac Studio M5 Ultra con 256 GB: ejecuta el modelo 4-bit con contexto de 1M.
+- Mac Studio M5 Ultra de 80 núcleos GPU con 512 GB: ejecuta el modelo 4-bit con contexto de 1M.
+- Configuraciones de 36, 48, 64, 96 y 128 GB: la tabla del autor no asigna fichero ejecutable (columna "none"), por lo que no se considera viable en esas capacidades.
+- No cabe en GPUs de consumo tipo RTX 4090 ni en Mac de memoria unificada inferior a 256 GB según los datos disponibles.
+- Almacenamiento: se recomienda SSD local, ya que los ficheros Engram se leen de forma aleatoria durante la generación.
+- Despliegue: MLX con `mlx-lm==0.32.2` y el paquete `hy4_mlx` incluido; el comando de chat usa DFly2 por defecto.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato/plataforma |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-flash MLX 4-bit (Xylolabs) | 155,6B (safetensors) / 220B declarados | 12B | 1M | Tencent Hy License 1.0 | MLX, Apple silicon |
-| tencent/Hy4-flash (base) | 220B | 12B | no disponible | Tencent Hy License 1.0 | safetensors, BF16 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Hy4-flash-MLX-4bit (Xylolabs) | 220B | 12B | 1M | Tencent Hy License 1.0 | MLX, Apple Silicon |
+| tencent/Hy4-flash (base) | 220B | 12B | no disponible | Tencent Hy License 1.0 | Pesos originales en Hugging Face |
+| Alternativas de mismo tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre modelos comparables adicionales en la documentacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion 4-bit introduce degradacion medible: 83,6% de coincidencia top-1 en WikiText-2 y 83,8% en chat respecto a BF16, con divergencia KL de 0,256 y 0,397 respectivamente.
-- El modelo solo declara soporte de ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
-- La licencia Tencent Hy License 1.0 es de tipo "other" y puede imponer restricciones al uso comercial; es necesario revisar el fichero LICENSE antes de un despliegue en produccion.
-- Requiere hardware muy especifico (Mac Studio M5 Ultra con 256 GB o mas); no es viable en equipos de consumo.
-- La lectura aleatoria de los ficheros Engram durante la generacion exige almacenamiento SSD local y puede afectar a la latencia.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- Solo soporta inglés y chino; no hay soporte declarado de castellano.
+- Requiere al menos 256 GB de memoria unificada en Apple Silicon, lo que excluye la mayoría de equipos de consumo.
+- Depende de ficheros Engram leídos aleatoriamente: un disco lento degradará la latencia de forma notable.
+- La cuantización 4-bit introduce divergencia respecto a BF16 (KL de hasta 0,397 en el conjunto Chat y acuerdo top-1 de aproximadamente el 84%), con posible pérdida de calidad en tareas sensibles.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan mitigaciones específicas.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Tencent Hy License 1.0: es necesario revisar sus términos antes de uso comercial; no es una licencia open source estándar.
+- El borrador DFly2 adapta código Apache-2.0 de transformers, con su propia licencia en `hy4_mlx/LICENSE.transformers`.
+- El recuento de parámetros no está verificado por la plataforma; no debe inferirse el tamaño ni la VRAM a partir de él.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Hy4-flash-MLX-4bit
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Licencia: https://huggingface.co/Xylolabs/Hy4-flash-MLX-4bit/blob/main/LICENSE
-- Repositorio de codigo de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- MLX: https://github.com/ml-explore/mlx
-- mlx-lm: https://github.com/ml-explore/mlx-lm
-- Licencia del codigo del drafter: https://huggingface.co/Xylolabs/Hy4-flash-MLX-4bit/blob/main/hy4_mlx/LICENSE.transformers
+- Repositorio MLX: https://github.com/ml-explore/mlx
+- Repositorio del proyecto de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Gráfico de precisión por tamaño: https://huggingface.co/Xylolabs/Hy4-flash-MLX-4bit/resolve/main/accuracy-by-size-dark.png
+- Gráfico de acuerdo top-1 por tamaño: https://huggingface.co/Xylolabs/Hy4-flash-MLX-4bit/resolve/main/top1-by-size-dark.png

@@ -2,109 +2,104 @@
 
 ## Resumen
 
-`canvit/probe-ade20k-40k-s512-c64-in21k-onnx-fp32` es la exportación a ONNX en precisión FP32 de una sonda lineal (*linear probe*) de segmentación semántica entrenada sobre el canvas de 64 × 64 de CanViT-B, el backbone de visión activa del proyecto CanViT (Canvas Vision Transformer). Lo desarrolla el grupo `canvit`, autores del artículo "CanViT: Toward Active-Vision Foundation Models" presentado en NeurIPS 2026. El modelo no es un backbone completo: es la cabeza de decodificación que convierte el estado del canvas en logits por celda para 150 clases del dataset ADE20K (`scene_parse_150`), y se publica como grafo ONNX independiente para poder encadenarse tras el grafo de *glimpse* de CanViT-B.
+Este repositorio contiene una sonda lineal (linear probe) de segmentación semántica ADE20K exportada a ONNX en precisión float32, vinculada al modelo base CanViT-B. CanViT (Canvas Vision Transformer) es un modelo fundacional de visión activa desarrollado por Yohaï-Eliel Berreby, Sabrina Du, Audrey Durand y B. Suresh Krishna, presentado en NeurIPS 2026. A diferencia de un transformer visual convencional que procesa la imagen completa de una vez, CanViT observa la escena mediante una secuencia de vistazos (glimpses) y acumula la información en un lienzo (canvas) de 64 × 64 celdas.
 
-El problema que resuelve es concreto: permitir que la demo web `<canvit-live>` ejecute segmentación semántica íntegramente en el navegador, sin backend ni GPU, encadenando dos grafos ONNX. El probe tiene un tamaño de fichero de 0,68 MB con los pesos embebidos, salida doble (logits y entropía) y una paridad verificada con PyTorch con error L2 relativo máximo de 7,5e-05 en el canvas y 4,2e-05 en los logits a lo largo de 29 *glimpses*.
+El artefacto aquí publicado no es el modelo fundacional en sí, sino la cabeza de segmentación entrenada sobre las representaciones del canvas de CanViT-B para las 150 clases de ADE20K. Su propósito concreto es ejecutarse en el navegador dentro del componente web `<canvit-live>`, encadenado tras el grafo ONNX del modelo de vistazos. El grafo pesa 0,68 MB con los pesos embebidos y opera con ONNX opset 18.
 
-Su relevancia es doble: por un lado ilustra el patrón de despliegue de modelos de visión activa como grafos ONNX desacoplados (backbone + sonda); por otro, la salida de entropía por celda lo convierte en una pieza útil para políticas de selección de siguiente vista y para estrategias de *active learning*. La licencia es MIT, lo que permite uso comercial sin restricciones declaradas.
+La relevancia de esta ficha es acotada y debe entenderse así: se trata de un componente de inferencia para una demo interactiva, no de un modelo de propósito general. No genera texto, no procesa lenguaje y no acepta prompts. Su utilidad está en la reproducción fiel del pipeline de segmentación de CanViT en entornos sin PyTorch, con una paridad numérica verificada frente a la implementación de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sonda lineal sobre el canvas de 64 × 64 de CanViT-B (vision transformer de visión activa); grafo ONNX opset 18 |
-| Parametros totales | No disponible en la model card; fichero `probe.onnx` de 0,68 MB con pesos embebidos en float32 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Canvas de 64 × 64 celdas (4096 posiciones); el número de *glimpses* encadenados no está acotado por el probe |
-| Tipos de cuantizacion | Solo FP32 en esta variante ONNX; no disponible otras cuantizaciones |
-| Idiomas soportados | No aplica (modelo de visión, sin entrada de texto) |
+| Arquitectura | Sonda lineal sobre el canvas de un Vision Transformer de visión activa (CanViT-B); grafo ONNX opset 18 |
+| Parametros totales | No disponible (el grafo ocupa 0,68 MB en float32 con pesos embebidos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada: canvas de 64 × 64 celdas |
+| Tipos de cuantizacion | No disponible; esta variante es exclusivamente float32 |
+| Idiomas soportados | No disponible (modelo de visión, sin componente lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | ONNX opset 18, float32, pesos embebidos; incluye `manifest.json` con esquema `canvit-live-probe-23117c20-1e8e-4edb-a56d-21018d157b8d` |
-| Entradas / salidas | Entrada: canvas. Salidas: logits de clase y entropía |
-| Clases | 150 clases de ADE20K |
-| Dataset de entrenamiento | `scene_parse_150` (variante 40k) |
-| Modelo base | `canvit/probe-ade20k-40k-s512-c64-in21k` (commit `b28ba9b`) |
-| Backbone asociado | `canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-c64-onnx-fp32` |
+| Formato de pesos | ONNX (opset 18, float32, pesos embebidos en el grafo) |
 
 ## Arquitectura y entrenamiento
 
-CanViT (Canvas Vision Transformer) es un modelo fundacional de visión activa: percibe una escena mediante una secuencia de *glimpses* (recortes de 128 px en el backbone B/16) y va acumulando la información en un canvas de memoria de alcance global, en esta configuración de 64 × 64 celdas. La política de exploración asociada a este probe es EG-C2F, que en cada paso visita el tile cuya segmentación decodificada desde el canvas presenta mayor incertidumbre, cerrando así el bucle percepción-decisión.
+CanViT es un modelo de visión activa: procesa la escena a través de una política de selección de vistazos y mantiene una memoria espacial global en un canvas de 64 × 64. El modelo fundacional se preentrena por destilación desde DINOv3, según indica la model card. Sobre esa representación se entrena una sonda lineal para la tarea de segmentación semántica con las 150 clases de ADE20K, usando el dataset `zhoubolei/scene_parse_150`.
 
-Sobre ese canvas actúa una sonda lineal que produce 150 logits de clase por celda, junto con su entropía. El backbone fue preentrenado en ImageNet-21k con *glimpses* de 128 px y escenas de 512 px (`in21k` en el nombre del checkpoint); la sonda se entrena específicamente sobre ADE20K (40k). La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon fases de RLHF/DPO, por lo que esos datos deben considerarse no disponibles. La innovación técnica destacable de esta publicación no está en el probe en sí, sino en su empaquetado: exportación reproducible a ONNX (torch 2.14.0, onnx 1.23.0, verificada con onnxruntime 1.30.0) que mantiene la clase asignada en cada celda respecto a la referencia en PyTorch, lo que habilita inferencia íntegra en cliente vía `onnxruntime` con *execution provider* de CPU.
+La política de exploración empleada es EG-C2F: recorre los niveles de C2F y, en cada paso, visita la tesela donde la segmentación decodificada desde el canvas presenta mayor incertidumbre. El grafo exportado recibe el canvas como entrada y devuelve los logits por clase junto con su entropía, lo que permite a la demo priorizar las regiones ambiguas. La exportación se realizó con `python -m canvit_pytorch.viz.live export` sobre torch 2.14.0 y onnx 1.23.0, y se validó con onnxruntime 1.30.0.
+
+La paridad con PyTorch está documentada de forma explícita: ejecutando el grafo de CanViT seguido del grafo de la sonda en onnxruntime con el proveedor de CPU y comparándolo con PyTorch en CPU a float32, sobre los mismos puntos de vista y a lo largo de 29 vistazos, el error L2 relativo es como máximo de 7,5e-05 para el canvas y 4,2e-05 para los logits, y cada celda conserva su clase asignada.
 
 ## Capacidades
 
-- Segmentación semántica densa a resolución de canvas (64 × 64) con 150 clases del vocabulario ADE20K.
-- Salida de incertidumbre: además de los logits, el grafo emite la entropía por celda, explotable para decidir dónde mirar a continuación.
-- Integración en bucle de visión activa: consume el canvas actualizado tras cada *glimpse* del backbone CanViT-B y realimenta la política EG-C2F.
-- Ejecución en navegador mediante el componente web `<canvit-live>`, cargando los pesos directamente desde Hugging Face.
-- Inferencia en CPU con onnxruntime, sin dependencia de CUDA.
-- No soporta *tool calling*, *function calling*, agentes de texto, ni razonamiento multi-paso en lenguaje natural: no es un modelo de lenguaje.
-- No dispone de capacidades multilingües, de audio ni de generación de texto.
+- Segmentación semántica densa sobre un canvas de 64 × 64 con 150 clases del vocabulario ADE20K.
+- Producción de logits por clase y de un mapa de entropía que cuantifica la incertidumbre por celda.
+- Integración en el pipeline de visión activa de CanViT: consume el canvas generado por el grafo de vistazos y alimenta la política EG-C2F para decidir la siguiente tesela a observar.
+- Ejecución en navegador mediante ONNX Runtime Web, sin dependencia de PyTorch en tiempo de inferencia.
+- Encadenamiento declarativo con el modelo de vistazos a través del elemento web `<canvit-live>`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto ni procesamiento multilingüe.
 
 ## Casos de uso
 
-- Segmentación semántica interactiva en el navegador: la demo `<canvit-live>` carga el probe tras el grafo de *glimpse* y dibuja el mapa de clases sobre la escena sin enviar la imagen a ningún servidor, útil para aplicaciones donde la privacidad del dato visual es un requisito.
-- Preetiquetado de datasets de escenas interiores y exteriores: al cubrir las 150 clases de ADE20K, el probe sirve como anotador automático de primer paso para lotes de imágenes, dejando la revisión humana para los píxeles de mayor entropía.
-- *Active learning* guiado por incertidumbre: la salida de entropía por celda permite priorizar qué imágenes o qué regiones requieren anotación manual, reduciendo el coste de etiquetado en proyectos de segmentación.
-- Investigación en visión activa: reproducción y comparación de políticas de selección de siguiente vista (EG-C2F frente a alternativas) usando el probe como cabezal de evaluación fijo y reproducible.
-- Docencia y divulgación técnica: ejemplo autocontenido de cómo exportar un modelo de PyTorch a ONNX y ejecutarlo en el cliente con paridad numérica verificada, apto para materiales de curso sobre despliegue de modelos.
-- Prototipado de robótica y agentes visuales: en escenarios con cómputo limitado, el bucle glimpse-canvas-probe puede ejecutarse en CPU sobre el *edge*, decidiendo regiones de interés antes de invocar modelos mayores.
-- Validación de pipelines de exportación: al publicar métricas de paridad (error L2 relativo máximo de 7,5e-05 en canvas y 4,2e-05 en logits sobre 29 *glimpses*), sirve como caso de referencia para verificar que una exportación ONNX no degrada las predicciones.
+- Demo interactiva de visión activa en el navegador: el componente `<canvit-live>` carga este grafo tras el de vistazos y muestra en tiempo real cómo la segmentación se refina a medida que se visitan nuevas teselas. Es el caso de uso para el que fue publicado.
+- Validación de paridad ONNX frente a PyTorch: sirve como referencia numérica para verificar que una reimplementación del pipeline de CanViT reproduce los logits originales dentro de las tolerancias documentadas (4,2e-05 de error L2 relativo en logits).
+- Prototipado de políticas de exploración: al exponer la entropía por celda, permite experimentar con estrategias de selección de la siguiente región a observar sin reentrenar la cabeza de segmentación.
+- Enseñanza y divulgación de visión activa: un grafo de 0,68 MB que corre en el cliente facilita explicar el paradigma de glimpses y canvas en entornos docentes sin infraestructura de GPU.
+- Pruebas de integración web: útil para equipos que desarrollan visores de segmentación y necesitan un modelo pequeño y determinista con el que validar el renderizado de mapas de clases y de incertidumbre.
+- Investigación sobre calibración de incertidumbre: el par logits/entropía sobre un vocabulario fijo de 150 clases permite estudiar la relación entre confianza del modelo y error de segmentación en escenas interiores y exteriores de ADE20K.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de paridad numerica entre la implementacion ONNX y la de referencia en PyTorch:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de paridad numérica entre ONNX Runtime y PyTorch:
 
-| Comprobacion | Resultado |
+| Metrica | Valor |
 |---|---|
-| Error L2 relativo del canvas (ONNX vs PyTorch CPU, fp32) | ≤ 7,5e-05 |
-| Error L2 relativo de los logits (ONNX vs PyTorch CPU, fp32) | ≤ 4,2e-05 |
-| Estabilidad de clase por celda | Todas las celdas conservan su clase |
-| Condiciones de la prueba | onnxruntime CPU EP frente a PyTorch CPU, float32, mismos puntos de vista, 29 *glimpses* |
+| Error L2 relativo maximo en canvas (29 vistazos) | 7,5e-05 |
+| Error L2 relativo maximo en logits (29 vistazos) | 4,2e-05 |
+| Consistencia de clase por celda | Total (cada celda conserva su clase) |
+| Entorno de validacion | onnxruntime 1.30.0, CPU execution provider, float32 |
 
-No se proporcionan valores de mIoU, accuracy por pixel ni comparaciones cuantitativas con otras sondas o segmentadores.
+No se proporcionan cifras de mIoU, precisión por clase ni comparaciones con otros segmentadores.
 
 ## Requisitos de hardware
 
-- El probe en si ocupa 0,68 MB en FP32, por lo que cabe holgadamente en cualquier dispositivo, incluidos moviles, y se ejecuta satisfactoriamente con el *execution provider* de CPU de onnxruntime.
-- El coste computacional dominante corresponde al grafo de *glimpse* de CanViT-B, cuyo tamano y requisitos de VRAM no se detallan en la informacion disponible.
-- No se publican requisitos de VRAM, GPU recomendadas (A100, H100, RTX 4090, etc.) ni estimaciones de latencia o throughput.
-- Opciones de despliegue documentadas: onnxruntime (CPU), y el componente web `<canvit-live>` que carga ambos grafos desde Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de vision de este tipo.
-- Entorno de exportacion y verificacion: torch 2.14.0, onnx 1.23.0, onnxruntime 1.30.0.
+- VRAM estimada: el grafo de la sonda ocupa 0,68 MB en float32; el consumo dominante corresponde al grafo de vistazos de CanViT-B, publicado por separado.
+- GPU recomendadas: no se especifican; el artefacto está pensado para CPU y para ejecución en navegador mediante ONNX Runtime Web.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU dedicada, dado el tamaño del grafo.
+- Opciones de despliegue: onnxruntime (CPU o GPU), ONNX Runtime Web en el navegador, y el componente `<canvit-live>` del proyecto. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clases | Canvas / resolucion | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `probe-ade20k-40k-s512-c64-in21k-onnx-fp32` (este) | Sonda lineal ONNX sobre canvas CanViT-B | 150 | 64 × 64 | ONNX fp32, 0,68 MB | MIT | Hugging Face, commit publicado |
-| `canvit/probe-ade20k-40k-s512-c64-in1k` | Sonda ADE20K sobre canvas 64 × 64, backbone preentrenado en ImageNet-1k | No disponible | 64 × 64 | No disponible | No disponible | Hugging Face |
-| `canvit/probe-ade20k-40k-s512-c10-in21k` | Sonda ADE20K sobre canvas 10 × 10 | No disponible | 10 × 10 | No disponible | No disponible | Hugging Face |
-| `canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-c64-onnx-fp32` | Backbone de *glimpse* CanViT-B en ONNX | No aplica | *Glimpse* 128 px sobre escena 512 px | ONNX fp32 | No disponible | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto de entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| canvit/probe-ade20k-40k-s512-c64-in21k-onnx-fp32 | Sonda lineal de segmentación sobre canvas CanViT-B | No disponible (grafo de 0,68 MB) | Canvas 64 × 64 | MIT | ONNX en Hugging Face |
+| canvit/probe-ade20k-40k-s512-c64-in21k | Sonda lineal en formato PyTorch | No disponible | Canvas 64 × 64 | MIT | Pesos en Hugging Face |
+| canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-c64-onnx-fp32 | Modelo de vistazos CanViT-B en ONNX | No disponible | Glimpse de 128 px sobre escena de 512 px | MIT (preentrenado por destilación de DINOv3) | ONNX en Hugging Face |
 
-No se dispone de resultados de rendimiento (mIoU u otros) para ninguna de las variantes, por lo que la comparacion se limita a la configuracion arquitectonica y al formato de publicacion.
+No se dispone de datos de rendimiento que permitan comparar esta sonda con segmentadores convencionales como SegFormer o Mask2Former; la comparación relevante es con las otras variantes del propio ecosistema CanViT.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere obligatoriamente el grafo del backbone CanViT-B para producir un canvas sobre el que operar. Cargarlo de forma aislada no tiene sentido funcional.
-- Resolucion de salida muy baja: la segmentacion se decodifica a resolucion de canvas (64 × 64), por lo que los contornos de objetos pequenos son necesariamente imprecisos; el repositorio `CanViT-PyTorch` menciona un metodo `predict` que anade un *upsampling* bilineal, pero eso no recupera detalle que nunca estuvo en el canvas.
-- El vocabulario esta cerrado a las 150 clases de ADE20K; cualquier objeto fuera de ese conjunto se asignara a la clase mas parecida del vocabulario, con riesgo de etiquetado incorrecto.
-- Riesgo de alucinacion de clase en regiones poco observadas: al tratarse de una sonda lineal sobre un estado de memoria, las zonas del canvas que no han sido visitadas por ningun *glimpse* pueden producir predicciones con entropia alta y poco fiables. Precisamente por eso el grafo emite la entropia, que conviene usar como filtro.
-- La model card no documenta sesgos demograficos, geograficos ni de composicion del dataset de entrenamiento, ni los tokens exactos vistos durante el entrenamiento.
-- No se detalla el numero de parametros del probe ni del backbone en la informacion disponible, lo que dificulta estimar costes de despliegue a partir de la ficha.
-- Aunque la licencia MIT permite uso comercial sin restricciones declaradas, el uso del checkpoint base CanViT-B y del dataset `scene_parse_150` puede estar sujeto a sus propias condiciones, no verificadas aqui.
-- El identificador arXiv indicado (`2603.22570`) y las fechas de publicacion (2026) no han podido contrastarse con fuentes independientes en la informacion disponible.
+- No es un modelo de propósito general: no genera texto, no responde a prompts y no procesa lenguaje natural.
+- El vocabulario está cerrado a las 150 clases de ADE20K; cualquier objeto fuera de ese conjunto se asignará a una clase existente.
+- La resolución efectiva del mapa de segmentación es de 64 × 64 celdas, insuficiente para aplicaciones que requieran contornos de alta precisión.
+- El modelo depende del grafo de vistazos de CanViT-B publicado por separado; sin él, la sonda no puede ejecutarse.
+- La licencia del artefacto es MIT, pero CanViT se preentrena por destilación desde DINOv3, liberado bajo la DINOv3 License. Conviene revisar esa licencia antes de un uso comercial del pipeline completo.
+- No se documentan sesgos específicos, pero al derivar de un backbone preentrenado en datos web y evaluarse sobre ADE20K, es esperable un sesgo hacia escenas y objetos sobrerrepresentados en dichos conjuntos.
+- El riesgo de alucinación se manifiesta como asignación de clase en celdas ambiguas; el mapa de entropía permite detectarlas, pero no las corrige.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación por parte de la comunidad.
+- No hay información sobre cuantizaciones alternativas ni sobre rendimiento en GPU; las cifras de paridad se obtuvieron únicamente en CPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/canvit/probe-ade20k-40k-s512-c64-in21k-onnx-fp32
-- Modelo base (sonda PyTorch): https://huggingface.co/canvit/probe-ade20k-40k-s512-c64-in21k
-- Backbone de *glimpse* CanViT-B en ONNX: https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-c64-onnx-fp32
-- Organizacion CanViT en Hugging Face: https://huggingface.co/canvit
-- Variante con canvas 10 × 10: https://huggingface.co/canvit/probe-ade20k-40k-s512-c10-in21k
-- Paper (NeurIPS 2026): https://arxiv.org/abs/2603.22570
-- Codigo CanViT: https://github.com/m2b3/CanViT
-- Implementacion de referencia CanViT-PyTorch: https://github.com/m2b3/CanViT-PyTorch
-- Pagina del proyecto: https://m2b3.github.io/CanViT/
-- Demo en vivo `<canvit-live>`: https://m2b3.github.io/CanViT/live.html
-- Ficha en directorio de terceros: https://free2aitools.com/model/canvit/probe-ade20k-40k-s512-c64-in1k
+- Modelo base (sonda en PyTorch): https://huggingface.co/canvit/probe-ade20k-40k-s512-c64-in21k
+- Grafo de vistazos CanViT-B en ONNX: https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02-c64-onnx-fp32
+- Paper en OpenReview (NeurIPS 2026): https://openreview.net/forum?id=cnV9GA4pKU
+- arXiv: https://arxiv.org/abs/2603.22570
+- Codigo: https://github.com/m2b3/CanViT
+- Pagina del proyecto y demo: https://m2b3.github.io/CanViT/
+- Demo interactiva: https://m2b3.github.io/CanViT/#live
+- Todos los checkpoints: https://huggingface.co/canvit
+- Dataset ADE20K (scene_parse_150): https://huggingface.co/datasets/zhoubolei/scene_parse_150
+- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md

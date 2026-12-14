@@ -2,115 +2,102 @@
 
 ## Resumen
 
-scribe-piano es una conversión a Apple Core AI (formato `.aimodel`) del modelo de transcripción de piano de alta resolución desarrollado por ByteDance en 2020, publicado originalmente como "High-resolution Piano Transcription with Pedals by Regressing Onset and Offset Times" (arXiv:2010.01815). El repositorio lo mantiene el usuario `arraypress` y no introduce reentrenamiento, poda ni reescritura de la arquitectura: se limita a exportar el checkpoint `CRNN_note_F1=0.9677_pedal_F1=0.9186` del proyecto `bytedance/piano_transcription` al formato de inferencia de Apple, con los pesos en float32.
+scribe-piano es una conversión a formato Core AI (`.aimodel`) del modelo Transkun V2, un sistema de transcripción automática de piano desarrollado por Yujia Yan y Zhiyao Duan y publicado en ISMIR 2024. El modelo original está implementado en PyTorch y esta ficha distribuye el grafo exportado para su ejecución nativa en Apple Silicon mediante Core AI, junto con una librería Swift (`swift-music-transcriber`) que implementa todo el preprocesado y postprocesado en el host. El checkpoint es `checkpointMSimpler`, entrenado sobre MAESTRO v3 con notas extendidas por el pedal de sustain, y no el checkpoint por defecto del paquete pip de Transkun.
 
-El modelo resuelve un problema muy concreto: convertir audio de piano solista en eventos MIDI con información de velocidad por nota y de pedal de sustain (controlador 64), algo que los sistemas genéricos de audio-a-MIDI no capturan. La arquitectura es una CRNN de aproximadamente 43 millones de parámetros que trabaja sobre espectrogramas log-mel de 229 bandas Slaney (30–8000 Hz) y produce siete salidas framewise (frame, onset, offset, velocity, pedal onset, pedal offset y pedal frame). Cada segmento procesado cubre 10 segundos a 100 fps (1001 frames), con un salto de 5 segundos entre segmentos.
+El modelo resuelve la transcripción audio-a-MIDI de un único instrumento (piano) con información de velocidad por nota y de los pedales de sustain (CC64) y soft (CC67). Frente a aproximaciones frame-level, emplea un Transformer no jerárquico que puntúa directamente intervalos temporales mediante un semi-Markov CRF, lo que evita la decodificación a nivel de frame y produce eventos con tiempos de inicio y fin precisos. Con 13,3 millones de parámetros, es un modelo muy compacto: el artefacto exportado en float32 ocupa 54 MB y el repositorio completo 0,2 GB.
 
-La relevancia actual del artefacto es de ingeniería más que de investigación: demuestra que un modelo recurrente (con dieciséis GRU bidireccionales) puede ejecutarse sobre Core AI pese a que este runtime no tiene operador recurrente, descomponiendo las recurrencias en el host (Swift + Accelerate) a partir de un vector plano de pesos, mientras el tronco convolucional se ejecuta en GPU. El resultado es una ruta de despliegue nativa para Apple silicon con macOS 27.
+Su relevancia actual radica en que demuestra que un modelo de transcripción musical de alta fidelidad puede ejecutarse localmente en un Mac con Apple Silicon, sin dependencias de Python ni de GPU dedicada, con una fidelidad verificada bit a bit frente a la implementación de referencia en PyTorch. Es una pieza de infraestructura para aplicaciones de práctica musical, edición de partituras y análisis, más que un modelo de propósito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN (convolucional + recurrente bidireccional, 7 cabezas framewise) |
-| Parametros totales | ~43 M (heredados del checkpoint upstream; no se modifican) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Segmentos de 10 s (1001 frames a 100 fps), con salto de 5 s entre segmentos |
-| Tipos de cuantizacion | Solo float32 (`scribe-piano-float32.aimodel`, 136 MB) |
-| Idiomas soportados | No aplica (modelo de audio; sin interfaz de texto) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.aimodel` (Apple Core AI), float32; pesos de GRU y cabezas exportados como vector plano |
-| Entrada | Log-mel `[1, 1001, 229]`, 229 mels Slaney de 30 a 8000 Hz en dB |
-| Salidas del tronco | `[1, 1001, 768]` (frame, onset, offset, velocity, pedal onset, pedal offset, pedal frame) |
-| Requisitos de plataforma | macOS 27, Apple silicon |
-| Libreria / runtime | `swift-music-transcriber` (MIT), CLI `scribe --engine piano` |
-| Tamano del repositorio | 0,1 GB |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer no jerárquico con scorer de intervalos y decodificación semi-Markov CRF (Viterbi) |
+| Parametros totales | 13,3 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | segmentos de audio de 16 s (44,1 kHz, hop 1024); entrada log-mel `[1, 691, 229, 6]` |
+| Tipos de cuantizacion | float32 (único artefacto publicado) |
+| Idiomas soportados | no aplica (modelo de audio; sin procesamiento de lenguaje) |
+| Licencia | MIT (checkpoint entrenado sobre MAESTRO v3, CC BY-NC-SA 4.0) |
+| Formato de pesos | `.aimodel` (Core AI, Apple), float32, 54 MB |
+| Entradas | log-mel de 229 bandas HTK, 30–8000 Hz, seis ventanas de análisis |
+| Salidas | 90 pistas (88 teclas + pedal de sustain + pedal soft) con `ctx`, `q`, `k` `[90, 691, 128]` y `diag` `[90, 691]` |
+| Requisitos de plataforma | macOS 27, Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una CRNN de transcripción de piano con siete salidas framewise independientes: activación de frame, onset, offset, velocidad de nota, onset de pedal, offset de pedal y frame de pedal. La entrada es un espectrograma log-mel de 229 bandas Slaney calculado en el rango de 30 a 8000 Hz, evaluado a 100 fps sobre segmentos de 10 segundos. Sobre esa representación opera un tronco convolucional que produce características de 768 dimensiones por frame; a continuación, dieciséis recurrencias bidireccionales (GRU) modelan la dependencia temporal y alimentan las cabezas de predicción. La "alta resolución" del método original proviene de regresar directamente los tiempos de onset y offset en lugar de limitarse a la activación por frame, más la velocidad estimada por nota y la predicción explícita del pedal de sustain.
+El modelo sigue la formulación de Yan y Duan (ISMIR 2024): un Transformer no jerárquico que, en lugar de clasificar frames, puntúa intervalos candidatos. Para cada una de las 90 pistas (las 88 teclas del piano más los pedales de sustain y soft) el backbone produce representaciones `ctx`, `q` y `k` de dimensión `[90, 691, 128]`, más una diagonal `diag` de `[90, 691]`. La puntuación de un intervalo es el producto escalar entre la consulta del frame final y la clave del frame inicial, multiplicado por la longitud del intervalo. La construcción de las matrices de 691 × 691 y la decodificación Viterbi del CRF semi-Markov se realizan en el host (Swift), no en el grafo exportado.
 
-No hay entrenamiento propio en esta ficha: los pesos proceden del checkpoint público de `bytedance/piano_transcription` y el exportador no aplica poda, cuantización ni ajuste fino. La adaptación técnica reseñable es la descomposición de las recurrencias, ya que Core AI no dispone de operador recurrente y un GRU descompuesto se expandiría a unas 770 000 operaciones a este tamaño. En consecuencia, el `.aimodel` expone dos puntos de entrada: `trunk` (convoluciones, ejecutables en GPU) y `parameters` (todos los pesos de GRU y cabezas como vector plano, ejecutados en el host con Swift y Accelerate). El front-end de audio, la segmentación con salto de 5 s, el stitching entre segmentos, el post-procesador de regresión y las máquinas de estado de notas y pedal residen fuera del modelo, en la librería `swift-music-transcriber`. La fidelidad declarada frente al Python original es alta: el tronco coincide a 155 dB PSNR a través de Core AI en GPU, el GRU en Swift coincide con PyTorch a 112 dB sobre las activaciones del propio tronco, las siete salidas framewise concuerdan entre 123 y 147 dB, y los eventos de nota y pedal resultan idénticos con tiempos de onset y offset dentro de 0,001 ms.
+El checkpoint es `checkpointMSimpler`, entrenado sobre MAESTRO v3 con las notas extendidas por el pedal de sustain. El preprocesado incluye normalización de ganancia, FFTs y log-mel con 229 bandas HTK entre 30 y 8000 Hz, calculadas a través de seis ventanas de análisis (una Hann y cinco gaussianas aprendidas) cuyos parámetros se exportan como un vector plano junto con los MLP de velocidad y de refinamiento de onsets y offsets. La segmentación en ventanas de 16 s con solapamiento de 8 s y el stitching posterior también residen en `swift-music-transcriber`. No hubo reentrenamiento, poda ni reautoría: el módulo exportado se verificó igual al forward de PyTorch antes de la exportación.
 
 ## Capacidades
 
-- Transcripción de piano solista a MIDI, con nota, onset, offset y velocidad estimada por nota.
-- Detección y modelado del pedal de sustain (eventos de onset, offset y frame de pedal; controlador 64 en la salida MIDI).
-- Resolución polifónica de acordes y pasajes densos dentro de un mismo instrumento.
-- Procesamiento de audio de entrada con ventanas de 10 segundos y stitching entre segmentos con salto de 5 segundos, lo que permite transcribir piezas más largas que la ventana.
-- Inferencia sobre Apple silicon mediante Core AI, con el tronco en GPU y las recurrencias en CPU/Accelerate.
-- Integración directa en línea de comandos vía `scribe recording.wav --engine piano`.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso ni interfaz de texto.
-- No dispone de capacidades multimodales más allá del audio: sin visión, sin voz, sin generación de lenguaje.
-- Capacidades multilingües: no aplica (modelo de audio).
+- Transcripción audio-a-MIDI de piano monofónico por pista, con 88 teclas independientes.
+- Estimación de velocidad (velocity) para cada nota detectada.
+- Detección y seguimiento del pedal de sustain (CC64) y del pedal soft (CC67).
+- Refinamiento de onsets y offsets mediante MLPs dedicados, con precisión temporal verificada dentro de 0,03 ms frente a la referencia.
+- Procesamiento de audio a 44,1 kHz y 48 kHz (dos de las seis piezas de validación se probaron a 48 kHz).
+- Ejecución local en GPU de Apple Silicon vía Core AI, con compilación del grafo cacheada tras la primera carga.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo de audio especializado.
 
 ## Casos de uso
 
-- Digitalización de grabaciones de piano: transcribir una interpretación capturada con micrófono a un archivo MIDI editable, preservando velocidades por nota, lo que permite reeditar la interpretación en un DAW sin volver a grabarla.
-- Generación de partituras y MusicXML: a partir del MIDI con onsets y offsets precisos (diferencias declaradas de 0,001 ms frente al original en Python) se puede alimentar un motor de notación para producir partituras revisables.
-- Análisis musicológico y educativo: obtener datos cuantitativos de tempo, dinámica (velocidad por nota) y uso del pedal en una grabación concreta, útil para comparar interpretaciones de una misma obra.
-- Acompañamiento y sincronización en directo: al operar en local sobre Apple silicon y con ventanas de 10 s, puede integrarse en herramientas de escenario que sigan la interpretación para disparar clips, luces o páginas de partitura.
-- Archivado y catalogación de fondos sonoros: convertir lotes de grabaciones de piano solista a MIDI para indexarlas y permitir búsquedas por contenido melódico o armónico.
-- Desarrollo de aplicaciones macOS nativas: al distribuirse como `.aimodel` con runtime Core AI, se puede empaquetar en una app Swift sin dependencias de Python ni de CUDA.
-- Reproducción de pipelines de investigación: usar `uv run Tools/export_piano.py` para replicar la conversión y verificar la fidelidad numérica frente a la implementación PyTorch de referencia.
-- Corrección/limpieza de interpretaciones: cargar el MIDI transcrito en un editor para cuantizar o corregir notas erróneas antes de producir una versión final.
+- Práctica musical en macOS: una aplicación nativa puede transcribir una grabación de piano a MIDI con velocidades y pedales, permitiendo al estudiante comparar su interpretación con la partitura y visualizar dinámicas. El modelo cabe en 54 MB y se ejecuta en la GPU integrada.
+- Edición de partituras: conversión de grabaciones a MIDI editable para DAWs y software de notación, con información de pedal que la mayoría de transcriptores descartan. La fidelidad bit a bit frente a la referencia evita discrepancias entre la vista previa y el resultado final.
+- Archivado y catalogación de grabaciones: procesamiento por lotes de colecciones de piano en un Mac para generar metadatos MIDI indexables (notas, velocidades, uso de pedal) sin enviar audio a la nube.
+- Análisis musicológico: extracción de curvas de velocidad y patrones de pedal para estudios de interpretación, gracias a la salida estructurada por pista y a la precisión temporal sub-milisegundo.
+- Herramientas de accesibilidad: generación de representaciones MIDI o visuales de piezas de piano para personas con discapacidad auditiva, ejecutándose localmente y sin coste por inferencia.
+- Integración en pipelines de investigación: el CLI `scribe --engine piano` y la librería Swift permiten incorporar la transcripción a flujos automatizados de evaluación de modelos o de generación de datasets, con la garantía de que el resultado coincide con Transkun V2 en PyTorch.
+- Aplicaciones de acompañamiento y corrección en tiempo casi real: la segmentación en ventanas de 16 s con solapamiento de 8 s permite procesar flujos de audio por bloques, adecuada para retroalimentación diferida durante el estudio.
 
 ## Benchmarks y rendimiento
 
-Los únicos valores numéricos disponibles proceden del nombre del checkpoint upstream seleccionado y de las medidas de fidelidad de la conversión. No se han publicado en la información disponible evaluaciones independientes ni comparaciones con otros sistemas.
+Evaluación sobre seis piezas de test de MAESTRO v3 (25 minutos, dos a 48 kHz), métricas mir_eval con offsets extendidos por pedal:
 
-| Metrica | Valor | Origen |
+| Metrica | scribe-piano (Transkun V2) | Modelo ByteDance (sustituido) |
 |---|---|---|
-| Note F1 (upstream) | 0,9677 | Nombre del checkpoint `CRNN_note_F1=0.9677_pedal_F1=0.9186` |
-| Pedal F1 (upstream) | 0,9186 | Nombre del checkpoint `CRNN_note_F1=0.9677_pedal_F1=0.9186` |
-| PSNR del tronco vs. Python (GPU, Core AI) | 155 dB | Model card |
-| Concordancia del GRU Swift vs. PyTorch | 112 dB | Model card |
-| Concordancia de las 7 salidas framewise | 123–147 dB | Model card |
-| Desviacion de tiempos de onset/offset | < 0,001 ms | Model card |
-| Latencia y throughput | no disponible | — |
+| F1 de onset | 0,982 | 0,973 |
+| F1 de onset + velocity | 0,979 | 0,961 |
+| F1 de onset + offset | 0,933 | 0,863 |
+| F1 de pedal (onset + offset) | 0,794 | 0,717 |
+
+Fidelidad frente a la implementación de referencia en PyTorch (CPU): 10 678 notas idénticas, todas las velocidades y pulsaciones de pedal idénticas, tiempos dentro de 0,03 ms. Cada capa del encoder coincide a 133–146 dB PSNR en GPU vía Core AI; el front end Swift coincide a 140 dB.
 
 ## Requisitos de hardware
 
-- Peso del modelo: `scribe-piano-float32.aimodel` ocupa 136 MB, por lo que el tronco en float32 ocupa una fraccion minima de memoria unificada.
-- Plataforma obligatoria: macOS 27 sobre Apple silicon. No hay ruta oficial para x86, Linux, Windows ni GPU NVIDIA/AMD.
-- GPU: cualquier chip Apple silicon (familias M) es suficiente para el tronco, que se ejecuta en GPU a traves de Core AI; no se requieren A100, H100 ni RTX.
-- Caben en GPU de consumo: si, en cualquier Mac con Apple silicon. En equipos sin Apple silicon no hay despliegue soportado.
-- Memoria: no se publican cifras exactas; el peso de 136 MB y el contexto de 1001 frames por segmento sugieren un consumo muy por debajo de 1 GB, pero es una estimacion, no un dato del autor.
-- Opciones de despliegue: Core AI con la libreria `swift-music-transcriber` y la CLI `scribe` (`--engine piano`). No hay soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Alternativa fuera de Apple: usar el proyecto upstream `bytedance/piano_transcription` en PyTorch, que es el origen de estos pesos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Plataforma obligatoria: macOS 27 sobre Apple Silicon (M1 o posterior). No hay soporte para x86, Linux ni CUDA.
+- VRAM/unified memory: el artefacto float32 ocupa 54 MB; la carga del grafo y las matrices de intervalos de 691 × 691 por 90 pistas requieren memoria adicional no cuantificada en la información disponible.
+- GPU: cualquier SoC Apple Silicon; se ejecuta en la GPU integrada mediante Core AI. No se requieren A100, H100 ni RTX 4090, y el modelo no puede ejecutarse en ellos con este artefacto.
+- Cabe en cualquier Mac con Apple Silicon; no hay versión para GPUs de consumo NVIDIA ni para CPU genérica con este formato.
+- Despliegue: Core AI con el CLI `scribe` de `swift-music-transcriber`; no hay soporte de vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
+- Latencia y throughput: no disponibles en la información proporcionada; la primera carga compila el grafo durante unos segundos y queda cacheada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| scribe-piano (esta ficha) | ~43 M | 10 s por segmento, salto de 5 s | Note F1 0,9677 / Pedal F1 0,9186 (upstream) | Apache 2.0 | Apple Core AI, macOS 27 + Apple silicon |
-| ByteDance `piano_transcription` (upstream) | ~43 M | 10 s por segmento | Note F1 0,9677 / Pedal F1 0,9186 | Apache 2.0 | Python/PyTorch, multiplataforma |
-| Onsets and Frames (Google Magenta) | no disponible | no disponible | no disponible | no disponible | TensorFlow, multiplataforma |
-| Basic Pitch (Spotify) | no disponible | no disponible | no disponible | no disponible | Python/TensorFlow, instrumento generico |
+| Modelo | Parametros | Contexto de audio | F1 onset | F1 onset+velocity | Licencia | Plataforma |
+|---|---|---|---|---|---|---|
+| scribe-piano (Transkun V2) | 13,3 M | 16 s por segmento | 0,982 | 0,979 | MIT (checkpoint MAESTRO CC BY-NC-SA) | macOS / Apple Silicon |
+| Modelo ByteDance (sustituido) | no disponible | no disponible | 0,973 | 0,961 | no disponible | no disponible |
+| Transkun V2 original (PyTorch) | 13,3 M | 16 s por segmento | 0,982 | 0,979 | MIT | Python / CPU o GPU |
 
-La comparacion relevante es con el modelo upstream, del que scribe-piano es una conversion fiel: comparten pesos y metricas, y solo difieren en el runtime y en la plataforma soportada. Los sistemas genericos de audio-a-MIDI (Onsets and Frames, Basic Pitch) cubren mas instrumentos, pero no modelan velocidad por nota ni pedal de sustain, que es precisamente la aportacion del modelo de ByteDance. No se dispone de datos verificables de parametros ni metricas para esas alternativas en la informacion proporcionada.
+La comparativa se limita a los datos publicados en la model card; no se dispone de cifras de otros transcriptores de piano como Onsets and Frames o MT3 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializado en piano solista: no esta disenado ni validado para mezclas, ensembles ni otros instrumentos. La presencia de acompanamiento degradara la transcripcion.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de lenguaje: es exclusivamente un modelo de transcripcion de audio.
-- Dependencia estricta de plataforma: requiere macOS 27 y Apple silicon. No hay ruta de despliegue soportada en Linux, Windows ni GPUs NVIDIA.
-- Las recurrencias (dieciseis GRU bidireccionales) se ejecutan en el host en Swift/Accelerate, no en el acelerador; el rendimiento real dependera de la CPU y no solo de la GPU.
-- La conversion no fue reentrenada ni podada, por lo que hereda integramente los sesgos y fallos del checkpoint de 2020: errores en pasajes con pedalizacion ambigua, trinos rapidos, resonancias o grabaciones con ruido.
-- Riesgo de alucinacion acustica: al ser un modelo de regresion de onsets, puede inventar notas en material no pianistico (voz, percusion) o fusionar notas en acordes densos.
-- No se declaran idiomas porque no aplica; el unico formato de entrada es audio mono en el rango 30-8000 Hz.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de mantenimiento comunitario.
-- Licencia Apache 2.0 heredada del upstream, apta para uso comercial, pero conviene conservar la atribucion y la cita de arXiv:2010.01815.
-- No hay datos publicados de latencia, throughput ni consumo de memoria en produccion; habria que medirlos en el hardware objetivo.
+- Especializado exclusivamente en piano: no transcribe otros instrumentos ni mezclas, y no separa fuentes.
+- Requiere macOS 27 y Apple Silicon; no es desplegable en Linux, Windows ni GPUs NVIDIA con este artefacto.
+- Solo se publica el peso en float32; no hay versiones cuantizadas ni alternativas de menor precisión.
+- El checkpoint se entrenó sobre MAESTRO v3, distribuido bajo CC BY-NC-SA 4.0 (no comercial). Aunque el código y los pesos se declaran MIT, el uso comercial del modelo entrenado requiere evaluar la licencia del dataset de entrenamiento.
+- Riesgo de degradación en grabaciones con ruido, reverberación intensa, piano preparado o afinaciones no estándar; no se documentan evaluaciones fuera de MAESTRO.
+- La decodificación Viterbi y las matrices de 691 × 691 se ejecutan en el host, por lo que el consumo de memoria y CPU no se limita al grafo exportado.
+- No hay información sobre sesgos musicales (estilos, épocas, géneros) ni sobre el rendimiento en repertorio ajeno a MAESTRO.
+- El modelo no genera texto ni mantiene conversaciones: no debe evaluarse con métricas de LLM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/arraypress/scribe-piano
-- Libreria anfitriona (Swift, MIT): https://github.com/arraypress/swift-music-transcriber
-- Repositorio upstream (ByteDance): https://github.com/bytedance/piano_transcription
-- Paper: "High-resolution Piano Transcription with Pedals by Regressing Onset and Offset Times", arXiv:2010.01815 — https://arxiv.org/abs/2010.01815
-- Piano Scribe (app de transcripcion basada en Onsets and Frames, referencia de comparacion, no relacionada): https://arris42.github.io/pianoscribe/
-- Piano Scribe (implementacion alternativa): https://github.com/darumond/piano-scribe
-- Piano Scribe (Virtual Bard): https://www.virtualbard.com/piano_scribe
+- Modelo en Hugging Face: https://huggingface.co/arraypress/scribe-piano
+- Librería Swift: https://github.com/arraypress/swift-music-transcriber
+- Repositorio original de Transkun: https://github.com/Yujia-Yan/Transkun
+- Paper ISMIR 2024: Y. Yan and Z. Duan, "Scoring Time Intervals Using Non-Hierarchical Transformer for Automatic Piano Transcription"
+- Paper NeurIPS 2021: Y. Yan, F. Cwitkowitz and Z. Duan, "Skipping the Frame-Level: Event-Based Piano Transcription With Neural Semi-CRFs"
+- Dataset MAESTRO v3: no disponible en la información proporcionada (referenciado como origen del entrenamiento)

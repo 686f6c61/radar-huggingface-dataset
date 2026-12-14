@@ -2,79 +2,101 @@
 
 ## Resumen
 
-Snowdon1.1-Small-GGUF es la versión cuantizada en formato GGUF del modelo Snowdon1.1-Small, publicado por el usuario mradermacher a partir de los pesos originales de tri-fair-lab. Se trata de una conversión estática pensada para su uso con motores de inferencia basados en GGUF (llama.cpp, Ollama, LM Studio y similares), lo que permite ejecutar el modelo en hardware de consumo sin necesidad de infraestructura de GPU de datacenter.
+Snowdon1.1-Small es un modelo de lenguaje de tipo transformer desarrollado por tri-fair-lab, orientado a la alineacion de valores mediante tecnicas de model steering y constituciones de IA publicas. El repositorio analizado es una cuantizacion estatica en formato GGUF realizada por mradermacher a partir del modelo base tri-fair-lab/Snowdon1.1-Small. El modelo cuenta con aproximadamente 35.500 millones de parametros segun los metadatos del Hub y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-El modelo original cuenta con aproximadamente 35.500 millones de parámetros según los datos de safetensors, lo que lo sitúa en la categoría de modelos de tamaño medio-grande. El repositorio GGUF ocupa 21,9 GB e incluye un conjunto amplio de cuantizaciones que van desde Q2_K hasta F16, pasando por Q3, Q4, Q5, Q6, Q8 e IQ4_XS, lo que ofrece un abanico de compromisos entre calidad y requisitos de memoria.
+La relevancia de este modelo radica en su enfoque en value-alignment y public-ai-constitution: el modelo esta disenado para seguir principios de alineacion definidos explicitamente, lo que lo hace util para investigacion en seguridad de IA y para aplicaciones donde el comportamiento alineado con valores es un requisito. La cuantizacion GGUF facilita su despliegue en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta ficha radica en que el repositorio es una conversión de terceros: la model card original no está incluida en la información disponible, por lo que muchos datos técnicos (arquitectura exacta, licencia, idiomas, benchmarks) no se pueden confirmar. La información aquí recogida se limita a lo que el repositorio GGUF expone explícitamente.
+El repositorio incluye tanto cuantizaciones de los pesos del modelo como ficheros mmproj (multi-modal supplement), lo que sugiere capacidades multimodales en el modelo base, aunque la model card no detalla la arquitectura interna ni los datos de entrenamiento. La informacion disponible sobre el modelo base es limitada: se desconoce la longitud de contexto, la composicion del dataset de entrenamiento y los resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 35.505.251.456 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer (detalles no disponibles) |
+| Parametros totales | 35.505.251.456 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo original) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (segun model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo original en la documentación proporcionada. El dato de parámetros totales (35.505.251.456) procede de los safetensors del modelo base, pero no se especifica si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base tri-fair-lab/Snowdon1.1-Small. Los tags del repositorio indican que se trata de un modelo orientado a value-alignment, public-ai-constitution y model-steering, lo que sugiere que durante su entrenamiento o ajuste se aplicaron tecnicas de steering para alinear el comportamiento del modelo con principios definidos en constituciones de IA publicas. El numero de parametros (aproximadamente 35.500 millones) es consistente con un transformer denso de gran tamano, aunque se desconoce si emplea Mixture of Experts u otra variante arquitectonica.
 
-La única información técnica verificable es la relativa al proceso de cuantización: la model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que la conversión se realizó desde pesos en formato Hugging Face a GGUF mediante la herramienta de cuantización estándar de llama.cpp. Se generaron doce variantes de cuantización, incluyendo tanto las familias K-quant clásicas como la cuantización IQ4_XS de la familia I-quant.
+La presencia de ficheros mmproj en el repositorio GGUF indica que el modelo base incorpora capacidades multimodales (probablemente vision), ya que estos ficheros son el componente de proyeccion multimodal necesario para que llama.cpp procese entradas de imagen junto con texto. No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion realizada por mradermacher es estatica (no weighted/imatrix), y las versiones con imatrix estan disponibles en un repositorio separado.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` del repositorio sugiere un ajuste orientado a diálogo, aunque no se detalla el formato de prompt ni las plantillas de chat.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el modelo puede servirse a través de APIs compatibles con el formato de Hugging Face.
-- Capacidades adicionales (razonamiento, código, matemáticas, visión, tool calling, agentes, multilingüismo): no disponibles en la información proporcionada.
+- Generacion de texto conversacional en ingles, segun los tags del modelo (conversational).
+- Capacidades multimodales: la presencia de ficheros mmproj sugiere soporte de entrada de imagenes (vision), aunque no se detalla en la model card.
+- Alineacion de valores: el modelo esta disenado para seguir principios de public-ai-constitution y value-alignment, lo que implica un comportamiento orientado a valores definidos explicitamente.
+- Model steering: el modelo incorpora tecnicas de steering que permiten modificar su comportamiento en tiempo de inferencia.
+- Compatibilidad con endpoints: el tag endpoints_compatible indica que puede desplegarse en infraestructuras de inferencia estandar.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y multi-step reasoning: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M y Q5_K_M, el modelo puede ejecutarse en GPUs de consumo con 24 GB de VRAM, permitiendo prototipado sin conexión a servicios en la nube.
-- Servicio conversacional autoalojado: el tag `conversational` y la compatibilidad con endpoints permiten montar un chatbot interno servido con llama.cpp u Ollama sobre infraestructura propia.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce variantes, lo que facilita medir la degradación de calidad entre Q2_K y F16 en tareas concretas antes de fijar una configuración de producción.
-- Investigación sobre eficiencia de inferencia: al ser una conversión de terceros con metadatos de cuantización explícitos, sirve para estudiar el impacto de las distintas familias (K-quant frente a I-quant) en el rendimiento.
-- Integración en pipelines de CI para pruebas de modelos: el formato GGUF es portable y permite ejecutar tests de regresión de calidad del modelo en entornos con CPU o GPU modestas.
-- Distribución de modelos en entornos con ancho de banda limitado: las variantes Q2_K y Q3_K_S reducen el peso del repositorio de forma significativa frente a F16, facilitando la descarga y el almacenamiento en dispositivos con recursos limitados.
+- Investigacion en alineacion de IA: el modelo sirve como banco de pruebas para estudiar como las tecnicas de model steering y las constituciones publicas afectan al comportamiento del modelo en escenarios controlados, permitiendo comparar respuestas alineadas frente a no alineadas.
+- Despliegue en hardware de consumo: gracias a las cuantizaciones GGUF (desde Q2_K de 13,4 GB hasta Q8_0 de 37,9 GB), el modelo puede ejecutarse en estaciones de trabajo con GPU de consumo mediante llama.cpp, facilitando la experimentacion sin infraestructura de datacenter.
+- Evaluacion de sesgos y valores: investigadores pueden utilizar el modelo para analizar como responde ante dilemas eticos y comparar su comportamiento con el de modelos no alineados, aprovechando su enfoque en value-alignment.
+- Prototipado de asistentes conversacionales en ingles: el modelo puede emplearse para construir prototipos de chatbots donde el comportamiento alineado con valores sea prioritario, usando la cuantizacion Q4_K_M (21,8 GB) para un equilibrio entre calidad y requisitos de memoria.
+- Analisis multimodal experimental: los ficheros mmproj permiten probar entrada de imagenes junto con texto en llama.cpp, util para prototipos de descripcion de imagenes o respuesta a preguntas visuales, aunque la model card no detalla el alcance de esta capacidad.
+- Educacion e investigacion academica: al estar bajo licencia Apache 2.0, el modelo puede usarse en cursos y proyectos de investigacion sin restricciones de licencia, y las multiples cuantizaciones permiten adaptarse a los recursos disponibles en laboratorios docentes.
+- Integracion en pipelines de inferencia compatibles con OpenAI: el tag endpoints_compatible sugiere que puede desplegarse en servidores de inferencia que exponen una API compatible, facilitando su integracion en aplicaciones existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según el tamaño de cada cuantización):
-  - Q2_K: en torno a 13-14 GB.
-  - Q3_K_S / Q3_K_M / Q3_K_L: en torno a 16-18 GB.
-  - Q4_K_S / Q4_K_M / IQ4_XS: en torno a 20-22 GB.
-  - Q5_K_S / Q5_K_M: en torno a 24-26 GB.
-  - Q6_K: en torno a 29-30 GB.
-  - Q8_0: en torno a 38 GB.
-  - F16: en torno a 71 GB.
-- GPU recomendadas: para cuantizaciones Q4 y Q5, una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente; para Q6_K y Q8_0 se recomienda A100 40 GB, L40S o H100; F16 requiere A100 80 GB o H100.
-- Cabe en GPU de consumo: sí, en configuraciones de 24 GB con cuantizaciones Q4 o Q5; en GPUs de 16 GB solo con Q3 o Q2, con la consiguiente pérdida de calidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF; también es posible servir el modelo mediante endpoints compatibles con Hugging Face.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~13,4 GB
+  - Q3_K_S: ~15,7 GB
+  - Q3_K_M: ~17,3 GB
+  - Q3_K_L: ~18,7 GB
+  - IQ4_XS: ~19,5 GB
+  - Q4_K_S: ~20,5 GB
+  - Q4_K_M: ~21,8 GB
+  - Q5_K_S: ~24,7 GB
+  - Q5_K_M: ~25,5 GB
+  - Q6_K: ~29,3 GB
+  - Q8_0: ~37,9 GB
+- GPU recomendadas: para cuantizaciones Q4 y superiores se recomienda una GPU con 24 GB o mas de VRAM (RTX 3090, RTX 4090, A5000, A6000). Para Q8_0 se necesita una GPU de 40 GB o mas (A100 40GB, A6000 48GB) o repartir entre varias GPU.
+- Cabe en GPU de consumo: si, las cuantizaciones Q2_K a Q4_K_M caben en GPUs de 16-24 GB (RTX 4080, RTX 4090, RTX 3090). Las cuantizaciones Q5 y Q6 requieren 24-32 GB, por lo que pueden caber en RTX 4090 (24 GB) con offloading parcial o en GPUs de 32 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors: vLLM, TGI, transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye referencias a modelos comparables de la misma categoría ni datos de rendimiento que permitan establecer una comparación rigurosa.
+No se dispone de informacion suficiente sobre el modelo base (arquitectura, contexto, benchmarks) para establecer una comparativa rigurosa con alternativas de la misma categoria. El modelo se posiciona en el segmento de ~35.000 millones de parametros con enfoque en alineacion de valores, pero sin datos publicos de rendimiento no es posible compararlo con otros modelos de tamano similar.
+
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Snowdon1.1-Small | ~35,5B | no disponible | Apache 2.0 | Value-alignment, model steering |
+| Alternativas de ~30-40B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada en el repositorio, por lo que no se puede confirmar si el uso comercial está permitido; es imprescindible consultar la licencia del modelo original en tri-fair-lab/Snowdon1.1-Small antes de cualquier despliegue en producción.
-- Al ser una conversión de terceros, la calidad de la cuantización depende del proceso automatizado de mradermacher y no ha sido validada por el autor original del modelo.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo base.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar de forma notable la coherencia y la calidad de las respuestas; se recomienda Q4_K_M o superior para uso conversacional.
-- No hay datos sobre la longitud de contexto soportada, lo que impide planificar casos de uso con ventanas largas.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Idiomas: el modelo esta disenado principalmente para ingles segun la model card; su rendimiento en castellano u otros idiomas no esta documentado y probablemente sea limitado.
+- Sesgos conocidos: no se han publicado analisis de sesgos en la informacion disponible. Al ser un modelo alineado con una constitucion de IA publica, su comportamiento refleja los valores definidos en dicha constitucion, que pueden no coincidir con los del usuario.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo de lenguaje, existe riesgo de generar informacion falsa con aparente seguridad.
+- Limitaciones de contexto: se desconoce la longitud de contexto del modelo base, lo que impide evaluar su idoneidad para tareas que requieran ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero se recomienda verificar la licencia del modelo base tri-fair-lab/Snowdon1.1-Small por si difiere.
+- Caveats para produccion: la falta de benchmarks publicos y de documentacion sobre el entrenamiento hace dificil justificar su uso en produccion frente a alternativas mejor documentadas. Las cuantizaciones Q2_K y Q3_K_M estan marcadas por el autor como de menor calidad; para produccion se recomienda Q4_K_M o superior.
+- La cuantizacion es estatica; las versiones con imatrix (weighted) estan en un repositorio separado y pueden ofrecer mejor calidad por tamano.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Snowdon1.1-Small-GGUF
-- Modelo original: https://huggingface.co/tri-fair-lab/Snowdon1.1-Small
+- Repositorio Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/Snowdon1.1-Small-GGUF
+- Modelo base: https://huggingface.co/tri-fair-lab/Snowdon1.1-Small
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/Snowdon1.1-Small-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Snowdon1.1-Small-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

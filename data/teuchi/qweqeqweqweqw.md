@@ -2,90 +2,86 @@
 
 ## Resumen
 
-El repositorio `teuchi/qweqeqweqweqw` no contiene un modelo de lenguaje, sino el paquete de una aplicacion Gradio para la generacion automatica de horarios academicos mediante una red neuronal DQN (Deep Q-Network) implementada en NumPy. El autor es el usuario `teuchi` y la model card esta redactada en ruso, bajo el titulo "Автоматическое расписание на основе DQN" (horario automatico basado en DQN). El sistema recibe grupos, aulas y carga docente y devuelve un horario sin conflictos.
+`teuchi/qweqeqweqweqw` no es un modelo de lenguaje, sino un repositorio de Hugging Face que aloja una aplicación Gradio de generación automática de horarios académicos basada en Deep Q-Network (DQN). El autor publica bajo el alias `teuchi` y el artefacto principal es un conjunto de pesos en formato `.npz` entrenados con NumPy, no un transformer con pesos safetensors. El repositorio ocupa 0,0 GB y no registra descargas ni interacciones, lo que sugiere una publicación reciente o de uso interno.
 
-El problema que resuelve es la asignacion de clases a franjas horarias y aulas respetando restricciones duras (conflictos de profesor, grupo y aula, capacidad y tipo de aula). La red no actua como generador libre: ordena candidatos (franja + aula) puntuandolos segun 14 caracteristicas y un algoritmo de busqueda con retroceso explora el espacio. Las restricciones duras se implementan como mascara de acciones permitidas, de modo que la red no puede violarlas, y el resultado se valida con una funcion `verify` independiente.
+El sistema resuelve un problema de satisfacción de restricciones (asignación de grupos, aulas y carga docente a franjas horarias) combinando una máscara de acciones que impide violar restricciones duras con una red neuronal que puntúa candidatos según 14 características (huecos horarios, carga diaria, repetición de asignatura, presión de carga restante, etc.). Sobre esa puntuación se aplica una búsqueda con retroceso que ordena las alternativas por valor Q y reintenta con distintos órdenes de asignaturas cuando se alcanza un callejón sin salida.
 
-Es relevante como ejemplo de hibridacion entre aprendizaje por refuerzo y busqueda combinatoria, pero conviene subrayar que el repositorio aparece con 0 descargas, 0 likes y un tamano de 0.0 GB, sin licencia, idiomas ni pipeline declarados. La informacion publicada no permite caracterizarlo como modelo fundacional ni como LLM.
+La relevancia es acotada: se trata de una demostración de aprendizaje por refuerzo aplicado a planificación combinatoria, no de un modelo fundacional. No hay información sobre parámetros, contexto, idiomas ni licencia en la model card, y el propio autor reconoce que para horarios densos con garantía de optimalidad conviene usar CP-SAT o programación lineal entera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal DQN (Deep Q-Network) implementada en NumPy; no es un transformer |
-| Parametros totales | no disponible (pesos almacenados en `weights.npz`, sin recuento publicado) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en `.npz` sin cuantizacion documentada) |
-| Idiomas soportados | no disponible oficialmente; la documentacion y la interfaz estan en ruso |
+| Arquitectura | Red neuronal densa implementada en NumPy (agente DQN con máscara de acciones) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en `.npz` de precisión nativa) |
+| Idiomas soportados | ruso (interfaz y documentación); el sistema en sí no procesa lenguaje natural |
 | Licencia | no disponible |
-| Formato de pesos | `weights.npz` (formato NumPy) |
+| Formato de pesos | `.npz` (NumPy), sin safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red DQN que evalua cada par candidato (franja horaria + aula) mediante 14 caracteristicas: ventanas horarias de grupo y de profesor, carga del dia, repeticion de asignatura en el mismo dia, deficit de aulas libres y presion de la carga restante, entre otras. Los pesos son independientes del tamano del problema, lo que permite aplicar la misma red a instancias de distinta dimension. Las restricciones duras no se aprenden: se aplican como mascara de acciones admisibles y el resultado final se comprueba con una rutina `verify` separada.
+El núcleo es un agente DQN que recibe como entrada una representación de 14 características por cada par (franja horaria, aula) candidato y emite un valor Q que ordena las opciones. Las restricciones duras (solapamiento de profesor, grupo o aula, capacidad, tipo de aula) se codifican como máscara de acciones, de modo que la red no puede seleccionar movimientos inválidos; una función independiente `verify` valida el resultado final. La búsqueda combina ordenación por Q con retroceso y múltiples intentos con distinto orden de asignaturas, seleccionando el mejor horario obtenido.
 
-El entrenamiento se realiza localmente con `python train.py --episodes 4000`, generando el archivo `weights.npz` y metricas sobre tareas reservadas. La busqueda combina la ordenacion de candidatos por valor Q con retroceso (backtracking) ante callejones sin salida, y ejecuta varias tentativas con distinto orden de asignaturas para seleccionar la mejor. El script `benchmark.py` compara la red entrenada con una red sin entrenar y con una heuristica manual. No se documentan datos de entrenamiento (numero de instancias, composicion del dataset) ni tecnicas de RLHF/DPO, que no aplican a este tipo de sistema.
+El entrenamiento se realiza con `train.py`, que ejecuta episodios de simulación (el README sugiere 4000) y guarda los pesos en `weights.npz`. No se documentan el número de tokens ni la composición de un dataset, porque no hay corpus textual: los datos son instancias sintéticas de horarios. `benchmark.py` compara la red entrenada con una red sin entrenar y con una heurística manual. Los pesos están vinculados a la versión del conjunto de características, de modo que una versión antigua del programa rechaza cargarlos.
 
 ## Capacidades
 
-- Generacion de horarios academicos sin conflictos a partir de grupos, aulas y carga docente.
-- Aplicacion de restricciones duras: conflictos de profesor, de grupo y de aula, capacidad de aula y tipo de aula.
-- Puntuacion de candidatos (franja + aula) segun 14 caracteristicas, con pesos independientes del tamano de la instancia.
-- Busqueda con retroceso para recuperarse de callejones sin salida y multiples tentativas con distinto orden de asignaturas.
-- Verificacion independiente del resultado mediante la funcion `verify`.
-- Deteccion previa de infactibilidad con mensajes de error comprensibles (por ejemplo, horas de profesor o grupo superiores al numero de franjas disponibles, o ausencia de aulas compatibles).
-- Interfaz web mediante Gradio (`app.py`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
+- Generación automática de horarios sin conflictos a partir de grupos, aulas y carga docente.
+- Codificación de restricciones duras como máscara de acciones (conflictos de profesor, grupo y aula, capacidad y tipo de aula).
+- Puntuación de candidatos mediante 14 características con pesos independientes del tamaño del problema.
+- Búsqueda con retroceso y reintentos con distintos órdenes de asignaturas.
+- Detección previa de instancias inviables (horas de profesor o grupo superiores al número de franjas, ausencia de aulas compatibles) con mensaje explicativo.
+- Verificación independiente del horario resultante mediante la función `verify`.
+- Interfaz web Gradio para introducir datos y obtener el horario.
+- No soporta tool calling, agentes, visión, audio ni razonamiento en lenguaje natural.
 
 ## Casos de uso
 
-- Planificacion docente en centros educativos: el sistema recibe la carga de cada profesor, los grupos y el inventario de aulas, y devuelve un horario que respeta la mascara de restricciones duras, util para departamentos que hoy resuelven la asignacion a mano.
-- Validacion de borradores de horario existentes: la funcion `verify` y la deteccion de infactibilidad permiten comprobar si un horario propuesto viola conflictos de aula, capacidad o tipo de aula antes de publicarlo.
-- Prototipado academico de metodos de RL para problemas combinatorios: `train.py` y `benchmark.py` permiten comparar una red entrenada frente a una red sin entrenar y frente a una heuristica manual con las mismas instancias.
-- Integracion como servicio interno en una universidad: la aplicacion Gradio puede desplegarse en un servidor propio para que secretarias y jefes de estudio introduzcan datos y obtengan propuestas.
-- Generacion de horarios para cursos intensivos o escuelas de verano: al tratarse de instancias de tamano moderado y con restricciones simples (una sesion por franja), el enfoque DQN mas backtracking resulta suficiente.
-- Analisis de sensibilidad de restricciones: modificando grupos, aulas o carga docente se puede observar como cambia la factibilidad, util para decidir si conviene ampliar el numero de aulas o de franjas.
-- Material docente para cursos de aprendizaje por refuerzo: el codigo separa entorno, red, entrenamiento, busqueda y verificacion, lo que facilita explicar el patron DQN mas mascara de acciones.
+- Planificación docente en centros pequeños: el sistema asigna grupos y aulas a franjas respetando capacidad y tipo de aula, adecuado cuando el número de asignaturas y aulas es moderado y no se exige optimalidad.
+- Prototipado de investigación en RL aplicado a scheduling: sirve como banco de pruebas reproducible para comparar DQN con heurísticas manuales mediante `benchmark.py`.
+- Docencia y demostraciones: la interfaz Gradio permite mostrar en clase cómo una máscara de acciones evita violaciones de restricciones duras en un problema combinatorio.
+- Validación de instancias antes de resolver: la comprobación de inviabilidad previa evita lanzar búsquedas sobre datos imposibles y ofrece mensajes comprensibles al usuario.
+- Generación de horarios de baja densidad: cuando hay holgura de aulas y franjas, el retroceso con ordenación por Q encuentra soluciones válidas con rapidez.
+- Integración como servicio interno: al ser un artefacto NumPy y Gradio, puede desplegarse en un contenedor ligero sin GPU, con requisitos de infraestructura mínimos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que `benchmark.py` compara la red con una version no entrenada y con una heuristica manual, pero no se proporcionan cifras (porcentaje de horarios factibles, tasa de exito, tiempo de resolucion ni comparacion con solvers exactos).
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye `benchmark.py` para comparar la red entrenada con una red sin entrenar y con una heurística manual, pero la model card no reproduce cifras concretas de esa comparación.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible. Al estar la red implementada en NumPy y distribuirse los pesos en un archivo `.npz` dentro de un repositorio de 0.0 GB, la inferencia se ejecuta en CPU y no requiere GPU.
-- GPU recomendadas: no aplica; no se documenta soporte CUDA ni aceleracion por GPU.
-- Compatibilidad con GPU de consumo: no aplica, al no ser necesaria una GPU.
-- Opciones de despliegue: aplicacion Gradio (`python app.py`) sobre Hugging Face Spaces o servidor propio; se instala con `pip install -r requirements.txt` y no depende de frameworks de inferencia como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible. El autor solo indica que `train.py` se ejecuta con 4000 episodios, sin tiempos de referencia.
+- VRAM: no aplica; la inferencia se ejecuta en CPU con NumPy.
+- GPU recomendadas: ninguna; no se requiere aceleración por hardware.
+- Cabe en cualquier equipo consumer: el repositorio ocupa 0,0 GB y los pesos son un `.npz` de tamaño reducido.
+- Despliegue: aplicación Gradio (`app.py`) ejecutada con Python; no aplican vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles; dependen del tamaño de la instancia de horarios y del número de reintentos de la búsqueda con retroceso.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Restricciones duras | Garantia de optimalidad | Licencia | Disponibilidad |
+| Sistema | Enfoque | Restricciones duras | Garantía de optimalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `teuchi/qweqeqweqweqw` (DQN) | RL mas busqueda con retroceso sobre 14 caracteristicas | Si, via mascara de acciones y `verify` | No, el autor remite a CP-SAT / ILP para horarios densos | no disponible | Repositorio de 0.0 GB, 0 descargas |
-| CP-SAT (Google OR-Tools) | Programacion por restricciones | Si | Si, con criterio de optimalidad configurable | Apache 2.0 (segun el proyecto OR-Tools) | Ampliamente disponible |
-| ILP (solvers genericos, por ejemplo CBC o GLPK) | Programacion lineal entera | Si | Si | Depende del solver | Ampliamente disponible |
-| Heuristica manual | Reglas fijas | Depende de la implementacion | No | no disponible | Referencia usada en `benchmark.py` |
+| `teuchi/qweqeqweqweqw` | DQN + búsqueda con retroceso | Máscara de acciones + `verify` | No | no disponible | Hugging Face (0 descargas) |
+| CP-SAT (OR-Tools) | Programación por restricciones | Modelado explícito | Sí, con cota de optimalidad | Apache 2.0 | Google OR-Tools |
+| ILP (p. ej. CBC, Gurobi) | Programación lineal entera | Modelado explícito | Sí, con cota de optimalidad | según solver | Amplia |
 
-La propia model card reconoce que, para horarios densos con garantia de optimalidad, son preferibles las aproximaciones CP-SAT o ILP.
+El propio autor recomienda CP-SAT o ILP para horarios densos con garantía de optimalidad, lo que sitúa a este repositorio como una alternativa exploratoria y no como sustituto de los solvers clásicos.
 
 ## Limitaciones y advertencias
 
-- La unidad de carga es una pareja (una sesion por franja); no se modelan sesiones dobles.
-- No admite preferencias de profesores ni franjas no disponibles.
-- No soporta semanas alternas (pares e impares).
-- No ofrece garantia de optimalidad; para instancias densas el autor recomienda CP-SAT o ILP.
-- Los pesos estan ligados a la version del conjunto de caracteristicas: un archivo `weights.npz` de una version antigua no cargara y producira un error.
-- La licencia no esta declarada, por lo que el uso comercial queda en situacion juridica indeterminada.
-- Los idiomas soportados no estan declarados; toda la documentacion y los mensajes de la aplicacion estan en ruso.
-- El repositorio registra 0 descargas y 0 likes, sin evidencia publica de validacion externa.
-- El identificador del repositorio (`qweqeqweqweqw`) y el tamano de 0.0 GB sugieren un espacio de prueba mas que un artefacto mantenido; no debe tratarse como un modelo listo para produccion.
-- No se publican sesgos ni evaluaciones de robustez, al no tratarse de un modelo de lenguaje y no existir datos de evaluacion.
-- El aviso de la model card (contenido en ruso) debe tomarse como material de referencia del autor y no como instruccion operativa.
+- Una hora de carga equivale a una sola sesión; no se admiten sesiones dobles.
+- No soporta preferencias de profesores ni franjas no disponibles.
+- No contempla semanas pares e impares.
+- No ofrece garantía de optimalidad; para horarios densos el autor remite a CP-SAT o ILP.
+- Los pesos están acoplados a la versión del conjunto de características: una actualización del código invalida los `.npz` antiguos.
+- Licencia no especificada: no puede asumirse uso comercial sin consultar al autor.
+- Sin descargas ni interacciones registradas: no hay evidencia de validación por terceros.
+- El repositorio no incluye model card en inglés ni en castellano; la documentación está en ruso.
+- Riesgo de alucinación no aplica (no genera texto), pero la calidad del horario depende de la distribución de instancias vista en entrenamiento.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/teuchi/qweqeqweqweqw
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

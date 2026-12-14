@@ -2,94 +2,92 @@
 
 ## Resumen
 
-MiniCPM5-2B-NVFP4 es una cuantizacion en formato NVFP4 del modelo openbmb/MiniCPM5-2B, publicada por Xylolabs. Se trata de un checkpoint de pesos de 4 bits (FP4) generados con ModelOpt, pensados para acelerar la inferencia en GPUs NVIDIA sin requerir reentrenamiento del modelo original. El modelo base es un transformer de tipo llama con 2.516.756.480 parametros, orientado a generacion de texto conversacional.
+MiniCPM5-2B-NVFP4 es una versión cuantizada en formato NVFP4 del modelo openbmb/MiniCPM5-2B, publicada por Xylolabs. Se trata de un checkpoint de pesos de 4 bits (FP4) generado con ModelOpt y cuantización OBS/GPTQ en grupos de 16 pesos, pensado para servir el modelo base con menor huella de memoria y aceleración nativa en hardware NVIDIA. El repositorio ocupa 2,2 GB y se distribuye bajo licencia Apache 2.0, heredada de la revisión fijada del modelo original.
 
-La relevancia de esta publicacion reside en el metodo de cuantizacion empleado: Full-Hessian Block-OBS combinado con GPTQ intra-bloque y grupos de 16 pesos, ademas de escalas FP4 globales compartidas entre proyecciones fusionadas por vLLM. El autor reporta una divergencia minima frente al modelo BF16 en pruebas de generacion greedy y una calidad (KL en WikiText-2 de 0,036 con W4A16) que supera ligeramente a un Q4_K_M estandar de llama.cpp en su conjunto de evaluacion.
+El modelo base es un transformer decoder-only de tipo Llama de 2.000 millones de parámetros (según la nomenclatura del nombre, aunque el recuento exacto no está verificado), orientado a generación de texto conversacional. La versión NVFP4 mantiene las activaciones en BF16 para el modo W4A16 y admite W4A4 con aceleración nativa únicamente en GPUs NVIDIA Blackwell. Es relevante para desarrolladores que necesitan desplegar un modelo pequeño y conversacional en infraestructura con poca VRAM o en GPUs de última generación con soporte FP4.
 
-El checkpoint ocupa 2,185 GB, lo que lo hace desplegable en GPUs de consumo con suficiente memoria, aunque la aceleracion nativa W4A4 requiere hardware Blackwell. La licencia es Apache 2.0, heredada de la revision upstream fijada.
+La ficha se centra en la versión cuantizada: la mayoría de capacidades, idiomas y datos de entrenamiento provienen del modelo original y no están documentados en esta model card, por lo que se indican como no disponibles cuando corresponde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo llama (derivada de openbmb/MiniCPM5-2B) |
-| Parametros totales | 2.516.756.480 |
+| Arquitectura | Transformer decoder-only (familia Llama, según el tag `llama`) |
+| Parametros totales | 2B según el nombre del modelo (recuento no verificado) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de servicio usa `--max-model-len 1024`) |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4), grupos de 16 pesos, escalas FP4 globales compartidas |
+| Longitud de contexto | no disponible en la model card de la versión cuantizada; el ejemplo de servicio usa `--max-model-len 1024` |
+| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4), cuantización OBS/GPTQ en grupos de 16 pesos, con ModelOpt |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers y vLLM) |
+| Formato de pesos | safetensors (compatible con transformers y vLLM con `modelopt_fp4`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del checkpoint openbmb/MiniCPM5-2B fijado en la revision `42433e90dad9`. No se trata de un modelo entrenado desde cero, sino de una compresion post-entrenamiento: los pesos originales en BF16 se convierten a FP4 mediante Full-Hessian Block-OBS y GPTQ intra-bloque con grupos de 16 pesos. Las proyecciones que vLLM fusiona comparten sus escalas FP4 globales, lo que simplifica el despliegue en ese motor de inferencia.
+La arquitectura subyacente es un transformer decoder-only de la familia Llama, tal como indica el tag `llama` y la librería `transformers`. La versión publicada por Xylolabs no reentrena el modelo: aplica cuantización de pesos a FP4 con el método OBS/GPTQ en grupos de 16 pesos, usando ModelOpt de NVIDIA. Las proyecciones fusionadas por vLLM comparten sus escalas FP4 globales. Se ofrecen dos variantes: W4A16 (pesos FP4, activaciones BF16) y W4A4 (pesos y activaciones FP4 simuladas con escalas de entrada calibradas).
 
-El autor no detalla en la model card la composicion del dataset de calibracion ni el proceso de entrenamiento del modelo base (numero de tokens, RLHF/DPO, etc.); esa informacion corresponderia a la model card upstream de openbmb, que no se incluye en los datos proporcionados. La innovacion tecnica destacable es el esquema de cuantizacion NVFP4 con soporte de kernel `HummingNvFp4LinearKernel` en vLLM 0.34.0 sobre Hopper para GEMM weight-only FP4 con activaciones BF16, y aceleracion nativa W4A4 en Blackwell.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO, ya que estos datos pertenecen a la model card original de openbmb/MiniCPM5-2B y no se reproducen en esta ficha. La innovación técnica destacable de esta versión es el formato NVFP4 con escalas compartidas en proyecciones fusionadas, que permite comprimir el checkpoint a 2,185 GB y aprovechar aceleración FP4 nativa en Blackwell.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (pipeline `text-generation`, tag `conversational`).
-- Generacion de texto general y respuestas multi-turno, segun el uso previsto del modelo base.
-- Compatibilidad con `text-generation-inference` y endpoints compatibles (tag `endpoints_compatible`).
-- Capacidades especificas de razonamiento, codigo, matematicas, vision o tool calling: no disponibles en la informacion proporcionada (dependen del modelo base upstream, no documentadas aqui).
-- Capacidades multilingues: no disponibles.
-- No se documenta modo thinking ni etiquetas think en la informacion proporcionada.
+- Generación de texto conversacional: el pipeline declarado es `text-generation` y los tags incluyen `conversational`.
+- Razonamiento y respuesta multi-turno: heredado del modelo base, aunque no se detalla en la model card de la versión cuantizada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; los idiomas no están listados.
+- Capacidades especiales (thinking mode, visión, audio): no disponible en la información proporcionada.
+- Compatibilidad con text-generation-inference y endpoints compatibles, según los tags del repositorio.
 
 ## Casos de uso
 
-- Despliegue de bajo coste en produccion: al ocupar 2,185 GB, el checkpoint permite servir un modelo de 2,5B parametros en una unica GPU con memoria limitada, reduciendo el coste por instancia frente a pesos BF16.
-- Inferencia en GPUs de consumo: adecuado para prototipos y demos locales en tarjetas con 8-12 GB de VRAM, usando vLLM con `--quantization modelopt_fp4`.
-- Chatbots conversacionales ligeros: el pipeline conversacional y el formato chat del modelo base permiten construir asistentes de atencion al cliente o soporte interno con baja latencia.
-- Servicio con vLLM y TGI: los tags `text-generation-inference` y `endpoints_compatible` facilitan integrarlo en infraestructuras de serving existentes sin reescribir el stack.
-- Evaluacion de tecnicas de cuantizacion: util como referencia para comparar NVFP4 frente a GGUF Q4_K_M en tareas de generacion (el autor incluye comparativas de KL y top-1).
-- Aceleracion en Blackwell: en hardware NVIDIA Blackwell se puede aprovechar la ruta W4A4 nativa para maximizar throughput en cargas de generacion de texto.
-- Experimentacion academica: modelo pequeno y cuantizado para estudiar el impacto de la cuantizacion FP4 en la calidad de generacion con recursos modestos.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con un contexto configurable mediante `--max-model-len`; su tamaño de 2B y su formato FP4 permiten desplegarlo en GPUs modestas o compartidas, reduciendo coste por instancia.
+- Generación de texto en producción con VRAM limitada: al ocupar 2,185 GB en disco y usar pesos de 4 bits, cabe en GPUs de consumo y en instancias cloud pequeñas, lo que facilita servir respuestas conversacionales sin infraestructura dedicada.
+- Prototipado rápido de chatbots: con `vllm serve Xylolabs/MiniCPM5-2B-NVFP4 --quantization modelopt_fp4` se levanta un endpoint compatible con la API de OpenAI en minutos, útil para validar productos conversacionales antes de escalar a modelos mayores.
+- Evaluación de cuantización en pipelines de investigación: el repositorio incluye métricas de KL y top-1 frente a BF16, lo que permite comparar el impacto de NVFP4 con otras cuantizaciones (por ejemplo Q4_K_M de llama.cpp) en tareas de generación.
+- Despliegue en GPUs NVIDIA Blackwell: la variante W4A4 aprovecha aceleración FP4 nativa, adecuada para entornos que ya operan con hardware de última generación y buscan maximizar throughput por vatio.
+- Generación de texto asistida en herramientas internas: para resúmenes, respuestas a preguntas frecuentes o borradores de documentación donde no se requiere un modelo grande y prima la latencia baja y el coste contenido.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (auto-KL frente a BF16 en GPU completa; W4A4 con activaciones FP4 simuladas):
+Los datos publicados por el autor comparan la cuantización NVFP4 con BF16 en WikiText-2, chat y texto retenido, midiendo divergencia KL y acuerdo top-1:
 
 | Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | KL medio | Respuestas greedy |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Xylolabs NVFP4-W4A16 | 2,185 GB | 0,036070 | 90,57% | 0,058705 | 90,27% | 0,054247 | 88,82% | 0,049674 | 23/33 + 6/7 |
 | Xylolabs NVFP4-W4A4 | 2,185 GB | 0,127233 | 82,08% | 0,172782 | 82,77% | 0,167827 | 79,66% | 0,155947 | 26/33 + 7/7 |
 
-Comparativa del autor: W4A16 obtuvo 29/40 con KL medio 0,049674 frente a llama.cpp Q4_K_M con 28/40 y KL medio 0,078209. En pruebas de generacion greedy, el numero de tokens coincidentes antes de divergir del BF16 fue de 8 y 3 en dos prompts. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor indica que W4A16 obtuvo 29/40 con KL medio de 0,049674, frente a Q4_K_M estándar de llama.cpp con 28/40 y KL medio de 0,078209. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 2,185 GB en disco; en inferencia se anade la cache KV y overhead del runtime, por lo que se recomienda al menos 4-6 GB de VRAM para contextos cortos.
-- GPU recomendadas: NVIDIA Hopper (validado con vLLM 0.34.0 y `HummingNvFp4LinearKernel`) para W4A16; NVIDIA Blackwell para aceleracion nativa W4A4.
-- GPU de consumo: cabe en tarjetas con 8 GB o mas (por ejemplo RTX 3060/4060 en adelante), aunque la ruta FP4 nativa depende de la generacion de la GPU.
-- Despliegue: vLLM con `--quantization modelopt_fp4` (comando documentado: `vllm serve Xylolabs/MiniCPM5-2B-NVFP4 --quantization modelopt_fp4 --max-model-len 1024`); compatible con transformers y text-generation-inference segun tags.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,2 GB solo para pesos en FP4; el total real depende de la longitud de contexto y del backend (KV cache en BF16). No se dispone de cifra oficial de VRAM total.
+- GPU recomendadas: NVIDIA Hopper (H100) para W4A16 con `HummingNvFp4LinearKernel`; NVIDIA Blackwell para aceleración W4A4 nativa.
+- Cabe en GPU de consumo: sí, por tamaño de pesos, aunque la aceleración FP4 nativa requiere Blackwell; en GPUs consumer sin soporte FP4 el rendimiento puede degradarse.
+- Opciones de despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4`; compatible con transformers y text-generation-inference según los tags.
+- Latencia y throughput estimados: no disponibles. El autor solo reporta que el checkpoint generó texto coherente en dos prompts greedy, con 8 y 3 tokens coincidentes antes de divergir de BF16.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/MiniCPM5-2B-NVFP4 | 2,52B | no disponible | NVFP4 (W4A16/W4A4) | Apache 2.0 | Hugging Face |
-| openbmb/MiniCPM5-2B (base) | 2,52B | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| llama.cpp Q4_K_M (referencia del autor) | no disponible | no disponible | GGUF Q4_K_M | no disponible | no disponible |
+| Xylolabs/MiniCPM5-2B-NVFP4 | 2B (no verificado) | no disponible | NVFP4 (W4A16/W4A4) | Apache 2.0 | Hugging Face |
+| openbmb/MiniCPM5-2B (base) | 2B | no disponible | BF16 original | Apache 2.0 | Hugging Face |
+| Q4_K_M de llama.cpp (referencia del autor) | 2B | no disponible | GGUF Q4_K_M | Apache 2.0 (heredada) | llama.cpp |
 
-La comparativa se limita a la referencia incluida por el autor (Q4_K_M de llama.cpp, con KL medio 0,078209 frente a 0,049674 del NVFP4-W4A16). No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La comparación directa con otros modelos de 2B no está disponible en la información proporcionada. El autor solo compara su NVFP4 con Q4_K_M de llama.cpp en KL medio y respuestas greedy.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion FP4 introduce perdida de calidad: el KL medio de 0,049674 (W4A16) y 0,155947 (W4A4) implica divergencia respecto al BF16, mayor en la ruta W4A4.
-- La aceleracion nativa W4A4 requiere NVIDIA Blackwell; en Hopper solo se dispone de la ruta weight-only W4A16.
-- Solo se validaron dos prompts greedy en la prueba de coherencia del autor; la evidencia empirica de calidad es limitada.
-- No se documentan idiomas soportados ni sesgos conocidos; deben consultarse en la model card upstream de openbmb.
-- Riesgo de alucinacion inherente a los modelos de lenguaje pequenos, no cuantificado en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la revision upstream fijada y los avisos de atribucion incluidos.
-- El contexto maximo no esta documentado; el ejemplo de servicio limita a 1024 tokens, lo que puede ser insuficiente para tareas de contexto largo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
+- Sesgos conocidos: no documentados en la model card de la versión cuantizada; se heredan del modelo base, sin información disponible.
+- Riesgo de alucinación: no evaluado en esta versión; el modelo base no aporta métricas al respecto en la información disponible.
+- Limitaciones de contexto o idioma: la longitud de contexto no está especificada y los idiomas soportados no están listados; el ejemplo de servicio limita a 1024 tokens.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, pero sujeta a la licencia de la revisión fijada del modelo upstream.
+- Caveats para producción: la aceleración W4A4 requiere NVIDIA Blackwell; en otras GPUs se usa W4A16 con kernel de Hopper. La divergencia frente a BF16 en prompts greedy (8 y 3 tokens) indica que la fidelidad no es total. El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-2B-NVFP4
-- Modelo base upstream: https://huggingface.co/openbmb/MiniCPM5-2B
-- Revision upstream fijada: https://huggingface.co/openbmb/MiniCPM5-2B/tree/42433e90dad95123ab87729fd7011e7110629556
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-2B-NVFP4
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
+- Revisión fijada del modelo base: https://huggingface.co/openbmb/MiniCPM5-2B/tree/42433e90dad95123ab87729fd7011e7110629556
 - Model card upstream: https://huggingface.co/openbmb/MiniCPM5-2B/blob/42433e90dad95123ab87729fd7011e7110629556/README.md
-- Repositorio del autor (referenciado en la card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md del repositorio: https://huggingface.co/Xylolabs/MiniCPM5-2B-NVFP4/blob/main/BENCHMARKS.md
+- Repositorio del autor (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq

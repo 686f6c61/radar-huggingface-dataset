@@ -2,90 +2,98 @@
 
 ## Resumen
 
-Force2Act-Sim es un conjunto de políticas de control robótico entrenadas para cinco tareas simuladas de manipulación con contacto intensivo (contact-rich manipulation), publicado por el grupo NUSMAGIC. El modelo resuelve el problema del control de fuerza en tareas donde el robot debe mantener contacto físico con objetos —empujar, insertar, limpiar o pivotar—, un escenario donde las políticas puramente visuales o de imitación suelen fallar por no modelar explícitamente las fuerzas de interacción. La relevancia actual reside en que combina flow matching con una arquitectura de mezcla de expertos de fuerza (Mixture of Force Experts, MoFE) que aprende leyes de contacto interpretables.
+Force2Act-Sim es un conjunto de políticas de control robótico entrenadas para cinco tareas simuladas de manipulación con contacto rico en fuerza, pertenecientes al benchmark Force2Act-Bench sobre el simulador Genesis. Lo desarrolla NUSMAGIC (MAGICLAB, Universidad Nacional de Singapur) y se distribuye bajo licencia MIT. El modelo resuelve el problema de generar acciones motoras a partir de señales de fuerza y propriocepción en entornos donde el contacto físico es crítico, un régimen donde las políticas puramente visuales suelen fallar.
 
-El repositorio contiene seis conjuntos de pesos en formato safetensors: cinco políticas globales de fuerza, una por tarea (`pivot_block`, `push_box`, `bottle_wiping`, `plug_insertion_round`, `plug_insertion_usb`), más un modelo MoFE único que cubre las cinco tareas. Cada carpeta incluye además un `config.yaml`. El tamaño total del repositorio es de 6,1 GB y la licencia es MIT.
+El repositorio contiene seis modelos: una política global de fuerza por tarea (pesos EMA tras 60 épocas de entrenamiento) para `pivot_block`, `push_box`, `bottle_wiping`, `plug_insertion_round` y `plug_insertion_usb`, más un modelo unificado denominado Mixture of Force Experts (MoFE) que cubre las cinco tareas con un único conjunto de pesos. Cada carpeta incluye `model.safetensors` y `config.yaml`, y las configuraciones de política apuntan al modelo MoFE.
 
-No se dispone de información sobre el número de parámetros, la arquitectura interna de la red ni la longitud de contexto, ya que la model card no los detalla y el modelo no es un modelo de lenguaje. Los resultados reportados en Force2Act-Bench (Genesis) alcanzan un 93,8 % de éxito medio sobre 305 ensayos completos del protocolo.
+La relevancia actual del modelo radica en su enfoque de flow matching aplicado al control de fuerza y en la publicación de las leyes de contacto aprendidas por cada experto del MoFE (relaciones entre fuerza normal y fuerza tangencial o perpendicular), lo que aporta interpretabilidad a un dominio tradicionalmente opaco. El tamaño del repositorio es de 6,1 GB y no se han publicado datos sobre arquitectura interna, número de parámetros ni longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de control robótico con flow matching y Mixture of Force Experts (MoFE); detalles internos no disponibles |
+| Arquitectura | no disponible (política de control con flow matching; detalles internos no publicados) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE en el sentido de parámetros activos; MoFE es una mezcla de expertos de fuerza) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantización publicada) |
-| Idiomas soportados | no disponible (modelo de robótica, no lingüístico) |
+| Parametros activos | no disponible (MoFE es una mezcla de expertos, pero no se publica el recuento) |
+| Longitud de contexto | no disponible (no aplica en el sentido de LLM; es una política de control) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | no disponible (modelo de robótica, sin interfaz de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con `config.yaml` por carpeta) |
+| Formato de pesos | safetensors (`model.safetensors`) + `config.yaml` por carpeta |
+| Libreria | force2act |
+| Pipeline | robotics |
+| Tamano del repositorio | 6,1 GB |
+| Tareas cubiertas | pivot_block, push_box, bottle_wiping, plug_insertion_round, plug_insertion_usb, mofe (unificado) |
 
 ## Arquitectura y entrenamiento
 
-Force2Act-Sim se compone de políticas entrenadas mediante flow matching para generar acciones de control de fuerza. La innovación principal es la Mixture of Force Experts (MoFE): un único modelo que integra varios expertos especializados en distintos regímenes de contacto (empuje, adherencia, deslizamiento e inserción), cada uno con su propia ley de contacto aprendida. Las políticas globales por tarea corresponden a los pesos EMA tras 60 épocas de entrenamiento.
+No se han publicado detalles sobre la arquitectura interna (número de capas, dimensión de los embeddings, tipo de backbone) en la información disponible. La model card indica que las políticas se entrenaron con flow matching, una técnica de modelado generativo que aprende un campo vectorial de transporte entre una distribución de ruido y la distribución de acciones, y que los pesos publicados corresponden a las medias móviles exponenciales (EMA) tras 60 épocas de entrenamiento. Se trata de políticas de fuerza globales por tarea, no de controladores específicos de instancia.
 
-Las leyes de contacto aprendidas por MoFE son explícitas y cuantificables: empuje con fuerza normal de 6,11 N; dos modos de adherencia con 5,80·F_t + 1,19 y 7,51·F_t + 1,97; tres modos de deslizamiento con 9,35 N, 5,99 N y 16,14 N; e inserción con 1,55·|F_⊥| + 7,73. No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (poco habituales en robótica). El entrenamiento se realizó sobre el simulador Genesis dentro del benchmark Force2Act-Bench.
+El componente más destacado es el Mixture of Force Experts (MoFE), un modelo único que cubre las cinco tareas mediante expertos especializados. La model card publica las leyes de contacto aprendidas por cada experto, expresadas como relaciones entre la fuerza normal y otras componentes de fuerza: empuje con 6,11 N constante, dos expertos de adherencia con relaciones lineales (5,80·F_t + 1,19 y 7,51·F_t + 1,97), tres expertos de deslizamiento con valores de 9,35 N, 5,99 N y 16,14 N, y un experto de inserción con 1,55·|F_⊥| + 7,73. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO, algo esperable en un modelo de robótica.
 
 ## Capacidades
 
-- Control de fuerza en tareas de manipulación con contacto intensivo: pivoteo de bloques, empuje de cajas, limpieza de botellas e inserción de conectores redondos y USB.
-- Generación de acciones mediante flow matching condicionadas por el estado del robot y las fuerzas de contacto.
-- Mezcla de expertos de fuerza (MoFE) que selecciona o combina regímenes de contacto según la fase de la tarea.
-- Políticas por tarea independientes, además de un modelo unificado para las cinco tareas.
-- Integración con el entorno de benchmark Force2Act-Bench mediante el comando `force2act-bench --task <tarea>`.
-- Carga directa como agente mediante `Force2ActAgent.from_pretrained` desde Hugging Face.
-- No dispone de capacidades de generación de texto, visión, tool calling, agentes conversacionales ni multilingüismo.
+- Control robótico de manipulación con contacto rico en fuerza en cinco tareas simuladas: pivote de bloques, empuje de cajas, limpieza de botellas e inserción de conectores redondos y USB.
+- Generación de acciones motoras condicionadas por señales de fuerza y propriocepción mediante flow matching.
+- Política unificada multi-tarea a través del Mixture of Force Experts, que permite un único modelo para las cinco tareas del benchmark.
+- Leyes de contacto interpretables por experto, que relacionan fuerza normal con fuerza tangencial o perpendicular según el régimen de contacto (empuje, adherencia, deslizamiento, inserción).
+- Integración con el benchmark Force2Act-Bench mediante la CLI `force2act-bench` y la clase `Force2ActAgent`.
+- No dispone de capacidades de generación de texto, código, matemáticas, visión general, tool calling, agentes conversacionales ni multilingüismo.
 
 ## Casos de uso
 
-- **Automatización de ensamblaje con inserción de conectores**: la política `plug_insertion_usb` y `plug_insertion_round` permite a un brazo robótico alinear y insertar conectores aplicando la ley de inserción aprendida (1,55·|F_⊥| + 7,73), útil en líneas de montaje electrónico donde el control de fuerza evita dañar los pines.
-- **Manipulación de objetos en almacén**: `push_box` logra un 100 % de éxito en el empuje de cajas, adecuado para tareas de clasificación y desplazamiento de paquetes en entornos logísticos simulados antes del despliegue real.
-- **Tareas de limpieza robótica**: `bottle_wiping` (98,0 % de éxito) sirve para validar estrategias de fregado con contacto mantenido, aplicable a robots de servicio doméstico o industrial que requieren presión constante sobre superficies.
-- **Manipulación diestra de objetos rígidos**: `pivot_block` (93,3 %) permite rotar bloques mediante contacto controlado, relevante en investigación de destreza robótica y en tareas de reorientación de piezas.
-- **Entrenamiento y evaluación en simulación con Genesis**: el paquete `force2act[bench]` permite reproducir el protocolo completo de 305 ensayos para comparar nuevas políticas frente a las publicadas, como baseline en investigación académica.
-- **Modelo unificado multi-tarea con MoFE**: el experto `mofe` permite desplegar un solo modelo para las cinco tareas, reduciendo la complejidad de mantenimiento en un pipeline robótico que alterne entre empuje, inserción y limpieza.
-- **Investigación en leyes de contacto interpretables**: las relaciones fuerza normal/fuerza tangencial aprendidas pueden analizarse para diseñar controladores clásicos híbridos o para validar modelos físicos de fricción.
+- Evaluación comparativa de políticas de fuerza: usar los cinco modelos por tarea como referencia base en Force2Act-Bench para medir el rendimiento de nuevas políticas con el mismo protocolo de 305 ensayos y las mismas tareas simuladas.
+- Investigación en control de fuerza: analizar las leyes de contacto aprendidas por el MoFE para estudiar cómo un modelo de flow matching representa regímenes de empuje, adherencia, deslizamiento e inserción, y contrastarlas con modelos físicos analíticos.
+- Desarrollo de políticas multi-tarea: partir del MoFE como inicialización o baseline cuando se quiera un único modelo que cubra varias tareas de manipulación, en lugar de mantener cinco políticas independientes.
+- Prototipado de ensamblaje industrial simulado: emplear la política de `plug_insertion_usb` o `plug_insertion_round` para experimentar con tareas de inserción de precisión antes de trasladar el enfoque a un entorno real.
+- Automatización de pruebas en simulación: integrar `force2act-bench` en pipelines de CI para detectar regresiones en políticas de control tras cambios en el simulador Genesis o en la configuración de las tareas.
+- Docencia y formación en robótica: utilizar el repositorio como ejemplo reproducible de entrenamiento con flow matching y mezcla de expertos en un dominio de contacto rico, con pesos y configuraciones listos para ejecutar.
+- Estudio de transferencia sim-a-real: emplear los modelos simulados como punto de partida conceptual para investigar qué señales de fuerza son transferibles a hardware físico, aunque el propio repositorio solo cubre simulación.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre Force2Act-Bench (Genesis), tasas de éxito sobre el protocolo completo de 305 ensayos:
+Resultados publicados en la model card sobre Force2Act-Bench (protocolo completo de 305 ensayos):
 
 | Tarea | Tasa de exito |
 |---|---|
-| Block pivoting (`pivot_block`) | 93,3 % |
-| Press-push box (`push_box`) | 100 % |
-| Bottle wiping (`bottle_wiping`) | 98,0 % |
-| Round plug (`plug_insertion_round`) | 96,0 % |
-| USB plug (`plug_insertion_usb`) | 76,0 % |
-| Media | 93,8 % |
+| Block pivoting (pivot_block) | 93,3% |
+| Press-push box (push_box) | 100% |
+| Bottle wiping (bottle_wiping) | 98,0% |
+| Round plug (plug_insertion_round) | 96,0% |
+| USB plug (plug_insertion_usb) | 76,0% |
+| Media | 93,8% |
 
-No se han publicado en la información disponible comparaciones con otros modelos en la misma tabla de resultados.
+No se han publicado comparaciones con otras políticas en la información disponible, ni resultados de benchmarks estándar de LLM (MMLU, HumanEval, GSM8K), que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio completo ocupa 6,1 GB en safetensors, por lo que un solo conjunto de pesos (una tarea) es sustancialmente menor y probablemente quepa en GPUs de consumo, aunque no se confirma el tamaño por política.
-- GPU recomendadas: no disponibles en la información proporcionada; al tratarse de una política de control robótico, no requiere necesariamente GPUs de datacenter como A100 o H100, pero no se especifica.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repo (6,1 GB) sugiere que un subconjunto de pesos podría ejecutarse en tarjetas con 8-16 GB, sin dato oficial.
-- Opciones de despliegue: paquete `force2act` instalable desde el repositorio de GitHub (`pip install "force2act[bench] @ git+https://github.com/k3rth1v5n/Force2Act"`), con CLI `force2act-bench` y API `Force2ActAgent`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 6,1 GB e incluye seis modelos (cinco políticas por tarea más el MoFE), por lo que el peso individual de cada política es una fracción de ese total; no se publica el desglose.
+- GPU recomendadas: no disponible. Al tratarse de políticas de control de pequeño tamaño relativo, es plausible que quepan en GPU de consumo, pero no hay datos publicados que lo confirmen.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: la librería `force2act` (instalable con extras de benchmark desde el repositorio de GitHub), la CLI `force2act-bench` y la clase `Force2ActAgent.from_pretrained`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos sobre modelos comparables de control de fuerza con contacto intensivo (por ejemplo, políticas de diffusion policy o ACT) que permitan una comparación rigurosa de parámetros, contexto, rendimiento y licencia. Se indica por tanto: no disponible.
+No se han publicado comparaciones con otras políticas de manipulación con contacto rico en la información disponible. Como referencia de categoría, el modelo se sitúa en el ámbito de las políticas de robótica entrenadas en simulación (por ejemplo, enfoques de imitation learning o flow matching para control), pero no se dispone de datos de parámetros, contexto ni rendimiento de alternativas concretas para establecer una tabla comparativa rigurosa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Force2Act-Sim | no disponible | no aplica | 93,8% medio en Force2Act-Bench | MIT | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente en simulación (Genesis); no se aportan evidencias de transferencia a robots reales (sim-to-real), lo que es un riesgo importante para producción.
-- La tarea con peor rendimiento es la inserción USB (76,0 %), con una brecha de 24 puntos frente al resto; no es adecuada para despliegues que exijan alta fiabilidad en esa tarea sin ajuste adicional.
-- No se documentan sesgos, pero al ser un modelo de robótica no aplican sesgos lingüísticos; sí puede heredar sesgos de los datos de simulación (geometrías, materiales, fricción).
-- Riesgo de fallo en condiciones de contacto no vistas durante el entrenamiento; las leyes de fuerza aprendidas son específicas de las tareas del benchmark.
-- No hay información sobre el número de parámetros ni sobre el coste computacional de inferencia, lo que dificulta planificar el despliegue.
-- Licencia MIT: permite uso comercial y modificación, pero sin garantías; conviene revisar las dependencias del paquete `force2act` y del simulador Genesis, que pueden tener licencias propias.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los resultados.
+- El modelo está entrenado exclusivamente en simulación (Genesis) y no se ha validado en hardware físico; el propio nombre del repositorio (`-Sim`) lo indica.
+- La tarea de inserción USB es la más débil del conjunto, con un 76,0% de éxito frente al 93,3-100% del resto, lo que limita su uso en escenarios de precisión sin supervisión.
+- No se publican detalles de arquitectura, número de parámetros ni composición del dataset de entrenamiento, lo que dificulta la reproducibilidad y el análisis de sesgos.
+- No hay información sobre sesgos, alucinación (concepto no aplicable a una política de control) ni robustez ante condiciones fuera de distribución.
+- La licencia MIT permite uso comercial, pero al no haber validación fuera de simulación, cualquier despliegue real requiere evaluación propia y asunción de riesgo.
+- El modelo depende del simulador Genesis y de la librería `force2act`; cambios en esas dependencias pueden alterar el comportamiento de las políticas.
+- No se especifican requisitos de hardware ni latencias, por lo que la planificación de despliegue en producción carece de datos de referencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NUSMAGIC/Force2Act-Sim
-- Repositorio GitHub del paquete: https://github.com/k3rth1v5n/Force2Act
-- No se han encontrado en la información disponible enlaces a papers, blogs, demos ni otros recursos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/NUSMAGIC/Force2Act-Sim
+- Repositorio de la librería Force2Act: https://github.com/MAGICLAB-NUS/Force2Act
+- Perfil del autor en Hugging Face: https://huggingface.co/NUSMAGIC

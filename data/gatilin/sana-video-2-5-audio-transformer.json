@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "gatilin/sana-video-2.5-audio-transformer",
+  "slug": "gatilin-sana-video-2-5-audio-transformer",
+  "author": "gatilin",
+  "url": "https://huggingface.co/gatilin/sana-video-2.5-audio-transformer",
+  "created_at": "2026-12-14T05:18:38.000Z",
+  "updated_at": "2026-12-14T05:20:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "audio-generation",
+    "multimodal",
+    "extracted-component",
+    "safetensors",
+    "base_model:Efficient-Large-Model/SANA-Video_2.5",
+    "base_model:finetune:Efficient-Large-Model/SANA-Video_2.5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5201089848,
+  "storage_human": "5.2 GB",
+  "context_length": null,
+  "base_model": "Efficient-Large-Model/SANA-Video_2.5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "TikTok - Make Your Day",
+      "url": "https://www.tiktok.com/",
+      "snippet": "TikTok - trends start here. On a device or on the web, viewers can watch and discover millions of personalized short videos. …Read more"
+    },
+    {
+      "title": "Log in | TikTok",
+      "url": "https://www.tiktok.com/login",
+      "snippet": "Log in or sign up for an account on TikTok. Start watching to discover real people and real videos that will make your day."
+    },
+    {
+      "title": "Se connecter | TikTok",
+      "url": "https://livecenter.tiktok.com/?lang=fr",
+      "snippet": "Log in or sign up for an account on TikTok. Start watching to discover real people and real videos that will make your day."
+    }
+  ]
+}

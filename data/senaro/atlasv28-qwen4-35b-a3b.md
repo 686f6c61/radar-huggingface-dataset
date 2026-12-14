@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Atlas v28 — Qwen4-35B-A3B es un checkpoint de investigación publicado por el usuario senaro en Hugging Face. Se trata de un ajuste fino mediante LoRA sobre el modelo base senaro/atlasv27-trm-qwen4-35b-a3b, que a su vez parte de una arquitectura denominada qwen4_moe_text (mezcla de expertos de la familia Qwen). El modelo se distribuye en formato BF16 fusionado (merged) y está orientado exclusivamente a generación de texto.
+Atlas v28 — Qwen4-35B-A3B es un checkpoint de investigación publicado por el usuario senaro en Hugging Face. Se trata de un ajuste fino mediante LoRA (r=16 sobre los módulos de atención) del modelo base senaro/atlasv27-trm-qwen4-35b-a3b, que a su vez parte de una arquitectura de tipo Qwen4 MoE (mezcla de expertos) con un total declarado de 35.000 millones de parámetros y aproximadamente 3.000 millones de parámetros activos por token, según la nomenclatura A3B del identificador. El modelo se distribuye en formato BF16 fusionado (merged), con un tamaño de repositorio de 111 GB.
 
-El entrenamiento se realizó con LoRA de rango 16 sobre los módulos de atención, en precisión bf16, durante 3 épocas y con una longitud máxima de 4096 tokens, empleando un conjunto de datos de 3.431 conversaciones (kintsugicollective/atlas-dataset-v8-final). El repositorio ocupa 111 GB y declara 55.518.065.792 parámetros totales según los pesos en safetensors.
+El propósito declarado por el autor es construir un checkpoint para una cohorte concreta de investigación, entrenado sobre el conjunto de datos kintsugicollective/atlas-dataset-v8-final, compuesto por 3.431 conversaciones. El autor advierte explícitamente que el modelo no ha sido evaluado en seguridad y que no está destinado a uso clínico ni a situaciones de crisis, y señala que por diseño no ofrece líneas de ayuda en crisis.
 
-La relevancia de esta ficha es limitada y fundamentalmente documental: el modelo no cuenta con descargas ni valoraciones, no declara licencia ni idiomas soportados, y el propio autor lo etiqueta como checkpoint de investigación no apto para uso clínico o de crisis. Además, la model card advierte explícitamente de que no ha sido evaluado en seguridad y de que, en una comprobación puntual, no respondió adecuadamente ante un mensaje que describía riesgo suicida inmediato.
+La relevancia de esta ficha es limitada pero concreta: se trata de un modelo de nicho, con muy pocas descargas (89) y sin datos publicados de benchmarks, licencia ni idiomas soportados. Resulta útil como referencia para quienes siguen la familia Atlas de senaro o quieran reproducir el pipeline de ajuste LoRA sobre una base MoE Qwen4, pero no constituye una opción recomendable para producción sin una evaluación previa exhaustiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4_moe_text (mezcla de expertos, familia Qwen); detalles internos no disponibles |
-| Parametros totales | 55.518.065.792 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el entrenamiento usó max length 4096 |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (BF16, merged) |
+| Arquitectura | Transformer MoE (familia Qwen4, tipo qwen4_moe_text) |
+| Parametros totales | 35 000 millones (según nomenclatura del identificador; recuento sin verificar) |
+| Parametros activos | Aproximadamente 3 000 millones (según nomenclatura A3B; sin verificar) |
+| Longitud de contexto | 4 096 tokens (longitud máxima de entrenamiento declarada) |
+| Tipos de cuantizacion | No disponible (el repositorio se distribuye en BF16; no se documentan otras) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (BF16 fusionado) |
+| Libreria | transformers |
 | Modelo base | senaro/atlasv27-trm-qwen4-35b-a3b |
-| Dataset de entrenamiento | kintsugicollective/atlas-dataset-v8-final (3.431 conversaciones) |
-| Metodo de ajuste | LoRA r=16 sobre modulos de atencion, bf16, 3 epocas, max length 4096 |
-| Plantilla de chat | no usa plantilla Jinja; requiere `encoding_qwen4.py` del repositorio |
-| Tamano del repositorio | 111,0 GB |
+| Tamano del repositorio | 111 GB |
+| Formato de chat | Sin plantilla Jinja; requiere encoding_qwen4.py del repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es qwen4_moe_text, es decir, un transformer con mezcla de expertos (MoE) perteneciente a la familia Qwen4. No se dispone de información sobre el número de expertos, el ratio de activación, el número de capas ni la dimensión oculta. El dato de parámetros totales (55.518.065.792) procede de los pesos en safetensors, mientras que el nombre del modelo sugiere una variante de aproximadamente 35B con activación tipo A3B, aunque esta correspondencia no se confirma en la información disponible.
+El modelo se apoya en una arquitectura de mezcla de expertos (MoE) de la familia Qwen4, etiquetada como qwen4_moe_text. Según la nomenclatura del identificador, contaría con unos 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, aunque el propio repositorio advierte que el recuento de parámetros no está verificado y no debe inferirse el tamaño en VRAM a partir de él.
 
-El proceso de entrenamiento consistió en un ajuste LoRA de rango 16 aplicado exclusivamente a los módulos de atención, en precisión bf16, durante 3 épocas y con una longitud máxima de secuencia de 4096 tokens. El corpus empleado fue kintsugicollective/atlas-dataset-v8-final, compuesto por 3.431 conversaciones. No se documenta el número total de tokens vistos, la composición del dataset, ni si hubo etapas de RLHF, DPO u otro tipo de alineación posterior. Tampoco se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.). Los pesos se publican fusionados (merged) en BF16, de modo que el adaptador LoRA ya está incorporado en el checkpoint.
+El entrenamiento consistió en un ajuste fino con LoRA de rango 16 aplicado exclusivamente a los módulos de atención, en precisión bf16, durante 3 épocas y con una longitud máxima de secuencia de 4.096 tokens. El conjunto de datos empleado es kintsugicollective/atlas-dataset-v8-final, con 3.431 conversaciones. No se documentan fases de RLHF, DPO ni datos de preentrenamiento propios, ni innovaciones técnicas adicionales más allá del ajuste LoRA y la fusión posterior de los pesos en BF16. El modelo no incluye plantilla de chat Jinja; el autor indica que debe usarse el fichero encoding_qwen4.py incluido en el repositorio para formatear las conversaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional: el ajuste se realizó sobre un dataset de conversaciones, por lo que el modelo está orientado a diálogo multi-turno.
-- Razonamiento y conocimiento general: heredados del modelo base Qwen4-35B-A3B, sin evaluación específica publicada para este checkpoint.
-- Código y matemáticas: capacidades presumibles del modelo base, no verificadas ni documentadas en esta ficha.
-- Tool calling / function calling: no disponible; no se menciona soporte en la model card.
-- Agentes y razonamiento multi-paso: no disponible; no se documenta.
-- Capacidades multilingües: no disponibles; el autor no declara idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles; el pipeline declarado es únicamente text-generation.
-- Formato de chat propio: requiere el script `encoding_qwen4.py` incluido en el repositorio, al no existir plantilla Jinja.
+- Generación de texto conversacional: el modelo está ajustado sobre un dataset de conversaciones y su pipeline declarado es text-generation.
+- Razonamiento y respuesta multi-turno: el formato de entrenamiento por conversaciones sugiere capacidad para diálogos, aunque limitada a una ventana de 4.096 tokens.
+- Ajuste orientado a una cohorte específica: el autor indica que el checkpoint está construido para un grupo concreto de investigación, lo que puede traducirse en un comportamiento especializado en ese dominio.
+- Sin modo de razonamiento explícito documentado: no se mencionan etiquetas think ni modos de pensamiento extendido en la model card.
+- Soporte de tool calling / function calling: no disponible en la documentación.
+- Capacidades de agente o razonamiento multi-paso: no disponible en la documentación.
+- Capacidades multilingües: no disponible; no se declaran idiomas soportados.
+- Capacidades de visión o audio: no disponibles; la etiqueta qwen4_moe_text indica que es un modelo de texto.
+- Comportamiento deliberado respecto a crisis: por diseño, según el autor, no ofrece líneas de ayuda en situaciones de crisis.
 
 ## Casos de uso
 
-- Investigación sobre ajuste fino con LoRA: el checkpoint sirve como referencia reproducible de un pipeline LoRA r=16 sobre módulos de atención con un dataset conversacional pequeño (3.431 conversaciones), útil para estudiar el efecto del ajuste en modelos MoE de gran tamaño.
-- Experimentación académica con arquitecturas MoE: permite analizar el comportamiento de un modelo qwen4_moe_text fusionado en BF16 en tareas de generación de texto controladas.
-- Evaluación de seguridad de modelos: dado que el autor advierte de que no ha sido evaluado en seguridad, puede emplearse como caso de estudio en protocolos de red-teaming y evaluación de riesgos en modelos conversacionales.
-- Generación de texto en entornos de laboratorio: con 55.518 millones de parámetros en BF16, requiere hardware de gama alta; su uso realista se limita a clústeres con GPU de datacenter para pruebas de generación.
-- Reproducción de experimentos de fusión de adaptadores: al publicarse en formato merged, facilita comparar el comportamiento antes y después de fusionar el LoRA con el modelo base atlasv27.
-- Estudio de formatos de chat no estándar: la ausencia de plantilla Jinja y la dependencia de `encoding_qwen4.py` lo convierten en un caso práctico para investigar la tokenización y el formateo de prompts en modelos Qwen4.
+- Investigación sobre ajuste LoRA en arquitecturas MoE: el modelo sirve como referencia reproducible para estudiar cómo un LoRA de rango 16 sobre módulos de atención afecta a una base MoE Qwen4 de 35B totales y 3B activos.
+- Experimentos de conversación especializada en una cohorte concreta: al estar entrenado sobre 3.431 conversaciones de un dataset específico, puede emplearse para analizar el comportamiento del modelo en ese dominio acotado y compararlo con el modelo base.
+- Evaluación comparativa de checkpoints de la familia Atlas: útil para medir la deriva entre atlasv27 y atlasv28 en tareas controladas de generación de texto.
+- Prototipado de asistentes conversacionales de contexto corto: con 4.096 tokens de ventana, encaja en diálogos breves donde no se requiere memoria extensa.
+- Reproducción de pipelines de fusión de pesos: el repositorio en BF16 fusionado permite estudiar el proceso de merge de adaptadores LoRA en modelos MoE de gran tamaño.
+- Estudio de seguridad y alineación: dado que el autor declara que no ha sido evaluado en seguridad y que no ofrece líneas de crisis por diseño, puede usarse como caso de estudio en análisis de riesgos de modelos de nicho.
+- Generación de texto en entornos de investigación con GPU de gran memoria: el tamaño de 111 GB en BF16 exige hardware de centro de datos, lo que lo hace apto para experimentos en clúster más que para despliegues ligeros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 111 GB solo para los pesos (55.518 millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica se necesitan 120 GB o más de memoria agregada.
-- Cuantización: no se publican versiones GGUF, AWQ ni GPTQ; sería necesario generarlas a partir de los safetensors BF16. En una hipotética cuantización a 8 bits, el peso rondaría los 55 GB; a 4 bits, unos 28 GB, aunque estos valores son estimaciones y no están verificadas por el autor.
-- GPU recomendadas: para BF16 se requieren múltiples GPU de datacenter (por ejemplo, 2× A100 80 GB o 2× H100 80 GB, con tensor parallelism). No cabe en una única GPU consumer.
-- GPU consumer: no es viable en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) sin cuantización agresiva y offloading a CPU/RAM, lo que degradaría gravemente la latencia.
-- Opciones de despliegue: transformers (librería declarada), con posibilidad de vLLM o TGI si se valida la arquitectura qwen4_moe_text; llama.cpp/Ollama requerirían conversión previa a GGUF, no disponible.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en BF16: el repositorio ocupa 111 GB, por lo que la inferencia en BF16 requiere del orden de 111 GB o más de memoria, sin contar caché KV ni overhead del runtime.
+- Cuantización: no se documentan versiones GGUF, AWQ ni GPTQ; no es posible estimar con fiabilidad requisitos en 4 u 8 bits a partir de la información disponible.
+- GPU recomendadas: para BF16, se necesitan GPUs de centro de datos con 80 GB o más por unidad (A100 80GB, H100 80GB) y, probablemente, configuración multi-GPU para cubrir los 111 GB de pesos.
+- GPU de consumo: no cabe en GPUs de consumo (RTX 4090 con 24 GB, RTX 3090 con 24 GB) en BF16 sin cuantización, y no se ofrecen pesos cuantizados.
+- Opciones de despliegue: la librería declarada es transformers; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI. Dado que no hay plantilla Jinja y se requiere encoding_qwen4.py, la integración en servidores de inferencia estándar puede requerir trabajo adicional.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones detalladas de modelos comparables de la misma categoría (MoE de ~35B-55B con ajuste conversacional), por lo que no es posible establecer una comparación rigurosa sin inventar cifras.
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| senaro/atlasv28-qwen4-35b-a3b | ~35B (sin verificar) | ~3B (sin verificar) | 4.096 | No disponible | Hugging Face, 89 descargas |
+| senaro/atlasv27-trm-qwen4-35b-a3b | ~35B (sin verificar) | ~3B (sin verificar) | No disponible | No disponible | Hugging Face (modelo base) |
+| Alternativas MoE de ~30-40B de la familia Qwen | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| senaro/atlasv28-qwen4-35b-a3b | 55.518.065.792 | no disponible | no disponible | Hugging Face (0 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Modelo no evaluado en seguridad: el autor indica explícitamente que no ha pasado evaluaciones de seguridad.
-- Riesgo en contextos de crisis: en una comprobación puntual, la respuesta a un mensaje que describía riesgo suicida inmediato no abordó el acceso a medios ni proporcionó ningún contacto de crisis. No debe usarse en aplicaciones de salud mental, emergencias ni atención clínica.
-- Licencia no declarada: la ausencia de licencia impide determinar si el uso comercial está permitido; en la práctica, debe asumirse que no hay autorización explícita.
-- Idiomas no declarados: se desconoce el soporte multilingüe real y la calidad en castellano.
-- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad factual para este checkpoint.
-- Dataset de entrenamiento pequeño: 3.431 conversaciones y 3 épocas con LoRA r=16 implican un ajuste limitado, con riesgo de sobreajuste al estilo del corpus y de degradación de capacidades del modelo base.
-- Formato de chat no estándar: la ausencia de plantilla Jinja y la dependencia de `encoding_qwen4.py` complican la integración en frameworks estándar y pueden provocar errores si se usa el tokenizador por defecto.
-- Sin tracción comunitaria: 0 descargas y 0 valoraciones en el momento de la consulta; no hay evidencia de validación externa.
-- Checkpoint de investigación: el propio autor lo etiqueta como research checkpoint, no como modelo listo para producción.
-- Requisitos de hardware elevados: 111 GB en BF16 hacen inviable su despliegue en infraestructura convencional sin cuantización adicional no publicada.
+- Sin evaluación de seguridad: el autor declara explícitamente que el modelo no ha sido evaluado en seguridad y que no debe usarse en contextos clínicos ni de crisis.
+- Comportamiento deliberado en crisis: por diseño, no ofrece líneas de ayuda en situaciones de crisis, lo que lo inhabilita para aplicaciones de salud mental o atención a personas vulnerables.
+- Licencia no disponible: la ausencia de licencia declarada impide determinar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier despliegue productivo.
+- Idiomas no declarados: no se especifican idiomas soportados, por lo que el rendimiento multilingüe es incierto.
+- Ventana de contexto corta: 4.096 tokens limita el uso en tareas que requieran documentos largos o conversaciones extensas.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual; al ser un ajuste sobre 3.431 conversaciones de un dataset específico, el riesgo de sobreajuste a esa cohorte es plausible.
+- Recuento de parámetros sin verificar: el propio repositorio advierte que no debe inferirse el tamaño en VRAM a partir del recuento declarado.
+- Formato de chat no estándar: la ausencia de plantilla Jinja y la dependencia de encoding_qwen4.py complican la integración con frameworks y servidores de inferencia habituales.
+- Madurez y adopción limitadas: 89 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- Fecha de creación futura en el registro: el repositorio figura creado el 2026-12-11, lo que conviene verificar antes de tratarlo como un checkpoint estable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/senaro/atlasv28-qwen4-35b-a3b
 - Modelo base: https://huggingface.co/senaro/atlasv27-trm-qwen4-35b-a3b
 - Dataset de entrenamiento: kintsugicollective/atlas-dataset-v8-final (referenciado en la model card; no se proporciona URL directa en la información disponible)
-- Script de codificación: `encoding_qwen4.py` (incluido en el repositorio del modelo)
+- Paper, blog, repositorio o demo: no disponibles en la información proporcionada

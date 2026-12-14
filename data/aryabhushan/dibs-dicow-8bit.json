@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "aryabhushan/dibs-dicow-8bit",
+  "slug": "aryabhushan-dibs-dicow-8bit",
+  "author": "aryabhushan",
+  "url": "https://huggingface.co/aryabhushan/dibs-dicow-8bit",
+  "created_at": "2026-12-14T09:03:06.000Z",
+  "updated_at": "2026-12-14T09:08:35.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "DiCoW",
+    "whisper",
+    "target-speaker-asr",
+    "automatic-speech-recognition",
+    "en",
+    "arxiv:2601.19194",
+    "base_model:BUT-FIT/DiCoW_v3_3",
+    "base_model:quantized:BUT-FIT/DiCoW_v3_3",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 233960208,
+  "parameters_human": "234.0M",
+  "storage_bytes": 868320638,
+  "storage_human": "868 MB",
+  "context_length": null,
+  "base_model": "BUT-FIT/DiCoW_v3_3",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

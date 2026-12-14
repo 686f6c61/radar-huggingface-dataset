@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4696,
+  "downloads_30d": 4700,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/f5tts-ar-habibi_msa-graphemes",
-  "renamed_at": "2026-11-17T03:58:42.150Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/f5tts-ar-habibi_msa-graphemes",
+  "renamed_at": "2026-12-14T06:21:36.456Z",
   "benchmarks": [],
   "sources": []
 }

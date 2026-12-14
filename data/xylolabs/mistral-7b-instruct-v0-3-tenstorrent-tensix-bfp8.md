@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix-BFP8 es una versión cuantizada del modelo Mistral-7B-Instruct-v0.3 de Mistral AI, adaptada específicamente para su ejecución sobre aceleradores NPU de Tenstorrent (arquitecturas Wormhole y Blackhole). El autor del artefacto es Xylolabs, que publica los pesos en formato block floating point (BFP8 y BFP4) empaquetados como tensores Tensix para su uso con el stack tt-metal, ttnn y tt-transformers.
+Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix-BFP8 es una cuantizacion del modelo Mistral-7B-Instruct-v0.3 de Mistral AI, adaptada especificamente para su ejecucion sobre aceleradores Tenstorrent Tensix (arquitecturas Wormhole y Blackhole). El trabajo lo firma Xylolabs, que publica los pesos en formato de tiles Tensix con cuantizacion de bloque en coma flotante (BFP8 y BFP4). Su proposito es permitir desplegar el conocido transformer de 7 mil millones de parametros en hardware NPU de Tenstorrent sin depender de GPUs convencionales.
 
-El modelo base es un transformer decoder de 7.248 millones de parámetros con licencia Apache 2.0, orientado a generación de texto e instrucciones. Esta versión no cambia la arquitectura ni el entrenamiento: aplica cuantización post-entrenamiento con el método tensix-bfp-gptq del propio autor, manteniendo en bf16 las capas no cuantizadas (embeddings, normalizaciones, cabezal de salida) y cuantizando atención y MLP.
+El modelo hereda la arquitectura transformer decoder-only de Mistral-7B-Instruct-v0.3, con 7 mil millones de parametros y una ventana de contexto de 32 000 tokens segun la version v0.3 del modelo base. La aportacion de este repositorio no es el modelo en si, sino el formato de pesos empaquetado para TT-NN, que se carga mediante la herramienta tensix-runner y que puede descomprimirse a bf16 para su uso con Transformers.
 
-Su relevancia radica en que permite desplegar un modelo de 7B en hardware NPU de Tenstorrent con una degradación de calidad medida (KL medio de 0,00070 frente a bf16 para BFP8 y 0,03221 para BFP4), reduciendo el peso empaquetado a 7,953 GB (BFP8) y 4,463 GB (BFP4). Es un artefacto de nicho, pensado para entornos con aceleradores Tensix y no para GPU convencionales.
+La relevancia actual reside en la cuantizacion de bajo nivel para aceleradores especificos: la variante BFP8 ocupa 7,956 GB empaquetada y presenta una divergencia KL media de solo 0,00070 frente a BF16, lo que la hace practicamente indistinguible del modelo original en calidad de generacion. La variante BFP4 reduce el tamano a 4,466 GB con una KL de 0,03221, todavia dentro del limite de 1,5 veces la referencia Q4_K_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder denso (Mistral-7B-Instruct-v0.3) |
-| Parametros totales | 7.248.023.552 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BFP8 (bfloat8_b), BFP4 (bfloat4_b), bf16 para capas no cuantizadas |
-| Idiomas soportados | no disponible (la evaluacion KL cubre ingles y coreano) |
+| Arquitectura | Transformer decoder-only (Mistral-7B-Instruct-v0.3), pesos cuantizados en formato Tensix BFP |
+| Parametros totales | 7 mil millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32 000 tokens (heredada del modelo base v0.3) |
+| Tipos de cuantizacion | BFP8 (bfloat8_b en atencion y MLP), BFP4 (bfloat4_b en atencion y MLP); resto en bf16 |
+| Idiomas soportados | no disponible en la model card; el conjunto de calibracion KL incluye ingles y coreano |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (carpetas bfp4/, bfp4-packed/, bfp8/, bfp8-packed/) |
-| Tamano del repo | 40,1 GB |
-| Tamano empaquetado por carpeta | bfp4: 4,463 GB; bfp4-packed: 4,466 GB; bfp8: 7,953 GB; bfp8-packed: 7,956 GB |
-| Hardware objetivo | Tenstorrent Tensix (Wormhole, Blackhole) |
-| Libreria | transformers (carga en bf16); tt-metal v0.81.1 y tt-transformers para ejecucion en NPU |
+| Formato de pesos | safetensors y tiles Tensix empaquetados (tensix_pack.json, quant4.json); descomprimible a bf16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Mistral-7B-Instruct-v0.3 original: un transformer decoder denso con atención de múltiples cabezas y ventana deslizante, entrenado por Mistral AI. Esta ficha no aporta detalles nuevos sobre el preentrenamiento ni el ajuste por instrucciones del modelo base; esa información debe consultarse en la model card de mistralai/Mistral-7B-Instruct-v0.3.
+El modelo subyacente es Mistral-7B-Instruct-v0.3, un transformer decoder-only con atencion de ventana deslizante (sliding window attention), activaciones SwiGLU, RMSNorm y embeddings rotatorios. La version v0.3 amplia el vocabulario y el contexto hasta 32 000 tokens respecto a v0.2. No se detalla en la informacion disponible el proceso de entrenamiento original (numero de tokens, composicion del dataset, RLHF/DPO); esa informacion corresponde a la model card de Mistral AI.
 
-La innovación de este artefacto está en la cuantización. Xylolabs aplica su método tensix-bfp-gptq, que cuantiza las matrices de atención y MLP a block floating point (bfloat8_b o bfloat4_b) y deja el resto de tensores en bf16. Los pesos se ofrecen en dos variantes por formato: una "grid" (tensores normales) y una "packed" que almacena los bytes de tile Tensix directamente, cargable con tensix-runner 1cd8d64 o posterior. Según el autor, los valores de las versiones empaquetadas son idénticos a los de las carpetas grid salvo el signo del cero (-0.0 se carga como +0.0), por lo que las métricas de precisión son las mismas.
-
-La evaluación de calidad se mide con divergencia KL sobre 16.288 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), en texto plano y con la plantilla de chat, con un límite de KL medio de 1,5 veces la referencia Q4_K_M. Para BFP8 el KL medio es 0,00070 y para BFP4, 0,03221.
+La innovacion de este repositorio es el pipeline de cuantizacion de bloque en coma flotante (BFP) para tiles Tensix. Los pesos se almacenan como bytes de tile TT-NN y se cargan con tensix-runner. La cuantizacion se aplica a las capas de atencion y MLP, dejando el resto en bf16. La validacion de calidad se realiza mediante divergencia KL sobre 16 288 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano), en texto plano y con plantilla de chat, con un limite de KL media de 1,5 veces la referencia Q4_K_M.
 
 ## Capacidades
 
-- Generación de texto e instrucciones en inglés y otros idiomas, heredadas del modelo base Mistral-7B-Instruct-v0.3.
-- Razonamiento y respuesta conversacional multi-turno mediante la plantilla de chat de Mistral.
-- Generación de código y tareas de matemáticas básicas, según las capacidades del modelo base.
-- Ejecución en aceleradores Tenstorrent Tensix (Wormhole y Blackhole) mediante tt-metal y tt-transformers.
-- Carga estándar en transformers con dtype bf16 para inspección o uso en GPU/CPU.
-- Soporte de las variantes empaquetadas con tensix-runner para despliegue directo en NPU.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión o audio específicas de esta versión; deben asumirse las del modelo base.
+- Generacion de texto conversacional en formato instruct, con plantilla de chat del modelo base.
+- Razonamiento y respuesta a instrucciones multi-turno.
+- Generacion de codigo y matematicas basicas (capacidades heredadas de Mistral-7B-Instruct).
+- Soporte de tool calling y function calling (heredado del modelo base).
+- Capacidades multilingues del modelo base (la calibracion de cuantizacion cubre ingles y coreano).
+- Ejecucion sobre NPU Tenstorrent Tensix (Wormhole y Blackhole) mediante tensix-runner.
+- Descompresion a bf16 para uso con Transformers en GPU convencional.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: ejecutar Mistral-7B-Instruct-v0.3 sobre tarjetas Wormhole o Blackhole usando tt-transformers y los pesos BFP8, reduciendo el peso a 7,953 GB y manteniendo un KL medio de 0,00070 frente a bf16.
-- Inferencia de bajo consumo en entornos con NPU: usar la variante BFP4 (4,463 GB) cuando el espacio en memoria del acelerador sea limitado y se tolere un KL medio de 0,03221.
-- Evaluación de cuantización: comparar BFP4 y BFP8 frente a bf16 y Q4_K_M usando las métricas de KL publicadas y BENCHMARKS.md para decidir el formato adecuado.
-- Integración en pipelines de tt-metal: cargar los pesos empaquetados con tensix-runner y ejecutar el demo simple_text_demo.py de tt-transformers para pruebas de rendimiento y batch-1.
-- Servicio de chat en inglés: aplicar la plantilla de chat de Mistral para asistentes conversacionales en despliegues con aceleradores Tensix.
-- Investigación en formatos block floating point: usar los pesos y los scripts pack_tensix.py y verify_grid.py para estudiar el impacto de bfloat8_b y bfloat4_b en la calidad de un modelo de 7B.
-- Validación de precisión: reproducir la verificación tensor a tensor entre las carpetas grid y packed con verify_grid.py y la opción --device.
+- Inferencia en hardware Tenstorrent: desplegar el modelo en placas Wormhole o Blackhole usando tensix-runner, aprovechando la cuantizacion BFP8 para reducir el uso de memoria a 7,956 GB empaquetados y mantener una KL de 0,00070 frente a BF16.
+- Servicio de chat de bajo consumo energetico: en una placa TT-QuietBox 2 el modelo decodifica a 30,9 tok/s con un consumo de 63,2 W, adecuado para entornos donde la eficiencia energetica prima sobre la latencia maxima.
+- Prototipado de pipelines de IA en NPU: usar el modelo como banco de pruebas para validar flujos de cuantizacion BFP y despliegue en TT-Metal/TT-NN antes de escalar a modelos mayores.
+- Generacion de codigo asistida en entornos con aceleradores Tenstorrent: integrar el modelo en herramientas de autocompletado o generacion de fragmentos, aprovechando el soporte de tool calling del modelo base.
+- Atencion al cliente automatizada: conversaciones multi-turno con contexto de hasta 32 000 tokens, desplegadas sobre NPU para reducir coste energetico frente a GPU.
+- Investigacion en cuantizacion: comparar BFP4 (4,466 GB, KL 0,03221) frente a BFP8 (7,956 GB, KL 0,00070) para estudiar el compromiso entre tamano y fidelidad en aceleradores especificos.
+- Despliegue en GPU convencional tras descompresion: convertir los tiles a bf16 con tensix_bfp.packed y ejecutar el modelo con Transformers en hardware estandar.
 
 ## Benchmarks y rendimiento
 
-| Metrica | BFP4 | BFP8 |
-|---|---|---|
-| Tamano empaquetado (GB) | 4,463 | 7,953 |
-| Tamano packed (GB) | 4,466 | 7,956 |
-| KL medio a BF16 | 0,03221 | 0,00070 |
-| Posiciones evaluadas | 16.288 | 16.288 |
-| Corpus de evaluacion | WikiText-2 test y Wikipedia coreana | WikiText-2 test y Wikipedia coreana |
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2), un chip de placa p300c, batch 1, decodificacion sin MTP, decodificacion trazada, relojes de fabrica, media de 3 ejecuciones con tensix-runner 580d273 sobre TT-NN 0.83.0:
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor remite a BENCHMARKS.md para la comparacion completa con modelos rivales.
+| Metrica | Xylolabs BFP8 (bfp8-packed) |
+|---|---|
+| Prefill pp512 (tok/s) | 4 714 |
+| Primer token, prompt de 512 tokens (ms) | 108,6 |
+| Decode tg128 (tok/s) | 30,9 |
+| Decode a profundidad 4096 (tok/s) | 29,7 |
+| Potencia en decodificacion (W) | 63,2 |
+
+Calidad de cuantizacion (divergencia KL media frente a BF16 sobre 16 288 posiciones):
+
+| Formato | Tamano empaquetado (GB) | KL media a BF16 |
+|---|---|---|
+| Xylolabs BFP4 | 4,466 | 0,03221 |
+| Xylolabs BFP8 | 7,956 | 0,00070 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Tenstorrent Tensix, arquitecturas Wormhole y Blackhole.
-- VRAM o memoria del acelerador estimada: aproximadamente 7,953 GB para BFP8 y 4,463 GB para BFP4 en pesos empaquetados, mas memoria para cache KV y activaciones.
-- GPU convencionales: la carga en transformers se hace con dtype bf16, lo que implica unos 14,5 GB en memoria para los pesos; cabe en GPU de 24 GB como RTX 4090, A10G o L4, y en A100/H100 con holgura.
-- Despliegue en NPU: tt-metal v0.81.1, tt-transformers con --use_hf_rope y tensix-runner 1cd8d64 o posterior para las variantes packed.
-- Despliegue en GPU/CPU: transformers con device_map="auto"; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles; el autor incluye un demo de rendimiento (simple_text_demo.py con batch-1) pero no publica cifras en la model card.
+- VRAM estimada: no aplica directamente; el modelo esta pensado para NPU Tenstorrent. El formato BFP8 empaquetado ocupa 7,956 GB y el BFP4 4,466 GB en disco.
+- GPU recomendadas: no disponible para este formato; el modelo se ejecuta en NPU Wormhole o Blackhole mediante tensix-runner.
+- Cabe en consumer GPU: solo tras descomprimir a bf16 y ejecutar con Transformers; el modelo base de 7B en bf16 requiere aproximadamente 14-16 GB de VRAM, por lo que cabria en GPUs de 16 GB o mas (por ejemplo RTX 4090), aunque esta ruta no es la prevista por el autor.
+- Opciones de despliegue: tensix-runner (e4361257 o posterior) para NPU Tenstorrent; Transformers tras descompresion con tensix_bfp.packed.
+- Latencia y throughput: en Blackhole, 4 714 tok/s de prefill (pp512), 30,9 tok/s de decode (tg128) y 29,7 tok/s a profundidad 4096, con 108,6 ms hasta el primer token en un prompt de 512 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato/hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix-BFP8 | 7.248.023.552 | no disponible | safetensors BFP8/BFP4 | Apache 2.0 | Hugging Face, 187 descargas |
-| mistralai/Mistral-7B-Instruct-v0.3 (base) | 7.248.023.552 | no disponible | safetensors bf16 | Apache 2.0 | Hugging Face |
-| Referencia Q4_K_M citada por el autor | no disponible | no disponible | GGUF | no disponible | no disponible |
+| Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix-BFP8 (este) | 7B | 32 000 | BFP8/BFP4 para NPU Tenstorrent | Apache 2.0 | Hugging Face, 116 descargas |
+| mistralai/Mistral-7B-Instruct-v0.3 (base) | 7B | 32 000 | bf16/fp16 para GPU | Apache 2.0 | Hugging Face |
+| Mistral-7B-Instruct-v0.3 cuantizado a GGUF (Q4_K_M) | 7B | 32 000 | GGUF para CPU/GPU | Apache 2.0 | Hugging Face (comunidad) |
 
-El autor usa una cuantizacion Q4_K_M como referencia de calidad (límite de KL medio de 1,5 veces su valor), pero no se detallan sus especificaciones en la informacion disponible. No se dispone de comparativas con otros modelos de 7B en la informacion proporcionada.
+La comparativa con otras cuantizaciones para NPU Tenstorrent no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de nicho: los pesos están pensados para NPU Tenstorrent Tensix; su uso en GPU o CPU requiere cargarlos en bf16 con transformers, perdiendo la ventaja de tamano.
-- La cuantización BFP4 introduce una degradación medible (KL medio de 0,03221 frente a bf16), superior a la de BFP8 (0,00070); no se recomienda BFP4 en tareas sensibles a la precisión sin evaluacion previa.
-- La evaluación de calidad se limita a inglés y coreano; no hay datos para castellano ni otros idiomas.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones de contexto específicas de esta versión; deben asumirse los del modelo base Mistral-7B-Instruct-v0.3.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de las dependencias (tt-metal, tt-transformers, tensix-runner).
-- Requiere versiones concretas del stack (tt-metal v0.81.1 y tensix-runner 1cd8d64 o posterior); versiones distintas pueden no cargar los pesos empaquetados.
-- Las variantes packed solo difieren de las grid en el signo del cero; no deben tratarse como modelos distintos en cuanto a precisión.
+- El modelo esta disenado exclusivamente para NPU Tenstorrent Tensix (Wormhole, Blackhole); no se ejecuta directamente en GPU o CPU sin descomprimir a bf16.
+- La cuantizacion BFP4 introduce una divergencia KL de 0,03221 frente a BF16, superior a la de BFP8 (0,00070); para tareas sensibles a la precision conviene usar BFP8.
+- La calibracion de calidad KL solo cubre ingles y coreano; el comportamiento en otros idiomas no esta verificado.
+- Riesgo de alucinacion inherente al modelo base Mistral-7B-Instruct-v0.3, no mitigado por la cuantizacion.
+- Sesgos conocidos del modelo base no documentados en esta model card.
+- Requiere tensix-runner e4361257 o posterior; versiones anteriores no cargaran los tiles empaquetados.
+- Los pesos empaquetados almacenan -0.0 como +0.0, diferencia sin impacto practico pero relevante para validacion bit a bit.
+- Licencia Apache 2.0 heredada del modelo base; los cambios se documentan en NOTICE.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix-BFP8
+- Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix-BFP8
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- Repositorio del metodo de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/1cd8d64fb829993e939e63bf24aa222678e4f3c6
-- tt-metal: https://github.com/tenstorrent/tt-metal
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix-BFP8/blob/main/BENCHMARKS.md
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks completos: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix-BFP8/blob/main/BENCHMARKS.md

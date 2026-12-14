@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "stevenkolawole/halo-form-gpt-oss-20b",
+  "slug": "stevenkolawole-halo-form-gpt-oss-20b",
+  "author": "stevenkolawole",
+  "url": "https://huggingface.co/stevenkolawole/halo-form-gpt-oss-20b",
+  "created_at": "2026-12-14T07:05:22.000Z",
+  "updated_at": "2026-12-14T07:08:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt_oss",
+    "text-generation",
+    "halo-competition",
+    "ft-gpt-oss",
+    "form",
+    "conversational",
+    "dataset:stevenkolawole/halo-form-sft-gpt-oss-20b",
+    "base_model:openai/gpt-oss-20b",
+    "base_model:finetune:openai/gpt-oss-20b",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20914757184,
+  "parameters_human": "20.91B",
+  "storage_bytes": 41857429526,
+  "storage_human": "41.9 GB",
+  "context_length": null,
+  "base_model": "openai/gpt-oss-20b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "L'essentiel sur les bagages | Informations | British Airways",
+      "url": "https://www.britishairways.com/content/fr/fr/information/baggage-essentials?msockid=175d2bbb3b7f63972f0133943a2b62a8",
+      "snippet": "Sélectionnez la cabine dans laquelle vous voyagez pour connaître votre franchise de bagages, ainsi que les dimensions et les poids …Read more"
+    },
+    {
+      "title": "Astuces concernant les bagages | Informations | British Airways",
+      "url": "https://www.britishairways.com/content/fr/information/baggage-essentials/packing-tips?msockid=175d2bbb3b7f63972f0133943a2b62a8",
+      "snippet": "Apprenez à profiter au maximum de votre franchise de bagage avec British Airways. Profitez de conseils pour faire votre valise, pour …Read more"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tree-AI-lab/kouman-music-IA",
+  "slug": "tree-ai-lab-kouman-music-ia",
+  "author": "Tree-AI-lab",
+  "url": "https://huggingface.co/Tree-AI-lab/kouman-music-IA",
+  "created_at": "2026-12-14T06:49:53.000Z",
+  "updated_at": "2026-12-14T07:57:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-audio",
+  "library": "ace-step",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "ace-step",
+    "safetensors",
+    "music-generation",
+    "audio",
+    "coupe-decale",
+    "atalaku",
+    "ivory-coast",
+    "full-finetuning",
+    "text-to-audio",
+    "fr",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 68356535612,
+  "storage_human": "68.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

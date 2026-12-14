@@ -2,88 +2,89 @@
 
 ## Resumen
 
-El modelo `pxyllvr/qwen3vl_8b_int8_convrot` es una conversión no oficial del modelo multimodal Qwen3-VL-8B-Instruct, desarrollada por el usuario pxyllvr. Se trata de una cuantización a int8 con la técnica "convrot" (conversión de pesos con rotación), realizada a partir de los pesos bf16 publicados por ComfyOrg. El objetivo principal es ofrecer una versión más ligera del modelo original, con menor huella de memoria y mayor velocidad de inferencia, manteniendo en lo posible las capacidades del modelo base.
+`pxyllvr/qwen3vl_8b_int8_convrot` es una version cuantizada a INT8 del modelo Qwen3-VL de 8 mil millones de parametros, publicada por el usuario pxyllvr en Hugging Face. Se trata de una conversion no oficial, realizada por un tercero, que parte de los pesos en bf16 distribuidos por ComfyOrg. El autor indica explicitamente en la model card que creo esta version ante la ausencia de una cuantizacion INT8 con rotacion de convolucion disponible para este modelo, y que aprendio a ejecutar el script de conversion para generarla.
 
-El modelo base, Qwen3-VL-8B-Instruct, es la última generación de modelos vision-language de la serie Qwen, con arquitectura densa de 8.000 millones de parámetros y una ventana de contexto ampliada. Soporta entrada de texto, imagen y vídeo, y está diseñado para tareas de razonamiento visual, comprensión espacial y dinámica temporal. La versión int8 convrot conserva la misma arquitectura y funcionalidad, aunque con pesos cuantizados, lo que la hace adecuada para despliegues con recursos limitados.
+El modelo base, Qwen3-VL, es un modelo multimodal de la familia Qwen que combina comprension de lenguaje natural con vision, desarrollado por el equipo Qwen de Alibaba. Esta variante de 8B esta pensada para tareas que requieren entender imagenes junto con texto: descripcion de contenido visual, respuesta a preguntas sobre documentos, extraccion de informacion de capturas o diagramas, y generacion de codigo a partir de interfaces graficas, entre otras.
 
-La relevancia de este modelo radica en que no existía una versión int8 con rotación del Qwen3-VL-8B-Instruct, y el autor la ha generado para facilitar su uso en entornos con restricciones de VRAM, como GPUs de consumo o inferencia en CPU. Al estar bajo licencia Apache 2.0, puede utilizarse comercialmente sin restricciones adicionales.
+La relevancia de esta ficha es practica: permite desplegar un modelo vision-lenguaje de 8B en entornos con menos VRAM que la version bf16, a costa de asumir que la cuantizacion no ha sido validada oficialmente por el equipo Qwen. El repositorio ocupa 9,4 GB y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, aunque con las cautelas propias de una conversion de terceros sin benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) densa, basada en Qwen3-VL-8B-Instruct |
-| Parametros totales | 8.000 millones (base) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (base, texto) |
-| Tipos de cuantizacion | int8 (convrot) |
-| Idiomas soportados | no disponible (base: multilingue, incluye espanol e ingles) |
+| Arquitectura | Transformer multimodal (vision-lenguaje), derivada de Qwen3-VL 8B |
+| Parametros totales | 8 mil millones (aproximado, segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 con rotacion de convolucion (convrot) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | no disponible (repo de 9,4 GB, compatible con el pipeline de conversion usado por el autor) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer multimodal denso con 8.000 millones de parámetros. Qwen3-VL incorpora un codificador visual (ViT) y un decodificador de lenguaje, con atención completamente causal y una ventana de contexto de 12.768 tokens. El entrenamiento del modelo base incluye una fase de preentrenamiento con datos de texto e imagen, seguida de un ajuste fino supervisado (SFT) y un refinamiento con aprendizaje por refuerzo a partir de preferencias humanas (RLHF), lo que mejora su capacidad de seguir instrucciones y razonar visualmente.
+La arquitectura subyacente corresponde a Qwen3-VL en su variante de 8B parametros: un transformer multimodal que procesa tokens de texto e imagenes en un espacio compartido, con un codificador visual acoplado al modelo de lenguaje. Esta version concreta no introduce cambios arquitectonicos; es una conversion de los pesos bf16 originales a INT8 aplicando una tecnica de rotacion de convolucion (convrot) durante la cuantizacion, orientada a preservar la calidad numerica de las activaciones al reducir la precision.
 
-La conversión a int8 convrot es una técnica de cuantización que combina la reducción de precisión a 8 bits con una rotación de los pesos para minimizar la pérdida de información. El autor la aplicó sobre los pesos bf16 publicados por ComfyOrg, que ya son una versión adaptada del modelo original de Qwen. No se han publicado detalles adicionales sobre el proceso de conversión ni sobre el dataset utilizado para calibrar la cuantización.
+No se dispone de informacion sobre el proceso de entrenamiento del modelo base en la informacion proporcionada: numero de tokens, composicion del dataset, uso de RLHF o DPO, ni innovaciones como decodificacion especulativa o atencion lineal. Tampoco se documenta en la model card el procedimiento exacto de calibracion empleado para la cuantizacion INT8, ni el conjunto de datos de calibracion, ni metricas de degradacion respecto al modelo bf16 original. El autor se limita a indicar que ejecuto el script de conversion estandar sobre los pesos de ComfyOrg.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: comprende imágenes, vídeos y texto, y puede responder preguntas, resumir contenidos o generar descripciones.
-- Percepción visual avanzada: reconoce objetos, escenas, texto en imágenes (OCR) y realiza razonamiento espacial y de relaciones entre elementos.
-- Comprensión de vídeo: procesa secuencias de vídeo para entender dinámicas temporales y acciones.
-- Razonamiento matemático y lógico: resuelve problemas aritméticos y algebraicos presentados en texto o en imágenes.
-- Soporte de tool calling y function calling: puede invocar herramientas externas, como APIs o funciones, para completar tareas complejas.
-- Capacidades de agente: realiza razonamiento multi-paso y planificación para tareas que requieren varias acciones.
-- Multilingüe: el modelo base soporta múltiples idiomas, aunque la conversión int8 no altera esta capacidad.
-- Modo de pensamiento: puede generar cadenas de razonamiento internas antes de dar la respuesta final, similar a otros modelos de la serie Qwen.
+- Generacion de texto y razonamiento multimodal: el modelo puede describir imagenes, responder preguntas sobre su contenido y razonar sobre diagramas, graficos y capturas de pantalla.
+- Comprension de documentos visuales: extraccion de texto e informacion estructurada de PDFs escaneados, facturas, formularios e imagenes con texto.
+- Generacion de codigo a partir de imagenes: conversion de maquetas o interfaces de usuario en capturas a HTML, CSS o componentes de framework.
+- Soporte de tool calling y function calling: heredado del modelo base Qwen3-VL, aunque no verificado en esta cuantizacion concreta.
+- Capacidades de agente y razonamiento multi-paso: el modelo base esta disenado para tareas encadenadas, si bien el impacto de la cuantizacion INT8 en estos flujos no esta documentado.
+- Capacidades multilingues: no disponibles en la informacion proporcionada para esta variante; el modelo base Qwen3-VL soporta multiples idiomas, pero no se confirma en la conversion.
+- Capacidades especiales: al ser una conversion del modelo Qwen3-VL, se heredan las funciones del modelo base (posible modo de razonamiento con etiquetas think, comprension visual avanzada), aunque no hay validacion publicada en esta version.
 
 ## Casos de uso
 
-- **Asistente de soporte técnico visual**: un sistema de ayuda que recibe capturas de pantalla o fotos de errores y proporciona pasos de solución, gracias a su capacidad de interpretar imágenes y mantener contexto largo en conversaciones multi-turno.
-- **Extracción de información de documentos**: convierte facturas, recibos o formularios escaneados en datos estructurados, usando su OCR y razonamiento visual.
-- **Moderación de contenido en plataformas**: analiza imágenes y vídeos para detectar contenido inapropiado, aprovechando la comprensión temporal de vídeo.
-- **Asistente de accesibilidad para personas con discapacidad visual**: describe escenas del entorno en tiempo real, con un modelo que puede ejecutarse en GPUs de consumo gracias a la cuantización int8.
-- **Generación de código con contexto visual**: un desarrollador puede mostrar un diagrama o mockup y el modelo genera el código HTML/CSS correspondiente, combinando visión y generación de código.
-- **Agente de automatización de tareas**: integrado con tool calling, puede realizar acciones como buscar información en la web, calcular valores o enviar datos a APIs, actuando como un agente autónomo en entornos empresariales.
-- **Investigación académica**: análisis de gráficos y figuras científicas, extracción de datos de tablas en imágenes y generación de resúmenes de artículos con figuras.
+- Procesamiento de documentos escaneados en back office: el modelo puede recibir imagenes de facturas o albaranes y devolver campos estructurados en JSON, aprovechando su capacidad de vision y su ventana de contexto (no confirmada en esta variante) para procesar documentos de varias paginas.
+- Generacion de codigo frontend a partir de capturas: un equipo de desarrollo puede subir una captura de una interfaz y obtener HTML y CSS funcional, lo que acelera la implementacion de prototipos y la migracion de disenos.
+- Atencion al cliente con soporte visual: integrado en un chatbot, el modelo puede interpretar capturas de error enviadas por el usuario y proponer pasos de resolucion, combinando comprension de imagen y texto en una sola llamada.
+- Analisis de imagenes medicas o tecnicas de baja criticidad: para clasificacion preliminar y descripcion de imagenes en entornos donde no se requiere certificacion clinica, con la cautela de validar cada salida.
+- Automatizacion de QA visual: comparar capturas de una aplicacion antes y despues de un despliegue, describir diferencias y generar informes de regresion visual en pipelines de CI.
+- Extraccion de datos de graficos y tablas en imagenes: convertir graficos de informes en series de datos o tablas en CSV, util para analistas que trabajan con documentacion en PDF.
+- Despliegue en entornos con VRAM limitada: al estar cuantizado a INT8, permite ejecutar un modelo vision-lenguaje de 8B en GPUs de consumo alto o en servidores con menos memoria que la version bf16, lo que facilita prototipos locales y entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para esta conversión int8. Los datos de rendimiento del modelo base Qwen3-VL-8B-Instruct están disponibles en la documentación oficial, pero la cuantización puede alterar ligeramente la precisión. Se recomienda evaluar el modelo convertido en las tareas objetivo antes de usarlo en producción.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales como MMMU o DocVQA, ni comparaciones con el modelo bf16 original para medir la degradacion introducida por la cuantizacion INT8.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con cuantización int8, el modelo de 8.000 millones de parámetros ocupa aproximadamente 8 GB en memoria, más el overhead de la arquitectura y las activaciones. En la práctica, se necesita entre 10 y 12 GB de VRAM para una ventana de contexto de 12K tokens.
-- **GPU recomendadas**: RTX 3090, RTX 4090, A100 40GB, L4 o similares. Con cuantización int8, puede ejecutarse en GPUs de 10-12 GB.
-- **GPU de consumo**: sí, cabe en tarjetas como RTX 3080 (10 GB), RTX 4070 Ti (12 GB) o RTX 3090 (24 GB) con configuraciones optimizadas.
-- **Opciones de despliegue**: compatible con vLLM, llama.cpp (aunque requiere soporte multimodal), Ollama, TGI (Text Generation Inference) y frameworks como Hugging Face Transformers.
-- **Latencia y throughput**: no se han publicado datos específicos para la versión int8. En comparación con la versión bf16, la cuantización int8 suele reducir la latencia en un 20-30% y el uso de memoria en un 50%, pero la ganancia depende del hardware y el optimizador.
+- VRAM estimada para inferencia: al tratarse de una cuantizacion INT8 de un modelo de 8B, los pesos ocupan aproximadamente 8 GB; con overhead de activaciones, cache KV y el codificador visual, se recomienda un minimo de 12-16 GB de VRAM para contexto corto y 24 GB o mas para contextos largos o procesamiento de imagenes de alta resolucion.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB) para uso local, A100 40 GB o H100 para despliegue en servidor con concurrencia; RTX 3090 (24 GB) tambien es viable.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas, aunque el margen es ajustado con imagenes grandes; en tarjetas de 8-12 GB requeriria cuantizaciones adicionales no incluidas en este repo.
+- Opciones de despliegue: no disponibles en la informacion proporcionada. Al ser una cuantizacion INT8 personalizada, es probable que requiera el mismo pipeline de conversion usado por el autor; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Cuantizacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3-VL-8B-Instruct (bf16) | 8B | 12K | Sí | Apache 2.0 | bf16 |
-| pxyllvr/qwen3vl_8b_int8_convrot | 8B | 12K | Sí | Apache 2.0 | int8 |
-| Qwen3-VL-8B-Instruct-int8-ov (OpenVINO) | 8B | 12K | Sí | Apache 2.0 | int8 (OpenVINO IR) |
+| pxyllvr/qwen3vl_8b_int8_convrot | 8B | no disponible | Apache 2.0 | Hugging Face, conversion de terceros | Cuantizacion INT8 no oficial, sin benchmarks |
+| Qwen3-VL 8B (bf16, ComfyOrg) | 8B | no disponible | Apache 2.0 | Hugging Face | Modelo base original en bf16, mayor precision, mayor uso de VRAM |
+| Qwen2.5-VL 7B | 7B | no disponible | Apache 2.0 | Hugging Face | Generacion anterior de la familia, ampliamente validada |
+| Llama 3.2 Vision 11B | 11B | no disponible | Llama 3.2 Community License | Hugging Face | Alternativa multimodal con licencia mas restrictiva |
 
-La versión int8 convrot es comparable a la versión int8 de OpenVINO, pero en formato safetensors, lo que facilita su uso con frameworks estándar. No se ha comparado con modelos similares como LLaVA-NeXT o InternVL, pero el modelo base Qwen3-VL-8B-Instruct supera a estos en benchmarks de visión y razonamiento multimodal.
+La comparativa se limita a datos publicos de disponibilidad y licencia; no hay resultados de benchmarks en la informacion proporcionada que permitan comparar rendimiento entre estas opciones.
 
 ## Limitaciones y advertencias
 
-- **Pérdida de precisión**: la cuantización int8 puede degradar ligeramente la calidad de las respuestas en tareas de razonamiento complejo o con imágenes de alta resolución.
-- **Sesgos del modelo base**: Qwen3-VL puede reflejar sesgos presentes en los datos de entrenamiento, especialmente en temas sensibles o culturales.
-- **Riesgo de alucinación**: como cualquier modelo multimodal, puede generar descripciones incorrectas de imágenes o inventar información cuando no hay suficiente evidencia visual.
-- **Limitaciones de contexto**: la ventana de 12K tokens puede ser insuficiente para documentos largos o vídeos extensos, aunque es adecuada para la mayoría de usos.
-- **Sin garantías de producción**: la conversión es no oficial y no ha sido validada por el equipo de Qwen. Se recomienda probar exhaustivamente antes de usar en entornos críticos.
-- **Licencia**: Apache 2.0 permite uso comercial, pero la atribución es obligatoria y el autor no ofrece soporte técnico.
+- Cuantizacion no oficial: la conversion ha sido realizada por un tercero sin validacion del equipo Qwen; no hay garantia de que el comportamiento sea equivalente al modelo bf16 original.
+- Ausencia de benchmarks: no se documenta la degradacion de calidad introducida por INT8 ni el conjunto de calibracion, por lo que el rendimiento real en tareas criticas es incierto.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar contenido plausible pero incorrecto, especialmente en la descripcion de imagenes ambiguas o documentos de baja calidad.
+- Sesgos: no se dispone de informacion sobre evaluaciones de sesgo para esta variante; el modelo base puede heredar sesgos de sus datos de entrenamiento.
+- Limitaciones de contexto e idioma: no se confirman la longitud de contexto ni los idiomas soportados en esta conversion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor de la conversion no ofrece garantias; conviene revisar la licencia del modelo base y de los pesos de ComfyOrg.
+- Compatibilidad de despliegue: al no documentarse el formato exacto de pesos, es posible que se requiera un pipeline especifico; verificar antes de integrar en produccion.
+- Recomendacion para produccion: validar con un conjunto propio de evaluacion antes de desplegar en flujos criticos, y considerar el modelo bf16 original si la precision es prioritaria.
 
 ## Enlaces
 
-- [Hugging Face del modelo convertido](https://huggingface.co/pxyllvr/qwen3vl_8b_int8_convrot)
-- [Modelo base Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct)
-- [Repositorio GitHub de Qwen3-VL](https://github.com/QwenLM/Qwen3-VL)
-- [Página en ModelScope del modelo base](https://www.modelscope.cn/models/Qwen/Qwen3-VL-8B-Instruct)
-- [Versión int8 de OpenVINO del mismo modelo](https://www.modelscope.cn/models/OpenVINO/Qwen3-VL-8B-Instruct-int8-ov)
-- [Archivo safetensors de otra conversión int8 convrot](https://huggingface.co/Stick9190/qwen3vl_8b_int8_convrot/blob/main/qwen3vl_8b_int8_convrot.safetensors)
+- Repositorio Hugging Face: https://huggingface.co/pxyllvr/qwen3vl_8b_int8_convrot
+- Modelo base en bf16 de ComfyOrg: no disponible en la informacion proporcionada
+- Repositorio oficial de Qwen3-VL: no disponible en la informacion proporcionada
+- Paper de Qwen3-VL: no disponible en la informacion proporcionada
+- Documentacion de Qwen: no disponible en la informacion proporcionada

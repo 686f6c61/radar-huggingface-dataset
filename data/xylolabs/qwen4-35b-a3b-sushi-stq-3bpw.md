@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Sushi-STQ-3bpw es una cuantización de 3 bits por peso (3bpw) del modelo base Qwen/Qwen4-35B-A3B, publicada por Xylolabs. El modelo original es un transformer híbrido de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen, pensado para inferencia eficiente y despliegue autoalojado. Esta versión concreta reduce el peso en memoria del modelo hasta unos 14,9 GiB de pesos residentes en GPU, lo que permite ejecutarlo en equipos Apple Silicon con 24 GB o más de memoria unificada.
+Qwen4-35B-A3B-Sushi-STQ-3bpw es una cuantizacion de 3 bits por peso (3bpw) del modelo Qwen4-35B-A3B, desarrollada por Xylolabs mediante su formato propietario Sushi STQ. El modelo base, Qwen4-35B-A3B, es un modelo Mixture of Experts (MoE) de la familia Qwen4 de Alibaba, disenado para inferencia eficiente con arquitectura hibrida de atencion lineal y atencion dispersa, y una ventana de contexto nativa de 1.000.000 de tokens. Esta version cuantizada preserva el backbone de lenguaje completo, la torre de vision, el drafter MTP y la tabla n-gram por capa, sin omitir modulos.
 
-La cuantización emplea el formato propietario Sushi STQ del autor, con soporte para el runtime `sushi` (beamivalice/sushi) en macOS sobre Apple Silicon. Se conservan todas las partes del modelo original: el backbone de lenguaje, la torre de visión, el drafter MTP y una tabla n-gram por capa en BF16 sin pérdida. El objetivo declarado es ofrecer una variante de bajo consumo de memoria manteniendo una divergencia KL controlada frente a la referencia en BF16.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de gran tamano en hardware Apple Silicon con memoria unificada de 24 GB o superior, algo imposible con los pesos en BF16. El formato STQ combina cuantizacion mixta por clase de tensor: expertos enrutados con precision PAIR1 variable, atencion densa y DeltaNet con SPEC1, y embeddings/cabezas en 8 bits. El resultado es un modelo multimodal (image-text-to-text) con capacidades conversacionales y de agente, aunque con perdida de precision medible frente al BF16 original.
 
-Es relevante para desarrolladores que quieran probar un modelo multimodal (image-text-to-text) de gran tamaño en hardware de consumo Apple, sacrificando algo de fidelidad de cuantización a cambio de un despliegue viable en 24 GB de memoria unificada. La licencia es Apache 2.0, igual que el modelo base.
+El modelo esta publicado bajo licencia Apache 2.0 y requiere la herramienta `sushi` (beamivalice/sushi) para su ejecucion, lo que limita su portabilidad a macOS sobre Apple Silicon. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks estandar en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con mezcla de expertos (MoE), atención densa + DeltaNet lineal, torre de visión y drafter MTP |
-| Parametros totales | 28.923.571.603 (dato real de safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | A3B (aproximadamente 3B activos por token, segun nomenclatura del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | STQ 3bpw (PAIR1 ventana 16 para expertos enrutados, SPEC1 K=6.0 para atención densa/DeltaNet/expertos compartidos, 8-bit group_size=64 para embeddings y LM head, BF16 para normas y tabla n-gram) |
-| Idiomas soportados | no disponible (la model card menciona evaluacion en chunks de coreano y codigo) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 57,0 GB; 53,07 GiB totales, 14,919 GiB de pesos GPU residentes) |
+| Arquitectura | MoE hibrida (atencion lineal + atencion dispersa), con torre de vision y drafter MTP |
+| Parametros totales | 35B (segun denominacion del modelo base; no verificado) |
+| Parametros activos | A3B (aproximadamente 3B activos, segun denominacion; no verificado) |
+| Longitud de contexto | 1.000.000 de tokens (nativo, segun model card del base) |
+| Tipos de cuantizacion | STQ 3bpw: PAIR1 mixto (K=2.0-4.0) en expertos enrutados, SPEC1 K=6.0 en atencion densa/DeltaNet/shared experts/PLE, 8-bit group_size=64 affine en embeddings/LM head/router, BF16 en normas/conv1d/vision tower, BF16 lossless en tabla n-gram |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (trunk-stq, model-trunk, layer-0..39, mtp-0, ngram-00000..00010) |
+| Tamano del repo | 57.0 GB (53.07 GiB descargados; 14.919 GiB de pesos GPU residentes; 12.235 GB de shards de expertos enrutados) |
+| Hardware objetivo | Apple Silicon con 24 GB+ de memoria unificada |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer híbrido que combina atención densa con capas DeltaNet (atención lineal) y una arquitectura de mezcla de expertos con aproximadamente 3B de parámetros activos por token sobre un total nominal de 35B. Incluye además una torre de visión para entrada image-text-to-text, un drafter MTP (multi-token prediction) para decodificación especulativa y una tabla n-gram por capa. La model card del modelo base menciona formación post-entrenamiento y despliegue compatible con Transformers, vLLM, SGLang y TokenSpeed.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE que combina atencion lineal con atencion dispersa, disenada para reducir la huella de cache y acelerar la inferencia en secuencias largas, permitiendo una ventana de contexto nativa de 1.000.000 de tokens. Incorpora ademas n-gram embeddings para mejorar la calidad del modelo sin incrementar el coste computacional ni la memoria del acelerador. La familia Qwen4 se presenta como orientada a aplicaciones agenticas de largo horizonte, con entrenamiento orientado a flujos de trabajo de conocimiento profesional.
 
-Esta versión cuantizada no aporta información sobre el entrenamiento original (número de tokens, composición del dataset, RLHF/DPO). El trabajo del autor se centra en la cuantización: aplica Full-Hessian LDLQ exacto por experto (ventana 16, `pair1`), refit ponderado por Hessiano (`svh`) y alineación de escala KL de extremo a extremo. Los expertos enrutados usan precisión mixta PAIR1 (K entre 2,0 y 4,0, selección MCKP asimétrica global en 6 grupos); las capas densas y DeltaNet usan SPEC1 K=6,0; embeddings, LM head y router usan 8-bit affine con group_size=64; las normas y la tabla n-gram se mantienen en BF16/FP32 sin pérdida.
+Esta version cuantizada no aporta entrenamiento nuevo: es una conversion de los pesos de Qwen/Qwen4-35B-A3B (commit e45bb9529f) mediante el formato Sushi STQ de Xylolabs. La cuantizacion aplica precision diferenciada por clase de tensor: los expertos enrutados usan PAIR1 con K entre 2.0 y 4.0 mediante MCKP asimetrico global sobre 6 grupos (ventana 16, pair1-w16-v1); la atencion densa, DeltaNet, shared experts y proyecciones PLE usan SPEC1 K=6.0 (spec1-w15); embeddings, LM head, router y proyecciones pequenas usan 8-bit affine group_size=64 con OBS; y las normas, conv1d y la torre de vision se mantienen en BF16/FP32. El drafter MTP usa PAIR1 K=4.0 (n=64) y la tabla n-gram por capa se conserva en BF16 sin perdida. No se especifican en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline declarado: image-text-to-text, conversacional).
-- Comprensión de imágenes gracias a la torre de visión incluida en la cuantización (`model-trunk.safetensors`).
-- Razonamiento y generación de código (la evaluación incluye chunks de código retenidos).
-- Capacidades multilingües parcialmente evidenciadas (evaluación en coreano), aunque la lista oficial de idiomas no está disponible.
-- Decodificación especulativa mediante drafter MTP incluido y actualizado a la revisión upstream `e45bb9529f`.
-- Soporte de tool calling / function calling: no confirmado en la información disponible para esta variante.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible.
-- Compatibilidad de despliegue: runtime `sushi` en Apple Silicon; el modelo base es compatible con Transformers, vLLM, SGLang y TokenSpeed, pero esta cuantización STQ requiere `sushi`.
+- Generacion de texto y conversacion multi-turno, con pipeline image-text-to-text.
+- Procesamiento de imagenes mediante la torre de vision incluida en `model-trunk.safetensors`.
+- Razonamiento de largo horizonte y tareas agenticas, segun las capacidades declaradas del modelo base Qwen4.
+- Decodificacion especulativa mediante el drafter MTP incluido (`mtp-0.safetensors`), que acelera la generacion.
+- Soporte de contexto extremadamente largo (hasta 1.000.000 de tokens en el modelo base).
+- Tabla n-gram por capa en BF16 que contribuye a la calidad sin coste adicional de computo.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible para esta cuantizacion.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con memoria unificada: un Mac con 24 GB o más puede cargar los 14,9 GiB de pesos GPU residentes y transmitir la tabla n-gram de 40,6 GiB, permitiendo ejecutar un modelo multimodal de gran tamaño sin GPU dedicada.
-- Prototipado de asistentes multimodales: la torre de visión incluida permite construir demos de image-text-to-text (descripción de imágenes, preguntas sobre capturas) en un portátil Apple Silicon.
-- Evaluación de cuantizaciones de bajo bit: investigadores que comparen PAIR1/SPEC1 frente a otras técnicas pueden usar esta variante 3bpw junto a las de 4bpw y 2,25bpw del mismo autor para estudiar la curva de degradación KL.
-- Generación de código en local: los chunks de código retenidos en la evaluación indican uso para autocompletado y generación en entornos sin conexión, con la ventaja de no enviar datos a la nube.
-- Procesamiento de documentos con imágenes en flujos offline: al soportar entrada image-text-to-text, puede extraer información de capturas o páginas escaneadas en pipelines locales.
-- Experimentación con decodificación especulativa: el drafter MTP incluido permite medir aceleraciones de decodificación en el runtime `sushi` sobre Apple Silicon.
-- Docencia y formación: sirve para ilustrar técnicas de cuantización avanzada (Hessiano completo, LDLQ, alineación KL) con métricas reproducibles publicadas en BENCHMARKS.md.
+- Asistente conversacional local en Mac: el modelo puede gestionar dialogos multi-turno con contexto muy largo gracias a su ventana de 1.000.000 de tokens, ejecutandose en un equipo Apple Silicon con 24 GB o mas de memoria unificada mediante `sushi serve`.
+- Analisis de documentos extensos con imagenes: al ser image-text-to-text, permite procesar capturas, diagramas o paginas escaneadas junto con texto largo, adecuado para revision de informes o contratos en local.
+- Prototipado de agentes de largo horizonte: la arquitectura del base esta orientada a tareas sostenidas de conocimiento, y el drafter MTP acelera la generacion en bucles agenticos.
+- Desarrollo y pruebas sin conexion: al ejecutarse en hardware local con licencia Apache 2.0, sirve para entornos con requisitos de privacidad o sin acceso a la nube.
+- Evaluacion de cuantizacion en produccion: util para equipos que quieran medir la degradacion (KL medio 0.072025, top-1 del 87,72% en WikiText-2) frente al BF16 antes de adoptar el formato STQ.
+- Generacion asistida en flujos de trabajo de conocimiento: redaccion, resumen y extraccion de informacion sobre corpus largos, aprovechando el contexto extendido y la preservacion de la tabla n-gram.
+- Inferencia en memoria limitada: con 14.919 GiB de pesos GPU residentes y 12.235 GB de shards enrutados, es viable en equipos que no pueden alojar el modelo completo en BF16.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de cuantización (divergencia KL y acuerdo top-1 frente a PyTorch BF16) en WikiText-2, chat retenido y chunks retenidos de coreano/código. No se publican resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card proporciona metricas de fidelidad frente a BF16 (divergencia KL y acuerdo top-1) en WikiText-2, chat y texto retenido, para las variantes de cuantizacion de Xylolabs:
 
-| Pack | Pesos GPU | Shards enrutados | KL media | WikiText-2 KL / top-1 | Chat KL / top-1 | Retenido KL / top-1 |
+| Pack | Pesos GPU | Shards enrutados | KL medio | WikiText-2 KL / top-1 | Chat KL / top-1 | Retenido KL / top-1 |
 |---|---:|---:|---:|---|---|---|
-| Xylolabs 4bpw | 18,671 GiB | 16,263 GB | 0,044292 | 0,053673 / 90,27% | 0,025427 / 92,50% | 0,053775 / 88,80% |
-| Xylolabs 3bpw (este) | 14,919 GiB | 12,235 GB | 0,072025 | 0,089854 / 87,72% | 0,042563 / 90,48% | 0,083656 / 86,00% |
-| Xylolabs 2,25bpw | 12,106 GiB | 9,215 GB | 0,130726 | 0,161252 / 83,91% | 0,084552 / 87,54% | 0,146374 / 80,66% |
+| Xylolabs 4bpw | 18.671 GiB | 16.263 GB | 0.044292 | 0.053673 / 90.27% | 0.025427 / 92.50% | 0.053775 / 88.80% |
+| Xylolabs 3bpw (este modelo) | 14.919 GiB | 12.235 GB | 0.072025 | 0.089854 / 87.72% | 0.042563 / 90.48% | 0.083656 / 86.00% |
+| Xylolabs 2.25bpw | 12.106 GiB | 9.215 GB | 0.130726 | 0.161252 / 83.91% | 0.084552 / 87.54% | 0.146374 / 80.66% |
 
-KL estándar-4 en prompt: 0,054142 (89,70% top-1).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 14,919 GiB de pesos GPU residentes más 12,235 GB de shards de expertos enrutados; el repo completo ocupa 53,07 GiB (57,0 GB) por la tabla n-gram de 40,6 GiB transmitida desde disco.
-- Hardware objetivo declarado: Apple Silicon con 24 GB o más de memoria unificada.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas por el runtime `sushi`, que es específico de macOS en Apple Silicon; no hay datos de despliegue en CUDA para esta cuantización.
-- Cabe en GPU de consumo Apple (M-series con 24 GB+); no se confirma compatibilidad con GPUs consumer NVIDIA.
-- Despliegue: `sushi serve` (beamivalice/sushi, con soporte Qwen4 STQ PAIR1/SPEC1); descarga vía `huggingface-cli`.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: 24 GB o mas en Apple Silicon (14.919 GiB de pesos GPU residentes; 40.6 GiB de tabla n-gram transmitida por streaming).
+- GPU recomendadas: Apple Silicon con memoria unificada de 24 GB o superior. No se documenta soporte para A100, H100 ni RTX 4090 en la informacion disponible.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon de 24 GB o mas; no se confirma compatibilidad con GPU NVIDIA de consumo.
+- Opciones de despliegue: exclusivamente `sushi` (beamivalice/sushi, con soporte Qwen4 STQ PAIR1/SPEC1) sobre macOS en Apple Silicon. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI para estos pesos cuantizados.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Descarga completa del repositorio: 53.07 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs Qwen4-35B-A3B-Sushi-STQ-3bpw | 28,9B (A3B) | no disponible | 3bpw STQ | apache-2.0 | Hugging Face, runtime sushi |
-| Xylolabs Qwen4-35B-A3B-Sushi-STQ-4bpw | 28,9B (A3B) | no disponible | 4bpw STQ | apache-2.0 | Hugging Face, runtime sushi |
-| Xylolabs Qwen4-35B-A3B-Sushi-STQ-2.25bpw | 28,9B (A3B) | no disponible | 2,25bpw STQ | apache-2.0 | Hugging Face, runtime sushi |
-| Qwen/Qwen4-35B-A3B (base) | 35B nominal (A3B) | no disponible | BF16 | apache-2.0 | Hugging Face, Transformers/vLLM/SGLang/TokenSpeed |
+| Xylolabs Qwen4-35B-A3B-Sushi-STQ-3bpw | 35B (A3B) | 1.000.000 | 3bpw STQ | Apache 2.0 | Hugging Face, solo `sushi` en Apple Silicon |
+| Xylolabs Qwen4-35B-A3B-Sushi-STQ-4bpw | 35B (A3B) | 1.000.000 | 4bpw STQ | Apache 2.0 | Hugging Face, solo `sushi` en Apple Silicon |
+| Xylolabs Qwen4-35B-A3B-Sushi-STQ-2.25bpw | 35B (A3B) | 1.000.000 | 2.25bpw STQ | Apache 2.0 | Hugging Face, solo `sushi` en Apple Silicon |
+| Qwen/Qwen4-35B-A3B (base) | 35B (A3B) | 1.000.000 | BF16 | Apache 2.0 | Hugging Face, compatible con Transformers, vLLM, SGLang, TokenSpeed |
 
-La comparativa con modelos de otros autores no está disponible en la información proporcionada.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce degradación medible: KL media de 0,072 frente al BF16, con acuerdo top-1 del 86,00% en datos retenidos; el pack 4bpw es más fiel si hay memoria suficiente.
-- Requiere el runtime `sushi` y macOS sobre Apple Silicon; no es un artefacto estándar de Transformers ni funciona directamente en vLLM, SGLang o llama.cpp.
-- La tabla n-gram de 40,6 GiB se transmite desde disco, lo que puede afectar la latencia y exige almacenamiento rápido.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de sesgo ni de seguridad para esta variante.
-- Lista de idiomas soportados no disponible; la evidencia multilingüe se limita a coreano en la evaluación.
-- Longitud de contexto no especificada en la información disponible.
-- Aunque la licencia es Apache 2.0, conviene verificar los términos del modelo base y del runtime `sushi` antes de un uso comercial en producción.
-- Sin datos de benchmarks de tareas ni de throughput; no se recomienda como base para decisiones de producción sin evaluación propia.
+- Perdida de precision respecto a BF16: KL medio de 0.072025 y acuerdo top-1 del 87,72% en WikiText-2; el 3bpw degrada mas que el 4bpw. No recomendado para tareas que exijan fidelidad cercana al modelo original.
+- Dependencia exclusiva de `sushi` sobre macOS Apple Silicon: no es portable a vLLM, SGLang, llama.cpp ni TGI, lo que limita su uso en servidores Linux con GPU.
+- La tabla n-gram se transmite por streaming (40.6 GiB), lo que puede afectar a la latencia y al uso de disco/memoria en equipos ajustados.
+- No se documentan idiomas soportados ni evaluaciones multilingues para esta cuantizacion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje: no se han publicado evaluaciones de veracidad para esta version.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime `sushi` puede condicionar el despliegue en produccion.
+- El recuento de parametros (35B totales, 3B activos) procede de la denominacion del modelo y no esta verificado; no debe inferirse el tamano de pesos ni la VRAM a partir de el.
 
 ## Enlaces
 
@@ -97,8 +101,8 @@ La comparativa con modelos de otros autores no está disponible en la informaci�
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante 4bpw: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Sushi-STQ-4bpw
 - Variante 2.25bpw: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Sushi-STQ-2.25bpw
-- Benchmarks completos: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Sushi-STQ-3bpw/blob/main/BENCHMARKS.md
 - Runtime sushi: https://github.com/beamivalice/sushi
-- Repositorio del autor (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Servicio Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
+- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
+- Ficha del modelo en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b

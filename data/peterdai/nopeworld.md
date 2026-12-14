@@ -2,84 +2,83 @@
 
 ## Resumen
 
-NoPeWorld es una coleccion de cabezas neuronales (heads) ligeras que se acoplan a modelos de mundo de video (video world models) congelados para evitar que la camara atraviese obstaculos durante la generacion. El modelo lo desarrolla PeterDAI y se publica bajo el identificador `PeterDAI/NoPeWorld` en Hugging Face. El problema que resuelve es concreto: los generadores de video de mundo, al ser autoregresivos por chunks, tienden a producir penetraciones de la camara en geometria solida; NoPeWorld anade una capa de seleccion de movimiento que puntua candidatos por seguridad e intencion antes de ejecutar el desplazamiento.
+NoPeWorld es un conjunto de cabezales de seguridad (heads) entrenados para modelos de mundo de vídeo interactivos, desarrollado por PeterDAI en el marco del trabajo "Non-penetrating World Models". El problema que resuelve es concreto: los modelos de mundo generativos siguen las órdenes del usuario aunque estas impliquen atravesar paredes u obstáculos, lo que rompe la coherencia física de la simulación. NoPeWorld añade un módulo de menos de 2 millones de parámetros sobre un modelo de mundo congelado que, en cada chunk, lee los estados ocultos del DiT, estima si el movimiento propuesto penetraría un obstáculo y, en tal caso, lo sustituye por el movimiento seguro más próximo a la intención del usuario.
 
-La innovacion es que no se modifica el generador original: cada head lee los estados ocultos del propio generador y evalua 34 desplazamientos candidatos de camara (la entrada del jugador, una parada, entradas mas cortas, giros y puntos sobre una elipse de intencion) con una probabilidad de seguridad y una puntuacion de intencion. Solo compiten los candidatos cuya probabilidad de seguridad alcanza el umbral tau, y se ejecuta el de mayor puntuacion de intencion; si ninguno cualifica, la camara se detiene. Cada head tiene entre 0,7 y 1,7 millones de parametros, lo que lo hace extremadamente ligero frente al generador al que acompana.
+El repositorio no contiene un modelo generativo completo, sino los pesos de los cabezales para seis modelos de mundo distintos: LingBot-World 2.0, HY-WorldPlay, Echo-WM, Evoke-Turbo, WorldPlay2 y Hy-Nomas. Cada cabezal opera en dos modos posibles: collision mode, que lee los tokens del primer paso de denoising del chunk actual, y prediction mode, que lee los estados del chunk anterior en la pasada que los escribe en la memoria del modelo, de modo que la decisión se toma antes de denoising y no requiere una pasada adicional del DiT.
 
-Es relevante ahora porque aborda un fallo estructural de los world models orientados a simulacion y robotica: la coherencia fisica del movimiento. Al publicarse como heads independientes con puntos de operacion calibrados por generador, permite evaluar y corregir varios modelos de mundo (LingBot-World 2.0, HY-WorldPlay, Echo-WM, Evoke-Turbo, WorldPlay2, Hy-Nomas) sin reentrenar los generadores base.
+La relevancia es práctica: promediado sobre los seis modelos de mundo, el sistema reduce la proporción de vídeos de la tarea 2 de NoPeBench que atraviesan o borran un obstáculo del 74 % al 16 %. Es, por tanto, una capa de seguridad ligera y agnóstica al generador que mejora la plausibilidad física de simulaciones interactivas sin reentrenar el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Heads de cross-attention sobre estados ocultos de un generador de video de mundo congelado; mapa aprendido por token de la anchura del generador a 128, LayerNorm y dos bloques de cross-attention (4 cabezas, anchura 128) sobre todos los tokens de los bloques muestreados, sin pooling |
-| Parametros totales | 0,7 a 1,7 M por head (segun generador y modo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | base-model-terms; cada head hereda los terminos de su modelo base (ver limitaciones) |
-| Formato de pesos | `head.pt` (state dict de PyTorch + config de arquitectura + punto de operacion) y `config.json`; manifiesto `manifest.json` con tamanos y sha256 |
+| Arquitectura | Cabezal de seguridad sobre DiT congelado: proyección por token del ancho del DiT a 128, LayerNorm y dos bloques de cross-attention (4 cabezas, ancho 128) sobre todos los tokens de los bloques leídos, sin pooling |
+| Parametros totales | Entre 0,70M y 1,74M por cabezal, según generador y modo |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | other (base-model-terms) |
+| Formato de pesos | PyTorch state dict (`head.pt`) más `config.json` y `manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-Cada head es un modulo pequeno que se engancha a bloques concretos del generador congelado. La arquitectura consiste en un mapa aprendido por token que proyecta la anchura del generador a 128 dimensiones, una LayerNorm y dos bloques de cross-attention con 4 cabezas y anchura 128 sobre todos los tokens de los bloques muestreados; no hay pooling. El head produce una probabilidad de seguridad y una puntuacion de intencion para cada uno de los 34 candidatos de desplazamiento de camara. La seleccion aplica el umbral de seguridad tau, el margen de conservacion delta y una temperatura T sobre la probabilidad de seguridad.
+Cada cabezal es una red ligera que proyecta cada token oculto del DiT de ancho original a 128 dimensiones, aplica LayerNorm y pasa el resultado por dos bloques de cross-attention con 4 cabezas de atención y ancho 128, sin pooling, sobre todos los tokens de los bloques que lee. En cada chunk, el cabezal evalúa 34 movimientos de cámara candidatos (la entrada del usuario, una parada, pasos acortados y giros de hasta 90 grados) y asigna a cada uno una probabilidad de seguridad y una puntuación de intención. Los candidatos con probabilidad de seguridad igual o superior a tau se consideran seguros; la entrada se conserva si es segura y ningún candidato seguro supera su puntuación de intención en más de delta. En caso contrario se ejecuta el candidato seguro con mayor intención, y si ninguno es seguro la cámara se detiene.
 
-Existen dos modos de operacion. El modo `collision` lee los tokens del paso 0 del primer forward de denoising del chunk actual. El modo `prediction` lee los tokens del commit-pass del chunk anterior, de modo que la decision se toma antes de que empiece el chunk actual. Los bloques muestreados varian por generador: por ejemplo, LingBot-World 2.0 usa los bloques 30, 38 y 39 en modo collision y el 30 en prediction; HY-WorldPlay usa el 27 en collision y el 33 en prediction; Echo-WM usa el 42 y el 30; Evoke-Turbo usa el 20 en collision y no tiene head de prediction porque no conserva memoria entre chunks; WorldPlay2 usa el 30 (lectura congelada) y el 20; Hy-Nomas usa el 33 en ambos modos.
-
-Todos los heads se entrenaron sobre las mismas 729 videos de entrenamiento (44 escenas de Unreal Engine, primera persona, obstaculos estaticos) durante 1.000 pasos de optimizador; los heads de HY-WorldPlay, Echo-WM, Evoke-Turbo y WorldPlay2 tambien usaron recortes con inicio posterior. Los puntos de operacion (T, tau, delta) se seleccionaron sobre los videos de validacion del propio generador: el menor regret entre los puntos cuya tasa de intervencion omitida es como maximo 0,10 (0,05 para el head collision de Echo-WM y ambos heads de WorldPlay2). No se especifica en la informacion disponible si hubo RLHF o DPO.
+Los seis cabezales se entrenaron sobre las mismas 729 vídeos de entrenamiento (44 escenas de Unreal Engine, primera persona, obstáculos estáticos); los de HY-WorldPlay, Echo-WM, Evoke-Turbo y WorldPlay2 se entrenaron además con recortes de inicio posterior de esos vídeos. Cada punto de operación (temperatura T, umbral tau y margen delta) se seleccionó sobre los vídeos de validación del propio modelo de mundo, eligiendo el punto con menor regret entre aquellos con una tasa de intervención omitida de como máximo 0,10 (0,05 para el cabezal de colisión de Echo-WM y ambos cabezales de WorldPlay2). Evoke-Turbo carece de cabezal de predicción porque no mantiene memoria entre chunks.
 
 ## Capacidades
 
-- Seleccion de desplazamiento de camara seguro: puntua 34 candidatos (entrada del jugador, parada, entradas mas cortas, giros y puntos sobre una elipse de intencion) con probabilidad de seguridad y puntuacion de intencion.
-- Prevencion de penetracion de obstaculos en la generacion de video de mundo, manteniendo el generador sin cambios.
-- Dos modos de decision: `collision` (reactivo, sobre el chunk actual) y `prediction` (anticipativo, sobre el chunk anterior).
-- Conservacion de la intencion del jugador: mantiene la entrada mientras cualifica y no la sustituye salvo que otro candidato la supere por mas de delta.
-- Parada segura: cuando ningun candidato alcanza el umbral de seguridad, la camara se detiene.
-- Compatibilidad con seis generadores distintos mediante heads especificos por generador y modo.
-- No soporta generacion de texto, codigo, matematicas, vision general, tool calling, agentes ni capacidades multilingues: es un modulo de control de movimiento sobre un world model de video.
+- Detección de colisión en modelos de mundo de vídeo: clasifica 34 movimientos de cámara candidatos por chunk como seguros o inseguros.
+- Sustitución de comandos inseguros por el movimiento seguro más cercano a la intención del usuario, con parada de cámara cuando ningún candidato es seguro.
+- Dos modos de inferencia: collision mode (lee el primer paso de denoising del chunk actual) y prediction mode (lee el chunk anterior, sin pasada extra del DiT).
+- Compatibilidad con seis generadores de vídeo-mundo distintos mediante identificadores de generador.
+- Integración como adaptador sobre modelos base congelados, sin reentrenamiento del generador.
+- No incluye generación de vídeo propia: los modelos de mundo deben descargarse por separado.
 
 ## Casos de uso
 
-- Simulacion robotica y navegacion: el head en modo `prediction` decide el movimiento antes de que empiece el chunk, lo que permite integrar la senal de seguridad en bucles de planificacion de trayectorias en entornos con obstaculos estaticos.
-- Evaluacion de world models: usar los heads como metrica objetiva de coherencia fisica (tasa de intervencion omitida y regret) para comparar generadores como LingBot-World 2.0, HY-WorldPlay o Echo-WM sobre el mismo benchmark.
-- Generacion de video explorable para entrenamiento de agentes: el modo `collision` evita que la camara atraviese geometria durante la recoleccion de trayectorias sinteticas, mejorando la calidad de los datos de demostracion.
-- Prototipado de videojuegos y experiencias interactivas: el control de camara con parada segura y conservacion de intencion mantiene la sensacion de control del jugador sin atravesar paredes.
-- Investigacion en seguridad de modelos generativos: el esquema de puntuacion de candidatos con umbral y margen es un patron reutilizable para imponer restricciones fisicas a generadores congelados.
-- Inspeccion virtual de escenas de Unreal Engine: recorridos en primera persona sobre escenas renderizadas donde la camara no debe penetrar obstaculos estaticos.
-- Benchmark reproducible con NoPeBench: ejecutar `nopebench-download` y `nopeworld-infer` para evaluar un generador concreto con `--method nopeworld_collision` o el modo prediction sobre tareas definidas (`--task task2`).
+- Simulación robótica y navegación: usar el cabezal para impedir que un agente simulado atraviese obstáculos en entornos de primera persona generados por un modelo de mundo, manteniendo la plausibilidad física de las trayectorias.
+- Entrenamiento de políticas en mundos generativos: filtrar comandos de cámara que producirían penetraciones, de modo que los datos sintéticos usados para entrenar agentes no contengan violaciones físicas.
+- Evaluación de seguridad de modelos de mundo: emplear NoPeBench Task 2 y los cabezales como referencia para medir la tasa de penetración de obstáculos de un generador concreto.
+- Prototipado de entornos interactivos: añadir la capa de seguridad a un pipeline de image-to-video existente para que las demos no muestren paredes atravesadas.
+- Investigación en world models: comparar collision mode y prediction mode para estudiar el compromiso entre coste computacional y anticipación de la decisión.
+- Control de cámara en experiencias de vídeo interactivo: sustituir comandos inseguros por giros o pasos acortados que preserven la intención del usuario sin salir del espacio navegable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe el criterio de seleccion de puntos de operacion (menor regret con tasa de intervencion omitida maxima de 0,10, o 0,05 en los casos indicados), pero no incluye tablas de resultados numericos comparativos.
+Los datos publicados en la model card indican que, promediado sobre los seis modelos de mundo, NoPeWorld reduce la proporción de vídeos de NoPeBench Task 2 que atraviesan o borran un obstáculo del 74 % al 16 %. No se detallan resultados por modelo ni métricas adicionales en la información disponible.
+
+| Metrica | Sin NoPeWorld | Con NoPeWorld |
+|---|---|---|
+| Vídeos de NoPeBench Task 2 con penetración o borrado de obstáculo (media de 6 modelos) | 74 % | 16 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los heads son minimos (0,7 a 1,7 M de parametros, del orden de unos pocos MB en fp32), por lo que el requisito dominante es la VRAM del generador de video base, no del head. No se dispone de cifras concretas del generador en la informacion proporcionada.
-- GPU recomendadas: no disponible en la informacion proporcionada; depende enteramente del generador de video de mundo al que se acople el head.
-- Cabe en GPU consumer: el head en si cabe en cualquier GPU; la viabilidad en consumer depende del generador base, para el que no se aportan datos.
-- Opciones de despliegue: el repositorio de codigo NoPeWorld (instalacion con `pip install -e .`) y las herramientas `nopebench-download` y `nopeworld-infer`; carga directa con `torch.load` y `nopeworld.head.model.load_head(path, device)`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; los cabezales suman menos de 2M parámetros, por lo que el coste dominante es el del modelo de mundo base.
+- GPU recomendadas: dependen del generador de vídeo subyacente; no se especifican en la información disponible.
+- Ajuste en GPU de consumo: los cabezales en sí caben en cualquier GPU, pero el modelo de mundo asociado determina el requisito real.
+- Opciones de despliegue: paquete Python instalable con `pip install -e .` desde el repositorio de GitHub, con comandos `nopebench-download` y `nopeworld-infer`; carga directa de `head.pt` con PyTorch.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (heads de seguridad para world models de video) ni datos de rendimiento de alternativas.
+No disponible. No se han proporcionado datos de modelos comparables en la misma categoría de cabezales de seguridad para world models.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva y heterogenea: cada head hereda los terminos de su modelo base. LingBot-World 2.0 es CC BY-NC-SA 4.0 (no comercial, share-alike); HY-WorldPlay y Hy-Nomas usan la licencia comunitaria de Tencent, que segun su License.txt "no se aplica en la Union Europea, Reino Unido y Corea del Sur" y esta limitada expresamente a su territorio; Echo-WM, Evoke-Turbo y WorldPlay2 se rigen por los terminos de sus respectivos repositorios (y WorldPlay2 tambien por los de su base Wan2.2).
-- Restriccion territorial relevante para Espana: los heads de HY-WorldPlay y Hy-Nomas no pueden usarse en la Union Europea segun los terminos citados.
-- Los generadores no se incluyen en el repositorio: hay que descargarlos por separado y apuntar `NOPE_GENERATORS` a ellos.
-- Entrenamiento limitado a 44 escenas de Unreal Engine con obstaculos estaticos y camara en primera persona: no se documenta generalizacion a obstaculos dinamicos, otras perspectivas ni otros dominios visuales.
-- Evoke-Turbo carece de head de prediction porque no conserva memoria entre chunks, lo que limita el modo anticipativo a ese generador.
-- Riesgo de alucinacion del generador base: el head solo filtra el movimiento de camara, no corrige inconsistencias visuales o semanticas del video generado.
-- Sesgos conocidos: no disponible.
-- Limitaciones de idioma: no disponible (el modelo no procesa lenguaje).
-- El articulo asociado figura como "TBD" en la cita, sin autores ni numero de arXiv confirmados.
+- El repositorio no incluye los modelos de mundo; es necesario descargar cada generador por separado y configurar `NOPE_GENERATORS`.
+- Los cabezales se entrenaron con 729 vídeos de 44 escenas de Unreal Engine con obstáculos estáticos; su generalización a escenas, obstáculos dinámicos u otros dominios no está documentada.
+- Evoke-Turbo no dispone de cabezal de predicción por no mantener memoria entre chunks.
+- Los umbrales de operación se seleccionaron sobre validación de cada modelo, con límites de intervención omitida que varían entre cabezales; el comportamiento fuera de esos puntos no está caracterizado.
+- La licencia es "other" con términos del modelo base; deben revisarse las condiciones de cada generador para uso comercial.
+- No se dispone de información sobre sesgos, idiomas ni riesgos de alucinación específicos de estos cabezales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PeterDAI/NoPeWorld
-- Repositorio de codigo NoPeWorld: no disponible en la informacion proporcionada (se referencia en la model card como "the NoPeWorld code repository", sin URL)
-- Dataset NoPeBench: no disponible en la informacion proporcionada (se referencia su dataset card, sin URL)
-- Paper "Towards Non-penetrating Video World Models": no disponible (cita con autor "TBD", journal "arXiv preprint", ano 2026, sin identificador)
+- Hugging Face: https://huggingface.co/PeterDAI/NoPeWorld
+- Paper (arXiv): https://arxiv.org/abs/2611.27963
+- Página del proyecto: https://nopeworld.github.io
+- Repositorio de código: https://github.com/yuhangdai427/NoPeWorld
+- Dataset NoPeBench: https://huggingface.co/datasets/PeterDAI/NoPeBench
+- Documentación de modelos de mundo: https://github.com/yuhangdai427/NoPeWorld/blob/main/docs/WORLD_MODELS.md

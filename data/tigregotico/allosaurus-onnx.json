@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/allosaurus-onnx",
+  "renamed_at": "2026-12-14T07:48:04.508Z",
   "benchmarks": [],
   "sources": [
     {

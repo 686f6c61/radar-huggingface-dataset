@@ -2,102 +2,94 @@
 
 ## Resumen
 
-Mnemos-DNA es una familia de modelos de lenguaje a nivel de carácter para ADN, con aproximadamente 2,3 millones de parámetros, publicada por el autor B4K2xx (Akshat Balyan, 2026) en Hugging Face. El modelo trabaja sobre un vocabulario reducido de bases (A, C, G, T, N) más tokens especiales, y se preentrenó sobre el genoma humano de referencia GRCh38/hg38 usando la partición de cromosomas reservados de HyenaDNA, con 4.500 millones de tokens y un contexto causal de 131.072 pares de bases (pb). El rasgo diferencial es que todo el preentrenamiento se hizo en una única GPU de consumo de 8 GB, lo que sitúa el proyecto en la categoría de modelado genómico a escala "edge".
+Mnemos-DNA es una familia de modelos de lenguaje genómico a nivel de carácter desarrollada por Akshat Balyan (publicada bajo el identificador B4K2xx en Hugging Face) que aborda el modelado de secuencias de ADN mediante una arquitectura de atención lineal con regla delta (KDA, gated delta-rule linear attention) combinada con una memoria de pesos rápidos basada en k-mers. Con aproximadamente 2,3 millones de parámetros, el modelo se sitúa en la escala de borde (edge-scale) y fue preentrenado sobre el genoma de referencia humano GRCh38/hg38 durante 4,5 mil millones de tokens con un contexto causal de 131.072 pares de bases, todo ello en una única GPU de consumo de 8 GB.
 
-La arquitectura combina atención lineal con regla delta con puertas (gated delta-rule, KDA) y una memoria de pesos rápidos (fast-weight) organizada por k-mers (bloques de 8-meros en el checkpoint principal). El autor reporta que la atención lineal delta-rule pura tiene un recall exacto nulo a cualquier distancia sobre fondo genómico con este tamaño de estado, y que la memoria por k-mer recupera entre 0,53 y 0,87 nats de ventaja en tareas de copia de repeticiones hasta 64 kbp, resistente a sustituciones de tipo SNP. La inferencia exacta por chunks llega hasta 1 Mbp con 5,6 GB de VRAM.
+El problema que resuelve es concreto: la atención lineal pura de regla delta, a este tamaño de estado recurrente, no logra recuperar información exacta a ninguna distancia sobre el ruido de fondo genómico. La memoria de pesos rápidos por k-mers restaura entre 0,53 y 0,87 nats de ventaja en la copia de repeticiones hasta 64 kbp, y es robusta frente a sustituciones puntuales (SNP). La inferencia troceada exacta permite alcanzar 1 Mbp de contexto en 5,6 GB de VRAM.
 
-Su relevancia actual es doble: por un lado, explora memoria lineal eficiente para secuencias ultra-largas en un dominio donde el contexto de megabase es la norma; por otro, el propio autor documenta un resultado negativo relevante (el preentrenamiento con contexto ultra-largo fijo degrada la gramática sub-kilobase), lo que lo convierte en material de interés para investigadores que trabajan en arquitecturas eficientes y en evaluación de modelos genómicos. Es un artefacto de investigación, no un modelo listo para producción.
+El modelo es relevante ahora porque demuestra que es posible entrenar modelos de contexto ultralargo sobre genoma humano con recursos de consumo, y porque documenta un hallazgo contraintuitivo y reproducido: el preentrenamiento con contexto ultralargo fijo daña la gramática sub-kilobase (la inicialización aleatoria supera a estos checkpoints en ajuste fino de sitios de splicing), un resultado que también se reprodujo sobre HyenaDNA-1M. Los checkpoints son de investigación y no son compatibles con `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Atencion lineal con regla delta con puertas (KDA) y memoria fast-weight por k-mer; variantes con atencion local ventaneada. Modelo de lenguaje a nivel de caracter sobre alfabeto de ADN |
-| Parametros totales | Entre 2,23M y 2,32M segun checkpoint: D06 2,32M, D07 2,29M, D01 2,25M, D02 2,23M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 131.072 pb (128K) en el preentrenamiento principal; D02 usa 262K con NTK-RoPE; inferencia exacta por chunks hasta 1 Mbp |
-| Tipos de cuantizacion | No disponible (solo se publican pesos en `model.pt`; no hay versiones cuantizadas) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje natural; opera sobre bases A/C/G/T/N) |
-| Licencia | No disponible |
-| Formato de pesos | PyTorch state dict (`model.pt` con `model_state_dict`, `config` y `step`) mas `config.yaml`; no compatible con `transformers`, safetensors ni GGUF |
+| Arquitectura | Gated delta-rule linear attention (KDA) con memoria de pesos rápidos por k-mer; variante D07 añade bloque de atención local (w=256) |
+| Parametros totales | 2,32 M (D06, modelo principal); 2,29 M (D07); 2,25 M (D01); 2,23 M (D02) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 bp en entrenamiento; inferencia troceada exacta hasta 1 Mbp |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (secuencias de ADN; vocabulario A/C/G/T/N + tokens especiales) |
+| Licencia | no disponible |
+| Formato de pesos | `model.pt` (PyTorch, diccionario con `model_state_dict`, `config` y `step`); no compatible con `transformers` |
 
 ## Arquitectura y entrenamiento
 
-Mnemos-DNA es un transformer causal sustituyendo la atención softmax por mecanismos de estado lineal. El checkpoint principal (D06) usa KDA (gated delta-rule attention) más una memoria de pesos rápidos por cada bloque de 8-meros, lo que permite mantener un estado recurrente que se actualiza con reglas tipo delta y recuperar asociaciones exactas a distancia larga. El checkpoint D07 añade un bloque de atención local con ventana w=256 y un currículum de longitud; D01 es un control puro KDA sin memoria por k-mer y D02 combina KDA con atención local ventaneada y NTK-RoPE sobre 262K de contexto. El modelo opera directamente sobre caracteres (bases), sin tokenizador BPE.
+La arquitectura se basa en atención lineal con regla delta con compuertas (KDA), un mecanismo recurrente de estado fijo al que se le añade una memoria de pesos rápidos direccionable por k-mers: cada evento de 8-mer escribe en una matriz de pesos rápidos de 16x16, lo que proporciona direccionamiento por contenido que la atención lineal pura no ofrece. La variante D07 incorpora además un bloque de atención local con ventana de 256 y un currículo de longitud. Existen controles de ablación que aíslan cada componente: memoria con k=4, k=6 y k=7, hash posicional sin contenido, matriz compartida sin direccionamiento, y estados recurrentes de 4x y 16x para controlar el efecto del tamaño de memoria (este último con 8,96 M de parámetros).
 
-El preentrenamiento se realizó sobre el genoma humano de referencia GRCh38/hg38 con la partición de cromosomas reservados de HyenaDNA, durante 4.500 millones de tokens (5.000 millones en el protocolo previo del control D02) y con contexto causal de 131.072 pb, todo ello en una GPU de consumo de 8 GB. No se documenta en la información disponible ninguna fase de RLHF, DPO ni ajuste por instrucciones, lo cual es coherente con un modelo de modelado de secuencias y no de chat. La innovación principal es la memoria fast-weight por k-mer, que aporta recall exacto a larga distancia donde la atención lineal pura falla; el autor también documenta que el preentrenamiento con contexto ultra-largo fijo daña la gramática sub-kilobase, resultado reproducido sobre HyenaDNA-1M.
+El preentrenamiento se realizó sobre el genoma de referencia humano GRCh38/hg38 usando la partición de cromosomas retenidos de HyenaDNA, durante 4,5 mil millones de tokens con contexto causal de 131.072 bp. El checkpoint D02 se entrenó con 5,0 mil millones de tokens, contexto de 262K y NTK-RoPE bajo un protocolo previo a la congelación. El entrenamiento completo cupo en una GPU de consumo de 8 GB. No se especifica en la información disponible si hubo RLHF, DPO ni datos adicionales fuera del genoma de referencia.
 
 ## Capacidades
 
-- Modelado generativo y de puntuación de secuencias de ADN a nivel de base (5 símbolos: A, C, G, T, N más tokens especiales).
-- Modelado de dependencias de muy largo alcance: contexto de 131.072 pb en entrenamiento y evaluación exacta por chunks hasta 1 Mbp.
-- Recall exacto de repeticiones y copia de patrones hasta 64 kbp gracias a la memoria fast-weight por 8-meros (ventaja de 0,53 a 0,87 nats).
-- Robustez frente a sustituciones puntuales (SNP) en las tareas de recall evaluadas.
-- Puntuar secuencias (cross-entropy por base) y servir como extractor de representaciones para fine-tuning, por ejemplo en sitios de splicing.
-- Capacidad de actuar como control experimental de arquitecturas de atención lineal (checkpoint D01, KDA puro).
-- No dispone de tool calling, function calling, soporte de agentes, modo thinking, visión ni audio.
-- No dispone de capacidades multilingües en el sentido de lenguaje natural.
-- No es compatible con la API de `transformers`; requiere el código del repositorio del autor.
+- Modelado de lenguaje de ADN a nivel de carácter sobre el vocabulario A/C/G/T/N más tokens especiales.
+- Recuperación exacta de repeticiones (repeat-copy) hasta 64 kbp gracias a la memoria de pesos rápidos por k-mers, robusta a sustituciones SNP.
+- Inferencia troceada exacta con contexto de hasta 1 Mbp en 5,6 GB de VRAM.
+- Evaluación de entropía cruzada sobre cromosomas retenidos de hg38 (aproximadamente 1,07 nats/base, plana de 8 K a 1 M bp).
+- Ajuste fino para tareas genómicas descendentes como predicción de sitios de splicing (con la advertencia de rendimiento descrita más abajo).
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento; no es un modelo de instrucciones.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Anotación de elementos genómicos a escala de megabase: el modelo puede procesar ventanas de hasta 1 Mbp con inferencia exacta por chunks en 5,6 GB de VRAM, lo que permite puntuar regiones enteras y detectar señales de largo alcance sin segmentar manualmente la secuencia.
-- Análisis de repeticiones y elementos móviles: la memoria fast-weight por k-mer fue diseñada para tareas de copia de repeticiones, de modo que es la opción natural dentro de esta familia para estudiar familias de repeticiones y su conservación.
-- Puntuación de variantes (SNP): al ser robusto a sustituciones puntuales en las pruebas de recall, sirve como modelo de lenguaje genómico para comparar la verosimilitud de una secuencia de referencia frente a su variante.
-- Fine-tuning para predicción de sitios de splicing: el modelo se puede ajustar con secuencias cortas (sub-kilobase), aunque el autor advierte que el preentrenamiento de contexto ultra-largo puede perjudicar esta tarea; conviene usar la inicialización aleatoria como referencia comparativa.
-- Investigación en arquitecturas de atención lineal eficiente: los cuatro checkpoints (D01, D02, D06, D07) forman un conjunto de controles emparejados para estudiar el efecto de la memoria por k-mer, la atención local y el currículum de longitud.
-- Prototipado en hardware de consumo: al haberse entrenado en una GPU de 8 GB, es viable reproducir o extender el preentrenamiento en un equipo de gama media para experimentos académicos.
-- Evaluación de modelos genómicos: sirve como baseline de 2,3M de parámetros con contexto largo frente a modelos mayores, útil para analizar la relación entre tamaño de estado y recuperación exacta de información.
+- Anotación de elementos reguladores a larga distancia: el modelo puede puntuar la probabilidad de secuencias de hasta 1 Mbp, lo que permite evaluar cómo varía la entropía cruzada alrededor de enhancers y promotores situados a decenas o cientos de kilobases del gen afectado.
+- Detección de repeticiones y elementos móviles: la memoria por k-mers permite comparar copias de repeticiones separadas hasta 64 kbp y detectar divergencias por SNP, útil en el cribado de duplicaciones segmentarias y familias de transposones.
+- Puntuación de variantes en regiones no codificantes: calculando el delta de log-verosimilitud entre la secuencia de referencia y la variante, el modelo sirve como prior en estudios de asociación para variantes fuera de exones.
+- Filtrado y control de calidad de ensamblados: la entropía cruzada plana entre 8 K y 1 M bp permite usar el modelo como detector de regiones mal ensambladas o quiméricas en genomas nuevos.
+- Investigación en arquitecturas de contexto largo: los checkpoints de ablación (k=4/6/7, hash posicional, matriz compartida, estado 4x/16x) están pensados para reproducir experimentos de atribución de la memoria y comparar mecanismos de atención lineal en dominios biológicos.
+- Prototipado en hardware de consumo: al entrenar e inferir en una GPU de 8 GB, es adecuado para laboratorios sin clúster que quieran experimentar con modelos de ADN de contexto largo antes de escalar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a este dominio. Los únicos datos cuantitativos aportados por el autor son los siguientes:
-
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Cross-entropy en hg38 reservado | ~1,07 nats/base, plana desde 8 K hasta 1 M bp de contexto de evaluacion |
-| Recall exacto de KDA puro (D01) | 0 en cualquier distancia sobre fondo genomico |
-| Ventaja de copia de repeticiones con memoria por k-mer | 0,53-0,87 nats hasta 64 kbp, robusta a sustituciones SNP |
-| Fine-tuning en sitios de splicing | La inicializacion aleatoria supera a los checkpoints preentrenados con contexto ultra-largo fijo; replicado en HyenaDNA-1M |
+| Entropía cruzada en hg38 retenido | ≈1,07 nats/base, plana de 8 K a 1 M bp de contexto de evaluación |
+| Ventaja en repeat-copy (memoria k-mer vs. KDA pura) | 0,53–0,87 nats hasta 64 kbp |
+| Recall exacto de KDA pura a este tamaño de estado | 0 en cualquier distancia sobre fondo genómico |
+| Ajuste fino de sitios de splicing | La inicialización aleatoria supera a los checkpoints preentrenados con contexto ultralargo fijo; reproducido en HyenaDNA-1M |
 
-No se dispone de comparaciones numéricas adicionales con otros modelos en la información proporcionada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no son aplicables a un modelo genómico de carácter.
 
 ## Requisitos de hardware
 
-- Entrenamiento: una única GPU de consumo de 8 GB de VRAM fue suficiente para preentrenar los 4.500 millones de tokens a 131.072 pb de contexto.
-- Inferencia: 5,6 GB de VRAM para inferencia exacta por chunks hasta 1 Mbp.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más (por ejemplo, RTX 3060/4060/3070/4070 y superiores). Los pesos de 2,3M de parámetros ocupan unos pocos megabytes; el consumo lo domina el estado de la memoria de contexto, no los pesos.
-- GPU de datacenter (A100, H100) no son necesarias para este modelo; su uso solo tendría sentido para paralelizar barridos de evaluación o reentrenamientos a gran escala.
-- Opciones de despliegue: no hay soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es compatible con `transformers` ni con formatos GGUF. El despliegue requiere PyTorch y el código del repositorio de GitHub del autor (`build_model`, `load_config`).
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM para inferencia: el modelo principal (2,32 M parámetros) ocupa unos pocos MB en fp32; el requisito dominante es el estado de contexto, no los pesos.
+- Inferencia a 1 Mbp: 5,6 GB de VRAM con la inferencia troceada exacta de la memoria de pesos rápidos.
+- Entrenamiento: una única GPU de consumo de 8 GB fue suficiente para el preentrenamiento completo.
+- GPU recomendadas: cualquier GPU de consumo con 8 GB o más (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti); para contextos de 1 Mbp conviene 8 GB o más. No se dispone de datos de rendimiento en A100/H100.
+- Cabe en GPU de consumo: sí, con 8 GB de VRAM.
+- Opciones de despliegue: no hay soporte para vLLM, llama.cpp, Ollama ni TGI; el despliegue requiere clonar el repositorio de GitHub, cargar `model.pt` con `torch.load` y construir el modelo con `build_model(ck["config"])`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La información solo permite comparar de forma explícita con HyenaDNA, citado como referencia del split de cromosomas reservados y como reproducción del resultado negativo sobre contexto ultra-largo (HyenaDNA-1M).
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Compatibilidad |
 |---|---|---|---|---|---|
-| Mnemos-DNA (D06) | 2,32M | 131.072 pb de entrenamiento; 1 Mbp en inferencia por chunks | CE ~1,07 nats/base en hg38 reservado; recall 0,53-0,87 nats con memoria k-mer | No disponible | Pesos en Hugging Face, codigo en GitHub |
-| HyenaDNA-1M | No disponible | 1 Mbp (segun el nombre del modelo) | Usado como reproduccion del hallazgo de degradacion de gramatica sub-kilobase | No disponible | Referenciado en el paper; no se detallan sus pesos aqui |
-| Otros modelos genomicos de tamano comparable (DNABERT, Nucleotide Transformer, etc.) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Mnemos-DNA (D06) | 2,32 M | 131 K bp (1 Mbp en inferencia) | KDA + memoria k-mer | no disponible | Repo propio, no `transformers` |
+| HyenaDNA-1M | no disponible en la informacion | 1 M bp | Convoluciones implícitas de largo alcance | no disponible | Repo propio |
+| KDA pura (D01, control interno) | 2,25 M | 131 K bp | Atención lineal delta sin memoria | no disponible | Repo propio |
 
-No se han encontrado en la información proporcionada datos suficientes para comparar con otras alternativas de la misma categoría.
+La comparación con HyenaDNA se limita a que el split de cromosomas retenidos y el hallazgo sobre el daño a la gramática sub-kilobase se reprodujeron sobre HyenaDNA-1M; no se dispone de sus parámetros ni de su licencia en la información proporcionada. No se conocen otros modelos comparables de esta escala con memoria direccionable por k-mers.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; el modelo se entrena sobre un único genoma de referencia (GRCh38/hg38), por lo que su distribución está fuertemente sesgada hacia la genómica humana y no representa diversidad poblacional.
-- Riesgo de alucinación: al ser un modelo generativo de secuencias, puede producir bases plausibles estadísticamente pero incorrectas biológicamente; no debe usarse como fuente de verdad genómica sin validación experimental.
-- Limitación crítica de recall: la atención lineal delta-rule pura tiene recall exacto nulo a cualquier distancia en este tamaño de estado; solo las variantes con memoria por k-mer recuperan información exacta, y únicamente hasta 64 kbp en las pruebas reportadas.
-- Limitación de gramática local: el propio autor reporta que el preentrenamiento con contexto ultra-largo fijo daña la gramática sub-kilobase y que la inicialización aleatoria supera a estos checkpoints en fine-tuning de sitios de splicing. Esto desaconseja su uso directo para tareas de resolución fina.
-- Contexto: 131.072 pb en entrenamiento; la extensión a 1 Mbp es una inferencia por chunks, no un contexto entrenado.
-- Compatibilidad: no es compatible con `transformers`, safetensors, GGUF ni con las herramientas estándar de despliegue; requiere el código del repositorio del autor y una versión concreta de PyTorch.
-- Licencia: no disponible, lo que impide determinar si el uso comercial está permitido. Se debe contactar con el autor antes de cualquier uso en producción.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta, tamaño de repo reportado de 0,0 GB y publicación reciente; es un artefacto de investigación sin garantías de mantenimiento.
-- Idiomas: no aplica lenguaje natural; cualquier evaluación multilingüe carece de sentido para este modelo.
+- El preentrenamiento con contexto ultralargo fijo daña la gramática sub-kilobase: en el ajuste fino de sitios de splicing, la inicialización aleatoria supera a estos checkpoints. No deben usarse directamente para tareas de resolución fina sin un ajuste cuidadoso.
+- La atención lineal pura sin memoria k-mer tiene recall exacto nulo sobre fondo genómico; la recuperación depende críticamente del componente de memoria.
+- Modelo de investigación a nivel de carácter, sin instrucciones, sin alineación y sin soporte de `transformers`; requiere el código del repositorio.
+- Vocabulario limitado a A/C/G/T/N; no cubre bases ambiguas adicionales ni modificaciones epigenéticas.
+- Licencia no especificada: no se puede confirmar el uso comercial. Verificar antes de cualquier despliegue en producción.
+- Riesgo de sesgo: entrenado únicamente sobre el genoma de referencia humano, por lo que su comportamiento en otras especies o en regiones altamente divergentes no está caracterizado.
+- Riesgo de alucinación en sentido genómico: las puntuaciones de probabilidad no equivalen a evidencia funcional; no deben interpretarse como anotación validada.
+- El contexto de entrenamiento es de 131.072 bp; la extensión a 1 Mbp se logra por inferencia troceada exacta, no por entrenamiento a esa longitud.
+- Sin datos publicados de cuantización, latencia ni throughput, lo que dificulta planificar despliegues de producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/B4K2xx/Mnemos-DNA
-- Codigo, harness de evaluacion y paper: https://github.com/B4K2/Mnemos-DNA
-- Referencia citada en la model card: HyenaDNA (mencionado como origen del split de cromosomas reservados y como baseline de reproduccion); no se proporciona enlace directo en la informacion disponible.
-- Busqueda web: los resultados devueltos no guardan relacion con el modelo (coincidencias irrelevantes con portales escolares WebUntis), por lo que no aportan enlaces adicionales verificables.
+- Repositorio de código, harness de evaluación y paper: https://github.com/B4K2/Mnemos-DNA

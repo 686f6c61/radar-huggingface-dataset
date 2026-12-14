@@ -2,158 +2,100 @@
 
 ## Resumen
 
-Duecki/CalibRaw-Artifacts no es un modelo individual, sino un repositorio espejo de artefactos de terceros mantenido por Duecki (Linus D) para el editor RAW CalibRaw. Su propósito es fijar las descargas de la aplicación a una revisión inmutable de Hugging Face, de modo que los modelos ONNX y los binarios de ONNX Runtime que CalibRaw necesita no dependan de ramas mutables ni de enlaces de terceros que puedan cambiar o desaparecer. El repositorio ocupa 4,3 GB y no contiene pesos entrenados por su autor: cada artefacto conserva su licencia original, por lo que la colección es multi-licencia (MIT, Apache-2.0 y GPL-3.0).
+CalibRaw-Artifacts es un repositorio espejo de artefactos de terceros publicado por el usuario Duecki en Hugging Face. No contiene un modelo entrenado por su autor, sino una coleccion estable de pesos ONNX y binarios de runtime (ONNX Runtime) de los que depende la aplicacion CalibRaw, una herramienta de revelado RAW con procesado por IA. El objetivo es permitir que las descargas de la aplicacion se fijen a una revision inmutable del repositorio, garantizando reproducibilidad y evitando que cambios en los repositorios upstream rompan la aplicacion.
 
-El contenido se organiza en dos bloques. El primero son modelos ONNX orientados a visión por computador dentro del flujo de revelado fotográfico: segmentación de sujeto (BiRefNet), segmentación de cielo (SkySeg U2Net), segmentación guiada por prompt (SAM 2.1 Hiera Tiny), estimación de profundidad en escritorio (Depth Anything 3 Mono Large) y en Android (Depth Anything V2 Small FP32), inpainting (Big-LaMa Places2) y denoising/demosaicing de RAW (RawNIND, paquete .dtmodel con dos ONNX embebidos). El segundo bloque son los archivos oficiales de ONNX Runtime para CPU en Linux, macOS y Windows, en versiones 1.29.0 y 1.30.0, con la excepción de macOS x86-64, anclado en 1.23.2.
+El repositorio agrupa mas de una docena de modelos especializados en vision por computador: segmentacion de sujeto y fondo (BiRefNet), segmentacion de cielo (SkySeg), segmentacion de objetos con prompt (SAM 2.1 y HQ-SAM 2), refinado de mascaras (CascadePSP), estimacion de profundidad (Depth Anything V2 y 3, Distill-Any-Depth), normales de superficie (MoGe-2), inpainting (Big-LaMa), deteccion de personas (RF-DETR-Seg), segmentacion de partes del cuerpo (Sapiens2), reduccion de ruido y demosaicing RAW (Greycard, RawNIND). El tamano total del repositorio es de 9,7 GB.
 
-Es relevante ahora por un motivo de ingeniería de distribución más que de investigación: demuestra un patrón de empaquetado reproducible para aplicaciones de escritorio y móvil que dependen de varios modelos ONNX y de un runtime concreto, con verificación mediante SHA-256 (SHA256SUMS.txt), un mapa de procedencia por fichero (ARTIFACTS.md) y recomendación explícita de usar pines por commit SHA de 40 caracteres en lugar de `/main/`. No hay parámetros, contexto, tokenizador ni idiomas que reportar: el repositorio no documenta arquitecturas, recuentos de parámetros ni resultados de evaluación.
+Es relevante para desarrolladores que quieran construir pipelines de procesado fotografico o de vision con modelos ONNX portables y con procedencia auditada (digests SHA-256 y mapa de artefactos), pero no es un modelo de lenguaje ni un modelo generativo de proposito general. La licencia es mixta: cada artefacto conserva la licencia de su proyecto upstream, con predominio de MIT y Apache-2.0, pero con presencia de GPL-3.0 y de la licencia propietaria Sapiens2.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Colección heterogénea de artefactos ONNX (segmentación, profundidad, inpainting, denoising RAW); las arquitecturas concretas no se documentan en el repositorio |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelos de visión, no generativos de texto) |
-| Tipos de cuantización | FP32 declarado en Depth Anything V2 Small, SkySeg U2Net y Big-LaMa Places2; el resto de artefactos no especifica tipo numérico |
-| Idiomas soportados | no disponible (no aplicable a modelos de visión) |
-| Licencia | other (colección multi-licencia: MIT, Apache-2.0 y GPL-3.0 según artefacto) |
-| Formato de pesos | ONNX (`.onnx`); RawNIND se distribuye como paquete `.dtmodel` con dos modelos ONNX embebidos |
-| Autor del repositorio | Duecki (Linus D) |
-| Tamaño del repositorio | 4,3 GB |
-| Número de componentes | 7 familias de modelos más 11 archivos de ONNX Runtime |
-| Idiomas de la documentación | inglés |
-| Plataformas objetivo | Linux (x86-64, ARM64), macOS (Apple Silicon, Intel x86-64), Windows (x86-64, ARM64), Android (vía Depth Anything V2 Small) |
-| Fecha de creación | 2026-09-02 |
-| Última actualización | 2026-10-12 |
-| Descargas registradas | 0 |
-| Likes | 1 |
-
-Componentes incluidos:
-
-| Componente | Artefacto o versión | Función | Licencia |
-|---|---|---|---|
-| BiRefNet | Release `v1`: General-Lite epoch 232, Lite-2K epoch 232, HR epoch 130 | Segmentación de sujeto y fondo | MIT |
-| SkySeg U2Net | FP32 ONNX, `skyseg.onnx` (176 MB) | Segmentación de cielo | MIT |
-| SAM 2.1 | Hiera Tiny, encoder y decoder, revisión de conversión `aa116690…` | Segmentación de objetos guiada por prompt | Apache-2.0 |
-| Depth Anything 3 | Mono Large, entrada 700x700, `da3mono_large_700x700.onnx` (731 MB) | Máscaras de profundidad y niebla en escritorio | Apache-2.0 |
-| Depth Anything V2 | Small FP32, entrada 518 px, `depth_anything_v2_small_fp32.onnx` (99 MB), export de ONNX Community, revisión `4472b736…` | Máscaras de profundidad y niebla en Android | Apache-2.0 |
-| Big-LaMa | Places2 FP32, revisión de conversión `a3ee2fca…` | Inpainting de imagen | Apache-2.0 |
-| RawNIND | darktable-ai release `5.6.0`, paquete `.dtmodel`, UtNet2 Bayer y Linear Rec.2020 | Denoising y demosaicing de RAW | GPL-3.0 |
-
-Runtime incluido:
-
-| Sistema operativo | Arquitectura | ONNX Runtime | Archivo original |
-|---|---|---|---|
-| Linux | ARM64 / AArch64 | 1.29.0 y 1.30.0 | `onnxruntime-linux-aarch64-*.tgz` |
-| Linux | x86-64 | 1.29.0 y 1.30.0 | `onnxruntime-linux-x64-*.tgz` |
-| macOS | Apple Silicon / ARM64 | 1.29.0 y 1.30.0 | `onnxruntime-osx-arm64-*.tgz` |
-| macOS | Intel x86-64 | 1.23.2 | `onnxruntime-osx-x86_64-1.23.2.tgz` |
-| Windows | ARM64 | 1.29.0 y 1.30.0 | `onnxruntime-win-arm64-*.zip` |
-| Windows | x86-64 | 1.29.0 y 1.30.0 | `onnxruntime-win-x64-*.zip` |
+| Arquitectura | Coleccion heterogenea de redes ONNX: transformers de vision (ViT), U-Net, redes de segmentacion y profundidad, modelos de inpainting y demosaicing |
+| Parametros totales | no disponible (depende de cada artefacto; el mayor es Sapiens2-0.4B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelos de vision, sin contexto textual) |
+| Tipos de cuantizacion | FP32 y FP16 en los pesos distribuidos; cuantizacion adicional a cargo del runtime ONNX |
+| Idiomas soportados | no aplica (procesado de imagen; sin capacidades linguisticas) |
+| Licencia | Mixta: MIT, Apache-2.0, GPL-3.0 / GPL-3.0-or-later, Sapiens2 License (no open source) |
+| Formato de pesos | ONNX (modelos) y archivos de runtime ONNX Runtime por sistema operativo y CPU; paquete `.dtmodel` en RawNIND |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado por el autor del repositorio, sino de un espejo de artefactos ajenos. Por tanto no hay proceso de entrenamiento, dataset, número de tokens ni fases de RLHF o DPO que describir: el trabajo de este repositorio es de empaquetado, versionado y verificación de integridad. El repositorio es explícito al respecto ("These artifacts were not authored by the maintainer of this mirror") y remite a las fuentes upstream para la atribución.
+El repositorio no entrena ningun modelo: es un espejo de inferencia. Cada artefacto corresponde a un proyecto upstream distinto y conserva su arquitectura original. Entre los componentes destacan BiRefNet (segmentacion sujeto/fondo, releases v1 con variantes General-Lite, Lite-2K y HR), SAM 2.1 con encoder Hiera Tiny y HQ-SAM 2 con Hiera Large y decodificador de mascara de alta calidad, CascadePSP para refinado de bordes de mascara en una pasada, y la familia de profundidad compuesta por Depth Anything 3 Mono Large (entrada 700x700), Depth Anything V2 Small (518 px) y Distill-Any-Depth Small con entrada dinamica. MoGe-2 aporta normales de superficie y cielo en variantes ViT-S y ViT-L.
 
-Lo que sí documenta el repositorio es la procedencia y el formato de cada pieza. Todos los modelos se distribuyen en formato ONNX portable y no están dirigidos a un sistema operativo de escritorio ni a un conjunto de instrucciones de CPU concreto; la compatibilidad real depende de la compilación de ONNX Runtime, de los operadores soportados y del execution provider seleccionado. Los artefactos de segmentación y profundidad se exportan con entradas de resolución fija (518 px en Depth Anything V2 Small y 700x700 en Depth Anything 3 Mono Large) y SAM 2.1 se reparte en un encoder y un decoder independientes, ambos ONNX, con Hiera Tiny como backbone según la nomenclatura del propio repositorio. Big-LaMa se exporta desde Places2 en FP32 y RawNIND se empaqueta en el formato `.dtmodel` de darktable-ai 5.6.0 con dos modelos UtNet2 embebidos para las rutas Bayer y Linear Rec.2020. Las arquitecturas internas de BiRefNet, SkySeg U2Net, Depth Anything 3 y SAM 2.1 no se detallan en la model card más allá de sus nombres y orígenes.
-
-La innovación técnica destacable no está en los modelos, sino en el método de distribución: cada payload tiene un digest SHA-256 publicado en `SHA256SUMS.txt`, un mapa de procedencia en `ARTIFACTS.md` y un directorio `licenses/` con textos de licencia y avisos de terceros. El repositorio conserva tanto 1.29.0 como 1.30.0 de ONNX Runtime para Linux, macOS ARM64 y Windows para dar margen de compatibilidad, y mantiene las grafías históricas de directorio (por ejemplo `models/briefnet/`) para no romper rutas existentes.
+El resto de artefactos cubre tareas auxiliares del pipeline de revelado: Big-LaMa para inpainting, RF-DETR-Seg Medium (checkpoint COCO de rfdetr 1.11.2) para deteccion de personas, Sapiens2-0.4B para segmentacion de partes del cuerpo, SkySeg U2Net para cielo, y Greycard y RawNIND para reduccion de ruido y demosaicing RAW. Algunos modelos fueron exportados a ONNX por el propio proyecto CalibRaw (HQ-SAM 2, CascadePSP, Distill-Any-Depth), mientras que otros provienen de exportaciones comunitarias o de los autores originales. No se dispone de informacion sobre volumen de datos de entrenamiento, composicion de datasets ni tecnicas de alineacion, ya que esa informacion pertenece a cada proyecto upstream y no se detalla en la model card.
 
 ## Capacidades
 
-- Segmentación de sujeto y fondo en imágenes, mediante los tres checkpoints de BiRefNet (General-Lite, Lite-2K y HR).
-- Segmentación de cielo, mediante SkySeg U2Net en FP32, pensada para flujos de reemplazo o ajuste de cielo.
-- Segmentación de objetos guiada por prompt, con SAM 2.1 Hiera Tiny en encoder y decoder separados.
-- Estimación de profundidad monocular en escritorio con Depth Anything 3 Mono Large (entrada 700x700) y en Android con Depth Anything V2 Small FP32 (entrada 518 px). El repositorio indica que CalibRaw usa DA3 en Linux, Windows y macOS, y DA2 Small en Android.
-- Generación de máscaras de niebla a partir de los modelos de profundidad.
-- Inpainting de imagen con Big-LaMa Places2 FP32.
-- Denoising y demosaicing de archivos RAW con RawNIND, en dos variantes: Bayer y Linear Rec.2020.
-- Distribución verificable del runtime: archivos oficiales de ONNX Runtime CPU para seis combinaciones de sistema operativo y arquitectura, con digest local coincidente con el publicado en los metadatos de release de GitHub.
-- No dispone de generación de texto, razonamiento, matemáticas, código, tool calling, function calling, capacidades de agente, razonamiento multi-paso, modo thinking, audio ni procesamiento de lenguaje natural de ningún tipo.
-- No se documenta soporte multilingüe; los artefactos son de visión y el idioma no interviene en su funcionamiento.
+- Segmentacion de sujeto y fondo de imagenes con BiRefNet en tres variantes de calidad.
+- Segmentacion de cielo con SkySeg U2Net.
+- Segmentacion de objetos guiada por prompt (puntos o cajas) con SAM 2.1 Hiera Tiny y HQ-SAM 2 Hiera Large.
+- Refinado de bordes de mascara con CascadePSP en calidad alta.
+- Estimacion de profundidad monoculo con Depth Anything 3 Mono Large, Depth Anything V2 Small y Distill-Any-Depth Small, incluyendo generacion de mascaras de profundidad y efectos de niebla.
+- Estimacion de normales de superficie y cielo con MoGe-2 ViT-S y ViT-L para efectos de escena.
+- Inpainting de imagenes con Big-LaMa.
+- Deteccion de personas con RF-DETR-Seg Medium para generar mascaras de personas.
+- Segmentacion de partes del cuerpo con Sapiens2-0.4B para mascaras de personas de alta precision.
+- Reduccion de ruido y demosaicing de archivos RAW con Greycard (Bayer y X-Trans) y RawNIND.
+- Ejecucion portable mediante ONNX Runtime con soporte de distintos execution providers (CPU, WebGPU, etc.).
+- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades multilingues.
 
 ## Casos de uso
 
-- Enmascarado automático de sujeto en revelado fotográfico: BiRefNet genera una máscara de sujeto que el editor usa para aplicar exposiciones, curvas o desenfoques locales sin pintar a mano; los tres checkpoints permiten elegir entre velocidad (General-Lite) y detalle (HR).
-- Sustitución o equilibrio de cielo: SkySeg U2Net produce la máscara de cielo a partir de la cual se aplican ajustes de luminosidad, color o reemplazo completo; al ser una máscara portable ONNX, funciona igual en escritorio y en dispositivos sin GPU dedicada.
-- Máscaras de profundidad y efecto de niebla en escritorio: Depth Anything 3 Mono Large, con entrada de 700x700, aporta el mapa de profundidad que el editor usa para desenfoques graduales y para generar niebla atmosférica sintética.
-- Máscaras de profundidad en Android: Depth Anything V2 Small FP32, con entrada de 518 px y solo 99 MB, permite el mismo tipo de efectos en móvil manteniendo la descarga y la memoria contenidas.
-- Eliminación de objetos y retoque por inpainting: Big-LaMa Places2 FP32 rellena las regiones enmascaradas, lo que sirve para borrar elementos no deseados o para reconstruir zonas tras un recorte.
-- Segmentación interactiva iniciada por el usuario: SAM 2.1 Hiera Tiny acepta prompts y devuelve la máscara del objeto señalado, útil para selecciones precisas de elementos concretos sin modelo de lenguaje ni descripciones textuales.
-- Limpieza de ruido en flujos RAW: RawNIND actúa sobre datos sin revelar, con una ruta Bayer y otra Linear Rec.2020, de modo que el denoising se aplica antes del revelado y no sobre una imagen ya procesada.
-- Distribución reproducible de una aplicación de escritorio: un equipo puede fijar el commit SHA completo del repositorio espejo en su sistema de build y descargar siempre los mismos artefactos con los mismos digests, evitando que un upstream cambie o retire un fichero.
-- Verificación de integridad en CI/CD: `sha256sum --check SHA256SUMS.txt` en la canalización de build detecta cualquier corrupción o sustitución de un modelo o de un archivo de runtime antes de empaquetar la aplicación.
-- Aplicaciones de retoque sin GPU: los modelos ONNX se pueden ejecutar con las compilaciones de ONNX Runtime CPU incluidas en el propio repositorio, lo que cubre equipos sin acelerador dedicado.
+- Revelado RAW automatizado: integracion de Greycard y RawNIND en un pipeline de revelado para reduccion de ruido y demosaicing en archivos Bayer y X-Trans, con modelos ONNX ejecutables en CPU o GPU segun el runtime disponible.
+- Enmascarado de sujeto para retrato: uso de BiRefNet para separar sujeto y fondo y CascadePSP para refinar los bordes de la mascara, adecuado para recortes de retrato con bordes finos como cabello.
+- Segmentacion interactiva de objetos: SAM 2.1 y HQ-SAM 2 permiten generar mascaras a partir de prompts del usuario, util para herramientas de edicion fotografica con seleccion asistida.
+- Efectos de profundidad y desenfoque: Depth Anything 3 y Distill-Any-Depth generan mapas de profundidad que permiten aplicar desenfoque de fondo simulado o efectos de niebla en la imagen.
+- Correccion de cielo en paisajes: SkySeg U2Net segmenta el cielo para sustituirlo o ajustarlo, y MoGe-2 aporta normales de superficie para iluminar la escena de forma coherente.
+- Eliminacion de objetos no deseados: Big-LaMa realiza inpainting sobre las regiones enmascaradas, combinable con las mascaras de SAM 2.1 o BiRefNet para un flujo de eliminacion completo.
+- Mascaras de personas en edicion: RF-DETR-Seg detecta personas y Sapiens2 segmenta sus partes del cuerpo, lo que permite tratamientos selectivos por region (piel, ropa, cabello).
+- Distribucion reproducible de dependencias de IA: el repositorio sirve como fuente fijada por revision para que una aplicacion de escritorio o movil descargue pesos y runtimes verificables mediante SHA-256.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de visión como IoU, mAP o error de profundidad, y tampoco documenta latencias ni throughput. Los únicos datos cuantitativos publicados son tamaños de fichero y versiones de los artefactos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los artefactos incluidos son modelos ONNX portables; el fabricante no publica requisitos de VRAM. Las cifras siguientes son estimaciones derivadas del tamaño de fichero en FP32 (los pesos ocupan aproximadamente lo que ocupa el archivo) más un margen de activaciones y memoria del runtime.
-- Depth Anything V2 Small FP32 (99 MB): en torno a 100 MB de pesos y del orden de 200 a 300 MB de memoria total en ejecución. Cabe en cualquier GPU de consumo y se ejecuta con holgura en CPU.
-- SkySeg U2Net FP32 (176 MB): alrededor de 176 MB de pesos. Igualmente apto para GPU de consumo y para CPU.
-- Depth Anything 3 Mono Large (731 MB, entrada 700x700): unos 731 MB de pesos y del orden de 1,5 a 2 GB de memoria total estimada en ejecución por la resolución de entrada. Cabe en GPU de consumo con 4 GB o más de VRAM.
-- BiRefNet, SAM 2.1 Hiera Tiny, Big-LaMa y RawNIND: tamaño por fichero no disponible. El total del repositorio es de 4,3 GB, cifra que incluye los 11 archivos de ONNX Runtime y no permite deducir el tamaño individual de cada modelo.
-- GPU recomendadas: no disponibles en la información del repositorio. Dado el rango de tamaños, cualquier GPU con 4 GB o más de VRAM es suficiente para los artefactos de tamaño conocido.
-- Compatibilidad con GPU de consumo: sí para Depth Anything V2 Small, SkySeg y, por tamaño, para Depth Anything 3 Mono Large. No se puede confirmar para BiRefNet, SAM 2.1, Big-LaMa y RawNIND al no publicarse sus tamaños.
-- Despliegue: ONNX Runtime, con las compilaciones oficiales de CPU incluidas en el propio repositorio para Linux x86-64 y ARM64, macOS Apple Silicon y x86-64, y Windows x86-64 y ARM64. El repositorio advierte de que la compatibilidad depende del build de ONNX Runtime, de los operadores soportados y del execution provider elegido. Para aceleración por GPU habría que aportar un execution provider adecuado (CUDA, TensorRT, DirectML, CoreML o NNAPI), ya que los archivos incluidos son exclusivamente de CPU. vLLM, llama.cpp y Ollama no aplican a estos artefactos.
-- Latencia y throughput: no disponible.
+- El repositorio completo ocupa 9,7 GB, pero cada artefacto se descarga por separado; el consumo de VRAM depende del modelo concreto y de la resolucion de entrada.
+- Artefactos ligeros: SkySeg U2Net (176 MB), Depth Anything V2 Small (99 MB), Distill-Any-Depth Small (99-103 MB) y MoGe-2 ViT-S (141 MB) son aptos para GPU de consumo e incluso CPU.
+- Artefactos medios: BiRefNet, CascadePSP (271 MB), SAM 2.1 Hiera Tiny, RF-DETR-Seg Medium (130 MB) y Big-LaMa pueden ejecutarse en GPU de consumo con VRAM moderada.
+- Artefactos pesados: HQ-SAM 2 Hiera Large (852 MB de encoder), Depth Anything 3 Mono Large (731 MB), MoGe-2 ViT-L (1,3 GB) y Sapiens2-0.4B (820-826 MB en FP16) requieren GPU con mayor VRAM; Sapiens2 con atencion por bloques consume aproximadamente 3,4 GiB en WebGPU frente a 4,5 GiB en la version anterior.
+- Distill-Any-Depth con atencion en bloques de filas de consulta reduce el consumo a unos 2 GiB en WebGPU frente a 6,3 GiB de la version sin bloques.
+- Opciones de despliegue: ONNX Runtime con distintos execution providers (CPU, CUDA, DirectML, WebGPU); el repositorio incluye archivos oficiales de ONNX Runtime por sistema operativo y CPU.
+- No se dispone de datos de latencia ni throughput en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Este repositorio no compite con un modelo, sino con la descarga directa de cada artefacto desde su origen. La comparación relevante es de método de distribución.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CalibRaw-Artifacts | Coleccion de artefactos ONNX de vision | no disponible (heterogeneo) | no aplica | Mixta (MIT, Apache-2.0, GPL-3.0, Sapiens2) | Hugging Face, revision fijada |
+| Repositorios individuales upstream (BiRefNet, SAM 2.1, Depth Anything, etc.) | Modelos de vision sueltos | Segun modelo | no aplica | Segun proyecto | Hugging Face y repositorios de cada autor |
+| ONNX Model Zoo | Coleccion de modelos ONNX de referencia | Segun modelo | no aplica | Apache-2.0 mayoritariamente | GitHub |
+| Modelos de vision integrados en suites de edicion (por ejemplo, paquetes de IA para darktable) | Colecciones de modelos para revelado | Segun modelo | no aplica | Variable | Distribuciones y repositorios comunitarios |
 
-| Criterio | Duecki/CalibRaw-Artifacts | Descarga directa desde cada upstream |
-|---|---|---|
-| Número de orígenes a gestionar | Uno (7 familias de modelos y 11 archivos de runtime) | Siete o más (GitHub releases, Hugging Face, exportaciones de ONNX Community) |
-| Fijación de versión | Pin por commit SHA de 40 caracteres, con advertencia explícita contra `/main/` | Depende de si el upstream publica revisiones inmutables |
-| Verificación de integridad | SHA-256 de todos los payloads en `SHA256SUMS.txt` | No uniforme entre proyectos |
-| Trazabilidad de licencias | Directorio `licenses/` con avisos; falta el texto de SkySeg y de Depth Anything | Cada proyecto publica la suya, con formatos dispares |
-| Riesgo de desaparición del origen | Reducido mientras el espejo exista | Alto si un release o un repositorio se retira |
-| Actualidad de los artefactos | Depende de que el mantenedor sincronice el espejo | Siempre la última versión publicada |
-| Licencia global | `other` (multi-licencia) | La de cada proyecto por separado |
-
-Comparación entre los dos modelos de profundidad incluidos, que cubren el mismo tipo de tarea en plataformas distintas:
-
-| Criterio | Depth Anything 3 Mono Large | Depth Anything V2 Small FP32 |
-|---|---|---|
-| Plataforma objetivo | Escritorio (Linux, Windows, macOS) | Android |
-| Resolución de entrada | 700x700 | 518 px |
-| Tamaño del fichero | 731 MB | 99 MB |
-| Precisión declarada | no disponible | FP32 |
-| Licencia | Apache-2.0 | Apache-2.0 |
-| Origen de la conversión | no disponible | Export de ONNX Community, revisión `4472b736…` |
-
-No hay datos de precisión ni de rendimiento que permitan comparar cualquiera de estos artefactos con alternativas externas de la misma tarea.
+La comparativa directa es limitada porque CalibRaw-Artifacts no es un modelo unico sino un espejo curado. Su ventaja frente a descargar cada modelo por separado es la fijacion por revision, los digests SHA-256 y el mapa de procedencia; su desventaja es que no ofrece garantias de mantenimiento mas alla de lo que hagan los proyectos upstream.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo generativo de texto. No admite prompts en lenguaje natural, tool calling, agentes ni razonamiento multi-paso. Cualquier expectativa en ese sentido es un error de interpretación del repositorio.
-- No hay información sobre sesgos. Al tratarse de modelos de visión sin documentación de sus datasets de entrenamiento en este repositorio, no se pueden evaluar sesgos demográficos, geográficos o de contenido. BiRefNet y SAM 2.1 dependen de los datos de sus proyectos originales.
-- Riesgo de alucinación: concepto no aplicable a segmentación, profundidad, inpainting o denoising. Sí existen modos de fallo propios: máscaras de sujeto incompletas, bordes imprecisos en objetos finos, mapas de profundidad suavizados en superficies especulares y artefactos de relleno en inpainting.
-- Limitaciones de entrada: Depth Anything V2 Small trabaja a 518 px y Depth Anything 3 Mono Large a 700x700, resoluciones fijas que obligan a redimensionar y pueden degradar el detalle fino.
-- Licencias: el repositorio se declara como `other` a nivel de metadatos de Hugging Face, pero es una colección multi-licencia. RawNIND está bajo GPL-3.0, lo que impone obligaciones de copyleft sobre el software que lo distribuya o lo enlace; BiRefNet y SkySeg U2Net son MIT; SAM 2.1, Depth Anything 3, Depth Anything V2 y Big-LaMa son Apache-2.0. La propia model card indica que no existe una única licencia que sustituya a las condiciones de origen y remite a `licenses/README.md` antes de redistribuir cualquier artefacto.
-- Hueco documental de licencias: los textos de licencia de SkySeg y de los modelos Depth Anything no están todavía en el directorio `licenses/`; sus condiciones se afirman según el fichero `THIRD_PARTY_NOTICES.md` de CalibRaw.
-- Es un espejo de terceros sin autoría sobre los modelos. Cualquier problema de calidad, sesgo o licencia proviene de los proyectos upstream, y la responsabilidad de mantenimiento recae en el autor del espejo.
-- Riesgo de desincronización: al no ser un repositorio upstream, los artefactos pueden quedar desactualizados respecto a nuevas versiones de los proyectos originales.
-- Compatibilidad dependiente del runtime: los modelos ONNX no están vinculados a un sistema operativo ni a un conjunto de instrucciones concreto, pero su funcionamiento real depende del build de ONNX Runtime, de los operadores soportados y del execution provider. Los archivos de runtime incluidos son solo para CPU.
-- Tracción mínima: 0 descargas y 1 like en el momento de la consulta. No hay evidencia pública de uso en producción ni de validación independiente de los artefactos.
-- Fechas de publicación y actualización registradas en 2026, posteriores a las de la mayoría de los artefactos upstream que replica.
-- El repositorio insiste en no usar la rama `/main/` en producción, ya que es mutable; mover una etiqueta o una rama no ofrece la misma garantía de integridad que un commit SHA completo.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes, y no tiene capacidades multilingues.
+- La licencia es mixta y no unificada; antes de redistribuir cualquier artefacto debe consultarse `licenses/README.md` y la licencia upstream correspondiente.
+- Sapiens2 se distribuye bajo la Sapiens2 License, que no es open source: permite uso, modificacion y redistribucion con copia de la licencia, pero prohibe usos como vigilancia, procesamiento biometrico e identificacion de personas.
+- Greycard y RawNIND estan bajo GPL-3.0 / GPL-3.0-or-later, lo que impone obligaciones de copyleft si se integran en una aplicacion distribuida.
+- Los artefactos no fueron creados por el mantenedor del espejo; la calidad, los sesgos y las limitaciones son responsabilidad de cada proyecto upstream.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion (no aplica a vision) ni evaluaciones de robustez en la model card.
+- Algunos artefactos fueron exportados a ONNX por CalibRaw y pueden no coincidir exactamente con las exportaciones oficiales de los autores.
+- El rendimiento depende del execution provider de ONNX Runtime y del hardware; no se publican latencias ni throughput de referencia.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion externa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Duecki/CalibRaw-Artifacts
-- Perfil del autor en Hugging Face: https://huggingface.co/Duecki/models
-- Repositorio principal de CalibRaw: https://git.dueckis.de/duecki/CalibRaw
-- Código de CalibRaw en GitHub: https://github.com/Duecki1/CalibRaw
-- BiRefNet release v1: https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1
-- SAM 2 (Meta): https://github.com/facebookresearch/sam2
-- ONNX Runtime releases (microsoft/onnxruntime): https://github.com/microsoft/onnxruntime/releases
-- Conversión ONNX de SAM 2, revisión `akiyamanx`: URL truncada en la model card, no disponible completa
-- Hilo de presentación de CalibRaw v1.0.0 en discuss.pixls.us: https://discuss.pixls.us/t/calibraw-v1-0-0-raw-editor-gpu-accelerated-linux-focused/60692
-- Ficheros internos de referencia citados en la model card: `ARTIFACTS.md`, `SHA256SUMS.txt`, `licenses/README.md` (dentro del propio repositorio)
+- Proyecto CalibRaw: https://git.dueckis.de/duecki/CalibRaw
+- Mapa de licencias del repositorio: `licenses/README.md` (dentro del repositorio)
+- Procedencia y auditoria de artefactos: `ARTIFACTS.md` (dentro del repositorio)
+- Digests SHA-256: `SHA256SUMS.txt` (dentro del repositorio)
+- Licencia de Sapiens2: `models/sapiens2/LICENSE.md` (dentro del repositorio)
+- ONNX Runtime: https://onnxruntime.ai/

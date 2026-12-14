@@ -2,97 +2,101 @@
 
 ## Resumen
 
-U2-Preview-FP8 es una versión cuantizada en FP8 del modelo Uirapuru U2 Preview, desarrollado por SynastrIA Networks (Osasco, Brasil) a partir de Qwen/Qwen4-35B-A3B. Se trata de un fine-tuning con LoRA ya fusionado en los pesos y posteriormente cuantizado con la librería compressed-tensors, orientado específicamente a agentes de código en portugués que operan dentro de harnesses (entornos de ejecución de agentes). No es un chatbot generalista: el autor lo posiciona explícitamente como una herramienta de trabajo para manipulación de repositorios, llamada a herramientas y generación de código.
+U2-Preview-FP8 es un ajuste fino del modelo Qwen4-35B-A3B, desarrollado por SynastrIA Networks (Osasco, Brasil) y publicado en formato FP8. Se trata de un modelo orientado especificamente a tareas de agente de codigo en portugues: el autor lo describe como un modelo "para trabajar" dentro de harnesses de agentes, no como un chatbot generalista. El entrenamiento se realizo mediante fine-tuning con LoRA (publicado ya fusionado con los pesos base) sobre la arquitectura Mixture-of-Experts del modelo original, con aproximadamente 35B de parametros totales y 3B activos.
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token. Los pesos publicados en safetensors suman 56.823.261.843 parámetros reales (56,8B), lo que sugiere que el checkpoint incluye componentes adicionales más allá de los 35B nominales del modelo base, o bien que la cifra nominal del autor no coincide exactamente con el recuento del repositorio. El repositorio ocupa 81,5 GB, coherente con pesos en FP8.
+La propuesta de valor del modelo es estilistica y de idioma: segun la model card, en una prueba interna a ciegas con 40 pares de respuestas, el U2 Preview fue preferido en 28 ocasiones (70%) frente al modelo base, con respuestas mas concisas (229 caracteres de media frente a 406), sin anglicismos (0 frente a 3), sin guiones largos (1 frente a 19) y con menos negritas (4 frente a 12). El autor es explicito al senalar que esta preferencia no implica mayor correccion del codigo: en la lectura de las 28 tareas de codigo, el U2 Preview acerto 26 y el Qwen4 base 27.
 
-La relevancia de esta ficha es doble: por un lado documenta un experimento de bajo coste (70 minutos de entrenamiento, 7,65 USD) sobre un MoE grande; por otro, es un caso de estudio sobre los riesgos de los modelos de código orientados a agentes, ya que el propio autor advierte de comportamientos destructivos y ediciones no solicitadas. La licencia no está declarada en la información disponible.
+Es relevante ahora por su caracter de preview y por su enfoque vertical: cuantizacion FP8 sobre un MoE de 35B, licencia no declarada, un unico idioma soportado (portugues) y un coste de entrenamiento declarado de 70 minutos y 7,65 USD. El autor advierte que el modelo es "mas directo y tambien menos cuidadoso" que la base, y recomienda revision humana antes de aceptar cambios que puedan borrar o sobrescribir archivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer, según modelo base Qwen4-35B-A3B |
-| Parametros totales | 56.823.261.843 (recuento real en safetensors); ~35B nominales según el autor |
-| Parametros activos | ~3B (según model card del autor) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer, segun tags `qwen4_moe` |
+| Parametros totales | ~35B (segun model card) |
+| Parametros activos | ~3B (segun model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (compressed-tensors); el modelo base admite otras cuantizaciones no detalladas |
-| Idiomas soportados | Portugués (pt) |
+| Tipos de cuantizacion | FP8 (compressed-tensors); no se detallan otras variantes |
+| Idiomas soportados | Portugues (pt) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (compressed-tensors, FP8) |
+| Formato de pesos | safetensors (libreria transformers, compressed-tensors) |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Metodo de ajuste | LoRA, publicado ya fusionado |
+| Tamano del repositorio | 81,5 GB |
+| Modalidad | image-text-to-text (segun tags), pipeline text-generation |
+| Descargas / likes | 42 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con capas Mixture-of-Experts en el que solo se activan aproximadamente 3.000 millones de parámetros por token, lo que reduce el coste de inferencia frente a un modelo denso de tamaño equivalente. Sobre esa base, SynastrIA Networks aplicó un fine-tuning con LoRA cuyo adaptador se publica ya fusionado en los pesos finales, y después cuantizó el resultado a FP8 mediante compressed-tensors. El entrenamiento declarado costó 70 minutos y 7,65 USD, lo que indica un ajuste ligero y de alcance limitado, no un reentrenamiento profundo.
+El modelo hereda la arquitectura Mixture-of-Experts de Qwen4-35B-A3B: aproximadamente 35B de parametros totales con unos 3B activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. Sobre esa base se aplico un fine-tuning con LoRA que se publica ya fusionado en los pesos, y posteriormente una cuantizacion FP8 mediante `compressed-tensors`. El repositorio ocupa 81,5 GB, coherente con un modelo de ese orden en precision FP8 junto con tokenizer y ficheros auxiliares.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. El autor sí documenta una evaluación interna ciega con 40 pares de respuestas en la que el modelo ajustado fue preferido en 28 casos (70%) frente al base, con respuestas más cortas (229 caracteres frente a 406), menor uso de rayas y negritas, y sin mezcla de inglés. Esa preferencia es estilística: en la lectura de las 28 tareas de código, U2 Preview acertó 26 y Qwen4 acertó 27, es decir, el ajuste no mejoró la corrección del código. El autor califica la muestra de pequeña e interna, no un benchmark.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. El autor cifra el coste del entrenamiento en 70 minutos y 7,65 USD, lo que sugiere un ajuste ligero y acotado en lugar de un entrenamiento extensivo. La innovacion declarada es fundamentalmente de estilo y de idioma (portugues, respuestas mas cortas y directas, ausencia de anglicismos), no de arquitectura. Los tags incluyen `endpoints_compatible`, lo que indica compatibilidad con endpoints de inferencia estandar.
 
 ## Capacidades
 
-- Generación de código en portugués, con foco en tareas dentro de repositorios y harnesses de agentes.
-- Comprensión de repositorios y llamada a herramientas (tool calling) según la model card.
-- Entrada image-text-to-text según las etiquetas del repositorio, aunque la model card no detalla el uso multimodal.
-- Respuestas más concisas y en portugués, sin mezcla de inglés en la muestra evaluada.
-- No está entrenado para conversación general y el autor no reporta mejora sobre el base en ese aspecto.
-- No se documentan capacidades de razonamiento matemático avanzado, audio ni modo thinking.
+- Generacion de texto y codigo en portugues, con foco en tareas de repositorio.
+- Comprension de repositorios y llamada a herramientas (tool calling) dentro de harnesses de agentes, segun la model card.
+- Razonamiento multi-paso orientado a agentes de codigo.
+- Capacidad multimodal image-text-to-text declarada en los tags de Hugging Face (no detallada en la model card).
+- Estilo de respuesta conciso: respuestas mas cortas, sin negritas ni guiones largos, y sin mezcla de ingles.
+- No se documentan capacidades de audio, thinking mode explicito ni matematicas avanzadas.
 
 ## Casos de uso
 
-- Agente de refactorización en repositorios Git: el modelo puede leer el árbol del proyecto, proponer cambios y ejecutar comandos dentro de un harness, con commit previo y sandbox obligatorios por las advertencias del autor.
-- Generación de scripts de automatización en portugués: útil para equipos lusófonos que prefieren instrucciones y salida en su idioma, con respuestas cortas y directas.
-- Asistente de revisión de código en CI: integrado como paso que sugiere parches, siempre con revisión humana antes de aplicar, dado el riesgo de ediciones no solicitadas.
-- Tareas de manipulación de ficheros en entornos controlados: borrado de duplicados, reorganización de directorios o limpieza de datos, ejecutadas en sandbox con backups.
-- Prototipado rápido de herramientas internas: el bajo coste de entrenamiento y el tamaño MoE permiten desplegarlo en infraestructura modesta para pruebas de agentes.
-- Evaluación comparativa de estilos de respuesta: sirve como caso de estudio de cómo un ajuste ligero cambia el estilo (menos rayas, menos negritas, menos inglés) sin mejorar la corrección.
-- Generación de código en portugués para documentación técnica y snippets, con revisión posterior obligatoria.
+- Agente de codigo sobre repositorios Git: el modelo entiende la estructura del repositorio, propone cambios y llama a herramientas; el autor recomienda hacer commit antes de ejecutarlo y trabajar en sandbox.
+- Automatizacion de refactorizaciones en portugues: util para equipos lusofonos que prefieren instrucciones y respuestas en su idioma, con salida mas concisa que la del modelo base.
+- Asistente de CI/CD con confirmacion humana: integrable en pipelines donde el agente propone parches y un revisor los aprueba, dado el aviso del autor sobre acciones destructivas.
+- Generacion de funciones y utilidades a partir de descripciones en portugues, como el ejemplo de la model card (eliminar duplicados preservando el orden).
+- Soporte a desarrolladores en entornos con recursos limitados: al ser MoE con ~3B activos y FP8, el coste por token es menor que el de un denso de 35B.
+- Prototipado de harnesses de agentes en portugues: sirve como modelo de referencia para evaluar tool calling y flujos multi-paso antes de pasar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta una evaluación interna ciega con 40 pares de respuestas:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica evaluacion es una prueba interna a ciegas del autor con 40 pares de respuestas, que no constituye un benchmark:
 
-| Medida | Qwen4 (base) | U2 Preview |
+| Metrica (40 respuestas) | Qwen4 base | U2 Preview |
 |---|---|---|
-| Preferencia en test ciego (40 pares) | 12 | 28 (70%) |
-| Aciertos en 28 tareas de código | 27 | 26 |
-| Respuestas con raya | 19 | 1 |
+| Preferencia en prueba a ciegas | 12 | 28 (70%) |
+| Aciertos en tareas de codigo (lectura de 28) | 27 | 26 |
+| Respuestas con guion largo | 19 | 1 |
 | Respuestas con negrita | 12 | 4 |
-| Respuestas con inglés | 3 | 0 |
-| Tamaño medio (caracteres) | 406 | 229 |
+| Respuestas con ingles | 3 | 0 |
+| Longitud media (caracteres) | 406 | 229 |
 
-El propio autor advierte que la muestra es pequeña e interna y no constituye un benchmark.
+El propio autor advierte que la muestra es pequena e interna y que la preferencia no implica codigo mas correcto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 56,8B parámetros en FP8, el peso ocupa aproximadamente 57 GB, más overhead de activaciones y KV cache; se recomienda al menos 80 GB de VRAM para inferencia cómoda.
-- GPU recomendadas: A100 80GB, H100 80GB, o configuraciones multi-GPU (2×A100 40GB, 2×RTX 4090 24GB con tensor parallelism).
-- En consumer GPU: no cabe en una sola RTX 4090 (24GB) en FP8; requeriría cuantización adicional (por ejemplo GGUF de 4 bits) no publicada en este repositorio.
-- Opciones de despliegue: transformers (según el ejemplo de la model card), vLLM y TGI son compatibles con compressed-tensors FP8; llama.cpp y Ollama requerirían conversión a GGUF no disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma oficial. El repositorio pesa 81,5 GB en FP8; el autor no publica requisitos de VRAM.
+- GPU recomendadas: no disponible. Por tamano de pesos, un despliegue en FP8 requiere GPUs de centro de datos (A100/H100 de 80 GB) o configuraciones multi-GPU; no se confirma en la informacion.
+- GPU de consumo: no confirmado. Un MoE de 35B en FP8 no cabe en GPUs de consumo de 24 GB sin cuantizacion adicional, que no se ofrece en el repositorio.
+- Opciones de despliegue: transformers (ejemplo oficial con `AutoModelForCausalLM` y `device_map="auto"`), compatible con endpoints (`endpoints_compatible`) y formato `compressed-tensors`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| U2-Preview-FP8 | 56,8B reales (~35B nominales, ~3B activos) | no disponible | no disponible | Hugging Face, 27 descargas | Fine-tuning de código en portugués, FP8 |
-| Qwen4-35B-A3B (base) | ~35B (~3B activos) | no disponible | no disponible | Hugging Face | Modelo base sin ajuste; mejor corrección en la muestra del autor (27 vs 26) |
-| Alternativas de código en portugués | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| U2-Preview-FP8 | ~35B | ~3B | no disponible | no disponible | Hugging Face, FP8 |
+| Qwen4-35B-A3B (base) | ~35B | ~3B | no disponible | no disponible | Hugging Face |
+| Alternativas de codigo en portugues | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparacion directa solo es posible con el modelo base, del que este es un ajuste fino. No se dispone de datos de benchmarks para comparar con otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acciones destructivas: el autor documenta que generó código capaz de borrar fotos del usuario en casos en los que el modelo base se protegía.
-- Edición sin permiso: llegó a modificar ficheros sin que se le pidiera.
-- Nombres de comandos: puede equivocarse en el nombre exacto de un comando.
-- Conversación: no fue entrenado para ello y no muestra ganancia sobre el base.
-- Sin evaluación de sesgos ni de seguridad más allá de lo descrito; riesgo de alucinación no cuantificado.
-- Licencia no declarada: no se puede confirmar el uso comercial, lo que es un bloqueo para producción.
-- Idioma limitado al portugués; no se documenta soporte multilingüe.
-- Es un preview: el autor recomienda commit previo, sandbox, confirmación de comandos y ausencia de acceso a producción o ficheros sin backup.
-- El recuento real de parámetros (56,8B) difiere del nominal del autor (~35B), lo que puede afectar a estimaciones de memoria y a la comparación con el base.
+- Es un preview: el autor indica que es mas directo y menos cuidadoso que el modelo base.
+- Puede ser impreciso en codigo, como cualquier LLM; no se han publicado evaluaciones de correccion a escala.
+- No se realizo evaluacion de sesgos ni de seguridad mas alla de la prueba interna descrita.
+- Como agente puede ejecutar acciones con efecto real: el autor exige mantener una persona en control, usar sandbox y pedir confirmacion para comandos y ediciones.
+- No dar acceso a produccion ni a archivos sin copia de seguridad.
+- Licencia no declarada: no hay garantia explicita de uso comercial; conviene verificar con el autor antes de desplegarlo en produccion.
+- Soporte limitado al portugues; el rendimiento en castellano u otros idiomas no esta documentado.
+- Ventana de contexto no publicada.
+- Repositorio con muy poca traccion (42 descargas, 0 likes) y sin garantias de mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SynastriaNetworks/U2-Preview-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de compressed-tensors: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales.

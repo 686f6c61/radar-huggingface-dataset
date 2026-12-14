@@ -2,121 +2,127 @@
 
 ## Resumen
 
-Mistral Multimodal Embed (nombre en clave Clipstral) es un codificador dual de 1,24B parámetros desarrollado por Mistral AI que proyecta imágenes, vídeos y texto multilingüe en un único espacio de embeddings compartido de 1.024 dimensiones. El modelo resuelve el problema de la búsqueda y clasificación multimodal unificada: permite recuperación texto-imagen, texto-vídeo, vídeo-texto e imagen-texto, además de clasificación zero-shot y curación de datasets, todo con un solo modelo y un mismo espacio vectorial.
+Mistral Multimodal Embed (nombre en clave Clipstral) es un codificador dual de pesos abiertos desarrollado por Mistral AI que proyecta imagenes, videos y texto multilingue a un unico espacio de embeddings compartido de 1.024 dimensiones. Con 1.24B parametros, resuelve el problema de la busqueda y clasificacion multimodal unificada: un mismo vector sirve para recuperacion texto-imagen, texto-video, busqueda visual inversa, clasificacion zero-shot y curacion de datasets como deduplicacion o filtrado de pares mal emparejados.
 
-La relevancia del modelo reside en su relación entre tamaño y rendimiento: con 1,24B parámetros supera a codificadores abiertos de hasta 4B en recuperación de imagen y vídeo bajo un protocolo zero-shot de 37 benchmarks. Incorpora procesamiento a resolución y relación de aspecto nativas (estable entre 224 y 1036 px), un codificador espaciotemporal ligero de 4 capas para vídeo (16 fotogramas por clip) y una torre de texto con tokenizador multilingüe de 131.000 entradas.
+El repositorio concreto que nos ocupa (Hyphonical/Mistral-Multimodal-Embed-1B-Burn) no es el modelo original, sino una conversion de los pesos identicos al modelo upstream al formato nativo `.bpk` de Burn, dividida por modalidad (Text, Image, Video) para su uso con el runtime Bise. Es, por tanto, una distribucion de inferencia alternativa, no una variante reentrenada.
 
-El paquete publicado en Hugging Face es autocontenido: incluye pesos, tokenizador, procesador de imagen y todo el código de inferencia personalizado. La arquitectura es un transformer de codificador dual con atención conjunta sobre los tokens de parche de todos los fotogramas en la rama de vídeo. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+Su relevancia actual radica en que, entre los modelos de hasta 4B parametros, Clipstral se posiciona como el mejor recuperador de imagen y video del conjunto evaluado, con un tamano compacto que permite indexar colecciones grandes en una sola GPU NVIDIA H100. La licencia Apache 2.0 facilita su adopcion comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador dual (dual encoder) con vision transformer por fotograma y codificador espaciotemporal de 4 capas para vídeo |
-| Parámetros totales | 1,24B |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Sin límite fijo de contexto en la torre de texto; vídeo entrenado y evaluado con 16 fotogramas por clip |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Multilingüe (tokenizador de 131.000 entradas); evaluación en 36 idiomas (XM3600) |
+| Arquitectura | Codificador dual (dual encoder) con torre de vision, torre de texto y encoder espacio-temporal de video |
+| Parametros totales | 1.24B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | sin limite fijo en la torre de texto (tokenizer multilingue de 131k entradas); video: 16 frames por clip en entrenamiento y evaluacion |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | multilingue (evaluado en XM3600, 36 idiomas); lista completa no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repo de 2,5 GB con pesos, tokenizador, procesador de imagen y código de inferencia) |
-| Dimensión del embedding | 1.024 |
-| Resolución de imagen | Nativa, estable entre 224 y 1036 px |
-| Pipeline | feature-extraction |
+| Formato de pesos | `.bpk` (formato nativo de Burn); pesos originales del upstream en el repo de Mistral |
+| Dimension del embedding | 1.024 |
+| Resolucion de imagen | nativa, estable de 224 a 1036 px |
+| Tamano del repo | 5.0 GB |
 
 ## Arquitectura y entrenamiento
 
-Clipstral es un codificador dual que mapea texto multilingüe, imágenes y vídeos a un espacio compartido de 1.024 dimensiones. La rama visual procesa cada imagen a su resolución y relación de aspecto nativas mediante un vision transformer, lo que mantiene la precisión estable entre 224 y 1036 px. Para vídeo, un codificador espaciotemporal ligero de 4 capas atiende conjuntamente a los tokens de parche de todos los fotogramas del clip (16 fotogramas en entrenamiento y evaluación). La torre de texto emplea un tokenizador multilingüe de 131.000 entradas y no impone un límite fijo de contexto.
+Clipstral es un codificador dual: una torre de texto y una torre de vision que se entrenan de forma contrastiva para alinear sus representaciones en un espacio comun de 1.024 dimensiones. La torre de vision procesa cada imagen a su resolucion y relacion de aspecto nativas, lo que mantiene la precision estable en el rango de 224 a 1036 px sin necesidad de redimensionados agresivos. Para video, se anade un encoder espacio-temporal ligero de 4 capas sobre el transformer de vision por frame que atiende conjuntamente a los tokens de parche de todos los fotogramas del clip (16 frames).
 
-El entrenamiento es de tipo contrastivo (etiqueta `mistral_contrastive` en el repo), optimizando la proximidad entre pares texto-visual correspondientes en el espacio compartido. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esos datos no están disponibles en la información proporcionada. La innovación destacable es la eficiencia: los vídeos solo añaden un codificador de 4 capas sobre el vision transformer por fotograma, lo que permite indexar colecciones grandes de imagen y vídeo en una única NVIDIA H100.
+La torre de texto emplea un tokenizer multilingue de 131.000 entradas y no impone un limite fijo de contexto. El entrenamiento es contrastivo (el tag `mistral_contrastive` lo confirma), con datos multilingues que cubren al menos 36 idiomas segun la evaluacion en XM3600. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO; al tratarse de un modelo de embeddings, estas tecnicas de alineacion no serian el mecanismo habitual.
+
+La innovacion destacable es la combinacion de resolucion nativa variable, encoder de video ligero y un unico espacio de embeddings que sirve simultaneamente para retrieval y clasificacion zero-shot en tres modalidades.
 
 ## Capacidades
 
-- Generación de embeddings multimodales en un espacio compartido de 1.024 dimensiones para texto, imagen y vídeo.
-- Recuperación texto-imagen y texto-vídeo (búsqueda directa).
-- Recuperación imagen-texto y vídeo-texto (búsqueda inversa).
-- Búsqueda visual usando una imagen o un vídeo como consulta.
-- Clasificación zero-shot de imágenes y vídeos.
-- Curación de datasets: deduplicación y filtrado de pares texto-visual mal emparejados.
-- Soporte multilingüe: evaluación en 36 idiomas (XM3600) con rendimiento estable entre inglés y no inglés.
-- Procesamiento a resolución y relación de aspecto nativas, con robustez entre 224 y 1036 px.
-- Procesamiento de vídeo con atención conjunta sobre 16 fotogramas por clip.
-- Capacidad de texto largo: recuperación sobre leyendas largas (DOCCI, ActivityNet Captions, PVD, DiDeMo).
-- No se menciona soporte de tool calling, function calling ni razonamiento multi-paso; el modelo es un codificador, no un generador.
+- Generacion de embeddings multimodales unificados para texto, imagen y video en un espacio compartido de 1.024 dimensiones.
+- Recuperacion texto-imagen y texto-video (y las direcciones inversas).
+- Busqueda visual usando una imagen o un video como consulta.
+- Clasificacion zero-shot de imagenes y videos.
+- Curacion de datasets: deduplicacion, filtrado de pares texto-imagen mal emparejados.
+- Procesamiento de texto multilingue de longitud variable sin limite fijo de contexto.
+- Manejo de resoluciones de imagen nativas y relaciones de aspecto arbitrarias.
+- Soporte de captions largos (evaluado en DOCCI, ActivityNet Captions, PVD y DiDeMo).
+- No es un modelo generativo: no produce texto, codigo ni razonamiento; su salida son vectores.
+- No se documenta soporte de tool calling ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Motor de búsqueda visual empresarial: indexar un catálogo de imágenes o vídeos y permitir consultas en lenguaje natural multilingüe. El espacio compartido de 1.024 dimensiones y la resolución nativa permiten recuperar resultados precisos sin reescalar los activos.
-- Moderación y curación de datasets: detectar pares texto-imagen o texto-vídeo mal emparejados y duplicados antes de entrenar otros modelos. La capacidad de clasificación zero-shot permite filtrar categorías no deseadas sin etiquetado previo.
-- Búsqueda en archivos audiovisuales: recuperación texto-vídeo sobre clips de 16 fotogramas, adecuada para localizar escenas concretas en bibliotecas de vídeo mediante descripciones textuales.
-- Clasificación zero-shot de contenido visual: etiquetar imágenes y vídeos en categorías definidas en tiempo de inferencia, útil en pipelines de ingestión de contenido donde las taxonomías cambian con frecuencia.
-- Recomendación multimodal: usar embeddings compartidos para calcular similitud entre consultas de texto, imágenes de producto y vídeos promocionales en un mismo espacio vectorial.
-- Búsqueda multilingüe transfronteriza: consultas en 36 idiomas contra un catálogo visual único, con rendimiento comparable entre inglés y otros idiomas (59,7 R@1 en no inglés frente a 57,8 en inglés en XM3600).
-- Deduplicación a escala: indexar grandes colecciones en una sola NVIDIA H100 gracias al reducido tamaño del codificador de vídeo y a los 1,24B parámetros totales.
+- Busqueda semantica de imagenes en una biblioteca corporativa: se indexan los embeddings de todas las imagenes una sola vez y se consulta con texto en lenguaje natural; el modelo es adecuado porque un unico espacio de 1.024 dimensiones evita mantener indices separados por modalidad.
+- Recuperacion de fragmentos de video por descripcion: dado un clip de 16 frames, el encoder espacio-temporal permite localizar escenas descritas textualmente en archivos de video, util para archivos audiovisuales y produccion.
+- Clasificacion zero-shot de catalogos visuales: sin entrenar un clasificador especifico, se comparan los embeddings de las imagenes contra los de las etiquetas textuales de categoria, lo que agilita el etiquetado de inventarios nuevos.
+- Deduplicacion y limpieza de datasets multimodales: se calculan embeddings de todo el corpus y se eliminan pares duplicados o mal alineados comparando distancias, reduciendo el ruido antes de entrenar otros modelos.
+- Moderacion y filtrado de contenido visual: comparar embeddings de imagenes entrantes contra un conjunto de referencia de contenido no deseado para un primer cribado automatizado.
+- Busqueda visual inversa en aplicaciones de comercio: el usuario sube una foto y el sistema devuelve productos similares consultando el indice de embeddings de imagen.
+- Sistemas de recomendacion multimodal: combinar embeddings de texto de resenas con embeddings de imagen de producto para calcular similitud entre items.
+- Indexacion a gran escala en una sola GPU: los 1.24B parametros y el encoder de video ligero permiten indexar colecciones grandes en una NVIDIA H100, lo que encaja en pipelines de datos por lotes.
 
 ## Benchmarks y rendimiento
 
-Protocolo zero-shot: 37 benchmarks (6 de recuperación de imagen, 18 de clasificación de imagen, 5 de recuperación de vídeo, 8 de clasificación de vídeo), evaluados a 224, 336, 672 y 1036 px con tres transformaciones de entrada, conservando la mejor puntuación por dataset. Recuperación medida como R@1 promediada en ambas direcciones; clasificación como top-1.
+Resultados del protocolo zero-shot del autor: 37 benchmarks (6 de retrieval de imagen, 18 de clasificacion de imagen, 5 de retrieval de video, 8 de clasificacion de video), cada modelo evaluado a 224, 336, 672 y 1036 px con tres transformaciones de entrada, conservando la mejor puntuacion por dataset. Retrieval es R@1 promediado en ambas direcciones; clasificacion es top-1.
 
-| Modelo | Parámetros | Recuperación imagen | Clasificación imagen | Recuperación vídeo | Clasificación vídeo |
+| Modelo | Parametros | Retrieval imagen | Clasificacion imagen | Retrieval video | Clasificacion video |
 |---|---|---|---|---|---|
-| **Clipstral** | 1,24B | **80,2** | 79,2 | **64,0** | 57,0 |
-| PE-Core-L | 0,67B | 67,9 | 78,8 | 55,4 | 52,5 |
-| PE-Core-G | 2,42B | 71,0 | **81,6** | 60,9 | 55,1 |
-| MetaCLIP 2-H | 1,86B | 74,0 | 76,2 | 46,0 | 48,1 |
-| MetaCLIP 2-bigG | 3,63B | 75,5 | 79,1 | 46,6 | 49,7 |
-| SigLIP2-So400m | 1,14B | 73,1 | 77,9 | 46,7 | 49,3 |
-| SigLIP2-g | 1,87B | 73,4 | 78,4 | 47,4 | 50,0 |
-| TIPSv2-L | 0,49B | 60,1 | 67,4 | 43,6 | 39,2 |
-| TIPSv2-g | 1,53B | 62,3 | 69,7 | 47,4 | 41,2 |
-| VideoPrism-LvT-L | 0,58B | – | – | 58,5 | 51,5 |
-| EmbeddingGemma 2 | 0,44B | 75,8 | 69,0 | 61,0 | 49,9 |
-| C-RADIOv4-So400m | 1,15B | 75,1 | 76,1 | 46,4 | 46,8 |
-| C-RADIOv4-H | 1,37B | 75,6 | 77,3 | 47,5 | 47,6 |
-| Qwen3-VL-Embedding-2B | 2,13B | 77,5 | 69,5 | 61,9 | **57,8** |
-| Qwen3-VL-Embedding-8B (referencia) | 8,14B | 82,7 | 72,9 | 66,2 | 61,7 |
+| **Clipstral** | 1.24B | **80.2** | 79.2 | **64.0** | 57.0 |
+| PE-Core-L | 0.67B | 67.9 | 78.8 | 55.4 | 52.5 |
+| PE-Core-G | 2.42B | 71.0 | **81.6** | 60.9 | 55.1 |
+| MetaCLIP 2-H | 1.86B | 74.0 | 76.2 | 46.0 | 48.1 |
+| MetaCLIP 2-bigG | 3.63B | 75.5 | 79.1 | 46.6 | 49.7 |
+| SigLIP2-So400m | 1.14B | 73.1 | 77.9 | 46.7 | 49.3 |
+| SigLIP2-g | 1.87B | 73.4 | 78.4 | 47.4 | 50.0 |
+| TIPSv2-L | 0.49B | 60.1 | 67.4 | 43.6 | 39.2 |
+| TIPSv2-g | 1.53B | 62.3 | 69.7 | 47.4 | 41.2 |
+| VideoPrism-LvT-L | 0.58B | – | – | 58.5 | 51.5 |
+| EmbeddingGemma 2 | 0.44B | 75.8 | 69.0 | 61.0 | 49.9 |
+| C-RADIOv4-So400m | 1.15B | 75.1 | 76.1 | 46.4 | 46.8 |
+| C-RADIOv4-H | 1.37B | 75.6 | 77.3 | 47.5 | 47.6 |
+| Qwen3-VL-Embedding-2B | 2.13B | 77.5 | 69.5 | 61.9 | **57.8** |
+| Qwen3-VL-Embedding-8B (referencia) | 8.14B | 82.7 | 72.9 | 66.2 | 61.7 |
 
-En negrita: mejor entre modelos de hasta 4B; subrayado: segundo mejor. Qwen3-VL-Embedding y EmbeddingGemma 2 usan instrucciones ajustadas por tarea.
+En negrita el mejor de los modelos de hasta 4B; subrayado el segundo. Qwen3-VL-Embedding y EmbeddingGemma 2 usan instrucciones ajustadas a tarea.
 
-Evaluaciones específicas adicionales:
+Evaluaciones focalizadas:
 
-- Leyendas largas: mejor R@1 medio entre modelos de hasta 4B en el conjunto DOCCI, ActivityNet Captions, PVD y DiDeMo (71,2 frente a 69,8 de Qwen3-VL-Embedding-2B y 69,7 de EmbeddingGemma 2).
-- Recuperación multilingüe: 59,7 R@1 global en XM3600 (36 idiomas), el mejor entre modelos de hasta 4B; 59,7 en los 35 idiomas no ingleses frente a 57,8 en inglés.
-- Robustez de resolución: el rendimiento se mantiene estable entre 224 y 1036 px.
+- Captions largos (DOCCI, ActivityNet Captions, PVD, DiDeMo): R@1 medio de 71.2 para Clipstral, frente a 69.8 de Qwen3-VL-Embedding-2B y 69.7 de EmbeddingGemma 2.
+- Retrieval multilingue (XM3600, 36 idiomas): 59.7 R@1 global, segundo mejor resultado del conjunto segun el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,24B parámetros, en precisión de 16 bits los pesos ocupan aproximadamente 2,5 GB, y el repo completo pesa 2,5 GB.
-- GPU recomendadas: NVIDIA H100 para indexación de grandes colecciones de imagen y vídeo, según la model card; el tamaño reducido sugiere viabilidad en GPUs de gama alta con menos memoria, aunque no se proporcionan cifras concretas.
-- GPU de consumo: no se especifica compatibilidad; el tamaño de 1,24B parámetros y 2,5 GB de repo hacen plausible su ejecución en GPUs de consumo con memoria suficiente, pero no hay confirmación en la información disponible.
-- Opciones de despliegue: la librería es `transformers` con código personalizado (`custom_code`) y compatibilidad con `sentence-transformers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la model card remite al paper para las mediciones de throughput; no se ofrecen cifras en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita. Con 1.24B parametros y pesos en precision completa, el modelo ronda los 2,5 GB; el repo en formato `.bpk` ocupa 5,0 GB.
+- GPU recomendadas: el autor indica que colecciones grandes de imagen y video pueden indexarse en una sola NVIDIA H100.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; por tamano, seria plausible en tarjetas con 8-12 GB, pero no hay datos oficiales.
+- Opciones de despliegue: runtime Burn con el formato `.bpk` y la herramienta Bise; el paquete incluye tokenizer, procesador de imagen y codigo de inferencia propio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: las mediciones de throughput estan en el paper, pero no se reproducen en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Recuperación imagen | Recuperación vídeo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Clipstral | 1,24B | 80,2 | 64,0 | Apache 2.0 | Hugging Face |
-| Qwen3-VL-Embedding-2B | 2,13B | 77,5 | 61,9 | No disponible | Hugging Face |
-| SigLIP2-g | 1,87B | 73,4 | 47,4 | No disponible | Hugging Face |
-| PE-Core-G | 2,42B | 71,0 | 60,9 | No disponible | Hugging Face |
-| EmbeddingGemma 2 | 0,44B | 75,8 | 61,0 | No disponible | Hugging Face |
+| Criterio | Clipstral | SigLIP2-g | Qwen3-VL-Embedding-2B | EmbeddingGemma 2 |
+|---|---|---|---|---|
+| Parametros | 1.24B | 1.87B | 2.13B | 0.44B |
+| Retrieval imagen (R@1) | 80.2 | 73.4 | 77.5 | 75.8 |
+| Retrieval video (R@1) | 64.0 | 47.4 | 61.9 | 61.0 |
+| Clasificacion imagen (top-1) | 79.2 | 78.4 | 69.5 | 69.0 |
+| Modalidades | texto, imagen, video | texto, imagen | texto, imagen, video | texto, imagen |
+| Licencia | Apache 2.0 | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion |
+| Formato de pesos | `.bpk` (Burn) | safetensors (habitual) | safetensors (habitual) | safetensors (habitual) |
 
-Clipstral lidera la recuperación de imagen y vídeo entre los modelos de hasta 4B comparados, con un tamaño intermedio (1,24B) frente a alternativas de 0,44B a 3,63B. En clasificación de imagen queda por detrás de PE-Core-G (81,6 frente a 79,2) y en clasificación de vídeo por detrás de Qwen3-VL-Embedding-2B (57,8 frente a 57,0). La licencia Apache 2.0 es una ventaja frente a alternativas cuya licencia no se detalla en la información disponible.
+Clipstral lidera el retrieval en ambas modalidades entre los modelos de hasta 4B y queda segundo en clasificacion, solo por detras de PE-Core-G (2.42B) en imagen y de Qwen3-VL-Embedding-2B en video. Frente a SigLIP2-g, gana con menos parametros y anade video nativo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información proporcionada; al ser un modelo entrenado con datos web multimodales, es probable que herede sesgos de representación, pero no hay confirmación oficial.
-- Riesgo de alucinación: al ser un codificador y no un generador, no produce texto; el riesgo se traslada a falsos positivos en recuperación y clasificación, especialmente en pares texto-visual ambiguos.
-- Limitaciones de contexto o idioma: la torre de texto no tiene límite fijo declarado, pero el rendimiento multilingüe se evalúa en 36 idiomas; idiomas fuera de esa cobertura pueden degradarse.
-- Vídeo: el modelo se entrena y evalúa con 16 fotogramas por clip; clips más largos requieren muestreo y pueden perder información temporal.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales.
-- Caveats para producción: el repo requiere código personalizado (`custom_code`) y no se documentan opciones de cuantización ni despliegue con servidores de inferencia estándar; el rendimiento de throughput debe consultarse en el paper antes de dimensionar infraestructura.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica una adopción aún nula y ausencia de validación comunitaria.
+- No es un modelo generativo: no produce texto, codigo ni razonamiento; cualquier expectativa en ese sentido es un error de uso.
+- Este repositorio concreto es una conversion de pesos al formato Burn (`.bpk`), no el modelo upstream; requiere el runtime Bise y no es directamente compatible con transformers estandar pese al tag `transformers`.
+- El tag `custom_code` implica que la carga requiere codigo de inferencia propio incluido en el repo, lo que complica la integracion con pipelines convencionales.
+- Riesgo de sesgo: los datos de entrenamiento no se detallan, por lo que no se puede auditar la representacion de grupos, culturas o idiomas minoritarios; los resultados en XM3600 son un promedio y pueden ocultar diferencias por idioma.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de falsos positivos en retrieval y clasificacion con umbrales mal calibrados.
+- El rendimiento de video se evalua con clips de 16 frames; secuencias mas largas requieren segmentacion y agregacion externa.
+- La lista completa de idiomas soportados no esta disponible; solo se confirma la evaluacion en 36 idiomas.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia de los datos de entrenamiento del modelo upstream para cumplimiento.
+- El repositorio tiene muy pocas descargas (56) y cero likes, lo que sugiere escasa validacion por parte de la comunidad; conviene probarlo en el caso de uso concreto antes de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hyphonical/Mistral-Multimodal-Embed-1B-Burn
+- Repositorio Hugging Face: https://huggingface.co/Hyphonical/Mistral-Multimodal-Embed-1B-Burn
 - Paper: https://arxiv.org/abs/2611.40240
-- Blog post: https://mistral.ai/news/mistral-multimodal-embed
-- GitHub: https://github.com/mistralai/mistral-multimodal-embed
+- Blog de Mistral: https://mistral.ai/news/mistral-multimodal-embed
+- GitHub del modelo upstream: https://github.com/mistralai/mistral-multimodal-embed
+- Runtime Bise: https://github.com/Hyphonical/Bise

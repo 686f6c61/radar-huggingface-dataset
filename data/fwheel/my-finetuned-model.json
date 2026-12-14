@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "fwheel/my-chinese-emotion-qwen",
+  "renamed_at": "2026-12-14T12:21:10.815Z",
   "benchmarks": [],
   "sources": []
 }

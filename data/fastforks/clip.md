@@ -2,99 +2,114 @@
 
 ## Resumen
 
-`fastforks/clip` es un repositorio de model card (sin pesos alojados) que distribuye los image towers de CLIP (Radford et al., 2021) en el formato de `timm`, empaquetados para su uso con la librería `fastforks`. Incluye los pesos originales de OpenAI, de OpenCLIP (entrenados sobre LAION-2B y DataComp-1B) y de Apple DFN, todos ellos publicados originalmente por sus autores y verificados mediante SHA-256 por `fastforks`. El modelo resuelve la extracción de características visuales densas y pooled a partir de una única imagen RGB.
+`fastforks/clip` es un repositorio de tarjetas de modelo (no aloja pesos) que distribuye y verifica los pesos de las torres de imagen de CLIP en formato `timm`. CLIP (Radford et al., 2021) es un modelo de visión-lenguaje contrastivo cuyo codificador de imagen produce representaciones densas de parches y un vector global de imagen, útiles como backbone para tareas de extracción de características, clasificación lineal, recuperación multimodal y pipelines de visión por computador.
 
-La relevancia de este repositorio es de infraestructura más que de investigación: no propone un modelo nuevo, sino que estandariza el acceso reproducible a una familia de backbones ViT ampliamente utilizados como extractores de features en pipelines de visión (búsqueda multimodal, clasificación con cabezas lineales, retrieval, clustering). Ofrece dos backends (`portable` y `kernels`) con kernels optimizados para CUDA, y admite entradas de tamaño arbitrario H x W >= 1, redimensionando o rellenando internamente.
+El repositorio agrupa diez variantes de pesos procedentes de OpenAI, OpenCLIP (LAION-2B y DataComp-1B) y Apple DFN, con arquitecturas ViT-B/16, ViT-L/14 y ViT-H/14, en resoluciones de 224 y 336 píxeles. La librería `fastforks` descarga los pesos originales desde los repositorios de `timm` y los valida contra hashes SHA-256, ofreciendo dos backends de ejecución (`portable` y `kernels`).
 
-La familia cubre variantes ViT-B/16, ViT-L/14 (224 y 336) y ViT-H/14 (224 y 378) con distintos corpus de entrenamiento. La licencia es mixta: las variantes OpenAI, LAION-2B y DataComp-1B son MIT y permiten uso comercial; las variantes Apple DFN quedan bajo `LicenseRef-Apple-AMLR` y no autorizan uso comercial según la tabla del autor.
+Es relevante porque unifica en una sola tarjeta el acceso a variantes de CLIP con licencias distintas, incluyendo una tabla explícita de uso comercial por variante, algo poco habitual en la distribución de estos pesos. El modelo no genera texto: es un extractor de características de imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) tipo CLIP image tower, con atención global y proyección final |
-| Parametros totales | No disponible de forma agregada; varía por variante (ViT-B/16, ViT-L/14, ViT-H/14) |
+| Arquitectura | Vision Transformer (ViT) tipo CLIP; variantes B/16, L/14 y H/14 |
+| Parametros totales | No disponible de forma agregada; depende de la variante (ViT-B, ViT-L, ViT-H) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; entrada de imagen de cualquier H x W >= 1 (probado hasta 3000x4000) |
-| Tipos de cuantizacion | No disponible (la model card menciona ejecución en fp16 en pruebas, pero no enumera cuantizaciones soportadas) |
-| Idiomas soportados | No disponible (modelo de visión; no procesa texto) |
-| Licencia | Mixta: MIT para variantes OpenAI, LAION-2B y DataComp-1B; `LicenseRef-Apple-AMLR` (sin uso comercial) para variantes DFN. Código: Apache-2.0 |
-| Formato de pesos | safetensors (pesos de los autores, no alojados en este repo) |
+| Longitud de contexto | No aplica (modelo de imagen; entrada H x W >= 1, probado hasta 3000x4000) |
+| Tipos de cuantizacion | No disponible (la tarjeta menciona ejecución en fp16 y fp32) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Mixta: MIT para variantes OpenAI, LAION-2B y DataComp-1B; LicenseRef-Apple-AMLR para variantes DFN (sin uso comercial). Codigo Apache-2.0 |
+| Formato de pesos | safetensors (alojados en los repositorios `timm` originales, no en este repo) |
 
 ## Arquitectura y entrenamiento
 
-Cada variante es un image tower de CLIP basado en ViT con parches de 16 o 14 píxeles y resolución nativa de 224, 336 o 378. El modelo devuelve `last_hidden_state` (tokens densos de parche más token CLS), `pooler_output` (token CLS post-LayerNorm antes de la proyección, con QuickGELU en los pesos OpenAI y DFN) y `hidden_states`. No incluye el text tower: es exclusivamente un extractor de features visuales.
+Cada variante es una torre de imagen de tipo Vision Transformer con atención completa sobre parches. La salida incluye `last_hidden_state` (tokens de parche densos), `pooler_output` (token cls tras LayerNorm, antes de la proyección) y `hidden_states`. Las variantes OpenAI y DFN emplean activación QuickGELU; las de OpenCLIP usan la configuración estándar de `timm`. El modelo acepta imágenes de cualquier tamaño H x W mayor o igual a 1, redimensionando o rellenando internamente.
 
-Los datos de entrenamiento no los declara el autor del repositorio; se heredan de cada checkpoint original: OpenAI CLIP (datos propios no especificados), OpenCLIP sobre LAION-2B y DataComp-1B, y Apple DFN sobre corpus no detallados en la información disponible. No hay información sobre RLHF, DPO ni ajuste fino posterior en esta ficha. La innovación técnica del paquete `fastforks` es la verificación por SHA-256 de los pesos de terceros, el soporte de entradas de tamaño arbitrario con resize/pad interno y un backend `kernels` con kernels CUDA propios que, según la model card, acelera la inferencia frente al backend `portable` y frente a la implementación original (los valores concretos de speed-up no están completos en la información proporcionada).
+Los datos de entrenamiento no los declara el autor de esta tarjeta; se remiten a los pesos originales: OpenAI CLIP, OpenCLIP sobre LAION-2B y DataComp-1B, y Apple DFN. No se documenta en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF/DPO (no aplica a un modelo contrastivo de imagen). La innovación destacable de esta distribución es la verificación por SHA-256 de los pesos y la disponibilidad de dos backends, `portable` y `kernels`, con aceleración medida sobre el backend original.
 
 ## Capacidades
 
-- Extracción de características visuales densas (tokens de parche) y pooled (token CLS) de una imagen RGB.
-- Soporte de resolución de entrada arbitraria H x W >= 1, con redimensionado o padding interno.
-- Selección de variante según compromiso precisión/coste: B/16, L/14 y H/14, con resolución nativa 224, 336 o 378.
-- Backends `portable` (PyTorch) y `kernels` (kernels CUDA optimizados).
-- Salidas múltiples: `last_hidden_state`, `pooler_output`, `hidden_states`.
-- Verificación de integridad de pesos mediante SHA-256.
-- No soporta texto, tool calling, agentes, razonamiento multi-paso ni generación: es un backbone de features.
+- Extracción de características de imagen: representación global (`pooler_output`) y tokens densos por parche (`last_hidden_state`).
+- Backbone para clasificación lineal, detección, segmentación y tareas densas que requieran features por parche.
+- Recuperación imagen-texto cuando se empareja con la torre de texto correspondiente (no incluida en este repo).
+- Procesamiento de imágenes de alta resolución: probado hasta 3000x4000 píxeles con consumo de memoria contenido.
+- Soporte de dos backends: `portable` (portátil, fp16/fp32) y `kernels` (acelerado).
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no aplica (modelo de visión).
 
 ## Casos de uso
 
-- Búsqueda y retrieval imagen-imagen: usar `pooler_output` como embedding global y comparar por similitud coseno para construir índices vectoriales de catálogos visuales; la variante L/14 o H/14 mejora la discriminación semántica frente a B/16.
-- Clasificación con cabezas lineales: congelar el backbone y entrenar un clasificador ligero sobre `pooler_output`, aprovechando que los pesos OpenAI y LAION-2B son MIT y permiten uso comercial.
-- Segmentación y detección asistida: emplear `last_hidden_state` (tokens de parche) como features densas para cabezas de segmentación o como entrada a modelos de detección open-vocabulary.
-- Deduplicación y clustering de imágenes a gran escala: extraer embeddings con la variante B/16 (menor coste) y agrupar por similitud; útil en curación de datasets.
-- Control de calidad visual en pipelines de producción: detectar imágenes fuera de distribución comparando embeddings contra un conjunto de referencia, con entrada de tamaño arbitrario sin recortes previos.
-- Análisis de imágenes de alta resolución (documentos, satélite, radiología): la admisión de entradas hasta 3000x4000 sin redimensionar externamente permite procesar detalles finos que se perderían con un resize a 224.
-- Extracción de features para modelos multimodales posteriores: usar el image tower como codificador visual congelado en arquitecturas que alinean imagen y texto.
+- Búsqueda visual y recuperación de imágenes: usar `pooler_output` como embedding para indexar un catálogo y hacer búsqueda por similitud coseno; adecuado por la calidad de los pesos CLIP y la posibilidad de procesar imágenes grandes.
+- Clasificación de imágenes con pocas etiquetas: entrenar una regresión logística sobre los embeddings de `clip-b16-laion2b` o `clip-l14-openai` para clasificación zero-shot o few-shot en dominios concretos.
+- Moderación de contenido visual: extraer features de imágenes subidas por usuarios y compararlas contra embeddings de referencia para detectar contenido no deseado.
+- Segmentación y detección densa: emplear `last_hidden_state` como backbone en arquitecturas tipo Mask2Former o DETR, aprovechando los tokens por parche.
+- Preprocesado en pipelines multimodales: generar embeddings de imagen para alimentar un LLM multimodal o un sistema RAG visual, usando la variante con licencia MIT (`clip-l14-datacompxl` o `clip-b16-openai`).
+- Deduplicación y clustering de imágenes: agrupar imágenes similares en un dataset mediante embeddings y técnicas de clustering, con la variante ViT-H/14 para mayor calidad si la licencia lo permite.
+- Análisis de imágenes de alta resolución: procesar fotografías de 3000x4000 píxeles con `clip-b16-laion2b` (1,7 GiB de pico) en GPUs de consumo como la RTX 5060 Ti de 16 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K ni métricas de retrieval tipo ImageNet zero-shot) en la información disponible. La model card incluye mediciones de velocidad y memoria para features sintéticas a 224x224 y para entradas de 3000x4000, pero los valores numéricos de la tabla de speed-up están truncados en la información proporcionada y no se reproducen aquí para no inventar cifras.
+La tarjeta proporciona datos de velocidad y memoria sobre imágenes sintéticas de 224x224, pero la información disponible está truncada y no incluye la tabla completa ni resultados de benchmarks estándar (MMLU, ImageNet, etc.). Los datos parciales de memoria pico por variante con entrada de 3000x4000 en fp16 son:
+
+| Variante | Memoria pico asignada (GiB) | Memoria reservada (GiB) |
+|---|---|---|
+| clip-b16-laion2b | 1,7 | 1,9 |
+| clip-b16-openai | 1,9 | 2,2 |
+| clip-h14-378-dfn5b | 4,5 | 5,0 |
+| clip-h14-dfn5b | 4,5 | 5,0 |
+| clip-h14-laion2b | 3,9 | 4,4 |
+| clip-l14-336-openai | 3,4 | 3,6 |
+| clip-l14-datacompxl | 2,9 | 3,2 |
+| clip-l14-dfn2b | 3,4 | 3,7 |
+| clip-l14-laion2b | 2,9 | 3,2 |
+| clip-l14-openai | 3,4 | 3,7 |
+
+No se han publicado resultados de benchmarks de precisión (ImageNet, retrieval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en pruebas del autor (fp16, backend `portable`, RTX 5060 Ti 16 GB, entrada 3000x4000): `clip-b16-laion2b` 1,7 GiB pico asignado (1,9 reservado); `clip-b16-openai` 1,9 GiB (2,2); `clip-l14-*` entre 2,9 y 3,4 GiB (3,2-3,7); `clip-h14-*` entre 3,9 y 4,5 GiB (4,4-5,0).
-- Cabe en GPU de consumo: sí, todas las variantes probadas caben en una RTX 5060 Ti de 16 GB a 3000x4000 en fp16; a 224x224 el consumo es sustancialmente menor.
-- GPU recomendadas: RTX 4090, RTX 5060 Ti 16 GB, A100 y H100 para lotes grandes o alta resolución; el backend `kernels` está orientado a CUDA.
-- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`) y `timm` como origen de los pesos; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un extractor de features).
-- Latencia y throughput: no disponibles de forma completa en la información proporcionada; la model card reporta tiempos a 224x224 pero los valores están truncados.
+- VRAM estimada: desde ~2 GiB para ViT-B/16 hasta ~5 GiB para ViT-H/14 con imágenes de 3000x4000 en fp16; para 224x224 el consumo es sustancialmente menor.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probada por el autor), RTX 4090, A100, H100 para lotes grandes o alta resolución.
+- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs con 8 GB o más para resoluciones moderadas; ViT-H/14 requiere al menos 6-8 GB para imágenes grandes.
+- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), `timm` original, y cualquier framework que cargue safetensors de `timm`.
+- Latencia y throughput: la tarjeta incluye una tabla de tiempos por variante (fp32 original, portable, kernels) pero está truncada en la información disponible; no se pueden citar cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Licencia | Uso comercial | Disponibilidad |
 |---|---|---|---|---|---|
-| `fastforks/clip` (esta ficha) | ViT image tower (CLIP) | B/16, L/14, H/14 según variante | Imagen arbitraria H x W >= 1 | Mixta (MIT / Apple AMLR) | Pesos vía `timm`, verificación SHA-256 |
-| `timm/vit_*_clip_*` | ViT image tower (CLIP) | Mismas variantes | Resolución nativa fija (224/336/378) | Según checkpoint original | Hugging Face |
-| `openai/clip-vit-large-patch14` | CLIP completo (image + text tower) | No disponible | Imagen 224 + texto | MIT | Hugging Face |
-| `laion/CLIP-ViT-H-14-laion2B-s32B-b79K` | CLIP completo (image + text tower) | No disponible | Imagen 224 + texto | MIT | Hugging Face |
+| fastforks/clip (ViT-B/16) | ~86 M (ViT-B) | Imagen H x W >= 1, probado 3000x4000 | MIT (variantes OpenAI/LAION/DataComp) | Sí (variantes MIT) | Hugging Face (pesos en timm) |
+| fastforks/clip (ViT-L/14) | ~304 M (ViT-L) | Igual | MIT o Apple AMLR según variante | Según variante | Hugging Face (pesos en timm) |
+| fastforks/clip (ViT-H/14) | ~632 M (ViT-H) | Igual | MIT (LAION) o Apple AMLR (DFN) | Según variante | Hugging Face (pesos en timm) |
+| SigLIP (referencia) | No disponible en la información | No disponible | No disponible | No disponible | No disponible |
 
-La diferencia principal frente a los checkpoints de `timm` es la capa de verificación de integridad y el backend `kernels`; frente a los CLIP completos de OpenAI y LAION, este repositorio solo expone el image tower, lo que reduce el coste si no se necesita alineación texto-imagen.
+No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer una comparación cuantitativa con SigLIP, EVA-CLIP u otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
-- Sesgos heredados de los corpus de entrenamiento (OpenAI, LAION-2B, DataComp-1B, DFN), no auditados en esta ficha; pueden afectar a retrieval y clasificación en grupos demográficos o contextos culturales concretos.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos en similitud semántica por embeddings poco discriminativos en dominios alejados del entrenamiento.
-- Licencia mixta: las variantes Apple DFN (`clip-h14-378-dfn5b`, `clip-h14-dfn5b`, `clip-l14-dfn2b`) no permiten uso comercial según la tabla del autor; verificar antes de desplegar en producción.
-- El repositorio no aloja pesos: depende de la disponibilidad de los repos de `timm` y de los enlaces de los autores; un cambio o retirada rompe la reproducibilidad aunque el SHA-256 detecte la alteración.
-- Los datos de entrenamiento no están declarados por el autor del paquete; la trazabilidad de datos depende de cada checkpoint original.
-- La entrada de tamaño arbitrario con resize/pad interno puede alterar la distribución respecto al entrenamiento si se usa una resolución muy distinta de la nativa.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento; su uso se limita a extracción de características.
+- Licencia mixta: las variantes DFN (Apple AMLR) no permiten uso comercial; es imprescindible revisar la tabla de variantes antes de desplegar en producción.
+- Los pesos no se alojan en este repositorio: la disponibilidad depende de los repositorios `timm` originales y de la verificación SHA-256.
+- Sesgos conocidos: CLIP hereda sesgos de sus datos de entrenamiento (LAION-2B, DataComp, DFN), documentados en la literatura; pueden afectar a tareas de clasificación y recuperación.
+- Riesgo de alucinación: no aplica directamente, pero los embeddings pueden producir similitudes engañosas en dominios fuera de distribución.
+- Limitaciones de contexto: al aceptar imágenes de cualquier tamaño, el coste computacional crece con la resolución; imágenes muy grandes pueden agotar memoria en GPUs pequeñas.
+- La información de la tarjeta está parcialmente truncada (tabla de velocidad incompleta), lo que impide verificar cifras de rendimiento.
+- El paquete `fastforks` se describe como de uso en investigación; conviene revisar sus condiciones antes de usarlo en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/fastforks/clip
-- Código `fastforks`: https://github.com/kleinicke/fastforks
+- Código de fastforks: https://github.com/kleinicke/fastforks
 - Kernels: https://huggingface.co/fastforks/kernels
-- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/features/models/clip/card.toml
-- Código original `timm`: https://github.com/huggingface/pytorch-image-models (commit `0df212b369a5`)
-- Pesos `vit_base_patch16_clip_224.laion2b`: https://huggingface.co/timm/vit_base_patch16_clip_224.laion2b
-- Pesos `vit_base_patch16_clip_224.openai`: https://huggingface.co/timm/vit_base_patch16_clip_224.openai
-- Pesos `vit_huge_patch14_clip_224.dfn5b`: https://huggingface.co/timm/vit_huge_patch14_clip_224.dfn5b
-- Pesos `vit_huge_patch14_clip_224.laion2b`: https://huggingface.co/timm/vit_huge_patch14_clip_224.laion2b
-- Pesos `vit_huge_patch14_clip_378.dfn5b`: https://huggingface.co/timm/vit_huge_patch14_clip_378.dfn5b
-- Pesos `vit_large_patch14_clip_224.datacompxl`: https://huggingface.co/timm/vit_large_patch14_clip_224.datacompxl
-- Pesos `vit_large_patch14_clip_224.dfn2b`: https://huggingface.co/timm/vit_large_patch14_clip_224.dfn2b
-- Pesos `vit_large_patch14_clip_224.laion2b`: https://huggingface.co/timm/vit_large_patch14_clip_224.laion2b
-- Pesos `vit_large_patch14_clip_224.openai`: https://huggingface.co/timm/vit_large_patch14_clip_224.openai
-- Pesos `vit_large_patch14_clip_336.openai`: https://huggingface.co/timm/vit_large_patch14_clip_336.openai
+- Código original (timm): https://github.com/huggingface/pytorch-image-models
+- Pesos ViT-B/16 LAION-2B: https://huggingface.co/timm/vit_base_patch16_clip_224.laion2b
+- Pesos ViT-B/16 OpenAI: https://huggingface.co/timm/vit_base_patch16_clip_224.openai
+- Pesos ViT-H/14 DFN5B: https://huggingface.co/timm/vit_huge_patch14_clip_224.dfn5b
+- Pesos ViT-H/14 LAION-2B: https://huggingface.co/timm/vit_huge_patch14_clip_224.laion2b
+- Pesos ViT-H/14 378 DFN5B: https://huggingface.co/timm/vit_huge_patch14_clip_378.dfn5b
+- Pesos ViT-L/14 DataComp-XL: https://huggingface.co/timm/vit_large_patch14_clip_224.datacompxl
+- Pesos ViT-L/14 DFN2B: https://huggingface.co/timm/vit_large_patch14_clip_224.dfn2b
+- Pesos ViT-L/14 LAION-2B: https://huggingface.co/timm/vit_large_patch14_clip_224.laion2b
+- Pesos ViT-L/14 OpenAI: https://huggingface.co/timm/vit_large_patch14_clip_224.openai
+- Pesos ViT-L/14 336 OpenAI: https://huggingface.co/timm/vit_large_patch14_clip_336.openai
 - Evidencia de licencia: https://huggingface.co/timm/vit_large_patch14_clip_336.openai/blob/81e38efc4637de5023b10e75a7f9bd1c6fa6b010/README.md

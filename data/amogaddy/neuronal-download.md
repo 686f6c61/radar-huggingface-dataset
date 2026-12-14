@@ -2,98 +2,83 @@
 
 ## Resumen
 
-`amogaddy/neuronal-download` no es un modelo de lenguaje en sentido estricto, sino un repositorio de distribucion de instaladores del asistente de escritorio Neuronal, desarrollado por el usuario amogaddy (etiquetado como "Made in Italy"). El repositorio contiene binarios de instalacion para Windows 10/11 (`.exe`), macOS con Apple Silicon (`.zip`) y un script para Linux, que descargan automaticamente los pesos del modelo y los recursos de voz durante la instalacion. El tamano del repositorio es de 0,4 GB, ya que los pesos no se alojan aqui.
+Neuronal es una aplicacion de escritorio, no un modelo de lenguaje en si, distribuida a traves del repositorio `amogaddy/neuronal-download`. Su proposito es instalar y ejecutar el asistente Neuronal, que visualiza en 3D los "neuronos" de su propio "cerebro" mientras genera respuestas. El repositorio contiene unicamente los instaladores para Windows, macOS y Linux, ademas de los artefactos necesarios para descargar el modelo y las voces (en total unos 5,5 GB), y no pesos de modelo utilizables de forma independiente.
 
-El modelo subyacente es Bonsai-27B, desarrollado por PrismML, distribuido en formato GGUF y publicado bajo licencia Apache-2.0. Segun la model card, Bonsai-27B esta basado en Qwen3.6-27B, aunque esta designacion no corresponde a ninguna version publica conocida de la familia Qwen, lo que introduce incertidumbre sobre la arquitectura real y el linaje del modelo. El nombre sugiere 27 000 millones de parametros, pero este dato no se confirma en la informacion disponible.
+El motor de inferencia subyacente es Bonsai-27B, desarrollado por PrismML, con licencia Apache-2.0 y basado en Qwen3.6-27B, del que se distribuye una version en formato GGUF. La capa de instalacion y la aplicacion contenedora se publican bajo GPL-2.0. El repositorio ocupa 0,4 GB y no registra descargas ni interacciones en el momento de la consulta.
 
-La relevancia de esta ficha es limitada a efectos de evaluacion tecnica: se trata de un paquete de distribucion de software, sin pesos publicados, sin datasets declarados y sin resultados de benchmarks. La propuesta diferencial declarada por el autor es la visualizacion en 3D de "neuronas reales del cerebro del modelo" mientras este razona, un componente de interfaz grafica, no una innovacion en el modelo.
+Por su naturaleza, esta ficha resulta relevante para desarrolladores que quieran evaluar un ejemplo de empaquetado de un LLM local en una aplicacion de escritorio con visualizacion interactiva, o para quienes busquen un punto de partida para desplegar Bonsai-27B en equipos de consumo. No obstante, la informacion tecnica publicada sobre el modelo base y sobre el propio instalador es muy limitada, por lo que numerosos parametros se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base se describe como derivado de Qwen3.6-27B, lo que sugeriria una arquitectura transformer, sin confirmar) |
-| Parametros totales | no confirmado; el nombre "Bonsai-27B" sugiere aproximadamente 27 000 millones, sin dato oficial |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | no disponible (modelo base Bonsai-27B, derivado de Qwen3.6-27B) |
+| Parametros totales | 27B (segun el nombre del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el repositorio base se distribuye en formato GGUF); niveles concretos de cuantizacion no disponibles |
-| Idiomas soportados | no disponibles (la model card del repositorio esta redactada en italiano, pero no se declaran los idiomas del modelo) |
-| Licencia | GPL-2.0 para el repositorio de instaladores; el modelo base Bonsai-27B se declara Apache-2.0 |
-| Formato de pesos | GGUF (los pesos se descargan desde el repositorio base prism-ml/Bonsai-27B-gguf) |
-| Autor del repositorio | amogaddy |
-| Tamano del repositorio | 0,4 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-30 |
-| Ultima actualizacion | 2026-09-30 |
+| Tipos de cuantizacion | no disponible (se distribuye en formato GGUF; tamano de descarga aproximado de 5,5 GB junto con las voces) |
+| Idiomas soportados | no disponible |
+| Licencia | GPL-2.0 para el instalador y la aplicacion; Apache-2.0 para el modelo Bonsai-27B |
+| Formato de pesos | GGUF (modelo base); instaladores .exe y .zip para la aplicacion |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura interna del modelo Bonsai-27B mas alla de la referencia a Qwen3.6-27B en la model card. No se especifican el numero de capas, la dimension del modelo, el tipo de atencion (completa, lineal o hibrida), ni si emplea mecanismos de mezcla de expertos. Tampoco se detalla el proceso de entrenamiento: no se indica el volumen de tokens, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT.
+No se ha publicado informacion sobre la arquitectura interna del modelo Bonsai-27B en la documentacion proporcionada. El nombre y la referencia indican que deriva de Qwen3.6-27B, con 27.000 millones de parametros, y que PrismML lo distribuye en formato GGUF, lo que sugiere un diseno de transformer denso orientado a inferencia local. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-El repositorio en si no contiene artefactos de entrenamiento ni pesos: unicamente instaladores y, presumiblemente, scripts de configuracion. Toda la informacion tecnica del modelo subyacente debe consultarse en el repositorio base `prism-ml/Bonsai-27B-gguf`, que no forma parte de la informacion proporcionada.
+La aplicacion Neuronal anade una capa de visualizacion 3D que representa la actividad del modelo durante la generacion. No se especifica si esta visualizacion se alimenta de estados internos reales (por ejemplo, activaciones de atencion) o de una animacion sintetica; la model card solo afirma que muestra "los neuronos reales de su cerebro mientras piensa". Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional como asistente de escritorio, segun la descripcion del producto Neuronal.
-- Ejecucion local en el equipo del usuario, con descarga automatica del modelo y de los recursos de voz durante la instalacion (aproximadamente 5,5 GB declarados).
-- Interfaz grafica con visualizacion 3D de la actividad del modelo durante la inferencia, descrita por el autor como "neuronas reales de su cerebro".
-- Soporte de entrada y salida de voz, dado que el instalador descarga "las voces" junto con el modelo.
-- Compatibilidad multiplataforma del instalador: Windows 10/11, macOS con chip Apple y Linux.
-- Funcionamiento sin GPU dedicada, con rendimiento reducido.
-
-No se dispone de informacion sobre soporte de tool calling, function calling, razonamiento multi-paso, capacidades de agente, generacion de codigo, matematicas, vision u otras capacidades especificas del modelo Bonsai-27B.
+- Generacion de texto conversacional: el asistente responde en formato de chat multi-turno.
+- Sintesis de voz: el instalador descarga "las voces" junto con el modelo, lo que indica soporte de texto a voz o de entrada por voz, aunque no se detalla el alcance.
+- Visualizacion 3D de la actividad neuronal durante la inferencia, como caracteristica distintiva de la aplicacion.
+- Ejecucion local: el modelo se descarga y ejecuta en el equipo del usuario, sin depender de una API en la nube.
+- Soporte de GPU: se recomienda NVIDIA RTX 3060 o superior, y funciona tambien sin GPU con rendimiento reducido.
+- Soporte de Apple Silicon: existe un paquete especifico para Mac con chip Apple y 16 GB de memoria.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la informacion publicada.
+- Capacidades multilingues: no disponibles; la documentacion esta redactada en italiano.
 
 ## Casos de uso
 
-- Asistente conversacional local en estaciones de trabajo con GPU consumer: el instalador esta pensado para equipos con RTX 3060 o superior, de modo que el usuario puede desplegar un asistente sin depender de APIs en la nube ni enviar datos a terceros.
-- Divulgacion y educacion sobre redes neuronales: la visualizacion 3D de la actividad del modelo permite ilustrar de forma grafica como se activan las representaciones internas durante la generacion, util en aula o en material divulgativo.
-- Prototipado de interfaces de voz en escritorio: al descargar recursos de voz, el paquete sirve como base para probar flujos de dictado y respuesta hablada en Windows, macOS o Linux.
-- Evaluacion de modelos GGUF en hardware limitado: permite comprobar el comportamiento de un modelo derivado de la familia Qwen en formato GGUF sobre una RTX 3060 o un Mac con 16 GB de memoria unificada.
-- Despliegue en entornos sin conectividad permanente: al ejecutarse en local, el asistente puede utilizarse en redes aisladas una vez completada la descarga inicial de pesos y voces.
-- Referencia para empaquetado de modelos: el repositorio ejemplifica un patron de distribucion en el que un instalador ligero (0,4 GB) descarga los pesos en el momento de la instalacion, patron reutilizable para otros proyectos de modelos locales.
-- Uso en entornos de investigacion con requisitos de privacidad: al no requerir servidores externos, encaja en flujos donde no se permite exfiltrar prompts ni datos a servicios gestionados.
+- Evaluacion de empaquetado de LLM local: el repositorio sirve como referencia para estudiar como se distribuye un modelo GGUF de 27B junto con instaladores nativos para Windows, macOS y Linux, y como se gestiona la descarga diferida de pesos y voces.
+- Demostracion educativa de inferencia local: la visualizacion 3D permite mostrar en un aula o taller como un modelo de lenguaje procesa una consulta mientras se ejecuta en hardware de consumo.
+- Asistente de escritorio sin conexion: al ejecutarse localmente, puede emplearse en entornos con requisitos de privacidad donde no se permite enviar datos a servicios externos.
+- Prototipado de interfaces conversacionales con voz: la inclusion de voces en la descarga permite experimentar con interacciones habladas sin integrar servicios de terceros.
+- Pruebas de rendimiento en GPU de consumo: con una RTX 3060 o superior como referencia, sirve para medir latencia y throughput de un modelo de 27B cuantizado en GGUF en equipos de gama media.
+- Base para personalizacion y fine-tuning: dado que el modelo subyacente es Bonsai-27B con licencia Apache-2.0, es posible adaptarlo o integrarlo en otras aplicaciones, siempre respetando la licencia del codigo contenedor (GPL-2.0).
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se dispone de datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar para Bonsai-27B ni para el asistente Neuronal. Tampoco se publican mediciones de latencia o throughput.
-
 ## Requisitos de hardware
 
-- GPU recomendada por el autor: NVIDIA RTX 3060 o superior.
-- Rendimiento descrito como fluido a partir de la RTX 4060.
-- Alternativa en Apple Silicon: Mac con chip Apple y 16 GB de memoria.
-- Funcionamiento en CPU sin GPU dedicada: posible, pero lento segun el autor.
-- Espacio en disco: la instalacion descarga aproximadamente 5,5 GB entre modelo y voces, ademas de los 0,4 GB del instalador.
-- Opciones de despliegue: instalador nativo para Windows, paquete `.zip` para macOS y script `bash linux/installa.sh` desde el Space de Hugging Face; no se menciona compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia.
+- VRAM estimada: no disponible de forma explicita; la descarga conjunta de modelo y voces ocupa unos 5,5 GB, lo que sugiere una cuantizacion agresiva del modelo de 27B, pero no se confirma el nivel exacto.
+- GPU recomendadas: NVIDIA RTX 3060 o superior; la model card indica que desde la RTX 4060 en adelante la experiencia es fluida.
+- GPU de gama alta (A100, H100): no se mencionan, aunque por capacidad deberian poder ejecutar el modelo sin dificultad.
+- Compatibilidad con GPU de consumo: si, en tarjetas NVIDIA RTX 3060 y superiores; tambien en Mac con chip Apple y 16 GB de memoria unificada.
+- Ejecucion sin GPU: posible, pero con rendimiento lento segun la propia documentacion.
+- Opciones de despliegue: la aplicacion Neuronal incluye su propio instalador; el modelo base Bonsai-27B se distribuye en GGUF, por lo que es compatible con runners de ese formato (llama.cpp y derivados), aunque no se detalla la integracion concreta.
 - Latencia y throughput: no disponibles.
-
-Nota: existe una incoherencia entre el tamano declarado de la descarga (5,5 GB) y la designacion "27B" del modelo base. Un modelo denso de 27 000 millones de parametros en cuantizacion de 4 bits ocupa tipicamente entre 15 y 17 GB, por lo que el valor de 5,5 GB solo seria coherente con una cuantizacion mucho mas agresiva, con un modelo de tamano real inferior al sugerido por el nombre o con una descarga parcial de componentes.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de rendimiento, contexto, licencia efectiva del modelo subyacente ni especificaciones tecnicas de Bonsai-27B que permitan establecer una comparacion rigurosa con alternativas de la misma categoria. La unica licencia documentada con certeza es la del repositorio de instaladores (GPL-2.0), que no es comparable con las licencias habituales de modelos de pesos abiertos.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones detalladas de modelos alternativos que permitan una comparacion rigurosa. Como referencia estructural, el modelo base Bonsai-27B deriva de Qwen3.6-27B (27B parametros, licencia Apache-2.0), pero no se dispone de cifras de benchmark para contrastarlo con otras familias.
 
 ## Limitaciones y advertencias
 
-- Naturaleza del repositorio: se trata de un paquete de distribucion de software, no de una publicacion de pesos ni de una ficha tecnica de modelo. No permite evaluar el modelo por si mismo.
-- Ausencia total de datos tecnicos: no se publican parametros confirmados, contexto, tokenizador, dataset de entrenamiento, proceso de alineacion ni evaluaciones.
-- Linaje dudoso: la referencia a "Qwen3.6-27B" no corresponde a ninguna version publica conocida de la familia Qwen, lo que impide verificar el origen real de los pesos.
-- Incoherencia de tamanos: la descarga declarada de aproximadamente 5,5 GB no es compatible con un modelo denso de 27 000 millones de parametros en cuantizaciones habituales (Q4, Q5), lo que sugiere un modelo de menor tamano efectivo o una cuantizacion extrema.
-- Discrepancia de licencias: el repositorio se declara GPL-2.0 mientras que el modelo base se declara Apache-2.0. La GPL-2.0 aplicada a un instalador que descarga un modelo Apache-2.0 es una combinacion inusual que conviene revisar antes de cualquier uso comercial o de redistribucion.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, sin historial de mantenimiento ni comunidad que valide su funcionamiento.
-- Riesgo de ejecucion de binarios: la instalacion implica ejecutar un `.exe` de Windows o un `.zip` de macOS descargados de un repositorio de terceros con cero descargas. No hay verificacion de integridad publicada ni firma de codigo documentada.
-- Idiomas: no se declaran los idiomas soportados por el modelo; la model card esta en italiano, pero eso no implica soporte del modelo para ese idioma.
-- Alucinacion y sesgos: no se dispone de informacion sobre evaluaciones de sesgo, tasas de alucinacion ni comportamiento en dominios sensibles.
-- El componente de "visualizacion 3D de neuronas reales" es una afirmacion de marketing del autor; no se aporta evidencia de que la visualizacion corresponda a la actividad interna real del modelo.
-- Fechas anomalas: las marcas de creacion y actualizacion del repositorio (30 de septiembre de 2026) son posteriores a la mayoria de referencias temporales habituales, lo que dificulta situar el proyecto en una cronologia verificable.
-- Uso en produccion: no recomendado sin auditoria previa de los binarios, verificacion de los pesos descargados y clarificacion de la situacion de licencias.
+- El repositorio no contiene pesos de modelo utilizables de forma directa: solo instaladores y artefactos de descarga, lo que limita su uso fuera de la aplicacion Neuronal.
+- La licencia GPL-2.0 del instalador y de la aplicacion impone obligaciones de copyleft sobre el codigo derivado; el modelo base, en cambio, es Apache-2.0, por lo que conviene separar ambas capas en cualquier uso comercial.
+- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto o idioma del modelo Bonsai-27B en la informacion disponible.
+- El repositorio registra 0 descargas y 0 interacciones, y su fecha de creacion es posterior a la de actualizacion indicada, lo que sugiere un proyecto muy reciente y sin validacion comunitaria.
+- La documentacion esta en italiano y no se ofrece una version en castellano ni en ingles.
+- No se especifican los canales de soporte, el historial de versiones ni la politica de actualizaciones de la aplicacion.
+- La visualizacion 3D puede incrementar el consumo de recursos del sistema mas alla del propio modelo, especialmente en equipos sin GPU dedicada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/amogaddy/neuronal-download
-- Space del proyecto (codigo fuente e instrucciones): https://huggingface.co/spaces/amogaddy/neuronal
-- Modelo base declarado: https://huggingface.co/prism-ml/Bonsai-27B-gguf
+- Aplicacion Neuronal (Space): https://huggingface.co/spaces/amogaddy/neuronal
 - Instalador Windows: https://huggingface.co/amogaddy/neuronal-download/resolve/main/Neuronal-Setup-1.0.0.exe
 - Paquete macOS: https://huggingface.co/amogaddy/neuronal-download/resolve/main/Neuronal-Mac.zip
+- Modelo base Bonsai-27B (GGUF): https://huggingface.co/prism-ml/Bonsai-27B-gguf

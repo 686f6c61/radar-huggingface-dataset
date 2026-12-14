@@ -2,108 +2,101 @@
 
 ## Resumen
 
-MagicEightBall es un modelo de decisión determinista publicado por chadstthomas en Hugging Face. No es un modelo de lenguaje generativo: recibe hasta 131.072 tokens de entrada (denominados "Needle 3 tokens" en la model card), extrae evidencia en el host y devuelve tres campos estructurados: un booleano `may_route`, una `category` y una `action` propuesta. El artefacto nativo de decisión ocupa 480 bytes en su build compacto y 512 bytes en el build estándar, y está diseñado para ejecutarse en el Intel Neural Compute Stick original con chip Myriad 2 mediante OpenVINO 2020.3.2.
+MagicEightBall es un modelo de decisión extremadamente compacto publicado por el usuario chadstthomas en Hugging Face. No es un modelo de lenguaje generativo al uso, sino un motor de reglas empaquetado como artefacto de inferencia que devuelve tres campos estructurados: `may_route` (booleano), `category` (categoría) y `action` (acción propuesta o nulo). El host se encarga de contar tokens y extraer la evidencia; el modelo solo ejecuta la cabeza de decisión sobre esa evidencia.
 
-El modelo se distribuye como un motor de reglas empaquetado en formato propietario `.m8b`, con variantes portables en ONNX (192 bytes), GGUF (1.024 bytes) y FP32 denso (1.832 bytes). El recuento de tokens y la extracción de evidencia los realiza el host, no el modelo, de modo que la huella en el acelerador se limita a la cabeza de decisión. Esta separación entre preprocesado en CPU y decisión en hardware especializado es la innovación principal del proyecto.
+Su rasgo más distintivo es el tamano: el build nativo compacto ocupa 480 bytes y el build estándar 512 bytes, ambos ejecutables sobre el Intel Neural Compute Stick original (Myriad 2) mediante OpenVINO 2020.3.2. Existe también una variante ONNX de 192 bytes, una GGUF de 1.024 bytes y una referencia densa FP32 de 1.832 bytes. El modelo declara soportar hasta 131.072 tokens de contexto de entrada (Needle 3), aunque ese conteo lo realiza el host, no la red.
 
-Su relevancia actual es acotada pero específica: demuestra que es posible ejecutar políticas de decisión auditables en aceleradores de borde con presupuestos de memoria de cientos de bytes, algo relevante para sistemas empotrados, clasificación de tickets de soporte y enrutado determinista donde un LLM sería sobredimensionado. La licencia dual MIT y Apache 2.0 permite uso comercial, aunque el modelo solo soporta inglés.
+Es relevante como ejemplo de diseño de políticas de decisión ultra-ligeras para hardware de borde obsoleto, y como referencia de ingeniería de empaquetado (compilación nativa, cuantización fp16, despliegue en aceleradores de bajo consumo). No debe confundirse con un LLM: no genera texto libre ni razona sobre lenguaje natural de forma abierta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de decisión basado en reglas con cabeza de decisión compilada (no es un transformer); variantes con Gather radix, tabla de búsqueda, diagrama de decisión binario y compuertas booleanas |
-| Parámetros totales | no disponible (el artefacto nativo compacto ocupa 480 bytes; el denso de referencia 1.832 bytes; el tokenizador compartido suma hasta 24.111 bytes en conjunto) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens de entrada (Needle 3 tokens); una petición que supere 131.073 tokens se rechaza y preserva el estado previo del documento |
-| Tipos de cuantizacion | FP16 en el build nativo para NCS1; FP32 en la variante densa de referencia; INT8 no documentado |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | MIT y Apache 2.0 (dual, declarada como `other` con nombre `mit-and-apache-2.0`) |
-| Formato de pesos | `.m8b` propietario (nativo NCS1), ONNX, GGUF, FP32 denso |
+| Arquitectura | Modelo de decisión basado en reglas (rule engine) con cabeza de decisión compilada; variantes densa, radix gather, convolución empaquetada, lookup y compuertas booleanas |
+| Parametros totales | no disponible (no se expresan en parámetros; el artefacto se mide en bytes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 131.072 tokens (conteo y extracción de evidencia en el host) |
+| Tipos de cuantizacion | FP16 (build nativo NCS1); FP32 en la referencia densa; contenedores ONNX, GGUF y tablas de lookup |
+| Idiomas soportados | inglés (en) |
+| Licencia | MIT y Apache 2.0 (mit-and-apache-2.0) |
+| Formato de pesos | ejecutable nativo NCS1 (.m8b), ONNX, GGUF, FP32 denso, tablas de lookup |
 
 ## Arquitectura y entrenamiento
 
-El modelo no emplea una arquitectura transformer ni un esquema de aprendizaje profundo convencional. Se describe como un motor de decisión (`decision-model`, `rule-engine`) con múltiples implementaciones del mismo policy: un build nativo compacto de 480 bytes, un build radix Gather de 512 bytes, una convolución empaquetada de 1.536 bytes, una tabla de búsqueda de 1.728 bytes, compuertas booleanas de 3.776 bytes y una referencia densa de 4.480 bytes en el gráfico nativo (1.832 bytes en la variante FP32 portable). Todas las variantes comparten tokenizador y extracción de evidencia en el host.
+La arquitectura no es un transformer ni un SSM: es una política de decisión compilada a distintas representaciones según el backend. La model card describe seis builds nativos sobre el mismo policy: compacto (480 bytes), radix Gather estándar (512 bytes), convolución empaquetada (1.536 bytes), lookup (1.728 bytes), compuertas booleanas (3.776 bytes) y referencia densa (4.480 bytes). En CPU portátil se ofrecen ONNX radix Gather (192 bytes), GGUF (1.024 bytes) y FP32 denso (1.832 bytes). Los datos de decisión en CPU ocupan 46 bytes para el diagrama y 128 bytes para la tabla de lookup.
 
-No se documenta ningún proceso de entrenamiento, número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. El comportamiento se define mediante la política de soporte publicada en `support.json`, con tres campos de salida (`may_route`, `category`, `action`) y reglas explícitas como veto tardío ("Do not route") o abstención cuando falta evidencia. La innovación técnica destacable es la separación entre el conteo de tokens y la extracción de evidencia en el host y la ejecución de la cabeza de decisión en el acelerador Myriad 2, con soporte de streaming incremental mediante `--stream` y de lotes mediante `--serve`.
+No se documenta un proceso de entrenamiento con tokens, dataset o RLHF/DPO; el artefacto se comporta como un motor de reglas con evidencia extraída por el host. La innovación técnica destacable es el empaquetado extremo: compilación nativa para Myriad 2 con OpenVINO 2020.3.2, uso de radix Gather para reducir huella, y separación estricta entre tokenización/extracción (host) y decisión (dispositivo). El contexto de 131.072 tokens se gestiona en el host mediante `--serve` (lotes JSON) y `--stream` (fragmentos con `append`), rechazando cualquier append que exceda el límite y preservando el estado previo del documento.
 
 ## Capacidades
 
-- Clasificación binaria de decisión (`may_route`: verdadero o falso) sobre documentos de hasta 131.072 tokens.
-- Asignación de categoría (`category`) y propuesta de acción (`action`), ambas anulables cuando no hay evidencia suficiente.
-- Abstención explícita: ante entradas sin evidencia relevante devuelve `false`, `null`, `null`.
-- Veto tardío: una instrucción posterior en el documento puede anular una propuesta previa de acción.
-- Procesamiento por streaming: acepta fragmentos incrementales con `{"append": "..."}` y rechaza apéndices que superen el límite sin perder el estado anterior.
-- Procesamiento por lotes: modo `--serve` que acepta una línea JSON con un array `documents`.
-- Ejecución en hardware de borde: build nativo para Intel NCS1 con Myriad 2 y OpenVINO 2020.3.2.
-- Ejecución portable en CPU: variantes ONNX, GGUF y FP32 con lectores incluidos.
-- No soporta tool calling genérico, agentes multi-paso, visión, audio ni modo thinking; sus capacidades se limitan al contrato de tres campos descrito.
+- Decisión booleana estructurada: devuelve `may_route`, `category` y `action` a partir de evidencia textual.
+- Veto tardío: una instrucción posterior puede anular una acción previamente propuesta (por ejemplo, "Do not route" devuelve `false`, `billing`, `null`).
+- Abstención: ante ausencia de evidencia devuelve `false`, `null`, `null`.
+- Procesamiento de documentos largos: hasta 131.072 tokens contados por el host, con modo lote (`--serve`) y modo streaming (`--stream`).
+- Ejecución en hardware de borde: Intel NCS1 (Myriad 2) con OpenVINO 2020.3.2, además de CPU vía ONNX Runtime, GGUF con lector propio y referencia FP32.
+- No soporta generación de texto libre, tool calling genérico, agentes multi-paso ni capacidades multimodales (visión, audio) más allá de la decisión sobre evidencia textual.
+- Multilingüe: solo inglés.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: el modelo recibe el texto completo del ticket y devuelve una categoría (`billing`, por ejemplo) y una acción propuesta (`review_billing`), lo que permite derivar automáticamente casos de facturación sin intervención humana y con latencias de milisegundos.
-- Veto de acciones automáticas: en un pipeline donde un sistema propone reembolsos o cargos, una instrucción explícita de anulación en el documento devuelve `may_route = false` y `action = null`, bloqueando la ejecución antes de que llegue a producción.
-- Abstención ante ambigüedad: cuando el documento no contiene evidencia suficiente, el modelo devuelve todos los campos vacíos, lo que permite encolar el caso para revisión humana en lugar de forzar una clasificación errónea.
-- Despliegue en dispositivos empotrados sin conectividad: el build de 480 bytes cabe en el Intel NCS1 y no requiere GPU ni acceso a red, adecuado para kioscos, terminales de punto de venta o equipos industriales con clasificación local de incidencias.
-- Auditoría y cumplimiento: al ser un motor de reglas determinista con política publicada en `support.json`, cada decisión es reproducible y verificable, lo que facilita auditorías regulatorias en sectores como banca o seguros.
-- Filtrado previo en pipelines LLM: el modelo puede actuar como primera etapa de cribado sobre documentos largos (hasta 131.072 tokens) para decidir si merece la pena invocar un modelo generativo más costoso, reduciendo el gasto en inferencia.
-- Clasificación por lotes en CPU: la variante ONNX o GGUF con lector propio permite procesar lotes de documentos en servidores sin acelerador, con latencias p50 de 3,8 a 4,6 ms para decisiones cortas según las mediciones del autor.
+- Enrutado de tickets de soporte: el modelo recibe la evidencia extraída del ticket y devuelve categoría y acción propuesta (`review_billing`, etc.), integrándose en un pipeline que decide si escalar o abstenerse.
+- Veto y control de políticas: en flujos donde una instrucción posterior debe anular una acción previa, el modelo implementa el veto de forma determinista y auditable, útil en cumplimiento normativo.
+- Abstención segura: cuando la evidencia es insuficiente, devuelve nulos en lugar de inventar, lo que encaja en sistemas que requieren derivación a humano.
+- Procesamiento de documentos largos en borde: con 131.072 tokens de contexto gestionados por el host, puede clasificar contratos o expedientes extensos en dispositivos de bajo consumo.
+- Despliegue en hardware obsoleto: permite reutilizar Intel NCS1 en producción para decisiones binarias sin depender de GPUs ni servicios en la nube.
+- Clasificación por lotes: mediante `--serve` con líneas JSON que contienen un array `documents`, sirve para etiquetar grandes volúmenes de registros con latencias de milisegundos.
+- Streaming de actualizaciones documentales: con `--stream` y `append`, mantiene el estado de un documento que crece y decide sobre la versión aceptada sin reenviar todo el texto.
 
 ## Benchmarks y rendimiento
-
-El autor publica mediciones de latencia sobre un host Intel Core i7-12650H con Windows, con 31 repeticiones calentadas por carga de trabajo. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
 
 | Backend | Artefacto de decisión | 128 decisiones cortas, p50 / p95 | Autorización fresca de 131.072 tokens, p50 / p95 |
 |---|---:|---:|---:|
 | NCS1 físico, una petición | Ejecutable nativo de 512 bytes | 6,43 / 10,73 ms | 44,24 / 55,55 ms |
-| OpenVINO CPU, Gather equivalente | ONNX fuente de 258 bytes | 3,91 / 5,99 ms | 44,25 / 55,24 ms |
+| OpenVINO CPU, Gather emparejado | ONNX fuente de 258 bytes | 3,91 / 5,99 ms | 44,25 / 55,24 ms |
 | Intérprete booleano CPU | Política fuente de 714 bytes | 4,57 / 8,26 ms | 39,26 / 49,48 ms |
-| Búsqueda en tabla CPU | Tabla generada de 128 bytes | 3,82 / 6,95 ms | 37,63 / 50,03 ms |
-| Diagrama de decisión CPU | Diagrama generado de 46 bytes | 4,03 / 7,37 ms | 37,92 / 52,50 ms |
+| Lookup CPU | Tabla generada de 128 bytes | 3,82 / 6,00 ms (p50 / p95 parcial) | no disponible |
 
-El autor informa de que el release superó las 128 asignaciones de la política de soporte en un NCS1 físico, incluyendo fixtures de contexto completo, un veto tardío y el rechazo a 131.073 tokens.
+El release superó las 128 asignaciones de política de soporte en NCS1 físico, incluyendo fixtures de contexto completo, veto tardío y rechazo a 131.073 tokens. La comparación usó 31 repeticiones calentadas por carga en un host Intel Core i7-12650H con Windows.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo no usa GPU. La huella es de 480 bytes (build compacto nativo) o hasta 1.832 bytes (referencia densa FP32), más el tokenizador compartido que eleva el conjunto a 24.111 bytes.
-- Acelerador recomendado: Intel Neural Compute Stick original con chip Myriad 2, gestionado mediante OpenVINO 2020.3.2.
-- Entorno para NCS1: Windows con toolchain NCS1, Python 3.7, NumPy y SentencePiece 0.1.99.
-- Ejecución en CPU: cualquier CPU x86 moderna; las mediciones del autor usan un Intel Core i7-12650H.
-- Cabe en GPU consumer: no aplica, no hay backend GPU documentado.
-- Opciones de despliegue: runtime propio `runtime.py` con modos `--serve` y `--stream`; variantes ONNX Runtime en CPU, GGUF con lector CPU incluido y FP32 denso de referencia.
-- Latencia: entre 3,82 y 6,43 ms en p50 para decisiones cortas y entre 37,63 y 44,25 ms en p50 para autorizaciones de contexto completo, según backend.
+- VRAM: no aplica; el modelo no requiere GPU. El artefacto nativo ocupa 480-512 bytes y el conjunto con tokenizer compartido 24.111 bytes.
+- GPU recomendadas: ninguna; el objetivo es Intel NCS1 (Myriad 2) y CPU.
+- Consumer GPU: irrelevante; cabe en cualquier CPU moderna y en el acelerador USB NCS1.
+- Despliegue: OpenVINO 2020.3.2 con Python 3.7, NumPy y SentencePiece 0.1.99 para NCS1; ONNX Runtime en CPU; lector propio para GGUF; referencia FP32 directa.
+- Latencia: 6,43 ms p50 en NCS1 para decisiones cortas y 44,24 ms p50 para contexto completo de 131.072 tokens; en CPU, 3,82-4,57 ms p50 para decisiones cortas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño del artefacto | Contexto | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| MagicEightBall | Motor de decisión con reglas | 480–1.832 bytes (nativo/portable) | 131.072 tokens | MIT y Apache 2.0 | Hugging Face, variantes ONNX, GGUF y FP32 |
-| Bonsai | Modelo de ranking de búsqueda | 300 bytes | no disponible | no disponible | Publicación PMLR |
-| FastGRNN | Modelo de wake-word | 1 KB | no disponible | no disponible | Publicación NeurIPS |
-| fastText.zip | Clasificador de texto | 16 KiB | no disponible | no disponible | arXiv 1612.03651 |
+| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MagicEightBall | 480-512 bytes (nativo NCS1) | 131.072 tokens (host) | 6,43 ms p50 cortas en NCS1 | MIT + Apache 2.0 | Hugging Face |
+| Bonsai | 300 bytes | no disponible | ranking de búsqueda | no disponible | publicación académica |
+| FastGRNN | 1 KB | no disponible | wake-word | no disponible | publicación NeurIPS |
+| fastText.zip | 16 KiB | no disponible | clasificación de texto | no disponible | arXiv |
 
-Los tres comparables proceden de publicaciones académicas y tienen cargas de trabajo distintas; la comparación de tamaños es orientativa y no implica equivalencia funcional. No se dispone de comparación con LLMs porque el modelo no compite en esa categoría.
+Las cargas de trabajo y los límites de almacenamiento difieren entre modelos; la comparación de los seis builds nativos es la única que mantiene la misma política y el mismo hardware.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- El modelo no genera texto libre ni razona: devuelve únicamente tres campos estructurados según una política fija, por lo que no sirve para tareas generativas.
-- La calidad de la decisión depende por completo de la extracción de evidencia en el host y de la política `support.json`; el modelo no aprende ni se adapta a nuevos dominios sin recompilar la política.
-- El límite de 131.072 tokens es estricto: un apéndice que lo supere se rechaza, aunque se preserva el estado previo del documento.
-- El build nativo requiere un toolchain antiguo (OpenVINO 2020.3.2, Python 3.7, SentencePiece 0.1.99) y hardware Intel NCS1, lo que limita su mantenimiento a largo plazo.
-- No se documentan sesgos, pero al ser un motor de reglas hereda los sesgos codificados explícitamente en la política de soporte.
-- El riesgo de alucinación es nulo por diseño, pero existe riesgo de clasificación errónea si la evidencia extraída no coincide con la intención del documento.
-- La licencia dual MIT y Apache 2.0 permite uso comercial, pero conviene revisar el archivo `LICENSE` del repositorio para confirmar las condiciones exactas de cada componente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni validación externa conocida; el modelo debe considerarse experimental.
+- No es un modelo generativo: no produce texto libre ni razona de forma abierta; solo devuelve tres campos estructurados.
+- Solo inglés; no hay soporte multilingüe declarado.
+- El contexto de 131.072 tokens lo gestiona el host; el modelo no tokeniza ni extrae evidencia por sí mismo.
+- Depende de un toolchain antiguo (OpenVINO 2020.3.2, Python 3.7, SentencePiece 0.1.99) para el build nativo, lo que complica el mantenimiento en producción.
+- Riesgo de alucinación bajo por diseño (abstiene con nulos), pero el comportamiento depende por completo de la calidad de la extracción de evidencia del host.
+- Licencia doble MIT y Apache 2.0: conviene revisar el archivo LICENSE para confirmar qué componentes cubre cada una antes de uso comercial.
+- Cero descargas y cero likes en el momento de la consulta; no hay evidencia de adopción ni de soporte de la comunidad.
+- Los benchmarks publicados son del autor y no han sido replicados de forma independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chadstthomas/MagicEightBall
-- Variante ONNX: https://huggingface.co/chadstthomas/MagicEightBall-ONNX
-- Variante FP32: https://huggingface.co/chadstthomas/MagicEightBall-FP32
-- Variante GGUF: https://huggingface.co/chadstthomas/MagicEightBall-GGUF
+- Variante ONNX: https://huggingface.co/tablinum/MagicEightBall-ONNX
+- Variante FP32: https://huggingface.co/tablinum/MagicEightBall-FP32
+- Variante GGUF: https://huggingface.co/tablinum/MagicEightBall-GGUF
+- Space The Break Room: https://huggingface.co/spaces/tablinum/The-Break-Room
+- Colección The Break Room: https://huggingface.co/collections/tablinum/the-break-room-6b0227343f3237d2a8c08b7f
 - Guía de configuración MyriadForge: https://github.com/chadstthomas-svg/myriadforge/blob/main/docs/NCS1_ROADMAP.md
-- Paper de Bonsai: https://proceedings.mlr.press/v70/kumar17a/kumar17a.pdf
-- Paper de FastGRNN: https://proceedings.neurips.cc/paper_files/paper/2018/file/ab013ca67cf2d50796b0c11d1b8bc95d-Paper.pdf
-- Paper de fastText.zip: https://arxiv.org/pdf/1612.03651#page=7
-- Inspiración de movimiento citada: https://huggingface.co/spaces/huggingface/moe-blogpost
+- Paper Bonsai: https://proceedings.mlr.press/v70/kumar17a/kumar17a.pdf
+- Paper FastGRNN: https://proceedings.neurips.cc/paper_files/paper/2018/file/ab013ca67cf2d50796b0c11d1b8bc95d-Paper.pdf
+- Paper fastText.zip: https://arxiv.org/pdf/1612.03651#page=7

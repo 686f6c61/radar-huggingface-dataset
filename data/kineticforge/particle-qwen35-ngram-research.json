@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "KineticForge — Daniel Andersen",
-      "url": "https://kineticforge.ai/",
-      "snippet": "Currently building The Reserve arrow_outward An intelligent news platform that actually reads articles before recommending them."
-    },
-    {
-      "title": "tiny-random/qwen3.5 · Hugging Face",
-      "url": "https://huggingface.co/tiny-random/qwen3.5",
-      "snippet": "This tiny model is intended for debugging. It is randomly initialized using the configuration adapted from Qwen/Qwen3.5-27B."
-    },
-    {
-      "title": "Qwen3.5 Model Series 2026: Complete Guide to Flash, 27B, 35B-A3B and ...",
-      "url": "https://explore.n1n.ai/blog/qwen3-5-model-series-2026-guide-2026-02-25",
-      "snippet": "An in-depth technical analysis of Alibaba&#x27;s Qwen3.5 release, covering MoE efficiency, native multimodal architecture, and deployment strategies for the 2026 AI landscape."
-    },
-    {
-      "title": "Qwen3.5-27B-Claude-4.6-Opus-Reasoning-Distilled - Hugging Face",
-      "url": "https://huggingface.co/Greytechai/Qwen3.5-27B-Claude-4.6-Opus-Reasoning-Distilled",
-      "snippet": "The model includes targeted optimizations addressing Qwen3.5&#x27;s tendency toward excessive transitional or repetitive reasoning on simple queries. Through deep distillation and structural imitation of Claude-4.6-Opus reasoning chains, the model adopts a more efficient structured thinking pattern:"
-    },
-    {
-      "title": "GitHub - ABDtmx/Qwen3.5: Qwen3.5 is the large language model series ...",
-      "url": "https://github.com/ABDtmx/Qwen3.5",
-      "snippet": "The official Qwen API is provided by Alibaba Cloud Model Studio. Alibaba Cloud Model Studio provides first-class support for Qwen3.5, which is compatible with various API specifications, including OpenAI and Anthropic, making it simple for you to try Qwen3.5 in your own applications."
-    }
-  ]
+  "sources": []
 }

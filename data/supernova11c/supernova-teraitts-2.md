@@ -2,98 +2,83 @@
 
 ## Resumen
 
-Supernova TeraiTTS es un proyecto de texto a voz (TTS) para nepalí publicado en Hugging Face por el usuario Supernova11c. No se trata de un modelo con pesos propios entrenados desde cero: el repositorio es, segun su propia model card, una libreria de Python (`supernova-teraitts`) que envuelve el modelo `Oshara/xtts-v2-nepali` y descarga sus pesos en tiempo de ejecucion. La arquitectura subyacente es Coqui XTTS v2, un modelo TTS multilingue con capacidad de clonacion de voz a partir de un audio de referencia.
+Supernova TeraiTTS es un envoltorio en Python para síntesis de voz (text-to-speech) en nepalí, publicado por el desarrollador Supernova11c. No se trata de un modelo entrenado desde cero: la propia model card indica que la implementación actual descarga en tiempo de ejecución el modelo subyacente Oshara/xtts-v2-nepali, un fine-tune de Coqui XTTS v2 para nepalí. La librería aporta una API sencilla (`supernova_terai.tts.generate`) sobre ese checkpoint y declara el uso de la voz del fundador del proyecto como referencia de habla.
 
-El interes del proyecto es de nicho: ofrece una API Python simplificada (`tts.generate(...)`) para generar locuciones en nepalí con una voz de referencia en formato WAV y salida a 24 kHz. El autor lo describe como un lanzamiento temprano, con pruebas y evaluacion aun en curso, y con cero descargas y cero likes en el momento de la ficha, lo que lo situa como un artefacto experimental mas que como una dependencia lista para produccion.
+El modelo resuelve la generación de audio a partir de texto en nepalí con salida a 24 kHz, apoyándose en la arquitectura XTTS v2 de Coqui, que combina un modelo de lenguaje autorregresivo sobre tokens de audio con un decodificador vocacional y clonación de voz zero-shot a partir de una muestra de referencia. Es relevante por la escasez de recursos TTS abiertos para nepalí y por documentar de forma transparente que los pesos no son propios.
 
-Es relevante principalmente para quien necesite un punto de entrada rapido a TTS en nepalí sin montar el pipeline de XTTS v2 directamente, pero conviene tener claro que el merito tecnico del modelo corresponde al fine-tune upstream de Oshara, no a este repositorio.
+El proyecto está en fase temprana (primera versión, evaluación en curso), sin descargas ni interacciones registradas en Hugging Face, y con una licencia propia denominada supernova-horizon cuyos términos no se detallan en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Coqui XTTS v2 (modelo base `Oshara/xtts-v2-nepali`, fine-tune de XTTS v2) |
+| Arquitectura | Coqui XTTS v2 (modelo autorregresivo sobre tokens de audio con decodificador y clonación de voz) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | nepalí (ne) |
-| Licencia | `other`, con nombre `supernova-horizon` y enlace a fichero `LICENSE` en el repositorio; la model card advierte de que hay que revisar la licencia del modelo upstream antes de redistribuir pesos |
-| Formato de pesos | no disponible; el repositorio no contiene pesos propios y descarga el modelo upstream en tiempo de ejecucion |
-| Tarea | text-to-speech |
-| Frecuencia de muestreo de salida | 24 kHz |
-| Entrada | texto + audio de referencia (`speaker_wav`) para clonacion de voz |
-| Distribucion | paquete Python `supernova-teraitts` (instalacion via `pip install supernova-teraitts`) |
-| Descargas / likes en Hugging Face | 0 / 0 |
-| Fecha de creacion | 2026-10-27 |
-| Ultima actualizacion | 2026-10-27 |
-| Mantenedor | Supernova11c |
+| Licencia | supernova-horizon (licencia propia; el modelo subyacente tiene su propia licencia) |
+| Formato de pesos | no disponible (la librería descarga el modelo upstream en tiempo de ejecución) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Coqui XTTS v2, heredada del checkpoint `Oshara/xtts-v2-nepali`, que a su vez es un fine-tune de XTTS v2 para nepalí. XTTS v2 es un modelo TTS de tipo autoregresivo con clonacion de voz zero-shot: recibe texto y un fragmento de audio de referencia del hablante y genera waveform a 24 kHz. Este repositorio no aporta entrenamiento propio ni pesos nuevos; tal como indica la model card, «This repository does not claim the upstream weights as independently trained Supernova weights».
+La arquitectura subyacente es Coqui XTTS v2, un sistema TTS que tokeniza el audio y lo modela de forma autorregresiva, con capacidad de clonación de voz zero-shot a partir de un audio de referencia (`speaker_wav`). El checkpoint utilizado es Oshara/xtts-v2-nepali, un fine-tune de XTTS v2 sobre nepalí; no se dispone de datos sobre el volumen de horas de audio, la composición del corpus ni el procedimiento de ajuste empleado en ese fine-tune.
 
-Por tanto, no hay informacion disponible sobre volumen de datos de entrenamiento, composicion del corpus, numero de tokens, ni sobre si el fine-tune upstream uso RLHF, DPO u otro esquema de alineacion. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.) mas alla de la envoltura de libreria. La model card menciona que la voz usada es la original del fundador de Supernova11c, un detalle relevante para derechos de imagen y voz pero no acompanado de documentacion sobre consentimiento o procedencia de las grabaciones.
+Supernova TeraiTTS no aporta entrenamiento propio según su model card: la propia documentación aclara que el repositorio no reclama los pesos upstream como propios y que cualquier checkpoint independiente de Supernova debería identificarse explícitamente. El autor menciona que un próximo modelo incluiría un tokenizador propio desde cero, pero no hay detalles técnicos publicados. La salida se genera a 24 kHz.
 
 ## Capacidades
 
-- Generacion de voz a partir de texto en nepalí, con salida de audio a 24 kHz.
-- Clonacion de voz mediante audio de referencia en WAV (`speaker_wav`), con la limitacion de que solo deben usarse grabaciones sobre las que se tenga permiso.
-- API Python de alto nivel: una unica llamada `tts.generate(texto, speaker_wav, output_path)` devuelve un objeto de audio reproducible.
-- Escritura directa a fichero WAV mediante el parametro `output_path`.
-- Instalacion y despliegue como paquete pip, sin necesidad de clonar repositorios de investigacion.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio de entrada distinto de la referencia de voz ni modos de «thinking».
+- Síntesis de voz a partir de texto en nepalí.
+- Clonación de voz zero-shot mediante un fichero de referencia (`speaker_wav`).
+- Salida de audio a 24 kHz escrita en fichero WAV y reproducción desde Python.
+- API de librería instalable vía pip (`supernova-teraitts`).
+- No se documenta soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- No se documenta multilingüismo más allá del nepalí.
 
 ## Casos de uso
 
-- Generacion de locuciones en nepalí para prototipos de asistentes de voz: la API de una sola llamada permite producir audios de prueba en minutos, util para validar producto antes de invertir en un pipeline TTS propio.
-- Doblaje o narracion de contenido divulgativo para audiencias nepaloparlantes: el modelo acepta texto y una referencia de voz, de modo que se puede mantener un timbre consistente entre fragmentos usando el mismo WAV de referencia.
-- Accesibilidad en aplicaciones educativas: conversion de materiales de lectura en nepalí a audio para usuarios con discapacidad visual, siempre que se valide la calidad de pronunciacion de vocabulario tecnico.
-- Evaluacion comparativa de TTS para nepalí: al ser una envoltura fina sobre `Oshara/xtts-v2-nepali`, sirve como linea base rapida frente a otros sistemas antes de decidir una integracion a fondo.
-- Investigacion en clonacion de voz de bajos recursos: permite experimentar con referencia de hablante en un idioma con poca cobertura comercial, con la cautela etica correspondiente.
-- Pruebas de integracion en flujos de preproduccion de video o podcast: generacion de borradores de voz en off para guiones en nepalí antes de grabar con locutor humano.
-- Docencia y demos de TTS: ejemplo minimo de uso de XTTS v2 en Python sin gestionar manualmente la descarga de checkpoints.
+- Locución de contenidos en nepalí: generar narraciones para vídeos, pódcast o audiolibros a partir de texto escrito, usando una voz de referencia autorizada.
+- Accesibilidad: convertir documentos y artículos en nepalí a audio para personas con discapacidad visual o dificultades de lectura.
+- Avisos y anuncios automatizados: producir mensajes de voz en nepalí para sistemas de megafonía, transporte o emergencias, con generación por lotes desde Python.
+- Prototipado de asistentes de voz: integrar la librería en un pipeline de ASR más LLM para construir un asistente conversacional en nepalí en fase de prueba.
+- Doblaje y localización de material formativo: sustituir la pista de voz de cursos o tutoriales manteniendo una voz de referencia consistente.
+- Investigación en TTS de bajos recursos: servir como línea base para comparar fine-tunes de XTTS v2 en nepalí y evaluar calidad con distintas muestras de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, WER, similitud de hablante, latencia) ni comparaciones cuantitativas con otros sistemas TTS en nepalí.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. La model card solo senala que la calidad puede variar segun la longitud del texto, la pronunciacion, la calidad del audio de referencia y el hardware.
-- GPU recomendadas: no disponible. No se documentan requisitos minimos ni modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no disponible; sin datos verificados no es posible confirmar si cabe en tarjetas de gama media o baja.
-- Opciones de despliegue: la via documentada es el paquete pip `supernova-teraitts` con descarga del checkpoint upstream en tiempo de ejecucion. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican de forma directa a un modelo TTS de este tipo.
-- Latencia y throughput: no disponible. No hay cifras de tiempo real factor (RTF), tokens por segundo ni audio generado por segundo.
-- Almacenamiento: no disponible el tamano exacto del checkpoint descargado; conviene reservar espacio para los pesos del modelo upstream, que se bajan en el primer uso.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; XTTS v2 se ejecuta habitualmente en GPU de consumo, pero no hay cifras publicadas para este proyecto.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la documentación; la model card solo advierte de que la calidad puede variar según hardware.
+- Opciones de despliegue: uso como librería Python (`pip install supernova-teraitts`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo TTS de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma principal | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Supernova TeraiTTS (este repositorio) | Envoltura Python sobre Coqui XTTS v2 | Nepalí | Texto + WAV de referencia, salida 24 kHz | `supernova-horizon` (other), con caveat sobre la licencia upstream | Hugging Face + pip, 0 descargas |
-| Oshara/xtts-v2-nepali | Coqui XTTS v2 fine-tune | Nepalí | Texto + WAV de referencia | No disponible en la informacion proporcionada | Hugging Face (modelo upstream) |
-| Coqui XTTS v2 (base) | TTS autoregresivo multilingue con clonacion | Multilingue, con nepalí no confirmado en esta ficha | Texto + WAV de referencia | No disponible en la informacion proporcionada | Peso comunitario ampliamente distribuido |
+| Supernova TeraiTTS | no disponible | no disponible | nepalí | supernova-horizon | Hugging Face, 0 descargas |
+| Oshara/xtts-v2-nepali | no disponible | no disponible | nepalí | no disponible en la información | Hugging Face (modelo upstream) |
+| Coqui XTTS v2 (original) | no disponible | no disponible | multilingüe | Coqui Public Model License | Hugging Face / Coqui |
 
-No se dispone de datos de rendimiento comparado (MOS, similitud de hablante, WER) que permitan establecer una jerarquia objetiva entre estas opciones.
+No se dispone de datos de rendimiento comparado entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos entrenados por Supernova11c; es una libreria que descarga el modelo de Oshara en tiempo de ejecucion. Cualquier evaluacion de calidad debe atribuirse al checkpoint upstream.
-- Licencia `supernova-horizon` con fichero `LICENSE` referenciado, pero la propia model card exige revisar la licencia del modelo upstream antes de redistribuir pesos. Verificar ambas antes de cualquier uso comercial.
-- Solo se declara soporte de nepalí; no hay evidencia de calidad en otros idiomas ni de codigo mezclado nepalí-ingles, frecuente en contextos reales.
-- Riesgo de alucinacion acustica y errores de pronunciacion: la model card admite que la calidad varia con la longitud del texto, la pronunciacion, la calidad del audio de referencia y el hardware.
-- No hay resultados de benchmarks ni evaluacion subjetiva publicada; el estado declarado es «early release» con pruebas en curso.
-- Riesgo de uso indebido de clonacion de voz: el modelo acepta cualquier WAV de referencia. La model card solo pide usar grabaciones con permiso, sin mecanismo tecnico de control.
-- Falta de documentacion sobre la procedencia y el consentimiento de la voz del fundador usada como referencia.
-- Sin datos de latencia, VRAM ni throughput, lo que impide planificar capacidad de produccion.
-- Cero descargas y cero likes: sin senales de adopcion ni de mantenimiento a largo plazo.
-- No se documentan filtros de contenido, gestion de entradas largas ni comportamiento con texto no nepalí.
+- La calidad del habla puede variar según la longitud del texto, la pronunciación, la calidad del audio de referencia y el hardware.
+- Solo deben usarse grabaciones de voz para las que se tenga permiso explícito; la clonación de voz plantea riesgos de suplantación y uso indebido.
+- El proyecto está en fase temprana y su evaluación sigue en curso; no hay métricas publicadas de inteligibilidad ni de similitud de voz.
+- La licencia supernova-horizon es propia y sus términos no se detallan; además, los pesos subyacentes tienen su propia licencia que debe revisarse antes de redistribuirlos.
+- El repositorio no incluye pesos propios: descarga el modelo upstream en tiempo de ejecución, por lo que la disponibilidad depende de terceros.
+- Cobertura limitada al nepalí; no se documenta soporte de otros idiomas ni de entradas multimodales.
+- Riesgo de alucinación acústica (pronunciación incorrecta, artefactos o prosodia anómala) en textos largos o con términos poco frecuentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Supernova11c/Supernova-TeraiTTS
+- Hugging Face: https://huggingface.co/Supernova11c/Supernova-TeraiTTS
 - Modelo upstream: https://huggingface.co/Oshara/xtts-v2-nepali
-- Paquete Python: `pip install supernova-teraitts` (no se ha localizado repositorio publico del codigo en la informacion disponible)
-- Paper, blog o demo oficiales: no disponibles en la informacion proporcionada
-- Busqueda web: no se han encontrado enlaces tecnicos relevantes; los resultados devueltos no guardan relacion con el modelo y se han descartado.
+- Contacto del autor: Supernova11c.np@gmail.com

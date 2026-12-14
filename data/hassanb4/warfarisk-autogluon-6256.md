@@ -2,103 +2,125 @@
 
 ## Resumen
 
-WarfaRisk es un pipeline reproducible de nueve fases para la predicción de la dosis de mantenimiento de warfarina, desarrollado por un equipo de la Universidad de Alfaisal (Riad) junto con otras instituciones saudíes. Este modelo concreto, `warfarisk-autogluon-6256`, es el ganador de la fase 3 de ese pipeline: un predictor tabular de AutoGluon entrenado con el preset `extreme_quality` sobre la cohorte IWPC-6256 del Consorcio Internacional de Farmacogenética de Warfarina (IWPC). El modelo combina características clínicas (edad, peso, altura, indicaciones, comorbilidades, comedicaciones) con genotipos de CYP2C9 y VKORC1 para estimar la dosis semanal estable en miligramos.
+WarfaRisk es un modelo de regresion tabular para la prediccion de la dosis semanal estable de warfarina a partir de variables clinicas y geneticas. Lo desarrolla un equipo de la Universidad Alfaisal de Riad (Hassan Barmandah, Omar Abdullah Bawazir, Siraj Aldeen Marghalani, Moath Shaat, Abdullah N. Alkattan y Mariam M. AlEissa) en colaboracion con otras instituciones saudies. No es un modelo de lenguaje: es un `TabularPredictor` de AutoGluon entrenado sobre la cohorte IWPC-6256 del International Warfarin Pharmacogenetics Consortium.
 
-El problema que resuelve es la dosificación inicial de warfarina, un fármaco con un estrecho margen terapéutico y alta variabilidad interindividual. La relevancia actual radica en que la farmacogenómica aplicada a la anticoagulación sigue siendo un área activa de investigación, y este modelo demuestra que un ensemble automatizado puede superar a arquitecturas individuales como TabPFN o CatBoost en esta tarea específica. El modelo es un artefacto de investigación, no una herramienta clínica validada, y se distribuye bajo licencia Apache 2.0. El repositorio tiene un tamaño de 0,2 GB y está pensado para ser cargado con AutoGluon.
+El problema que aborda es el ajuste de dosis de un anticoagulante con margen terapeutico estrecho, donde la variabilidad individual depende de factores clinicos y de polimorfismos en CYP2C9 y VKORC1. El modelo combina ambos tipos de variables y alcanza un MAE de 8,552 mg/semana y un R² de 0,475 en el conjunto de test retenido, el mejor resultado entre nueve arquitecturas evaluadas sobre tres conjuntos de caracteristicas.
 
-## Especificaciones técnicas
+Es relevante como artefacto de investigacion reproducible: el repositorio documenta el pipeline completo, la ablacion genetics-vs-clinica y una auditoria de fuga de datos de 11 comprobaciones. El autor advierte explicitamente que no es una herramienta clinica validada y que carece de estatus regulatorio.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | AutoGluon `TabularPredictor` con preset `extreme_quality` (ensemble ponderado, componente final `RealTabPFN-v2_c1`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no de texto) |
-| Tipos de cuantizacion | no disponible (no se especifica cuantización para modelos tabulares) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (AutoGluon guarda en formato propio, probablemente pickle/Joblib) |
+| Arquitectura | Ensemble tabular de AutoGluon (`WeightedEnsemble_L2` sobre `RealTabPFN-v2_c1`, peso 1.0) |
+| Parametros totales | no disponible (no es una red neuronal con parametros declarados; artefacto de 0,2 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular, no secuencial) |
+| Tipos de cuantizacion | no aplica (pickles de AutoGluon, sin versiones GGUF/ONNX publicadas) |
+| Idiomas soportados | en (documentacion y nombres de caracteristicas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | pickles de AutoGluon (cargados via `TabularPredictor.load`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `TabularPredictor` de AutoGluon ajustado con el preset `extreme_quality`, que internamente entrena y combina múltiples algoritmos de aprendizaje automático (modelos lineales, árboles, redes neuronales, etc.) mediante un ensemble ponderado. En este caso, el ensemble final (`WeightedEnsemble_L2`) asignó peso 1.0 al modelo `RealTabPFN-v2_c1`, un componente basado en TabPFN. Se excluyeron los tipos de modelo `TABDPT`, `TABICL`, `TABM` y `MITRA` porque en un primer intento `TABDPT` excedió su tiempo asignado en más de 15 minutos sin posibilidad de interrupción.
+El modelo es un ensemble ponderado construido por AutoGluon 1.5.0 con el preset `extreme_quality` y un limite de tiempo de 600 segundos. El ensemble final selecciono `RealTabPFN-v2_c1` con peso 1.0, es decir, en la practica el predictor se comporta como un TabPFN v2 ajustado sobre las caracteristicas combinadas. Se excluyeron los tipos de modelo TABDPT, TABICL, TABM y MITRA porque TABDPT excedia su franja de tiempo en mas de 15 minutos y el `time_limit` de AutoGluon solo se comprueba entre modelos.
 
-El entrenamiento se realizó sobre la cohorte IWPC-6256, con 4.830 muestras de entrenamiento y 1.207 de test (split 80/20 a nivel de paciente, semilla `20260725`). Se usó el conjunto de características combinado (clínicas + genotipos CYP2C9/VKORC1). El tiempo límite fue de 600 segundos. Se realizó una auditoría de fugas de datos que pasó 11 de 11 comprobaciones. No se aplicó RLHF ni DPO; es un problema de regresión supervisada estándar.
+Los datos provienen de la cohorte IWPC-6256: 6.037 pacientes tras limpieza, con particion 80/20 a nivel de paciente (semilla 20260725), resultando en 4.830 muestras de entrenamiento y 1.207 de test. Las caracteristicas de entrada son edad (por bandas), peso, altura, indicacion de anticoagulacion, comorbilidades (diabetes, insuficiencia cardiaca, tabaquismo), comedication (amiodarona, estatinas, inductores enzimaticos), consenso de alelos CYP2C9 y consenso de VKORC1 -1639 (rs9923231). La ingenieria exacta de caracteristicas esta en `src/warfarisk/phase3_genetics_ablation.py`. El repositorio no incluye los datos de entrenamiento. Se realizo una auditoria de fuga de datos con 11 comprobaciones, todas superadas.
 
 ## Capacidades
 
-- Predicción de la dosis semanal estable de warfarina (en mg/semana) a partir de datos tabulares clínicos y genéticos.
-- Regresión tabular con soporte para variables categóricas y numéricas mixtas (edad en bandas, peso, altura, indicaciones, comorbilidades, comedications, genotipos).
-- Manejo de características farmacogenómicas: alelos CYP2C9 (consenso de star-allele) y VKORC1 -1639 (rs9923231).
-- Ensemble automático: AutoGluon combina múltiples algoritmos y selecciona el mejor peso para cada componente.
-- No es un modelo generativo: no genera texto, código ni tiene capacidades de tool calling, agentes, visión o audio.
+- Regresion tabular supervisada: predice la dosis semanal estable de warfarina en mg/semana a partir de un DataFrame con las caracteristicas clinicas y geneticas indicadas.
+- Integracion de senal genetica: el conjunto combinado supera a los conjuntos solo-clinico y solo-genetico de la misma familia de arquitectura, lo que indica que el genotipo aporta informacion mas alla de las variables clinicas.
+- Carga programatica sencilla mediante `snapshot_download` y `TabularPredictor.load`, con prediccion directa sobre un DataFrame.
+- Capacidad de calibracion por estratos de ancestria documentada en el articulo asociado (segun el titulo de la publicacion).
+- Explicabilidad: el pipeline del repositorio incluye analisis de importancia de caracteristicas y ablaciones.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: no es un modelo generativo.
+- Multilingue: no aplica; el modelo no procesa texto libre.
 
 ## Casos de uso
 
-- Apoyo a la decisión clínica en la dosificación inicial de warfarina: el modelo puede estimar una dosis inicial basada en características del paciente, ayudando a reducir el tiempo de ajuste y el riesgo de eventos adversos. Es adecuado porque integra variables genéticas y clínicas en un solo predictor.
-- Investigación farmacogenómica: permite comparar el rendimiento de diferentes arquitecturas (AutoGluon vs. TabPFN, CatBoost, etc.) sobre la cohorte IWPC, sirviendo como referencia para estudios de validación externa.
-- Educación y formación en ML aplicado a salud: el repositorio incluye código reproducible y documentación de las nueve fases, útil para enseñar pipelines de ML en entornos sanitarios.
-- Benchmarking de modelos tabulares: los resultados publicados (MAE 8.552, R² 0.475, PW20 0.466) pueden usarse como punto de comparación para futuros modelos de predicción de dosis de warfarina.
-- Desarrollo de herramientas de software para farmacia clínica: integrable en sistemas de ayuda a la prescripción, siempre que se valide prospectivamente y se obtengan las aprobaciones regulatorias correspondientes.
-- Análisis de importancia de características: al ser un ensemble de AutoGluon, se pueden extraer importancias de características para entender qué variables (clínicas vs. genéticas) contribuyen más a la predicción, útil para diseñar estudios de farmacogenética.
+- Investigacion farmacogenomica: replicar o extender el analisis de ablacion clinical-vs-genetic sobre IWPC-6256 para estudiar cuanto aporta CYP2C9/VKORC1 frente a variables clinicas en la prediccion de dosis.
+- Evaluacion de metodologias de AutoML: usar el artefacto como referencia reproducible de un `extreme_quality` con particion a nivel de paciente, util para comparar pipelines alternativos bajo el mismo protocolo y semilla.
+- Docencia en bioestadistica y machine learning clinico: ejemplo realista de regresion tabular con fuga de datos controlada, metricas PW20 y comparacion frente a ecuaciones publicadas.
+- Desarrollo de sistemas de apoyo a la decision (no certificados): integrar el predictor como componente de un prototipo de soporte que muestre una estimacion de dosis junto a la ecuacion IWPC para contraste.
+- Analisis de calibracion por subgrupos: estudiar el comportamiento del modelo en estratos de ancestria y detectar sesgos de rendimiento antes de plantear validaciones prospectivas.
+- Benchmark de modelos tabulares fundacionales: comparar TabPFN v2 frente a CatBoost, XGBoost o MLP en un problema de regresion con n≈6.000 y caracteristicas mixtas (categoricas y numericas).
+- Generacion de hipotesis para diseno de ensayos: identificar que combinaciones de comorbilidad y comedication desplazan mas la prediccion y priorizar su estudio prospectivo.
 
 ## Benchmarks y rendimiento
 
-Los resultados oficiales declarados por el autor (model-index) son:
+Resultados declarados por el autor en la model card (no verificados de forma independiente), sobre el test retenido de IWPC-6256 (n=1.207):
 
-| Tarea | Dataset | Métrica | Valor |
-|---|---|---|---|
-| Warfarin Stable Weekly Dose Prediction | IWPC-6256 | MAE | 8.552 |
-| Warfarin Stable Weekly Dose Prediction | IWPC-6256 | R² | 0.475 |
+| Metrica | Valor |
+|---|---|
+| MAE (mg/semana) | 8,552 |
+| R² | 0,475 |
+| PW20 (predicciones dentro del 20% de la dosis real) | 0,466 |
 
-Además, la model card reporta PW20 = 0.466 (proporción de predicciones dentro del 20% de la dosis real). La comparación con otros modelos sobre el mismo conjunto de características combinado es la siguiente (según la model card):
+Comparativa con otras arquitecturas sobre el conjunto combinado de caracteristicas:
 
 | Modelo | MAE | R² | PW20 |
 |---|---|---|---|
-| **AutoGluon `extreme_quality`** | **8.552** | **0.475** | **0.466** |
-| TabPFN | 8.664 | 0.463 | 0.446 |
-| CatBoost | 8.762 | 0.454 | 0.455 |
-| Stacking Ensemble | 9.046 | 0.431 | 0.447 |
-| MLP | 9.006 | 0.412 | 0.445 |
-| Linear Regression | 9.078 | 0.419 | 0.445 |
-| Random Forest | 9.214 | 0.415 | 0.428 |
-| XGBoost | 10.047 | 0.312 | 0.407 |
-| Elastic Net | 10.440 | 0.272 | 0.374 |
+| AutoGluon `extreme_quality` (este modelo) | 8,552 | 0,475 | 0,466 |
+| TabPFN | 8,664 | 0,463 | 0,446 |
+| CatBoost | 8,762 | 0,454 | 0,455 |
+| Stacking ensemble | 9,046 | 0,431 | 0,447 |
+| MLP | 9,006 | 0,412 | 0,445 |
+| Regresion lineal | 9,078 | 0,419 | 0,445 |
+| Random forest | 9,214 | 0,415 | 0,428 |
+| XGBoost | 10,047 | 0,312 | 0,407 |
+| Elastic net | 10,440 | 0,272 | 0,374 |
 
-Estos valores no han sido verificados de forma independiente (campo `verified: false` en el model-index).
+Comparativa con las lineas base de la fase 1:
+
+| Sistema | MAE | R² | PW20 |
+|---|---|---|---|
+| Dosis mediana ingenua | 12,339 | -0,048 | 0,342 |
+| Regresion lineal solo clinica | 10,860 | 0,222 | 0,354 |
+| Ecuacion publicada del IWPC | 9,177 | 0,413 | 0,429 |
+| AutoGluon `extreme_quality` (este modelo) | 8,552 | 0,475 | no disponible en el extracto |
+
+El umbral de aceptabilidad clinica del IWPC es PW20 = 0,50; el modelo se queda en 0,466 y no lo alcanza.
 
 ## Requisitos de hardware
 
-- El modelo ocupa 0,2 GB en disco, por lo que es ligero y puede ejecutarse en CPU sin problemas.
-- No requiere GPU para inferencia; AutoGluon puede usar CPU para cargar y predecir.
-- Para entrenamiento (si se reentrena), AutoGluon con preset `extreme_quality` puede usar GPU si está disponible, pero el tiempo límite de 600s sugiere que el entrenamiento es factible en CPU moderna.
-- Opciones de despliegue: AutoGluon (carga directa con `TabularPredictor.load`), Hugging Face Hub (descarga del repositorio), o integración en pipelines de Python.
-- Latencia y throughput: no se han publicado mediciones específicas, pero al ser un modelo tabular pequeño, la inferencia es del orden de milisegundos en CPU.
+- VRAM: no aplica en el sentido habitual; el artefacto ocupa 0,2 GB en disco y la inferencia es CPU-bound sobre un DataFrame pequeno.
+- GPU: no necesaria para servir predicciones. TabPFN v2 puede aprovechar GPU, pero el volumen de datos (miles de filas) no lo exige.
+- Cabe en cualquier equipo consumer: CPU moderna con 4-8 GB de RAM es suficiente; una GPU consumer (RTX 3060 o superior) solo aportaria ventaja si se reentrena el ensemble.
+- Despliegue: carga mediante `autogluon.tabular.TabularPredictor` en Python 3.11 con AutoGluon 1.5.0. No hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no publicados. Por la naturaleza del artefacto se espera latencia de milisegundos por lote pequeno, pero no hay cifras oficiales.
+- Advertencia de seguridad: AutoGluon almacena los modelos como pickles y cargarlos puede ejecutar codigo; cargar solo desde este repositorio de confianza.
 
 ## Comparativa con modelos similares
 
-El modelo se compara directamente con otras arquitecturas evaluadas en el mismo estudio (ver tabla de benchmarks). Además, existe un modelo hermano en Hugging Face: `HassanB4/warfarin-review-phase3-autogluon-iwpc6256`, que parece ser el mismo artefacto o una variante con el mismo nombre de tarea. La comparativa principal es con TabPFN y CatBoost, que son los competidores más cercanos en rendimiento. En cuanto a disponibilidad, todos los modelos comparados son de código abierto, pero AutoGluon ofrece la ventaja de un ensemble automatizado sin ajuste manual de hiperparámetros.
+| Modelo | Tipo | MAE (IWPC-6256) | R² | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WarfaRisk (este modelo) | AutoGluon `extreme_quality` sobre TabPFN v2 | 8,552 | 0,475 | Apache 2.0 | Hugging Face + GitHub |
+| TabPFN (referencia) | Prior-fitted network tabular | 8,664 | 0,463 | no disponible en la informacion | no disponible en la informacion |
+| CatBoost (referencia) | Gradient boosting | 8,762 | 0,454 | no disponible en la informacion | no disponible en la informacion |
+| Ecuacion publicada del IWPC | Modelo farmacogenetico parametrico | 9,177 | 0,413 | no disponible en la informacion | Publicacion cientifica |
 
-| Modelo | MAE | R² | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AutoGluon `extreme_quality` (este) | 8.552 | 0.475 | Apache-2.0 | Hugging Face, GitHub |
-| TabPFN | 8.664 | 0.463 | MIT (TabPFN) | Hugging Face, GitHub |
-| CatBoost | 8.762 | 0.454 | Apache-2.0 | GitHub, librería |
+La comparacion se limita al mismo cohorte y conjunto de caracteristicas; no se dispone de datos de estos modelos sobre otros cohortes de warfarina en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigación, no una herramienta clínica validada. No ha sido evaluado prospectivamente y no tiene estatus regulatorio (ni FDA, ni EMA, ni equivalente).
-- Los datos de entrenamiento provienen de la cohorte IWPC, que puede tener sesgos de población (mayoría de ascendencia europea y asiática). La generalización a otras poblaciones no está garantizada.
-- El modelo no es generativo, por lo que no hay riesgo de alucinación textual, pero sí de predicciones erróneas en dosis extremas o casos atípicos.
-- La métrica R² de 0.475 indica que el modelo explica menos de la mitad de la varianza; la predicción tiene un error absoluto medio de 8.55 mg/semana, que puede ser clínicamente relevante.
-- Solo está documentado en inglés; la interfaz y los datos están en inglés.
-- La licencia Apache-2.0 permite uso comercial, pero el autor advierte explícitamente que no debe usarse como herramienta clínica sin validación adicional.
-- El modelo depende de AutoGluon; para reproducir los resultados es necesario usar la misma versión de la librería (no se especifica la versión exacta en la model card).
+- No es una herramienta clinica validada: no ha sido evaluada de forma prospectiva y carece de estatus regulatorio, segun advierte el propio autor.
+- No alcanza el umbral de aceptabilidad clinica del IWPC: PW20 de 0,466 frente al 0,50 exigido.
+- Datos de entrenamiento no incluidos en el repositorio, lo que limita la reproduccion completa sin acceso a la cohorte IWPC original.
+- Riesgo de sobreajuste a la cohorte IWPC-6256: la particion es unica (semilla 20260725) y no se reportan intervalos de confianza ni validacion cruzada multiple.
+- Sesgos potenciales por ancestria: el titulo del articulo asociado sugiere calibracion estratificada por ancestria, pero no se aportan resultados por subgrupo en el extracto disponible.
+- Metricas no verificadas: los valores de MAE, R² y PW20 estan declarados por el autor y marcados como `verified: false` en el model-index.
+- Carga insegura de pickles: solo debe cargarse desde el repositorio oficial de confianza.
+- Ambito restringido a warfarina y a las caracteristicas listadas; no generaliza a otros anticoagulantes ni a poblaciones fuera de la cohorte de entrenamiento.
+- Idiomas: la documentacion esta solo en ingles; el modelo no procesa texto, por lo que el soporte multilingue no aplica.
+- Licencia Apache 2.0 permite uso comercial del codigo y los pesos, pero ello no sustituye la validacion regulatoria necesaria para uso clinico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HassanB4/warfarisk-autogluon-6256
-- Repositorio GitHub (código oficial): https://github.com/HasanBGit/WarfaRisk
-- Colección Hugging Face (WarfaRisk): https://huggingface.co/collections/HassanB4/warfarisk-ancestry-stratified-warfarin-dose-prediction-6a79b7f715e8533e72db4b4e
-- Modelo hermano en Hugging Face: https://huggingface.co/HassanB4/warfarin-review-phase3-autogluon-iwpc6256
-- Documentación de AutoGluon: https://auto.gluon.ai/stable/index.html
+- Modelo en Hugging Face: https://huggingface.co/HassanB4/warfarisk-autogluon-6256
+- Repositorio de codigo: https://github.com/HasanBGit/WarfaRisk
+- Coleccion en Hugging Face: https://huggingface.co/collections/HassanB4/beyond-mae-ancestry-stratified-warfarin-dose-prediction-6a79b7f715e8533e72db4b4e
+- Ingenieria de caracteristicas (fase 3): https://github.com/HasanBGit/WarfaRisk/blob/main/src/warfarisk/phase3_genetics_ablation.py
+- Notas de resultados: https://github.com/HasanBGit/WarfaRisk/blob/main/docs/RESULTS.md
+- Problemas conocidos: https://github.com/HasanBGit/WarfaRisk/blob/main/docs/KNOWN_ISSUES.md
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

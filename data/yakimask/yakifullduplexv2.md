@@ -2,95 +2,97 @@
 
 ## Resumen
 
-YAKISFULL-DUPLEX V2 es un paquete de software de conversación por voz en japonés publicado por el desarrollador Yakimask bajo licencia MIT. No se trata de un modelo de lenguaje entrenado por el autor, sino de una aplicación empaquetada para Android (APK, ARM64) y Windows x64 que orquesta tres componentes independientes: reconocimiento de voz con Moonshine, generación de respuestas con un LLM local en formato GGUF (Qwen3 0.6B o Gemma 4 E2B IT, descargados aparte por el usuario) y síntesis de voz con VOICEVOX.
+YAKISFULL-DUPLEX V2 es una aplicación de conversación por voz full-duplex para Android y Windows desarrollada por Yakimask, no un modelo de lenguaje en el sentido estricto. El repositorio distribuye binarios (APK de 121 MB y ZIP de 92 MB) que integran un pipeline completo de voz: reconocimiento de habla en japonés con Moonshine, detección de fin de turno, gestión de interrupciones y retroalimentación conversacional, y síntesis de voz mediante VOICEVOX. Toda la inferencia se ejecuta localmente en el dispositivo, sin conexión a servicios en la nube.
 
-El problema que aborda es la conversación de baja latencia completamente local en japonés: el sistema detecta el final del turno del hablante mientras este aún está hablando (a partir de la hipótesis parcial de Moonshine), elimina las interjecciones iniciales del usuario y comienza a sintetizar la respuesta de VOICEVOX por bloques de texto confirmados, de modo que el primer audio empieza a reproducirse antes de que el LLM haya terminado de generar toda la respuesta.
+El componente de generación de texto no se incluye en el paquete: el usuario debe descargar por separado un modelo GGUF compatible, como Qwen3 0.6B (Q8, unos 640 MB) o Gemma 4 E2B IT (Q4, unos 3,1 GB), y cargarlo desde la aplicación. La lógica de conversación (turn-taking, filtrado de interjecciones, restricción de la salida a caracteres japoneses) es idéntica en ambas plataformas.
 
-Es relevante como referencia de ingeniería para pipelines de voz full-duplex en dispositivos: muestra cómo combinar ASR en streaming, un LLM pequeño cuantizado y TTS incremental con métricas de continuidad (cola de reproducción vacía, pausa máxima, silencio tras la confirmación de frase). El repositorio de Hugging Face ocupa 0,2 GB y contiene los binarios de la aplicación, no pesos de modelo.
+La relevancia de esta ficha es limitada: se trata de un proyecto personal con cero descargas y cero likes en el momento de la consulta, orientado exclusivamente al idioma japonés, y que no publica pesos propios ni resultados de benchmarks. Su interés técnico reside en la ingeniería de sistemas de voz de baja latencia en dispositivos móviles, no en las capacidades del modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicación orquestadora; LLM subyacente no especificado por el autor (Qwen3 0.6B o Gemma 4 E2B IT, a elección del usuario) |
-| Parametros totales | No disponible (depende del GGUF elegido: 0,6B para Qwen3, E2B para Gemma 4) |
+| Arquitectura | No disponible (aplicación; el LLM subyacente es externo y variable: Qwen3 0.6B o Gemma 4 E2B IT) |
+| Parametros totales | No disponible (depende del GGUF cargado por el usuario) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (Qwen3 0.6B, ~640 MB) y Q4_K_M (Gemma 4 E2B IT, ~3,1 GB) |
-| Idiomas soportados | Japonés (ja) |
+| Tipos de cuantizacion | Q8_0 (Qwen3 0.6B) y Q4_K_M (Gemma 4 E2B IT) en los ejemplos documentados |
+| Idiomas soportados | Japones (ja); la salida del LLM se restringe a caracteres japoneses |
 | Licencia | MIT |
-| Formato de pesos | GGUF para el LLM; APK (Android ARM64) y ZIP (Windows x64) para la aplicación |
+| Formato de pesos | No disponible (el repositorio contiene APK y ZIP; los pesos del LLM se cargan como GGUF externo) |
 
 ## Arquitectura y entrenamiento
 
-El autor no publica arquitectura de red ni proceso de entrenamiento: el repositorio distribuye una aplicación, no un modelo. La arquitectura efectiva es un pipeline de tres etapas ejecutadas en el dispositivo. Primero, Moonshine realiza ASR en streaming en japonés (incluido en el APK de Android; en Windows se descarga en el primer arranque). Segundo, un LLM en GGUF cargado por llama.cpp genera la respuesta; el autor recomienda Qwen3 0.6B Q8_0 o Gemma 4 E2B IT Q4_K_M, y soporta el modo Thinking en las familias Qwen 3 y Gemma 4. Tercero, VOICEVOX CORE 0.17.1 con ONNX Runtime 1.23.2 y el diccionario Open JTalk 1.11 sintetiza el audio con las voces de Zundamon y Shikoku Metan.
+El repositorio no contiene un modelo entrenado por el autor. Lo que se distribuye es una aplicación que orquesta varios componentes: Moonshine como modelo de reconocimiento automático de habla en japonés (incluido dentro del APK y del ZIP), un motor de inferencia GGUF para el LLM conversacional (cargado por el usuario) y VOICEVOX CORE 0.17.1 con ONNX Runtime 1.23.2 para la síntesis de voz (descargado aparte, unos 100 MB en total, junto con el modelo de voz 0.vvm y el diccionario Open JTalk 1.11).
 
-La innovación técnica declarada está en la gestión del turno y la síntesis incremental. El sistema toma la hipótesis parcial de Moonshine, descarta las interjecciones iniciales («うんうん、», «なるほど。」) y, si el resto supera los 5 caracteres durante 0,4 segundos, corta la intervención del usuario y lanza la respuesta; si la hipótesis vuelve a 4 caracteres o menos, reinicia el temporizador. Tras cargar el GGUF se procesa primero el system prompt, y durante la generación VOICEVOX sintetiza los segmentos ya cerrados para reproducir desde el primer bloque de audio. En Android, cuando la respuesta es hablada, se restringe la salida del LLM a caracteres japoneses (hiragana, katakana, kanji, dígitos y puntuación) para evitar respuestas en inglés que no se pueden vocalizar. La inferencia es por CPU por defecto; Android ofrece Vulkan experimental para el LLM y ambos permiten ajustar los hilos de CPU de VOICEVOX (requiere reinicio).
+La innovación técnica documentada está en la capa de control conversacional, no en el modelo. El sistema monitoriza la transcripción parcial de Moonshine: si el texto restante tras eliminar la interjección inicial supera los cinco caracteres durante 0,4 segundos, se interrumpe la respuesta del asistente antes de que el hablante termine; si vuelve a bajar de cuatro caracteres, se reinicia la espera. Las interjecciones iniciales («うんうん、», «なるほど。») se eliminan tanto del texto enviado al LLM como del mostrado en pantalla, preservando continuaciones discursivas como «そうなんだけど». Además, se fuerza al LLM a responder únicamente con caracteres japoneses para evitar que modelos pequeños generen texto en inglés que el sintetizador no puede vocalizar. Tras cargar el GGUF se procesa primero el system prompt, y la síntesis de VOICEVOX se solapa con la generación del LLM, reproduciendo desde el primer bloque de audio confirmado.
 
 ## Capacidades
 
-- Conversación de voz full-duplex en japonés con detección de fin de turno anticipada basada en ASR parcial.
-- Reconocimiento de voz en streaming mediante Moonshine, con modelo incluido en el APK de Android.
-- Generación de respuestas con LLM local en GGUF; soporta Qwen3 0.6B y Gemma 4 E2B IT según la documentación.
-- Modo Thinking conmutable (desactivado por defecto), aplicable a Qwen 3 y Gemma 4 en la siguiente respuesta.
-- Síntesis de voz local con VOICEVOX (Zundamon, Shikoku Metan) y reproducción por bloques solapada con la generación.
-- Interjecciones de acompañamiento («うん», «へー») configurables.
-- Filtrado de interjecciones iniciales del usuario antes de enviar el texto al LLM y a la pantalla.
-- Restricción de salida a caracteres japoneses en el modo de respuesta hablada (solo Android).
-- Procesamiento de audio de llamada configurable y umbral de fin de conversación ajustable.
-- Pantalla de métricas: número de vaciados de la cola de reproducción, pausa máxima y tiempos de silencio antes y después de la confirmación de frase.
-- Entrada de texto («文字で試す») además de la entrada por micrófono.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso con agentes.
+- Conversación por voz full-duplex en japonés con detección de fin de turno e interrupciones.
+- Reconocimiento de habla local mediante Moonshine, sin necesidad de descarga adicional.
+- Síntesis de voz local con VOICEVOX, con selección de voces a partir de los modelos .vvm importados.
+- Retroalimentación conversacional (相づち) como «うん» o «へー» durante el turno del usuario.
+- Generación de respuestas de texto mediante LLM GGUF cargado manualmente (Qwen3 0.6B o Gemma 4 E2B IT en los ejemplos).
+- Modo de texto para probar la conversación sin micrófono.
+- Modo thinking opcional para Qwen 3 y Gemma 4, desactivado por defecto.
+- Aceleración Vulkan experimental para el LLM en Android (CPU por defecto); en Windows el LLM se ejecuta siempre en CPU.
+- Panel de métricas con recuento de vaciados de la cola de reproducción, pausa más larga y tiempos de silencio antes y después de la confirmación de frase.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio de entrada más allá del reconocimiento de voz.
 
 ## Casos de uso
 
-- Asistente de voz local sin conexión en Android: el APK incluye Moonshine y ejecuta el LLM en el dispositivo, de modo que la conversación no requiere enviar audio ni texto a servicios externos; adecuado para entornos con conectividad limitada o requisitos de privacidad.
-- Conversación por voz de baja latencia en Windows: el ZIP x64 con `YAKISFULL-DUPLEX.exe` permite montar un puesto de demostración o un quiosco con micrófono y VOICEVOX configurado con `voicevox_core.dll`, `voicevox_onnxruntime.dll`, `0.vvm` y el diccionario Open JTalk.
-- Evaluación comparativa de LLM pequeños en japonés: al permitir cambiar entre Qwen3 0.6B Q8_0 y Gemma 4 E2B IT Q4_K_M con el mismo pipeline de ASR y TTS, sirve para medir latencia y calidad de respuesta hablada de cada modelo en un dispositivo concreto.
-- Medición de latencia de extremo a extremo en pipelines de voz: la pantalla de métricas (cola de reproducción vacía, pausa máxima, silencio tras confirmación de frase) permite cuantificar el efecto de la síntesis incremental frente a la generación completa.
-- Prototipado de interfaces conversacionales con turnos solapados: la lógica de corte a 5 caracteres durante 0,4 segundos y el reinicio con 4 caracteres o menos sirve como referencia para implementar detección de fin de turno con ASR parcial en otros idiomas.
-- Personajes y aplicaciones de acompañamiento en japonés: la integración con VOICEVOX y las interjecciones configurables permiten construir un interlocutor con voz sintética y respuestas breves sobre hardware de gama media.
-- Base para aplicaciones de accesibilidad por voz en Android 10 o superior con ARM64: entrada por micrófono y salida hablada local, con respaldo de salida por texto si VOICEVOX no está instalado.
+- Asistente conversacional local en Android: el pipeline completo (ASR, LLM y TTS) se ejecuta en el dispositivo con un GGUF de 640 MB a 3,1 GB, adecuado para escenarios de privacidad donde no se desea enviar audio a la nube.
+- Práctica de conversación en japonés: la restricción de salida a caracteres japoneses y la síntesis con VOICEVOX permiten sesiones de práctica oral con retroalimentación hablada, útil para estudiantes del idioma.
+- Investigación en interacción humano-máquina: el código de control de turnos (umbral de 5 caracteres durante 0,4 s, reinicio con 4 caracteres) sirve como referencia para experimentos de barge-in y solapamiento de habla.
+- Evaluación comparativa de LLM pequeños en dispositivos: la aplicación permite intercambiar GGUF (Qwen3 0.6B frente a Gemma 4 E2B IT) y medir latencia y fluidez con el panel de métricas integrado.
+- Demostraciones de voz en ferias o entornos sin conectividad: al funcionar íntegramente offline tras la descarga inicial de VOICEVOX, es apto para quioscos o presentaciones en red aislada.
+- Integración en prototipos de accesibilidad: la conversación por voz con interrupciones naturales puede servir de base para interfaces habladas destinadas a usuarios con movilidad reducida, aunque requeriría trabajo adicional de adaptación.
+- Referencia de ingeniería para desarrolladores de apps de voz: la estructura de importación de VOICEVOX (dos bibliotecas .so, modelo .vvm y diccionario Open JTalk) documenta un proceso reproducible de empaquetado de TTS en Android ARM64.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de calidad (WER del ASR, MMLU, HumanEval, GSM8K ni evaluaciones de naturalidad del TTS); solo describe métricas de continuidad de reproducción que el usuario puede consultar en la pantalla de la aplicación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Android 10 o superior con ARM64 (arm64-v8a). APK de aproximadamente 121 MB; el GGUF del LLM se descarga aparte (unos 640 MB para Qwen3 0.6B Q8_0 o unos 3,1 GB para Gemma 4 E2B IT Q4_K_M).
-- Windows 10 (1903 o posterior) o Windows 11 en x64. ZIP de aproximadamente 69 MB; requiere Microsoft Visual C++ Redistributable x64 si faltan MSVCP140.dll o VCRUNTIME140.dll.
-- VOICEVOX añade unos 100 MB adicionales entre CORE, ONNX Runtime, modelo de voz y diccionario.
-- Inferencia por CPU por defecto en ambas plataformas; Android ofrece Vulkan experimental para el LLM. El autor no publica cifras de VRAM ni de memoria RAM recomendada.
-- No se especifican GPU recomendadas (A100, H100, RTX 4090) ni latencia o throughput estimados. El ajuste de hilos de CPU de VOICEVOX es el único parámetro de rendimiento documentado.
-- Opciones de despliegue: aplicación propia para Android y Windows; no se documenta integración con vLLM, llama.cpp standalone, Ollama ni TGI.
+- Android 10 o superior con ARM64; Windows 10 (1903 o posterior) o Windows 11 en x64 con CPU compatible con AVX2.
+- Almacenamiento: APK de 121 MB (Android) o ZIP de 92 MB (Windows), más el GGUF del LLM (640 MB para Qwen3 0.6B Q8_0; 3,1 GB para Gemma 4 E2B IT Q4_K_M) y unos 100 MB adicionales para VOICEVOX.
+- VRAM: no aplica en el caso documentado; la inferencia del LLM se ejecuta en CPU tanto en Windows como en Android por defecto. En Android existe una opción experimental de procesamiento Vulkan por GPU, sin cifras de VRAM publicadas.
+- GPU recomendadas: no disponible. No se documentan requisitos de GPU dedicada.
+- Cabe en hardware de consumo: sí, en teléfonos Android ARM64 y PC x64 convencionales; no se especifican modelos de GPU concretos.
+- Opciones de despliegue: aplicación propia con motor GGUF integrado; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras absolutas; el panel de métricas permite medir la pausa más larga y los tiempos de silencio, pero no se incluyen valores de referencia en la documentación.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (aplicaciones de conversación por voz local en japonés) ni datos de rendimiento que permitan una comparación cuantitativa.
+| Proyecto | Tipo | Idiomas | Ejecución local | Licencia | Pesos incluidos | Benchmarks |
+|---|---|---|---|---|---|---|
+| YAKISFULL-DUPLEX V2 | Aplicación de voz full-duplex | Japonés | Sí (Android/Windows) | MIT | No (GGUF externo) | No disponibles |
+| Moshi (Kyutai) | Modelo de voz full-duplex | Inglés principalmente | Parcial (requiere GPU) | No disponible en la información | Sí | No disponibles en la información |
+| Qwen3 0.6B | LLM de texto | Multilingüe | Sí | No disponible en la información | Sí | No disponibles en la información |
+
+La comparación es aproximada: YAKISFULL-DUPLEX V2 no es un modelo sino un integrador de componentes, por lo que la comparación directa con modelos de voz o LLM no es homogénea. No se dispone de datos de benchmarks de ninguno de los proyectos citados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo japonés: el ASR, el filtrado de interjecciones y la restricción de salida a caracteres japoneses están diseñados para `ja`; no se documenta soporte de otros idiomas.
-- El repositorio no contiene pesos de modelo: el LLM debe descargarse por separado, y el autor no especifica context length, arquitectura interna ni datos de entrenamiento de los GGUF recomendados.
-- La licencia MIT cubre el repositorio, pero los componentes de terceros tienen sus propias condiciones: VOICEVOX exige aceptar sus términos de uso y los modelos Qwen y Gemma se rigen por sus licencias respectivas, que el usuario debe verificar antes de un uso comercial.
-- Riesgo de alucinación y de respuestas erróneas inherente a LLM de 0,6B a E2B ejecutados en cuantizaciones agresivas (Q4_K_M, Q8_0); no se publican evaluaciones de calidad.
-- La detección de fin de turno por umbrales fijos (5 caracteres durante 0,4 s) puede cortar al usuario en pausas largas o retrasar la respuesta en habla entrecortada.
-- La inferencia es por CPU por defecto; el soporte Vulkan en Android es experimental y puede introducir inestabilidad.
-- La síntesis de voz depende de VOICEVOX: sin él, las respuestas se muestran solo como texto.
-- El APK cambió de clave de firma respecto a versiones anteriores a 2.0.0, por lo que no se puede actualizar por encima; es necesario desinstalar primero.
-- Sin descargas ni interacciones registradas en Hugging Face en el momento de la consulta; no hay evidencia de uso en producción ni de mantenimiento a largo plazo.
+- El repositorio no contiene pesos de modelo propios; el rendimiento depende enteramente del GGUF que cargue el usuario.
+- Proyecto con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+- Soporte exclusivo del idioma japonés en la interfaz y en la lógica de conversación; la restricción de salida a caracteres japoneses degrada la utilidad para otros idiomas.
+- La licencia MIT cubre el repositorio, pero VOICEVOX, los modelos de voz .vvm y el diccionario Open JTalk tienen sus propias condiciones de uso que el usuario debe aceptar por separado; el uso comercial de las voces de VOICEVOX está sujeto a sus términos específicos.
+- La aceleración Vulkan en Android es experimental y el valor por defecto es CPU; el rendimiento en dispositivos de gama baja no está documentado.
+- Riesgo de alucinación inherente a los LLM pequeños (0,6 B a 2 B de parámetros) empleados en los ejemplos, agravado por la restricción de vocabulario a caracteres japoneses.
+- No se documentan mecanismos de filtrado de contenido, moderación ni evaluación de sesgos.
+- El cambio de clave de firma entre versiones impide la actualización sobre instalaciones anteriores; requiere desinstalación previa.
+- No hay soporte documentado de tool calling, agentes ni integración con APIs externas, lo que limita su uso en pipelines de producción más allá de la conversación por voz.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Yakimask/yakifullduplexv2
-- VOICEVOX CORE 0.17.1 (Windows x64): https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-windows-x64-0.17.1.zip
+- Qwen3 0.6B GGUF (Q8_0): https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf
+- Gemma 4 E2B IT GGUF (Q4_K_M): https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf
 - VOICEVOX CORE 0.17.1 (Android ARM64): https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-android-arm64-0.17.1.zip
-- VOICEVOX ONNX Runtime 1.23.2 (Windows x64): https://github.com/VOICEVOX/onnxruntime-builder/releases/download/voicevox_onnxruntime-1.23.2/voicevox_onnxruntime-win-x64-1.23.2.tgz
 - VOICEVOX ONNX Runtime 1.23.2 (Android ARM64): https://github.com/VOICEVOX/onnxruntime-builder/releases/download/voicevox_onnxruntime-1.23.2/voicevox_onnxruntime-android-arm64-1.23.2.tgz
 - Modelo de voz VOICEVOX 0.vvm: https://github.com/VOICEVOX/voicevox_vvm/releases/download/0.17.1/0.vvm
 - Diccionario Open JTalk 1.11: https://github.com/r9y9/open_jtalk/releases/download/v1.11.1/open_jtalk_dic_utf_8-1.11.tar.gz
-- Qwen3 0.6B GGUF (Q8_0): https://huggingface.co/Qwen/Qwen3-0.6B-GGUF
-- Gemma 4 E2B IT GGUF (Q4_K_M): https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
-- Visual C++ Redistributable x64: https://aka.ms/vc14/vc_redist.x64.exe
 - Guía de instalación de APK en Android: https://support.google.com/pixelphone/answer/7391672

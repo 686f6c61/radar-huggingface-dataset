@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "amphora/data-ladder-sft-checkpoints",
+  "slug": "amphora-data-ladder-sft-checkpoints",
+  "author": "amphora",
+  "url": "https://huggingface.co/amphora/data-ladder-sft-checkpoints",
+  "created_at": "2026-12-14T06:02:27.000Z",
+  "updated_at": "2026-12-14T06:43:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "data-ladder",
+    "sft",
+    "math",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 269119325403,
+  "storage_human": "269.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B, Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Introduction to Deep Learning - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/deep-learning/introduction-deep-learning/",
+      "snippet": "May 2, 2026 · Deep Learning is transforming the way machines understand, learn and interact with complex data. Deep learning …"
+    },
+    {
+      "title": "Learn Intro to Deep Learning Tutorials | Kaggle",
+      "url": "https://www.kaggle.com/Learn/intro-to-Deep-Learning",
+      "snippet": "Use TensorFlow and Keras to build and train neural networks for structured data."
+    }
+  ]
+}

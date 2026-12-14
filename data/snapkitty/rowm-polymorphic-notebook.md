@@ -2,82 +2,97 @@
 
 ## Resumen
 
-ROWM (Read-Once-Write-Many Polymorphic Notebook Iterator) es un proyecto de software presentado en Hugging Face bajo el identificador `Snapkitty/rowm-polymorphic-notebook`. No se trata de un modelo de inteligencia artificial, sino de un entorno de notebook ejecutable diseñado para construir software verificable y auditable. El sistema integra verificación formal, ejecución en múltiples lenguajes, validación de protocolos y generación de evidencia criptográfica inmutable, todo coordinado desde un espacio de trabajo unificado.
+ROWM (Read-Once-Write-Many Polymorphic Notebook Iterator) es un proyecto de entorno de ejecución verificable publicado en Hugging Face por el usuario Snapkitty (autores Ahmad Ali Parr y Jessica SNAPKITTYWEST). No se trata de un modelo de lenguaje con pesos entrenados, sino de un artefacto de software: un cuaderno ejecutable que coordina ejecución multi-lenguaje, verificación formal, validación de protocolos y generación de evidencia inmutable. El repositorio de Hugging Face no contiene pesos, tokenizador ni pipeline de inferencia asociado.
 
-El proyecto, desarrollado por Ahmad Ali Parr y Jessica SNAPKITTYWEST, separa la ejecución de la autoridad mediante un motor de conocimiento Prolog/Datalog que actúa como fuente de verdad canónica para capacidades, transiciones de protocolo, autorización, procedencia y preparación para releases. Cada ejecución se trata como un evento de protocolo: se valida contra reglas declarativas, se verifica mediante pruebas formales y se sella en una cadena de recibos con evidencia criptográfica para auditoría posterior. Aunque no es un modelo de IA, su relevancia radica en proponer un paradigma de notebooks con garantías de integridad y reproducibilidad, útil para desarrolladores que necesitan trazabilidad en pipelines de software crítico.
+La propuesta arquitectónica separa la ejecución de la autoridad: un motor de conocimiento Prolog/Datalog actúa como fuente canónica de verdad para capacidades, transiciones de protocolo, autorización, procedencia y preparación para release. Los componentes de ejecución realizan tareas acotadas, los sistemas de prueba generan artefactos de evidencia externos y los recibos se almacenan en un libro mayor sellado criptográficamente con Ed25519 y SHA-512.
 
-En Hugging Face el registro tiene 0 descargas y 0 likes, creado el 3 de septiembre de 2026. No se especifica licencia ni idiomas soportados.
+El proyecto declara soporte para más de 30 lenguajes compilados a bytecode unificado sobre un sustrato SUBLEQ, verificación simbólica de invariantes de bucle, validación de pruebas basada en el isomorfismo de Curry-Howard y checkpoints WORM con hashing Blake3. Su relevancia actual es acotada: se trata de una herramienta para desarrolladores interesados en entornos de evidencia reproducible, no de un modelo fundacional evaluable en tareas de generación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica (sistema de software, no un modelo de IA) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el sistema soporta ejecución en 30+ lenguajes de programación, pero no es un modelo de lenguaje) |
-| Licencia | No disponible |
-| Formato de pesos | No aplica (no hay pesos de red neuronal) |
+| Arquitectura | No es un modelo neuronal; entorno de ejecución con motor Prolog/Datalog, sustrato SUBLEQ y componentes WebAssembly |
+| Parámetros totales | No disponible (no aplica) |
+| Parámetros activos | No disponible (no aplica) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantización | No disponible (no aplica) |
+| Idiomas soportados | No disponibles en la ficha; la model card declara ejecución en 30+ lenguajes de programación |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | No disponible (no hay pesos; el repositorio incluye código fuente, binarios WASM y artefactos HTML/SVG) |
 
 ## Arquitectura y entrenamiento
 
-ROWM no es un modelo entrenado con datos, sino un sistema de software con una arquitectura modular. Su núcleo consiste en un motor de conocimiento Prolog/Datalog que actúa como fuente de verdad para reglas de autorización, transiciones de protocolo y verificación de pruebas. La ejecución se delega a componentes runtime que compilan código de más de 30 lenguajes (Python, Rust, Haskell, Ada, Agda, Lean, Prolog, Scheme, BQN, HolyC, EmojiCode, etc.) a un bytecode unificado sobre un sustrato SUBLEQ (One-Instruction Set Computer) con seguimiento de auto-modificación y memoria Von Neumann.
+No existe entrenamiento en el sentido habitual. La arquitectura descrita combina un motor de conocimiento Prolog/Datalog con siete predicados centrales (agentes, capacidades, transiciones, pruebas y preparación de release), un sustrato de ejecución SUBLEQ de una sola instrucción con memoria Von Neumann y seguimiento de automodificación, y un motor de macros GNU M4 con sandboxing y propagación de estado entre celdas. La verificación simbólica extrae invariantes de bucle mediante ejecución simbólica e interpretación abstracta sobre dominio de intervalos, y la validación de pruebas se apoya en el isomorfismo de Curry-Howard con rollback automático ante fallo de prueba.
 
-La verificación simbólica extrae invariantes de bucles mediante ejecución simbólica e interpretación abstracta (dominio de intervalos). Además, implementa la verificación de pruebas basada en el isomorfismo de Curry-Howard, con retroceso automático ante fallos de prueba. La integridad se asegura mediante checkpoints WORM (Write-Once-Read-Many) con hash Blake3, y cada ejecución genera un recibo de 8 etapas sellado con firma Ed25519 y hash SHA-512. No hay fase de entrenamiento en el sentido de aprendizaje automático; todo el comportamiento está definido por reglas declarativas y código verificable.
+La cadena de recibos la genera un orquestador no recursivo con recibos de ejecución en ocho etapas. La autorización se implementa mediante un punto de entrada `dispatch_gated/5` con niveles de confianza de agente, arrendamiento de capacidades y expiración/revocación. La preparación para release exige una lista de verificación de 12 puntos y sincronización de versión en cuatro capas (fuente, protocolo, evidencia y conocimiento). El frontend incluye componentes WebAssembly en Rust (`unicode-engine.rs` y `crypto-engine.rs`, con 198 KB de binario y 50 pruebas unitarias declaradas) y un motor Tau Prolog con más de 12 predicados de consulta. La model card declara la remediación de seis hallazgos de seguridad críticos (SEC-001 a SEC-006), incluyendo hashing determinista canónico sin marcas de tiempo, firmas Ed25519 con versionado de claves, protección contra replay mediante tuplas (nonce, contexto, contador), detección de manipulación de celdas con cadena de Merkle y verificación de hash padre, e integridad de la cadena de recibos con hashes enlazados.
 
 ## Capacidades
 
-- Ejecución multi-lenguaje: compila y ejecuta código en más de 30 lenguajes de programación, incluyendo lenguajes formales como Agda y Lean.
-- Verificación formal: extracción de invariantes mediante ejecución simbólica e interpretación abstracta; comprobación de tipos basada en el isomorfismo de Curry-Howard.
-- Motor de conocimiento Prolog/Datalog: 7 predicados núcleo para agentes, capacidades, transiciones, pruebas y preparación de releases; más de 12 predicados de consulta para celdas, recibos, confianza y procedencia.
-- Generación de evidencia inmutable: recibos WORM con hash SHA-512 determinista (128 caracteres hex), cadena de recibos con firma Ed25519 y protección contra replay mediante tuplas (nonce, contexto, contador).
-- Autorización y control de acceso: despacho sellado con niveles de confianza de agente, arrendamiento de capacidades, expiración y revocación.
-- Detección de manipulación: cadena Merkle y verificación de hash padre para detectar alteraciones en celdas.
-- Frontend interactivo: notebook en navegador con celdas editables, chat JIT con WebLLM, preservación Unicode (incluidos símbolos matemáticos y planos astrales), grafo de dependencias y visor de metadatos.
-- Criptografía WebAssembly: implementación de SHA-512, Blake3, Ed25519 (stub) y HMAC en Rust compilado a WASM, con rendimiento 10-25x superior a JavaScript y binario de 198 KB.
+- Ejecución multi-lenguaje declarada para más de 30 lenguajes (Python, Rust, Haskell, Ada, Agda, Lean, Prolog, Scheme, BQN, HolyC, EmojiCode, entre otros) compilados a bytecode unificado.
+- Sustrato SUBLEQ con ejecución determinista, memoria Von Neumann y seguimiento de automodificación.
+- Verificación simbólica de invariantes de bucle mediante interpretación abstracta en dominio de intervalos.
+- Validación de pruebas con tipado Curry-Howard y rollback automático ante fallo.
+- Checkpoints WORM con hashing Blake3 para rollback.
+- Motor de macros M4 con sandboxing y propagación de estado entre celdas.
+- Motor de autoridad Prolog/Datalog con arrendamiento de capacidades, expiración y revocación.
+- Cadena de recibos con firmas Ed25519 y hashing SHA-512 determinista (128 caracteres hexadecimales).
+- Cuaderno interactivo en navegador con editor de celdas, grafo de dependencias y navegador de metadatos.
+- Caja de chat JIT con WebLLM y Tau Prolog para consultas simbólicas.
+- Preservación de Unicode con normalización NFC y soporte del plano astral.
+- Capacidades experimentales no validadas de extremo a extremo: kernel de Jupyter, README.subleq ejecutable, pruebas de equivalencia entre lenguajes e invocación de verificadores externos (Agda, Ada/SPARK, Lean 4).
 
 ## Casos de uso
 
-- Auditoría de procesos de software: el sistema genera recibos criptográficos de cada ejecución, lo que permite verificar de forma independiente que un pipeline cumplió todas las reglas definidas. Útil para entornos regulados donde se requiere trazabilidad completa.
-- Verificación formal de contratos inteligentes: al integrar lenguajes como Lean y Agda, se pueden escribir y comprobar pruebas matemáticas de propiedades de contratos antes de desplegarlos.
-- Entornos de desarrollo con múltiples lenguajes: un equipo puede ejecutar celdas en Python, Rust y Haskell dentro del mismo notebook, con un bytecode unificado y seguimiento de dependencias entre celdas.
-- Gestión de autorizaciones y capacidades: el motor Prolog permite definir políticas de acceso granulares, con arrendamiento temporal de capacidades y revocación, adecuado para sistemas multi-tenant.
-- Reproducibilidad de experimentos científicos: al sellar cada ejecución con hash determinista y cadena de recibos, se puede demostrar que un resultado no fue manipulado después de su generación.
-- Documentación ejecutable con garantías: los notebooks pueden servir como especificaciones vivas donde el código, las pruebas y la documentación están unificados y verificados, reduciendo la deriva entre lo documentado y lo implementado.
+- Auditoría reproducible de pipelines de datos: el modelo de recibos sellados con SHA-512 y firmas Ed25519 permite reconstruir la cadena de ejecución de cada celda y verificar post hoc que no se alteró el orden ni el contenido, lo que encaja en entornos regulados que exigen trazabilidad criptográfica.
+- Entornos de formación en verificación formal: las celdas con extracción de invariantes de bucle y validación Curry-Howard permiten a estudiantes practicar pruebas de corrección con rollback automático cuando una obligación no se descarga.
+- Prototipado de políticas de autorización: el motor Prolog/Datalog con `dispatch_gated/5`, niveles de confianza y revocación sirve para modelar reglas de acceso antes de trasladarlas a un sistema de producción.
+- Cuadernos educativos multi-lenguaje: la compilación declarada a bytecode unificado de Python, Rust, Haskell, Prolog o Scheme facilita comparar semánticas en un mismo entorno con preservación de Unicode en el plano astral.
+- Validación de integridad de artefactos: los checkpoints WORM con Blake3 y la cadena de Merkle permiten detectar manipulación de celdas en flujos de trabajo colaborativos.
+- Asistente simbólico en navegador: la caja de chat JIT con WebLLM y Tau Prolog puede responder consultas sobre dependencias de celdas, reglas de confianza y detección de dependencias circulares sin salir del cliente.
+- Investigación en sustratos mínimos: el sustrato SUBLEQ con automodificación trazable resulta útil para experimentos sobre máquinas de una instrucción y determinismo de ejecución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El proyecto menciona que los componentes WebAssembly (crypto-engine.rs y unicode-engine.rs) son 10-25 veces más rápidos que la implementación en JavaScript, con un binario de 198 KB y 50 pruebas unitarias pasando, pero no hay métricas comparativas con otros sistemas similares.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente declara una mejora de rendimiento de 10 a 25 veces respecto a JavaScript para los componentes WebAssembly de Unicode y criptografía, sin cifras absolutas de latencia ni throughput, y sin comparaciones frente a otros entornos de cuadernos.
 
 ## Requisitos de hardware
 
-- Al ser un sistema de software que se ejecuta en navegador y backend, no requiere GPU. La parte frontend funciona en cualquier navegador moderno con soporte WebAssembly.
-- La ejecución de los lenguajes compilados a bytecode SUBLEQ se realiza en runtime, por lo que el consumo de CPU y memoria depende de la complejidad de los programas ejecutados.
-- El motor Prolog/Datalog es ligero y puede ejecutarse en hardware modesto (procesador de escritorio o portátil).
-- Para el chat JIT con WebLLM, se necesita un navegador con WebGPU o WebAssembly SIMD y acceso a modelos de lenguaje locales, lo que puede requerir al menos 8 GB de RAM si se cargan modelos pequeños.
-- No hay requisitos específicos de despliegue en servidor; el repositorio indica que es un proyecto de código abierto con documentación técnica en `docs/`.
-- Opciones de despliegue: se puede ejecutar localmente abriendo `frontend/index.html` en un navegador, o integrarse en pipelines de CI/CD como herramienta de verificación.
+- No se aplican requisitos de VRAM: el artefacto no contiene pesos de modelo neuronal.
+- El frontend interactivo está diseñado para ejecutarse en navegador; el binario WebAssembly declarado ocupa 198 KB, por lo que cabe en cualquier equipo convencional.
+- La caja de chat JIT depende de WebLLM, que sí requiere un navegador con soporte de WebGPU y una GPU integrada o dedicada; no se especifican modelos ni requisitos mínimos de memoria.
+- Para la ejecución del backend (motor Prolog/Datalog, SUBLEQ, M4) no se documentan requisitos de CPU, RAM ni sistema operativo.
+- Opciones de despliegue: servidor estático para `frontend/index.html`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. ROWM no es un modelo de IA y no existe una categoría estándar de modelos comparables. Podría compararse con otros sistemas de notebook ejecutable como Jupyter, pero ROWM añade verificación formal y sellado criptográfico, algo que Jupyter no ofrece. Sin embargo, no se dispone de información suficiente para una comparación técnica rigurosa.
+| Proyecto | Naturaleza | Licencia | Contexto | Verificación formal | Disponibilidad |
+|---|---|---|---|---|---|
+| ROWM Sovereign Notebook | Entorno de cuaderno con motor Prolog/Datalog y SUBLEQ | AGPL-3.0 | No aplica | Invariantes simbólicos y Curry-Howard | Repositorio en Hugging Face y GitHub |
+| Jupyter Notebook / JupyterLab | Entorno de cuaderno interactivo | BSD-3-Clause | No aplica | No incorpora verificación formal nativa | Ampliamente adoptado |
+| Observable Notebooks | Cuaderno reactivo en JavaScript | Licencia propia | No aplica | No disponible | Servicio alojado |
+| Lean 4 / Mathlib | Asistente de pruebas | Apache-2.0 | No aplica | Verificación de pruebas completa | Ecosistema maduro |
+
+La comparación es aproximada: ROWM no es un modelo fundacional y no compite en tareas de generación de texto, código o razonamiento lingüístico. Frente a Jupyter u Observable, su diferenciador declarado es la cadena de evidencia criptográfica y la autoridad declarativa en Prolog; frente a Lean 4, su alcance de verificación es más limitado y varias integraciones con verificadores externos figuran como no probadas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona sobre lenguaje natural ni tiene capacidades de aprendizaje. Las expectativas deben ajustarse a un sistema de verificación y ejecución.
-- Capacidades experimentales sin probar: el README indica que el kernel de Jupyter, la ejecución de README.subleq, la equivalencia cross-language y las herramientas externas de prueba (Agda/Ada/SPARK/Lean4) son parciales o no testeadas.
-- Licencia no especificada: no se indica ninguna licencia en Hugging Face ni en el README, lo que impide conocer las restricciones de uso comercial o modificación.
-- Dependencia de WebAssembly: el frontend requiere navegadores con soporte WASM; navegadores antiguos pueden no funcionar.
-- Seguridad: aunque se han remediado seis hallazgos de seguridad (SEC-001 a SEC-006), el sistema es complejo y podría tener vulnerabilidades no descubiertas en la cadena de verificación o en la ejecución de lenguajes exóticos.
-- Sin benchmarks independientes: no hay evaluaciones externas que validen las afirmaciones de rendimiento o seguridad.
-- Fecha de creación reciente (septiembre de 2026) y sin actividad comunitaria: 0 descargas y 0 likes sugieren que el proyecto está en fase temprana y no ha sido probado en entornos de producción.
+- El repositorio no contiene pesos de modelo: no puede evaluarse en tareas de generación, razonamiento o código como un LLM.
+- Cero descargas y cero likes en Hugging Face en la fecha de actualización, lo que indica ausencia de validación por parte de la comunidad.
+- Varias capacidades clave están marcadas como experimentales o no probadas de extremo a extremo: kernel de Jupyter, README.subleq, pruebas de equivalencia entre lenguajes e invocación real de verificadores Agda, Ada/SPARK y Lean 4.
+- La afirmación de soporte para más de 30 lenguajes no viene acompañada de matriz de pruebas ni resultados reproducibles en la información disponible.
+- La licencia AGPL-3.0 impone obligaciones copyleft fuertes: el uso en servicios en red puede requerir la publicación del código fuente modificado, lo que condiciona su adopción comercial.
+- No se documentan idiomas naturales soportados ni sesgos, al no existir componente de lenguaje entrenado.
+- La seguridad se apoya en firmas Ed25519 y hashing SHA-512, pero la implementación de Ed25519 figura como stub en el componente WebAssembly según la propia model card, lo que exige revisión independiente antes de uso en producción.
+- No hay evidencia de auditoría externa de los seis hallazgos de seguridad declarados como remediados.
+- Riesgo de alucinación no aplicable al núcleo del proyecto, pero sí relevante si se usa la caja de chat con WebLLM, cuyo modelo subyacente no se especifica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Snapkitty/rowm-polymorphic-notebook
-- Repositorio GitHub: https://github.com/SNAPKITTYWEST/rowm-polymorphic-notebook
-- Documentación técnica: https://github.com/SNAPKITTYWEST/rowm-polymorphic-notebook/tree/main/docs
-- Frontend interactivo: https://github.com/SNAPKITTYWEST/rowm-polymorphic-notebook/blob/main/frontend/index.html
-- Demo Unicode: https://github.com/SNAPKITTYWEST/rowm-polymorphic-notebook/blob/main/isomorphic_notebook.html
+- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/rowm-polymorphic-notebook
+- Repositorio en GitHub: https://github.com/SNAPKITTYWEST/rowm-polymorphic-notebook
+- Documentación técnica: docs/ (ruta relativa dentro del repositorio)
+- Frontend interactivo: frontend/index.html (ruta relativa dentro del repositorio)
+- Demo Unicode heredada: isomorphic_notebook.html (ruta relativa dentro del repositorio)
+- Recursos gráficos: isomorphic_worm_cryptographic_notebook.svg (ruta relativa dentro del repositorio)

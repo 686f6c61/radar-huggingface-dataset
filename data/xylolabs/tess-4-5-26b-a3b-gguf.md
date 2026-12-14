@@ -2,118 +2,112 @@
 
 ## Resumen
 
-Tess-4.5-26B-A3B es un modelo de lenguaje y vision de tipo Mixture-of-Experts (MoE) con bucle de capas, desarrollado por Continuity Research (migtissera). La ficha que nos ocupa es la cuantizacion GGUF publicada por Xylolabs, que parte de los pesos NVFP4 originales del modelo y los convierte a formatos compatibles con llama.cpp. El modelo resuelve el problema de desplegar un agente de codificacion con contexto ultralargo en hardware de consumo: con 26.070.390.272 parametros totales y unos 3,4B activos por token, cabe en una unica GPU de 24 GB.
+Tess-4.5-26B-A3B-GGUF es la versión cuantizada en formato GGUF del modelo multimodal Tess-4.5-26B-A3B, desarrollado por Continuity Research (migtissera) y empaquetada por Xylolabs para su uso con llama.cpp. Se trata de un modelo de mezcla de expertos (MoE) con bucle de capas intermedias, diseñado específicamente para tareas de codificación agéntica y contexto largo, con un total de 26.400 millones de parámetros de los cuales solo 3.400 millones están activos por token. El modelo destaca por ofrecer capacidades de nivel frontier en un checkpoint de aproximadamente 20 GB que cabe en una única GPU de consumo.
 
-La relevancia actual es doble. Por un lado, el modelo base declara un 82,4 % en SWE-Bench Pro v2 Hard (42 de 51 tareas) y un 67,2 % en LongBench v2 con contexto de 1M de tokens. Por otro, esta version GGUF permite ejecutarlo en llama.cpp desde una RTX 4090 de 24 GB hasta una B200 de 192 GB, con niveles de cuantizacion que van de 9,14 GB a 22,92 GB. La licencia Apache-2.0 elimina friccion para uso comercial.
+La relevancia de esta versión GGUF radica en que hace accesible el modelo original en hardware modesto: desde una RTX 4090 de 24 GB hasta un Mac Studio con memoria unificada, pasando por H100 o Blackwell. Xylolabs proporciona cuatro niveles de cuantización (NVFP4, NVFP4-XL, IQ4_XS y Q2_K) con métricas de divergencia KL y acuerdo top-1 frente a los pesos F32, lo que permite evaluar el compromiso entre tamaño y fidelidad. El modelo soporta entrada de imagen y texto, aunque el tower de visión se distribuye en un archivo mmproj separado.
 
-La arquitectura combina un transformer MoE con un esquema de repeticion de capas ("inkling2-loop"): las 12 capas centrales de las 24 se ejecutan tres veces por token, dando 48 visitas de capa y 5,4B de parametros efectivos. El modelo es multimodal (image-text-to-text) e incluye un tower de vision separado en el fichero mmproj.
+El modelo base emplea una receta de entrenamiento orientada a agentes de código, con resultados declarados de 82,4% en SWE-Bench Pro v2 Hard y 67,2% en LongBench v2 con contexto de 1M de tokens. La licencia Apache-2.0 facilita su uso comercial, y la integración con llama.cpp (release b12611 o superior) permite desplegarlo mediante llama-server o llama-mtmd-cli con soporte de plantillas Jinja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts con bucle de capas (inkling2-loop); 24 capas, las 12 centrales se ejecutan 3 veces por token (48 visitas de capa) |
+| Arquitectura | Transformer MoE con bucle de capas (looped MoE); 24 capas, las 12 centrales se ejecutan 3 veces por token (48 visitas de capa), routing a 8 de 128 expertos |
 | Parametros totales | 26.070.390.272 (26,4B) |
-| Parametros activos | 3,4B unicos por token; 5,4B efectivos a lo largo de las 3 pasadas de bucle; 8 de 128 expertos por token |
-| Longitud de contexto | Hasta 1M de tokens (segun hardware); 512K con 48 GB de VRAM; 64K en RTX 5090; 32K en RTX 4090/3090 con NVFP4-XL |
+| Parametros activos | 3,4B únicos por token (5,4B efectivos a través de 3 pasadas de bucle) |
+| Longitud de contexto | Hasta 1M tokens (según hardware); 32K en RTX 4090/3090 con NVFP4-XL, 64K en RTX 5090, 512K con 48 GB, 1M con 80 GB o más |
 | Tipos de cuantizacion | NVFP4 (22,92 GB), NVFP4-XL (17,61 GB), IQ4_XS (15,73 GB), Q2_K (9,14 GB); mmproj Q8_0 (0,35 GB) |
-| Idiomas soportados | Ingles (segun la model card) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en NVFP4/MXFP8 |
+| Formato de pesos | GGUF (llama.cpp); modelo base en NVFP4/MXFP8; vision tower en mmproj separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE con 26,4B de parametros totales y 3,4B activos por token, organizado en 24 capas. La innovacion estructural es el bucle de capas: las 12 capas centrales se ejecutan tres veces por token, lo que produce 48 visitas de capa y eleva los parametros efectivos a 5,4B. El enrutamiento selecciona 8 de 128 expertos por token. Esta construccion busca aumentar la profundidad efectiva sin incrementar el coste de memoria, manteniendo el checkpoint en torno a 20 GB en NVFP4.
+El modelo base es un transformer de mezcla de expertos con una innovación estructural denominada "inkling2-loop": de las 24 capas totales, las 12 centrales se ejecutan tres veces por token, lo que resulta en 48 visitas de capa efectivas. El routing dirige cada token a 8 de 128 expertos, lo que explica que solo 3,4B parámetros estén activos por token pese a los 26,4B totales. Esta arquitectura busca maximizar la capacidad del modelo sin incrementar proporcionalmente el coste de inferencia, y es la razón por la que el checkpoint completo cabe en aproximadamente 20 GB.
 
-El modelo base deriva de thinkingmachines/Inkling-2-Mini y ha sido afinado por Continuity Research con una receta orientada a agentes de codificacion ("agentic-coding recipe"). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO, por lo que esos datos deben considerarse no disponibles. El pipeline es image-text-to-text: el tower de vision se distribuye por separado en el fichero mmproj (Q8_0, 0,35 GB) y el borrador de prediccion multi-token (multi-token prediction draft) no se incluye en esta publicacion GGUF.
-
-La cuantizacion de Xylolabs parte de los pesos NVFP4 del modelo original, no de los pesos F32, y emplea una importance matrix (imatrix) propia de 90,77 MB para generar los niveles IQ4_XS y Q2_K. La model card reporta divergencia KL media y acuerdo top-1 frente a los pesos F32 en llama.cpp, con fragmentos de 512 tokens de WikiText-2, chat y texto reservado.
+El modelo base fue entrenado por Continuity Research con una receta orientada a codificación agéntica, e incluye una torre de visión para entrada image-text-to-text. La información disponible no detalla el número exacto de tokens de entrenamiento ni la composición del dataset, ni confirma explícitamente el uso de RLHF o DPO. El modelo base referencia a thinkingmachines/Inkling-2-Mini como componente de su construcción. La versión GGUF de Xylolabs parte de los pesos NVFP4 del modelo original y aplica una matriz de importancia (imatrix) para las cuantizaciones IQ4_XS y Q2_K; el draft de predicción multi-token no está incluido en el paquete GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 1M de tokens.
-- Razonamiento agéntico y resolucion de tareas de ingenieria de software de varios pasos (SWE-Bench Pro v2 Hard).
-- Generacion y edicion de codigo en repositorios reales, incluyendo tareas de tipo issue-to-patch.
-- Comprension de imagenes: pipeline image-text-to-text con tower de vision en mmproj; admite prompts con imagen mediante llama-mtmd-cli.
-- Capacidad de contexto largo verificada en LongBench v2 a 1M de tokens.
-- Soporte de plantilla de chat con Jinja (flag `--jinja` en llama.cpp), lo que habilita tool calling y formato conversacional estructurado.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documenta modo thinking explicito ni soporte de audio en la informacion disponible.
+- Generación de texto conversacional multi-turno con soporte de plantillas Jinja.
+- Codificación agéntica: resolución de tareas de ingeniería de software complejas (SWE-Bench Pro v2 Hard).
+- Razonamiento de contexto largo: evaluación en LongBench v2 con ventanas de hasta 1M tokens.
+- Procesamiento de imagen y texto (image-text-to-text) mediante el archivo mmproj Q8_0 separado.
+- Capacidades de agente multi-paso implícitas en su orientación a tareas de codificación.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: limitadas al inglés según los metadatos del modelo.
+- Modo thinking: no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Agente de resolucion de issues en produccion: el modelo puede recibir un issue y el arbol del repositorio, razonar en varios pasos y proponer un parche. Su 82,4 % en SWE-Bench Pro v2 Hard lo situa como candidato para pipelines de CI que generan pull requests automaticas.
-- Asistente de codificacion en el IDE con contexto de repositorio completo: gracias a la ventana de hasta 1M de tokens en H100/H200, puede indexar varios ficheros y mantener coherencia entre modulos sin trocear el contexto.
-- Revision de codigo y analisis de diffs largos: con 512K de contexto en configuraciones de 48 GB, permite revisar cambios que abarcan cientos de ficheros en una sola pasada.
-- Procesamiento de documentacion tecnica con imagenes: al ser image-text-to-text, puede extraer informacion de diagramas de arquitectura, capturas de pantalla de errores o esquemas junto al texto asociado.
-- Despliegue en estacion de trabajo con RTX 4090: el fichero NVFP4-XL de 17,6 GB permite ejecutar el modelo con 32K de contexto en 24 GB de VRAM, adecuado para prototipado y uso individual sin infraestructura cloud.
-- Automatizacion de tareas de refactorizacion a gran escala: la combinacion de contexto largo y capacidad de codigo permite reescribir modulos completos manteniendo las interfaces y los tests existentes.
-- Servicio de atencion a desarrolladores internos: con tool calling habilitado via `--jinja`, el modelo puede consultar APIs internas, tickets y bases de conocimiento antes de responder.
+- Resolución automática de issues de software: el modelo puede recibir un repositorio y un problema descrito en lenguaje natural y generar un parche, aprovechando su rendimiento declarado de 82,4% en SWE-Bench Pro v2 Hard. Adecuado para pipelines de integración continua que requieran corrección automática de bugs.
+- Asistente de codificación en IDE local: con la cuantización NVFP4-XL (17,6 GB) puede ejecutarse en una RTX 4090 o un Mac de 32 GB, ofreciendo autocompletado y refactorización sin depender de la nube.
+- Análisis de documentos extensos con imágenes: gracias a su contexto de hasta 1M tokens y a la torre de visión, puede procesar manuales técnicos, informes con diagramas o capturas de pantalla y responder preguntas sobre ellos.
+- Agente autónomo de mantenimiento de código: su orientación a tareas multi-paso y su capacidad de contexto largo permiten encadenar lecturas de repositorio, diagnóstico y generación de parches en un solo flujo.
+- Revisión de código asistida por imagen: puede analizar capturas de pantalla de errores o diagramas de arquitectura junto con el código fuente para generar explicaciones o correcciones.
+- Despliegue en entornos con requisitos de privacidad: al caber en una sola GPU y tener licencia Apache-2.0, puede ejecutarse on-premise en hardware como DGX Spark o H100 sin enviar datos a servicios externos.
+- Procesamiento de conversaciones largas de soporte técnico: con 512K o 1M tokens de contexto en hardware de 48 GB o más, puede mantener el hilo de incidencias extensas con historial completo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo base (Continuity Research):
+El autor del modelo base publica resultados de rendimiento del modelo original:
 
-| Benchmark | Tess-4.5-26B-A3B | Modelo base (referencia) |
-|---|---|---|
-| SWE-Bench Pro v2 Hard | 82,4 % (42/51) | 77,9 % |
-| LongBench v2 a 1M de contexto | 67,2 % (338/503) | 66,9 % |
+| Benchmark | Tess-4.5-26B-A3B | Modelo base de referencia |
+|---|---:|---:|
+| SWE-Bench Pro v2 Hard | 82,4% (42/51) | 77,9% |
+| LongBench v2 a 1M contexto | 67,2% (338/503) | 66,9% |
 
-Calidad de cuantizacion GGUF de Xylolabs (divergencia KL media y acuerdo top-1 frente a F32, llama.cpp, fragmentos de 512 tokens):
+Xylolabs publica métricas de fidelidad de cuantización frente a los pesos F32 (llama.cpp, chunks de 512 tokens de WikiText-2, chat y texto held-out):
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Texto reservado KL | top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| NVFP4 | 22,92 GB | 0,0024 | 98,00 % | 0,0085 | 97,83 % | 0,0022 | 98,12 % |
-| NVFP4-XL | 17,61 GB | 0,0027 | 97,78 % | 0,0105 | 97,72 % | 0,0025 | 98,01 % |
-| IQ4_XS | 15,73 GB | 0,0040 | 97,36 % | 0,0107 | 97,28 % | 0,0035 | 97,68 % |
-| Q2_K | 9,14 GB | 0,0842 | 87,87 % | 0,1081 | 89,47 % | 0,0706 | 88,95 % |
+| NVFP4 | 22,92 GB | 0,0024 | 98,00% | 0,0085 | 97,83% | 0,0022 | 98,12% |
+| NVFP4-XL | 17,61 GB | 0,0027 | 97,78% | 0,0105 | 97,72% | 0,0025 | 98,01% |
+| IQ4_XS | 15,73 GB | 0,0040 | 97,36% | 0,0107 | 97,28% | 0,0035 | 97,68% |
+| Q2_K | 9,14 GB | 0,0842 | 87,87% | 0,1081 | 89,47% | 0,0706 | 88,95% |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval ni GSM8K para este modelo.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,6 GB para NVFP4-XL y 22,9 GB para NVFP4 (pesos); el contexto adicional consume cache KV aparte.
-- RTX 4090 / RTX 3090 (24 GB): NVFP4-XL con 32K de contexto.
-- RTX 5090 (32 GB): NVFP4 con 64K de contexto.
-- RTX 6000 Ada o 2 x 24 GB (48 GB): NVFP4 con 512K de contexto.
-- H100 (80 GB), H200 (141 GB), B200 (192 GB), B300 (288 GB): NVFP4 con 1M de contexto.
-- RTX PRO 6000 Blackwell (96 GB GDDR7), DGX Spark (128 GB unificada), Mac Studio M5 Max (128 GB), M5 Ultra (256/512 GB): NVFP4 con 1M de contexto.
-- Si cabe en GPU de consumo: si, en RTX 4090/3090 con NVFP4-XL y en RTX 5090 con NVFP4.
-- Opciones de despliegue: llama.cpp (release b12611 o superior) mediante `llama-server` y `llama-mtmd-cli`; el modelo base admite vLLM y SGLang con el checkpoint NVFP4/MXFP8.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 9,14 GB (Q2_K), 15,73 GB (IQ4_XS), 17,61 GB (NVFP4-XL), 22,92 GB (NVFP4), más 0,35 GB para el mmproj de visión.
+- GPU de consumo compatibles: RTX 4090 y RTX 3090 (24 GB) con NVFP4-XL y contexto de 32K; RTX 5090 (32 GB) con NVFP4 y contexto de 64K.
+- GPU profesionales: RTX 6000 Ada o 2 x 24 GB (48 GB) con NVFP4 y 512K de contexto; H100 (80 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con NVFP4 y 1M de contexto.
+- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB), M5 Ultra (256 GB y 512 GB) con NVFP4 y 1M de contexto.
+- Opciones de despliegue: llama.cpp release b12611 o superior (llama-server, llama-mtmd-cli); el modelo base sin cuantizar admite vLLM y SGLang en una sola GPU de 24-32 GB o más.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Tess-4.5-26B-A3B (esta ficha, GGUF) | 26,4B / 3,4B | Hasta 1M | Apache-2.0 | GGUF, NVFP4 | 82,4 % SWE-Bench Pro v2 Hard; multimodal |
-| Tess-4.5-27B | No disponible | No disponible | No disponible | No disponible | Variante densa de la misma familia, citada en la model card |
-| Tess-4.5-594B-A17B | 594B / 17B | No disponible | No disponible | No disponible | Variante grande de la misma familia, citada en la model card |
-| Inkling-2-Mini | No disponible | No disponible | No disponible | No disponible | Modelo base sobre el que se construye Tess-4.5 |
+| Tess-4.5-26B-A3B (este) | 26,4B | 3,4B | Hasta 1M | Apache-2.0 | GGUF, NVFP4/MXFP8 |
+| Tess-4.5-27B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Tess-4.5-594B-A17B | 594B | 17B | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de los modelos de la familia mas alla de los citados, ni de comparaciones con modelos de otros desarrolladores en la informacion proporcionada.
+La información disponible solo permite comparar con las otras variantes de la familia Tess-4.5 citadas en la model card (Tess-4.5-27B y Tess-4.5-594B-A17B), de las que no se detallan especificaciones completas. No se dispone de datos de benchmarks ni de contexto para establecer una comparación cuantitativa con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la informacion disponible.
-- Alucinacion: no se han publicado tasas de alucinacion; en tareas de codigo y contexto largo conviene validar las salidas con tests.
-- Idioma: la model card declara unicamente ingles, por lo que el rendimiento en castellano no esta garantizado.
-- Contexto: las cifras de 512K y 1M dependen de la VRAM disponible; en configuraciones de 24 GB el contexto practico baja a 32K.
-- Cuantizacion Q2_K: la caida de calidad es notable (KL 0,0842 en WikiText-2, top-1 87,87 %), por lo que no se recomienda para produccion.
-- El borrador de prediccion multi-token no se incluye en el GGUF, de modo que no se aprovecha la decodificacion especulativa nativa del modelo base.
-- La cuantizacion parte de pesos NVFP4, no de F32, lo que anade una perdida adicional respecto al modelo original.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de Inkling-2-Mini por si imponen requisitos adicionales.
-- Requiere llama.cpp b12611 o superior; versiones anteriores pueden no cargar correctamente el modelo.
-- El fichero mmproj es imprescindible para las capacidades de vision y se distribuye por separado.
+- El modelo solo declara soporte de inglés; el rendimiento en otros idiomas no está garantizado.
+- La cuantización Q2_K muestra una degradación notable (KL de 0,0842 en WikiText-2 y top-1 del 87,87%), por lo que no es recomendable para tareas que requieran alta fidelidad.
+- El draft de predicción multi-token del modelo original no está incluido en el paquete GGUF, lo que puede afectar al rendimiento en decodificación especulativa.
+- La torre de visión requiere el archivo mmproj Q8_0 adicional; sin él, el modelo funciona solo con texto.
+- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Aunque la licencia es Apache-2.0, el modelo base referencia a thinkingmachines/Inkling-2-Mini, cuyas condiciones de licencia no se detallan; conviene verificar la compatibilidad para uso comercial.
+- Requiere llama.cpp release b12611 o superior; versiones anteriores pueden no ser compatibles.
+- El contexto máximo de 1M tokens solo es alcanzable con hardware de 80 GB o más; en configuraciones menores el contexto efectivo se reduce (32K en RTX 4090/3090).
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-GGUF
+- Hugging Face (esta versión GGUF): https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-GGUF
 - Modelo base: https://huggingface.co/migtissera/Tess-4.5-26B-A3B
 - GGUF del autor original: https://huggingface.co/migtissera/Tess-4.5-26B-A3B-GGUF
-- Variante 594B: https://huggingface.co/migtissera/Tess-4.5-594B-A17B
-- Variante 27B: https://huggingface.co/migtissera/Tess-4.5-27B
-- Modelo de origen del que deriva el base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Pagina del modelo en Continuity Research: https://continuityresearch.ai/tess-4-5/
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Tess-4.5-594B-A17B: https://huggingface.co/migtissera/Tess-4.5-594B-A17B
+- Tess-4.5-27B: https://huggingface.co/migtissera/Tess-4.5-27B
+- Componente Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Página del modelo en Continuity Research: https://continuityresearch.ai/tess-4-5/
 - Perfil del autor en X: https://x.com/migtissera
+- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Archivo de benchmarks completo: https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-GGUF/blob/main/BENCHMARKS.md

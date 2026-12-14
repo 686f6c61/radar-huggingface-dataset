@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Split train tickets and missed connections - MoneySavingExpert Forum",
-      "url": "https://forums.moneysavingexpert.com/discussion/6090844/split-train-tickets-and-missed-connections",
-      "snippet": "Jan 13, 2020 · No need for insurance to cover tickets costs. Your split tickets are a contract to get you from the first station to the last. …"
-    },
-    {
-      "title": "Does the name printed on a train ticket have to be your own name",
-      "url": "https://forums.moneysavingexpert.com/discussion/5403104/does-the-name-printed-on-a-train-ticket-have-to-be-your-own-name",
-      "snippet": "Jan 30, 2016 · No. You can go by any name. You can even put Inigo Montoya on your ticket and no-one will care. More accurately it …"
-    },
-    {
-      "title": "cout<<\"\\t\\t不清楚\";-CSDN社区",
-      "url": "https://bbs.csdn.net/topics/340082630",
-      "snippet": "May 30, 2010 · cout<<\"\\t\\t不清楚\"; 输出时“\\t\\t”怎么不输出而是输出空格，在C++中\"\" 内的应该是字符串啊，怎么还能检测出为制表符."
-    },
-    {
-      "title": "struct 声明放在.h，定义在.c中，出现struct不可用的情况-CSDN社区",
-      "url": "https://bbs.csdn.net/topics/100074461",
-      "snippet": "Feb 7, 2007 · 以下内容是CSDN社区关于struct 声明放在.h，定义在.c中，出现struct不可用的情况相关内容，如果想了解更多关于C语 …"
-    },
-    {
-      "title": "Trainline App missing Railcard — MoneySavingExpert Forum",
-      "url": "https://forums.moneysavingexpert.com/discussion/6540931/trainline-app-missing-railcard",
-      "snippet": "Jul 13, 2024 · Bought 3 Year Senior Railcard from Trainline in June 2023, through MSE offer and it vanished from the Trainline App …"
-    }
-  ]
+  "sources": []
 }

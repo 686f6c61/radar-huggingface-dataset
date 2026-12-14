@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/styletts2-multi-kokoro-82m-espeak_misaki",
+  "renamed_at": "2026-12-14T06:24:41.151Z",
   "benchmarks": [],
   "sources": []
 }

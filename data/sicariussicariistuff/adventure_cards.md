@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Adventure_Cards no es un modelo de lenguaje, sino un repositorio de character cards en formato de texto plano (SICAtxt) orientadas a experiencias de aventura abiertas con multiples personajes. Lo publica el usuario SicariusSicariiStuff en Hugging Face bajo licencia Apache 2.0 y esta pensado para importarse en frontends de rol (SillyTavern y similares) que interpretan tarjetas de personaje. Cada tarjeta describe un escenario, un world setting y los rasgos del usuario, de modo que el modelo de lenguaje subyacente (no incluido en el repo) reacciona a las acciones del jugador.
+Adventure_Cards no es un modelo de lenguaje, sino una coleccion de character cards en texto plano (formato SICAtxt) pensadas para experiencias de aventura abierta con interaccion de multiples personajes en modelos de rol. El repositorio lo mantiene el usuario SicariusSicariiStuff y se distribuye bajo licencia Apache 2.0. Cada tarjeta define un escenario, un world setting, un scenario y los rasgos del usuario, de modo que el modelo de turno interpreta el mundo y reacciona a las acciones del jugador en formato CYOA abierto.
 
-El formato SICAtxt (Simple, Inexpensive, Character Attributes plain-text) define una plantilla minima con campos como `Adventure`, `$World_Setting`, `$Scenario` y `{{user}}'s Traits`. Las tarjetas se distribuyen como imagenes PNG con los metadatos embebidos, de forma que la propia imagen actua como tarjeta importable. El repositorio incluye escenarios tematicos inspirados en Fallout: New Reno, Morrowind (gremio de magos, arena de Vivec, travesia de Seyda Neen a Balmora) y variantes con personajes concretos.
+El proposito es separar las tarjetas de aventura de las de rol uno a uno: el propio autor indica que para interacciones con un unico personaje deben usarse sus Roleplay_Cards. El repositorio se presenta como una lista en actualizacion continua, con previsualizaciones en PNG que constituyen la propia tarjeta y se importan tal cual en el frontend compatible.
 
-Su relevancia es practica para la comunidad de roleplay local: ofrece material listo para usar con modelos de 12B a 24B (los nombres de las rutas de descarga hacen referencia a Impish_Bloodmoon_12B, Sweet_Dreams_12B, Impish_Nemo_12B e Impish_Magic_24B), sin dependencia de servicios en la nube. No contiene pesos, tokenizador ni configuracion de inferencia; es exclusivamente contenido de prompting.
+La relevancia es practica para quien despliega modelos de rol o agentes conversacionales: proporciona un formato ligero y estandarizado (SICAtxt) que reduce el coste de tokens frente a fichas de personaje extensas y facilita la construccion de escenarios multi-personaje. No incluye pesos, tokenizador ni pipeline de inferencia; su valor depende del modelo sobre el que se carguen las tarjetas.
 
 ## Especificaciones tecnicas
 
@@ -15,36 +15,35 @@ Su relevancia es practica para la comunidad de roleplay local: ofrece material l
 | Arquitectura | no disponible (no es un modelo de lenguaje; es un repositorio de character cards en texto plano) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (depende del modelo que consuma las tarjetas) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (las tarjetas estan redactadas en ingles) |
+| Idiomas soportados | no disponible (el contenido de las tarjetas esta en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible; las tarjetas se distribuyen como PNG con metadatos embebidos y plantillas de texto plano SICAtxt |
+| Formato de pesos | no aplica; tarjetas en texto plano y previsualizaciones PNG con la tarjeta incrustada |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado. La "arquitectura" del contenido es una plantilla de prompting denominada SICAtxt, compuesta por una linea de encabezado `Adventure: {{user}} is a ...`, seguida de bloques `$World_Setting`, `$Scenario` y `{{user}}'s Traits`. Esta estructura minimiza el consumo de tokens y evita instrucciones redundantes, lo que la hace compatible con modelos de contexto corto y con configuraciones de rol que reservan gran parte de la ventana para el historial de conversacion.
+No hay arquitectura de red neuronal ni entrenamiento asociado. El repositorio contiene artefactos de prompt engineering: plantillas SICAtxt (Simple, Inexpensive, Character Attributes plain-text) con una estructura fija compuesta por una linea de contexto de aventura, un bloque `$World_Setting`, un bloque `$Scenario` y los rasgos del usuario. El formato esta disenado para minimizar el consumo de tokens y mantener la coherencia del escenario en conversaciones multi-turno.
 
-No hay datos de entrenamiento, dataset, RLHF ni DPO asociados. El repositorio ocupa 0.0 GB y su contenido son ficheros PNG y texto. La unica innovacion tecnica reseñable es el empaquetado de la tarjeta dentro de los metadatos EXIF/PNG de una imagen, un mecanismo habitual en la comunidad de SillyTavern que permite importar el personaje arrastrando el fichero de imagen.
+La innovacion tecnica es el propio formato: un esquema de tarjeta legible por humanos y por modelos, con marcado de turno mediante el caracter `>` y convenciones explicitas (hablar en primera persona, entrecomillar el dialogo, no escribir las respuestas de los PNJ). Las tarjetas se distribuyen como imagenes PNG que contienen los metadatos incrustados, de forma que el frontend las importa directamente sin pasos de conversion.
 
 ## Capacidades
 
-- Definicion de escenarios de aventura abierta con mundo reactivo a las acciones del usuario.
-- Soporte de interacciones con multiples personajes dentro de un mismo escenario, segun indica la model card.
-- Plantilla SICAtxt con campos separados para world setting, escenario y rasgos del usuario.
-- Distribucion como PNG importable directamente en frontends de rol compatibles.
-- Compatibilidad declarada con modelos de la familia Impish y Sweet Dreams (12B y 24B) a traves de las rutas de descarga referenciadas.
-- No incluye tool calling, function calling, agentes, vision, audio ni modo thinking: son capacidades del modelo subyacente, no del repositorio.
-- No se declaran capacidades multilingues; el contenido esta en ingles.
+- Definicion de escenarios de aventura abierta con world setting, scenario y rasgos del jugador.
+- Soporte de interacciones con multiples personajes no jugadores dentro de un mismo escenario.
+- Formato de turno CYOA abierto: el usuario escribe libremente en lugar de elegir opciones numeradas.
+- Convenciones de narracion que separan las acciones del jugador de las respuestas del mundo.
+- Compatibilidad con frontends de rol que importen tarjetas en PNG con metadatos.
+- No incluye capacidades de generacion, vision, audio, tool calling ni razonamiento por si mismo; estas dependen integramente del modelo subyacente.
 
 ## Casos de uso
 
-- Partidas de rol sandbox en local: importar una tarjeta PNG en SillyTavern y ejecutarla contra un modelo de 12B cuantizado en una GPU de consumo, sin coste por token.
-- Prototipado de sistemas de mundo reactivo: usar la plantilla SICAtxt como base para disenar prompts de simulacion donde el entorno responde a las decisiones del jugador.
-- Evaluacion comparativa de modelos de rol: al ser tarjetas ligeras y homogeneas, permiten medir la coherencia narrativa de distintos modelos (12B frente a 24B) sobre el mismo escenario.
-- Creacion de contenido para comunidades de modding: los escenarios de Fallout y Morrowind sirven como punto de partida para aventuras derivadas con licencia Apache 2.0.
-- Docencia sobre ingenieria de prompts: la estructura minimalista de SICAtxt ejemplifica como separar contexto de mundo, escenario y perfil de usuario en bloques explicitos.
-- Generacion de material para streams o partidas grabadas: el widget del repositorio incluye un video de ejemplo (`Adventure.mp4`) que ilustra el flujo de juego.
+- Prototipado de aventuras conversacionales: cargar una tarjeta SICAtxt en un modelo de rol para obtener en minutos un escenario jugable con world setting y rasgos del jugador ya definidos.
+- Evaluacion comparativa de modelos de rol: usar el mismo escenario y las mismas convenciones de turno para medir la coherencia narrativa y el mantenimiento de personajes entre distintos modelos.
+- Desarrollo de frontends de rol: importar las tarjetas PNG como fixtures de prueba para validar el parseo de metadatos y la representacion de escenarios multi-personaje.
+- Construccion de agentes narrativos: emplear el esquema SICAtxt como base para un agente que gestione el mundo y responda a las acciones del jugador, con reglas explicitas sobre quien escribe cada parte.
+- Docencia y talleres de prompt engineering: el formato sirve como ejemplo minimo de ficha de personaje con separacion clara de contexto, escenario y rasgos del usuario.
+- Creacion de contenido para comunidades de rol: el autor mantiene la lista en actualizacion continua, de modo que los creadores pueden reutilizar y adaptar escenarios existentes bajo Apache 2.0.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio en si no requiere GPU: son ficheros de texto e imagen de tamano despreciable (0.0 GB).
-- Los requisitos dependen del modelo subyacente con el que se juegue. Las rutas de descarga apuntan a modelos de 12B y 24B.
-- Para un modelo de 12B en cuantizacion de 4 bits se estiman del orden de 7-8 GB de VRAM, lo que permite ejecucion en RTX 3060 de 12 GB, RTX 4070 o superiores. En 8 bits, alrededor de 13-14 GB, lo que exige RTX 4080/4090 o A100.
-- Para un modelo de 24B en 4 bits se estiman unos 14-16 GB de VRAM, viable en RTX 4090 (24 GB) o A100 40 GB; en cuantizaciones mayores requiere GPU de datacenter.
-- Opciones de despliegue habituales para el modelo subyacente: llama.cpp, Ollama, vLLM, TGI y frontends de rol como SillyTavern o KoboldCpp.
-- No se dispone de datos de latencia ni throughput especificos de este repositorio.
+- No aplica: el repositorio no contiene pesos ni requiere GPU para su uso directo.
+- El hardware necesario lo determina el modelo de lenguaje sobre el que se carguen las tarjetas (por ejemplo, un modelo de 7B a 70B en cuantizacion GGUF o safetensors).
+- Opciones de despliegue: cualquier runtime de inferencia compatible con el modelo elegido (llama.cpp, Ollama, vLLM, TGI) mas un frontend de rol que acepte tarjetas en texto o PNG.
+- Latencia y throughput: no disponibles; dependen del modelo y del backend seleccionados.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de contenido | Formato | Licencia | Enfoque |
+| Repositorio | Tipo de contenido | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Adventure_Cards (este) | Tarjetas de aventura multijugador | PNG + SICAtxt | Apache 2.0 | Aventura abierta con mundo reactivo |
-| Roleplay_Cards (mismo autor) | Tarjetas de rol 1 a 1 | PNG + texto | no disponible en la informacion | Conversacion con un unico personaje |
-| Repositorios de pesos tipo Impish_Bloodmoon_12B | Modelos de lenguaje | safetensors/GGUF | no disponible en la informacion | Generacion de texto y rol |
-| Repositorios de pesos tipo Impish_Magic_24B | Modelos de lenguaje | safetensors/GGUF | no disponible en la informacion | Generacion de texto y rol |
+| Adventure_Cards (SicariusSicariiStuff) | Character cards SICAtxt | Aventura abierta multi-personaje | Apache 2.0 | Hugging Face |
+| Roleplay_Cards (SicariusSicariiStuff) | Character cards | Rol uno a uno | no disponible en la informacion | Hugging Face |
+| Modelos de rol genericos (por ejemplo, series Mistral o Llama ajustadas) | Pesos de modelo | Generacion de rol | segun modelo | Hugging Face |
 
-La comparacion con modelos de lenguaje no es directa porque Adventure_Cards no contiene pesos. Frente a Roleplay_Cards, la diferencia declarada por el autor es el diseno para multiples personajes y mundo reactivo en lugar de dialogo uno a uno.
+La comparativa con modelos de lenguaje no es directa porque Adventure_Cards no es un modelo entrenado, sino un conjunto de artefactos de prompting; su utilidad se mide por la calidad del modelo que lo consume y no por metricas propias.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede generar texto por si mismo; requiere un modelo de lenguaje externo para funcionar.
-- El contenido esta en ingles; no se declaran otros idiomas.
-- No hay informacion sobre sesgos, alineacion ni filtros de seguridad, ya que no se incluye modelo.
-- Riesgo de alucinacion heredado del modelo subyacente que se use para interpretar las tarjetas.
-- Los escenarios hacen referencia a franquicias de videojuegos (Fallout, Morrowind); la licencia Apache 2.0 cubre el texto de las tarjetas, pero no aclara el uso de marcas registradas de terceros.
-- El repositorio se actualiza de forma continua segun el autor, por lo que el contenido puede cambiar sin versionado estable.
-- No se especifican requisitos de contexto minimo; con modelos de contexto muy corto las tarjetas de aventura pueden consumir una parte significativa de la ventana.
-- Sin garantias de mantenimiento ni soporte; 0 descargas y 7 likes en el momento de la consulta.
+- No es un modelo de lenguaje: no genera texto por si mismo ni puede evaluarse con benchmarks de MMLU, HumanEval o GSM8K.
+- El contenido de las tarjetas esta en ingles; no se declaran idiomas soportados, por lo que la calidad en castellano dependera del modelo subyacente.
+- El repositorio figura con 0 descargas y un tamano de 0.0 GB en el momento de la consulta, lo que sugiere que el contenido puede estar en construccion o distribuido mediante enlaces externos.
+- Las tarjetas dependen de las convenciones del formato (primera persona, marcado `>`, no escribir PNJ); un modelo que no las respete producira respuestas incoherentes con el esquema.
+- Riesgo de alucinacion y de deriva narrativa en sesiones largas, inherente al modelo que consuma la tarjeta y no al repositorio.
+- Aunque la licencia es Apache 2.0, conviene revisar los derechos de los escenarios y personajes concretos antes de un uso comercial.
+- No se dispone de informacion sobre sesgos, evaluaciones de seguridad ni limitaciones de contexto especificas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SicariusSicariiStuff/Adventure_Cards
-- Repositorio de tarjetas de rol del mismo autor: https://huggingface.co/SicariusSicariiStuff/Roleplay_Cards
-- Modelo referenciado Impish_Bloodmoon_12B: https://huggingface.co/SicariusSicariiStuff/Impish_Bloodmoon_12B
-- Modelo referenciado Sweet_Dreams_12B: https://huggingface.co/SicariusSicariiStuff/Sweet_Dreams_12B
-- Modelo referenciado Impish_Nemo_12B: https://huggingface.co/SicariusSicariiStuff/Impish_Nemo_12B
-- Modelo referenciado Impish_Magic_24B: https://huggingface.co/SicariusSicariiStuff/Impish_Magic_24B
-- Video de ejemplo del widget: https://huggingface.co/SicariusSicariiStuff/Adventure_Cards/resolve/main/Resources/Adventure.mp4
+- Roleplay_Cards del mismo autor: https://huggingface.co/SicariusSicariiStuff/Roleplay_Cards
+- Previsualizacion de ejemplo (Sea Adventure): https://huggingface.co/SicariusSicariiStuff/Tiamat_70B/resolve/main/Character_Cards/Adventure/EIC_Sea_Adventure.png

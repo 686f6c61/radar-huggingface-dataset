@@ -2,95 +2,119 @@
 
 ## Resumen
 
-Qwen3.8-27B-Opus-Distill-v2 es un fine-tuning del modelo multimodal denso Qwen/Qwen3.8-27B (27B parámetros, arquitectura qwen3_5_text) mediante LoRA sobre trazas de razonamiento verificadas y genuinas de Claude Opus. El autor, barozp, lo presenta como la segunda versión de su destilación de razonamiento, cuyo objetivo es transferir las capacidades de razonamiento paso a paso del profesor propietario a un modelo abierto, manteniendo intactas las capacidades de visión y predicción multi-token (MTP) heredadas del base.
+Qwen3.8-27B-Opus-Distill-v2 es un ajuste fino (fine-tune) del modelo multimodal Qwen/Qwen3.8-27B, publicado por el usuario barozp en Hugging Face. El modelo parte de la base Qwen3.8-27B y se ha entrenado mediante LoRA (posteriormente fusionado en los pesos base) sobre 11.130 trazas de razonamiento generadas por Claude Opus, con el objetivo de transferir parte de la capacidad de razonamiento del modelo de Anthropic a un modelo abierto de 27.000 millones de parámetros con licencia Apache 2.0.
 
-Esta versión corrige un bug de bucle de razonamiento detectado en v1: cuando se combinaban ciertas restricciones de formato apiladas (por ejemplo, "no prose" + "no markdown"), el modelo entraba en un ciclo de auto-verificación sin producir salida visible, agotando el presupuesto de tokens. El problema se originó en datos de entrenamiento reconstruidos por un modelo auxiliar (TraceInversion), no en trazas reales del profesor. v2 reconstruye el dataset con trazas 100% verificadas, elimina filas patológicas y mantiene la ganancia de razonamiento (GPQA-Diamond +0.237 sobre el base en el protocolo del autor). El modelo se publica bajo licencia Apache 2.0 y está disponible en formato safetensors para transformers.
+La versión v2 corrige un fallo reproducible de la v1: al combinar la instrucción "no prose" con una segunda restricción de formato como "no markdown", el modelo entraba en un bucle de autoverificación que consumía todo el presupuesto de tokens sin producir salida visible. El autor reconstruyó el dataset eliminando las filas que contenían ese patrón de bucle y volvió a entrenar el modelo, manteniendo la mayor parte de la mejora en razonamiento respecto al modelo base.
 
-## Especificaciones tecnicas
+El modelo es relevante porque demuestra que un ajuste fino relativamente económico (unas 4 horas y 15 minutos en una sola A100 80 GB, 696 pasos) sobre un modelo multimodal abierto puede mejorar de forma medible tareas de razonamiento científico (GPQA-Diamond) sin degradar el conocimiento general (MMLU) ni la perplejidad de lenguaje (wikitext). El repositorio ocupa 55,6 GB en safetensors BF16 e incluye la torre de visión y la cabeza MTP heredadas sin modificar del modelo base.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_text (transformer denso, vision-language, con MTP) |
-| Parametros totales | 26.895.998.464 (26,9B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (heredada del base Qwen3.8-27B; no especificada en la model card) |
-| Tipos de cuantizacion | safetensors en bf16 (no se publican cuantizaciones; el repo GGUF es un placeholder) |
-| Idiomas soportados | no disponibles (heredados del base; no especificados) |
+| Arquitectura | Transformer híbrido de Qwen3.8 con 16 capas de atención completa y 64 capas totales, proyecciones Gated DeltaNet, torre de visión y cabeza MTP (según la model card) |
+| Parámetros totales | 27B (según el nombre del modelo y el modelo base; recuento no verificado) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (el entrenamiento usó MAX_SEQ=4096) |
+| Tipos de cuantización | BF16 (repo principal); GGUF de BF16 a IQ1_M; FP8 block-wise; MLX 4-bit y 8-bit; MTPLX 3-bit y 4-bit |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (BF16); GGUF, FP8, MLX y MTPLX en repositorios hermanos |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B, un transformer denso de 64 capas con hidden size 5.120, atención por grupos (24 query heads, 4 key/value heads) y FFN con intermediate size 17.408. Sobre esta base se aplicó LoRA con r=64, alpha=64 y dropout=0.05, dirigida a las proyecciones q/k/v/o de las 16 capas de atención completa y a gate/up/down de las FFN en las 64 capas. El entrenamiento se realizó durante 1 época (696 pasos) con lr=1e-4 en coseno con 3% de warmup, batch efectivo 16, MAX_SEQ=4096 y precisión bf16, completándose en unas 4h15m en una A100 80GB. La pérdida de validación final fue 0,4334, inferior a la de v1 (0,4647) y a la del intento intermedio con datos genuinos puros (0,805).
+El modelo hereda la arquitectura del Qwen3.8-27B: un transformer híbrido con 64 capas, de las cuales 16 son de atención completa y el resto emplean proyecciones Gated DeltaNet (un mecanismo de atención lineal). Incluye además una torre de visión para entrada image-text-to-text y una cabeza MTP (multi-token prediction) que permite decodificación especulativa. Tanto la torre de visión como la cabeza MTP se copiaron sin entrenar desde el checkpoint base tras la fusión del LoRA.
 
-El dataset de entrenamiento (barozp/opus-reasoning-distill-v2) contiene 11.716 ejemplos, todos trazados a fuentes verificadas de razonamiento de Claude Opus (lordx64/reasoning-distill-claude-opus-4-7-max y Roman1111111/claude-opus-4.6-10000x). Se eliminaron 169 filas con el patrón patológico detectado y 2.429 filas sin fuente verificable. Las capacidades de visión y MTP se heredan del base sin entrenamiento adicional.
+El ajuste fino se realizó con LoRA de rango 64, alpha 64 y dropout 0,05, aplicado a las proyecciones q/k/v/o de las 16 capas de atención completa y a las proyecciones gate/up/down de las 64 capas FFN; las proyecciones Gated DeltaNet no se entrenaron. Los adaptadores se fusionaron en los pesos base. El entrenamiento usó el dataset barozp/opus-reasoning-distill-v2 (11.716 filas, dividido 95/5 con semilla 42: 11.130 para entrenamiento y 586 para validación), una época (696 pasos), learning rate 1e-4 con scheduler coseno y 3 % de warmup, batch efectivo 16 (micro-batch 1 × acumulación 16), MAX_SEQ de 4096, precisión bf16 y aproximadamente 4 horas y 15 minutos en una A100 80 GB. La pérdida de validación final fue 0,4334 (frente a 0,4647 en v1 y 0,805 en una ejecución intermedia entrenada solo con lordx64/reasoning-distill-claude-opus-4-7-max). El dataset v2 se reconstruyó a partir del de v1 eliminando las filas con el patrón de bucle de autoverificación, trazando cada fila a una traza original de Opus.
 
 ## Capacidades
 
-- Razonamiento paso a paso mejorado: el fine-tuning transfiere trazas de razonamiento de Claude Opus, con ganancias significativas en tareas de razonamiento complejo (ARC, GPQA) respecto al base.
-- Generación de texto y código: conserva las capacidades del base Qwen3.8-27B, incluyendo generación de código y comprensión de instrucciones.
-- Visión (image-text-to-text): el modelo es multimodal nativo, capaz de procesar imágenes junto con texto (capacidad heredada, no entrenada en este fine-tuning).
-- Predicción multi-token (MTP): soporta decodificación especulativa nativa heredada del base.
-- Conversación y seguimiento de instrucciones: modelo causal de lenguaje apto para chat y tareas interactivas.
-- Compatible con el ecosistema transformers: carga directa con AutoModelForImageTextToText y AutoModelForCausalLM.
+- Generación de texto y razonamiento multi-paso, con especial énfasis en razonamiento científico y de múltiples opciones (mejora medida en GPQA-Diamond y ARC-Challenge).
+- Modo de razonamiento con etiquetas think, heredado del modelo base y reforzado por las trazas de Opus.
+- Capacidades de visión: pipeline image-text-to-text con torre de visión heredada del base.
+- Generación de código, incluyendo el cumplimiento de restricciones de formato combinadas ("no prose" + "no markdown", "no prose" + "no comments") sin caer en bucles.
+- Decodificación especulativa mediante cabeza MTP (disponible en los formatos MTPLX para Apple Silicon).
+- Conversación multi-turno mediante plantilla de chat de Qwen.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matemático y científico: el modelo muestra una mejora notable en GPQA-Diamond (+0.237 sobre el base), lo que lo hace adecuado para problemas de física, química y biología de nivel avanzado, donde el razonamiento multi-paso es crítico.
-- Depuración de código con restricciones de formato: la corrección del bug de bucles permite usar el modelo en pipelines que exigen salidas sin prosa ni markdown (por ejemplo, generación de parches o snippets limpios) sin riesgo de agotar el contexto.
-- Análisis de documentos con imágenes: al conservar la visión del base, puede procesar capturas de pantalla, diagramas o formularios escaneados y razonar sobre su contenido, útil en automatización de oficina.
-- Agentes conversacionales con razonamiento encadenado: la mejora en ARC y GPQA sugiere mejor capacidad para descomponer tareas en pasos intermedios, útil en asistentes que requieren planificación.
-- Generación de código en entornos CI/CD: con tool calling heredado del base (no verificado en esta ficha), puede integrarse en flujos de revisión o generación automática de código con verificación de formato.
-- Investigación en destilación de razonamiento: sirve como caso de estudio de cómo la calidad y autenticidad de los datos de destilación afecta al rendimiento y a la estabilidad del modelo.
+- Razonamiento científico asistido: el modelo mejora GPQA-Diamond de 0,2323 a 0,4697 (loglikelihood, sin thinking) respecto al base, por lo que es adecuado para responder preguntas de nivel posgrado en física, química y biología en entornos de investigación donde se necesita un modelo abierto y desplegable en local.
+- Generación de código con restricciones de formato estrictas: la corrección del bucle de autoverificación permite usarlo en pipelines que exigen salida sin prosa ni markdown (por ejemplo, generación de parches o fragmentos de código para CI/CD), donde la v1 fallaba consumiendo todo el presupuesto de tokens.
+- Análisis de documentos con imágenes: al conservar la torre de visión del base, puede procesar capturas, diagramas o figuras junto con texto en tareas de extracción y descripción.
+- Evaluación comparativa de modelos destilados: sirve como referencia reproducible para estudiar la transferencia de razonamiento de Claude Opus a modelos abiertos, con protocolo de evaluación documentado (lm-evaluation-harness, 0-shot, loglikelihood).
+- Despliegue en Apple Silicon: las variantes MLX 4-bit/8-bit y MTPLX 3-bit/4-bit con cabeza MTP permiten ejecutar el modelo en Macs con memoria unificada, incluyendo decodificación especulativa para reducir latencia.
+- Servicio de inferencia en GPU con FP8: la variante block-wise FP8 para sglang y transformers reduce el footprint de memoria frente a BF16 en despliegues de producción.
+- Experimentación académica con LoRA: la receta completa (rango, targets, hiperparámetros, dataset) está documentada, lo que facilita reproducir o extender el ajuste fino.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos con lm-evaluation-harness, 0-shot, loglikelihood (multiple-choice), chat template desactivado y modo QUICK (límite 500). La columna Δ es la diferencia respecto al base Qwen3.8-27B.
+Resultados publicados por el autor con lm-evaluation-harness, 0-shot, loglikelihood (opción múltiple), plantilla de chat desactivada y --limit 500 por tarea. Base y destilado se evaluaron con el mismo protocolo, por lo que la columna delta es la comparación relevante; los valores absolutos no son comparables con los de otros harness.
 
-| Tarea | Métrica | Base | v2 | Δ v2 | Δ v1 (referencia) |
-|---|---:|---:|---:|---:|---:|
-| wikitext | perplexity (↓) | 8,4335 | 8,3788 | −0,055 | −0,09 |
+| Tarea | Métrica | Base | v2 | Delta | Delta v1 |
+|---|---|---:|---:|---:|---:|
+| wikitext | perplejidad por palabra (menor es mejor) | 8,4335 | 8,3788 | −0,055 | −0,09 |
 | mmlu | acc | 0,8494 | 0,8476 | −0,002 | −0,001 |
 | hellaswag | acc_norm | 0,7420 | 0,7500 | +0,008 | −0,002 |
 | arc_challenge | acc_norm | 0,5880 | 0,6220 | +0,034 | +0,042 |
 | gpqa_diamond | acc_norm | 0,2323 | 0,4697 | +0,237 | +0,263 |
 
-El conocimiento (MMLU) y el modelado de lenguaje (wikitext) no se ven afectados; el razonamiento (ARC, GPQA) muestra una ganancia real, algo menor que la de v1 (esperable, ya que parte de la ganancia de v1 provenía de datos reconstruidos). Los valores de GPQA no son comparables con los publicados por Qwen (89,2 en modo thinking con otro harness).
+Comprobación de la corrección del bug (temperatura 0, semilla 1234, prompt fib(n)):
+
+| Prueba | v1 | v2 |
+|---|---|---|
+| "no prose" + "no markdown" | 3000/3000 tokens, sin salida visible | 87/4096 tokens, código devuelto |
+| "no prose" + "no comments" | 3000/3000 tokens, sin salida visible | 73/4096 tokens, código devuelto |
+| Mismas restricciones, otra tarea | no ejecutado | 43/4096 tokens, código devuelto |
+
+Las tres pruebas cerraron las etiquetas think con normalidad y devolvieron código. El autor advierte que GPQA-Diamond se mide aquí por loglikelihood sin thinking, por lo que el base puntúa cerca del azar (25 %) y no debe compararse con la cifra publicada por Qwen (medida con thinking y otro harness). En ARC-Challenge, con 500 muestras, deltas de ±0,01 en HellaSwag y ARC están dentro del ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 53,8 GB según LLM Explorer, lo que requiere una GPU profesional de 80 GB (A100, H100) o múltiples GPUs consumer en paralelo.
-- GPU recomendadas: A100 80GB (usada en entrenamiento), H100 80GB, o configuración multi-GPU (por ejemplo, 2× RTX 4090 con 24 GB cada una, aunque no se ha verificado).
-- En GPU consumer (RTX 3090/4090 de 24 GB) no cabe sin cuantización; no se han publicado pesos cuantizados (el repo GGUF es un placeholder).
-- Opciones de despliegue: transformers (carga directa), vLLM, TGI, o llama.cpp si se generan pesos GGUF en el futuro. También compatible con endpoints de Hugging Face.
-- Latencia y throughput: no disponibles; depende del hardware y del uso de MTP (que puede acelerar la decodificación especulativa).
+- VRAM estimada para inferencia en BF16: el checkpoint ocupa 55,6 GB, por lo que se necesitan al menos 64 GB de memoria de GPU para cargarlo completo (el autor indica "GPUs que puedan alojar el checkpoint de 55,6 GB").
+- GPU recomendadas: A100 80 GB (usada para el entrenamiento), H100 80 GB; para FP8, GPUs con soporte de FP8 block-wise vía sglang o transformers.
+- GPU de consumo: el BF16 no cabe en GPUs consumer de 24 GB; las variantes GGUF (de BF16 a IQ1_M) y MLX 4-bit/8-bit permiten ejecución en hardware con menos memoria, incluidas Macs con memoria unificada.
+- Opciones de despliegue: transformers (repo principal), llama.cpp (GGUF con mmproj para visión), sglang y transformers (FP8), mlx-vlm (MLX 4-bit y 8-bit), MTPLX con cabeza MTP para decodificación especulativa en Apple Silicon.
+- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento requirió unas 4 h 15 min en una A100 80 GB para 696 pasos con MAX_SEQ 4096.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GPQA-Diamond (protocolo del autor) | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| Qwen3.8-27B (base) | 26,9B | no disponible | 0,2323 | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-Opus-Distill v1 | 26,9B | no disponible | +0,263 sobre base | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-Opus-Distill v2 | 26,9B | no disponible | +0,237 sobre base | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de otros modelos destilados de razonamiento comparables (por ejemplo, DeepSeek-R1-Distill) en la información proporcionada. La comparativa se limita a las variantes del mismo autor y al base.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| barozp/Qwen3.8-27B-Opus-Distill-v2 | 27B | no disponible | Apache 2.0 | Este modelo; corrige el bucle de v1; GPQA-Diamond +0,237 sobre el base |
+| barozp/Qwen3.8-27B-Opus-Distill (v1) | 27B | no disponible | Apache 2.0 | Versión anterior con el bug de bucle de autoverificación; GPQA-Diamond +0,263 |
+| rico03/Qwen3.8-27B-Claude-Opus-Reasoning-Distilled | 27B | no disponible | no disponible | Otro fine-tune de Opus sobre Qwen3.8-27B; no comparado con este modelo en el protocolo del autor |
+| timteh673/Qwen3.8-27B-Opus-Reasoning-Control-BF16 | 27B | no disponible | no disponible | Fine-tune de Opus sobre Qwen3.8-27B; no comparado con este modelo en el protocolo del autor |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | no disponible | Modelo base; referencia de los deltas de la tabla de benchmarks |
 
 ## Limitaciones y advertencias
 
-- El bug de bucle de razonamiento de v1 está corregido para el caso reportado (restricciones apiladas como "no prose" + "no markdown"), pero no se garantiza que no existan otros patrones patológicos no detectados.
-- La ganancia de razonamiento es real pero menor que la de v1; el autor atribuye esta reducción a la eliminación de datos reconstruidos que inflaban artificialmente el rendimiento.
-- Los benchmarks se midieron con un protocolo propio (0-shot, loglikelihood, límite 500); no son comparables directamente con resultados publicados por otros equipos.
-- No se especifican los idiomas soportados ni la longitud de contexto exacta; se heredan del base Qwen3.8-27B, cuyos detalles no se incluyen en la model card.
-- No se han publicado cuantizaciones GGUF ni AWQ; el despliegue en hardware consumer requiere conversión manual o esperar a que el autor publique versiones cuantizadas.
-- El modelo puede alucinar en tareas de conocimiento factual (MMLU no mejora) y no se han evaluado sesgos específicos.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo se basa en trazas de razonamiento de Claude Opus; el autor declara que las trazas son "verificadas genuinas", pero no se detalla la procedencia exacta de las muestras del profesor.
+- El recuento de parámetros (27B) procede del nombre del modelo y no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El autor no documenta sesgos conocidos; al entrenarse sobre trazas de Claude Opus, puede heredar sesgos de estilo y de contenido de ese modelo, no evaluados en la model card.
+- Riesgo de alucinación: no evaluado en la información proporcionada; las mejoras se miden en tareas de opción múltiple por loglikelihood, no en generación abierta.
+- El fallo de bucle está corregido en las tres pruebas del reporter, pero no se ha verificado de forma exhaustiva con otras combinaciones de restricciones de formato.
+- Los deltas en HellaSwag y ARC-Challenge (±0,01 con 500 muestras) están dentro del ruido; no deben interpretarse como mejoras robustas.
+- GPQA-Diamond se mide sin thinking y por loglikelihood; no es comparable con las cifras publicadas por Qwen.
+- La longitud de contexto del modelo no está documentada; el entrenamiento usó MAX_SEQ 4096, por lo que no hay garantía de comportamiento óptimo más allá de esa longitud.
+- Idiomas soportados no documentados; no hay evaluación multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B y los datos de destilación de Opus pueden estar sujetos a condiciones adicionales que la model card no detalla.
+- La torre de visión y la cabeza MTP no se entrenaron; su comportamiento es el del modelo base, sin mejoras por destilación.
+- El autor no registró las versiones de transformers ni de PEFT usadas, lo que dificulta la reproducibilidad exacta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2
-- Versión v1: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill
-- Dataset de entrenamiento: https://huggingface.co/datasets/barozp/opus-reasoning-distill-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repo GGUF (placeholder): https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-GGUF
-- Vista de arquitectura (hfviewer): https://hfviewer.com/barozp/Qwen3.8-27B-Opus-Distill
-- Ficha en LLM Explorer: https://llm-explorer.com/model/barozp%2FQwen3.8-27B-Opus-Distill,3VlOlS40JbJDkIo8TeHR6E
+- Versión v1: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill
+- Discusión del bug en v1: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill/discussions/1
+- Dataset de destilación v2: https://huggingface.co/datasets/barozp/opus-reasoning-distill-v2
+- GGUF (BF16 a IQ1_M, con mmproj): https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-GGUF
+- FP8 block-wise: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-FP8
+- MLX 4-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit
+- MLX 8-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-8bit
+- MTPLX 3-bit con cabeza MTP: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-3bit
+- MTPLX 4-bit con cabeza MTP: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-4bit
+- Alternativa de la comunidad: https://huggingface.co/rico03/Qwen3.8-27B-Claude-Opus-Reasoning-Distilled
+- Alternativa de la comunidad: https://huggingface.co/timteh673/Qwen3.8-27B-Opus-Reasoning-Control-BF16

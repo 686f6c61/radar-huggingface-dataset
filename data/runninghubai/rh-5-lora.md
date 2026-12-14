@@ -2,51 +2,52 @@
 
 ## Resumen
 
-rh-5-lora es un adaptador LoRA de edición de imágenes publicado por RunningHubAI, la cuenta oficial de la plataforma RunningHub en Hugging Face. No se trata de un modelo de lenguaje ni de un modelo fundacional, sino de un peso adicional de bajo rango que se carga sobre un modelo base de difusión que el autor identifica como «krea2». Su función concreta es la de un LoRA de personaje: incorpora un rostro y una estética concretos, activados mediante palabras clave en chino, y está pensado para el pipeline de image-text-to-image dentro de ComfyUI o de la propia plataforma RunningHub.
+rh-5-lora es un adaptador LoRA de generacion de imagenes (text-to-image) publicado por RunningHubAI en Hugging Face. No se trata de un modelo base autonomo, sino de un conjunto de pesos de ajuste fino (83 MiB en un unico fichero `shadiaowushituklein9b_c1-st8000.safetensors`) que se aplica sobre el modelo Flux2-Klein-9B, segun indica la propia model card. El autor del ajuste aparece acreditado como RunningHub-@Li鱼, y la plataforma lo distribuye como recurso para su ecosistema ComfyUI / RunningHub.
 
-El repositorio es mínimo: 0,2 GB de tamaño total y un único archivo `xiaolen_c1-st5000.safetensors` de 224 MiB, que corresponde a los pesos del adaptador. La model card es una plantilla de plataforma sin apenas información técnica: no se documentan datos de entrenamiento, composición del dataset, número de pasos, hiperparámetros ni resultados de evaluación. La descripción del propio autor se limita a dos caracteres chinos, «自用» (uso personal).
+El modelo resuelve un caso de personalizacion estilistica o de contenido concreto sobre Flux2-Klein-9B: al ser un LoRA, su funcion es modificar el comportamiento generativo del modelo base sin necesidad de reentrenarlo por completo, lo que reduce drasticamente los requisitos de computo frente a un fine-tuning completo. La model card recomienda una resolucion de salida de 1920x1080 y lo etiqueta explicitamente para su uso en ComfyUI, RunningHub y Hugging Face.
 
-Su relevancia es por tanto acotada y muy específica: sirve como ejemplo de cómo las plataformas de generación de imágenes distribuyen adaptadores de estilo o personaje listos para consumir, y como pieza reutilizable para quien trabaje con el modelo base krea2 en flujos de ComfyUI. No aporta avances de arquitectura ni métricas publicadas, y la ausencia de licencia explícita obliga a revisar la licencia del modelo de origen antes de cualquier uso comercial.
+La relevancia de esta ficha es limitada en terminos de documentacion tecnica: el repositorio no publica informacion sobre el dataset de entrenamiento, hiperparametros, numero de pasos, learning rate ni evaluaciones. Se trata de un artefacto practico orientado al uso en flujos de trabajo de generacion de imagen, no de un modelo con model card tecnica detallada. El repositorio ocupa 0,3 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (low-rank adaptation) sobre un modelo base de difusión que el autor identifica como «krea2»; el detalle de la arquitectura base no está disponible |
-| Parametros totales | no disponible (el archivo de pesos del adaptador ocupa 224 MiB; el número de parámetros no se especifica) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Flux2-Klein-9B |
+| Parametros totales | no disponible (el fichero LoRA pesa 83 MiB; el modelo base Flux2-Klein-9B tiene 9B segun su nombre) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible; las trigger words documentadas están en chino |
-| Licencia | no disponible; la model card indica únicamente que se siga la licencia del proyecto original o de origen |
-| Formato de pesos | safetensors (`xiaolen_c1-st5000.safetensors`) |
+| Idiomas soportados | no disponible (los prompts se procesan mediante el text encoder del modelo base) |
+| Licencia | no disponible; la model card remite a la licencia del proyecto original o upstream |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 0,3 GB |
+| Resolucion recomendada | 1920x1080 |
+| Pipeline | text-to-image |
+| Plataformas | ComfyUI, RunningHub, Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La única información aportada es que se trata de un LoRA de edición de imagen afinado a partir de «krea2» y que el archivo de pesos se llama `xiaolen_c1-st5000.safetensors`, nomenclatura que sugiere un checkpoint correspondiente al paso 5000 de un entrenamiento. No se publica ningún otro dato: ni el número de pasos totales, ni el conjunto de datos utilizado, ni el rango y alpha del adaptador, ni la resolución de entrenamiento, ni si hubo etapas de ajuste por preferencias humanas.
+El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Flux2-Klein-9B para modificar su comportamiento generativo. El fichero de pesos se denomina `shadiaowushituklein9b_c1-st8000.safetensors`, nombre que sugiere un entrenamiento con 8000 pasos sobre el modelo Klein 9B, aunque esta interpretacion no esta confirmada por el autor. No se especifica sobre que capas se aplica el adaptador, ni el rango, ni el alpha utilizado.
 
-Tampoco se documentan innovaciones técnicas. El adaptador se limita a especializar el modelo base en una estética facial y de maquillaje concreta, descrita por las palabras clave «一个极美的中国女生，网红脸，精致妆容» (una chica china extremadamente hermosa, rostro de influencer, maquillaje delicado). Cualquier afirmación adicional sobre la arquitectura interna, el régimen de entrenamiento o las técnicas de regularización empleadas sería especulativa y no está respaldada por la información disponible.
+No hay informacion publicada sobre la composicion del dataset de entrenamiento, el numero de imagenes, el proceso de captions, el uso de regularizacion o tecnicas como LoRA con DreamBooth, ni sobre si se emplearon tecnicas de RLHF o preferencias (no aplicables habitualmente en difusion). Tampoco se documentan innovaciones tecnicas adicionales. La unica indicacion practica es la resolucion recomendada de 1920x1080 y su integracion con ComfyUI.
 
 ## Capacidades
 
-- Edición de imágenes guiada por texto, según el pipeline declarado `image-text-to-image`.
-- Generación de retratos y variaciones de rostro alineados con la estética del LoRA, activables mediante las trigger words documentadas en chino.
-- Integración con ComfyUI, plataforma para la que está etiquetado el repositorio, y con la infraestructura de RunningHub.
-- Combinación potencial con otros adaptadores LoRA del mismo modelo base, siempre que la compatibilidad de pesos lo permita (no verificada en la información disponible).
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no documentadas; las palabras clave proporcionadas están en chino.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de imagenes a partir de texto (text-to-image) mediante el modelo base Flux2-Klein-9B con el adaptador LoRA aplicado.
+- Personalizacion estilistica o de contenido concreto segun el ajuste realizado por el autor, no documentada en detalle.
+- Integracion en flujos de trabajo ComfyUI mediante carga del fichero safetensors.
+- Uso a traves de la plataforma RunningHub y su API.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio, por tratarse de un modelo de generacion de imagen.
+- Capacidades multilingues: no disponibles; dependen del text encoder del modelo base.
 
 ## Casos de uso
 
-- Creación de retratos consistentes de personaje: el LoRA fija un rostro y una estética concretos, de modo que se pueden generar múltiples imágenes del mismo personaje variando pose, iluminación o encuadre sin perder la identidad visual, algo útil para series ilustradas o narrativa visual.
-- Contenido para marcas de belleza y cosmética: la estética entrenada (rostro de influencer con maquillaje elaborado) encaja en la producción de material promocional y de redes sociales, siempre que la licencia lo permita.
-- Edición de imagen existente dentro de ComfyUI: al ser un LoRA de edición, se puede insertar en un flujo de trabajo con nodos de ComfyUI para retocar o transformar fotografías manteniendo el estilo aprendido.
-- Generación de personajes virtuales o avatares: permite construir un personaje sintético recurrente para vídeo, cómic o contenido interactivo, reutilizando el mismo adaptador en cada iteración.
-- Storyboard y previsualización de proyectos audiovisuales: para equipos que necesiten bocetos de casting o de personaje con una dirección de arte definida antes de rodar o producir.
-- Prototipado rápido vía API de RunningHub: la plataforma ofrece llamadas HTTP a sus flujos, lo que permite automatizar la generación por lotes o integrarla en un pipeline de producto sin gestionar GPU propia.
-- Pruebas comparativas de adaptadores de personaje: sirve como referencia técnica para estudiar cómo se comporta un LoRA de bajo coste en disco (224 MiB) sobre un modelo base de difusión, útil en investigación sobre personalización eficiente.
+- Generacion de ilustraciones en formato panoramico: el adaptador esta pensado para resolucion 1920x1080, por lo que encaja en la produccion de fondos de pantalla, banners y cabeceras web con una estetica concreta definida por el LoRA.
+- Prototipado visual en ComfyUI: al cargarse como nodo LoRA sobre Flux2-Klein-9B, permite iterar rapidamente sobre variaciones de estilo sin reentrenar el modelo base.
+- Creacion de contenido para redes sociales: la resolucion recomendada y el pipeline text-to-image facilitan la generacion de imagenes listas para publicacion con un estilo consistente.
+- Integracion en pipelines automatizados via API de RunningHub: el modelo puede invocarse desde servicios externos para generar imagenes bajo demanda en aplicaciones web o moviles.
+- Exploracion artistica y conceptual: util para generar referencias visuales de un estilo o tematica concreta antes de producir assets finales.
+- Educacion y demostraciones: sirve como ejemplo practico de aplicacion de un LoRA sobre un modelo de difusion moderno en talleres y tutoriales de ComfyUI.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser un adaptador LoRA, el requisito de memoria lo determina casi por completo el modelo base krea2, no el propio archivo; los 224 MiB del adaptador son marginales frente al peso del modelo base.
-- GPU recomendadas: no disponibles. La idoneidad de una GPU concreta (A100, H100, RTX 4090, etc.) depende del modelo base y de la resolución de generación, datos que no se publican.
-- Compatibilidad con GPU de consumo: no verificable con la información disponible; dependerá del modelo base y de las técnicas de offload aplicadas.
-- Opciones de despliegue: ComfyUI (plataforma declarada por el autor), RunningHub (nube propia del editor) y, de forma genérica, cualquier runtime que admita LoRA sobre el modelo base correspondiente. No se confirma compatibilidad con llama.cpp, Ollama, vLLM ni TGI, que no aplican a modelos de difusión de imagen.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma directa; depende del modelo base Flux2-Klein-9B. Como referencia orientativa, un modelo de difusion de 9B parametros en precision fp16 requiere del orden de 18-20 GB solo para los pesos, mas el text encoder y los buffers de activacion, por lo que se recomienda al menos 24 GB de VRAM para una ejecucion comoda.
+- GPU recomendadas: no especificadas por el autor. Por el tamano del modelo base, serian adecuadas GPU con 24 GB o mas (RTX 3090, RTX 4090, A100, H100).
+- Cabe en GPU de consumo: probablemente en RTX 3090/4090 con cuantizacion o tecnicas de offloading, aunque no esta confirmado por el autor.
+- Opciones de despliegue: ComfyUI (soporte nativo de LoRA), plataforma RunningHub y su API; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a modelos de difusion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La comparación exigiría identificar otros adaptadores LoRA entrenados sobre el mismo modelo base krea2 y con una función equivalente (personalización de rostro o estilo), y no se ha proporcionado información sobre alternativas, métricas ni licencias comparables.
+| Modelo | Tipo | Parametros | Contexto/resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rh-5-lora | LoRA sobre Flux2-Klein-9B | 83 MiB (adaptador) | 1920x1080 recomendado | no disponible | Hugging Face, RunningHub |
+| Flux2-Klein-9B (base) | Modelo de difusion text-to-image | 9B | no disponible | no disponible en esta ficha | Hugging Face |
+| Otros LoRA para Flux | Adaptadores LoRA | variable | variable | variable | Hugging Face, Civitai |
+
+No se dispone de informacion suficiente para comparar rendimiento, calidad o metricas objetivas con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el adaptador se ha especializado en un ideal de belleza muy concreto (rostro de influencer, maquillaje elaborado), lo que puede reproducir y amplificar sesgos estéticos y de representación fenotípica, además de homogeneizar los resultados hacia ese canon.
-- Riesgo de alucinación y artefactos: inherente a los modelos de difusión de imagen, especialmente en manos, texto dentro de la imagen y anatomía; no se han publicado evaluaciones específicas para este LoRA.
-- Limitaciones de idioma: las únicas trigger words documentadas están en chino, por lo que el control fino del resultado puede requerir prompts en ese idioma o pruebas empíricas con otros idiomas.
-- Restricciones de licencia: no hay licencia declarada. La model card indica que los derechos permanecen en el autor y que debe seguirse la licencia del proyecto original o de origen, lo que deja el uso comercial en una zona legal ambigua y obliga a verificar la licencia de krea2 antes de cualquier explotación.
-- Declaración de uso personal: el autor describe el modelo con la etiqueta «自用» (para uso propio), lo que refuerza la cautela respecto a su reutilización pública o comercial.
-- Ausencia de validación comunitaria: el repositorio registra 0 descargas y 0 likes, sin discusión ni ejemplos publicados, de modo que no existe evidencia externa de calidad, estabilidad o reproducibilidad.
-- Falta total de documentación técnica: sin datos de entrenamiento, hiperparámetros ni evaluación, es imposible estimar el coste real de integración en producción ni garantizar resultados consistentes.
-- Dependencia del modelo base: el adaptador carece de utilidad por sí solo y queda sujeto a los cambios, la disponibilidad y las condiciones de uso del modelo krea2.
+- La licencia no esta disponible de forma explicita; la model card remite a la licencia del proyecto original o upstream, lo que introduce incertidumbre para uso comercial. Es imprescindible verificar la licencia de Flux2-Klein-9B antes de desplegar en produccion.
+- No hay documentacion sobre el dataset de entrenamiento, por lo que no se pueden evaluar sesgos de generacion (representacion de genero, etnia, estilo, etc.).
+- Riesgo de sobreajuste al estilo o tematica del LoRA si se aplica con pesos altos; no se documentan valores recomendados de escala.
+- Al ser un adaptador, su calidad y comportamiento dependen totalmente del modelo base Flux2-Klein-9B y del text encoder asociado.
+- No se documentan limitaciones de idioma, pero la calidad de los prompts dependera del text encoder del modelo base.
+- Repositorio sin descargas ni likes en el momento de la consulta, lo que reduce la evidencia de validacion por parte de la comunidad.
+- No hay informacion sobre latencia, throughput ni requisitos minimos de hardware confirmados por el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RunningHubAI/rh-5-lora
-- README en chino: README_cn.md (dentro del repositorio)
-- Proyecto original en RunningHub: https://www.runninghub.ai/model/public/2079796493478227969
-- Página del autor: https://www.runninghub.ai/user-center/2041030036219498497
-- RunningHub (sitio internacional): https://www.runninghub.ai
-- RunningHub (sitio de China): https://www.runninghub.cn
-- Documentación de la API (inglés): https://www.runninghub.cn/runninghub-api-doc-en/
-- Documentación de la API (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
-- Entrenamiento de modelos en RunningHub: https://www.runninghub.ai/page-model
-- Detalle de la API de Seedance 2.5: https://www.runninghub.ai/call-api/api-detail/2133100000000700025
+- Hugging Face: https://huggingface.co/RunningHubAI/rh-5-lora
+- Proyecto original en RunningHub: https://www.runninghub.cn/model/public/2083534205702729730
+- Pagina del autor: https://www.runninghub.cn/user-center/1861364520106020865
+- RunningHub International: https://www.runninghub.ai
+- RunningHub China: https://www.runninghub.cn
+- Documentacion de la API (en): https://www.runninghub.cn/runninghub-api-doc-en/
+- Documentacion de la API (cn): https://www.runninghub.cn/runninghub-api-doc-cn/
+- Entrenamiento en RunningHub: https://www.runninghub.ai/page-model

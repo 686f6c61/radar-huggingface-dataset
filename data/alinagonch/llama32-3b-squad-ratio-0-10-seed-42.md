@@ -2,77 +2,90 @@
 
 ## Resumen
 
-El modelo `AlinaGonch/llama32-3b-squad-ratio-0.10-seed-42` es un fine-tuning del modelo base Llama 3.2 de 3B parámetros, realizado por la autora AlinaGonch sobre el dataset SQuAD (Stanford Question Answering Dataset). El nombre del repositorio indica que se utilizó una proporción de entrenamiento de 0.10 y una semilla fija de 42, lo que sugiere un experimento controlado para evaluar el efecto de la cantidad de datos de SQuAD en el ajuste fino de un modelo pequeño. El modelo está publicado en Hugging Face con formato safetensors y es compatible con la librería transformers.
+`AlinaGonch/llama32-3b-squad-ratio-0.10-seed-42` es un checkpoint de la familia Llama 3.2 de 3.000 millones de parametros, presumiblemente derivado del modelo base publicado por Meta y ajustado por la autora sobre el conjunto de datos SQuAD (Stanford Question Answering Dataset). El nombre del repositorio codifica tres decisiones de experimentacion: la base (`llama32-3b`), el dataset (`squad`), una fraccion de datos del 10 % (`ratio-0.10`) y una semilla fija (`seed-42`). Se trata, por tanto, de un artefacto de investigacion reproducible mas que de un modelo de proposito general listo para produccion.
 
-La relevancia de este modelo radica en que explora cómo un modelo ligero de 3B parámetros, originalmente diseñado para tareas generales de lenguaje, puede adaptarse a una tarea específica de comprensión lectora extractiva con una fracción reducida del dataset SQuAD. Esto puede ser de interés para investigaciones sobre eficiencia de datos, transferencia de conocimiento y evaluación de estrategias de fine-tuning con recursos limitados. Sin embargo, la model card no proporciona información detallada sobre el proceso de entrenamiento, hiperparámetros o resultados, por lo que gran parte de las especificaciones técnicas no están disponibles públicamente.
+El repositorio tiene un tamano de 0,2 GB, lo que resulta coherente con pesos en `safetensors` de un modelo de 3B cuantizado o con un subconjunto de tensores, pero no con un checkpoint completo en precision nativa (que rondaria los 6 GB en fp16). Esta discrepancia debe tenerse en cuenta antes de intentar cargarlo. La model card es la plantilla autogenerada de Hugging Face y no contiene informacion sustantiva: no se documentan hiperparametros, datos de entrenamiento, metricas ni licencia.
+
+La relevancia de esta ficha es acotada: sirve para identificar rapidamente que el modelo no dispone de documentacion tecnica verificable y que cualquier uso en produccion requeriria una auditoria previa del contenido del repositorio y de la licencia heredada de Llama 3.2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (basado en Llama 3.2 3B) |
-| Parametros totales | no disponible (se infiere 3B del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3.2 3B soporta 128k tokens) |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors, sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (el modelo base soporta ingles, aleman, frances, hindi, italiano, portugues y español) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (familia Llama 3.2, inferida del nombre del repositorio) |
+| Parametros totales | 3.000 millones (inferido del nombre; no confirmado en la model card) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (la familia Llama 3.2 de 3B soporta 131.072 tokens, pero no se confirma para este checkpoint) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la ficha de Hugging Face no la declara) |
+| Formato de pesos | safetensors (unico formato listado en los tags) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Llama 3.2 3B, un transformer decoder-only con normalización RMSNorm, activación SwiGLU y attention con RoPE (Rotary Position Embeddings). El modelo base fue preentrenado por Meta con 9 billones de tokens y posteriormente ajustado con instrucciones. En este caso, la autora ha realizado un fine-tuning adicional sobre el dataset SQuAD, probablemente SQuAD 2.0 (según la referencia arxiv:1910.09700 incluida en los tags, que corresponde al paper de SQuAD 2.0). La proporción de 0.10 sugiere que solo se usó el 10% de las muestras del dataset, y la semilla 42 indica un experimento reproducible.
+La arquitectura subyacente es la de Llama 3.2 3B: un transformer decoder-only con atencion por grupos (GQA), normalizacion RMSNorm pre-normativa y activacion SwiGLU, con un tokenizador de 128.256 entradas. Esta descripcion se infiere del identificador del modelo, no de documentacion aportada por la autora, que no incluye ninguna seccion tecnica completada.
 
-No se dispone de información sobre el procedimiento exacto de entrenamiento, número de épocas, tasa de aprendizaje, técnica de optimización o si se empleó alguna estrategia de regularización. Tampoco se detalla si se realizó un ajuste completo de todos los parámetros o si se utilizó alguna técnica de adaptación como LoRA. La model card es una plantilla automática sin datos específicos.
+Respecto al ajuste, el nombre del repositorio sugiere un fine-tuning supervisado sobre SQuAD con un 10 % del dataset y semilla 42. No se especifican el numero de pasos, la tasa de aprendizaje, el regimen de precision, la composicion exacta del subconjunto ni si se aplicaron tecnicas de preferencia (RLHF/DPO). La etiqueta `arxiv:1910.09700` corresponde al articulo de Lacoste et al. sobre estimacion de emisiones de carbono, citado en la plantilla de la model card, y no a un paper del modelo; no debe interpretarse como referencia metodologica del entrenamiento.
 
 ## Capacidades
 
-- Comprensión lectora extractiva: por el nombre del modelo y el dataset SQuAD, se infiere que está especializado en responder preguntas extrayendo el fragmento de texto relevante de un pasaje dado.
-- Generación de texto general: al derivar de Llama 3.2 3B, conserva las capacidades básicas de generación de lenguaje, aunque el fine-tuning puede haber reducido su rendimiento en tareas generales.
-- Soporte de tool calling: no disponible (no se menciona en la información del modelo).
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible (el modelo base soporta varios idiomas, pero no se confirma que el fine-tuning conserve estas capacidades).
-- Modo thinking o visión: no disponible (el modelo base es solo texto, sin visión).
+- Generacion de texto autoregresiva, heredada del modelo base Llama 3.2 3B.
+- Respuesta a preguntas extractivas y generativas, objetivo declarado por el nombre del repositorio (SQuAD).
+- Razonamiento basico y tareas de comprension lectora de complejidad media.
+- Generacion de codigo y matematicas elementales, en la medida en que el ajuste sobre SQuAD no haya degradado las capacidades originales (no verificado).
+- Soporte de tool calling y function calling: no disponible para este checkpoint concreto; el modelo base Llama 3.2 lo soporta, pero el fine-tuning puede haberlo alterado.
+- Modo thinking, vision y audio: no disponibles.
+- Capacidades multilingues: no documentadas; el modelo base cubre ocho idiomas oficiales, pero no hay confirmacion de que se conserven tras el ajuste.
 
 ## Casos de uso
 
-- Investigación académica sobre fine-tuning eficiente: el modelo permite estudiar cómo afecta la proporción de datos de entrenamiento (10% de SQuAD) al rendimiento en tareas de QA, útil para experimentos controlados en laboratorios universitarios.
-- Prototipado de sistemas de pregunta-respuesta sobre documentos: se puede integrar en un pipeline que extraiga respuestas de pasajes concretos, aunque su limitado entrenamiento puede dar resultados inferiores a modelos más grandes o fine-tunes completos.
-- Evaluación de la transferencia de conocimiento: sirve como punto de comparación para medir la degradación o mejora al ajustar un modelo base pequeño con un subconjunto de datos de dominio específico.
-- Pruebas de reproducibilidad: al incluir la semilla en el nombre, facilita la replicación de experimentos con diferentes proporciones (0.10, 0.30, 0.50, como se observa en otros repositorios de la misma autora).
-- Enseñanza de NLP: puede usarse en cursos para ilustrar el proceso de fine-tuning y la importancia de los hiperparámetros, aunque sin métricas publicadas su utilidad pedagógica es limitada.
-- Benchmarking de frameworks de inferencia: al ser un modelo pequeño en formato safetensors, puede emplearse para medir el rendimiento de librerías como transformers, vLLM o llama.cpp en tareas de QA, aunque no se han publicado resultados.
+- Evaluacion de olvido catastrofico en fine-tuning: el checkpoint permite medir cuanto se degradan las capacidades generales del modelo base tras ajustar sobre un subconjunto pequeno de SQuAD, comparando antes y despues en un conjunto de tareas heterogeneo.
+- Reproducibilidad de experimentos academicos: la semilla fija (42) y el ratio explicito (0,10) permiten replicar el protocolo y compararlo con otras semillas o fracciones de datos en estudios de scaling de datos de ajuste.
+- Linea base para question answering extractivo: util como referencia de baja cota en la evaluacion de sistemas de QA sobre SQuAD, especialmente en entornos con recursos de computo limitados.
+- Prototipado de pipelines de RAG: sirve para validar la fontaneria de recuperacion y generacion antes de sustituir el generador por un modelo mayor, dado su bajo coste de inferencia.
+- Docencia y formacion: ejemplo didactico de como se estructura un repositorio de fine-tuning en Hugging Face y de por que una model card incompleta impide la reutilizacion responsable.
+- Pruebas de integracion con `transformers`: al ser un checkpoint compatible con la libreria, permite verificar el pipeline de carga, tokenizacion y generacion en entornos de CI sin coste elevado de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de exactitud, F1 ni comparaciones con otros modelos. Dado que el modelo es un fine-tuning experimental sobre el 10% de SQuAD, es probable que su rendimiento en QA sea inferior al de un fine-tuning completo, pero no hay datos que lo confirmen.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye la seccion de evaluacion completada, no se reportan metricas sobre SQuAD (EM/F1) ni sobre conjuntos generales como MMLU o GSM8K, y no existe comparacion con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un modelo de 3B parámetros en precisión fp16, se estima que requiere aproximadamente 6-8 GB de VRAM para carga completa, y menos si se cuantiza a int8 o int4 (no se proporcionan cuantizaciones en el repo).
-- GPU recomendadas: una GPU con al menos 8 GB de VRAM, como una RTX 3060, RTX 4060 o superior. Para inferencia más rápida, una A100 o H100 sería adecuada, pero no es necesaria.
-- Compatibilidad con GPU de consumo: sí, cabe en GPUs de consumo con 8 GB o más, como la RTX 3070, RTX 3080 o RTX 4090.
-- Opciones de despliegue: al ser un modelo de transformers, puede servirse con vLLM, TGI, o convertirse a GGUF para usarse con llama.cpp u Ollama. No hay instrucciones específicas en el repositorio.
-- Latencia y throughput: no disponibles, al no haber benchmarks publicados.
+- VRAM estimada para inferencia: aproximadamente 6,5 GB en fp16 para 3B parametros; en torno a 2,5-3 GB con cuantizacion de 4 bits (estimacion teorica, no verificada para este checkpoint).
+- GPU recomendadas: A100 40 GB o H100 para evaluacion por lotes; L4, A10G o RTX 4090 para inferencia interactiva.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16 y en tarjetas de 4-6 GB con cuantizacion de 4 bits.
+- Opciones de despliegue: `transformers` (unica libreria declarada), con posibilidad de conversion a vLLM, TGI o llama.cpp/Ollama, aunque esta ultima requiere generar el GGUF a partir de los pesos, ya que el repositorio solo contiene `safetensors`.
+- Latencia y throughput: no disponibles. El tamano del repositorio (0,2 GB) impide confirmar que los pesos esten completos, por lo que las estimaciones de rendimiento serian especulativas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa rigurosa. El modelo es un fine-tuning específico sin métricas publicadas, por lo que no es posible compararlo objetivamente con alternativas como el modelo base Llama 3.2 3B, otros fine-tunes de SQuAD (por ejemplo, los otros repositorios de la misma autora con ratios 0.30 y 0.50) o modelos especializados en QA como RoBERTa-base-SQuAD. Se recomienda consultar los repositorios relacionados de la autora para obtener más contexto experimental, aunque tampoco contienen métricas en sus model cards.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `AlinaGonch/llama32-3b-squad-ratio-0.10-seed-42` | 3B (inferido) | no disponible | no disponible | Hugging Face, 0 descargas |
+| `meta-llama/Llama-3.2-3B` | 3B | 131.072 tokens | Llama 3.2 Community License | Hugging Face, ampliamente utilizado |
+| `meta-llama/Llama-3.2-3B-Instruct` | 3B | 131.072 tokens | Llama 3.2 Community License | Hugging Face, con ajuste por instrucciones |
+| `Qwen/Qwen2.5-3B` | 3B | 32.768 tokens | Apache 2.0 | Hugging Face |
+
+La comparacion se limita a parametros y contexto porque no hay metricas publicadas de este checkpoint. Frente al modelo base, la diferencia practica es el ajuste sobre SQuAD y la ausencia de documentacion; frente a Qwen2.5-3B, la licencia de este ultimo es mas permisiva para uso comercial, aunque la licencia de Llama 3.2 permite uso comercial con restricciones de atribucion y de usuarios mensuales.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al derivar de Llama 3.2, el modelo puede heredar sesgos presentes en los datos de preentrenamiento, pero no se ha realizado ninguna evaluación de sesgos específica.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir respuestas inventadas, especialmente en preguntas que no tienen respuesta en el pasaje (SQuAD 2.0 incluye preguntas sin respuesta, pero no se sabe si el fine-tuning las maneja correctamente).
-- Limitaciones de contexto o idioma: no se ha confirmado si el fine-tuning conserva la ventana de contexto original de 128k tokens ni las capacidades multilingües del modelo base.
-- Restricciones de licencia: la licencia no está especificada en el repositorio. Dado que el modelo base Llama 3.2 tiene una licencia comunitaria de Meta (Llama 3.2 Community License), el fine-tuning probablemente está sujeto a los mismos términos, pero no se puede confirmar.
-- Caveat importante: la model card está vacía y no hay evidencia de que el modelo haya sido evaluado. Su uso en producción no es recomendable sin una validación previa exhaustiva.
+- La model card es la plantilla autogenerada y no contiene informacion sobre datos, hiperparametros, evaluacion ni limitaciones; no es posible auditar el proceso de entrenamiento.
+- La licencia no esta declarada en el repositorio. Si el checkpoint deriva de Llama 3.2, hereda la Llama 3.2 Community License, que impone obligaciones de atribucion y restricciones adicionales; usarlo comercialmente sin confirmar la licencia es un riesgo legal.
+- El tamano del repositorio (0,2 GB) es incompatible con un checkpoint completo de 3B en fp16, lo que sugiere pesos incompletos, cuantizados o un fallo de subida. Debe verificarse la integridad antes de cualquier uso.
+- El ajuste sobre un 10 % de SQuAD puede inducir sobreajuste al formato extractivo y degradar la generacion abierta, el razonamiento y el soporte multilingue del modelo base; no hay evaluacion que lo descarte.
+- Riesgo de alucinacion: no cuantificado para este checkpoint; el ajuste sobre QA extractivo no elimina la tendencia a inventar respuestas cuando la informacion no esta en el contexto.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion independiente.
+- No se debe asumir soporte de tool calling, agentes o contexto largo solo por pertenecer a la familia Llama 3.2; estas capacidades deben verificarse empiricamente.
+- Fecha de creacion declarada como 2026-08-27, posterior a la fecha de esta ficha; conviene contrastar los metadatos del repositorio antes de citarlo.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/AlinaGonch/llama32-3b-squad-ratio-0.10-seed-42
-- Otros modelos de la misma autora (contexto experimental):
-  - https://huggingface.co/AlinaGonch/llama32-3b-squad-ratio-0.50-seed-42
-  - https://huggingface.co/AlinaGonch/llama32-3b-squad-ratio-0.30-r4
-- Documentación oficial de Llama 3.2 (modelo base): https://developer.meta.com/ai/docs/model-cards-and-prompt-formats/llama3_2/
-- Página de Llama 3.2 3B en Ollama: https://ollama.com/library/llama3.2:3b
-- Ficha de Llama-3.2-3B en aimodels.fyi: https://www.aimodels.fyi/models/huggingFace/llama-32-3b-meta-llama
+- Repositorio en Hugging Face: https://huggingface.co/AlinaGonch/llama32-3b-squad-ratio-0.10-seed-42
+- Modelo base de referencia: https://huggingface.co/meta-llama/Llama-3.2-3B
+- Version ajustada por instrucciones: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Dataset SQuAD: https://huggingface.co/datasets/rajpurkar/squad
+- Articulo citado en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental: https://mlco2.github.io/impact
+- Documentacion de `transformers`: https://huggingface.co/docs/transformers

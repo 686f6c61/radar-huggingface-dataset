@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Focus NLA (Qwen3-8B, layer 24) es un autoencoder en lenguaje natural (natural language autoencoder, NLA) construido sobre Qwen/Qwen3-8B para interpretar el flujo residual de la capa 24 de ese modelo. Lo desarrolla el usuario asher577 y se publica bajo licencia Apache 2.0. No es un modelo conversacional al uso: es una herramienta de interpretabilidad mecanicista que traduce vectores de activación internos a descripciones en lenguaje natural y viceversa.
+Focus NLA (Qwen3-8B, layer 24) es un autoencoder en lenguaje natural (natural-language autoencoder, NLA) entrenado sobre el flujo residual de la capa 24 de Qwen/Qwen3-8B. Lo desarrolla el usuario asher577 y se publica bajo licencia Apache 2.0. No es un modelo de chat ni de generación general: es una herramienta de interpretabilidad mecanicista que traduce activaciones internas de un transformer a descripciones en texto y viceversa.
 
-El sistema se compone de dos modelos acoplados. El verbalizador (`av/`) es un Qwen3-8B afinado que recibe un vector de activación inyectado en su flujo residual en un token marcador y genera cuatro párrafos cortos que lo describen. El reconstructor (`ar/`) es un Qwen3-8B truncado a sus primeras 25 capas con una cabeza lineal que mapea cada párrafo de vuelta a un vector; la suma de los cuatro vectores más un vector medio fijo `mu` aproxima la activación original.
+El sistema consta de dos modelos de 8.000 millones de parámetros derivados de Qwen3-8B. El verbalizador recibe un vector de activación inyectado en su flujo residual y escribe cuatro párrafos cortos que lo describen; el reconstructor, truncado a 25 capas con una cabeza lineal, mapea cada párrafo de vuelta a un vector, y la suma de los cuatro vectores más una media fija `mu` aproxima la activación original. La calidad se mide con la fracción de varianza explicada (FVE), que ronda el 73,9 % en datos retenidos.
 
-Su relevancia es metodológica: permite auditar qué representaciones internas tiene el modelo en cada posición de token mediante texto legible, y cuantificar la fidelidad de esa traducción con una métrica objetiva (fracción de varianza explicada, FVE). El repositorio ocupa 27,4 GB, coherente con dos copias de un modelo de 8 mil millones de parámetros en bf16.
+Su relevancia es metodológica: permite inspeccionar el estado interno del modelo en lenguaje legible para humanos, con párrafos de roles fijos (procedencia del texto, persona activa, creencias sobre el autor y objetivos inmediatos). Requiere unos 20 GB de VRAM para el quickstart y está pensado para investigación, no para despliegue en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3); verbalizador completo + reconstructor truncado a 25 capas con cabeza lineal 4096 → 4096 |
-| Parámetros totales | 8 mil millones (modelo base Qwen3-8B); el reconstructor usa solo las primeras 25 capas más la cabeza lineal |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en bf16) |
+| Arquitectura | Transformer decoder denso (Qwen3-8B); verbalizador completo y reconstructor truncado a 25 capas con cabeza lineal 4096 a 4096 |
+| Parametros totales | 8.000 millones por modelo (verbalizador y reconstructor); tamano del repo 27,4 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-8B; no se especifica en la model card) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato Hugging Face); `comp_mean_bias.npy` para `mu`; `nla_meta.yaml` y `nla_config.json` como metadatos |
+| Formato de pesos | safetensors (formato Hugging Face); incluye `comp_mean_bias.npy`, `nla_meta.yaml` y `nla_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El verbalizador es un Qwen3-8B completo en bf16 con el LoRA de RL fusionado. La activación objetivo `x` es el flujo residual a la salida de la capa 24 del decodificador (índice `hidden_states[25]` en numeración de Hugging Face), con dimensión d = 4096. La inyección se produce en la salida de la capa 1 del verbalizador: en la posición del token marcador `㈎` (token 149705), el residual `h` se sustituye por `h + |h| * x / |x|`, de modo que el vector se normaliza y se escala a la norma del residual local antes de sumarse. El prompt usa la plantilla `actor` de `nla_meta.yaml` como turno de usuario más la instrucción de `nla.composition.bullet_instruction(4)`, con la plantilla de chat aplicada y `add_generation_prompt=True`; la respuesta queda dentro de etiquetas `<explanation>` con párrafos separados por líneas en blanco.
+El verbalizador es un Qwen3-8B afinado con LoRA (rango 128, fusionado en los pesos publicados) que recibe la activación `x` del flujo residual a la salida de la capa 24 (dimension 4096). La inyección se realiza en el token marcador `㈎` (token 149705): a la salida de la capa 1, el residual `h` en esa posición se sustituye por `h + |h| * x / |x|`. El modelo genera cuatro párrafos dentro de etiquetas de explicación, separados por líneas en blanco. El reconstructor es un Qwen3-8B truncado a sus primeras 25 capas, con la normalización final y la cabeza LM sustituidas por identidades; el último estado oculto del último token de cada párrafo, reescalado a norma raíz de 4096, pasa por una cabeza lineal y produce el vector del párrafo. La reconstrucción es `x_hat = mu + suma de los cuatro vectores`.
 
-El reconstructor es un Qwen3-8B truncado a 25 capas de decodificador (sin norma final ni cabeza LM) más una cabeza lineal `value_head.safetensors` de 4096 a 4096. Cada párrafo se envuelve en la plantilla `critic` (`Summary of the following text: <text>...</text> <summary>`) y la salida en el último token es el vector de ese párrafo; la reconstrucción es `x_hat = mu + sum_j AR(paragraph_j)`. La fidelidad se mide con FVE = `1 - MSE(n(x_hat), n(x)) / 0.563`, donde `n` reescala a norma sqrt(d) y 0,563 es la varianza de las activaciones normalizadas del conjunto de entrenamiento.
-
-El entrenamiento parte de activaciones extraídas de conversaciones de WildChat, con 10 posiciones de token por conversación. Hay un arranque en frío supervisado: el verbalizador se afina sobre descripciones de cuatro párrafos escritas por Claude del texto hasta cada posición, y el reconstructor en la dirección inversa. Después se aplica RL con GRPO durante 2000 pasos (256 activaciones × 8 muestras por paso), con recompensa basada en la calidad de reconstrucción de los párrafos sumados. El verbalizador se entrena como LoRA de rango 128 (fusionado en la publicación) con penalización KL de 0,01 respecto al arranque en frío, y el reconstructor se afina por completo de forma simultánea. Los cuatro párrafos tienen roles fijos: procedencia y contexto del texto, persona actual del modelo (empieza por `Persona:`), creencias del modelo sobre quien escribió el texto, y objetivos inmediatos del modelo.
+El entrenamiento usa activaciones de conversaciones de WildChat (10 posiciones por conversación, todas en la posición 50 o posterior). Hay un arranque supervisado: el verbalizador se ajusta sobre descripciones de cuatro párrafos escritas por Claude y el reconstructor sobre la dirección inversa. Después se aplica RL con GRPO (256 activaciones por 8 muestras por paso), con recompensa basada en la calidad de reconstrucción de los párrafos sumados, penalización KL de 0,01 respecto al arranque y ajuste completo del reconstructor. El verbalizador publicado proviene del paso 1.000 de una ejecución de 2.000 pasos (los pasos anteriores generan párrafos más coherentes); el reconstructor es del paso 2.000. La FVE retenida en torno al paso 1.000 fue del 73,9 % (media de evaluaciones entre los pasos 950 y 1.050, con 128 activaciones retenidas cada una).
 
 ## Capacidades
 
-- Descripción en lenguaje natural de vectores de activación del flujo residual de la capa 24 de Qwen3-8B, en cuatro párrafos con roles fijos.
-- Reconstrucción inversa: conversión de texto descriptivo a un vector de 4096 dimensiones en el espacio de activaciones del modelo base.
-- Cuantificación de fidelidad mediante FVE, con denominador calibrado sobre el conjunto de entrenamiento (0,563).
-- Interpretabilidad mecanicista: lectura de procedencia, persona, creencias sobre el interlocutor y objetivos inmediatos del modelo en una posición de token concreta.
-- Soporte de modo chat mediante la plantilla `actor` y el script `scripts/hf_quickstart.py --chat`.
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido; no es un modelo de propósito general.
-- Idiomas: no disponible en la información proporcionada.
+- Descripción en lenguaje natural de activaciones internas del flujo residual de la capa 24 de Qwen3-8B.
+- Generación de cuatro párrafos con roles fijos: procedencia y contexto del texto, persona activa del modelo (empieza por `Persona:`), creencias sobre el autor del texto y objetivos inmediatos.
+- Reconstrucción inversa: conversión de párrafos descriptivos a vectores de activación mediante el reconstructor y la cabeza lineal.
+- Medición cuantitativa de fidelidad mediante FVE (fracción de varianza explicada).
+- Funcionamiento en modo chat con `--chat`, leyendo el último token del mensaje en lugar de los tokens que añade la plantilla.
+- Detección de tokens sumidero (activaciones con norma más de 10 veces la mediana) con aviso en el quickstart.
+- No soporta tool calling, function calling, agentes, visión ni audio: es una herramienta de interpretabilidad, no un asistente general.
 
 ## Casos de uso
 
-- Auditoría de representaciones internas: extraer la activación de la capa 24 en una posición concreta de Qwen3-8B e introducirla en el verbalizador para obtener una descripción legible del estado del modelo en ese token, útil para estudiar cómo codifica contexto y persona.
-- Investigación en interpretabilidad mecanicista: usar la pareja verbalizador/reconstructor como sonda entrenada para comparar hipótesis sobre qué información está linealmente accesible en la capa 24, midiendo FVE como criterio objetivo.
-- Detección de persona y rol: el segundo párrafo, que empieza por `Persona:`, permite inspeccionar qué personaje cree estar interpretando el modelo en cada punto de una conversación, aplicable a estudios de alineación y jailbreaks.
-- Análisis de atribución de autor: el tercer párrafo recoge las creencias del modelo sobre quien escribió el texto, lo que sirve para estudiar sesgos de atribución y estereotipos implícitos en el modelo base.
-- Monitorización de objetivos: el cuarto párrafo describe los objetivos inmediatos del modelo, aprovechable para construir señales de aviso en pipelines de evaluación de comportamiento.
-- Docencia y divulgación: el script `hf_quickstart.py` con la opción `--chat` permite demostrar en vivo cómo se traduce una activación a texto y se reconstruye, con una métrica cuantitativa asociada.
-- Validación de métodos NLA: servir como referencia reproducible (Apache 2.0, pesos en safetensors) para comparar nuevas técnicas de autoencoder en lenguaje natural sobre el mismo modelo base y la misma capa.
+- Investigación en interpretabilidad mecanicista: leer el estado interno de Qwen3-8B en una posición concreta y obtener una descripción legible para analizar qué información codifica el modelo en la capa 24.
+- Auditoría de persona y sesgos: el segundo párrafo describe la persona que el modelo cree estar adoptando, útil para estudiar cómo cambia el comportamiento según el contexto conversacional.
+- Análisis de creencias sobre el interlocutor: el tercer párrafo recoge lo que el modelo infiere sobre quien escribe, aplicable a estudios de atribución de características del usuario.
+- Seguimiento de objetivos internos: el cuarto párrafo expone los objetivos inmediatos del modelo, útil para depurar comportamientos inesperados en tareas de generación.
+- Validación de técnicas de interpretabilidad: la FVE permite comparar métodos de extracción de características o de entrenamiento de autoencoders sobre el mismo modelo base.
+- Docencia y divulgación: el quickstart con un solo comando y unos 20 GB de VRAM permite demostrar en un taller cómo se traduce una activación interna a texto y se reconstruye.
+- Estudio de robustez de la reconstrucción: analizar qué posiciones (por ejemplo, tokens tempranos o tokens sumidero) quedan fuera de la distribución de entrenamiento y degradan la lectura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica descrita es la fracción de varianza explicada (FVE) definida en la model card, sin valor numérico reportado para el modelo final.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| FVE en datos retenidos | 73,9 % | Media de evaluaciones entre los pasos 950 y 1.050, con 128 activaciones retenidas cada una, medida con el reconstructor de ese mismo paso |
+| FVE en datos de entrenamiento | no disponible | No se publica |
+| MMLU, HumanEval, GSM8K | no disponible | No aplica: el modelo no es un LLM de propósito general |
+
+No se han publicado resultados de benchmarks convencionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 27,4 GB (dos copias de Qwen3-8B en bf16 más la cabeza lineal y los metadatos).
-- Inferencia del verbalizador en bf16: aproximadamente 16 GB de VRAM solo para pesos, más caché KV y activaciones; en la práctica requiere GPUs de 24 GB o más (RTX 3090, RTX 4090, L40S, A100 40 GB).
-- Inferencia del reconstructor: al usar solo 25 capas, el coste es menor que el del verbalizador completo, pero sigue siendo un transformer de 8B truncado; se recomienda al menos 16-24 GB de VRAM en bf16.
-- Para ejecutar el pipeline completo (verbalizador y reconstructor) de forma simultánea se recomienda una A100 40/80 GB o H100; en consumer, una RTX 4090 de 24 GB puede quedarse justa si ambos modelos residen a la vez en memoria.
-- Cuantización: no se documentan pesos GGUF ni recetas de cuantización; el uso previsto es bf16 en formato Hugging Face.
-- Opciones de despliegue: carga directa con Transformers mediante el repositorio `nla` y `scripts/hf_quickstart.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: unos 20 GB para el quickstart completo (verbalizador y reconstructor en bf16).
+- Descarga necesaria: 27 GB del repositorio más 16 GB de Qwen/Qwen3-8B.
+- GPU recomendadas: A100 de 40 GB o superior, H100, L40S; una RTX 4090 de 24 GB puede quedarse justa al cargar ambos modelos y el modelo base simultáneamente.
+- Cabe en GPU de consumo con 24 GB solo con cuantización adicional o carga secuencial de componentes, no documentada en la model card.
+- Opciones de despliegue: el repositorio `nla` compartido con los pesos, con helpers de inferencia en `nla/` y el ejemplo `scripts/hf_quickstart.py`; instalación con `pip install -e . einops`.
 - Latencia y throughput: no disponibles.
+- Aviso técnico: al cargar el reconstructor aparece un warning de que `lm_head.weight` y `model.norm.weight` se inicializan de nuevo; es esperado, porque el reconstructor lee la última capa decoder directamente y sustituye ambos por identidades.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Focus NLA (Qwen3-8B, layer 24) | 8B (verbalizador) + 25 capas (reconstructor) | no disponible | Autoencoder en lenguaje natural para interpretabilidad | Apache 2.0 | Hugging Face (`asher577/focus-nla-qwen3-8b`) |
-| Qwen/Qwen3-8B | 8B | no disponible en la información proporcionada | Modelo base de propósito general | Apache 2.0 | Hugging Face |
-| Otros NLA / sondas textuales | no disponible | no disponible | Interpretabilidad de activaciones | no disponible | no disponible |
+| Focus NLA (Qwen3-8B, layer 24) | Autoencoder en lenguaje natural sobre Qwen3-8B | 8.000 millones por componente | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
+| Qwen/Qwen3-8B | LLM base denso | 8.000 millones | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Sparse autoencoders (SAE) sobre LLM | Extracción de características dispersas | Variable, típicamente mucho menor | no aplica | Variable | Repositorios de investigación |
 
-No se dispone de datos de rendimiento comparables entre Focus NLA y otras herramientas de interpretabilidad en la información proporcionada.
+La comparación directa con SAE no está cuantificada en la información disponible: no se ofrecen métricas cruzadas de fidelidad ni de interpretabilidad frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: no debe usarse para generación de texto, código, matemáticas ni tareas conversacionales convencionales.
-- El verbalizador está acoplado a la capa 24 de Qwen3-8B y a la dimensión 4096; no es trasladable a otras capas, modelos o dimensiones sin reentrenamiento.
-- La fidelidad de la descripción es aproximada por construcción: la reconstrucción es una suma de cuatro vectores más `mu`, no una igualdad exacta, y la métrica FVE no tiene valor publicado en la model card.
-- El entrenamiento usa activaciones de WildChat y descripciones generadas por Claude como arranque en frío, lo que puede introducir sesgos de dominio (conversaciones de chat) y de estilo en las descripciones.
-- Los cuatro párrafos tienen roles fijos; desviaciones del formato (por ejemplo, no empezar el segundo con `Persona:`) pueden degradar la reconstrucción.
-- Riesgo de alucinación en las descripciones: el verbalizador puede generar texto plausible que no corresponda fielmente a la activación, y el FVE es la única salvaguarda cuantitativa.
-- Idiomas soportados no documentados; el comportamiento multilingüe del verbalizador y del reconstructor no está caracterizado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B tiene sus propios términos que deben respetarse.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (22 de noviembre de 2026); no hay evidencia de validación externa ni de mantenimiento.
-- No se documentan cuantizaciones, por lo que el despliegue en hardware limitado exige trabajo adicional no cubierto por el autor.
+- Las lecturas en tokens anteriores a la posición 50 quedan fuera de la distribución de entrenamiento y son menos fiables.
+- Los tokens sumidero, con activaciones de más de 10 veces la norma mediana (por ejemplo, tokens que la plantilla de chat añade tras el mensaje), producen lecturas poco fiables; la FVE no lo detecta porque esas activaciones apuntan en direcciones casi idénticas y se reconstruyen bien.
+- Una lectura es la descripción del verbalizador, no una transcripción del texto: las frases citadas y los detalles concretos pueden ser erróneos y deben contrastarse con la entrada.
+- El verbalizador publicado es del paso 1.000 de 2.000; el reconstructor es del paso 2.000, por lo que la pareja no es exactamente la evaluada con FVE del 73,9 %.
+- El sistema está acoplado a la capa 24 y a la dimensión 4096 de Qwen3-8B; no es transferible a otros modelos o capas sin reentrenamiento.
+- No es un modelo de propósito general: no genera respuestas útiles, no soporta tool calling ni agentes y no debe usarse como asistente.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B tiene sus propios términos que deben respetarse.
+- No se documentan sesgos específicos ni evaluación multilingüe; los idiomas soportados figuran como no disponibles.
+- Riesgo de alucinación inherente a la generación de texto: los párrafos descriptivos pueden contener afirmaciones no sustentadas por la activación real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/asher577/focus-nla-qwen3-8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Repositorio `nla` con helpers de inferencia y `scripts/hf_quickstart.py`: referenciado en la model card, sin URL explícita en la información disponible
-- Paper, blog o demo: no disponibles en la información proporcionada
+- Repositorio `nla` con helpers de inferencia y quickstart: referenciado en la model card como repositorio compartido con los pesos; no se proporciona URL en la información disponible.

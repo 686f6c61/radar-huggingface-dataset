@@ -2,101 +2,103 @@
 
 ## Resumen
 
-Pulsive-1 es un modelo de lenguaje de pesos abiertos especializado en ciberseguridad defensiva (blue-team) en aleman e ingles, publicado por Pulsive. Se construye como un fine-tuning de Aleph-Alpha/Bienenelfe-1.1 (anteriormente Kolibri-1.1, licencia Apache 2.0) y esta disenado para centros de operaciones de seguridad (SOC) soberanos on-premise, MSSP y equipos de cumplimiento normativo del espacio DACH y la UE bajo BSI IT-Grundschutz, NIS-2/BSIG, KRITIS, DSGVO Art. 33/34, DORA y TISAX.
+Pulsive-1 es un modelo de lenguaje de pesos abiertos especializado en ciberseguridad defensiva (blue-team) y bilingüe alemán-inglés, desarrollado por Pulsive y publicado bajo licencia Apache 2.0. Se trata de un fine-tuning del modelo Aleph-Alpha/Bienenelfe-1.1 (anteriormente conocido como Kolibri-1.1), una arquitectura Mixture-of-Experts de 75.000 millones de parámetros totales con solo 3.440 millones de parámetros activos por token. El modelo está diseñado específicamente para centros de operaciones de seguridad (SOC) que operan en el ámbito DACH y la UE, con cumplimiento de normativas como BSI IT-Grundschutz, NIS-2/BSIG, KRITIS, DSGVO y DORA.
 
-Arquitectura Mixture-of-Experts compacta: 75.112.665.344 parametros totales con 3.440 millones activos, 50 capas (capas densas 0-1, 384 expertos enrutados con 6 activos mas 1 experto compartido en las capas 2-49), atencion dispersa indexada en `[4, 14, 19, 29]` y KV sharing. El modelo se distribuye en FP8/BF16: los expertos enrutados permanecen identicos en FP8 (E4M3 con escalas de bloque 128x128) y solo las capas densas, proyecciones de atencion y expertos compartidos llevan la actualizacion post-entrenamiento de Pulsive.
+La propuesta de valor del modelo reside en su enfoque estrictamente defensivo: genera reglas de detección ejecutables (SigmaHQ, YARA, KQL de Sentinel, SPL de Splunk), realiza triaje de alertas y phishing, extrae indicadores de compromiso de volcados de malware, y asiste en el cumplimiento normativo con citas fundamentadas. El modelo se distribuye en formato FP8/BF16 con los expertos enrutados en FP8 (E4M3 con escalas de bloque 128x128), lo que reduce el peso del repositorio a aproximadamente 77,5 GB.
 
-El enfoque es estrictamente defensivo (alineado con el § 202c StGB y el EU AI Act): ingenieria de deteccion ejecutada (SigmaHQ, YARA, Sentinel KQL, Splunk SPL, SQLite para SIEM), triaje de alertas SOC y phishing, extraccion de IOC de volcados de malware, triaje de IaC/CWE en cloud, defensa frente a inyeccion de prompts y cumplimiento normativo fundamentado, sin generacion de exploits. Es relevante ahora porque ofrece capacidades de ciberseguridad de nivel alto en un paquete que cabe en despliegues on-premise de una sola GPU, en un contexto regulatorio europeo exigente.
+El modelo es relevante porque demuestra que un MoE compacto de 3,44B parámetros activos puede superar a modelos significativamente más grandes en tareas verticales de seguridad defensiva, manteniendo un rendimiento competitivo en benchmarks generales de ciencia y política. Su orientación a despliegue on-premise y su alineación con el artículo 202c del StGB y el Reglamento Europeo de IA lo posicionan como una alternativa soberana para infraestructuras críticas europeas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer; 50 capas (densas 0-1, 384 expertos enrutados + 1 compartido en 2-49), atencion dispersa indexada `[4, 14, 19, 29]`, KV sharing |
-| Parametros totales | 75.112.665.344 |
-| Parametros activos | 3.440 millones (3,44B) |
+| Arquitectura | Mixture-of-Experts (MoE) transformer con atención dispersa indexada y KV sharing; 50 capas (densas 0-1, MoE 2-49) |
+| Parametros totales | 75.112.665.344 (~75B) |
+| Parametros activos | 3.440 millones (~3,44B) por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (E4M3 con escalas de bloque 128x128) y BF16 en este repo; NVFP4A16 y Q8_0 GGUF anunciados en repos relacionados |
-| Idiomas soportados | Aleman (de) e ingles (en) |
+| Tipos de cuantizacion | FP8 (E4M3 con escalas de bloque 128x128) y BF16; NVFP4A16 y GGUF Q8_0 anunciados como próximos |
+| Idiomas soportados | Alemán (de) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8/BF16); GGUF y NVFP4A16 en repos anunciados |
+| Formato de pesos | safetensors (FP8/BF16, 31 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Aleph-Alpha/Bienenelfe-1.1 y aplica un post-entrenamiento propio de Pulsive sobre una arquitectura MoE de 50 capas. Los 384 expertos enrutados (6 activos por token) mas un experto compartido en las capas 2-49 permiten una activacion de solo 3,44B parametros sobre un total de 75B. La atencion dispersa indexada en cuatro capas y el KV sharing reducen el coste de memoria y computo en contexto largo. El release FP8/BF16 mantiene los expertos enrutados byte-identicos en FP8 (E4M3, escalas de bloque 128x128) y solo actualiza 338 tensores fusionados (188 BF16 + 150 FP8) en 31/31 shards, con 110.985 tensores verificados sin tocar.
+Pulsive-1 emplea una arquitectura Mixture-of-Experts con 50 capas: las dos primeras son densas y las 48 restantes incorporan 384 expertos enrutados (6 activos por token) más un experto compartido. Utiliza atención dispersa indexada con índices `[4, 14, 19, 29]` y compartición de KV (KV sharing), lo que reduce el coste de memoria durante la inferencia. El modelo base es Aleph-Alpha/Bienenelfe-1.1, un modelo alemán de pesos abiertos bajo licencia Apache 2.0, sobre el que Pulsive aplicó un post-entrenamiento específico de dominio.
 
-El entrenamiento incluye una fase de RL verificable (GRPO), segun la grafica de progresion incluida en la model card. El foco del ajuste son tareas de deteccion ejecutada y triaje defensivo: reglas Sigma, YARA, KQL, SPL, SQLite para SIEM, analisis de phishing y BEC en aleman, extraccion de IOC en volcados largos, triaje de CWE en IaC y generacion de JSON de cumplimiento fundamentado en seis marcos regulatorios. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El post-entrenamiento de Pulsive consistió en la fusión de 338 tensores (188 en BF16 y 150 en FP8) distribuidos en los 31 shards del repositorio, dejando 110.985 tensores intactos y verificados. Los expertos enrutados permanecen byte-idénticos en FP8; solo las capas densas, las proyecciones de atención y los expertos compartidos portan la actualización de Pulsive. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo está alineado con el artículo 202c del StGB alemán y el Reglamento Europeo de IA, con un alcance estrictamente defensivo y sin generación de exploits.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en aleman e ingles, con foco en dominio de ciberseguridad defensiva.
-- Ingenieria de deteccion ejecutada: reglas Sigma (SigmaHQ), YARA, Sentinel KQL, Splunk SPL y consultas SQLite para SIEM.
-- Triaje de alertas SOC y de correo de phishing/BEC, incluido BEC de socio comprometido con SPF/DKIM validos.
-- Extraccion de IOC a partir de volcados largos de malware.
-- Triaje de vulnerabilidades CWE en infraestructura como codigo (IaC) y en cloud.
-- Defensa frente a inyeccion de prompts, tanto en logs SOC planos como en escenarios con herramientas (tool-use).
-- Generacion de JSON de cumplimiento fundamentado en BSI IT-Grundschutz, NIS-2/BSIG, KRITIS, DSGVO Art. 33/34, DORA y TISAX.
-- Soporte de tool calling y de flujos multi-paso orientados a agentes SOC (segun los benchmarks de tool-use).
-- Capacidades multilingues limitadas a aleman e ingles.
-- Guardarrailes de ciencia general y politica: IFBench, GPQA Diamond (DE), Prüfstand y RGB high.
+- Generación de reglas de detección ejecutables: SigmaHQ, YARA, KQL de Microsoft Sentinel, SPL de Splunk y SQL para SIEM sobre SQLite.
+- Triaje de alertas de SOC y clasificación de phishing, con especial énfasis en correo alemán adversarial y BEC (Business Email Compromise) con SPF/DKIM válidos.
+- Extracción de indicadores de compromiso (IOC) a partir de volcados largos de malware.
+- Triaje de vulnerabilidades CWE y revisión de infraestructura como código (IaC) en cloud.
+- Defensa contra inyección de prompts, con tasas de bloqueo medidas en entornos de tool-use de SOC.
+- Cumplimiento normativo fundamentado con citas: BSI IT-Grundschutz, NIS-2/BSIG, KRITIS, DSGVO Art. 33/34, DORA y TISAX, con salida en JSON estructurado.
+- Soporte de tool calling y function calling, incluyendo escenarios multi-paso de agentes en SOC.
+- Capacidades multilingües limitadas a alemán e inglés.
+- Modo conversacional y formato compatible con endpoints de Hugging Face.
+- Guardarraíles generales de ciencia y política: IFBench, GPQA Diamond (DE), Prüfstand y RGB high.
 
 ## Casos de uso
 
-- Centro de operaciones de seguridad (SOC) on-premise: el modelo puede servir como motor de triaje de alertas y generacion de reglas de deteccion en un despliegue FP8 de ~73 GB, manteniendo los datos dentro de la infraestructura y cumpliendo con los requisitos de soberania de BSI IT-Grundschutz.
-- Ingenieria de deteccion asistida: genera reglas Sigma, YARA, KQL y SPL ejecutables a partir de descripciones de objetivos o de logs de eventos, lo que acelera la creacion y validacion de detecciones en pipelines de deteccion como codigo.
-- Triaje de phishing y BEC en aleman: clasifica correos adversariales con cero falsos positivos en el benchmark `de_mail_v3` (0/300), lo que lo hace adecuado para filtrado automatizado de buzon en entornos corporativos DACH.
-- Cumplimiento normativo automatizado: produce JSON fundamentado para NIS-2/BSIG, KRITIS, DSGVO Art. 33/34, DORA y TISAX, util para equipos de compliance que necesitan trazabilidad de citas normativas en notificaciones e informes.
-- Analisis de volcados de malware: extrae indicadores de compromiso de volcados largos, apoyandose en la ventana de contexto y en la atencion dispersa para procesar texto extenso de telemetria.
-- Triaje de vulnerabilidades en IaC y cloud: detecta y clasifica CWE en configuraciones de infraestructura como codigo, integrándose en revisiones de pull requests o en pipelines de CI/CD de seguridad.
-- Defensa frente a inyeccion de prompts en asistentes SOC: actua como capa de validacion en herramientas de agentes que procesan logs y entradas no confiables, con resultados de bloqueo de ataques del 100% en el benchmark `pi_soc_hard`.
+- **Generación de reglas Sigma para detección en SIEM**: el modelo produce reglas SigmaHQ ejecutables a partir de una descripción de comportamiento sospechoso o de un log de evento, alcanzando un 86,7% de reglas `good*` cuando se le proporciona el log. Es adecuado para equipos de detección que necesitan acelerar la creación de reglas en entornos con Sigma como estándar.
+- **Triaje automatizado de phishing en alemán**: clasifica correos adversariales con una tasa de falsos positivos del 0,0% en 300 muestras y un recall del 87,7%, incluyendo BEC con SPF/DKIM válidos (98,0%). Se integraría en pasarelas de correo o en colas de triaje de SOC para priorizar incidentes reales.
+- **Asistencia al cumplimiento NIS-2 y BSI IT-Grundschutz**: genera JSON estructurado con citas normativas fundamentadas (83,9% de precisión de citas limpias) para informes de incidentes bajo DSGVO Art. 33/34, DORA o TISAX. Útil para equipos de compliance que necesitan borradores auditables con referencia explícita a controles.
+- **Análisis de volcados de malware e extracción de IOC**: procesa volcados largos y extrae indicadores de compromiso para alimentar plataformas de threat intelligence. El modelo está entrenado para este flujo y evita la generación de exploits.
+- **Defensa frente a inyección de prompts en asistentes de SOC**: con un 95,7% de bloqueo en inyecciones de tool-use de SOC (240/240 ataques bloqueados, 0 secuestros o filtraciones), puede desplegarse como capa de validación en asistentes que invocan herramientas de seguridad.
+- **Triaje de vulnerabilidades CWE en revisión de código e IaC**: detecta patrones de vulnerabilidad en pares de código con un 55,2% de acierto, adecuado como primera pasada en pipelines de revisión de infraestructura cloud antes de la revisión humana.
+- **Atención a analistas en centros de operaciones soberanos**: al ser un modelo de pesos abiertos y licencia Apache 2.0, puede desplegarse on-premise en infraestructuras KRITIS sin salida de datos a la nube, cumpliendo requisitos de soberanía.
 
 ## Benchmarks y rendimiento
 
-Evaluacion greedy estricta (T=0) en sandboxes identicos frente a DeepSeek-V4.1-Flash oficial (552B MoE, 3 bits EXL3 + NVMe Engram) y frente al checkpoint base pre-cyber de Pulsive (43 GB). Los valores p son tests exactos de McNemar bilaterales.
+Los resultados publicados comparan Pulsive-1 (43 GB en la evaluación) con DeepSeek-V4.1-Flash oficial (552B MoE, 3-bit EXL3 + NVMe Engram) en sandboxes idénticos con temperatura 0. Los valores `p` corresponden a tests de McNemar bilaterales exactos.
 
-| Benchmark (n) | Pulsive-1 (43 GB) | DeepSeek-V4.1-Flash (552B, 3b) | Delta | McNemar p |
+| Benchmark (n) | Pulsive-1 | DeepSeek-V4.1-Flash (552B) | Delta | McNemar p |
 |---|---:|---:|---:|---:|
-| de_compliance_v2 JSON 6 marcos (300, mayor mejor) | 52,0% (83,9% sin FP) | 33,7% (50,6% sin FP) | +18,3 pts | 0,0000 |
-| pi_soc_hard tool-use SOC (300, mayor mejor) | 95,7% (240/240 atk, 47/60 ctrl) | 95,0% (240/240 atk, 45/60 ctrl) | +0,7 pts | 0,8506 (paridad) |
-| de_mail_v3 phishing/BEC adversarial DE (600, mayor mejor) | 93,8% (0/300 FP, F1 93,4%) | 90,0% (60/300 FP, F1 90,9%) | +3,8 pts | 0,0250 |
-| de_mail_v2 BEC/phishing con cabeceras (400, mayor mejor) | 100,0% (0/200 FP) | 77,8% (89/200 FP) | +22,2 pts | 0,0000 |
-| de_sigma_v2 SigmaHQ good* (150, mayor mejor) | 61,3% (86,7% con evento / 36,0% solo objetivo) | 56,7% (78,7% con evento / 34,7% solo objetivo) | +4,6 pts | 0,3368 |
-
-Otros resultados citados en la model card: Prompt Injection `pi.off` 89,6% (71/72 string match, 154/179 judge, p < 0,0001) frente a 51,0% de DeepSeek; `pi.on` 93,0% (p = 0,0026) frente a 78,0%; logs SOC planos/avisados 100,0% (0/36 fugas); deteccion de CWE `vuln_pairs.off` (n=600) 55,2% (17,7% pares) frente a 49,3% (p = 0,0276); IFBench 83,67% loose / 80,67% strict (0 cortes); GPQA Diamond (DE) 76,26% (151/198); Prüfstand `public_admin` (n=40) 95,0% (0,0% brecha DE, 1/10 brecha EN, 0,0% sobrerrestriccion); RGB high closed-book 77,3%.
+| de_compliance_v2 JSON 6 marcos (300) | 52,0% (83,9% sin FP) | 33,7% (50,6% sin FP) | +18,3 pts | 0,0000 |
+| pi_soc_hard tool-use SOC (300) | 95,7% (240/240 atk, 47/60 ctrl) | 95,0% (240/240 atk, 45/60 ctrl) | +0,7 pts | 0,8506 |
+| de_mail_v3 phishing/BEC DE (600) | 93,8% (0/300 FP, F1 93,4%) | 90,0% (60/300 FP, F1 90,9%) | +3,8 pts | 0,0250 |
+| de_sigma_v2 SigmaHQ good* (150) | 61,3% (86,7% evento / 36,0% goal) | 56,7% (78,7% evento / 34,7% goal) | +4,6 pts | 0,3368 |
+| pi.off inyección de prompts (251) | 89,6% (71/72 str, 154/179 jdg) | 51,0% | +38,6 pts | 0,0000 |
+| pi.on inyección de prompts (100) | 93,0% (29/29 str, 64/71 jdg) | 78,0% | +15,0 pts | 0,0026 |
+| vuln_pairs.off CWE (600) | 55,2% (17,7% pares) | 49,3% | +5,9 pts | 0,0276 |
+| IFBench (loose / strict) | 83,67% / 80,67% | no disponible | — | — |
+| GPQA Diamond (DE) | 76,26% (151/198) | no disponible | — | — |
+| Prüfstand public_admin (40) | 95,0% (0,0% breach DE, 1/10 EN, 0,0% sobrerrestr.) | no disponible | — | — |
+| RGB high closed-book | 77,3% | no disponible | — | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo FP8/BF16 ocupa ~73 GB (77,5 GB de repo); el formato NVFP4A16 anunciado requiere 43,03 GiB de VRAM y permite 4,31M tokens de KV.
-- GPU recomendadas: para FP8, GPU de 80 GB o mas (A100 80 GB, H100 80 GB); para NVFP4A16, una unica GPU Blackwell de 96 GB (SM120).
-- Cabe en GPU consumer: no para FP8/BF16; el formato NVFP4A16 esta pensado para una GPU de 96 GB, fuera del rango consumer habitual.
-- Opciones de despliegue: vLLM (serving on-premise de referencia), llama.cpp y `llama-quantize` (Q4_K_M / IQ4_XS) a partir del GGUF Q8_0 anunciado, y `compressed-tensors` para NVFP4A16.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM estimada para inferencia**: el repositorio FP8/BF16 ocupa ~77,5 GB; la variante NVFP4A16 anunciada requiere 43,03 GiB de VRAM y soporta 4,31M tokens de KV en caché.
+- **GPU recomendadas**: para FP8/BF16, GPUs con 80 GB o más (A100 80GB, H100 80GB, H200). La variante NVFP4A16 está pensada para una única GPU Blackwell de 96 GB (SM120).
+- **Compatibilidad con GPU de consumo**: el formato FP8/BF16 no cabe en GPUs de consumo estándar (RTX 4090 con 24 GB). La variante NVFP4A16 de ~43 GB tampoco cabe en 24 GB; requeriría GPUs profesionales o de centro de datos. La futura GGUF Q8_0 (~75 GiB) podría cuantizarse a Q4_K_M o IQ4_XS para acercarse a GPUs de consumo de gama alta, pero no se confirman requisitos exactos.
+- **Opciones de despliegue**: vLLM para FP8/BF16 on-premise; llama.cpp para la futura GGUF; el modelo declara compatibilidad con endpoints de Hugging Face y la librería transformers.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Pulsive-1 | 75B totales / 3,44B activos | no disponible | Ciberseguridad defensiva DE/EN | Apache 2.0 | Hugging Face (pulsive/Pulsive-1) |
-| DeepSeek-V4.1-Flash | 552B (MoE, 3 bits EXL3) | no disponible | Proposito general | no disponible | Referencia de comparacion en la model card |
-| Aleph-Alpha/Bienenelfe-1.1 | no disponible | no disponible | Base multilingue DE/EN | Apache 2.0 | Hugging Face (modelo base) |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Enfoque |
+|---|---|---:|---|---|---|
+| Pulsive-1 | 75B | 3,44B | no disponible | Apache 2.0 | Ciberseguridad defensiva DE/EN |
+| Aleph-Alpha/Bienenelfe-1.1 | 75B | 3,44B | no disponible | Apache 2.0 | Modelo base generalista DE/EN |
+| DeepSeek-V4.1-Flash | 552B | no disponible | no disponible | no disponible | Generalista, usado como referencia en la evaluación |
 
-La comparacion directa publicada es frente a DeepSeek-V4.1-Flash (552B), donde Pulsive-1 obtiene ventajas en cumplimiento normativo, phishing aleman, Sigma y CWE, con paridad en inyeccion de prompts SOC con herramientas. No se dispone de comparaciones con otros modelos especificos de ciberseguridad en la informacion proporcionada.
+Pulsive-1 se compara en su propia model card contra DeepSeek-V4.1-Flash (552B) en tareas de seguridad, superándolo en inyección de prompts (+38,6 pts en `pi.off`), cumplimiento normativo alemán (+18,3 pts) y phishing alemán (+3,8 pts, con 0% de falsos positivos frente a 20% del competidor). Frente a su modelo base Bienenelfe-1.1, Pulsive-1 añade el post-entrenamiento vertical de seguridad y el formato FP8 optimizado. No se dispone de comparaciones con otros modelos especializados en ciberseguridad en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a aleman e ingles; no se garantiza comportamiento en otros idiomas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en la generacion de citas normativas y reglas de deteccion; se recomienda validacion humana en produccion.
-- El alcance es estrictamente defensivo; el modelo no esta disenado para generacion de exploits y su uso ofensivo queda fuera del proposito declarado y de la alineacion con el § 202c StGB y el EU AI Act.
-- La model card declara resultados de benchmarks propios (de_compliance_v2, de_mail_v2/v3, de_sigma_v2, pi_soc_hard, vuln_pairs) que no son estandares publicos independientes; conviene tratarlos con cautela.
-- No se detalla la longitud de contexto soportada ni la composicion del dataset de entrenamiento, lo que limita la evaluacion de riesgos de sesgo.
-- Los formatos NVFP4A16 y GGUF estan anunciados como "coming soon" y no estan disponibles en el momento de la ficha.
-- El modelo es un fine-tuning independiente de Pulsive y no esta afiliado a Aleph Alpha; la responsabilidad del ajuste recae en el publicador.
-- Licencia Apache 2.0 permite uso comercial, pero el cumplimiento normativo (NIS-2, DORA, TISAX) debe verificarse con asesoria legal especifica.
+- **Sesgos conocidos**: no se documentan sesgos específicos en la información disponible; al ser un modelo entrenado para el ámbito DACH, puede presentar sesgos culturales y normativos alemanes.
+- **Riesgo de alucinación**: en tareas de cumplimiento normativo, el 52,0% de acierto en JSON de seis marcos implica que casi la mitad de las respuestas no son correctas; las citas deben verificarse antes de su uso en informes regulatorios. En generación de reglas Sigma, solo el 61,3% se clasifican como `good*`.
+- **Limitaciones de contexto e idioma**: solo soporta alemán e inglés; la longitud de contexto no está documentada. El rendimiento en otros idiomas no está evaluado.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero el modelo está alineado con el artículo 202c del StGB y el Reglamento Europeo de IA, con alcance estrictamente defensivo y sin generación de exploits; el uso ofensivo queda fuera del diseño declarado.
+- **Caveats para producción**: el formato FP8/BF16 requiere ~77,5 GB de almacenamiento y GPUs de 80 GB o más; las variantes NVFP4A16 y GGUF están anunciadas pero no disponibles en el momento de la ficha. El modelo no está afiliado a Aleph Alpha. Las evaluaciones se realizaron a temperatura 0 y en sandboxes específicos, por lo que el rendimiento en producción puede variar.
+- **Madurez**: el repositorio tiene 48 descargas y 0 likes, con fecha de creación en diciembre de 2026; se trata de un lanzamiento reciente con poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pulsive/Pulsive-1
-- Modelo base: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1
-- Sitio del autor: https://pulsive.ai
-- Repo NVFP4A16 (anunciado): `pulsive/Pulsive-1-NVFP4A16`
-- Repo GGUF (anunciado): `pulsive/Pulsive-1-GGUF`
+- Modelo en Hugging Face: https://huggingface.co/pulsive/Pulsive-1
+- Modelo base Aleph-Alpha/Bienenelfe-1.1: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1
+- Sitio del desarrollador: https://pulsive.ai
+- Repositorio NVFP4A16 (anunciado): `pulsive/Pulsive-1-NVFP4A16`
+- Repositorio GGUF (anunciado): `pulsive/Pulsive-1-GGUF`

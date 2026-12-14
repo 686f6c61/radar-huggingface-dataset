@@ -2,53 +2,48 @@
 
 ## Resumen
 
-HumanIntent-pi05 es un modelo publicado en Hugging Face por el usuario April-Yang bajo el identificador `April-Yang/HumanIntent-pi05`. Por sus etiquetas (`robotics`, `pi0.5`, `humanintent`) se trata de un modelo orientado a robotica, aparentemente relacionado con la familia pi0.5 de modelos vision-lenguaje-accion (VLA) y enfocado a la prediccion o interpretacion de intenciones humanas en entornos de manipulacion. El repositorio esta catalogado con la pipeline `robotics` y declara soporte para ingles (`en`) y chino (`zh`).
+HumanIntent-pi05 es un modelo de robótica publicado en Hugging Face por el usuario April-Yang bajo el identificador `April-Yang/HumanIntent-pi05`. Según las etiquetas del repositorio, se enmarca en el ecosistema pi0.5 (una familia de modelos de política robótica de tipo vision-language-action) y añade una capa de "human intent" orientada a interpretar la intención humana en tareas de manipulación. El modelo está etiquetado con el pipeline `robotics` y soporta inglés y chino.
 
-La relevancia de este tipo de modelos radica en que los VLA permiten conectar percepcion visual, instrucciones en lenguaje natural y acciones motoras en un unico modelo, lo que habilita politicas de robot generalistas en lugar de controladores especificos por tarea. El sufijo `HumanIntent` sugiere un enfasis en anticipar lo que el usuario pretende hacer, un aspecto critico para la seguridad y la fluidez en la colaboracion humano-robot.
+El repositorio ocupa 551,8 GB, lo que indica pesos de gran tamaño o múltiples checkpoints y artefactos de entrenamiento empaquetados. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los ficheros. No se especifica licencia en la información disponible, lo que supone una limitación importante para cualquier uso comercial o de producción.
 
-No obstante, la informacion publica disponible es muy limitada: el repositorio esta restringido (gated), no declara licencia, no tiene descargas ni likes y no se han encontrado papers, blogs ni documentacion tecnica asociados. La busqueda web realizada devolvio unicamente resultados no relacionados (la aseguradora APRIL). Por tanto, la mayoria de especificaciones tecnicas quedan como "no disponible".
+La relevancia de este modelo radica en su enfoque sobre la intención humana en robótica: en lugar de limitarse a mapear observaciones a acciones, incorpora señal de intención para desambiguar instrucciones y mejorar la coordinación persona-robot. No obstante, la ausencia de model card detallada, benchmarks y licencia explícita limita seriamente su evaluabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como `pi0.5`, familia VLA; sin detalle publicado) |
+| Arquitectura | no disponible (etiquetado como pi0.5, familia vision-language-action) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles), zh (chino) |
-| Licencia | no disponible (repositorio con acceso restringido/gated) |
-| Formato de pesos | no disponible |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (tamano del repo: 551,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el numero de parametros, la composicion del dataset de entrenamiento ni las tecnicas de alineacion (RLHF, DPO u otras) empleadas en este modelo. La etiqueta `pi0.5` apunta a una posible relacion con la familia pi0.5 de modelos vision-lenguaje-accion para robotica, pero no se puede confirmar ni detallar sin documentacion adicional.
+No se ha publicado información detallada sobre la arquitectura en la información disponible. Las etiquetas del repositorio indican que el modelo pertenece a la familia pi0.5, asociada a políticas robóticas de tipo vision-language-action (VLA), y que incorpora un componente denominado "humanintent". No obstante, no se especifican el tipo de backbone, el número de parámetros, la composición del dataset de entrenamiento, el número de tokens vistos ni si se emplearon técnicas de ajuste como RLHF o DPO.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la modalidad exacta de las entradas (imagenes, estado del robot, instrucciones) o si incorpora mecanismos como decodificacion especulativa, atencion lineal o entrenamiento por imitacion. Toda esta seccion queda pendiente de confirmacion por parte del autor del repositorio.
+Tampoco se documentan innovaciones técnicas concretas (decodificación especulativa, atención lineal, mecanismos de fusión multimodal, etc.). El tamaño del repositorio (551,8 GB) sugiere la presencia de pesos de gran volumen y posiblemente artefactos adicionales de entrenamiento o evaluación, pero no hay desglose disponible.
 
 ## Capacidades
 
-- Generacion de politicas de accion para robotica: el pipeline declarado es `robotics`, lo que indica que el modelo esta pensado para producir acciones motoras a partir de observaciones.
-- Interpretacion de intenciones humanas: el nombre `HumanIntent` sugiere capacidad de anticipar o modelar la intencion del usuario en tareas colaborativas.
-- Soporte multilingue limitado: ingles y chino segun las etiquetas del repositorio.
-- Capacidades de vision y lenguaje: no confirmadas en detalle, pero coherentes con la etiqueta `pi0.5` (familia VLA).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Capacidades de audio: no disponible.
+- Control robótico y generación de acciones para tareas de manipulación, según el pipeline `robotics` declarado.
+- Interpretación de intención humana ("humanintent") como señal adicional para desambiguar instrucciones.
+- Procesamiento multimodal implícito en la familia pi0.5 (visión-lenguaje-acción), aunque no se detallan las modalidades exactas soportadas.
+- Soporte de inglés y chino.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modos de razonamiento explícito.
+- No se documentan capacidades de visión, audio o generación de texto general fuera del ámbito robótico.
 
 ## Casos de uso
 
-- Colaboracion humano-robot en entornos industriales: si el modelo interpreta la intencion del operario, podria anticipar acciones de un brazo robotico en lineas de montaje, reduciendo tiempos de espera y mejorando la seguridad.
-- Asistencia en robotica de servicio: en entornos como almacenes o logistica, un VLA puede recibir instrucciones en lenguaje natural (en ingles o chino) y traducirlas en acciones de manipulacion.
-- Investigacion en modelos vision-lenguaje-accion: el repositorio puede servir como punto de partida para experimentos de investigacion sobre politicas generalistas de robot.
-- Prediccion de intenciones en interaccion persona-robot: aplicable a robots de asistencia que deben inferir que quiere hacer una persona antes de que lo exprese explicitamente.
-- Tareas de pick-and-place guiadas por lenguaje: el modelo podria combinar percepcion visual e instrucciones textuales para seleccionar y colocar objetos.
-- Prototipado de politicas de robot en simulacion: util para validar enfoques de aprendizaje por imitacion antes de desplegar en hardware real.
-- Sistemas de teleoperacion asistida: interpretacion de comandos parciales del operador para completar acciones de forma autonoma.
-
-Advertencia: al no existir documentacion tecnica ni ejemplos publicados, estos casos son hipoteticos y deben validarse antes de cualquier uso real.
+- Manipulación asistida en entornos colaborativos: el modelo podría emplearse para que un brazo robótico interprete la intención del operador humano y ajuste la trayectoria en consecuencia, reduciendo la necesidad de instrucciones explícitas.
+- Teleoperación con desambiguación de intención: en escenarios donde la señal del operador es ambigua, el componente "humanintent" permitiría inferir el objetivo probable antes de ejecutar la acción.
+- Investigación en políticas VLA: como checkpoint de referencia para experimentos que comparen políticas robóticas con y sin modelado explícito de intención humana.
+- Evaluación de modelos pi0.5 en tareas bimanuales o de pick-and-place, aprovechando la base pi0.5 declarada en las etiquetas.
+- Experimentos multilingües en robótica (inglés y chino): útil para estudiar cómo afecta el idioma de las instrucciones a la ejecución de tareas.
+- Reproducción de pipelines de entrenamiento: el volumen del repositorio (551,8 GB) sugiere que puede contener artefactos suficientes para reproducir parte del flujo de entrenamiento, aunque esto no está confirmado.
 
 ## Benchmarks y rendimiento
 
@@ -56,28 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al ser un modelo de robotica, es probable que requiera frameworks especificos de VLA, pero no se confirma en la informacion proporcionada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (551,8 GB) sugiere que la carga completa en memoria requiere hardware de gama alta (múltiples GPU A100/H100 de 80 GB), pero no hay datos confirmados sobre el número de parámetros ni sobre formatos cuantizados.
+- GPU recomendadas: no disponible. Por el volumen del repositorio, es razonable esperar despliegues en A100/H100 multi-GPU, pero no se documenta.
+- Compatibilidad con GPU de consumo: no disponible; improbable sin cuantización y sin conocer el tamaño real de los pesos.
+- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. Al tratarse de un pipeline `robotics`, el despliegue probablemente requiera frameworks específicos de robótica (por ejemplo, entornos de simulación o stacks de control), no documentados aquí.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de parametros, contexto, rendimiento ni licencia de este modelo, y la busqueda web no ha devuelto informacion sobre modelos comparables de la misma familia o categoria.
+No se dispone de datos suficientes para establecer una comparativa rigurosa. El modelo se etiqueta como perteneciente a la familia pi0.5, pero no se proporcionan parámetros, contexto ni benchmarks que permitan contrastarlo con alternativas como OpenVLA, RT-2, Octo o π0. Por tanto, la comparativa se considera no disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HumanIntent-pi05 | no disponible | no disponible | no disponible | gated en Hugging Face |
+| Alternativas VLA (OpenVLA, Octo, π0, RT-2) | no disponible en esta ficha | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que dificulta su evaluacion y reproducibilidad.
-- Licencia no declarada: no se puede determinar si se permite uso comercial; en ausencia de licencia explicita, deben asumirse restricciones.
-- Ausencia total de documentacion: no hay paper, blog, model card detallada ni benchmarks publicados.
-- Riesgo de alucinacion y de politicas incorrectas: en robotica, una accion erronea puede tener consecuencias fisicas; se requiere supervision y validacion exhaustiva.
-- Idiomas limitados a ingles y chino segun las etiquetas; no se declara soporte para castellano.
-- Procedencia incierta: el autor (April-Yang) no tiene historial verificable en la informacion proporcionada, y la relacion con la familia pi0.5 no esta confirmada oficialmente.
-- Fecha de creacion futura en los metadatos (2026-10-06), lo que puede indicar datos inconsistentes o un repositorio de pruebas.
-- Sin descargas ni likes: no hay evidencia de uso ni validacion por parte de la comunidad.
+- Licencia no especificada: no se puede determinar si el uso comercial está permitido; en la práctica, debe tratarse como no apto para producción hasta que se aclare.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para su uso y para la reproducibilidad.
+- Ausencia de model card detallada: no hay información sobre arquitectura, datos de entrenamiento, sesgos ni evaluación.
+- Sin benchmarks publicados: no es posible verificar el rendimiento declarado ni compararlo con alternativas.
+- Idiomas limitados a inglés y chino; no hay evidencia de soporte para castellano.
+- Riesgo de alucinación y de comportamiento impredecible en robótica: al no haber evaluación pública, el despliegue en entornos físicos conlleva riesgos de seguridad no cuantificados.
+- El tamaño del repositorio (551,8 GB) implica requisitos de almacenamiento y ancho de banda considerables, además de posibles dificultades para su descarga y despliegue.
+- No se documentan mecanismos de seguridad, parada de emergencia ni límites de fuerza/trayectoria, aspectos críticos en robótica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/April-Yang/HumanIntent-pi05
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la busqueda web realizada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

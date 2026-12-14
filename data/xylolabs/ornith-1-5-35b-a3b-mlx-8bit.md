@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo ornith-ai/Ornith-1.5-35B-A3B, publicada por Xylolabs para su ejecucion en Apple Silicon. Se trata de una variante optimizada para inferencia local en Mac con memoria unificada, que preserva la arquitectura Mixture-of-Experts (MoE) del modelo original (identificador de arquitectura qwen3_5_moe) con 34.660.608.768 parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun indica el sufijo A3B del nombre.
+Ornith-1.5-35B-A3B-MLX-8bit es una cuantizacion en 8 bits para Apple Silicon del modelo ornith-ai/Ornith-1.5-35B-A3B, publicada por Xylolabs mediante su herramienta tensix-bfp-gptq. El modelo base emplea una arquitectura de mezcla de expertos (MoE) identificada en los metadatos como qwen3_5_moe, con 35B parametros totales y aproximadamente 3B parametros activos por token, lo que permite un equilibrio entre capacidad y coste computacional por paso de inferencia.
 
-El modelo resuelve el problema de desplegar un MoE de gran tamano en hardware de consumo Apple sin renunciar a una fidelidad numerica alta respecto al original en BF16. Segun los datos del autor, la cuantizacion 8-bit alcanza una divergencia KL media de 0,021960 y un 93,79% de coincidencia top-1 frente a la referencia BF16 en WikiText-2, con un tamano de repositorio de 36,8 GB.
+La cuantizacion usa un esquema afino de 8 bits con grupos de 64 elementos, manteniendo normas, escalas y sesgos en BF16, y esta empaquetada en formato MLX para ejecutarse de forma nativa en el framework MLX de Apple. El repositorio ocupa 36,8 GB, coherente con el peso del modelo cuantizado a 8 bits. Se distribuye bajo licencia MIT, lo que facilita su uso comercial sin restricciones adicionales.
 
-Es relevante ahora porque permite ejecutar un modelo de 35B parametros totales con contexto de 32K en equipos Mac de 64 GB o mas, algo que la version BF16 no permite con holgura. La licencia MIT facilita su uso comercial, aunque la informacion disponible sobre el modelo base (idiomas, datos de entrenamiento, benchmarks de tareas) es muy limitada en esta ficha.
+Su relevancia radica en que lleva un modelo MoE de 35B parametros a equipos con memoria unificada de 64 GB, con una fidelidad respecto al modelo BF16 de referencia muy alta (93,79% de acuerdo top-1 en WikiText-2 y 95,05% en prosa reservada). Esto lo hace interesante para desarrolladores que trabajan en MacBook Pro o Mac Studio y necesitan ejecutar localmente un modelo de generacion de texto de gran tamano con contexto de 32K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (identificador qwen3_5_moe) |
-| Parametros totales | 34.660.608.768 |
-| Parametros activos | aproximadamente 3B (segun sufijo A3B; dato no confirmado en la model card) |
-| Longitud de contexto | 32K (segun tabla de hardware del autor) |
-| Tipos de cuantizacion | 8-bit affine con grupo de 64, normas/escalas/sesgos en BF16; existe variante 4-bit OBS del mismo autor |
+| Arquitectura | Mezcla de expertos (MoE), familia qwen3_5_moe |
+| Parametros totales | 35B (recuento sin verificar) |
+| Parametros activos | 3B (segun denominacion A3B) |
+| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
+| Tipos de cuantizacion | 8-bit affine con grupos de 64; normas, escalas y sesgos en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria mlx) |
+| Formato de pesos | MLX safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base. El identificador qwen3_5_moe sugiere una arquitectura Mixture-of-Experts derivada de la familia Qwen 3.5, con enrutamiento disperso y aproximadamente 3.000 millones de parametros activos por token sobre un total de 34.660 millones. Esta ficha no dispone de informacion sobre el numero de expertos, la dimension de las capas, el mecanismo de atencion ni la composicion del dataset de entrenamiento original.
+El modelo base es un transformer con mezcla de expertos de la familia qwen3_5_moe, con 35B parametros totales y unos 3B activos por token. Esta variante es una cuantizacion post-entrenamiento realizada por Xylolabs con su herramienta tensix-bfp-gptq, que aplica cuantizacion afino de 8 bits con tamano de grupo 64 y mantiene en BF16 las normas, escalas y sesgos para preservar la estabilidad numerica. El resultado se empaqueta en formato MLX, optimizado para el framework de Apple Silicon.
 
-En cuanto a la cuantizacion, Xylolabs aplica cuantizacion afin de 8 bits con tamano de grupo 64, manteniendo normas, escalas y sesgos en BF16. La calibracion del 4-bit se realizo con el metodo Hessian OBS, y la evaluacion de fidelidad se hizo midiendo divergencia KL y acuerdo top-1 contra la referencia BF16 sobre WikiText-2 y prosa reservada. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni otras fases de alineamiento del modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por fases de RLHF o DPO. La model card de esta cuantizacion se centra en la fidelidad numerica respecto al BF16 de referencia y en las instrucciones de ejecucion, no en los detalles de entrenamiento del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, no verificadas en esta ficha.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Inferencia local en Apple Silicon mediante MLX.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
+- Razonamiento y generacion de codigo propios de un modelo MoE de 35B, aunque no se detallan capacidades especificas en la model card.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; la model card no declara idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de desarrollo en Mac: ejecutar el modelo con `mlx_lm.generate` o `mlx_lm.server` en un MacBook Pro o Mac Studio de 64 GB para autocompletado, explicacion de codigo y refactorizacion, aprovechando que el MoE activa solo unos 3B parametros por token y mantiene latencia contenida.
-- Procesamiento de documentos largos en local: con 32K tokens de contexto, resumir contratos, informes o transcripciones sin enviar datos a la nube, algo relevante para equipos con requisitos de privacidad.
-- Prototipado de agentes conversacionales: desplegar un endpoint local compatible con la API de MLX para iterar sobre prompts y flujos multi-turno antes de pasar a produccion en GPU.
-- Generacion aumentada por recuperacion (RAG) en estaciones de trabajo Apple: indexar documentacion interna y usar el modelo como generador con contexto largo, manteniendo el corpus en el propio equipo.
-- Evaluacion comparativa de cuantizaciones: usar esta variante 8-bit como referencia de alta fidelidad (93,79% top-1 en WikiText-2) frente a la 4-bit del mismo autor para medir el impacto de la compresion en tareas propias.
-- Educacion e investigacion: experimentar con un MoE de 35B en hardware asequible para estudiar comportamiento de expertos, enrutamiento y degradacion por cuantizacion sin acceso a clusters.
-- Herramienta interna de redaccion tecnica: generar borradores y resumenes en local con licencia MIT, sin restricciones de uso comercial derivadas de la licencia.
+- Asistente de desarrollo local en Mac: ejecutar el modelo con `mlx_lm.generate` en un MacBook Pro o Mac Studio de 64 GB para autocompletar codigo, explicar fragmentos y redactar documentacion tecnica sin enviar datos a la nube.
+- Procesamiento de documentos largos: con 32K tokens de contexto, el modelo puede resumir informes, contratos o articulos extensos en una sola pasada, manteniendo coherencia entre secciones.
+- Generacion de texto en pipelines editoriales: redaccion de borradores, reescritura y adaptacion de tono en flujos por lotes, aprovechando la fidelidad del 8-bit respecto al BF16 para evitar degradacion perceptible.
+- Prototipado de aplicaciones conversacionales: integrar el modelo en una app de escritorio macOS mediante MLX para validar prompts y flujos de dialogo antes de migrar a infraestructura de servidor.
+- Investigacion en cuantizacion: usar esta variante como referencia de comparacion frente a la version 4-bit OBS del mismo autor, midiendo el impacto de la precision en tareas concretas con las metricas KL y top-1 publicadas.
+- Entornos con requisitos de privacidad: al ejecutarse localmente y bajo licencia MIT, es adecuado para procesar datos sensibles en equipos de analistas sin conexion externa.
+- Educacion y demos: desplegar un modelo de 35B en talleres o aulas con hardware Apple, mostrando el comportamiento de una arquitectura MoE sin necesidad de GPUs dedicadas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor son metricas de fidelidad de cuantizacion frente a la referencia BF16, no benchmarks de tareas.
+La model card publica metricas de fidelidad frente al modelo BF16 de referencia, no benchmarks de tareas estandar:
 
-| Metrica | MLX 8-bit | MLX 4-bit (OBS) |
-|---|---:|---:|
-| Tamano | 36,83 GB | 21,39 GB |
-| WikiText-2 KL | 0,021960 | 0,045142 |
-| WikiText-2 top-1 | 93,79% | 91,28% |
-| Held-out KL | 0,015390 | 0,046868 |
-| Held-out top-1 | 95,05% | 91,98% |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+|---|---:|---:|---:|---:|---:|
+| Xylolabs MLX 8-bit | 36,83 GB | 0,021960 | 93,79% | 0,015390 | 95,05% |
+| Xylolabs MLX 4-bit (OBS) | 21,39 GB | 0,045142 | 91,28% | 0,046868 | 91,98% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM (memoria unificada) estimada: el repositorio ocupa 36,8 GB; se recomienda al menos 64 GB de memoria unificada para dejar margen al contexto y al runtime.
-- GPU recomendadas: Apple Silicon de gama alta (M-series Pro, Max y Ultra). No aplica a GPU NVIDIA o AMD por el formato MLX.
-- Cabe en consumer GPU: si, en Mac con 64 GB o mas de memoria unificada; no en GPU de consumo con VRAM discreta por incompatibilidad de formato.
-- Opciones de despliegue: MLX (`mlx_lm.generate`, `mlx_lm.server`); no compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversion de formato.
+- Memoria unificada necesaria: 64 GB para ejecutar la variante 8-bit con contexto de 32K; el repositorio ocupa 36,8 GB.
+- Equipos validados en la model card: MacBook Pro y Mac Studio con 64 GB, Mac Studio con 128 GB y Mac Studio Ultra con 256 GB, todos con contexto de 32K.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica, el formato MLX esta pensado para Apple Silicon; no se documenta soporte en CUDA.
+- Cabe en GPU de consumo: no en el sentido tradicional; requiere un Mac con memoria unificada de al menos 64 GB.
+- Opciones de despliegue: `mlx_lm.generate` segun la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-MLX-8bit | 34,66B totales, ~3B activos | 32K | MLX safetensors 8-bit | MIT | 93,79% top-1 vs BF16 en WikiText-2 |
-| Ornith-1.5-35B-A3B-MLX-4bit | 34,66B totales, ~3B activos | 32K | MLX safetensors 4-bit | MIT | 21,39 GB, 91,28% top-1 |
-| ornith-ai/Ornith-1.5-35B-A3B (BF16) | 34,66B totales, ~3B activos | no disponible | safetensors BF16 | MIT | Referencia de maxima fidelidad, mayor requisito de memoria |
+| Ornith-1.5-35B-A3B-MLX-8bit | 35B totales / 3B activos | 32K | MLX 8-bit | MIT | Hugging Face (183 descargas) |
+| Ornith-1.5-35B-A3B-MLX-4bit (mismo autor) | 35B totales / 3B activos | 32K | MLX 4-bit | MIT | Hugging Face |
+| Ornith-1.5-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible | BF16 | no disponible | Hugging Face |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de rendimiento en tareas que permitan contrastarlo con otras familias. La diferencia principal entre la variante 8-bit y la 4-bit es el tamano (36,83 GB frente a 21,39 GB) y la fidelidad: la 8-bit logra 93,79% de acuerdo top-1 en WikiText-2 frente al 91,28% de la 4-bit.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, composicion del dataset ni procesos de alineamiento; no se puede evaluar el riesgo de sesgo con la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluaciones de factualidad publicadas para esta variante.
-- La cuantizacion introduce degradacion respecto a BF16: 93,79% de acuerdo top-1 en WikiText-2 implica que aproximadamente un 6% de las distribuciones de token difieren del original.
-- Idiomas soportados no disponibles; el rendimiento fuera del ingles no esta verificado.
-- El contexto maximo documentado es de 32K en la tabla de hardware; no se confirma si el modelo base soporta ventanas mayores.
-- Formato MLX exclusivo para Apple Silicon: no es desplegable en GPU NVIDIA o AMD sin conversion previa.
-- Licencia MIT permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base ornith-ai/Ornith-1.5-35B-A3B antes de produccion.
-- El repositorio tiene muy pocas descargas (72) y cero likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- El recuento de parametros (35B) figura como no verificado en los metadatos; no debe usarse para inferir el tamano exacto de pesos ni la VRAM.
+- No se declaran idiomas soportados; el rendimiento en castellano no esta documentado.
+- No hay informacion sobre sesgos, alineacion ni riesgo de alucinacion especifica del modelo base.
+- La licencia MIT del repositorio de cuantizacion no garantiza que el modelo base tenga la misma licencia; conviene verificar la del modelo original antes de uso comercial.
+- El formato MLX limita el despliegue a Apple Silicon; no es portable a GPUs NVIDIA ni a servidores x86 convencionales.
+- La cuantizacion introduce una divergencia respecto al BF16 de referencia (KL de 0,021960 en WikiText-2); en tareas sensibles a la precision puede ser necesario comparar con el modelo original.
+- Contexto maximo documentado de 32K; no se garantiza un comportamiento correcto mas alla de esa ventana.
+- Solo 183 descargas y 0 likes en el momento de la consulta; el soporte de la comunidad es limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-8bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-8bit
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
 - Variante 4-bit del mismo autor: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-4bit
-- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-8bit/blob/main/BENCHMARKS.md
+- Herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-8bit/blob/main/BENCHMARKS.md

@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-en_gb-colin-espeak",
-  "renamed_at": "2026-11-17T04:01:33.413Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-en_gb-colin-espeak",
+  "renamed_at": "2026-12-14T06:25:35.392Z",
   "benchmarks": [],
   "sources": []
 }

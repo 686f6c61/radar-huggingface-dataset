@@ -2,107 +2,101 @@
 
 ## Resumen
 
-FS-SSA-LM-100M (publicado en la model card como FS-SSA-GPT-100M) es un modelo de lenguaje causal autorregresivo de 93,9 millones de parámetros desarrollado por el usuario Matt-94, que sustituye la atención Softmax densa por un mecanismo de Softmax-Free Spiking Self-Attention (FS-SSA) con latencia temporal de K=2 pasos. El objetivo es demostrar que es posible acercarse al rendimiento de un transformer denso equivalente reemplazando multiplicaciones-acumulaciones (MAC) en coma flotante por sumas sinápticas dispersas de eventos discretos, un régimen propio del hardware neuromórfico.
+FS-SSA-LM-100M (denominado FS²-SSA desde la versión v2.0.0) es un modelo de lenguaje causal autorregresivo de aproximadamente 93,3 millones de parámetros desarrollado por el autor independiente Matt-94. Su particularidad es que sustituye la atención softmax convencional por una normalización de filas con decaimiento y máscara causal, y representa las activaciones mediante "few-spike neurons" que codifican valores como picos discretos con signo. De este modo, las multiplicaciones-acumulaciones (MAC) en coma flotante se transforman en sumas sinápticas dispersas (AC/SOP), un planteamiento orientado a hardware neuromórfico.
 
-El modelo se entrena desde cero sobre aproximadamente 655 millones de tokens del dataset FineWeb-Edu, con 16 capas, dimensión oculta de 576, 9 cabezas de atención y una longitud de secuencia de 1024 tokens. La model card reporta una pérdida de validación de 3,6147 nats (perplejidad 37,14) frente a 3,5399 nats (perplejidad 34,46) de un baseline denso con cómputo equivalente, lo que supone una brecha relativa del 7,8 %.
+El modelo se ha entrenado desde cero sobre aproximadamente 655 millones de tokens del dataset FineWeb-Edu, con 16 capas, dimensión oculta de 576, 9 cabezas de atención y una longitud de contexto de 1024 tokens. El repositorio incluye cinco checkpoints correspondientes a las versiones v2.0.0 a v2.4.0; esta última añade un control denso (softmax + GELU) entrenado con la misma receta, que sirve de referencia para cuantificar el coste de la aproximación con picos.
 
-Su relevancia actual es principalmente de investigación: es un experimento reproducible sobre eficiencia energética y cómputo event-driven en modelos de lenguaje, con código fuente y DOI públicos, pero sin adopción (0 descargas) y sin datos de benchmarks estándar (MMLU, HumanEval, GSM8K) ni proceso de alineamiento documentado.
+Su relevancia es fundamentalmente de investigación: cuantifica de forma explícita la brecha de calidad entre un transformer denso y una variante con atención sin softmax y neuronas de picos, situándola en 0,16-0,18 nats de pérdida de validación a igualdad de entrenamiento. No está pensado para producción comercial, sino como banco de pruebas reproducible para estudiar eficiencia neuromórfica en modelos de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal autorregresivo con Softmax-Free Spiking Self-Attention (FS-SSA); atención lineal sin Softmax con decaimiento geométrico por cabeza |
-| Parametros totales | 93.884.544 (~93,9 M) |
+| Arquitectura | Transformer causal con Softmax-Free Spiking Self-Attention (FS-SSA), 16 capas, 9 cabezas, dimensión oculta 576 |
+| Parametros totales | 93.340.800 (~93,3 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (longitud de secuencia de entrenamiento) |
+| Longitud de contexto | 1024 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 1,8 GB; la model card no especifica el formato) |
-
-Datos adicionales declarados en la model card: 16 capas, dimensión oculta 576, 9 cabezas de atención, vocabulario de 50.257 tokens (tokenizer BPE de GPT-2), latencia temporal K=2, codificación de spikes bipolar ternaria (+-), escalera geométrica causal por cabeza con gamma en [0,875; 0,999] y tasa de disparo sostenida de ~13,1 %.
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`model.pt`); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La innovación principal es la sustitución de la atención Softmax cuadrática en coma flotante por Softmax-Free Spiking Self-Attention, que opera con pares de spikes bipolares ternarios (+-) durante K=2 pasos temporales. En lugar de MAC densas, el mecanismo acumula sumas sinápticas dispersas (AC/SOP) sobre eventos, lo que reduce el número de operaciones efectivas al 13,1 % de disparo sostenido. Cada cabeza de atención aplica un factor de decaimiento geométrico causal en el rango gamma ∈ [0,875; 0,999], lo que aproxima un comportamiento de memoria decreciente sin normalización Softmax. La model card menciona también la etiqueta "linear-attention", coherente con un coste de atención lineal en la longitud de secuencia.
+La arquitectura es un transformer causal de 16 capas con anchura 576 y 9 cabezas de atención. La innovación central es la FS-SSA: se elimina la softmax y se sustituye por una normalización de filas ponderada por decaimiento y enmascarada causalmente. Las entradas a las proyecciones se codifican como picos discretos con signo mediante neuronas "few-spike" (K=3 en las versiones v2.1.0 en adelante), de forma que cada producto matricial tiene al menos un operando en forma de picos. Desde v2.3.0 esto incluye también la cabeza de salida. El vocabulario es de 50.257 tokens (tokenizador BPE de GPT-2).
 
-El entrenamiento se realizó desde cero sobre ~655 millones de tokens de FineWeb-Edu, durante 10.000 pasos con batch efectivo de 64 secuencias (65.536 tokens por paso), lo que sitúa el cómputo total en aproximadamente 655 M de tokens vistos. Los resultados reportados se comparan contra un baseline denso de cómputo equivalente entrenado con FP16, Softmax y activación GELU: pérdida de validación 3,5399 nats (PPL 34,46) frente a 3,6147 nats (PPL 37,14) del modelo verificado con FS-SSA, y 3,6228 nats (PPL 37,44) en la variante conservadora. No se documenta en la información disponible ningún proceso de RLHF, DPO, SFT ni ajuste de instrucciones.
+El entrenamiento parte de cero sobre unos 655 millones de tokens de FineWeb-Edu, con 10.000 pasos de 65.536 tokens por paso (64 secuencias de 1024 tokens), pico de learning rate de 1e-3, 500 pasos de warmup y decaimiento coseno hasta 1e-4. La versión v2.2.0 introduce un gradiente subrogado programado; la v2.1.0 usa decaimiento dependiente de los datos en lugar de una escalera fija por cabeza. El checkpoint publicado corresponde al paso 9.500. La v2.4.0 añade un control denso (softmax + GELU) con idéntica receta para aislar el efecto de los picos.
 
 ## Capacidades
 
-- Generación de texto causal autorregresiva en inglés: continuación de secuencias, modelado de lenguaje y cálculo de perplejidad.
-- Modelado de lenguaje de dominio educativo, dado que el corpus de entrenamiento es FineWeb-Edu.
-- Inferencia en régimen event-driven con spikes ternarios y K=2 pasos temporales, orientada a escenarios de baja latencia y bajo consumo energético.
-- Razonamiento, matemáticas, generación de código, tool calling, function calling y uso como agente: no documentados en la información disponible.
-- Capacidades multilingües: no disponibles; el modelo está etiquetado únicamente para inglés.
-- Capacidades multimodales (visión, audio), modo de razonamiento explícito (thinking) o decodificación especulativa: no disponibles.
+- Generación de texto causal autorregresiva en inglés.
+- Modelado de lenguaje y estimación de perplejidad sobre dominio educativo (FineWeb-Edu).
+- Razonamiento de corto alcance dentro de una ventana de 1024 tokens.
+- No dispone de tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües limitadas al inglés.
+- No incluye modo thinking, visión ni audio.
+- Su interés es experimental: sirve para estudiar atención sin softmax y codificación con picos, no como asistente general.
 
 ## Casos de uso
 
-- Investigación en redes neuronales de spikes (SNN): reproducción de los experimentos del paper y del repositorio para estudiar la brecha de calidad entre atención Softmax densa y atención spiking sin Softmax con cómputo equivalente.
-- Evaluación de eficiencia energética: medir sumas sinápticas (AC/SOP) frente a MAC en hardware neuromórfico o simuladores de spike, aprovechando la tasa de disparo del 13,1 % como métrica de dispersión.
-- Modelado de lenguaje de dominio educativo: cálculo de perplejidad y continuación de texto sobre corpus académicos en inglés, con secuencias de hasta 1024 tokens.
-- Prototipado en entornos con restricciones de memoria: con 93,9 M de parámetros, el modelo cabe holgadamente en GPU de gama de entrada o incluso en CPU, lo que permite experimentar sin infraestructura dedicada.
-- Base para ablaciones de atención lineal: al publicar una escalera de decaimiento gamma por cabeza, sirve como punto de partida para estudiar el efecto de distintos rangos de decaimiento en la calidad del modelo.
-- Docencia y divulgación sobre arquitecturas alternativas al transformer denso: el repositorio y los DOI permiten reproducir el pipeline completo de entrenamiento con 655 M de tokens.
-- Componente de bajo consumo en pipelines de generación de texto embebidos: siempre que se disponga de kernels compatibles con la atención FS-SSA (véase la sección de limitaciones).
+- Investigación en hardware neuromórfico: el modelo permite medir el coste real de sustituir MAC por AC/SOP en un transformer completo, incluida la cabeza de salida desde v2.3.0, y comparar contra el control denso con la misma receta.
+- Reproducción de experimentos de atención sin softmax: la normalización de filas con decaimiento y máscara causal puede evaluarse de forma aislada frente a softmax usando los checkpoints publicados y el código del repositorio.
+- Estudio de cuantización y codificación de picos: las neuronas few-spike con K=3 permiten analizar cómo afecta el número de picos por activación a la perplejidad, con datos de ablación entre v2.0.0 y v2.3.0.
+- Docencia y divulgación: un modelo de 93 M de parámetros entrenado desde cero sobre 655 M de tokens es asequible de reproducir y sirve para explicar atención, decaimiento y gradientes subrogados con resultados medibles.
+- Benchmark de referencia para futuros modelos FS²-SSA: el control denso de v2.4.0 y las métricas de perplejidad y precisión zero-shot (ARC-Easy, PIQA, HellaSwag) establecen la línea base para la siguiente escala de ~200 M de parámetros.
+- Pruebas de despliegue en entornos con restricciones de memoria: al ser un modelo pequeño, puede ejecutarse en GPU de consumo para experimentar con inferencia de modelos con atención no estándar, siempre que se implemente el código de picos del repositorio.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados en la información disponible son la pérdida de validación y la perplejidad sobre FineWeb-Edu, comparados con un control denso entrenado con el mismo presupuesto de cómputo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, ARC, HellaSwag u otros) en la información disponible.
+Resultados sobre FineWeb-Edu (10.000 pasos, batch efectivo de 64 secuencias, semilla 1; el control denso de v1 usó 7.500 pasos):
 
-| Arquitectura | Precisión / atención | Mejor val loss | Mejor PPL | Δ Loss (vs denso) |
-|---|---|---|---|---|
-| Control denso | FP16 / Softmax + GELU | 3,5399 | 34,46 | REF (control) |
-| FS-SSA-GPT-100M (verificado) | Discreto K=2 / sin Softmax | 3,6147 | 37,14 | +0,0748 nats (+2,68 PPL) |
-| FS-SSA-GPT-100M (conservador) | Discreto K=2 / sin Softmax | 3,6228 | 37,44 | +0,0829 nats (+2,98 PPL) |
+| Modelo | Entradas de proyección | Entrada de cabeza | Decaimiento | K | Mejor val loss | Mejor PPL | Δ loss vs denso |
+|---|---|---|---|---|---|---|---|
+| Control denso v2.4.0 (softmax + GELU) | floats | floats | softmax | n/a | 3,4554 | 31,67 | referencia |
+| Control denso v1 (7.500 pasos) | floats | floats | softmax | n/a | 3,5399 | 34,46 | +0,0845 |
+| FS-SSA híbrido v2.0.0 | floats | floats | escalera fija | 2 | 3,6228 | 37,44 | +0,1674 |
+| v2.1.0 (decaimiento dependiente de datos) | picos | floats | por token | 3 | 3,6573 | 38,75 | +0,2018 |
+| v2.2.0 (gradiente subrogado programado) | picos | floats | por token | 3 | 3,6145 | 37,13 | +0,1591 |
+| v2.3.0 (cabeza de salida con picos) | picos | picos | por token | 3 | 3,6395 | 38,07 | +0,1841 |
 
-Según el autor, la brecha relativa frente al transformer denso equiparado en cómputo es del 7,8 %. No se dispone de mediciones de latencia, throughput ni consumo energético reales más allá de la tasa de disparo declarada.
+La model card indica que a igualdad de entrenamiento los picos cuestan entre 0,16 y 0,18 nats, y que la brecha de v2.3.0 frente al control denso es de 0,18 nats y aproximadamente un punto de precisión en evaluaciones zero-shot. No se detallan en la información disponible los valores numéricos concretos de ARC-Easy, PIQA y HellaSwag.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, solo pesos: ~376 MB en FP32, ~188 MB en FP16/BF16, ~94 MB en INT8 y ~47 MB en INT4 (cálculo aritmético a partir de los 93,9 M de parámetros; la model card no publica cifras de VRAM).
-- Memoria de contexto: si la implementación mantiene un estado recurrente por el decaimiento geométrico, el coste sería constante por token; una caché KV convencional para 1024 tokens con 16 capas y 9 cabezas de dimensión 64 ocuparía del orden de 38 MB en FP16. La model card no especifica cuál de los dos regímenes aplica.
-- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM es suficiente por tamaño; no hay GPU recomendada oficialmente en la documentación disponible.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090) e incluso en CPU, dado el reducido número de parámetros.
-- Opciones de despliegue: no disponibles. Al tratarse de una atención sin Softmax con spikes discretos, los runtimes estándar (vLLM, llama.cpp, Ollama, TGI, Transformers) probablemente no implementan estas capas de serie; el repositorio de GitHub es la única vía de ejecución documentada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp32: en torno a 0,4 GB para los pesos (93,3 M de parámetros); en fp16 aproximadamente 0,2 GB. El tamaño del repositorio (6,6 GB) se debe a los cinco checkpoints, no a un único modelo.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 pueden ejecutar el modelo sin problema.
+- Cabe holgadamente en GPU de consumo, incluidas GTX 1650, RTX 3050 y superiores.
+- Opciones de despliegue: el modelo requiere el código propio del repositorio de GitHub (definiciones de FS-SSA y neuronas de picos); no se distribuyen pesos en GGUF, por lo que llama.cpp, Ollama o vLLM no son compatibles de forma directa salvo conversión manual.
+- Latencia y throughput estimados: no disponibles. La ventaja teórica de los picos (AC frente a MAC) no se traduce en aceleración en GPU convencionales sin soporte neuromórfico.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de benchmarks comparables entre estos modelos dentro de la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad.
-
-| Modelo | Parámetros | Contexto | Licencia | Idioma | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Enfoque |
 |---|---|---|---|---|---|
-| FS-SSA-LM-100M | ~93,9 M | 1024 | Apache-2.0 | en | Hugging Face (0 descargas), código en GitHub |
-| GPT-2 (150M) | ~124 M | 1024 | Licencia MIT modificada | en | Hugging Face, ampliamente soportado |
-| Pythia-160M | ~162 M | 2048 | Apache-2.0 | en | Hugging Face, EleutherAI |
-| SmolLM-135M | ~135 M | 2048 | Apache-2.0 | en | Hugging Face, HuggingFaceTB |
+| FS-SSA-LM-100M (v2.3.0) | ~93,3 M | 1024 | Apache 2.0 | Hugging Face + GitHub | Atención sin softmax con neuronas de picos |
+| Control denso v2.4.0 (mismo repo) | ~93,3 M | 1024 | Apache 2.0 | Hugging Face + GitHub | Transformer denso softmax + GELU, misma receta |
+| GPT-2 small | 124 M | 1024 | MIT | Hugging Face | Transformer denso softmax |
+| TinyLlama-1.1B | 1,1 B | 2048 | Apache 2.0 | Hugging Face | Transformer denso, instrucciones |
 
-Rendimiento comparado: no disponible. La model card solo publica perplejidad sobre FineWeb-Edu frente a su propio baseline denso, no frente a terceros.
+La comparación más directa es con el control denso del propio repositorio, que aísla el efecto de los picos con idénticos datos y pasos. Frente a GPT-2 small, el modelo de Matt-94 es algo menor en parámetros y su perplejidad no es directamente comparable por diferir el dataset y el número de tokens de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Modelo muy poco entrenado en términos relativos: 655 M de tokens para 93,9 M de parámetros está por debajo del óptimo tipo Chinchilla (del orden de 1.900 M de tokens), lo que limita la calidad de generación.
-- Idiomas: únicamente inglés; no hay soporte multilingüe ni evaluación en castellano.
-- Longitud de contexto reducida (1024 tokens), sin técnicas de extensión de contexto documentadas.
-- Sin alineamiento: no se documenta RLHF, DPO, SFT ni filtros de seguridad, por lo que puede reproducir sesgos y contenido tóxico presentes en FineWeb-Edu.
-- Riesgo de alucinación elevado y no medido: no hay evaluaciones de veracidad ni de tasas de alucinación.
-- Brecha de calidad verificada frente al baseline denso: +0,0748 nats de pérdida de validación (7,8 % relativo), que se traduce en mayor perplejidad.
-- Compatibilidad de despliegue: al no usar Softmax denso, es probable que requiera kernels y código propios del repositorio; no hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Adopción nula: 0 descargas y 0 likes en el momento de la consulta, sin validación independiente de los resultados.
-- Valor del hardware neuromórfico no verificado: la model card declara una tasa de disparo del 13,1 %, pero no se aportan mediciones de energía o latencia en hardware real.
-- Inconsistencias de nomenclatura y metadatos: el repositorio se llama FS-SSA-LM-100M mientras que la model card se titula FS-SSA-GPT-100M; además aparecen dos DOI distintos (10.5281/zenodo.22702448 en el badge y 10.5281/zenodo.22950217 en el cuerpo del texto), lo que conviene verificar antes de citar.
-- Licencia Apache-2.0: permite uso comercial y modificación con atribución, sin restricciones adicionales documentadas.
+- Brecha de calidad medible: entre 0,16 y 0,18 nats de pérdida de validación frente al control denso a igualdad de entrenamiento, y aproximadamente un punto de precisión zero-shot.
+- Entrenamiento limitado: solo 655 M de tokens, muy por debajo de los estándares actuales, lo que limita el conocimiento factual y la fluidez.
+- Ventana de contexto de 1024 tokens, insuficiente para tareas de contexto largo.
+- Solo inglés; no se ha evaluado ni entrenado en castellano.
+- Riesgo elevado de alucinación y de generar texto incoherente en dominios fuera de FineWeb-Edu.
+- Sin ajuste por instrucciones ni RLHF/DPO: no es un modelo de chat ni sigue instrucciones de forma fiable.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo no está validado para producción y carece de soporte de tooling estándar (GGUF, vLLM, TGI).
+- La ventaja de eficiencia de los picos no se materializa en GPU convencionales; requiere hardware neuromórfico o kernels específicos.
+- Sesgos no documentados: la model card no incluye análisis de sesgos ni evaluaciones de seguridad.
+- Los checkpoints se distribuyen en formato PyTorch (`model.pt`), lo que implica riesgos de seguridad habituales al cargar pesos pickle; se recomienda verificar el origen.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Matt-94/FS-SSA-LM-100M
-- Repositorio de código (GitHub): https://github.com/LRMTV94/FS-SSA-LM-100M
-- DOI (cuerpo de la model card): https://doi.org/10.5281/zenodo.22950217
-- DOI (badge de la model card): https://doi.org/10.5281/zenodo.22702448
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Paper asociado: no disponible
-- Demo o espacio de inferencia: no disponible
-- La búsqueda web realizada no devolvió enlaces relevantes al modelo (los resultados obtenidos correspondían a dominios no relacionados).
+- Repositorio GitHub: https://github.com/LRMTV94/FS-SSA-LM-100M
+- DOI permanente: https://doi.org/10.5281/zenodo.22950217
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

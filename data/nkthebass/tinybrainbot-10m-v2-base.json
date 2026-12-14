@@ -67,31 +67,31 @@
       "task": null,
       "dataset": "ARC-Easy",
       "metric": "acc_norm (0-shot)",
-      "value": 46.97
+      "value": 44.49
     },
     {
       "task": null,
       "dataset": "ARC-Challenge",
       "metric": "acc_norm (0-shot)",
-      "value": 27.99
+      "value": 26.54
     },
     {
       "task": null,
       "dataset": "HellaSwag",
       "metric": "acc_norm (0-shot)",
-      "value": 28.28
+      "value": 28.61
     },
     {
       "task": null,
       "dataset": "PIQA",
       "metric": "acc_norm (0-shot)",
-      "value": 60.72
+      "value": 58.71
     },
     {
       "task": null,
       "dataset": "ArithMark-3.0",
       "metric": "acc_norm (0-shot)",
-      "value": 37.5
+      "value": 39
     }
   ],
   "sources": []

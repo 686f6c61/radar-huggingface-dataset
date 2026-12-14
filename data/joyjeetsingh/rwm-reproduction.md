@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Este repositorio contiene una reproducción independiente del modelo de dinámica propioceptiva del *Robotic World Model* (RWM) de Li, Krause & Hutter (arXiv:2501.10100) y de su variante *Uncertainty-Aware RWM* (arXiv:2504.16680). El autor, Joyjeet Singh, libera los pesos entrenados para verificar la afirmación central de la publicación original: que el entrenamiento autoregresivo supera al *teacher forcing* en el error de predicción a horizonte largo. No está afiliado ni respaldado por los autores originales.
+RWM reproduction checkpoints es un conjunto de trece checkpoints publicados por Joyjeetsingh que reproducen de forma independiente el modelo de dinamica propioceptiva del *Robotic World Model* (Li, Krause & Hutter, arXiv:2501.10100) y su continuacion *Uncertainty-Aware RWM* (arXiv:2504.16680). No es un modelo de lenguaje: es un simulador aprendido para robots con patas, entrenado para predecir la evolucion del estado proprioceptivo (45 dimensiones) de un cuadrupedo a partir de acciones, y para emitir una desviacion tipica por dimension como supuesta estimacion de incertidumbre.
 
-La relevancia de este modelo no es su rendimiento, sino su valor como artefacto de verificación científica. La model card es explícita: la salida de desviación estándar (σ) de estos checkpoints **no es una estimación de incertidumbre utilizable**. Medida contra el error real en episodios reservados, la σ predicha está entre 11 y 315 veces sobreconfiada, con cobertura en ±1σ del 11,67 % al 42,78 % en lugar del 68,3 % esperado. El repositorio incluye un checkpoint con objetivo corregido (usando la rama `gaussian_nll` del código original) que reduce la sobreconfianza a 11× pero sigue sin producir un intervalo calibrado.
+El repositorio (2,2 GB, pesos PyTorch, licencia Apache 2.0) contiene tres familias de checkpoints: variantes autorregresivas con objetivo de error cuadratico medio, una variante con objetivo gaussiano de verosimilitud negativa (`corrected-objective-2500`), una variante con teacher forcing, y tres checkpoints con ensemble de tamano 5 (`autoregressive-ens5-*`) que son los unicos que permiten calcular el termino epistemico por desacuerdo entre miembros. Diez de los trece corren con ensemble de tamano 1, donde ese termino es identicamente cero por construccion.
 
-Los pesos están en formato PyTorch (`.pt`) y cada checkpoint ocupa 5,68 MB. No hay datos publicados de arquitectura, número de parámetros, contexto ni idiomas; el modelo está pensado para robótica con patas, no para lenguaje. La licencia es Apache 2.0.
+La relevancia del artefacto es sobre todo metodologica y negativa: el autor documenta con intervalos de confianza que la sigma predicha por estos modelos no es una estimacion de incertidumbre utilizable, y que la causa es estructural (la perdida de estado es error cuadratico sobre una muestra reparametrizada sin termino log-sigma, cuyo optimo es sigma = 0). El trabajo se prolonga en tres papers posteriores sobre auditoria y compresion del simulador en ANYmal D.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de dinámica neuronal, red feedforward o recurrente, no especificada) |
-| Parámetros totales | no disponible (pesos de ~5,68 MB en fp32, lo que sugiere ~1,4 M de parámetros, pero no confirmado) |
-| Parámetros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible (modelo de robótica, no de lenguaje; horizonte de predicción de 368 pasos en los benchmarks) |
-| Tipos de cuantización | no disponible (solo pesos `.pt` en fp32) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Modelo de dinamica recurrente (GRU) para prediccion de estado proprioceptivo; ensemble de hasta 5 miembros independientes en las variantes `ens5` |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; los rollouts de imaginacion del metodo original llegan a h = 100 pasos y el diagnostico en lazo abierto a 368 pasos |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en precision de entrenamiento) |
+| Idiomas soportados | no aplica (modelo de robotica, sin entrada ni salida de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pt` (no safetensors, no GGUF) |
+| Formato de pesos | PyTorch (`pytorch`, `library_name: pytorch`); tamano del repo 2,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no está documentada en la model card. Por los artículos de referencia, se trata de un modelo de dinámica neuronal que predice el siguiente estado (propiocepción) de un robot de patas, típicamente una red feedforward o MLP con una salida gaussiana (media y desviación estándar). El entrenamiento se realiza en dos variantes: autoregressive (la arm principal del artículo, que usa sus propias predicciones como entrada para el siguiente paso) y teacher-forced (que usa el estado real como entrada en cada paso). El repositorio incluye tres semillas para cada variante a 10 000 iteraciones, un checkpoint a 2 500 iteraciones de la variante autoregressive y un checkpoint entrenado con la rama `gaussian_nll` del código original.
+El modelo es un simulador aprendido de dinamica propioceptiva para robots con patas, no un transformer. La variante base es autorregresiva y recurrente (GRU en el checkpoint de referencia del metodo original), y predice el siguiente estado de 45 dimensiones a partir del estado y la accion actuales. La salida incluye una media y una desviacion tipica por dimension. Las variantes `autoregressive-ens5-*` agrupan cinco modelos inicializados y entrenados por separado, sin parametros ni estado recurrente compartidos, lo que permite calcular el desacuerdo entre miembros como termino epistemico. En contraste, el checkpoint de referencia publicado por los autores originales tiene cinco miembros que comparten un unico GRU, de modo que no puede aportar ese contraste.
 
-La innovación técnica clave no es la arquitectura, sino el hallazgo negativo: la pérdida de estado es el error cuadrático sobre una muestra reparametrizada sin término log-σ, por lo que su óptimo es σ = 0, y el término de cota que debería oponerse se cancela algebraicamente. Esto produce una sobreconfianza estructural de la σ, no un accidente de entrenamiento. El checkpoint `corrected-objective-2500` usa la rama `gaussian_nll` del código original, que revierte el mecanismo, pero aún así no produce una estimación calibrada (10,9× sobreconfiada).
+El hallazgo central documentado en la model card es que el objetivo de estado es error cuadratico medio sobre una muestra reparametrizada sin termino log-sigma, de forma que su optimo es sigma = 0 y el termino de cota que deberia oponerse se cancela algebraicamente. El checkpoint `corrected-objective-2500` usa la rama `gaussian_nll` no utilizada por la referencia, lo que invierte el mecanismo pero sigue sin producir una estimacion calibrada (10,9x de sobreconfianza). No se dispone de informacion sobre volumen de tokens, composicion del dataset ni uso de RLHF/DPO, que no aplican a este tipo de modelo; los datos de entrenamiento son episodios de trayectorias de robot cuadrupedo, con un numero de episodios no especificado en la informacion disponible.
 
 ## Capacidades
 
-- Predicción de dinámica propioide: dado el estado actual del robot (posiciones, velocidades articulares, etc.), predice el siguiente estado.
-- Generación de trayectorias autoregressive: puede desplegarse en bucle cerrado para predecir el estado futuro a un horizonte de 368 pasos.
-- Modelo de mundo para RL basado en modelo: puede usarse como dinámica aprendida para entrenar políticas sin simulador.
-- Salida gaussiana (media y σ) para representar la incertidumbre predictiva, aunque **no calibrada** (véase limitaciones).
-- No tiene capacidades de lenguaje, visión, tool calling ni agentes.
+- Prediccion de dinamica propioceptiva: dado un estado de 45 dimensiones y una accion, predice el siguiente estado del robot.
+- Rollouts multi-paso: soporta prediccion autorregresiva hasta al menos 368 pasos en lazo abierto para diagnostico.
+- Cuantificacion de incertidumbre aleatoria: emite sigma por dimension y por paso, con la advertencia explicita de que no es calibrada.
+- Cuantificacion de incertidumbre epistemica: solo en los tres checkpoints `autoregressive-ens5-*`, mediante desacuerdo entre los cinco miembros.
+- Ranking de error: el desacuerdo de ensemble correlaciona con el error realizado en 12 de 12 celdas semilla-horizonte, mas fuerte que el indice de paso de pronostico.
+- Soporte para model-based RL: los checkpoints estan pensados para rollouts de imaginacion en el bucle de planificacion del metodo original.
+- No soporta tool calling, agentes, vision, audio ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- **Verificación de resultados publicados**: el caso de uso principal es comprobar la afirmación del artículo de RWM de que el entrenamiento autoregressive supera al teacher forcing en el error de predicción a horizonte largo. Los checkpoints permiten reproducir la tabla de resultados sin reentrenar.
-- **Investigación sobre calibración de incertidumbre**: los checkpoints, con su σ sobrecalada, son un banco de pruebas para estudiar por qué las redes neuronales producen intervalos de confianza mal calibrados y cómo corregirlos.
-- **Entrenamiento offline de políticas**: el checkpoint `autoregressive-10k-seed2` (mejor semilla, 0.3341 error normalizado) puede usarse como modelo de dinámica aprendida para entrenar políticas con RL sin simulador, aunque la σ no debe usarse como cota de seguridad.
-- **Comparación de objetivos de entrenamiento**: el checkpoint `corrected-objective-2500` permite comparar el efecto del objetivo NLL frente al MSE en la calidad de la predicción y en la calibración de la σ.
-- **Evaluación de la generalización temporal**: los errores normalizados a 368 pasos permiten medir la degradación de la predicción a largo plazo en sistemas robóticos.
-- **Reproducibilidad en robótica**: los checkpoints con SHA256 fijos y semillas conocidas permiten reproducir exactamente los experimentos de la publicación, algo raro en el campo.
+- Reproduccion y auditoria de resultados publicados: cargar los checkpoints y recalcular las metricas de calibracion (ratio error medio / sigma medio, cobertura a +-1 sigma) para verificar de forma independiente las cifras del paper, con la ventaja de que el codigo y el registro de afirmaciones estan publicados.
+- Investigacion sobre calibracion de incertidumbre en modelos de dinamica: usar la familia de checkpoints (mse, nll, teacher-forced, ens5) como banco de pruebas controlado donde el fallo de calibracion esta caracterizado y acotado con intervalos de confianza.
+- Desarrollo de simuladores aprendidos para control de cuadrupedos: emplear los checkpoints `autoregressive-ens5-*` como modelo de dinamica dentro de un bucle de model-based RL, usando el desacuerdo de ensemble como senal de ranking de calidad de prediccion, no como intervalo.
+- Diagnostico de deriva en lazo abierto: ejecutar rollouts de 368 pasos para medir la acumulacion de error y decidir la frecuencia de replanificacion en un controlador.
+- Base para compresion y despliegue en CPU: los checkpoints se usan en el trabajo posterior sobre compresion del simulador de cuadrupedo y coste en CPU, como punto de partida para destilar o reducir el modelo.
+- Estudio de tecnicas de recalibracion post-hoc: aplicar multiplicadores por horizonte ajustados sobre un episodio y evaluados en otro, y comprobar la cobertura resultante; la model card reporta 17 de 36 celdas epistemicas recuperadas en los checkpoints ens5.
+- Docencia y formacion en evaluacion de modelos: ilustrar con datos reales por que una salida de desviacion tipica no constituye un intervalo de confianza y como un test de permutacion sobre trayectorias completas corrige el exceso de evidencia de los conteos por dimension.
 
 ## Benchmarks y rendimiento
 
-No hay benchmarks estándar (MMLU, HumanEval, etc.) porque es un modelo de robótica, no de lenguaje. Los datos de rendimiento se limitan a la medición de calibración de σ y al error normalizado de predicción a un horizonte de 368 pasos. Los siguientes datos están extraídos directamente de la model card.
+Los datos publicados en la model card son metricas de calibracion, no benchmarks de tareas estandar. Se reproducen a continuacion.
 
-| Checkpoint | Error normalizado (368 pasos) | Media \|error\| / media σ | Cobertura ±1σ (h=1) |
+| Checkpoint | Ratio error medio / sigma medio [IC 95%] | Cobertura a +-1 sigma [IC 95%] | Referencia calibrada |
 |---|---|---|---|
-| `autoregressive-10k-seed0` | 0.3894 | 52× | 11.67 % |
-| `autoregressive-10k-seed1` | 0.3509 | 52× | 11.67 % |
-| `autoregressive-10k-seed2` | 0.3341 | 52× | 11.67 % |
-| `teacher-forced-10k-seed0` | 1.9710 | 315× | 12.96 % |
-| `teacher-forced-10k-seed1` | 1.5540 | 315× | 12.96 % |
-| `teacher-forced-10k-seed2` | 1.4241 | 315× | 12.96 % |
-| `autoregressive-2500` | no disponible | 52× | 11.67 % |
-| `corrected-objective-2500` | no disponible | 11× | 42.78 % |
+| Autorregresivo (mse) | 52x [40, 70] | 11,67% [7,96, 15,19] | 68,27% |
+| Objetivo corregido (nll) | 11x [8, 15] | 42,78% [24,44, 62,04] | 68,27% |
+| Teacher-forced | 315x [177, 509] | 12,96% [7,04, 20,93] | 68,27% |
+| Checkpoint de referencia publicado | 7.878x [5.410, 9.934] | 0,56% [0,00, 1,67] | 68,27% |
 
-La media del brazo autoregressive es 0.3582 ± 0.0283 (tres semillas) y la del brazo teacher-forced es 1.6497 ± 0.2858. La calibración de σ se midió en la iteración 2,500, no en la 10,000. Un modelo calibrado tendría ratio \|error\|/σ de 1× y cobertura de 68.3 %.
+Mediciones del termino epistemico en el checkpoint de referencia de 5 miembros: 33,4x [28,7, 39,0] a h = 100, con cobertura del 4,61% a +-1 sigma. Los brazos ensemble-5 del autor alcanzan 10,5x [9,0, 11,5] en la misma medicion, con 8,19% de cobertura a +-1 sigma a h = 100 y 13,0x con 6,30% en el horizonte de 368 pasos. El coeficiente de variacion del termino epistemico es 0,379-0,395 en un batch, lo que confirma que es dependiente de la entrada. No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni equivalentes, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: muy baja. Con pesos de ~5,68 MB en fp32, la inferencia cabe en cualquier GPU moderna (incluso en CPU sin GPU).
-- **GPU recomendada**: cualquier GPU con ≥1 GB de VRAM. No se necesita GPU de nivel datacenter.
-- **Compatibilidad con GPU de consumo**: total. Se ejecuta en una RTX 3060 o incluso en un portátil.
-- **Opciones de despliegue**: no hay soporte para vLLM, Ollama ni TGI por ser un modelo de robótica, no de lenguaje. El despliegue típico es mediante el código de entrenamiento de GitHub (`runs/...`), con PyTorch directo.
-- **Latencia y throughput**: no se han publicado datos. Dado el tamaño, la inferencia de un paso es del orden de microsegundos en GPU y milisegundos en CPU.
+- VRAM estimada: no disponible de forma explicita; el repo completo ocupa 2,2 GB, por lo que un unico checkpoint cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con suficiente memoria para el checkpoint individual; no se especifican modelos concretos en la informacion disponible.
+- Cabe en GPU de consumo: si, dado el tamano del repositorio; la variante ensemble-5 requiere cargar cinco miembros en paralelo, lo que multiplica el requisito por cinco.
+- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de robotica.
+- Latencia y throughput: no disponibles. El trabajo posterior sobre compresion aborda explicitamente el coste en CPU, lo que sugiere que el despliegue en CPU es un escenario considerado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Uso | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Incertidumbre calibrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RWM original (Li, Krause & Hutter) | World model para robótica | ~1 M de parámetros (estimado) | Predicción de dinámica y RL | No especificada | Código en GitHub `leggedrobotics/robotic_world_model` |
-| Uncertainty-Aware RWM | World model con incertidumbre | no disponible | Predicción con σ | No especificada | Código en GitHub |
-| RWM reproduction (este modelo) | World model de reproducción | no disponible | Verificación y calibración | Apache 2.0 | Hugging Face (solo pesos `.pt`) |
-
-No hay modelos de lenguaje comparables por ser una categoría distinta. La comparación principal es con el modelo original del RWM: este modelo es una reproducción, no una mejora, y su valor es la evidencia de que la σ del original no está calibrada.
+| RWM reproduction (este) | no disponible | rollouts hasta 368 pasos | No (10,5x-52x de sobreconfianza segun variante) | Apache 2.0 | Hugging Face, 0 descargas |
+| Robotic World Model original (Li, Krause & Hutter) | no disponible | h = 100 en imaginacion | No (7.878x de sobreconfianza en el termino aleatorio) | no disponible | checkpoint de referencia publicado |
+| Uncertainty-Aware RWM (Li et al., follow-up) | no disponible | h = 100 | No (33,4x en el termino epistemico) | no disponible | checkpoint de 5 miembros con GRU compartido |
+| Simuladores fisicos clasicos (MuJoCo, Isaac) | no aplica | no aplica | no aplica (deterministas) | no disponible | ampliamente disponibles |
 
 ## Limitaciones y advertencias
 
-- **La σ no es una estimación de incertidumbre usable**: está entre 11× y 315× sobrecalada según el checkpoint, con cobertura en ±1σ del 11,67 % al 42,78 % (el esperado es 68,3 %). No debe usarse para gate de riesgo, márgenes de seguridad ni nada que trate σ como una escala.
-- **La causa es estructural**: el objetivo de entrenamiento (error cuadrático sobre una muestra re-reparametrizada sin log-σ) hace que el óptimo sea σ = 0, y el término de cota que debería oponerse se cancela algebraicamente. No es un fallo de entrenamiento accidental.
-- **El checkpoint `corrected-objective-2500` no es una versión calibrada**: usa la rama `gaussian_nll` del código original, pero sigue siendo 10,9× sobreconfiado. Se publica como artefacto de objetivo corregido, no como modelo calibrado.
-- **Riesgo de alucinación**: no aplica (no es un modelo generativo de lenguaje).
-- **Idiomas**: no aplica.
-- **Contexto**: no aplica.
-- **Uso comercial**: licencia Apache 2.0, permite uso comercial, pero con la advertencia de que la σ no debe usarse para decisiones de seguridad.
-- **Sin garantías**: el autor declara que no está afiliado con los autores originales, y que la reproducción no ha sido revisada por ellos.
-- **Sin datos de arquitectura**: no se publican detalles de la red (capas, activaciones, tamaño de estado), lo que limita la reproducibilidad completa.
+- La sigma predicha no es una estimacion de incertidumbre utilizable: el ratio error/sigma va de 11x a 7.878x segun checkpoint, frente a un valor de 1x esperado en un modelo calibrado.
+- La causa del fallo es estructural y no un accidente de entrenamiento: el optimo del objetivo de estado es sigma = 0 y el termino de cota se cancela algebraicamente.
+- El checkpoint `corrected-objective-2500` se publica como artefacto de objetivo corregido, no como modelo calibrado; sigue siendo 10,9x sobreconfiado.
+- No usar la sigma para risk-gating, margenes de seguridad ni ninguna decision que trate la desviacion tipica como una escala.
+- El desacuerdo de ensemble sirve como senal direccional de ranking, pero no como intervalo; la regla preregistrada de la replicacion devolvio DOES NOT GENERALISE en su segunda condicion (1 de 4 horizontes con diferencia pareada significativa).
+- Convertir conteos de signo por dimension en P-values contra un nulo de ensayos independientes sobreestima la evidencia: las 45 dimensiones de estado estan fisicamente acopladas y comparten tendencia con la profundidad del pronostico; bajo test de permutacion sobre trayectorias completas, ningun conteo sobrevive a la correccion por comparaciones multiples.
+- Diez de los trece checkpoints corren con ensemble de tamano 1, donde el termino epistemico es identicamente cero; no se puede reproducir nada del desacuerdo de ensemble con uno solo de ellos.
+- Los multiplicadores de recalibracion por horizonte deben reajustarse sobre datos propios y verificarse; no copiar las constantes del autor.
+- La cobertura reportada se mide sobre dos episodios, de modo que ninguna celda individual es resoluble estadisticamente.
+- El modelo no ha sido revisado ni respaldado por los autores originales; es una reproduccion independiente.
+- Ambito limitado a robotica con patas y estado propioceptivo de 45 dimensiones; no procesa texto, imagen ni audio.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de calibracion desaconseja su uso en produccion para cualquier decision que dependa de la incertidumbre.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/Joyjeetsingh/rwm-reproduction
-- Código, evidencia y registro de reclamaciones: https://github.com/joyjeet-singh/rwm
-- Repositorio original de RWM (leggedrobotics): https://github.com/leggedrobotics/robotic_world_model
-- Implementación de RL con RWM: https://github.com/leggedrobotics/rsl_rl_rwm
-- Artículo base (arXiv:2501.10100): https://arxiv.org/abs/2501.10100
-- Artículo de incertidumbre (arXiv:2504.16680): https://arxiv.org/abs/2504.16680
-- Perfil de Hugging Face del autor: https://huggingface.co/Joyjeetsingh
+- Hugging Face: https://huggingface.co/Joyjeetsingh/rwm-reproduction
+- Codigo, evidencia y registro de afirmaciones: https://github.com/joyjeet-singh/rwm
+- Paper de reproduccion: https://arxiv.org/abs/2611.02699
+- Paper original *Robotic World Model*: https://arxiv.org/abs/2501.10100
+- Paper *Uncertainty-Aware RWM*: https://arxiv.org/abs/2504.16680
+- Paper de auditoria en ANYmal D: https://arxiv.org/abs/2611.23118
+- Paper de compresion del simulador: https://arxiv.org/abs/2612.04208

@@ -1,87 +1,91 @@
 # xtools-at/SmolMed3-3B
 
 ## Resumen
-SmolMed3-3B es un ajuste fino mediante LoRA del modelo SmolLM3-3B orientado a razonamiento medico y a tareas de respuesta a preguntas (question answering). Lo publica el usuario xtools-at en Hugging Face y parte de un modelo intermedio ya modificado, K0D3IN/SmolLM3-3B-Instruct-heretic, sobre el que se ha entrenado con el dataset mamachang/medical-reasoning. Hereda por tanto el tamano de 3 000 millones de parametros de la familia SmolLM3 de Hugging Face.
 
-El modelo resuelve el caso de uso de asistentes clinicos ligeros, triaje de sintomas y respuesta a preguntas sobre literatura medica en ingles, con la ventaja de que 3B parametros permite desplegarlo en una unica GPU de consumo. Su relevancia actual esta en la tendencia a especializar modelos pequenos mediante LoRA en lugar de entrenar desde cero, lo que reduce coste y huella de computo.
+SmolMed3-3B es un ajuste fino mediante LoRA del modelo SmolLM3-3B de Hugging Face, especializado en razonamiento médico y publicado por el usuario xtools-at bajo licencia Apache 2.0. El punto de partida no es el SmolLM3 original, sino la variante "heretic" de K0D3IN, un derivado que elimina parte de los comportamientos de rechazo del modelo base. Sobre esa base se entrenó con el conjunto de datos mamachang/medical-reasoning para orientar al modelo hacia tareas de respuesta a preguntas clínicas.
 
-La informacion publicada es minima: solo se declaran el modelo base, el dataset y la licencia. No hay detalles sobre numero de tokens de entrenamiento, composicion del dataset, hiperparametros del LoRA ni evaluaciones. El repositorio ocupa 0,1 GB, lo que sugiere que contiene los adaptadores LoRA y no los pesos fusionados, aunque la model card no lo confirma.
+El modelo hereda la arquitectura de SmolLM3, un transformer de 3.000 millones de parámetros con una ventana de contexto amplia y soporte para razonamiento multi-paso. Su tamaño reducido lo hace desplegable en hardware de consumo, lo que resulta relevante para prototipos de asistentes clínicos, extracción de información de historiales o sistemas de triaje en entornos con recursos limitados.
+
+La ficha se publica con muy poca documentación adicional: el autor no detalla hiperparámetros de entrenamiento, número de tokens vistos ni resultados de evaluación. Además, la model card marca una nueva versión (xtools-at/SmolLM3-3B-Medical-Reasoning), lo que sugiere que este repositorio puede considerarse sustituido. Cualquier uso en producción debería validarse empíricamente antes de adoptarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder basado en SmolLM3, adaptado mediante LoRA (arquitectura interna del modelo base: no detallada en la informacion proporcionada) |
-| Parametros totales | 3 000 millones (heredados del modelo base SmolLM3-3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada; la model card del modelo base SmolLM3-3B declara 128 000 tokens |
-| Tipos de cuantizacion | No disponible. No se publican versiones cuantizadas; al distribuirse en safetensors estandar admite conversion a GGUF, AWQ o GPTQ |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (SmolLM3), ajuste fino LoRA |
+| Parametros totales | 3.000 millones (heredados de SmolLM3-3B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de SmolLM3; no confirmada por el autor) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; no se publican GGUF) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (segun los tags). El tamano del repositorio (0,1 GB) indica adaptadores LoRA, no pesos fusionados, aunque la model card no lo especifica |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo es un ajuste fino LoRA (Low-Rank Adaptation) sobre K0D3IN/SmolLM3-3B-Instruct-heretic, que a su vez deriva de HuggingFaceTB/SmolLM3-3B. No se especifican el rango del LoRA, los modulos objetivo, la tasa de aprendizaje, el numero de pasos ni el numero de tokens vistos durante el ajuste. Tampoco se indica si el adaptador se ha fusionado con los pesos base ni si se aplico alguna fase posterior de alineamiento (RLHF, DPO o similar) tras el ajuste supervisado.
 
-El dataset de entrenamiento declarado es mamachang/medical-reasoning. La model card no describe su composicion, tamano, procedencia ni el filtrado aplicado, por lo que no es posible evaluar la cobertura clinica ni el sesgo potencial de los datos. El unico dato tecnico relevante y verificable es la cadena de dependencias: SmolLM3-3B como base, una variante intermedia marcada como "heretic" y un unico ajuste LoRA sobre datos medicos.
+El modelo parte de SmolLM3-3B-Instruct-heretic, un transformer decoder-only de 3.000 millones de parámetros. Sobre él se aplicó un ajuste fino con LoRA, técnica que congela los pesos originales e introduce adaptadores de bajo rango, reduciendo el coste computacional del entrenamiento. El conjunto de datos empleado es mamachang/medical-reasoning, orientado a preguntas y respuestas con razonamiento clínico.
+
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, la configuración de LoRA (rango, alpha, módulos objetivo), la tasa de aprendizaje ni si hubo fases de RLHF o DPO posteriores. Tampoco se documenta si los adaptadores se fusionaron con los pesos base o se distribuyen por separado; el tamaño del repositorio (0,1 GB) sugiere que podría tratarse de un conjunto reducido de pesos, aunque no es posible confirmarlo con los datos aportados. La etiqueta "heretic" indica que la base eliminó parte de los comportamientos de rechazo del modelo original, lo que tiene implicaciones directas sobre la seguridad del ajuste.
 
 ## Capacidades
-- Generacion de texto en ingles y respuesta a preguntas de dominio medico, que es la tarea declarada en el pipeline (question-answering).
-- Razonamiento clinico de tipo explicativo, segun se deduce del dataset de razonamiento medico empleado en el ajuste (no confirmado con evaluaciones publicadas).
-- Compatibilidad con text-generation-inference, segun los tags del repositorio, lo que permite desplegarlo como endpoint HTTP.
-- Carga mediante la libreria transformers.
-- Herencia de las capacidades del modelo base SmolLM3-3B, aunque no se documenta cuales se conservan tras el ajuste "heretic" ni que porcentaje de ellas se ha degradado.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; solo se declara ingles.
-- Modo de razonamiento explicito (thinking mode), vision o audio: no disponible en la informacion proporcionada.
+
+- Generación de texto y respuesta a preguntas en el dominio médico, incluyendo preguntas clínicas con razonamiento intermedio.
+- Razonamiento multi-paso heredado de SmolLM3, con soporte de etiquetas think en el modelo base (no confirmado tras el ajuste).
+- Respuesta a preguntas de opción múltiple y formato conversacional instruct.
+- Capacidad multilingüe limitada: el autor declara únicamente inglés.
+- No se documenta soporte de tool calling, function calling ni uso como agente.
+- No se documenta visión, audio ni otras modalidades.
+- No se documenta modo de pensamiento explícito ni control de esfuerzo de razonamiento en esta variante.
 
 ## Casos de uso
-- Triaje de sintomas en ingles: el modelo puede clasificar consultas de pacientes y sugerir el nivel de urgencia, aprovechando el ajuste sobre datos de razonamiento medico. Es adecuado por su tamano reducido, que permite desplegarlo en un servicio con latencia baja, siempre con supervision humana.
-- Resumen de notas clinicas: dado un historial en texto libre, generar un resumen estructurado de antecedentes, medicacion y diagnosticos. El ajuste en dominio medico reduce la probabilidad de divagaciones respecto al modelo base.
-- Respuesta a preguntas sobre literatura medica: integrado en un pipeline RAG sobre PubMed u otra base documental, el modelo genera respuestas citando el contexto recuperado.
-- Formacion de personal sanitario: generacion de explicaciones detalladas de fisiopatologia y mecanismos de accion farmacologicos para material docente interno.
-- Preprocesado de datos clinicos: normalizacion de terminologia, extraccion de entidades y conversion de notas libres en campos estructurados antes de alimentar una base de datos.
-- Prototipado e investigacion en NLP medico: por su licencia Apache 2.0 y su tamano, sirve como linea base reproducible para comparar estrategias de ajuste LoRA en dominio sanitario.
-- Despliegue en el borde o en entornos con recursos limitados: al caber en una GPU de consumo, permite ejecutar inferencia local cuando no se pueden enviar datos de salud a servicios en la nube.
+
+- Prototipado de asistentes de triaje clínico: el modelo puede responder preguntas estructuradas sobre síntomas y derivar a profesionales, siempre con supervisión humana y validación contra guías clínicas.
+- Extracción de información de historiales y notas médicas: útil para convertir texto libre en campos estructurados en pipelines de preprocesamiento, gracias a su tamaño reducido y despliegue local.
+- Generación de preguntas de evaluación para formación médica: puede producir bancos de preguntas con razonamiento paso a paso a partir de temarios, revisando después la corrección factual.
+- Soporte a la codificación clínica: ayuda a mapear descripciones de diagnósticos a códigos CIE/SNOMED en un primer paso, con verificación por un codificador humano.
+- Chatbot informativo para pacientes en inglés: respuestas sobre educación sanitaria general, con avisos explícitos de que no sustituye una consulta médica.
+- Investigación en ajuste fino médico: sirve como caso de estudio de LoRA sobre SmolLM3 con un dataset de razonamiento, útil para comparar metodologías en entornos académicos.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 3.000 millones de parámetros, puede ejecutarse en una única GPU de consumo para demos y pruebas internas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones sobre MMLU, MedQA, MedMCQA, PubMedQA, HumanEval ni ningun otro conjunto, ni comparaciones con el modelo base. El repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, por lo que tampoco existe validacion por parte de la comunidad.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en bf16/fp16: en torno a 6-7 GB solo para los pesos de 3B parametros, mas 1-2 GB de cache KV segun la longitud de contexto y el batch, lo que situa el total practico en 8-10 GB.
-- VRAM estimada en int8: aproximadamente 3,5 GB de pesos, con sobrecarga adicional de cache.
-- VRAM estimada en int4 (GGUF Q4_K_M): aproximadamente 2 GB de pesos, apto para GPUs de 4-6 GB.
-- Nota: el repositorio de 0,1 GB parece contener solo los adaptadores LoRA. Para ejecutarlo es necesario descargar K0D3IN/SmolLM3-3B-Instruct-heretic y aplicar el adaptador, o bien fusionarlos previamente.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, L4, A10G para despliegue en servidor; A100 o H100 solo si se necesita alto throughput con lotes grandes.
-- Cabe en GPU de consumo: si, una vez cuantizado a int4 o int8 cabe incluso en GPUs de 6-8 GB como la RTX 3060 o la RTX 4060.
-- Opciones de despliegue: transformers, text-generation-inference (declarado en los tags), vLLM, llama.cpp u Ollama tras convertir los pesos fusionados a GGUF.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+
+- VRAM estimada para inferencia en fp16: aproximadamente 6-7 GB para los pesos, más overhead de activaciones y caché KV.
+- VRAM estimada en cuantización de 8 bits: en torno a 3,5-4 GB; en 4 bits, aproximadamente 2-2,5 GB.
+- GPU recomendadas: A100 o H100 para despliegues concurrentes; RTX 4090, RTX 3090 o RTX 4080 para inferencia en fp16; RTX 4060 Ti de 16 GB o GPUs con 8 GB para cuantizaciones.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM usando cuantización; en fp16 se recomienda 12 GB o más.
+- Opciones de despliegue: transformers, text-generation-inference (etiqueta presente en el repo), vLLM y llama.cpp/Ollama si se generan pesos GGUF (no publicados por el autor).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| SmolMed3-3B | 3B (+ adaptador LoRA) | No disponible (base: 128 000 tokens) | Apache 2.0 | Hugging Face, safetensors, TGI |
-| SmolLM3-3B (base) | 3B | 128 000 tokens | Apache 2.0 | Hugging Face, safetensors, transformers |
-| Qwen2.5-3B | 3,09B | 32 768 tokens (hasta 131 072 con configuracion) | Licencia Qwen Research (consultar en su model card) | Hugging Face, safetensors |
-| Llama-3.2-3B | 3,2B | 128 000 tokens | Llama 3.2 Community License | Hugging Face, requiere aceptacion de terminos |
+| SmolMed3-3B | 3.000 M | no disponible | Apache 2.0 | Ajuste LoRA médico sobre SmolLM3-3B-heretic |
+| SmolLM3-3B (HuggingFaceTB) | 3.000 M | no disponible en esta ficha | Apache 2.0 | Modelo base generalista, con modo de razonamiento |
+| Qwen2.5-3B-Instruct | 3.000 M | no disponible en esta ficha | Apache 2.0 | Alternativa generalista de tamaño similar |
+| Llama-3.2-3B-Instruct | 3.000 M | no disponible en esta ficha | Licencia comunitaria Llama | Alternativa generalista con restricciones de uso |
 
-No existen datos de benchmarks de SmolMed3-3B que permitan comparar rendimiento real frente a estas alternativas. Los datos de los modelos comparados proceden de su documentacion publica y no se han verificado en la busqueda web realizada, que devolvio exclusivamente resultados no relacionados (maquinas de grabado laser de la marca xTool).
+La comparación se limita a parámetros y licencia porque no hay datos de rendimiento publicados para SmolMed3-3B. La ventaja diferencial del modelo es su especialización médica y su base "heretic", que reduce rechazos; la desventaja es la ausencia de evaluación y de pesos cuantizados.
 
 ## Limitaciones y advertencias
-- Modelo de dominio medico: cualquier salida debe tratarse como informacion no validada clinicamente. No sustituye el criterio de un profesional sanitario y no se ha evaluado su seguridad.
-- El modelo base intermedio, K0D3IN/SmolLM3-3B-Instruct-heretic, esta marcado como "heretic", lo que en la practica habitual del ecosistema sugiere una variante con los comportamientos de rechazo atenuados (abliterated). No se confirma en la informacion proporcionada, pero de ser asi implicaria una menor tendencia a negarse a responder ante peticiones problematicas.
-- Riesgo de alucinacion elevado en un contexto de alta exigencia factual como el medico, y sin datos de evaluacion que lo cuantifiquen.
-- Solo se declara soporte de ingles. El uso en castellano no esta garantizado ni documentado.
-- El repositorio no publica informacion sobre el dataset de ajuste, por lo que no se puede evaluar sesgo demografico, cobertura de patologias ni fuga de datos personales.
-- Licencia Apache 2.0, que permite uso comercial, pero el modelo base y el dataset pueden tener condiciones adicionales que conviene revisar antes de un despliegue en produccion.
-- Sin validacion de la comunidad: 0 descargas y 0 "likes" en Hugging Face. No debe usarse como referencia sin una evaluacion propia.
-- Los metadatos de Hugging Face registran la fecha de creacion como 19 de septiembre de 2026 y la de actualizacion como 19 de septiembre de 2026, una fecha futura, lo que apunta a un error en los metadatos.
-- El tamano del repositorio sugiere que solo contiene el adaptador LoRA; un intento de carga directa puede fallar si se espera un modelo completo.
+
+- Riesgo elevado de alucinación en contenido médico: no hay evaluación publicada que respalde la precisión clínica.
+- La base "heretic" elimina parte de los comportamientos de rechazo, lo que puede aumentar la probabilidad de respuestas inseguras ante preguntas sensibles.
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está garantizado.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validación clínica hace desaconsejable su uso directo en entornos sanitarios sin supervisión profesional.
+- No se distribuyen pesos GGUF ni cuantizaciones oficiales, lo que limita el despliegue en CPU.
+- La model card apunta a una nueva versión (SmolLM3-3B-Medical-Reasoning); este repositorio podría quedar obsoleto.
+- Sin datos de sesgos, toxicidad ni evaluación de seguridad.
+- No apto como dispositivo médico ni para diagnóstico autónomo.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/xtools-at/SmolMed3-3B
 - Modelo base del ajuste: https://huggingface.co/K0D3IN/SmolLM3-3B-Instruct-heretic
-- Modelo original de la familia: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- SmolLM3 original: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
 - Dataset de entrenamiento: https://huggingface.co/datasets/mamachang/medical-reasoning
-- Resultados de busqueda web: no se encontro ningun enlace relevante sobre el modelo. Los resultados devueltos corresponden a la web comercial de maquinas de grabado laser xTool (fr.xtool.com, xtool.com, xtool.eu) y no guardan relacion con el modelo.
+- Nueva versión indicada por el autor: https://huggingface.co/xtools-at/SmolLM3-3B-Medical-Reasoning

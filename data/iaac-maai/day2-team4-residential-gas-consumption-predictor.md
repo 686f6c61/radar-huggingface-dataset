@@ -2,104 +2,79 @@
 
 ## Resumen
 
-`iaac-maai/Day2-team4-residential-gas-consumption-predictor` es un repositorio de Hugging Face publicado por el usuario `iaac-maai` el 26 de octubre de 2026 (según los metadatos de creación y última actualización, que coinciden). El repositorio no incluye model card funcional: el README se reduce a la declaración de licencia (`license: mit`). No hay pipeline declarado, no hay idiomas declarados, no hay descripción de arquitectura, no hay ficheros documentados y no hay ningún resultado de evaluación publicado.
+`iaac-maai/Day2-team4-residential-gas-consumption-predictor` es un modelo de regresion tabular publicado en Hugging Face por el usuario `iaac-maai`, en el contexto del programa IAAC (Institute for Advanced Architecture of Catalonia) y su asignatura "AI Methods 1". No se trata de un modelo de lenguaje ni de una red neuronal profunda, sino de un pipeline de scikit-learn serializado con joblib que predice el consumo de gas residencial a partir de variables tabulares del entorno construido y de la vivienda.
 
-El identificador sugiere un modelo de predicción de consumo residencial de gas, y el prefijo `Day2-team4` apunta a un artefacto de ejercicio formativo (día 2, equipo 4) dentro de un programa académico. Esta lectura es una inferencia a partir del nombre del repositorio, no un dato confirmado por el autor: el repositorio no documenta ni la variable objetivo, ni el horizonte temporal, ni las variables de entrada, ni el algoritmo empleado.
+El modelo se enmarca en la categoria `tabular-regression` y emplea un `RandomForestRegressor` como estimador principal, segun los tags del repositorio. Su proposito es servir como herramienta de estimacion energetica para edificios residenciales, un caso de uso habitual en analisis de eficiencia energetica y planificacion urbana.
 
-Su relevancia actual es limitada como modelo de producción: con 0 descargas y 0 likes, sin documentación técnica y sin artefactos verificables, no es posible evaluar su calidad, su rendimiento ni su idoneidad para un caso real. Se trata, a efectos prácticos, de un contenedor de licencia MIT sin especificación técnica publicada.
+La relevancia es acotada: se trata de un artefacto academico de un ejercicio docente (nombre "Day2-team4"), con cero descargas y cero likes en el momento de la consulta, y con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. No dispone de model card publica con especificaciones detalladas, benchmarks ni documentacion de entrenamiento en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no hay indicios de que sea un modelo MoE) |
-| Longitud de contexto | no disponible (no hay evidencia de que sea un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Random Forest (scikit-learn `RandomForestRegressor`), pipeline tabular |
+| Parametros totales | no disponible (no aplica; modelo basado en arboles, no en pesos neuronales) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica (entrada tabular, no secuencial) |
+| Tipos de cuantizacion | no aplica (serializacion joblib; sin cuantizacion) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
-
-Otros metadatos verificables:
-
-| Campo | Valor |
-|---|---|
-| Identificador | `iaac-maai/Day2-team4-residential-gas-consumption-predictor` |
-| Autor | `iaac-maai` |
-| Pipeline declarado | no disponible |
-| Etiquetas | `license:mit`, `region:us` |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-10-26T00:44:34Z |
-| Ultima actualizacion | 2026-10-26T00:44:34Z |
+| Formato de pesos | joblib (serializacion de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura. El repositorio no declara si se trata de un modelo de regresión tabular (por ejemplo, gradient boosting o regresión lineal regularizada), de un modelo de series temporales (ARIMA, Prophet, modelos neuronales recurrentes) o de un transformer. Tampoco se especifica el número de parámetros, el tamaño de los artefactos ni el framework de serialización empleado.
+La arquitectura es un ensamble de arboles de decision tipo Random Forest implementado con scikit-learn y serializado mediante joblib. El pipeline esta etiquetado como `tabular-regression`, lo que indica que recibe un conjunto de caracteristicas numericas y/o categoricas y devuelve una prediccion continua de consumo de gas. No se dispone de informacion sobre el numero de arboles, la profundidad maxima, el criterio de division ni el resto de hiperparametros del bosque.
 
-Respecto al entrenamiento, no hay datos sobre volumen del conjunto de entrenamiento, composición del dataset, procedencia de las observaciones, periodo temporal cubierto, variables de entrada (meteorología, superficie de la vivienda, ocupación, tarifa contratada) ni técnicas de ajuste o validación. No se documenta ningún proceso de alineación tipo RLHF o DPO, lo cual sería esperable en cualquier caso si el modelo no es generativo.
+Tampoco se dispone de datos sobre el conjunto de entrenamiento: numero de muestras, origen del dataset (posiblemente datos de consumo energetico residencial), variables de entrada, tecnicas de preprocesado ni validacion. No hay evidencia de tecnicas de aprendizaje profundo, RLHF, DPO ni innovaciones como decodificacion especulativa, al no tratarse de un modelo generativo. El tamano del repositorio es de 0.0 GB, coherente con un artefacto ligero de scikit-learn.
 
 ## Capacidades
 
-- Predicción de consumo residencial de gas: capacidad sugerida por el nombre del repositorio, no confirmada por documentación ni por ejemplos de uso.
-- No hay evidencia de generación de texto, razonamiento, código, matemáticas o visión.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- No hay evidencia de soporte multilingüe; el campo de idiomas no está declarado.
-- No se documenta ningún modo especial (thinking mode, visión, audio, decodificación especulativa).
-
-En resumen: no se puede atribuir al modelo ninguna capacidad concreta más allá de la que sugiere su nombre, y esa sugerencia no está respaldada por artefactos, métricas ni ejemplos publicados.
+- Regresion tabular: predice un valor continuo de consumo de gas residencial a partir de caracteristicas de entrada.
+- Integracion con el ecosistema scikit-learn: puede cargarse con `joblib.load` y usarse con la API `predict`.
+- Aplicable a datos estructurados del entorno construido y vivienda (superficie, numero de ocupantes, caracteristicas del edificio, etc., segun el esquema de entrada no documentado).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (no procesa lenguaje natural).
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipotéticos y se derivan únicamente de la lectura del identificador del repositorio. Su aplicabilidad real depende de confirmar previamente qué predice el modelo, con qué variables de entrada y con qué formato de salida.
-
-- Planificación de suministro de gas a escala de distrito: el modelo se usaría para estimar la demanda agregada de viviendas en una ventana temporal futura y ajustar el aprovisionamiento; requiere confirmar el horizonte de predicción y la granularidad (horaria, diaria, mensual).
-- Gestión energética de edificios (BMS): integración de la predicción en un sistema de control para anticipar picos de demanda y ajustar consignas de calefacción; exige conocer la latencia de inferencia, dato no disponible.
-- Detección de anomalías de consumo: comparar el consumo observado con la predicción del modelo para una vivienda concreta y marcar desviaciones compatibles con fugas, fallos de aislamiento o manipulación del contador.
-- Estimación de facturación y simulaciones tarifarias: usar la predicción de consumo como entrada de un cálculo de coste bajo distintas tarifas, útil en comercializadoras o en comparadores de oferta.
-- Estudios de eficiencia energética y rehabilitación: simular el consumo esperado antes y después de una intervención en la envolvente del edificio, siempre que el modelo acepte variables descriptivas de la vivienda como entrada.
-- Cuadros de mando para administraciones públicas: agregación de predicciones por código postal o sección censal para priorizar programas de ayuda a la rehabilitación energética.
-- Docencia y reproducibilidad: al ser un artefacto de un ejercicio formativo (prefijo `Day2-team4`), puede reutilizarse como plantilla de estructura de repositorio o como caso de estudio de malas prácticas de documentación de modelos.
+- Estimacion de demanda energetica en planificacion urbana: dado un conjunto de viviendas con caracteristicas conocidas, el modelo permite estimar el consumo de gas agregado por zona y dimensionar infraestructuras de distribucion.
+- Certificacion energetica preliminar de edificios: como paso previo a una auditoria formal, el modelo puede ofrecer una estimacion rapida del consumo esperado y priorizar que inmuebles requieren inspeccion detallada.
+- Simulacion de escenarios de rehabilitacion: modificando variables de entrada (aislamiento, superficie, ocupacion), se pueden comparar consumos estimados antes y despues de una intervencion.
+- Analisis de sensibilidad de variables: al ser un Random Forest, permite extraer importancias de caracteristicas para identificar que factores del edificio explican mejor el consumo.
+- Investigacion academica y docencia: sirve como baseline reproducible en ejercicios de regresion tabular y comparacion de modelos de eficiencia energetica.
+- Integracion en dashboards de gestion energetica: el artefacto joblib puede embeberse en un servicio Python que reciba datos de contadores o censos y devuelva predicciones bajo demanda.
+- Deteccion de anomalías de consumo: comparando la prediccion del modelo con el consumo real medido, se pueden identificar viviendas con desviaciones significativas que merezcan revision.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El repositorio no incluye métricas de error (MAE, RMSE, MAPE), ni comparación con líneas base, ni partición de validación descrita. No existe ninguna tabla de resultados que se pueda presentar sin inventar datos.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin arquitectura ni número de parámetros declarados no es posible estimar el consumo de memoria.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible. Si el modelo resulta ser un regresor tabular o un modelo estadístico de series temporales (hipótesis derivada del nombre), la inferencia sería probablemente viable en CPU sin GPU dedicada; si fuese un transformer, no hay datos para determinarlo.
-- Opciones de despliegue: no disponible. No se ha podido verificar el formato de los artefactos ni el listado de ficheros del repositorio, por lo que no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con serializaciones tipo pickle, joblib o ONNX.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU.
+- GPU recomendadas: no aplica; scikit-learn no aprovecha GPU de forma nativa para Random Forest.
+- Cabe en cualquier consumer GPU y en cualquier CPU convencional; el repositorio ocupa 0.0 GB.
+- Opciones de despliegue: carga directa con `joblib.load` en Python, empaquetado en un servicio FastAPI o Flask, o serializacion a ONNX si se desea portabilidad.
+- Latencia y throughput estimados: no disponibles; dependen del numero de arboles y del tamano del lote, no documentados.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa: sin arquitectura, parámetros ni métricas publicadas, cualquier comparación sería especulativa. La tabla recoge únicamente los datos verificables del repositorio.
-
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `iaac-maai/Day2-team4-residential-gas-consumption-predictor` | no disponible | no disponible | no disponible | MIT | publico en Hugging Face, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Nota metodológica: la elección de comparables depende de la categoría real del modelo. Si fuese un regresor tabular, los puntos de referencia habituales serían modelos de gradient boosting; si fuese un modelo de series temporales, lo serían métodos estadísticos clásicos o arquitecturas específicas de forecasting. En ninguno de los dos casos se dispone aquí de resultados del repositorio que permitan contrastar.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria y dominio publicados por el mismo autor o en el mismo contexto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: el README solo contiene la licencia, por lo que no se puede reproducir, validar ni auditar el modelo.
-- Sesgos conocidos: no disponible. Sin información sobre el dataset de entrenamiento no se puede evaluar el sesgo geográfico, socioeconómico o de tipo de vivienda, que en modelos de consumo energético suele ser relevante.
-- Riesgo de alucinación: no aplicable si el modelo es un regresor; no evaluable si fuese generativo, ya que no hay documentación al respecto.
-- Limitaciones de contexto e idioma: no disponible. No se declara ventana de contexto ni cobertura lingüística.
-- Licencia: MIT, permisiva y compatible con uso comercial, pero la licencia no certifica la calidad ni la licitud de los datos de entrenamiento, que no se documentan.
-- Caveat para producción: 0 descargas y 0 likes, sin pipeline declarado ni ficheros verificados en la información disponible; no se recomienda su uso en un sistema real sin una revisión previa del repositorio, de los artefactos y de las métricas.
-- Caveat sobre el identificador: el prefijo `Day2-team4` sugiere un artefacto de ejercicio académico sin mantenimiento previsto; la fecha de creación y la de actualización son idénticas, lo que apunta a una única publicación sin iteraciones posteriores.
-- Advertencia sobre dominios regulados: en aplicaciones de facturación o planificación de suministro energético, un modelo sin métricas de error publicadas no cumple los requisitos mínimos de trazabilidad exigibles.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo, lo que puede limitar su uso automatizado.
+- Ausencia de model card detallada: no se documentan variables de entrada, esquema de features, hiperparametros ni proceso de entrenamiento, lo que dificulta la reproducibilidad.
+- Riesgo de sobreajuste y de extrapolacion: los Random Forest no extrapolan bien fuera del rango de los datos de entrenamiento; predicciones sobre edificios con caracteristicas atipicas pueden ser poco fiables.
+- Sesgos potenciales: si el dataset de entrenamiento esta sesgado geografica o tipologicamente (por ejemplo, solo viviendas de una region concreta), las predicciones no seran generalizables.
+- Sin validacion publicada: no hay metricas de error (MAE, RMSE, R2) que permitan evaluar la calidad del modelo antes de usarlo en produccion.
+- Licencia MIT: permite uso comercial y modificacion, pero sin garantias implicitas; conviene revisar las condiciones adicionales del acceso gated.
+- No apto para decisiones criticas sin validacion local: al ser un artefacto academico sin documentacion, no deberia emplearse en contextos regulatorios o de facturacion sin una evaluacion independiente.
+- Idiomas: al no procesar texto, la ausencia de metadatos de idioma no es relevante, pero tampoco cabe esperar capacidades linguisticas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/iaac-maai/Day2-team4-residential-gas-consumption-predictor
-- No se han encontrado otros enlaces (paper, blog, repositorio de código, demo o dataset) en la información proporcionada.
+- Hugging Face: https://huggingface.co/iaac-maai/Day2-team4-residential-gas-consumption-predictor
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

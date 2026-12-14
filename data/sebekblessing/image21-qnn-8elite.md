@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Image 2.1 turbo para la unidad neuronal Snapdragon 8 Elite es una conversión móvil del modelo de difusión Qwen-Image 2.1, publicada por el usuario sebekblessing en Hugging Face. El modelo toma como base Qwen-Image 2.1 y le fusiona el LoRA turbo de 4 pasos de Viggle, y posteriormente compila los pesos como binarios de contexto QNN para la NPU Hexagon v79 del Snapdragon 8 Elite (por ejemplo, el iQOO 13). Genera imágenes de 768x768 a partir de un prompt en 4 pasos y permite editar una imagen de 768x768 mediante una instrucción textual.
+image21-qnn-8elite es una conversión del modelo de generación y edición de imágenes Qwen-Image 2.1 Turbo (en la variante empaquetada por Comfy-Org) a binarios de contexto QNN, compilados específicamente para la unidad neuronal Hexagon v79 del SoC Qualcomm Snapdragon 8 Elite (por ejemplo, el iQOO 13). Lo publica el usuario sebekblessing y su objetivo es llevar la inferencia de difusión de imágenes de 768x768 píxeles directamente al móvil, sin depender de servicios en la nube: genera una imagen desde un prompt en 8 pasos y edita una imagen de 768x768 a partir de una instrucción.
 
-La relevancia de esta ficha radica en que se trata de un artefacto de despliegue en dispositivo (on-device), no de un modelo entrenado desde cero: los pesos originales se convierten a ONNX, se cuantizan (4 bits en bloques de 32 para el modelo de dibujo, 8 bits por canal con rotación de Hadamard para el lector de prompts) y se compilan para la NPU. El repositorio ocupa 23,0 GB e incluye dos variantes de descarga que comparten el modelo de dibujo: Standard (lector de 8B con edición de imágenes, 14,8 GB) y Small (lector de 2B más un proyector, solo prompts, 8,2 GB).
+El paquete combina dos componentes: un lector de prompts basado en el modelo de lenguaje de Qwen3-VL-8B (con su torre de visión para edición) y un modelo de dibujo cuantizado a 4 bits en bloques de 32, repartido en 32 ficheros. Incluye además una variante "Small" con el lector de Qwen3-VL-2B y un proyector entrenado con 35 000 prompts que mapea las características del modelo de 2B a las del 8B, reduciendo el tiempo de lectura del prompt de unos 7 s a unos 2 s.
 
-El modelo está pensado para la aplicación Anima para Android, que descarga los ficheros automáticamente. La licencia es la Qwen Research License Agreement, lo que restringe el uso a fines no comerciales. No se dispone de datos de benchmarks, idiomas soportados ni parámetros totales en la información proporcionada.
+Es relevante porque demuestra un pipeline completo de difusión cuantizada y compilada para NPU móvil, con un consumo de memoria de unos 2,6 GB durante el dibujo, cargando los ficheros uno a uno. El repositorio ocupa 29,3 GB e incluye los scripts de construcción en `build/`. La licencia es Qwen Research, por lo que el uso queda restringido a fines no comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (Qwen-Image 2.1) con lector de prompts basado en Qwen3-VL (8B o 2B), compilado como binarios QNN para Hexagon v79 |
+| Arquitectura | Modelo de difusión (modelo de dibujo) con lector de prompts basado en Qwen3-VL-8B (LLM + torre de visión) y variante Small con Qwen3-VL-2B más proyector; compilado como binarios de contexto QNN para Hexagon v79 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits en bloques de 32 (modelo de dibujo); 8 bits por canal con rotacion de Hadamard (lector de prompts) |
+| Tipos de cuantizacion | Modelo de dibujo: 4 bits en bloques de 32; lector: 8 bits por canal con rotación de Hadamard; tabla q8 (`qwen_table_q8.raw`, `qwen2b_table_q8.raw`) |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Research License Agreement (uso no comercial) |
-| Formato de pesos | Binarios QNN (`.bin`), tablas `.raw` y tokenizer JSON; no se distribuyen safetensors ni GGUF |
+| Licencia | Qwen Research License Agreement (uso no comercial únicamente) |
+| Formato de pesos | Binarios QNN (`.bin`), tablas `.raw`, tokenizador JSON y `manifest.json` con tamaños y SHA-256; conversión previa a ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión de Qwen-Image 2.1, un modelo de difusión para texto a imagen, al que se le ha fusionado el LoRA turbo de 4 pasos de Viggle, reduciendo el número de pasos de muestreo necesarios. La canalización incluye un lector de prompts basado en el modelo de lenguaje de Qwen3-VL-8B (o Qwen3-VL-2B en la variante Small), una torre de visión (`vis.bin`) para la edición de imágenes, el modelo de dibujo dividido en 32 bloques (`sp0.bin` a `sp31.bin`) y un codificador/decodificador de imágenes (`enc.bin`, `dec.bin`) del tipo taeqi2_1.
+El sistema es un pipeline de difusión para texto-a-imagen y edición de imágenes. El modelo de dibujo se distribuye en 32 bloques (`sp0.bin` a `sp31.bin`) con pesos cuantizados a 4 bits en bloques de 32, y se ejecuta en 8 pasos de muestreo definidos por los 8 niveles de ruido de `sigmas.txt`. El codificador y decodificador de imagen (`enc.bin`, `dec.bin`) corresponden a `taeqi2_1`. La lectura del prompt la realiza el modelo de lenguaje de Qwen3-VL-8B en 8 bits (`r0.bin` a `r3.bin`), y para edición se añade la torre de visión (`vis.bin`).
 
-El proceso de conversión consistió en transformar los pesos a ONNX, cuantizarlos y compilarlos para la NPU Hexagon v79. En la variante Small, el proyector `proj.bin` mapea las características del lector de 2B a las del de 8B, y fue entrenado sobre 35.000 prompts. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. El autor advierte que las imágenes generadas pueden diferir ligeramente de las de los modelos originales.
+La variante Small sustituye el lector de 8B por el de Qwen3-VL-2B (`s0.bin`, `s1.bin`) más un proyector (`proj.bin`) entrenado sobre 35 000 prompts para alinear las características del 2B con las del 8B. La conversión consistió en exportar los pesos originales a ONNX, cuantizarlos (4 bits en bloques para el dibujo, 8 bits por canal con rotación de Hadamard para el lector) y compilarlos para la NPU. Antes de noviembre de 2026 el repositorio contenía una compilación de 4 pasos basada en el modelo base con el LoRA turbo de Viggle fusionado; la guía de construcción explica cómo regenerarla. No se detallan en la información disponible los datos de entrenamiento originales ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto a imagen: produce imágenes de 768x768 a partir de un prompt en 4 pasos.
-- Edición de imágenes: modifica una imagen de 768x768 a partir de una instrucción textual (solo en la variante Standard).
-- Lector de prompts multimodal: utiliza el modelo de lenguaje de Qwen3-VL-8B o Qwen3-VL-2B para interpretar el prompt.
-- Variante Small: lector de 2B con proyector entrenado sobre 35.000 prompts, con resultados muy cercanos a Standard y lectura del prompt en aproximadamente 2 s frente a unos 7 s.
-- Ejecución en dispositivo: compilado para la NPU Hexagon v79 del Snapdragon 8 Elite.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: modo de edición por instrucción; no se mencionan visión general, audio ni modo thinking.
+- Generación de imágenes texto-a-imagen a 768x768 píxeles en 8 pasos de muestreo.
+- Edición de imágenes de 768x768 guiada por instrucción en lenguaje natural, mediante la torre de visión del lector.
+- Lectura de prompts con un modelo de lenguaje de 8B (variante Standard) o de 2B con proyector (variante Small).
+- Ejecución local en la NPU Hexagon v79 del Snapdragon 8 Elite, sin conexión a servicios externos.
+- Carga secuencial de ficheros para limitar el uso de memoria (unos 2,6 GB durante el dibujo).
+- Dos perfiles de descarga: Standard (14,9 GB, con edición) y Small (8,2 GB, solo prompts).
+- No se documentan capacidades de tool calling, agentes, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Generación de imágenes en el móvil sin conexión: la aplicación Anima descarga los binarios y ejecuta el modelo en la NPU del Snapdragon 8 Elite, generando una imagen de 768x768 en aproximadamente 1 min 20 s sin enviar datos a la nube.
-- Edición de fotos por instrucción en dispositivo: la variante Standard permite modificar una imagen de 768x768 con una orden textual, con un tiempo de aproximadamente 3 min por edición, adecuado para retoques puntuales con privacidad local.
-- Prototipado de aplicaciones Android con IA generativa: los scripts de `build/` permiten reconstruir los binarios desde los pesos originales, útil para desarrolladores que quieran adaptar el pipeline a otros dispositivos Snapdragon.
-- Demostraciones de texto a imagen en ferias o entornos sin red: al ejecutarse íntegramente en el dispositivo, el modelo funciona sin conectividad y con una huella de memoria de unos 2,6 GB durante el dibujo.
-- Investigación sobre cuantización y compilación para NPU: el repositorio documenta la conversión a ONNX, la cuantización a 4 y 8 bits y la compilación QNN, lo que sirve como referencia técnica para portar modelos de difusión a Hexagon.
-- Evaluación comparativa de lectores de prompts: la variante Small (2B más proyector) frente a Standard (8B) permite medir el compromiso entre latencia y calidad de imagen en un mismo modelo de dibujo.
+- Generación de imágenes en el propio dispositivo: la app Anima descarga los binarios y produce una imagen de 768x768 desde un prompt en unos 2 minutos y medio, sin enviar datos a la nube, lo que resulta adecuado para contenido privado.
+- Edición fotográfica rápida en móvil: con la variante Standard y la torre de visión, el usuario puede modificar una imagen de 768x768 mediante una instrucción, con un tiempo de unos 5 minutos por edición.
+- Prototipado de experiencias creativas offline: desarrolladores que quieran integrar generación de imágenes en apps Android para el Snapdragon 8 Elite pueden reutilizar los binarios y el manifiesto con SHA-256 para la descarga verificada.
+- Investigación en inferencia en NPU: el repositorio y los scripts de `build/` permiten reproducir la conversión a ONNX, la cuantización y la compilación QNN, útil para estudiar el rendimiento de difusión cuantizada en Hexagon.
+- Evaluación de la variante Small para prompts: cuando la latencia de lectura importa (unos 2 s frente a unos 7 s), la variante de 8,2 GB con el proyector de 35 000 prompts ofrece resultados cercanos a Standard para generación sin edición.
+- Demostraciones y ferias sin conectividad: al ejecutarse íntegramente en el dispositivo, el modelo sirve para mostrar generación de imágenes en entornos con red limitada o requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son los tiempos indicados por el autor: unos 2 minutos y medio por imagen, unos 5 minutos por edición, lectura de prompt de unos 7 s (Standard) y unos 2 s (Small), y un pico de memoria de aproximadamente 2,6 GB durante el dibujo.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en la NPU Hexagon v79 del Snapdragon 8 Elite y necesita aproximadamente 2,6 GB de memoria durante el dibujo, ya que los ficheros se cargan uno a uno.
-- GPU recomendadas: no aplica; no se ejecuta en GPU de escritorio con este formato.
-- Cabe en GPU de consumo: no disponible; los binarios QNN están compilados específicamente para Hexagon v79.
-- Almacenamiento: repositorio de 23,0 GB; descarga Standard de 14,8 GB y descarga Small de 8,2 GB.
-- Opciones de despliegue: aplicación Anima para Android (https://github.com/adiirfan/anima-android); scripts de construcción en `build/` del repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia estimada: aproximadamente 1 min 20 s por imagen y aproximadamente 3 min por edición en el dispositivo; lectura del prompt en unos 7 s con el lector de 8B y unos 2 s con el de 2B.
-- Throughput: no disponible.
+- SoC objetivo: Qualcomm Snapdragon 8 Elite con NPU Hexagon v79 (por ejemplo, iQOO 13); los binarios QNN no son portables a otras NPU sin recompilación.
+- Memoria: unos 2,6 GB durante el dibujo, gracias a la carga de ficheros uno a uno.
+- Almacenamiento: 14,9 GB para la descarga Standard y 8,2 GB para la Small; el repositorio completo ocupa 29,3 GB.
+- GPU de escritorio: no disponible; el paquete está compilado para NPU móvil, no para CUDA.
+- Opciones de despliegue: app Anima para Android (descarga y ejecución integradas); los scripts de `build/` permiten regenerar los binarios desde los pesos originales.
+- Latencia y throughput: aproximadamente 2,5 minutos por imagen de 768x768 y 5 minutos por edición en el dispositivo de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Resolución | Pasos | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Image 2.1 turbo QNN 8 Elite (este modelo) | no disponible | no disponible | Binarios QNN | Qwen Research (no comercial) | Hugging Face, 23,0 GB |
-| Qwen-Image 2.1 (original) | no disponible | no disponible | no disponible | no disponible | Hugging Face (Qwen/Qwen-Image-2.1) |
-| Qwen-Image 2.1 + Viggle turbo LoRA | no disponible | no disponible | no disponible | no disponible | Hugging Face (Viggle/Qwen-Image-2.1-viggle-turbo) |
+| image21-qnn-8elite | Difusión cuantizada para NPU móvil | 768x768 | 8 | Qwen Research (no comercial) | Snapdragon 8 Elite (QNN) |
+| Qwen-Image 2.1 Turbo (original) | Difusión | no disponible | no disponible | Qwen Research | GPU/servidor |
+| Comfy-Org/Qwen-Image-2.1 | Difusión empaquetada | no disponible | no disponible | según modelo original | ComfyUI |
 
-No se dispone de datos de benchmarks ni de parámetros de los modelos comparables en la información proporcionada, por lo que la comparación se limita a formato, licencia y disponibilidad.
+No se dispone de datos de benchmarks que permitan comparar la calidad de salida entre estas variantes; el autor indica que las imágenes pueden diferir ligeramente de las de los modelos originales.
 
 ## Limitaciones y advertencias
 
-- Licencia Qwen Research License Agreement: uso exclusivamente no comercial; es necesario revisar LICENSE y NOTICE antes de cualquier despliegue.
-- Las imágenes generadas pueden diferir ligeramente de las producidas por los modelos originales debido a la cuantización y a la fusión del LoRA.
-- El modelo está compilado específicamente para la NPU Hexagon v79 del Snapdragon 8 Elite; no es portable a otras NPU ni a GPU sin recompilar.
-- La edición de imágenes solo está disponible en la variante Standard (14,8 GB); la variante Small se limita a generación desde prompt.
-- No se dispone de información sobre sesgos, riesgo de alucinación visual, idiomas soportados ni limitaciones de contexto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria publicada.
-- Los tiempos indicados (1 min 20 s por imagen, 3 min por edición) son estimaciones del autor en un dispositivo concreto y pueden variar según el modelo de teléfono y la carga del sistema.
+- Licencia Qwen Research: uso exclusivamente no comercial; cualquier despliegue comercial requiere licencia aparte.
+- Dependencia total del hardware: los binarios están compilados para Hexagon v79 y no funcionan en otras NPU o GPU sin recompilación.
+- La cuantización a 4 bits del modelo de dibujo y a 8 bits del lector puede introducir diferencias de calidad respecto a los modelos originales.
+- La variante Small solo genera imágenes desde prompt; la edición requiere la descarga Standard.
+- Tiempos de inferencia elevados para uso interactivo (minutos por imagen o edición).
+- No se documentan idiomas soportados ni evaluación de sesgos; el riesgo de alucinación visual o de interpretación errónea de prompts no está cuantificado.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria publicada.
+- El contenido del repositorio cambió en noviembre de 2026 (de una compilación de 4 pasos a la actual de 8 pasos), lo que puede afectar a la reproducibilidad de resultados anteriores.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sebekblessing/image21-qnn-8elite
-- Modelo base Qwen-Image 2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
-- LoRA turbo de Viggle: https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo
-- Aplicación Anima para Android: https://github.com/adiirfan/anima-android
-- Scripts de construcción: `build/README.md` dentro del repositorio
+- Repositorio Hugging Face: https://huggingface.co/sebekblessing/image21-qnn-8elite
+- Modelo original: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Empaquetado Comfy-Org: https://huggingface.co/Comfy-Org/Qwen-Image-2.1
+- Licencia: https://huggingface.co/sebekblessing/qwen-image-2.1-qnn-8elite/blob/main/LICENSE
+- App Anima para Android: https://github.com/adiirfan/anima-android
+- Guía de construcción: `build/README.md` dentro del repositorio

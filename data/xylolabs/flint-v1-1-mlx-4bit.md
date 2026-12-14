@@ -2,106 +2,94 @@
 
 ## Resumen
 
-Flint v1.1 MLX 4-bit es una cuantización del modelo base RecursiveSI/flint-v1.1, un transformer decoder-only de arquitectura mixture-of-experts (MoE) desarrollado por Recursive y orientado especificamente a agentes de codigo. El modelo original cuenta con 39.800 millones de parametros totales y aproximadamente 2.500 millones de parametros activos por token, lo que permite un coste de inferencia bajo en relacion con su capacidad total. Esta version, publicada por Xylolabs, convierte el checkpoint BF16 original al formato MLX para su ejecucion en Apple Silicon mediante mlx-lm.
+Flint v1.1 MLX 4-bit es una conversión cuantizada del modelo RecursiveSI/flint-v1.1, un transformer decoder-only de tipo mixture-of-experts (MoE) desarrollado por Recursive para tareas de agentes de código. El modelo original cuenta con 39.800 millones de parámetros totales y aproximadamente 2.500 millones activos por token, e incluye la cabeza de salida en ese recuento. Esta versión, publicada por Xylolabs, aplica cuantización de 4 bits sobre los pesos y eleva a 6 bits las 167 proyecciones más sensibles a la cuantización, con el objetivo de preservar la precisión en el ecosistema MLX de Apple Silicon.
 
-La relevancia de esta ficha radica en que es una de las pocas distribuciones de Flint v1.1 optimizadas para hardware de Apple, con un esquema de cuantizacion mixto: 4 bits para la mayoria de las proyecciones y 6 bits para las 167 proyecciones mas sensibles a la cuantizacion. El resultado es un paquete de 24,94 GB que cabe en un Mac Studio con 48 GB de memoria unificada y permite ventanas de contexto de hasta 256K tokens.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de casi 40.000 millones de parámetros en hardware de consumo de Apple (Mac Studio con memoria unificada), algo impensable en BF16 con ese tamaño. El modelo base está especializado en investigar bases de código, corregir errores, implementar funcionalidades y escribir tests, con soporte de razonamiento y uso de herramientas multi-turno. La versión MLX 4-bit ocupa 24,94 GB en disco y está pensada para macs con 48 GB de memoria unificada o más.
 
-El modelo resuelve tareas de ingenieria de software asistida: exploracion de bases de codigo, correccion de errores, implementacion de funcionalidades y escritura de tests, con soporte de razonamiento y uso de herramientas multi-turno. Su licencia Apache 2.0 facilita el uso comercial.
+La licencia Apache 2.0 facilita el uso comercial, aunque el modelo es un derivado cuantizado de un checkpoint BF16 publicado por Recursive. La información disponible sobre idiomas soportados es limitada: la model card no especifica un listado de idiomas, aunque el modelo base se centra en código y texto en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only mixture-of-experts (MoE) |
-| Parametros totales | 39.785.285.888 (~39,8B) |
-| Parametros activos | ~2,5B por token |
-| Longitud de contexto | 256K tokens (segun tabla de hardware del autor para esta cuantizacion) |
-| Tipos de cuantizacion | 4 bits mixto: 4-bit general + 6-bit en 167 proyecciones sensibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only con mixture-of-experts (MoE) |
+| Parametros totales | 39,8 mil millones |
+| Parametros activos | Aproximadamente 2,5 mil millones por token (incluye la cabeza de salida) |
+| Longitud de contexto | 256K tokens (segun la tabla de hardware de la model card) |
+| Tipos de cuantizacion | 4 bits mixta (4-bit con 6-bit en 167 proyecciones sensibles) |
+| Idiomas soportados | No disponible (la model card no especifica listado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Formato de pesos | Safetensors (MLX, libreria mlx-lm) |
 
 ## Arquitectura y entrenamiento
 
-Flint v1.1 es un transformer decoder-only con mezcla de expertos. La model card del modelo base indica 39,8B parametros totales y aproximadamente 2,5B activos por token (incluyendo la proyeccion de salida). Esta relacion de activacion reducida es la que hace viable ejecutar el modelo en hardware de consumo alto o estaciones de trabajo con memoria unificada, a pesar del tamano total. El checkpoint original se distribuye en BF16 junto con configuracion, tokenizer, plantilla de chat y un kit de servicio SGLang; las variantes cuantizadas se preparan por separado para NVIDIA y Apple Silicon.
+El modelo base Flint 1.1 es un transformer decoder-only de tipo MoE con 49 capas: 2 capas densas seguidas de 47 capas MoE. La atención combina 35 capas de ventana deslizante (sliding window de 513 tokens: el token actual y 512 precedentes) con 14 capas de atención completa, lo que reduce el coste computacional en secuencias largas manteniendo acceso global en capas clave. Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
-No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del modelo base menciona que Flint 1.1 es una actualizacion de Flint que mejora el codigo agentico, el uso de herramientas y la generalizacion entre distintos arneses (harnesses) de agentes de codigo. Esta version MLX 4-bit aplica un esquema de cuantizacion selectiva: 4 bits en la mayoria de pesos y 6 bits en las 167 proyecciones identificadas como mas sensibles, lo que segun el autor preserva mejor la precision que una cuantizacion uniforme de 4 bits.
+La innovación técnica destacable de esta versión es la estrategia de cuantización mixta: 4 bits para la mayoría de pesos y 6 bits para las 167 proyecciones más sensibles, lo que según la model card preserva la precisión bajo cuantización de 4 bits. La model card del modelo base menciona una robustez de cuantización medida en NVFP4 simulado en BF16, con una caída de solo 1,2 puntos en la tasa de resolución de tareas frente a 3,4 puntos en la versión anterior Flint. No se detalla en la información disponible si hubo decodificación especulativa u otras técnicas de inferencia.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo soporta modo de razonamiento explicito y generacion de texto en general.
-- Codigo: disenado especificamente para investigar bases de codigo, corregir bugs, implementar funcionalidades y escribir tests.
-- Uso de herramientas multi-turno (tool calling / function calling): soportado de forma nativa, con bajas tasas de errores en llamadas a herramientas segun el autor.
-- Agentes de codigo multi-paso: generaliza entre distintos arneses (Pi, Mini-SWE-Agent, Claude Code, Cline, Codex), con tasas de resolucion del 91,0% al 93,5% en tareas de codigo.
-- Capacidades multilingues: no disponible (no se especifican idiomas en la informacion).
-- Capacidad especial: robustez a cuantizacion de 4 bits, con una caida de solo 1,2 puntos en tasa de resolucion frente a BF16 en la evaluacion del autor.
+- Generación de texto y razonamiento: el modelo soporta razonamiento multi-paso, con un modo de pensamiento implícito en el modelo base.
+- Codificación y agentes: especializado en investigar bases de código, corregir errores, implementar funcionalidades y escribir tests.
+- Uso de herramientas (tool calling / function calling): soporte multi-turno de herramientas, con una tasa de errores de llamada a herramientas inferior al 0,4 % en seis arneses de agentes de código según la model card.
+- Generalización entre arneses: funciona con Pi, Mini-SWE-Agent, Claude Code, Cline y Codex, con tasas de resolución del 91,0 % al 93,5 % en 200 tareas por arnés.
+- Capacidades multilingües: no disponible (la model card no especifica idiomas).
+- Capacidad especial: preserva la precisión bajo cuantización de 4 bits, lo que permite ejecución en hardware Apple Silicon con memoria unificada.
 
 ## Casos de uso
 
-- Correccion automatica de bugs en repositorios reales: el modelo puede recibir un issue y el arbol del repositorio, localizar la causa y proponer un parche, gracias a su entrenamiento especifico en SWE-bench y su ventana de contexto de hasta 256K tokens.
-- Implementacion de funcionalidades guiada por especificacion: con soporte de tool calling, puede leer archivos, ejecutar tests y iterar sobre el codigo hasta que la funcionalidad pasa las pruebas, integrándose en flujos tipo mini-swe-agent.
-- Generacion de tests unitarios y de integracion: el modelo esta entrenado para escribir tests y verificar sus propias soluciones, lo que permite usarlo en pipelines de CI/CD para aumentar cobertura.
-- Exploracion y comprension de bases de codigo grandes: la ventana de 256K tokens permite cargar modulos completos o varios archivos relacionados y responder preguntas sobre la arquitectura del proyecto.
-- Agente de terminal y automatizacion de tareas: con 64,5% en Terminal-Bench 2.1, puede operar en entornos de linea de comandos para tareas de administracion y scripting.
-- Asistente de codigo en local para equipos con Apple Silicon: al ejecutarse con mlx-lm en un Mac Studio con 48 GB de memoria unificada, permite desplegar un agente de codigo privado sin enviar codigo a servicios externos.
-- Busqueda y recuperacion de informacion en repositorios (WideSearch, 66,6% Item F1): util para localizar definiciones, referencias y dependencias dentro de proyectos grandes.
+- Reparación automática de errores en repositorios: el modelo puede analizar una base de código, localizar el fallo y proponer un parche, gracias a su entrenamiento específico en SWE-bench y su ventana de contexto de 256K tokens para examinar múltiples archivos.
+- Implementación de funcionalidades en pipelines de CI/CD: integrado como agente que recibe una especificación, explora el repositorio, escribe el código y los tests, y valida el resultado con tool calling, reduciendo la intervención manual en tareas repetitivas.
+- Asistente de código en local para desarrolladores: ejecutado con mlx-lm en un Mac Studio, permite chat interactivo y generación de código sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
+- Generación de tests automatizados: el modelo puede inspeccionar una función y producir casos de prueba, usando su capacidad de razonamiento y su contexto largo para cubrir ramas y casos límite.
+- Agente de búsqueda y recuperación de información en código: con soporte de tool calling, puede consultar índices, ejecutar comandos y encadenar pasos para responder preguntas sobre arquitectura o dependencias de un proyecto.
+- Evaluación de calidad de parches en revisión de código: el modelo puede revisar un diff, señalar riesgos y sugerir mejoras, aprovechando su entrenamiento en arneses de agentes y su tolerancia a cuantización de 4 bits para despliegue en estaciones de trabajo Apple.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base Flint 1.1 (BF16), segun la model card del autor. Temperatura 1,0, top-p 0,95, top-k 20. Terminal-Bench 2.1, SWE-bench Pro v2, SWE-bench Verified e IFEval reportan media pass@1 sobre 5 intentos.
-
-| Benchmark | Resultado |
-|---|---|
-| Terminal-Bench 2.1 | 64,5% |
-| SWE-bench Pro v2 | 91,5% |
-| SWE-bench Verified | 76,6% |
-| MCP-Atlas (filtrado) | 66,8% |
-| WideSearch (Item F1) | 66,6% |
-| IFEval | 96,2% |
-
-Precision de la cuantizacion MLX 4-bit frente a Flint v1.1 BF16 (chunks de 512 tokens de WikiText-2, chat y texto reservado):
+La model card proporciona métricas de fidelidad de cuantización frente al checkpoint BF16 en MLX (mlx-lm, commit 2d4df8d9), con chunks de 512 tokens de WikiText-2, chat y texto reservado:
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| MLX 4-bit mixto | 24,94 GB | 0,812588 | 74,33% | 0,611345 | 80,43% | 0,765404 | 75,95% |
-| MLX 8-bit | 42,30 GB | 0,290489 | 87,07% | 0,214646 | 89,98% | 0,276756 | 87,82% |
+| Xylolabs MLX 4-bit mix | 24,94 GB | 0,812588 | 74,33 % | 0,611345 | 80,43 % | 0,765404 | 75,95 % |
+| Xylolabs MLX 8-bit | 42,30 GB | 0,290489 | 87,07 % | 0,214646 | 89,98 % | 0,276756 | 87,82 % |
 
-Robustez a cuantizacion del modelo base (promedio de seis arneses de codigo, 200 tareas cada uno): la cuantizacion NVFP4 simulada en BF16 reduce la tasa de resolucion 1,2 puntos en Flint 1.1 (92,0% a 90,8%), frente a 3,4 puntos en Flint (81,6% a 78,2%), con errores de llamada a herramienta cercanos a cero.
+El modelo base Flint 1.1 reporta, según su model card: 64,5 % en Terminal-Bench 2.1, 91,5 % en SWE-bench Pro v2, 76,6 % en SWE-bench Verified, 66,8 % en MCP-Atlas (filtrado), 66,6 % en WideSearch y 96,2 % en IFEval. Estas métricas corresponden al checkpoint BF16, no a esta versión MLX 4-bit.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 24,94 GB para esta cuantizacion de 4 bits; 42,30 GB para la variante de 8 bits.
-- Hardware recomendado por el autor: Mac Studio M5 Max con GPU de 40 nucleos y 48 GB de memoria unificada para la version 4-bit con contexto de 256K; Mac Studio M5 Ultra con 96 GB o mas para la version 8-bit con contexto de 256K.
-- Cabe en GPU de consumo: no aplica directamente, ya que esta variante es para Apple Silicon con memoria unificada; no se proporcionan datos para GPU NVIDIA consumer.
-- Opciones de despliegue: mlx-lm (requiere version posterior a la etiqueta v0.32.2, commit 2d4df8d9 y MLX 0.32.5). El modelo base dispone de kit de servicio SGLang para NVIDIA, pero esta variante MLX no lo incluye.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 24,94 GB de pesos en 4-bit mixto; se recomienda al menos 48 GB de memoria unificada en Apple Silicon para dejar margen a la caché KV y al contexto.
+- GPU recomendadas: Mac Studio M5 Max con GPU de 40 núcleos y 48 GB de memoria unificada (contexto de 256K); Mac Studio M5 Ultra con 96 GB o más para contexto completo.
+- Cabe en GPU de consumo: sí, en Apple Silicon con memoria unificada de 48 GB o superior; no está pensado para GPUs NVIDIA de consumo en esta versión MLX.
+- Opciones de despliegue: mlx-lm (a partir de la etiqueta v0.32.2, con commit 2d4df8d9 y MLX 0.32.5), mediante `mlx_lm.generate` y `mlx_lm.chat`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
 |---|---:|---:|---:|---|---|
-| Flint v1.1 MLX 4-bit (esta ficha) | 39,8B | ~2,5B | 256K | Apache 2.0 | MLX safetensors |
-| Flint v1.1 MLX 8-bit | 39,8B | ~2,5B | 256K (segun hardware) | Apache 2.0 | MLX safetensors |
-| RecursiveSI/flint-v1.1 (base BF16) | 39,8B | ~2,5B | no disponible | Apache 2.0 | safetensors BF16 |
+| Flint v1.1 MLX 4-bit (esta ficha) | 39,8B | ~2,5B | 256K | Apache 2.0 | MLX safetensors 4-bit |
+| Flint v1.1 MLX 8-bit | 39,8B | ~2,5B | 256K | Apache 2.0 | MLX safetensors 8-bit |
+| Flint v1.1 BF16 (base) | 39,8B | ~2,5B | No disponible | Apache 2.0 | Safetensors BF16 |
 
-No se dispone en la informacion proporcionada de comparaciones con modelos de otros desarrolladores de la misma categoria.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion proporcionada.
-- Riesgo de alucinacion: no se cuantifica; como modelo generativo de codigo, puede producir APIs o funciones inexistentes, por lo que se recomienda validar el codigo generado con tests.
-- Limitaciones de contexto o idioma: la ventana de contexto efectiva depende del hardware; con 48 GB de memoria unificada el autor indica 256K, pero en configuraciones menores puede reducirse. No se especifican idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el archivo LICENSE y las notas de conversion y cuantizacion en NOTICE.
-- Caveats para produccion: esta variante esta pensada exclusivamente para MLX en Apple Silicon; requiere versiones concretas de mlx-lm y MLX. La precision top-1 frente a BF16 es del 74,33% en WikiText-2 y del 80,43% en chat, por lo que para tareas de alta precision puede ser preferible la variante de 8 bits. La cuantizacion de 4 bits introduce divergencia KL no despreciable (0,81 en WikiText-2).
+- La cuantización de 4 bits introduce una divergencia medible frente a BF16: KL de 0,812588 en WikiText-2 y una concordancia top-1 del 74,33 %, lo que puede degradar tareas sensibles a la precisión.
+- El modelo está especializado en código y agentes; su rendimiento en tareas generales de texto o en idiomas distintos del inglés no está documentado.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente en la generación de parches o llamadas a herramientas; se recomienda validación automática en producción.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo es una conversión de un checkpoint de terceros (RecursiveSI/flint-v1.1); conviene revisar el NOTICE y las condiciones del modelo base.
+- Esta versión MLX está orientada a Apple Silicon; no es directamente desplegable en vLLM, TGI o llama.cpp sin conversión adicional.
+- La información sobre idiomas soportados y sesgos conocidos no está disponible en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/flint-v1.1-MLX-4bit
 - Modelo base: https://huggingface.co/RecursiveSI/flint-v1.1
-- Variante 8-bit: https://huggingface.co/Xylolabs/flint-v1.1-MLX-8bit
-- Benchmarks completos: https://huggingface.co/Xylolabs/flint-v1.1-MLX-4bit/blob/main/BENCHMARKS.md
-- Repositorio del motor local de Recursive: https://github.com/recursive-oss/rec
-- Documentacion de Recursive: https://docs.recursive.com/getting-started
+- Versión MLX 8-bit: https://huggingface.co/Xylolabs/flint-v1.1-MLX-8bit
+- Repositorio de conversión y cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
 - MLX: https://github.com/ml-explore/mlx
-- mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentación de Recursive: https://docs.recursive.com/getting-started
+- Motor local de Recursive: https://github.com/recursive-oss/rec
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/flint-v1.1-MLX-4bit/blob/main/BENCHMARKS.md

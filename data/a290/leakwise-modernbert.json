@@ -5,7 +5,7 @@
   "author": "a290",
   "url": "https://huggingface.co/a290/leakwise-modernbert",
   "created_at": "2026-12-12T19:10:01.000Z",
-  "updated_at": "2026-12-12T19:10:25.000Z",
+  "updated_at": "2026-12-13T23:48:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -32,10 +32,10 @@
   "trending_score": 0,
   "parameters": 149606402,
   "parameters_human": "149.6M",
-  "storage_bytes": 753239528,
-  "storage_human": "753 MB",
+  "storage_bytes": 825748008,
+  "storage_human": "826 MB",
   "context_length": null,
-  "base_model": "answerdotai/ModernBERT-base",
+  "base_model": "answerdotai/ModernBERT-base, jhu-clsp/ettin-encoder-32m",
   "formats": [
     "onnx",
     "safetensors"

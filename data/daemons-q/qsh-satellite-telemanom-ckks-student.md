@@ -2,99 +2,108 @@
 
 ## Resumen
 
-El modelo `qsh-satellite-telemanom-ckks-student` es un clasificador lineal de regresión logística diseñado para la detección de anomalías en telemetría de satélites, destilado específicamente para poder ejecutarse bajo cifrado homomórfico CKKS. Forma parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, un demo de orquestación quantum-safe que combina computación multiparte segura, distribución de claves cuánticas y cifrado homomórfico para escenarios de comunicaciones por satélite. El modelo es el "nivel cifrado" del sistema: el profesor en texto plano es un modelo LSTM de Telemanom con 80.486 parámetros, mientras que el estudiante tiene solo 49 parámetros, lo que permite su evaluación bajo CKKS con coste computacional asumible.
+El modelo `qsh-satellite-telemanom-ckks-student` es un predictor lineal de un solo paso (next-step forecaster) desarrollado por Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación cuánticamente segura. El modelo opera sobre las últimas 8 filas de telemetría con 6 canales (48 entradas) y produce un pronóstico por canal mediante 6 productos escalares, lo que se traduce en 294 parámetros totales (288 pesos y 6 sesgos). Su propósito es servir como "student" destilado del teacher Telemanom, lo bastante pequeño como para ser evaluado bajo cifrado homomórfico CKKS.
 
-La relevancia de este modelo reside en su enfoque de privacidad preservada: permite detectar anomalías en telemetría sin exponer los datos sin cifrar, un requisito crítico en infraestructuras espaciales donde los datos de telemetría pueden ser sensibles o clasificados. Está publicado como un proof of concept de investigación, no como un sistema de producción, y sus métricas deben leerse en comparación con su profesor, no contra la literatura general de detección de anomalías.
+La relevancia del modelo reside en su enfoque de privacidad: el pronóstico se calcula de forma cifrada y el cliente descifra el resultado para aplicar el umbral de Telemanom en texto plano. Esto permite detección de anomalías en telemetría de satélites sin exponer los datos crudos al servidor de inferencia. El modelo se distribuye en formato ONNX y está pensado para ejecutarse con onnxruntime-web.
 
-## Especificaciones técnicas
+El modelo se enmarca en el caso de uso `satellite_comms` y se entrena sobre el conjunto de datos ESA Anomaly Dataset (ESA-ADB), concretamente los canales ligeros 41-46 de Mission1. No es el teacher en texto plano y sus métricas deben leerse en relación con dicho teacher, no con la literatura publicada.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión logística lineal sobre ventanas de canal x timestep |
-| Parámetros totales | 49 |
-| Parámetros activos | No aplicable (no es MoE) |
-| Longitud de contexto | No disponible (modelo de ventana fija: 8 timesteps x 6 canales) |
-| Tipos de cuantización | No disponible (formato ONNX, no GGUF) |
-| Idiomas soportados | No disponible (modelo numérico, sin procesamiento de lenguaje) |
-| Licencia | CC-BY-3.0-IGO (declarada como "other" en el YAML) |
-| Formato de pesos | ONNX |
+| Arquitectura | Regresión lineal (6 productos escalares sobre 8 filas x 6 canales) |
+| Parametros totales | 294 (288 pesos + 6 sesgos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8 filas de telemetría (ventana de 8 x 6) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo numérico de series temporales) |
+| Licencia | CC-BY-3.0-IGO |
+| Formato de pesos | ONNX (repo con `library_name: onnx`); se menciona `weights.json` en la model card |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresión logística lineal que opera sobre una ventana de los últimos 8 timesteps y 6 canales de telemetría, es decir, una entrada de 48 valores. Se entrena directamente sobre los valores brutos (`flat_te`) sin escalado, según indica el autor. Es un modelo destilado de un profesor LSTM (Telefonam) de 80.486 parámetros, que se entrena sobre el dataset ESA Anomaly Dataset (ESA-ADB), Mission1 lightweight, canales 41-46. El proceso de destilación busca replicar las predicciones del profesor con un modelo lineal de 49 parámetros, lo que permite su ejecución bajo cifrado homomórfico CKKS, donde las operaciones son mucho más costosas que en texto plano.
+El modelo es un predictor lineal de siguiente paso: para cada uno de los 6 canales, calcula un producto escalar entre los pesos del canal y las últimas 8 filas estandarizadas (z-scored), más un sesgo. Fue entrenado mediante ridge regression (`ridge_alpha = 1000000.0`) ajustada a los pronósticos del teacher Telemanom sobre sus ventanas de entrenamiento no etiquetadas. El student anterior era logístico y clasificaba las flags del teacher a partir de 8 filas, pero no podía seguir al teacher reentrenado porque un umbral sobre el error de pronóstico no es lineal en la ventana; un pronóstico sí es aproximadamente lineal en las últimas filas, y el umbral de Telemanom no necesita más.
 
-El dataset de entrenamiento es el ESA-ADB (Kotowski et al., arXiv:2401.17826), con licencia CC-BY-3.0-IGO, descargado del registro Zenodo 12528696. El modelo se evalúa sobre el último 30% de la telemetría de la misión, mientras que la metodología original de ESA-ADB divide cada misión por la mitad. Esta diferencia de protocolo, junto con el hecho de que el dataset tiene solo 1.19% de etiquetas anotadas, hace que las métricas deban interpretarse con cautela.
+El entrenamiento se realizó con el script `scripts/train/satellite_student_forecaster.py` a partir del teacher publicado. Los datos provienen del ESA Anomaly Dataset (ESA-ADB), versión 1.0 del registro Zenodo 12528696, Misión 1, canales ligeros 41-46. El conjunto tiene 14 años de telemetría para Mission1 y un 1,19% de puntos anotados entre Mission1 y Mission2 (1,80% en Mission1). La evaluación se realizó en texto plano, de forma offline, midiendo la concordancia con el teacher.
 
 ## Capacidades
 
-- Detección de anomalías en series temporales multivariadas de telemetría satelital (6 canales, ventana de 8 timesteps).
-- Ejecución bajo cifrado homomórfico CKKS, lo que permite inferencia sobre datos cifrados sin exponerlos en claro.
-- Compatible con ONNX Runtime Web para evaluación en navegador, aunque el modelo no incluye una muestra de evaluación en navegador (la métrica event-wise F0.5 no se puede calcular sobre filas independientes).
-- No requiere escalado de entrada (se usa la telemetría bruta).
-- No incluye capacidades de lenguaje, tool calling, generación de texto ni razonamiento simbólico.
+- Pronóstico de telemetría de satélite de un solo paso sobre 6 canales a partir de una ventana de 8 filas.
+- Evaluación bajo cifrado homomórfico CKKS mediante `encryptedLinearBatch`, permitiendo inferencia sobre datos cifrados.
+- Integración con el procedimiento de umbralización de Telemanom para detección de anomalías (el cliente descifra el pronóstico y aplica el umbral en texto plano).
+- Ejecución en navegador mediante onnxruntime-web (etiqueta `onnxruntime-web`).
+- Diseñado para orquestación cuánticamente segura en el proyecto QSMPC-QKD-QHE-AI-Hybrid.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Monitorización de telemetría satelital con privacidad preservada: el modelo puede evaluar datos cifrados en un entorno compartido sin exponer los valores crudos a la entidad que ejecuta la inferencia.
-- Demostración de pipelines de cifrado homomórfico en IA: sirve como ejemplo de cómo destilar un modelo grande a uno pequeño para viabilizar inferencia CKKS en escenarios de baja latencia.
-- Detección de anomalías en comunicaciones satelitales: identifica desviaciones en los canales 41-44 de la misión Mission1, útiles para alertar a operadores de estaciones terrestres.
-- Evaluación de protocolos de comparación de métricas: el modelo incluye un análisis detallado de las diferencias entre métricas (event-wise F0.5, precisión, recall) que puede servir como guía para otros proyectos de detección de anomalías.
-- Investigación en destilación de modelos para cifrado homomórfico: demuestra que un modelo de 49 parámetros puede replicar parcialmente un profesor de 80.486 parámetros con un acuerdo del 0.9987.
-- Benchmarking de compatibilidad de ONNX Runtime Web: permite probar la ejecución de modelos ONNX pequeños en navegadores para escenarios de telemetría.
+- Detección de anomalías en telemetría de satélites con privacidad preservada: el modelo pronostica el siguiente paso de 6 canales cifrados con CKKS; el cliente descifra el pronóstico y aplica el umbral de Telemanom, de modo que el servidor de inferencia nunca ve los datos en claro. Es adecuado por su pequeño tamaño (294 parámetros) que hace viable la evaluación homomórfica.
+- Monitorización de constelaciones de satélites en entornos con requisitos de seguridad cuántica: se integra en el pipeline QSMPC-QKD-QHE-AI-Hybrid para orquestar inferencia cifrada sobre enlaces QKD.
+- Despliegue en navegador para operadores de misión: al estar en ONNX y soportar onnxruntime-web, permite ejecutar el pronóstico en el cliente sin depender de un backend centralizado.
+- Sustitución del teacher Telemanom en entornos con recursos limitados: con 294 parámetros frente a los 84.860 del teacher, reduce el coste computacional manteniendo una concordancia medida de 0,999624.
+- Validación de pipelines de detección de anomalías en investigación: sirve como referencia para comparar el rendimiento de un student destilado frente al teacher en la métrica F0.5 corregida por eventos de ESA-ADB.
+- Prototipado de esquemas de cifrado homomórfico en series temporales: su simplicidad lineal lo convierte en banco de pruebas para evaluar latencia y precisión de CKKS en inferencia de telemetría.
+- Educación y demostraciones de privacidad diferencial y cifrado homomórfico aplicado a datos espaciales, dado su tamaño reducido y su licencia abierta CC-BY-3.0-IGO.
 
 ## Benchmarks y rendimiento
 
-La model card reporta las siguientes métricas medidas sobre la partición de test descrita:
-
 | Métrica | Valor |
 |---|---|
-| Acuerdo con el profesor (agreement) | 0.998677 |
-| Desacuerdo en positivos (disagreement_on_positives) | 0.142857 |
-| Delta de métrica (metric_delta) | -0.003234 |
-| Delta de métrica en puntos porcentuales (metric_delta_pp) | -0.3234 |
-| Número de unidades de evaluación (n_eval) | 307601 |
-| Unidades de puntuación (n_scoring_units) | 2 |
-| Métrica del estudiante (student_metric) | 0.003234 |
-| Parámetros del estudiante | 49 |
-| Métrica del profesor (teacher_metric) | 0.0 |
-| Parámetros del profesor | 80486 |
+| `agreement` (student vs teacher) | 0,999624 |
+| `disagreement_on_positives` | 0,024323 |
+| `floor` | 0,0105 |
+| `forecast_mae_student_to_teacher` | 0,126269 |
+| `k_rows` | 8 |
+| `metric_delta` | 0,010171 |
+| `metric_delta_pp` | 1,0171 |
+| `n_eval` | 7.364.160 |
+| `n_scoring_units` | 29 |
+| `n_unlabelled_windows` | 7.208.289 |
+| `ridge_alpha` | 1.000.000,0 |
+| `student_metric` | 0,93977 |
+| `student_params` | 294 |
+| `teacher_metric` | 0,949941 |
+| `teacher_params` | 84.860 |
+| `wall_clock_s` | 354,1 |
 
-La métrica objetivo es event-wise F0.5. El profesor obtiene 0.0 en esta métrica sobre la partición evaluada, y el estudiante 0.0032, por lo que el acuerdo del 0.9987 es un acuerdo sobre encontrar casi nada. El modelo se compara con el baseline ESA-ADB de la tabla suplementaria 9 (Mission1 lightweight, ch. 41-46), que reporta un event-wise F0.5 de 0.968 (precisión 0.999, recall 0.862) para detección de anomalías. Sin embargo, hay tres diferencias de protocolo: (1) ESA-ADB multiplica la precisión por la tasa de verdaderos negativos a nivel temporal, (2) ESA-ADB divide la misión en dos mitades mientras este modelo prueba sobre el último 30%, y (3) ESA-ADB tiene 29 anomalías anotadas en la partición de test frente a solo 3 en la ventana evaluada aquí. Por tanto, el baseline es indicativo, no comparable directamente.
+La métrica objetivo es la F0.5 corregida por eventos (ESA-ADB). La línea base a batir es 0,968 (ESA-ADB Supplementary Table 9, arXiv:2406.17826 v2; Tabla 18 de la versión DMLR 2026, leída el 2026-11-07), Mission1 lightweight (canales 41-46), Telemanom-ESA-Pruned: F0.5 corregida por eventos de 0,968 (precisión 0,999, recall 0,862) para anomalías solas. El student obtiene 0,93977 frente al teacher 0,949941, con un delta de 1,0171 puntos porcentuales.
 
 ## Requisitos de hardware
 
-- El modelo tiene solo 49 parámetros, por lo que la inferencia es trivial en cualquier CPU moderna, incluso en un navegador con ONNX Runtime Web.
-- No requiere GPU. Puede ejecutarse en un microcontrolador o en un servidor sin aceleración.
-- VRAM estimada: inferior a 1 MB en formato ONNX (el repositorio tiene un tamaño de 0.0 GB en Hugging Face).
-- Opciones de despliegue: ONNX Runtime (CPU), ONNX Runtime Web (navegador), cualquier runtime que soporte ONNX.
-- Latencia estimada: inferior a 1 ms por inferencia en CPU estándar, aunque la latencia real dependerá de la operación CKKS, que es mucho más costosa. No se proporcionan medidas de latencia CKKS en la información disponible.
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos (294 parámetros en FP32 ≈ 1,2 KB); el coste dominante es el cifrado CKKS y el entorno de ejecución ONNX.
+- GPU recomendadas: no se requiere GPU; el modelo puede ejecutarse en CPU. Para el cifrado CKKS, se recomienda CPU con soporte de operaciones modulares eficientes; no se especifican modelos de GPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) e incluso en CPU y en navegador.
+- Opciones de despliegue: onnxruntime-web (navegador), ONNX Runtime (CPU/GPU), y el pipeline del proyecto QSMPC-QKD-QHE-AI-Hybrid. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: `wall_clock_s` de 354,1 s para la evaluación completa de 7.364.160 puntos, lo que da una tasa aproximada de 20.800 pronósticos por segundo en el entorno de evaluación (texto plano y CKKS combinados, según la model card). No se desglosa la latencia por modo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Uso |
+| Modelo | Parámetros | Contexto | Métrica F0.5 (eventos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qsh-satellite-telemanom-ckks-student | Regresión logística lineal | 49 | Ventana 8x6 | CC-BY-3.0-IGO | Inferencia bajo cifrado CKKS |
-| qsh-satellite-telemanom-esa (profesor) | LSTM (2 capas, 80 unidades) | 80.486 | Secuencia 250 | CC-BY-3.0-IGO | Inferencia en texto plano |
-| Telemanom original (khundman) | LSTM (2 capas, 80 unidades) | No disponible | Secuencia 250 | No disponible | Detección de anomalías en telemetría de Marte y SMAP |
+| qsh-satellite-telemanom-ckks-student | 294 | 8 filas x 6 canales | 0,93977 | CC-BY-3.0-IGO | Hugging Face (ONNX) |
+| Teacher Telemanom (referencia del proyecto) | 84.860 | No disponible | 0,949941 | No disponible | No disponible |
+| Telemanom-ESA-Pruned (línea base publicada) | No disponible | No disponible | 0,968 | No disponible | ESA-ADB (arXiv:2406.17826) |
 
-El estudiante es el único de los tres que está diseñado para ejecutarse bajo cifrado homomórfico. El profesor (qsh-satellite-telemanom-esa) es su contraparte en texto plano y se entrena con el mismo dataset. El framework original de Telemanom (khundman) no está directamente comparado con este modelo porque usa datos de las misiones MSL y SMAP, no el ESA-ADB.
+No se dispone de datos de otros modelos comparables de la misma categoría (predictores lineales cifrados para telemetría de satélites) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un proof of concept de investigación, no un sistema de producción. Las métricas son bajas (event-wise F0.5 de 0.0032) y la detección de anomalías es muy limitada.
-- El modelo no tiene evaluación en navegador publicada, y la métrica event-wise F0.5 no se puede calcular sobre filas independientes, lo que dificulta su verificación con herramientas de evaluación estándar.
-- El dataset ESA-ADB tiene solo 1.19% de anotaciones y la ventana de prueba contiene solo 3 anomalías, lo que hace que las métricas tengan una base estadística muy débil.
-- La licencia del dataset es CC-BY-3.0-IGO, pero el repositorio Zenodo no la incluye en sus metadatos REST, lo que puede crear incertidumbre legal sobre el uso del dataset.
-- La licencia del modelo se declara como "other" en el YAML con nombre "cc-by-3.0-igo", lo que no es una licencia estándar de modelos de IA y puede requerir revisión legal para uso comercial.
-- No hay soporte para tool calling, agentes ni capacidades de lenguaje natural; es un modelo puramente numérico de detección de anomalías.
-- Las métricas de rendimiento dependen del protocolo de evaluación específico y no son directamente comparables con los benchmarks de la literatura general de detección de anomalías.
+- Es un predictor lineal de siguiente paso, no un modelo generativo ni un detector de anomalías autónomo; la detección depende del umbral de Telemanom aplicado por el cliente.
+- Sus métricas deben leerse contra el teacher, no contra la literatura publicada; la comparación con la línea base de 0,968 no es directa porque el student se evalúa con un floor elegido por regla sobre los meses de validación, no con el floor manual de 0,05/7 del paper.
+- La concordancia con el teacher se midió offline en texto plano; el comportamiento bajo CKKS puede diferir por errores de aproximación del cifrado.
+- El modelo no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; su ámbito es exclusivamente numérico y de series temporales.
+- Riesgo de alucinación no aplica en el sentido generativo, pero el pronóstico puede desviarse en regímenes no vistos durante el entrenamiento.
+- La licencia CC-BY-3.0-IGO permite uso comercial con atribución, pero la model card advierte que el término CC BY 3.0 IGO aparece en la página de Zenodo y no en sus metadatos REST, lo que puede generar ambigüedad legal si se verifica solo por API.
+- El dataset ESA-ADB versión 1.0 fue reemplazado por una versión 2 (registro 15237121) con checksums distintos y sin documentación de cambios, lo que afecta a la reproducibilidad.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB, lo que sugiere que los pesos pueden no estar disponibles o el repo está vacío.
+- La model card menciona que el modelo no es el teacher en texto plano y que sus números deben interpretarse en ese contexto; no debe usarse como sustituto directo de Telemanom en producción sin validación adicional.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/Daemons-Q/qsh-satellite-telemanom-ckks-student
-- Hugging Face del profesor (texto plano): https://huggingface.co/Daemons-Q/qsh-satellite-telemanom-esa
-- Repositorio del proyecto QSMPC-QKD-QHE-AI-Hybrid: https://github.com/thedaemon-wizard/QSMPC-QKD-QHE-AI-Hybrid
-- Paper del dataset ESA-ADB: arXiv:2401.17878
-- Dataset ESA-ADB en Zenodo: https://zenodo.org/records/12528696
-- Framework Telemanom original: https://github.com/khundman/telemanom
-- Paper original de Telemanom: arXiv:1802.04431
+- Hugging Face: https://huggingface.co/Daemons-Q/qsh-satellite-telemanom-ckks-student
+- Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
+- Dataset ESA-ADB (Zenodo v1): https://zenodo.org/records/12528696
+- Dataset ESA-ADB (Zenodo v2): https://zenodo.org/records/15237121
+- Paper ESA-ADB (arXiv): https://arxiv.org/abs/2406.17826
+- Licencia CC-BY-3.0-IGO: https://creativecommons.org/licenses/by/3.0/igo/

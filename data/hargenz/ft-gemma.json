@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "HargenZ/ft-gemma",
+  "slug": "hargenz-ft-gemma",
+  "author": "HargenZ",
+  "url": "https://huggingface.co/HargenZ/ft-gemma",
+  "created_at": "2026-12-14T04:40:50.000Z",
+  "updated_at": "2026-12-14T05:49:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gemma4",
+    "halo",
+    "ft-gemma",
+    "clinical-trials",
+    "forecasting",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:google/gemma-4-26B-A4B-it",
+    "base_model:finetune:google/gemma-4-26B-A4B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 25805936206,
+  "parameters_human": "25.81B",
+  "storage_bytes": 51644179542,
+  "storage_human": "51.6 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

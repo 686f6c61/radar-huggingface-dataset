@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ianaldenjones/notes-you-cant-delete · Hugging Face",
-      "url": "https://huggingface.co/ianaldenjones/notes-you-cant-delete",
-      "snippet": "Notes You Can&#x27;t Delete — model checkpoints Small from-scratch symbolic-music transformers from the study Notes You Can&#x27;t Delete: take a musical idea out of everything a model is trained on, and it rebuilds the idea anyway."
-    },
-    {
-      "title": "Perplexity AI",
-      "url": "https://www.perplexity.ai/",
-      "snippet": "Perplexity is a free AI-powered answer engine that provides accurate, trusted, and real-time answers to any question."
-    },
-    {
-      "title": "Hugging Face - The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Get started | ChatGPT",
-      "url": "https://chatgpt.com/auth/login",
-      "snippet": "Log in or sign up to ChatGPT"
-    },
-    {
-      "title": "Dark Web AI Tools & Uncensored Models 2026 - Complete Guide | TorWiki",
-      "url": "https://torwiki.org/learn/darknet-ai/",
-      "snippet": "Complete guide to dark web AI: WormGPT, FraudGPT, GhostGPT, jailbreak techniques, uncensored LLMs, and AI services on Tor. Updated September 2026."
-    }
-  ]
+  "sources": []
 }

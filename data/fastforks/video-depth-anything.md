@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Video Depth Anything es un modelo de estimacion de profundidad monocular para video, publicado por Chen et al. en CVPR 2025 y desarrollado por el equipo de Depth Anything. Resuelve el problema de la profundidad temporalmente consistente en videos largos: a diferencia de los modelos de profundidad por imagen, mantiene coherencia entre fotogramas consecutivos mediante una cabeza DPT con atencion temporal que procesa ventanas solapadas de 32 fotogramas. Esto evita el parpadeo (flickering) tipico de aplicar un estimador monocular fotograma a fotograma.
+Video Depth Anything es un modelo de estimación de profundidad monocular para vídeo desarrollado por el equipo de Depth Anything (Chen et al., CVPR 2025). Combina el codificador de Depth Anything V2 con una cabeza DPT que incorpora atención temporal, lo que permite generar mapas de profundidad temporalmente consistentes sobre secuencias largas procesadas en ventanas solapadas de 32 fotogramas. Esta ficha cubre la variante Small, distribuida en dos checkpoints: uno relativo (`Video-Depth-Anything-Small`) y otro métrico (`Metric-Video-Depth-Anything-Small`), ambos bajo licencia Apache-2.0.
 
-La arquitectura parte del codificador de Depth Anything V2 (variante Small, basada en DINOv2) y anade una cabeza de decodificacion con atencion temporal. Existen dos checkpoints: uno relativo (Small) que produce profundidad con escala desconocida y otro metrico (Metric Small) que produce profundidad en metros. Ambos estan bajo licencia Apache-2.0, mientras que las variantes Base y Large son CC-BY-NC-4.0 y no estan incluidas en este repositorio.
+El repositorio `fastforks/video-depth-anything` no aloja pesos: es una model card de integración que descarga los pesos de los repositorios originales de `depth-anything` y los verifica mediante SHA-256. Proporciona dos backends de ejecución (`portable` y `kernels`) con kernels CUDA optimizados que aceleran la inferencia hasta 23 veces respecto a la implementación original en fp32 para imagen individual, y entre 1,2 y 1,3 veces respecto al backend portable en secuencias de vídeo.
 
-El repositorio `fastforks/video-depth-anything` es unicamente una model card: no aloja pesos. La libreria fastforks descarga los pesos originales de los repositorios de los autores y verifica su integridad mediante SHA-256. Proporciona dos backends (`portable` y `kernels`) con optimizaciones que, segun los datos del autor, reducen el tiempo de inferencia entre 5,8x y 9,1x respecto a la implementacion original en fp32 para entradas de 1080x1920.
+La relevancia actual del modelo reside en su equilibrio entre coste computacional y consistencia temporal: con solo la variante Small, es capaz de procesar clips de 32 fotogramas a 994x1482 en torno a 630 ms con el backend de kernels y un pico de memoria de aproximadamente 1,2 GiB, lo que lo hace viable en GPU de consumo como una RTX 5060 Ti de 16 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador Depth Anything V2 (DINOv2 Small) + cabeza DPT con atencion temporal; ventanas solapadas de 32 fotogramas |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana temporal de 32 fotogramas |
-| Tipos de cuantizacion | no disponible (el autor reporta fp16 y fp32 en pruebas) |
-| Idiomas soportados | no disponible (tarea de vision, independiente del idioma) |
-| Licencia | Apache-2.0 (solo checkpoints Small; Base y Large son CC-BY-NC-4.0 y no incluidos) |
-| Formato de pesos | `.pth` (PyTorch); no se alojan pesos en este repositorio |
+| Arquitectura | Transformer con codificador Depth Anything V2 (ViT-Small) y cabeza DPT con atencion temporal |
+| Parametros totales | no disponible (variante Small del codificador V2; cifra exacta no publicada en la informacion) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventanas de 32 fotogramas con solapamiento para video; resolucion de entrada arbitraria H x W >= 1 |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en .pth; el backend portable usa fp16 en las pruebas) |
+| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
+| Licencia | Apache-2.0 (solo checkpoints Small; Base y Large son CC-BY-NC-4.0 y no se incluyen) |
+| Formato de pesos | .pth (PyTorch); verificado por SHA-256 en el repositorio de integracion |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina el codificador de Depth Anything V2 Small con una cabeza DPT que incorpora atencion temporal. El procesamiento de video se realiza en ventanas solapadas de 32 fotogramas, lo que permite mantener coherencia temporal en videos de longitud arbitraria sin procesar la secuencia completa de una vez. La entrada es una imagen RGB (o una secuencia de ellas) y la salida es un mapa de profundidad o profundidad inversa; el campo `kind` del resultado indica si los valores son metricos (metros) o relativos (escala o desplazamiento desconocidos: `scale_invariant`, `affine_invariant`, `affine_invariant_log`, `affine_invariant_inverse`).
+El modelo sigue un esquema encoder-decoder: un codificador ViT-Small procedente de Depth Anything V2 extrae características por fotograma y una cabeza DPT con atención temporal las fusiona a lo largo del tiempo. El procesamiento se realiza en ventanas solapadas de 32 fotogramas, lo que permite cubrir vídeos de longitud arbitraria manteniendo la coherencia temporal entre fotogramas consecutivos. La entrada admite cualquier resolución H x W mayor o igual a 1, redimensionada o rellenada internamente por el modelo.
 
-Segun la model card, el entrenamiento parte del codificador de Depth Anything V2 Small y la cabeza temporal se entrena con video sintetico de profundidad junto con videos e imagenes reales pseudo-etiquetados, conforme al articulo arXiv 2501.12375. El checkpoint metrico se entrena sobre Virtual KITTI 2 (CC BY-NC-SA 3.0) e IRS, segun el README original. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni el uso de RLHF o DPO.
+Según la model card, el entrenamiento parte del codificador de Depth Anything V2 Small y entrena la cabeza temporal sobre vídeo sintético con profundidad conocida y sobre vídeos e imágenes reales pseudo-etiquetados, siguiendo el artículo arXiv 2501.12375. La variante métrica se entrena además con Virtual KITTI 2 (CC BY-NC-SA 3.0) e IRS según el README original. No se especifican en la información disponible el número de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO (no aplicables a una tarea de regresión densa como esta).
 
 ## Capacidades
 
-- Estimacion de profundidad monocular sobre video con consistencia temporal entre fotogramas.
-- Dos modos de salida: profundidad relativa (Small) y profundidad metrica en metros (Metric Small).
-- Procesamiento de videos largos mediante ventanas solapadas de 32 fotogramas.
-- Entrada de imagenes RGB de cualquier resolucion H x W >= 1; el modelo redimensiona o rellena internamente.
-- Salida de mapas de profundidad o profundidad inversa, con semantica indicada por el campo `kind`.
-- Backends `portable` y `kernels`, con kernels optimizados para CUDA.
-- Compatibilidad con `torch.compile` y TensorRT fp16 (segun los datos de rendimiento del autor).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues; es un modelo exclusivamente de vision para profundidad.
+- Estimación de profundidad monocular por fotograma con salida de mapa denso (`depth` o `inverse_depth`).
+- Consistencia temporal en vídeo gracias a la atención temporal y al procesamiento en ventanas de 32 fotogramas.
+- Dos modos de salida: relativo (`scale_invariant`, `affine_invariant`, `affine_invariant_log`, `affine_invariant_inverse`) y métrico en metros (`metric`).
+- El checkpoint métrico acepta intrínsecos de cámara opcionales mediante `model(image, intrinsics=K)` con matriz K de 3x3 en píxeles de la entrada.
+- Procesamiento de resoluciones muy altas: probado hasta 3000x4000 en fp16 con 1,8 GiB de pico asignado.
+- Dos backends: `portable` (PyTorch) y `kernels` (kernels CUDA optimizados).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades lingüísticas: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Reconstruccion 3D y mapeado denso: la profundidad metrica del checkpoint Metric Small permite generar nubes de puntos en metros a partir de video, util para SLAM y fotogrametria, con coherencia temporal que reduce el ruido entre fotogramas.
-- Efectos visuales y postproduccion: separar primer plano y fondo en video mediante profundidad temporalmente consistente evita el flickering que aparece al aplicar estimadores por imagen, facilitando rotoscopia y desenfoque de profundidad de campo sintetico.
-- Robotica y navegacion autonoma: la version metrica proporciona distancias en metros, apta para planificacion de movimiento y evitacion de obstaculos en tiempo real gracias a los 1,3-1,8 s por ventana de 32 fotogramas a 1080x1920 con el backend `kernels`.
-- Realidad aumentada y virtual: la consistencia temporal permite anclar objetos virtuales sobre superficies reales en secuencias de video sin temblor de profundidad, usando la salida relativa o metrica segun la aplicacion.
-- Analisis de video medico o industrial: la profundidad metrica sobre secuencias permite medir dimensiones fisicas en grabaciones de endoscopia o inspeccion, con la salvedad de que el modelo metrico se entreno sobre escenas de conduccion (Virtual KITTI 2) y puede generalizar de forma limitada.
-- Video volumetrico y captura de movimiento: la profundidad por fotograma coherente temporalmente sirve como entrada para reconstruccion volumetrica y seguimiento de superficies en secuencias largas.
-- Preprocesado para modelos generativos de video: mapas de profundidad estables en el tiempo como condicionamiento para difusion de video, donde la inconsistencia entre fotogramas degrada la calidad generada.
+- Reconstrucción 3D y fotogrametría a partir de vídeo: el modelo genera mapas de profundidad métricos consistentes entre fotogramas, lo que permite alimentar pipelines de estructura-from-motion o SLAM con información de escala real cuando se usa el checkpoint métrico con intrínsecos.
+- Robótica y navegación autónoma: la variante métrica produce profundidad en metros utilizable para planificación de trayectorias y evitación de obstáculos en tiempo casi real (unos 630 ms por clip de 32 fotogramas a 994x1482 con el backend de kernels).
+- Posproducción de vídeo y efectos visuales: la consistencia temporal evita el parpadeo típico de los modelos por imagen, lo que facilita la generación de máscaras de profundidad para desenfoque selectivo, composición o rotoscopia.
+- Vehículos autónomos y ADAS en entornos simulados: el modelo está entrenado con datos de Virtual KITTI 2, lo que lo hace adecuado para prototipado en datasets de conducción.
+- Digitalización de escenas y gemelos digitales: procesamiento de secuencias largas de vídeo con ventanas solapadas para reconstruir entornos completos sin cortes de escala entre segmentos.
+- Análisis de vídeo en dispositivos con GPU de consumo: con un pico de 1,2 GiB en el backend de kernels para clips de 32 fotogramas a 994x1482, cabe en tarjetas como la RTX 5060 Ti de 16 GB y permite procesamiento por lotes en estaciones de trabajo.
+- Investigación en visión por computador: punto de partida Apache-2.0 para experimentos de profundidad temporal, con verificación de integridad de pesos por SHA-256.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (como MMLU, HumanEval o GSM8K, que no aplican a un modelo de vision) en la informacion disponible. Los unicos datos proporcionados son de velocidad y memoria, medidos por el autor en una RTX 5060 Ti de 16 GB:
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K y similares no aplican a un modelo de profundidad). La model card sí incluye mediciones de latencia y memoria:
 
-| Modelo | Entrada | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico kernels (MiB alloc/reserved) |
+| Escenario | Modelo | Tiempo original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico kernels (MiB asignada/reservada) |
 |---|---|---|---|---|---|---|
-| video-depth-anything-metric-s | 1080x1920 (TUM fr1_room) | 10776 | 2005 | 1848 | 5,8x | 8208 / 8630 |
-| video-depth-anything-s | 1080x1920 (TUM fr1_room) | 11626 | 1434 | 1284 | 9,1x | 8204 / 8782 |
+| Imagen 994x1482 | metric-s | 1812 | 161 | 61,8 | 23,3x | 852 / 1146 |
+| Imagen 994x1482 | s | 1814 | 161 | 62,2 | 23,2x | 852 / 1146 |
+| Clip 32x994x1482 | metric-s | 3900 | 822 | 627 | 4,8x | 1259 / 1636 |
+| Clip 32x994x1482 | s | 4175 | 824 | 629 | 4,9x | 1259 / 1636 |
+| TUM RGB-D 88x1080x1920 | metric-s | 11337 | 1423 | 1232 | 8,7x | 6288 / 6466 |
+| TUM RGB-D 88x1080x1920 | s | 12158 | 1423 | 1233 | 9,4x | 6288 / 6486 |
 
-| Modelo | Carga (s) portable | Primera llamada (s) portable | Primera llamada (s) kernels |
-|---|---|---|---|
-| video-depth-anything-metric-s | 0,51 (1080x1920) | 2,33 (1080x1920) | 0,43 (480x640) |
-| video-depth-anything-s | 0,18 (1080x1920) | 1,46 (1080x1920) | 1,30 (1080x1920) |
+Mediciones realizadas en una RTX 5060 Ti de 16 GB con precisión fp16 en los backends portable y kernels.
 
-Para `video-depth-anything-s` a 1080x1920, el autor reporta 1434 ms con backend portable, 1314 ms con `torch.compile` y 524 ms con TensorRT fp16. La resolucion de entrada probada hasta 3000x4000 consume 1,8 GiB pico asignada (3,5 GiB reservada) en fp16 con el backend portable.
+## Requisitos de hardware
+
+- VRAM estimada: aproximadamente 1,2 GiB de pico para clips de 32 fotogramas a 994x1482 con el backend de kernels; unos 6,3 GiB para secuencias de 88 fotogramas a 1080x1920; 1,8 GiB de pico asignado para una imagen única a 3000x4000 en fp16.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probada por el autor), RTX 4090, A100, H100. Cualquier GPU con al menos 4-8 GB de VRAM puede ejecutar los casos de uso típicos.
+- Cabe en GPU de consumo: sí, con holgura en tarjetas de 8 GB o más para resoluciones y clips habituales.
+- Opciones de despliegue: el paquete `fastforks` (backends `portable` y `kernels`), o el código original de DepthAnything/Video-Depth-Anything con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 61,8 ms por imagen 994x1482 y 627 ms por clip de 32 fotogramas a la misma resolución con kernels; 1232 ms para 88 fotogramas a 1080x1920.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Consistencia temporal | Salida metrica | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto temporal | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Video Depth Anything Small (este) | Video, profundidad monocular | Si (ventanas de 32 fotogramas) | Si (checkpoint Metric Small) | Apache-2.0 | Pesos en HF (depth-anything) |
-| Depth Anything V2 Small | Imagen, profundidad monocular | No | No (relativa) | Apache-2.0 (Small) | Pesos en HF |
-| Metric3D v2 (ViT-Large) | Imagen, profundidad metrica | No | Si (requiere intrinsics) | no disponible en la informacion | Pesos en HF |
-| UniDepth v2 (ViT-L14) | Imagen, profundidad metrica | No | Si (estima camara) | no disponible en la informacion | Pesos en HF |
+| Video Depth Anything Small (esta ficha) | ViT-Small + DPT temporal | ventanas de 32 fotogramas | profundidad relativa y métrica | Apache-2.0 | Hugging Face (pesos en depth-anything) |
+| Video Depth Anything Base/Large | ViT-B / ViT-L + DPT temporal | ventanas de 32 fotogramas | profundidad relativa y métrica | CC-BY-NC-4.0 | Hugging Face (depth-anything) |
+| Depth Anything V2 Small | ViT-Small + DPT | por imagen (sin atencion temporal) | profundidad relativa y métrica | Apache-2.0 | Hugging Face (depth-anything) |
+| Metric3D v2 ViT-Large | ViT-Large | por imagen | profundidad métrica | no disponible en la informacion | Hugging Face |
 
-La ventaja diferencial de Video Depth Anything frente a los estimadores por imagen es la coherencia temporal; frente a Metric3D y UniDepth, que ofrecen profundidad metrica por imagen con estimacion o uso de parametros intrinsecos, Video Depth Anything Metric Small ofrece metricas por ventana temporal sin necesidad de intrinsecos en la interfaz (segun la model card, `zoedepth-nk` y los modelos relativos no toman intrinsecos).
+La comparativa con modelos de otras familias (por ejemplo, UniDepth v2 o Depth Pro) no está disponible en la información proporcionada. Frente a Depth Anything V2, la ventaja de Video Depth Anything es la consistencia temporal; frente a las variantes Base y Large del mismo modelo, la Small es la única con licencia Apache-2.0.
 
 ## Limitaciones y advertencias
 
-- Solo se incluyen los checkpoints Small (relativo y metrico); las variantes Base y Large son CC-BY-NC-4.0 y no estan disponibles en este repositorio, por lo que no se puede usar comercialmente esa gama superior desde aqui.
-- El checkpoint metrico se entreno sobre Virtual KITTI 2 (CC BY-NC-SA 3.0) e IRS; aunque los pesos se distribuyen como Apache-2.0, conviene revisar las implicaciones de los datos de entrenamiento antes de un uso comercial.
-- El modelo relativo produce profundidad con escala o desplazamiento desconocidos; no sirve para mediciones en metros sin calibracion adicional.
-- El modelo metrico esta entrenado sobre escenas de conduccion sinteticas; su generalizacion a otros dominios (interiores, medicina, industria) puede degradarse.
-- Procesamiento en ventanas de 32 fotogramas: la coherencia temporal entre ventanas consecutivas no esta cuantificada en la informacion disponible; pueden aparecer discontinuidades en los solapes.
-- Este repositorio no aloja pesos: depende de la libreria fastforks y de la descarga desde los repositorios de los autores, con verificacion SHA-256.
-- El tier indicado por el autor es "experimental"; no hay benchmarks de calidad publicados en la informacion disponible.
-- No se documentan sesgos especificos ni tasas de alucinacion; al ser un modelo de vision, el riesgo principal es la profundidad incorrecta en superficies reflectantes, transparentes o texturas repetitivas, comun en estimadores monoculares.
-- La licencia del codigo original se registra tal cual como paquete de uso de investigacion; conviene verificar los ficheros LICENSE antes de otros usos.
+- Solo los checkpoints Small (relativo y métrico) son Apache-2.0; los checkpoints Base y Large son CC-BY-NC-4.0 y no están incluidos en este repositorio.
+- El checkpoint métrico se entrenó con Virtual KITTI 2, cuya licencia es CC BY-NC-SA 3.0, lo que puede condicionar el uso comercial según la interpretación de la licencia de los datos de entrenamiento.
+- El modelo métrico requiere intrínsecos de cámara para producir metros correctos cuando la focal real difiere de la asumida; sin `intrinsics=` se asume una focal de 300 píxeles, incorrecta para cámaras reales.
+- La salida relativa no tiene escala ni desplazamiento conocidos; no debe interpretarse como metros.
+- El procesamiento en ventanas de 32 fotogramas puede introducir discontinuidades en los bordes de ventana si el solapamiento no es suficiente en escenas con movimiento rápido.
+- No es un modelo lingüístico: no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No se han publicado métricas de precisión (RMSE, delta1, etc.) en la información disponible, por lo que no es posible cuantificar la calidad de la profundidad frente a alternativas.
+- El repositorio de integración es experimental (tier: experimental) y no aloja los pesos; depende de la disponibilidad de los repositorios originales de depth-anything.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/video-depth-anything
-- Repositorio de codigo fastforks: https://github.com/kleinicke/fastforks
+- Repositorio de integración en Hugging Face: https://huggingface.co/fastforks/video-depth-anything
+- Pesos del checkpoint relativo Small: https://huggingface.co/depth-anything/Video-Depth-Anything-Small
+- Pesos del checkpoint métrico Small: https://huggingface.co/depth-anything/Metric-Video-Depth-Anything-Small
+- Código de fastforks: https://github.com/kleinicke/fastforks
 - Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original Video Depth Anything: https://github.com/DepthAnything/Video-Depth-Anything (commit `4f5ae23172ba`)
-- Pesos Metric Small: https://huggingface.co/depth-anything/Metric-Video-Depth-Anything-Small
-- Pesos Small relativo: https://huggingface.co/depth-anything/Video-Depth-Anything-Small
-- Articulo: arXiv 2501.12375 (Chen et al., CVPR 2025)
-- Fichero de hashes SHA-256: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/video_depth_anything/card.toml
+- Código original de Video Depth Anything: https://github.com/DepthAnything/Video-Depth-Anything
+- Artículo (arXiv 2501.12375): https://arxiv.org/abs/2501.12375
+- Licencia del código original: https://github.com/DepthAnything/Video-Depth-Anything/blob/4f5ae23172ba60fd7bc11ef671cca678842c7072/LICENSE

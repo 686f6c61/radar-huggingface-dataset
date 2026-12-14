@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "The Private Jet Airline | Aero™",
-      "url": "https://aero.com/",
-      "snippet": "Wherever you choose to wander, fly in signature Aero style. Jet to a collection of sought-after leisure destinations on our scheduled …Read more"
-    },
-    {
-      "title": "Aero - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Aero",
-      "snippet": "Aero is a Greek prefix relating to flight and air. In British English, it is used as an adjective related to flight (e.g., as a shortened …"
-    },
-    {
-      "title": "Actualités Aéronautiques 2026 - Aerobuzz",
-      "url": "https://www.aerobuzz.fr/",
-      "snippet": "18 hours ago · Journal de référence sur l’actualité aéronautique : aviation civile, militaire, d’affaires, innovations et reportages pour …"
-    },
-    {
-      "title": "Aero (American airline) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Aero_(American_airline)",
-      "snippet": "Aero, legally Aero Technologies, Inc., is an American air carrier headquartered in Van Nuys, California. The airline operates point-to …"
-    },
-    {
-      "title": "boutique.aero",
-      "url": "https://boutique.aero/",
-      "snippet": "boutique.aero, la boutique aéronautique de tous les pilotes et passionnés d'aviation."
-    }
-  ]
+  "sources": []
 }

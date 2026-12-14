@@ -5,7 +5,7 @@
   "author": "barozp",
   "url": "https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-4bit",
   "created_at": "2026-08-24T11:48:19.000Z",
-  "updated_at": "2026-08-24T12:32:23.000Z",
+  "updated_at": "2026-12-14T01:26:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -16,20 +16,17 @@
     "safetensors",
     "qwen3_5",
     "mtplx",
-    "qwen",
-    "qwen3",
-    "reasoning",
-    "opus-distill",
-    "vision",
-    "quantized",
-    "v2",
     "4-bit",
-    "speculative-decoding",
+    "qwen3.8",
+    "opus-distill",
+    "reasoning",
     "mtp",
+    "speculative-decoding",
+    "vision",
     "image-text-to-text",
     "conversational",
-    "base_model:barozp/Qwen3.8-27B-Opus-Distill-v2",
-    "base_model:quantized:barozp/Qwen3.8-27B-Opus-Distill-v2",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:quantized:Qwen/Qwen3.8-27B",
     "license:apache-2.0",
     "region:us"
   ],
@@ -41,7 +38,7 @@
   "storage_bytes": 16923930466,
   "storage_human": "16.9 GB",
   "context_length": null,
-  "base_model": "barozp/Qwen3.8-27B-Opus-Distill-v2",
+  "base_model": "barozp/Qwen3.8-27B-Opus-Distill-v2, Qwen/Qwen3.8-27B",
   "formats": [
     "mlx",
     "safetensors"
@@ -55,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit · Hugging Face",
-      "url": "https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit",
-      "snippet": "Instructions to use barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "barozp/Qwen3.8-27B-Opus-Distill-v2-FP8 · Hugging Face",
-      "url": "https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-FP8",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen3.8 27B Opus Distill V2 by barozp - LLM Explorer",
-      "url": "https://llm-explorer.com/model/barozp%2FQwen3.8-27B-Opus-Distill-v2,TivRcrdkZPhiVUwzUCZa9",
-      "snippet": "Rank the Qwen3.8 27B Opus Distill V2 capabilities Have you tried this model? Rate its performance — this feedback helps the ML community find the right model for their needs."
-    },
-    {
-      "title": "barozp/Qwen3.8-27B-Opus-Distill • hfviewer",
-      "url": "https://hfviewer.com/barozp/Qwen3.8-27B-Opus-Distill",
-      "snippet": "A Qwen3.5-family multimodal text-generation model from the XORTRON Criminal Computing project, fine-tuned from a DavidAU Qwen3.6 27B Fable Fusion base as an AI-safety and alignment research experiment. An action-conditioned world model for Counter-Strike 2 that takes keyboard and mouse actions and imagines the next frames."
-    },
-    {
-      "title": "GitHub - qwen3-8-27b/qwen3-8-27b: Run Qwen3.8-27B locally in one click ...",
-      "url": "https://github.com/qwen3-8-27b/qwen3-8-27b/tree/main/",
-      "snippet": "Here&#x27;s the part that sounds too good: a fully local, open-weight model that matches Claude Opus 4.6 Max on coding — and beats it on several benchmarks — small enough to run on the graphics card you already game on. Qwen3.8-27B is Alibaba&#x27;s new local coding model, and this is the one-click installer that gets it running on your machine without a single terminal command, quantization ..."
-    }
-  ]
+  "sources": []
 }

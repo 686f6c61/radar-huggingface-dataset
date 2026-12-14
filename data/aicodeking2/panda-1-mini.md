@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Panda-1-Mini es un ajuste fino del modelo base thinkingmachines/Inkling-2-Mini, desarrollado por aicodeking2 (Bambooed / Panda Models), orientado a la reescritura de texto con estilo humano, la escritura breve, el registro adaptativo y el chat de acompanamiento. El modelo parte de Inkling-2-Mini y se alinea mediante SMPO (una variante de optimizacion por preferencias), con el objetivo de producir textos que suenen mas naturales y menos "artificiales" que los del modelo base, especialmente en tareas de reescritura y generacion creativa corta.
+Panda-1-Mini · Halo R4 es un ajuste fino del modelo base Inkling-2-Mini de Thinking Machines, publicado por el colectivo Bambooed / Panda Models bajo licencia Apache-2.0. Se trata de un modelo orientado a generacion de texto en ingles para tareas de redaccion, edicion y conversacion, distribuido como un merge empaquetado para vLLM con el adaptador R4 fusionado en los pesos de atencion, junto con un adaptador LoRA independiente para cargar sobre el modelo base original.
 
-El repositorio contiene dos artefactos: en la raiz, los pesos fusionados en bf16 listos para vLLM o transformers (no requiere el modelo base); y en el subdirectorio `adapter/`, el adaptador LoRA original para aplicarlo sobre Inkling-2-Mini. El modelo tiene 26.388.646.440 parametros (unos 26,4 mil millones) y un tamano de repositorio de 19,6 GB.
+El modelo parte de Inkling-2-Mini, cuyo tamano exacto, arquitectura detallada y longitud de contexto nativa no se especifican en la informacion disponible. La model card documenta la plantilla de chat del modelo base, que por defecto usa un nivel de esfuerzo de razonamiento de 0.9 y omite el prefijo del asistente; el ajuste R4 se evaluo con esfuerzo cero y un prefijo de asistente anadido manualmente, lo que implica que las peticiones por defecto pueden diferir del comportamiento evaluado.
 
-Es relevante ahora porque aborda un nicho concreto: la generacion de texto con registro humano y la escritura creativa corta, un area donde los modelos base suelen producir salidas mas largas y con mayor "slop" (artificialidad). No obstante, sus propios benchmarks muestran un compromiso claro: mejora el estilo y el registro a costa de una peor preservacion del significado en algunos conjuntos de evaluacion.
+Su relevancia es limitada y acotada: es un experimento de ajuste fino con LoRA (rank 16, alpha 32, tres epocas sobre 340 ejemplos sinteticos y 60 ejemplos seleccionados de OpenAssistant) que mejora sobre un adaptador previo del mismo autor en las comprobaciones automatizadas, pero que segun la propia evaluacion del autor pierde frente al modelo base en fidelidad y en juicio global. Es, por tanto, un artefacto de investigacion mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Inkling-2-Mini); ajuste LoRA sobre la torre de texto (`self_attn`) |
-| Parametros totales | 26.388.646.440 (26,4 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el quickstart sugiere `--max-model-len 8192` |
-| Tipos de cuantizacion | 8-bit (tag `modelopt`); pesos fusionados en bf16; adaptador LoRA |
-| Idiomas soportados | ingles (en) |
-| Licencia | MIT con atribucion de modelo y pesos (`mit-attribution-panda`), sujeta ademas a la licencia de Inkling-2-Mini |
-| Formato de pesos | safetensors (bf16 fusionado en la raiz); adaptador LoRA en `adapter/` |
+| Arquitectura | no disponible (modelo base Inkling-2-Mini; pesos empaquetados para vLLM) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `--max-model-len 8192` |
+| Tipos de cuantizacion | no disponible (la model card menciona BF16 para la evaluacion; el repo incluye etiqueta 8-bit/modelopt) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache-2.0 (con terminos de atribucion de Panda para contribuciones previas) |
+| Formato de pesos | safetensors (merge empaquetado para vLLM) y adaptador PEFT/LoRA en subcarpeta `adapter/` |
 
 ## Arquitectura y entrenamiento
 
-Panda-1-Mini se construye sobre thinkingmachines/Inkling-2-Mini mediante un adaptador LoRA con `r=64`, `alpha=128`, dropout 0.0, aplicado unicamente a las capas `self_attn` de la torre de texto. El objetivo de alineacion es SMPO con `beta=0.70` y `target_margin=0.25` (programado desde 0.10), con `chosen_sft_ratio=1.0`. El entrenamiento uso `lr=1.5e-5`, una epoca y `max_length=4096`.
+No se detalla la arquitectura interna en la informacion proporcionada; el modelo deriva de Inkling-2-Mini de Thinking Machines, fijado en la revision `fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`. El artefacto principal es un merge del adaptador R4 (checkpoint 150, rank 16, alpha 32) fusionado una sola vez en los pesos de atencion del modelo base, empaquetado para servirse con vLLM. Ademas se ofrece el adaptador LoRA independiente para cargar con PEFT sobre el modelo base original en el entorno Halo 1.3.0.
 
-Los datos de entrenamiento son pares de preferencia por destilacion de la familia Panda-1 (conjunto `panda1_mini`). El resultado se distribuye como pesos fusionados en bf16 (listos para vLLM o transformers sin necesidad del modelo base) y tambien como adaptador LoRA para aplicarlo sobre Inkling-2-Mini con PEFT. No se detalla en la informacion disponible la composicion exacta del dataset ni el numero de tokens de entrenamiento.
+El entrenamiento uso 340 ejemplos sinteticos generados por GPT-6.3-Astra y 60 ejemplos seleccionados de OpenAssistant, durante tres epocas. No se documentan el volumen total de tokens, la composicion detallada del dataset ni si hubo RLHF o DPO. La model card advierte explicitamente que el benchmark y el material sintetico de entrenamiento fueron generados por el mismo modelo, lo que introduce un riesgo de sesgo compartido, y que no participaron evaluadores humanos.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, `conversational`).
-- Reescritura de texto con estilo humano-natural (objetivo principal del ajuste).
-- Escritura creativa breve y escritura corta.
-- Registro adaptativo: ajusta el tono segun el contexto (evaluado en suites de "adaptive EQ" y "wit companion").
-- Chat de acompanamiento (companion chat).
-- Soporte de plantilla de chat (`apply_chat_template`) e integracion con la API compatible de OpenAI via vLLM.
-- Capacidad multimodal declarada en los tags (`image-text-to-text`), aunque la model card se centra en texto y no detalla el uso de vision.
-- Idiomas: solo ingles declarado.
+- Generacion de texto en ingles para redaccion creativa y reescritura.
+- Edicion de texto y conversacion multi-turno.
+- Conversacion con plantilla de chat compatible con `transformers` y vLLM.
+- Control del nivel de esfuerzo de razonamiento mediante el parametro `reasoning_effort` de la plantilla (el ajuste se evaluo con esfuerzo cero).
+- Soporte de tool calling, function calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o modo thinking explicito: no disponible en la informacion proporcionada.
+- Multilingue: limitado a ingles segun la model card.
 
 ## Casos de uso
 
-- Reescritura de contenido para marketing y blogs: el modelo transforma borradores en textos con registro mas natural, aprovechando su ventaja en "human rewrite score" (81,273 frente a 3,429 en heldout100).
-- Generacion de textos cortos para redes sociales y mensajeria: su tendencia a salidas breves (media de 41,4 palabras frente a 598,4 del base) encaja en formatos de mensaje corto.
-- Asistencia de escritura creativa: relatos breves, dialogos y textos de tono ligero, con un "mean slop" de 0,0050 (frente a 0,0501 del base).
-- Chat de acompanamiento y asistente conversacional: registros adaptativos con tasa de acierto de 1,000 en adaptive EQ y 0,792 en wit companion.
-- Ajuste de tono en atencion al cliente: reescritura de respuestas para que suenen mas humanas y empaticas, manteniendo el registro adecuado.
-- Prototipado rapido con vLLM: despliegue mediante `vllm serve` con nombre de modelo servido y consumo via cliente compatible con OpenAI.
-- Experimentacion con adaptadores LoRA: aplicacion del adaptador sobre Inkling-2-Mini con PEFT para estudiar el efecto del ajuste SMPO.
+- Redaccion asistida de textos breves en ingles: el modelo fue ajustado sobre ejemplos de escritura y puede generar borradores de parrafos o mensajes cortos, aunque la evaluacion muestra que el modelo base obtiene mejor fidelidad.
+- Reescritura y edicion de borradores: el adaptador se entreno con ejemplos de edicion y puede reformular texto existente, con la advertencia de que puede perder detalles segun la propia evaluacion.
+- Conversacion de proposito general en ingles: soporta plantilla de chat multi-turno alternando mensajes de usuario y asistente, terminando en un mensaje de usuario.
+- Prototipado e investigacion de ajustes LoRA: el repositorio incluye el adaptador independiente y el codigo de entrenamiento, lo que permite reproducir o modificar el ajuste sobre el modelo base.
+- Experimentacion con despliegue vLLM: el merge empaquetado se sirve directamente con `vllm serve`, util para probar pipelines de inferencia con modelos ajustados.
+- Evaluacion comparativa de tecnicas de merge: sirve como caso de estudio de fusion de adaptadores en pesos de atencion y de sus efectos medidos frente al modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados de la model card (reescritura con semillas 42/43/44, temperatura 0,85; otras suites con semilla 42; evaluado como modelo fusionado):
+La model card reporta una evaluacion propia con 42 prompts reservados (14 de escritura, 14 de edicion y 14 de conversacion) ejecutados con semillas 42, 43 y 44, comparando el adaptador R4 con el adaptador Mini anterior y con el modelo base.
 
-| Suite | Metrica | Panda-1-Mini | Base Inkling-2-Mini |
-|---|---|---|---|
-| frozen20 | human rewrite score | 13,213 | 0,804 |
-| frozen20 | NLI pass rate | 0,183 | 0,767 |
-| heldout100 | human rewrite score | 81,273 | 3,429 |
-| heldout100 | NLI pass rate | 0,940 | 0,840 |
-| universal writing (20) | mean slop (menor es mejor) | 0,0050 | 0,0501 |
-| adaptive EQ (30) | register pass rate | 1,000 | 0,833 |
-| wit companion (24) | register pass rate | 0,792 | 0,708 |
-| Panda identity (20) | overall pass rate | 0,800 | 0,400 |
-| long context (16) | overall pass rate | 0,750 | 0,438 |
+| Comprobaciones automatizadas | Respuestas limpias |
+|---|---:|
+| R4 | 88/126 |
+| Adaptador Mini anterior | 33/126 |
+| Modelo base | 87/126 |
 
-No hay resultados de Pangram para este modelo (0 elementos puntuados en `pangram_panda1_family_4models.json`).
+| Revision ciega por IA, por prompt | Victorias R4 | Derrotas R4 | Empates | Ninguno |
+|---|---:|---:|---:|---:|
+| Global frente al adaptador Mini anterior | 39 | 0 | 1 | 2 |
+| Global frente al modelo base | 11 | 23 | 7 | 1 |
+| Fidelidad frente al modelo base | 9 | 26 | 6 | 1 |
+| Prosa frente al modelo base | 23 | 15 | 4 | 0 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La propia model card advierte que la muestra es pequena, que el juez fue el mismo modelo que genero los datos sinteticos y que no hubo evaluadores humanos, por lo que estos resultados no permiten establecer superioridad general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 26,4 mil millones de parametros en bf16, se requieren aproximadamente 53 GB de VRAM solo para pesos; en 8-bit, alrededor de 27 GB; en cuantizaciones de 4 bits (no confirmadas para este modelo) rondaria los 14-16 GB.
-- GPU recomendadas: para bf16, A100 80 GB o H100; para 8-bit, A100 40 GB o H100. En consumer GPU, una RTX 4090 (24 GB) no admite bf16 completo, y en 8-bit queda muy justa.
-- Cabe en consumer GPU solo con cuantizacion agresiva (4 bits), no documentada en la model card.
-- Opciones de despliegue: vLLM (`vllm serve aicodeking2/panda-1-mini --served-model-name panda-1-mini --max-model-len 8192`), transformers con `AutoModelForCausalLM`, y PEFT para el adaptador LoRA sobre el modelo base.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible. El recuento de parametros del repositorio no esta verificado y no debe inferirse el tamano a partir del peso de los ficheros (39.2 GB en el repo, que incluye merge y adaptador).
+- GPU recomendadas: no disponible en la informacion proporcionada; la evaluacion uso BF16 con `device_map` en una sola GPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM (con una build que soporte Inkling-2-Mini y sus pesos empaquetados) y PEFT sobre el modelo base en el entorno Halo 1.3.0. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Panda-1-Mini | 26,4 mil millones | no disponible (quickstart 8192) | Reescritura humano-natural, escritura creativa | MIT con atribucion (`mit-attribution-panda`) | Hugging Face (aicodeking2/panda-1-mini) |
-| Inkling-2-Mini (base) | no disponible | no disponible | Modelo base generalista | Licencia de thinkingmachines | Hugging Face (thinkingmachines/Inkling-2-Mini) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Panda-1-Mini · Halo R4 | no disponible | no disponible | Apache-2.0 | Hugging Face | Ajuste LoRA sobre Inkling-2-Mini; evaluacion propia limitada |
+| Adaptador Mini anterior (mismo autor) | no disponible | no disponible | Apache-2.0 | Hugging Face (revision `aa1297862620a6d2adc42c655743966eb9edc4cb`) | Peor resultado en comprobaciones automatizadas (33/126 frente a 88/126) |
+| Inkling-2-Mini (Thinking Machines) | no disponible | no disponible | Apache-2.0 | Hugging Face | Modelo base; gana en juicio global y fidelidad segun la evaluacion del autor |
 
-La model card solo proporciona comparacion directa con su modelo base; no se identifican en la informacion disponible otras alternativas comparables de la misma categoria.
+No se dispone de datos suficientes para comparar con alternativas de otros desarrolladores de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Debil preservacion del significado en frozen20: NLI pass rate de 0,183 frente a 0,767 del base, con human rewrite score bajo (13,213). Usar Panda-1 cuando la fidelidad de la reescritura sea critica.
-- Salidas mucho mas cortas que el base: media de 41,4 palabras frente a 598,4 en universal writing.
-- Caida en recuperacion de aguja en contexto largo (0,750 frente a 1,000 del base), aunque la tasa global de acierto suba.
-- Sin resultados de Pangram; conjuntos de evaluacion pequenos.
-- Solo ingles: no soporta otros idiomas de forma declarada.
-- Hereda los sesgos del modelo base.
-- Licencia restrictiva en la practica: el uso publico, derivados, fusiones o cuantizaciones deben nombrar visiblemente Panda-1-Mini y enlazar a la pagina de Hugging Face y a bambooed.ai, ademas de cumplir la licencia de Inkling-2-Mini.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- La capacidad multimodal (`image-text-to-text`) aparece en los tags pero no se documenta su uso; conviene verificarla antes de emplearla en produccion.
+- Solo soporta ingles; no se documentan capacidades multilingues.
+- Riesgo de alucinacion y de perdida de detalles: en la revision ciega, el modelo base gano en fidelidad (26 derrotas frente a 9 victorias de R4).
+- La evaluacion es debil: 42 prompts, tres semillas, juez automatico generado por el mismo modelo que produjo los datos de entrenamiento y ausencia de evaluadores humanos.
+- La plantilla de chat por defecto usa esfuerzo 0.9 y omite el prefijo del asistente; para reproducir la evaluacion hay que fijar el esfuerzo a cero y anadir manualmente el prefijo, enviando IDs directamente a `/v1/completions`.
+- No se deben aplicar adaptadores LoRA adicionales sobre el merge empaquetado; el adaptador debe cargarse sobre el modelo base fijado en la revision indicada.
+- La licencia Apache-2.0 convive con terminos de atribucion de Panda para las contribuciones previas: el uso publico de esas contribuciones exige credito visible a Panda-1-Mini y enlace al repositorio y a bambooed.ai.
+- El recuento de parametros del repositorio no esta verificado; no debe usarse para estimar VRAM ni rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aicodeking2/panda-1-mini
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Sitio web del autor: https://bambooed.ai
-- Licencia: LICENSE (incluido en el repositorio)
+- Modelo base Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9
+- Revision anterior del adaptador Mini: https://huggingface.co/aicodeking2/panda-1-mini/tree/aa1297862620a6d2adc42c655743966eb9edc4cb
+- Release White Circle Halo (adaptador R4 independiente): https://huggingface.co/aicodeking2/panda-1-mini-halo/tree/5f64360a001f58928f6c3c0a220bc5add0d5436a
+- Dataset de entrenamiento: https://huggingface.co/datasets/aicodeking2/panda-1-mini-halo-data
+- Codigo de entrenamiento: https://github.com/aicodeking/halo/tree/work/competition/panda_mini
+- Sitio del autor: https://bambooed.ai

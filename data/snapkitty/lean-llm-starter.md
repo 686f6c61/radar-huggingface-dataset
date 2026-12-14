@@ -2,77 +2,94 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/lean-llm-starter` no es un modelo de lenguaje, sino un harness de verificación determinista para Lean 4 que trata al LLM como un motor de propuestas no confiable y a Lean 4 como el kernel de verificación formal confiable. Desarrollado por Snapkitty Collective, su objetivo es garantizar que las salidas generadas por un LLM sean comprobadas formalmente antes de aceptarlas o rechazarlas, mediante un pipeline que sella los resultados en almacenamiento WORM (Write Once Read Many) o los descarta.
+Lean LLM Starter es un repositorio publicado en Hugging Face por el usuario Snapkitty que no contiene pesos de un modelo de lenguaje, sino un arnés de verificación determinista para demostraciones matemáticas generadas por LLM. El sistema trata al modelo como un motor de propuestas no fiable y a Lean 4 como núcleo de verificación fiable: el LLM sugiere artefactos de demostración, una capa Prolog aplica reglas de autorización y política de ejecución, y el kernel de Lean 4 parsea y type-checkea la demostración. Solo se acepta una demostración cuando Lean la valida, nunca porque el modelo afirme que es correcta.
 
-El proyecto se presenta como una infraestructura de "IA soberana" que integra agentes con semillas cuánticas, razonamiento sellado WORM y LLM descompuestos en NAND. No contiene pesos ni arquitectura de red neuronal; es un conjunto de scripts, documentación y configuración de entorno reproducible (Docker Compose) para evaluar LLM en tareas de verificación formal. Su relevancia radica en ofrecer un enfoque determinista y auditable para el uso de LLM en entornos donde la corrección lógica es crítica, como matemáticas, criptografía o contratos inteligentes.
+El paquete incluye el kernel de verificación en Lean 4, un esquema JSON de demostraciones al estilo Granite, guardas contra sintaxis de Lean 3 y contra el uso de `sorry`, una capa de autorización y reintentos en Prolog, un servidor de inferencia dockerizado, un arnés de evaluación tipo MiniF2F y un diseño de salida de verificación preparada para registros WORM. La inferencia es intencionadamente no fiable y puede usar Granite, Llemma, servidores compatibles con llama.cpp o backends compatibles con vLLM.
+
+Es relevante ahora porque aborda uno de los puntos débiles de los LLM en matemáticas: la imposibilidad de confiar en su salida. En lugar de mejorar la generación, el proyecto impone una frontera de confianza estricta y auditable, lo que lo hace adecuado para pipelines donde la corrección formal es un requisito y no una aspiración. No se publican parámetros, contexto ni benchmarks del modelo de inferencia, porque el artefacto distribuido es el arnés, no un modelo entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de red neuronal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | sovereign-source-license-v2 |
-| Formato de pesos | no aplicable (repositorio de codigo y scripts) |
+| Arquitectura | No aplica al artefacto: arnés de verificación (Lean 4 + Prolog + servidor de inferencia); el LLM subyacente es intercambiable (Granite, Llemma, llama.cpp, vLLM) |
+| Parametros totales | No disponible (el repositorio no distribuye pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (depende del backend de inferencia elegido) |
+| Tipos de cuantizacion | No disponible (depende del backend; se menciona compatibilidad con llama.cpp) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | MPL-2.0 |
+| Formato de pesos | No disponible; el repositorio contiene código Lean 4, Prolog, Python, Dockerfiles y fixtures JSONL |
 
 ## Arquitectura y entrenamiento
 
-El proyecto define una arquitectura de pipeline en lugar de una red neuronal. El flujo es el siguiente: la intencion del operador se convierte en un prompt mediante un constructor de prompts; ese prompt se envia a un LLM externo que actua como generador de propuestas no confiables; la propuesta generada se pasa al verificador de tipos de Lean 4, que actua como kernel confiable; finalmente, el resultado se sella en almacenamiento WORM o se rechaza. Este diseno garantiza que cualquier salida que supere la verificacion de Lean 4 sea logicamente valida, independientemente de la fiabilidad del LLM subyacente.
+El proyecto no entrena un modelo. Define una arquitectura de sistema en tres capas con separación explícita de responsabilidades. La capa Lean 4 actúa como kernel matemático fiable: parsea los artefactos de demostración generados, valida la estructura del teorema, rechaza sintaxis no soportada, bloquea `sorry`, rechaza sintaxis malformada de Lean 3, type-checkea las demostraciones enviadas y produce resultados de verificación deterministas. La capa Prolog es la superficie de gobernanza: comprueba autorizaciones, valida esquemas, controla reintentos, enruta la verificación, aplica políticas de ejecución y rechaza ejecuciones no autorizadas. La capa de inferencia es no fiable por diseño y solo propone pasos de demostración en el esquema esperado.
 
-No se especifican datos de entrenamiento ni proceso de ajuste, ya que no se trata de un modelo entrenado. El repositorio incluye un directorio `eval/` con el harness de evaluacion y sus requisitos, un directorio `docs/` con guias de publicacion y un mapa del repositorio, y un `docker-compose.yml` para reproducir el entorno. No hay innovaciones en arquitectura de redes neuronales, pero si en el enfoque de verificacion determinista y sellado de resultados.
+El flujo es: intención del operador, puerta de autorización en Prolog, propuesta de demostración del LLM, validación de esquema, parseo y verificación en Lean 4, y salida de artefacto verificado o rechazo determinista. El esquema JSON de artefactos incluye campos como `id`, `statement`, `context`, `tacticHint` y `meta`, con firma de operador Ed25519, límite de pasos (`maxSteps`) y una lista blanca de tácticas permitidas (`rw`, `simp_all`, `norm_num`, `linarith`, `nlinarith`, `aesop`, `apply`, `exact`, `intro`, `cases`, `induction`, `constructor`, `field_simp`, `ring_nf`, `omega`). No se documentan datos de entrenamiento, número de tokens, RLHF ni DPO porque no hay modelo entrenado en el paquete.
 
 ## Capacidades
 
-- Verificacion formal de proposiciones y pruebas generadas por LLM usando Lean 4 como comprobador de tipos.
-- Generacion de pruebas Lean 4 asistida por LLM con validacion automatica.
-- Evaluacion determinista de LLM en tareas de razonamiento logico y matematico.
-- Sellado WORM de resultados verificados para trazabilidad y auditoria.
-- Integracion con cualquier LLM de generacion de texto via pipeline de texto (pipeline_tag: text-generation).
-- Soporte para entornos reproducibles mediante Docker Compose.
-- Compatible con endpoints de Hugging Face (endpoints_compatible: true).
+- Verificación formal determinista de demostraciones generadas por LLM mediante type-checking en Lean 4.
+- Rechazo explícito de `sorry` y de sintaxis de Lean 3, lo que evita aceptar demostraciones incompletas o incompatibles.
+- Validación de esquema JSON antes de invocar el kernel, con campos obligatorios y lista blanca de tácticas.
+- Autorización y control de ejecución mediante Prolog, con firma de operador Ed25519 en los metadatos.
+- Bucle de reintentos configurable (por ejemplo, tres intentos) para propuestas fallidas.
+- Arnés de evaluación tipo MiniF2F con fixture JSONL de teoremas de muestra.
+- Servidor de inferencia dockerizado y compatible con backends locales (Granite, Llemma, llama.cpp, vLLM).
+- Generación de resultados de verificación exportables a registros de auditoría WORM.
+- No incluye capacidades multimodales, de audio ni de tool calling genérico; su interfaz es el esquema de demostración y el kernel Lean.
 
 ## Casos de uso
 
-- Verificacion de teoremas matematicos: el harness permite que un LLM proponga demostraciones en Lean 4 y que el verificador formal las acepte o rechace, acelerando el trabajo de matematicos que quieran validar conjeturas.
-- Generacion de codigo formalmente verificado: en proyectos de software critico, se puede usar para generar funciones o contratos inteligentes con pruebas de correccion adjuntas, garantizando propiedades como ausencia de desbordamiento o invariantes.
-- Auditoria de razonamiento de LLM: empresas que necesiten evidencia objetiva de que un modelo no alucina en dominios formales pueden usar el harness para registrar pruebas selladas en WORM.
-- Evaluacion comparativa de LLM en logica formal: el directorio `eval/` permite medir la tasa de exito de distintos modelos al generar pruebas Lean 4 validas, sirviendo como benchmark especifico.
-- Entrenamiento de modelos con retroalimentacion de verificacion: los resultados sellados pueden usarse como dataset de entrenamiento o ajuste para mejorar la capacidad de generacion de pruebas de otros LLM.
-- Integracion en pipelines de CI/CD: se puede conectar el harness a un flujo de integracion continua para validar automaticamente que los cambios de codigo mantienen propiedades formales, usando un LLM como asistente de proposicion de invariantes.
+- Verificación de demostraciones matemáticas generadas por LLM: el modelo propone un artefacto JSON con teorema y táctica, y Lean 4 decide si es válido; adecuado para investigación en razonamiento formal donde no se puede confiar en la salida del modelo.
+- Evaluación reproducible de modelos en MiniF2F: el arnés `run_minif2f.py` ejecuta teoremas de referencia y registra aprobados y fallidos, lo que permite comparar backends de inferencia con un criterio determinista.
+- Pipeline de CI para matemáticas formales: integrar `lake build` y `lake exe verify` en un flujo de integración continua que rechace cualquier propuesta con `sorry` o sintaxis inválida antes de fusionar.
+- Auditoría con evidencia permanente: exportar los resultados de verificación a registros WORM para conservar la traza de qué demostraciones se aceptaron, con qué firma de operador y bajo qué política Prolog.
+- Orquestación con políticas de autorización: usar la capa Prolog para limitar qué tácticas, cuántos pasos y qué operadores pueden ejecutar verificaciones, útil en entornos multiusuario o regulados.
+- Sustitución de backends de inferencia: desplegar el servidor dockerizado con Granite, Llemma o un servidor compatible con llama.cpp y comparar tasas de verificación sin cambiar el kernel ni el esquema.
+- Prototipado de asistentes de demostración: conectar un LLM local al bucle de reintentos para generar candidatos y dejar que Lean filtre, reduciendo el coste de revisión manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de metricas ni comparaciones con otros sistemas. No se pueden aportar datos numericos de rendimiento, latencia o precision sin inventar informacion.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona un arnés de evaluación tipo MiniF2F y un fixture de teoremas de muestra, pero no incluye cifras de tasa de verificación, latencia ni comparaciones numéricas.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la documentacion disponible.
-- Al ser un harness que depende de un LLM externo, los requisitos de VRAM y GPU seran los del modelo de lenguaje elegido (por ejemplo, si se usa un modelo de 7B cuantizado, se necesitara al menos 6-8 GB de VRAM; si se usa la API de un proveedor, no se requiere GPU local).
-- Lean 4 es un compilador relativamente ligero; puede ejecutarse en CPU con pocos recursos (2 GB de RAM son suficientes para proyectos pequenos).
-- El despliegue puede hacerse localmente con Docker Compose, o en la nube mediante los endpoints compatibles de Hugging Face.
-- La latencia dependera del LLM subyacente y del tamano de las pruebas generadas; no hay estimaciones oficiales.
+- VRAM estimada para inferencia: no disponible; depende del backend y del modelo elegido (Granite, Llemma u otro), no del arnés.
+- GPU recomendadas: no disponible; el repositorio no fija requisitos de GPU. La inferencia puede ejecutarse en local con backends compatibles con llama.cpp o vLLM.
+- Cabe en GPU de consumo: no disponible como dato del proyecto; dependerá del modelo de inferencia conectado. El servidor de inferencia se distribuye como contenedor Docker.
+- Opciones de despliegue: Docker (`inference/Dockerfile`), Docker Compose (`docker-compose.yml` e `infra/verification-loop/docker-compose.yml`), servidores compatibles con llama.cpp y vLLM, y ejecución local de Lean 4 con `lake` y de Prolog con `swipl`.
+- Latencia y throughput: no disponibles. La verificación en Lean 4 es determinista, pero no se publican tiempos por teorema.
 
 ## Comparativa con modelos similares
 
-No disponible. Este proyecto no es un modelo de lenguaje, sino una infraestructura de verificacion. Existen herramientas academicas como LeanCopilot (asistente de pruebas con LLM) o proyectos como GPT-f, pero no se dispone de informacion suficiente para establecer una comparacion rigurosa con ellos en este contexto.
+| Proyecto | Enfoque | Verificación formal | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lean LLM Starter (Snapkitty) | Arnés LLM + Prolog + Lean 4 | Sí, kernel Lean 4 con rechazo de `sorry` | MPL-2.0 | Hugging Face y GitHub |
+| LeanDojo | Entorno de interacción con Lean para entrenamiento y evaluación | Sí, basado en Lean | No disponible en la información | Repositorio público |
+| MiniF2F | Benchmark de teoremas formales | Depende del verificador usado | No disponible en la información | Benchmark público |
+
+No se dispone de datos comparativos de rendimiento entre estos proyectos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no puede generar texto por si mismo; requiere un LLM externo para producir propuestas.
-- La licencia `sovereign-source-license-v2` es una licencia no estandar; es necesario revisar sus terminos exactos antes de uso comercial, ya que puede imponer restricciones de redistribucion o uso.
-- El ambito de verificacion se limita a lo expresable en Lean 4; no cubre otros lenguajes formales sin adaptacion.
-- La calidad de las pruebas generadas depende del LLM elegido; el harness solo valida la correccion formal, no la utilidad o relevancia de la propuesta.
-- No hay garantias de soporte ni mantenimiento del proyecto, dado que tiene cero descargas y cero likes en Hugging Face.
-- El sellado WORM implica que los resultados no pueden modificarse; esto puede ser inadecuado si se necesita iterar sobre las pruebas.
-- El repositorio no incluye ejemplos de uso completos ni documentacion detallada de las APIs internas, lo que puede dificultar su adopcion.
+- El repositorio no contiene pesos de modelo; no debe evaluarse como un LLM con parámetros, contexto o benchmarks propios.
+- La calidad de las propuestas depende enteramente del backend de inferencia conectado; el arnés solo filtra, no mejora la generación.
+- El soporte de idiomas declarado es únicamente inglés, lo que limita enunciados y documentación en otros idiomas.
+- La lista blanca de tácticas es cerrada; demostraciones válidas que requieran tácticas no incluidas serán rechazadas.
+- El rechazo de sintaxis de Lean 3 y de `sorry` es deliberado, pero puede producir falsos negativos en artefactos legítimos mal formateados.
+- No se publican métricas de tasa de verificación, latencia ni cobertura del fixture MiniF2F, por lo que no es posible estimar su rendimiento en producción.
+- La licencia MPL-2.0 permite uso comercial con obligaciones de compartir modificaciones de los archivos cubiertos; conviene revisar el cumplimiento antes de integrarlo en productos propietarios.
+- El uso de firmas Ed25519 con marcadores de posición (`ED25519_SIG_PLACEHOLDER`) exige sustituirlas por claves reales antes de cualquier despliegue.
+- Riesgo de alucinación del LLM subyacente: mitigado por el kernel, pero no eliminado en la fase de propuesta; el sistema puede consumir reintentos sin éxito.
 
 ## Enlaces
 
-- [Hugging Face - Snapkitty/lean-llm-starter](https://huggingface.co/Snapkitty/lean-llm-starter)
-- [GitHub - SNAPKITTYWEST/lean-llm-starter](https://github.com/SNAPKITTYWEST/lean-llm-starter)
-- [Perfil de Snapkitty en Hugging Face](https://huggingface.co/Snapkitty)
-- [Repositorio sov-kernel-monster](https://huggingface.co/Snapkitty/sov-kernel-monster)
+- Hugging Face: https://huggingface.co/Snapkitty/lean-llm-starter
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/lean-llm-starter
+- Lean 4: https://lean-lang.org/
+- Mathlib: https://leanprover-community.github.io/mathlib4_docs/
+- MiniF2F: https://github.com/openai/miniF2F
+- SWI-Prolog: https://www.swi-prolog.org/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- vLLM: https://github.com/vllm-project/vllm

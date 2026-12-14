@@ -2,101 +2,112 @@
 
 ## Resumen
 
-Qwen3.8-27B-Opus-Distill-v2-MLX-4bit es una conversión a cuantización de 4 bits en formato MLX del modelo Qwen3.8-27B-Opus-Distill-v2, un fine-tuning de razonamiento multimodal desarrollado por el usuario barozp. El modelo base, Qwen3.8-27B, es un transformer denso de 27 000 millones de parámetros con arquitectura híbrida Gated-DeltaNet y atención completa, publicado por Alibaba como modelo local de codificación y razonamiento. Sobre esta base, barozp aplicó un ajuste fino con LoRA (r=64) utilizando un dataset de 11 716 ejemplos de razonamiento destilados de Claude Opus, con el objetivo de mejorar las capacidades de razonamiento multi-step y verificación interna.
+Qwen3.8-27B-Opus-Distill-v2-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo barozp/Qwen3.8-27B-Opus-Distill-v2, un destilado de razonamiento y visión construido sobre Qwen/Qwen3.8-27B. La publica el usuario barozp (no es un lanzamiento oficial de Qwen) y está pensada para ejecutarse en Apple Silicon mediante la librería mlx-vlm, con la torre de visión incluida dentro de los pesos.
 
-La versión v2 corrige un bug determinista presente en v1: ciertas combinaciones de restricciones de formato (por ejemplo, "no prose" + "no markdown") provocaban un bucle de auto-verificación que agotaba el presupuesto de tokens sin generar salida visible. El problema se atribuyó a trazas de razonamiento reconstruidas en el dataset de entrenamiento original; v2 se reentrenó con un dataset reconstruido y verificado mediante un proceso de 30 jueces LLM en paralelo. Esta conversión MLX 4-bit está pensada para ejecutarse en Apple Silicon mediante la librería mlx-vlm, e incluye el encoder de visión integrado, por lo que admite entrada de imágenes sin necesidad de ficheros adicionales.
+El modelo resuelve un problema muy concreto: permitir que un modelo denso de 27B con capacidades multimodales (image-text-to-text) y razonamiento destilado quepa en memoria unificada de equipos Mac, sin necesidad de un fichero proyector separado para las imágenes. La cuantización es afín de 4 bits con grupo de 64, lo que da 4,695 bits por peso y un total de 16,05 GB en tres shards safetensors.
 
-La relevancia de este modelo radica en que combina razonamiento avanzado, capacidades multimodales y una licencia Apache 2.0, lo que lo hace atractivo para desarrolladores que necesitan un modelo de razonamiento con visión ejecutable en hardware de consumo (Mac con memoria unificada) o en stacks CUDA mediante las versiones FP8 o GGUF.
+Es relevante ahora porque el ecosistema MLX carece de conversiones ligeras bien documentadas de modelos de visión-lenguaje de este tamaño, y porque el autor publica en paralelo variantes GGUF, FP8, MLX 8-bit y MTPLX con cabeza MTP para decodificación especulativa. No incluye cabeza MTP, por lo que no hay decodificación especulativa en esta variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido Gated-DeltaNet / full-attention, 64 capas |
-| Parametros totales | 27 000 millones (modelo base dense) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MLX 4-bit (este repo), MLX 8-bit, FP8, GGUF (varias) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso vision-lenguaje (familia Qwen3.8; etiqueta qwen3_5 en mlx-vlm) |
+| Parametros totales | 27B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit afín, grupo 64 (4,695 bits por peso); existen variantes GGUF (BF16 a IQ1_M), FP8 block-wise, MLX 8-bit y MTPLX 3/4-bit |
+| Idiomas soportados | no disponibles (solo se han probado textos en inglés según el autor) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (MLX), GGUF |
+| Formato de pesos | safetensors MLX (3 shards, 2.180 tensores) |
+| Tamano del repo | 16,1 GB (pesos: 16,05 GB) |
+| Torre de vision | Incluida (333 tensores), sin fichero mmproj separado |
+| Cabeza MTP | No incluida (mlx-vlm descarta los pesos mtp.*) |
+| Herramientas de conversion | mlx 0.32.1, mlx-vlm 0.6.8, huggingface_hub 1.27.0 |
+| Fecha de creacion | 22 de agosto de 2026 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso de 27 000 millones de parámetros con una arquitectura híbrida que combina capas Gated-DeltaNet (una variante de atención lineal eficiente) con capas de atención completa, distribuidas en 64 capas. Sobre esta base, barozp aplicó un ajuste fino con LoRA de rango 64, alpha 64 y dropout 0.05, fusionando posteriormente los adaptadores en los pesos del modelo. El dataset de entrenamiento, `barozp/opus-reasoning-distill-v2`, contiene 11 716 ejemplos de razonamiento destilados de Claude Opus, con trazas verificadas como genuinas y filtradas mediante un proceso de 30 jueces LLM en paralelo para eliminar patrones patológicos.
+El modelo base Qwen/Qwen3.8-27B es un transformer denso de 27B parámetros con capacidad de visión (pipeline image-text-to-text), y la variante Opus-Distill-v2 es un destilado del mismo autor orientado a razonamiento. La model card no detalla la composición del dataset de destilación, el número de tokens de entrenamiento ni si se aplicaron RLHF o DPO; esos datos no están disponibles. La etiqueta qwen3_5 en los tags sugiere que mlx-vlm mapea la arquitectura a su implementación de la familia Qwen 3.5.
 
-La versión v2 se reentrenó sobre un dataset reconstruido para corregir el bug de bucles de auto-verificación detectado en v1. La conversión MLX 4-bit se realizó directamente desde los pesos bf16 originales (sin pasar por GGUF), utilizando `mlx-vlm` 0.6.8 con cuantización affine de 4 bits y grupo de tamaño 64. El proceso generó 2180 tensores distribuidos en 3 shards safetensors. Cabe destacar que la cabeza MTP (Multi-Token Prediction) nativa del modelo base no está disponible en esta conversión, ya que el cargador de mlx-vlm elimina los pesos `mtp.*` durante la conversión, por lo que no se puede utilizar decodificación especulativa nativa.
+La innovación técnica de este repositorio es la cadena de conversión: se parte directamente de los safetensors BF16, no de un GGUF, por lo que se evita el ciclo de desquantización y requantización. La cuantización se aplica solo a las capas lineales del modelo de lenguaje (4 bits afín, grupo 64, valores por defecto de mlx-vlm para el resto), mientras que la torre de visión se conserva íntegra dentro de los pesos. La conversión se ejecutó en Google Colab G4 con una RTX PRO 6000 Blackwell de 96 GB usando el backend CUDA de MLX. No se incluye cabeza MTP, de modo que esta variante no soporta decodificación especulativa; para ello el autor remite a los repos MTPLX.
 
 ## Capacidades
 
-- Generación de texto y chat conversacional multimodal (image-text-to-text).
-- Razonamiento multi-step con verificación interna, mejorado mediante destilación de Opus.
-- Comprensión de imágenes: el encoder de visión está integrado en los pesos, por lo que la entrada de imágenes funciona sin ficheros adicionales.
-- Servidor OpenAI-compatible integrado mediante `mlx_vlm.server`.
-- Corrección de bucles de auto-verificación en restricciones de formato apiladas (mejora de v2 sobre v1).
-- Soporte de cuantización 4-bit y 8-bit para MLX, con versiones FP8 y GGUF para otros stacks.
+- Generación de texto conversacional multi-turno (pipeline conversational).
+- Razonamiento con modo de pensamiento (thinking), heredado del destilado Opus-Distill-v2; el autor advierte que la calidad con thinking activado no se ha medido en esta conversión.
+- Comprensión de imágenes y respuesta image-text-to-text: la torre de visión va incluida y se invoca con `--image` en mlx-vlm.
+- Capacidades de código y matemáticas: no documentadas explícitamente en la información disponible.
+- Tool calling / function calling: no medido según el autor.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no disponibles; solo se ha probado en inglés.
+- Servidor local compatible con la API de OpenAI mediante `python -m mlx_vlm.server`.
 
 ## Casos de uso
 
-- Asistente de razonamiento matemático y lógico: el modelo puede resolver problemas que requieren varios pasos de deducción, gracias a su entrenamiento con trazas de razonamiento de Opus. Se usaría con prompts que pidan una cadena de pensamiento explícita.
-- Análisis de imágenes con explicación razonada: al integrar el encoder de visión, puede describir imágenes y responder preguntas sobre su contenido, útil en entornos de documentación técnica o accesibilidad.
-- Generación de código con verificación: como modelo derivado de Qwen3.8-27B (orientado a codificación), puede generar y revisar código, aunque no se han publicado benchmarks específicos de HumanEval en esta conversión.
-- Chat conversacional local en Mac: gracias a la cuantización MLX 4-bit (14.97 GB), puede ejecutarse en un Mac con 24 GB de memoria unificada, ofreciendo un asistente privado sin conexión.
-- Servidor de inferencia OpenAI-compatible: el comando `mlx_vlm.server` permite desplegar un endpoint local compatible con la API de OpenAI, integrable en aplicaciones existentes.
-- Investigación en alineación y seguridad de IA: el modelo se presenta como un experimento de investigación en seguridad y alineación, por lo que puede usarse para estudiar comportamientos de razonamiento y verificación en modelos destilados.
+- Asistente local de visión en Mac: describir o analizar fotografías y capturas con `mlx_vlm.generate --image`, sin fichero proyector adicional, aprovechando los 16 GB de pesos en memoria unificada.
+- Chat conversacional privado en Apple Silicon: desplegar el servidor compatible con OpenAI de mlx-vlm y conectar clientes existentes sin enviar datos a la nube.
+- Análisis de documentos con imágenes: extracción de información de capturas, diagramas o interfaces, con la cautela de limitar la resolución para no disparar la memoria (ver sección de hardware).
+- Prototipado de razonamiento destilado: evaluar el efecto del destilado Opus-Distill-v2 en tareas de lógica y ciencia (el salto medido en GPQA-Diamond del modelo base es de +0,237), aunque la calidad tras cuantizar no está medida.
+- Investigación en cuantización MLX: servir como referencia reproducible de una conversión 4-bit afín grupo 64 desde BF16, con comando y versiones documentados.
+- Evaluación comparativa de formatos: contrastar esta variante con las versiones GGUF, FP8, MLX 8-bit y MTPLX del mismo modelo para decidir el equilibrio entre memoria, velocidad y fidelidad.
+- Desarrollo de aplicaciones de imagen a texto en local: integrar el modelo en scripts Python mediante mlx-vlm para clasificación o descripción de imágenes por lotes.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados fueron medidos con `lm-evaluation-harness` en modo 0-shot, loglikelihood (opción múltiple), sin chat template, con límite de 500 ejemplos. La columna "Delta" compara v2 contra el modelo base (Qwen3.8-27B) bajo el mismo protocolo.
+Los datos publicados corresponden al modelo fuente en BF16, no a esta conversión 4-bit. Se obtuvieron con lm-evaluation-harness, 0-shot, loglikelihood, plantilla de chat desactivada y límite de 500 muestras por tarea. El autor advierte que los valores absolutos no son comparables con otros harnesses y que la columna relevante es el delta frente a la base.
 
-| Tarea | Metrica | Base | v2 | Delta |
-|---|---:|---:|---:|---:|
-| wikitext | word perplexity (menor es mejor) | 8.4335 | 8.3788 | -0.055 |
-| mmlu | acc | 0.8494 | 0.8476 | -0.002 |
-| hellaswag | acc_norm | 0.7420 | 0.7500 | +0.008 |
-| arc_challenge | acc_norm | 0.5880 | 0.6220 | +0.034 |
-| gpqa_diamond | acc_norm | 0.2323 | 0.4697 | +0.237 |
+| Tarea | Metrica | Base | v2 | Delta | Delta v1 |
+|---|---|---:|---:|---:|---:|
+| wikitext | perplejidad de palabra (menor es mejor) | 8,4335 | 8,3788 | −0,055 | −0,09 |
+| mmlu | acc | 0,8494 | 0,8476 | −0,002 | −0,001 |
+| hellaswag | acc_norm | 0,7420 | 0,7500 | +0,008 | −0,002 |
+| arc_challenge | acc_norm | 0,5880 | 0,6220 | +0,034 | +0,042 |
+| gpqa_diamond | acc_norm | 0,2323 | 0,4697 | +0,237 | +0,263 |
 
-El conocimiento general (MMLU) y el modelado de lenguaje (wikitext) se mantienen en la misma banda de ruido que el modelo base, mientras que el razonamiento (ARC, GPQA) muestra una mejora sustancial. No se han publicado resultados comparativos con otros modelos de la misma categoría en la información disponible.
+GPQA-Diamond se midió por loglikelihood con thinking desactivado, por lo que la base puntúa cerca del azar (25%) y no debe compararse con la cifra publicada por Qwen, medida con thinking activado y otro harness. ARC-Challenge está cerca de saturación y, con 500 muestras, los deltas de ±0,01 en HellaSwag y ARC están dentro del ruido. No hay mediciones de velocidad, memoria en Mac ni calidad tras la cuantización.
 
 ## Requisitos de hardware
 
-- Modelo base bf16: requiere aproximadamente 53.8 GB de VRAM (según LLM Explorer), por lo que necesita GPUs de datacenter como A100 80GB o H100.
-- Conversión MLX 4-bit (este repo): 14.97 GB de pesos, recomendada para Mac con 24 GB de memoria unificada o superior. En Mac de 24 GB se recomienda limitar la resolución de imagen con `--max-pixels 1003520`.
-- Conversión MLX 8-bit: 27.49 GB, recomendada para Mac de 36 GB o más.
-- Versión FP8: pensada para stacks CUDA con sglang o vLLM, requiere al menos una GPU con 24 GB de VRAM (por ejemplo, RTX 4090) para caber en memoria, aunque se recomienda verificar el consumo real.
-- Versión GGUF: para llama.cpp, Ollama o LM Studio, con requisitos variables según la cuantización elegida.
-- Despliegue: mlx-vlm para Apple Silicon, sglang/vLLM para FP8 en CUDA, llama.cpp/Ollama para GGUF.
-- Latencia y throughput: no se han publicado mediciones específicas para esta conversión.
+- VRAM/memoria: los pesos ocupan 16,05 GB; en el test CUDA una foto de alta resolución se expandió a unos 11,9k tokens visuales y la memoria pico alcanzó unos 32 GB. El uso en modo solo texto y el comportamiento en contexto largo no se midieron.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) fue el entorno de conversión y prueba; cualquier GPU con backend MLX CUDA y al menos 32 GB para imágenes de alta resolución.
+- Apple Silicon: cargado y ejecutado por el autor en un Mac, sin registrar versión, memoria ni velocidad. Para limitar el consumo con imágenes se sugiere `--max-pixels 1003520` (no medido en Mac).
+- GPU de consumo: no hay datos que confirmen que quepa en una RTX 4090 (24 GB), especialmente con entrada de imagen; en memoria unificada de Mac conviene disponer de 32 GB o más.
+- Despliegue: mlx-vlm 0.6.8 (CLI `mlx_vlm.generate` y servidor `mlx_vlm.server` compatible con OpenAI). mlx-lm, LM Studio y oMLX no se han probado. MTPLX no es compatible por la ausencia de cabeza MTP.
+- Latencia y throughput: no disponibles (no medidos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Razonamiento (GPQA) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (base) | 27B | No disponible | 0.2323 (0-shot, sin thinking) | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-Opus-Distill-v2 | 27B | No disponible | 0.4697 (0-shot, sin thinking) | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-Opus-Distill-v2-MLX-4bit | 27B (cuantizado 4-bit) | No disponible | No medido directamente | Apache 2.0 | Hugging Face |
+| barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit (este) | 27B | no disponible | MLX safetensors 4-bit, 16,05 GB | Apache 2.0 | Vision incluida, sin MTP |
+| caslca/Qwen3.8-27B-Opus-Distill-v2-mlx-uniform-4bit | 27B | no disponible | MLX 4-bit uniforme | Apache 2.0 | Build de terceros del mismo modelo; no comparado con este repo |
+| barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-8bit | 27B | no disponible | MLX 8-bit | Apache 2.0 | Mayor fidelidad, mayor uso de memoria |
+| barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-4bit | 27B | no disponible | MTPLX 4-bit con cabeza MTP | Apache 2.0 | Decodificación especulativa en Apple Silicon |
+| barozp/Qwen3.8-27B-Opus-Distill-v2-GGUF | 27B | no disponible | GGUF de BF16 a IQ1_M con mmproj | Apache 2.0 | Para llama.cpp, mayor rango de cuantizaciones |
 
-La comparativa se limita a la familia del propio modelo, ya que no se dispone de datos de benchmarks de otros modelos de 27B bajo el mismo protocolo. La ventaja principal de la versión MLX 4-bit es su tamaño reducido (14.97 GB) frente a los 53.8 GB del bf16, a costa de una posible pérdida de precisión no cuantificada en los benchmarks publicados.
+No se dispone de comparaciones de rendimiento entre estas variantes ni con modelos de otras familias del mismo tamaño.
 
 ## Limitaciones y advertencias
 
-- La cabeza MTP nativa no está disponible en esta conversión MLX, por lo que no se puede utilizar decodificación especulativa nativa del modelo base.
-- El contexto máximo no se ha especificado en la documentación disponible; se recomienda verificar el comportamiento con secuencias largas antes de usarlo en producción.
-- Los idiomas soportados no están documentados; aunque el modelo base de Qwen suele ser multilingüe, no hay confirmación para este fine-tuning.
-- Las imágenes de alta resolución pueden expandirse a aproximadamente 12 000 tokens visuales, lo que puede agotar la memoria en Mac de 24 GB; se recomienda limitar la resolución.
-- No se han publicado evaluaciones de sesgos, alucinación o robustez ante prompts adversariales para este modelo.
-- Aunque la licencia es Apache 2.0, el modelo es un fine-tuning de un modelo de Alibaba; se deben revisar los términos de uso del modelo base original.
-- La cuantización 4-bit puede degradar ligeramente la calidad del razonamiento en tareas complejas; para uso crítico se recomienda la versión 8-bit.
+- La calidad de esta conversión frente al fuente BF16 no se ha medido: no hay divergencia KL ni perplejidad comparada.
+- No se han medido velocidad, memoria en Mac, calidad de imagen tras cuantizar, calidad con thinking activado en benchmarks generativos, contexto largo ni tool calling.
+- Solo se ha probado en inglés; el comportamiento en castellano u otros idiomas no está documentado.
+- El recuento de parámetros (27B) procede del nombre del modelo base y no está verificado; no debe inferirse el tamaño en VRAM a partir de él, sino de los 16,05 GB de pesos.
+- Sin cabeza MTP no hay decodificación especulativa; para eso hay que usar los repos MTPLX.
+- GPQA-Diamond en la tabla se midió sin thinking y por loglikelihood, lo que infravalora la base y no es comparable con cifras publicadas por Qwen.
+- Riesgo de alucinación y sesgos: no documentados por el autor; son heredados del modelo base y del proceso de destilación, sin evaluación específica.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni evaluación de producción; conviene validar en el dominio propio antes de desplegar.
+- La conversión se hizo en un entorno CUDA con backend MLX, no en Apple Silicon nativo; el soporte en Mac está confirmado solo por una prueba del propietario sin métricas.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversión: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit
-- Modelo base (bf16 safetensors): https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2
-- Versión v1: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill
-- Colección del autor: https://huggingface.co/collections/barozp/qwen38-27b-opus-distill
-- Dataset de entrenamiento: https://huggingface.co/datasets/barozp/opus-reasoning-distill-v2
-- Versión MLX 8-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-8bit
-- Versión FP8: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-FP8
-- Versión GGUF: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-GGUF
-- Repositorio GitHub del instalador de Qwen3.8-27B: https://github.com/qwen3-8-27b/qwen3-8-27b
+- Repositorio Hugging Face: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit
+- Modelo fuente BF16: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Variante GGUF: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-GGUF
+- Variante FP8: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-FP8
+- Variante MLX 8-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-8bit
+- Variante MTPLX 3-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-3bit
+- Variante MTPLX 4-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-4bit
+- Build MLX 4-bit de terceros: https://huggingface.co/caslca/Qwen3.8-27B-Opus-Distill-v2-mlx-uniform-4bit

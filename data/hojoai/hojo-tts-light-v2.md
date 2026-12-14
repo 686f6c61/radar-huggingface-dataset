@@ -2,89 +2,104 @@
 
 ## Resumen
 
-Hojo-TTS-Light-V2 es un modelo publicado en Hugging Face por el usuario HojoAI bajo licencia Apache 2.0. Por el identificador "TTS" y el sufijo "Light", se trata presumiblemente de un modelo de sintesis de voz (text-to-speech) de gama ligera, orientado a inferencia con requisitos de computo reducidos. Sin embargo, la model card publicada no contiene ninguna descripcion tecnica: unicamente incluye la declaracion de licencia, sin especificar arquitectura, tamano, datos de entrenamiento ni capacidades.
+Hojo-TTS-Light V2 es un modelo de síntesis de voz (text-to-speech) desarrollado por HojoAI, orientado a clonación de voz zero-shot y a la generación de audio en streaming. El modelo sintetiza habla en la voz de un hablante de referencia sin necesidad de fine-tuning por hablante: se le proporciona un audio de referencia, su transcripción y el texto objetivo, y genera la locución correspondiente. Su rasgo más distintivo es la baja latencia de primer audio, con una media de 11,9 ms, lo que lo hace apto para agentes de voz interactivos.
 
-Esta ausencia de documentacion es el dato mas relevante de la ficha. El repositorio no declara pipeline, no lista idiomas soportados, no incluye ejemplos de uso ni referencias a papers o repositorios de codigo, y en el momento de la consulta registra cero descargas y cero likes. La fecha de creacion y de ultima actualizacion es la misma (2026-12-11), lo que sugiere una publicacion sin mantenimiento posterior.
+Arquitectónicamente combina un modelo de lenguaje causal basado en Qwen3 podado, una cabeza de difusión con flow-matching (Diffusion Transformer) y una cabeza de parada (stop head), con un codificador separado para la condición de hablante y un códec acústico congelado estilo DAC que convierte entre forma de onda y latentes VAE continuos. El recuento total es de 157M de parámetros: 86,5M para el modelo de lenguaje y 70,5M para la cabeza de difusión.
 
-Para un desarrollador o investigador que evalue el modelo, la conclusion practica es que no existe informacion suficiente para determinar su idoneidad en produccion. Cualquier dato de arquitectura, rendimiento o calidad que aparezca en esta ficha mas alla de la licencia y el identificador seria especulativo, por lo que se marca explicitamente como "no disponible".
+El modelo trabaja a 24 kHz de frecuencia de muestreo y genera latentes acústicos de 64 dimensiones a 12,5 Hz, lo que permite emitir el audio por tramas mientras la síntesis continúa. Está pensado para investigación y prototipado en inglés y mandarín, y se publica bajo licencia Apache 2.0. Su relevancia actual radica en combinar clonación zero-shot, streaming de baja latencia y un tamaño reducido en un mismo checkpoint.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo de lenguaje causal (Qwen3 podado) + Diffusion Transformer con flow-matching + stop head; códec acústico congelado estilo DAC |
+| Parámetros totales | 157M (86,5M LM + 70,5M cabeza de difusión) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés y mandarín (chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors, ONNX |
+| Frecuencia de muestreo | 24 kHz |
+| Latentes acústicos | 64 dimensiones a 12,5 Hz |
+| Condicionamiento | Audio de referencia, transcripción de referencia y texto objetivo |
+| Tamaño del repo | 2,4 GB |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura del modelo (no se especifica si es un transformer encoder-decoder, un modelo basado en difusion, un VITS, un modelo de codec neuronal tipo EnCodec + LM, ni ninguna otra familia). Tampoco se indica el numero de parametros, el volumen de datos de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo se compone de cuatro bloques principales: un modelo de lenguaje causal basado en Qwen3 podado que procesa la secuencia de texto condicionada por el hablante, una cabeza de difusión con flow-matching implementada como Diffusion Transformer que genera los latentes acústicos, una stop head que decide cuándo detener la síntesis, y un codificador separado que extrae la condición de hablante a partir del audio de referencia. Un códec acústico congelado estilo DAC convierte entre la forma de onda y los latentes VAE continuos de 64 dimensiones a 12,5 Hz, lo que posibilita la generación trama a trama y, por tanto, el streaming.
 
-No hay informacion sobre innovaciones tecnicas (decodificacion especulativa, atencion lineal, vocoder asociado, estrategia de tokenizacion fonetica, etc.). El sufijo "Light" sugiere una variante optimizada en tamano o latencia respecto a una version previa del mismo autor, pero el repositorio no enlaza a dicha version ni documenta la diferencia.
+El entrenamiento del códec acústico empleó LEMAS, HiFiTTS-2, LibriTTS-R y FLEURS-R, mientras que el modelo TTS se entrenó con Emilia, MLS y LibriTTS-R. El proceso fue de preentrenamiento, seguido de supervised fine-tuning y, finalmente, una optimización con Stop-Aware RL orientada a corregir tres fallos típicos: palabras o caracteres sobrantes, texto final omitido y paradas tardías. También se documenta un experimento de destilación en el que un estudiante de un solo paso se aproxima al profesor de 10 pasos.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech): inferida unicamente del nombre del modelo; no confirmada por la model card.
-- Generacion de texto: no disponible.
-- Razonamiento, codigo o matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declara ningun idioma.
-- Capacidades especiales (modo thinking, vision, audio de entrada): no disponible.
+- Síntesis de voz en inglés y mandarín a 24 kHz.
+- Clonación de voz zero-shot a partir de audio de referencia y su transcripción, sin fine-tuning por hablante.
+- Generación en streaming: emite latentes acústicos trama a trama, de modo que la reproducción puede comenzar mientras la síntesis continúa.
+- Baja latencia de primer audio (11,9 ms de media) y RTF de 0,032.
+- Control de parada mediante stop head entrenada con RL para evitar texto sobrante u omitido.
+- Destilación a un estudiante de un solo paso para reducir coste de inferencia.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de visión o audio de entrada más allá del audio de referencia.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos con fundamento, dado que la model card no documenta ninguna capacidad verificable. Los siguientes escenarios son los que corresponderian a un modelo TTS ligero en general, pero deben validarse empiricamente antes de cualquier adopcion:
-
-- Lectura de articulos o documentacion en voz alta: un TTS ligero permitiria generar audio bajo demanda en un servicio web, siempre que se confirme la calidad y los idiomas soportados.
-- Accesibilidad para personas con discapacidad visual: integracion en lectores de pantalla o aplicaciones de asistencia, previa evaluacion de inteligibilidad y naturalidad.
-- Generacion de avisos y notificaciones de voz: locuciones cortas en sistemas de telefonia o domotica, donde priman la latencia baja y el coste por caracter.
-- Doblaje de contenido educativo o corporativo: conversion de guiones a audio para cursos internos, sujeto a verificacion de la licencia y de la calidad en el idioma objetivo.
-- Prototipado de asistentes conversacionales: uso como componente TTS en un pipeline ASR + LLM + TTS durante fases de prueba.
-- Generacion de audio sintetico para pruebas de pipelines de audio: crear muestras de voz para testear sistemas de reconocimiento o de diarizacion.
-
-En todos los casos, la ausencia de documentacion obliga a realizar una evaluacion propia (MOS subjetivo, inteligibilidad con WER sobre ASR, latencia por caracter) antes de comprometerse con el modelo.
+- Agentes de voz interactivos: la latencia de primer audio de 11,9 ms y el RTF de 0,032 permiten respuestas habladas casi inmediatas en asistentes conversacionales, evitando pausas perceptibles al usuario.
+- Narración con voces autorizadas: dado un audio de referencia y su transcripción, el modelo reproduce la identidad del hablante en textos largos, útil para audiolibros o contenido formativo con locutores con derechos cedidos.
+- Prototipado de interfaces de voz: al ser un checkpoint de 157M parámetros y repo de 2,4 GB, se puede integrar en entornos de desarrollo para validar experiencias de voz antes de escalar a modelos mayores.
+- Localización de contenido en inglés y mandarín: permite generar la misma locución en ambos idiomas manteniendo la voz de referencia, adecuado para doblaje y materiales bilingües.
+- Sistemas de atención telefónica automatizada: la síntesis en streaming encaja en flujos de IVR donde se requiere empezar a hablar antes de completar la frase.
+- Investigación en clonación de voz: sirve como base reproducible para estudiar flow-matching, destilación a un paso y técnicas de RL aplicadas al control de parada en TTS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Configuración | Test set | WER ↓ | CER ↓ | SIM ↑ |
+|---|---|---|---|---|
+| V2 | LibriSpeech-PC | 1,96% | – | 0,724 |
+| V2 (profesor 10 pasos) | Seed-EN | 1,85% | – | 0,711 |
+| V2 (profesor 10 pasos) | Seed-ZH | – | 1,19% | 0,754 |
+| V2 | Seed-Hard | – | 14,67% | 0,722 |
+| Estudiante 1 paso | Seed-EN | 1,86% | – | 0,688 |
+| Estudiante 1 paso | Seed-ZH | – | 1,13% | 0,725 |
+
+| Métrica de despliegue | Media | P50 | P95 |
+|---|---|---|---|
+| Latencia de primer audio | 11,9 ms | 11,8 ms | 12,3 ms |
+| RTF | 0,032 | – | – |
+
+Según el informe técnico, V2 obtuvo la tasa de error más baja en los cuatro conjuntos de prueba entre los sistemas de clonación comparados, y quedó segundo en similitud de hablante en los cuatro, por detrás de CuteTTS. La similitud se mide como coseno entre embeddings ECAPA-TDNN basados en WavLM. En el experimento de destilación, el estudiante de un paso mantuvo el WER en inglés, mejoró el CER en mandarín y redujo la similitud de hablante en ambos idiomas; el profesor usó CFG de 1,0 y los estudiantes CFG de 2,0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con frameworks TTS como Coqui TTS o Piper.
-- Latencia y throughput estimados: no disponible.
+- Al tratarse de un modelo de 157M parámetros, la inferencia es viable en CPU y en GPUs de consumo; el repo completo ocupa 2,4 GB.
+- No se especifican cifras de VRAM en la información disponible; con pesos en safetensors en precisión nativa el modelo cabe holgadamente en GPUs de 8 GB o menos.
+- GPUs recomendadas: no disponible de forma explícita; por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) es suficiente, y A100/H100 quedan sobredimensionadas para este checkpoint.
+- Despliegue: existen pesos en ONNX, lo que facilita inferencia con ONNX Runtime; el código de inferencia está en el repositorio de GitHub del autor. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: latencia de primer audio de 11,9 ms (P50 11,8 ms, P95 12,3 ms) y RTF de 0,032 medidos de extremo a extremo; el rendimiento real depende de hardware, runtime y entradas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros, el contexto y el rendimiento del modelo. A modo de referencia de categoria (TTS ligero de codigo abierto), podrian considerarse alternativas como Piper, Coqui TTS o Kokoro, pero la comparacion directa con Hojo-TTS-Light-V2 no puede realizarse sin datos del modelo.
+| Modelo | Parámetros | Idiomas | Clonación zero-shot | Streaming | Licencia |
+|---|---|---|---|---|---|
+| Hojo-TTS-Light V2 | 157M | EN, ZH | Sí | Sí (12 ms primer audio) | Apache 2.0 |
+| CuteTTS | No disponible | No disponible | Sí (mayor SIM según el informe) | No disponible | No disponible |
+| Sistemas comparados en Tabla 3 del informe | No disponible | No disponible | Sí | No disponible | No disponible |
 
-| Modelo | Parametros | Idiomas | Licencia | Documentacion |
-|---|---|---|---|---|
-| Hojo-TTS-Light-V2 | no disponible | no disponible | Apache 2.0 | Practicamente inexistente |
-| Piper | no disponible en esta ficha | Multiples voces | MIT (segun proyecto) | Extensa |
-| Coqui TTS | no disponible en esta ficha | Multiples | MPL 2.0 (segun proyecto) | Extensa |
-| Kokoro | no disponible en esta ficha | Multiples | Apache 2.0 (segun proyecto) | Extensa |
+El informe técnico cita a CuteTTS como referencia con mayor similitud de hablante, pero no se dispone de sus especificaciones completas en la información proporcionada. No se dispone de otros modelos comparables con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card solo contiene la licencia; no hay informacion sobre arquitectura, datos ni evaluacion.
-- Riesgo de alucinacion y artefactos de audio: sin evaluacion publicada no puede descartarse la generacion de prosodia incorrecta, ruido o alucinaciones en la sintesis.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no puede evaluarse el sesgo de acento, genero o idioma.
-- Idiomas no declarados: no se especifica que lenguas soporta, por lo que su uso en castellano no esta garantizado.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene conservar el aviso de licencia.
-- Repositorio sin traccion: cero descargas y cero likes en la fecha de consulta, sin issues ni comunidad que valide su funcionamiento.
-- Sin garantia de mantenimiento: creado y actualizado en la misma fecha, sin historial de versiones.
-- Uso responsable: cualquier sistema TTS puede emplearse para suplantacion de voz; se recomienda aplicar medidas de consentimiento y marcado de audio sintetico.
+- La evaluación publicada cubre únicamente inglés y mandarín; el rendimiento en otros idiomas no está documentado.
+- Las frases muy largas y los cambios bruscos de prosodia pueden resultar problemáticos.
+- El códec acústico limita el detalle que el modelo puede reconstruir, lo que puede afectar a la fidelidad tímbrica.
+- Riesgo de alucinación en la locución: el Stop-Aware RL mitiga palabras sobrantes y texto omitido, pero no los elimina por completo; el CER del 14,67% en Seed-Hard indica degradación en condiciones difíciles.
+- La clonación de voz exige permiso explícito del hablante de referencia; el uso indebido puede vulnerar derechos de imagen y voz.
+- Debe divulgarse que el audio es sintético cuando un oyente pueda confundirlo con una grabación real.
+- La licencia Apache 2.0 permite uso comercial, pero no exime de las obligaciones legales sobre consentimiento y deepfakes en la jurisdicción de uso.
+- No se documentan sesgos específicos ni contexto máximo soportado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HojoAI/Hojo-TTS-Light-V2
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/HojoAI/Hojo-TTS-Light-V2
+- Código de inferencia en GitHub: https://github.com/HojoAI/Hojo-TTS-Light
+- Informe técnico: *Hojo-TTS-Light V2 Technical Report* (URL pública no disponible en la información proporcionada)
+- Demo de audio oficial: no disponible

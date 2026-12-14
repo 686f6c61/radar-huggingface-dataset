@@ -5,7 +5,7 @@
   "author": "danojose",
   "url": "https://huggingface.co/danojose/LFM3-1.7B-MLX-GPTQ-Q4",
   "created_at": "2026-12-13T11:22:57.000Z",
-  "updated_at": "2026-12-13T11:37:15.000Z",
+  "updated_at": "2026-12-13T12:59:41.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

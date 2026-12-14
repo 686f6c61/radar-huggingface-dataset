@@ -2,118 +2,110 @@
 
 ## Resumen
 
-Qwen4-31B-A3B-Pruned-GGUF es una versión podada y cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario barozp en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) al que se le han eliminado 38 de sus 256 expertos enrutados por capa, conservando 218 en cada una (un 14,8 % menos de expertos), lo que da como resultado 30.991.996.800 parámetros totales frente a los 35B del original. Los pesos se distribuyen en formato GGUF para su uso con llama.cpp.
+Qwen4-31B-A3B-Pruned-GGUF es una cuantizacion GGUF de 2 bits del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario barozp. La particularidad del modelo es que no se trata de una cuantizacion convencional: se han eliminado 38 de los 256 expertos enrutados en cada capa (un 14,8% del total), reduciendo el modelo de 35B a 30,99B parametros antes de aplicar la cuantizacion IQ2_XXS o IQ2_XS. El objetivo es hacer que un modelo MoE de gran tamano quepa en GPUs de consumo con 12 GB de VRAM.
 
-La relevancia de esta ficha radica en que el autor no se limita a cuantizar: aplica poda de expertos sobre los quants dinámicos de Unsloth, recortando el router para que coincida, sin reentrenar, fusionar ni recuantizar los tensores conservados. Cada tensor mantiene el tipo de cuantización y los bytes originales de Unsloth. El resultado es una familia de ficheros (29B, 31B y 33B según expertos conservados) pensada para ajustarse a GPUs de consumo de 10, 12 y 16 GB de VRAM.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts que activa aproximadamente 3B parametros por token. La poda de expertos permite reducir el peso total mientras se mantiene una calidad razonable, medida mediante KLD (divergencia KL) y MMLU-Pro. El autor reporta que la variante IQ2_XXS (10,41 GB) tiene un KLD un 5,5% inferior al de la curva de Unsloth al mismo tamano y supera a UD-IQ1_S en el conjunto MMLU-Pro de 12.032 items, aunque en el conjunto de 3.000 items los archivos de Unsloth estan por delante.
 
-El modelo se apoya además en una tabla n-gram (denominada "engram" en el repositorio) que permanece fuera de la GPU, mapeada en memoria desde disco y cargada con la opción `--ple` de llama.cpp. La licencia es Apache 2.0 y el repositorio acumula 7.553 descargas desde su creación el 5 de diciembre de 2026.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo MoE de ~31B parametros en tarjetas de 12 GB (RTX 3060, RTX 4070, etc.) con contexto de hasta 32k tokens, algo que sin la poda de expertos requeriria al menos 16-24 GB de VRAM. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer, derivada de Qwen4-35B-A3B |
-| Parametros totales | 30.991.996.800 (30,99 B) |
-| Parametros activos | 3B (heredado de la nomenclatura A3B del modelo base; no confirmado en la informacion disponible) |
-| Longitud de contexto | 16k y 32k documentados en las mediciones de VRAM; contexto maximo nativo no disponible |
-| Tipos de cuantizacion | IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S (backbone); IQ4_NL y Q2_0 para la tabla engram |
+| Arquitectura | Transformer Mixture of Experts (MoE) con expert pruning |
+| Parametros totales | 30.991.996.800 (31B) |
+| Parametros activos | ~3B (heredado del modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | 16k y 32k (segun archivo y VRAM disponible) |
+| Tipos de cuantizacion | IQ2_XXS (10,41 GB), IQ2_XS (11,36 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), con archivo engram separado (IQ4_NL o Q2_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts: 256 expertos enrutados por capa, de los cuales se activa un subconjunto por token (el sufijo A3B sugiere unos 3B de parámetros activos). Esta variante podada conserva 218 expertos por capa y elimina 38, lo que reduce el total a 30,99B de parámetros. El proceso de poda no incluye fine-tuning, merging ni recuantización: se parte de los quants dinámicos GGUF de Unsloth y se recortan los tensores de los expertos eliminados, ajustando el router para que coincida con la nueva cardinalidad.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts con 256 expertos enrutados por capa, de los cuales se activa un subconjunto por token (aproximadamente 3B parametros activos). La innovacion de esta publicacion no reside en el entrenamiento sino en la poda post-entrenamiento: se eliminan 38 expertos por capa (los menos utilizados, presumiblemente) y se conservan 218, lo que reduce el total de parametros de 35B a 31B. Posteriormente se aplica cuantizacion IQ2_XXS o IQ2_XS sobre los pesos restantes.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. La innovación técnica destacable de esta publicación es doble: por un lado, la poda selectiva de expertos aplicada directamente sobre cuants ya existentes, lo que permite generar variantes de menor tamaño sin pasar por un proceso de entrenamiento; por otro, el uso de una tabla n-gram externa (engram) que se mantiene fuera de la VRAM, mapeada desde disco y leída bajo demanda mediante `--ple`. El autor reporta métricas de calidad frente a los quants de Unsloth del mismo tamaño usando KLD sobre un conjunto sellado de GovReport y MMLU-Pro sobre 3.000 y 12.032 ítems.
+El autor menciona que los archivos se obtuvieron recortando los GGUF dinamicos de Unsloth (UD-IQ2_XXS y UD-IQ2_XS), es decir, partiendo de cuantizaciones ya optimizadas y eliminando los expertos podados. Ademas, se incluye un archivo engram (tabla de n-gramas) separado que se carga con `--ple` en llama.cpp y que se mapea en memoria desde disco sin consumir VRAM. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, heredada del modelo base Qwen4-35B-A3B.
-- Razonamiento y respuesta a preguntas evaluados mediante MMLU-Pro (el modelo completo, en Q8_0, obtiene 79,33 sobre los 3.000 ítems de la criba y 79,01 sobre los 12.032 ítems).
-- Razonamiento matemático evaluado con GSM8K (el autor indica que el resultado está empatado con el fichero comparable de Unsloth).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas soportados no se detallan.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
-- Integración con llama.cpp y endpoints compatibles (tag `endpoints_compatible`).
+- Generacion de texto conversacional y continuacion de texto.
+- Razonamiento multi-paso y respuesta a preguntas (heredado del modelo base Qwen4-35B-A3B).
+- Generacion de codigo y matematicas (presumiblemente, aunque no se detalla en la informacion disponible).
+- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada; depende de las capacidades del modelo base.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking: no se menciona en la model card.
+- Vision: no se menciona; el modelo base parece ser solo de texto.
+- Uso como agente multi-paso: no confirmado explicitamente, pero el contexto de 32k y la naturaleza del modelo base lo permiten tecnicamente.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo de 10 GB: el fichero 29B IQ1_M (9,0 GB) deja 1.134 MiB libres en una tarjeta de 10 GB a 16k de contexto con caché KV q8_0, lo que permite ejecutar un MoE de ~30B en hardware de gama media.
-- Despliegue en GPU de 12 GB: los ficheros 33B IQ2_XXS (10,41 GB, pico de 10.398 MiB) y 31B IQ2_XS (11,36 GB, pico de 11.302 MiB) caben en una tarjeta de 12 GB a 16k de contexto, según mediciones en Colab CUDA.
-- Despliegue en GPU de 16 GB: el fichero 33B IQ2_S (12,80 GB) y el 31B IQ2_XS a 32k de contexto (pico de 11.546 MiB) encajan en tarjetas de 16 GB, habilitando conversaciones de contexto largo.
-- Sustitución de cuants de Unsloth en pipelines existentes de llama.cpp: al conservar el tipo de cuantización y los bytes de cada tensor, el modelo se puede intercambiar por los ficheros originales sin cambiar la configuración de inferencia, salvo la carga de la tabla engram con `--ple`.
-- Evaluación comparativa de estrategias de poda: investigadores pueden reproducir las mediciones de KLD y MMLU-Pro del autor frente a los cuants de Unsloth y frente a los ficheros de Poindexter-Labs Lite para estudiar el impacto de eliminar expertos.
-- Experimentación con tablas n-gram externas: el uso del fichero engram (IQ4_NL de 11,5 GB o Q2_0 de 5,8 GB) mapeado desde disco permite probar técnicas de memoria externa sin consumir VRAM adicional.
-- Prototipado de asistentes conversacionales en entornos con VRAM limitada, aprovechando la ventana de 16k-32k para diálogos multi-turno.
+- Despliegue en GPUs de consumo con 12 GB de VRAM: el archivo IQ2_XXS (10,41 GB) permite ejecutar un modelo MoE de 31B parametros en tarjetas como RTX 3060 12GB o RTX 4070, con contexto de 16k tokens y pico de VRAM de 10.398 MiB. Es adecuado para desarrolladores que quieren probar modelos grandes sin hardware profesional.
+- Generacion de texto en local para prototipado rapido: gracias a llama.cpp y al formato GGUF, se puede integrar en aplicaciones de escritorio o servidores modestos con latencia aceptable (aunque no se proporcionan cifras de throughput).
+- Analisis de documentos largos con contexto de 32k: el archivo IQ2_XS en una GPU de 16 GB permite cargar 32k tokens de contexto (pico de 11.546 MiB), util para resumir articulos, informes o conversaciones extensas.
+- Educacion e investigacion: permite a estudiantes e investigadores experimentar con un modelo MoE podado y cuantizado en hardware asequible, comparando su comportamiento con el modelo completo.
+- Generacion de codigo en entornos con recursos limitados: si el modelo base conserva capacidades de codigo, se puede usar como asistente de programacion local en un portatil con GPU de 12 GB, aunque el autor no reporta benchmarks de HumanEval.
+- Chatbot de atencion al cliente en local: con contexto de 16k y licencia Apache 2.0, se puede desplegar un asistente conversacional multi-turno en una estacion de trabajo con GPU consumer, sin depender de la nube.
+- Fine-tuning ligero o experimentacion con LoRA: al ser un GGUF, no es el formato ideal para fine-tuning, pero se puede usar como base para evaluar la calidad tras la poda antes de invertir en el modelo completo.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones propias de MMLU-Pro y KLD. La tabla siguiente recoge los datos disponibles; las puntuaciones son sobre 100 y la diferencia es la del modelo propio menos Unsloth, con intervalo de confianza bootstrap pareado al 95 %.
+Los datos disponibles en la model card se refieren a KLD (divergencia KL respecto al modelo sin podar en Q8_0) y a MMLU-Pro. No se proporcionan resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
 
-| Metrica | Este modelo | Unsloth comparable | Diferencia |
-|---|---|---|---|
-| MMLU-Pro 3.000 items, 29B IQ1_M | 71,40 | 72,37 (UD-IQ1_S) | −0,97 [−2,50, +0,53] |
-| MMLU-Pro 3.000 items, 33B IQ2_XXS | 74,37 | 75,70 (UD-IQ1_M) | −1,33 [−2,67, +0,00] |
-| MMLU-Pro 3.000 items, 33B IQ2_S | 76,33 | 78,10 (UD-IQ2_XS) | −1,77 [−3,07, −0,50] |
-| MMLU-Pro 3.000 items, 31B IQ2_XXS | no disponible | 75,70 (UD-IQ1_M) | −1,40 [−2,77, −0,07] |
-| MMLU-Pro 3.000 items, 31B IQ2_XS | no disponible | 78,10 (UD-IQ2_XXS) | −1,47 [−2,80, −0,17] |
-| KLD, 29B IQ1_M | 0,1968 | 0,1905 | mayor en este modelo |
-| KLD, 33B IQ2_XXS | 0,1380 | 0,1490 (UD-IQ1_M) | menor en este modelo |
-| KLD, 33B IQ2_S | 0,1020 | 0,0959 (UD-IQ2_XS) | mayor en este modelo |
-| KLD, 31B IQ2_XXS | 0,1547 | 0,1490 (UD-IQ1_M) | mayor en este modelo |
-| KLD, 31B IQ2_XS | 0,1363 | 0,1189 (UD-IQ2_XXS) | mayor en este modelo |
+| Metrica | IQ2_XXS (este repo) | IQ2_XS (este repo) | Unsloth UD-IQ1_S | Unsloth UD-IQ1_M | Unsloth UD-IQ2_XXS | Modelo completo (Q8_0) |
+|---|---|---|---|---|---|---|
+| Tamano backbone | 10,41 GB | 11,36 GB | 9,7 GB (aprox.) | 10,7 GB (aprox.) | 11,88 GB | - |
+| KLD vs Q8_0 (↓) | 0,1547 | 0,1363 | 0,1905 (29B IQ1_M) | 0,1490 | 0,1189 | 0 |
+| MMLU-Pro (3.000 items) | no reportado directamente | no reportado directamente | 72,37 (29B IQ1_M) | 75,70 | 76,50 | 79,33 |
+| MMLU-Pro (12.032 items) | superior a UD-IQ1_S | - | - | - | - | 79,01 |
 
-El modelo completo en Q8_0 (ggml-org) obtiene 79,33 sobre los 3.000 ítems y 79,01 sobre los 12.032 ítems de MMLU-Pro. El autor señala que el fichero 31B IQ2_XXS tiene una victoria medida en MMLU-Pro sobre el UD-IQ1_S de Unsloth en el conjunto de 12.032 ítems, con GSM8K empatado. No se publican resultados de HumanEval ni de otros benchmarks estándar en la información disponible.
+Nota: la model card indica que en el conjunto de 3.000 items, los archivos de Unsloth estan por delante de los de este repo (diferencia de -1,40 y -1,47 puntos en MMLU-Pro para IQ2_XXS e IQ2_XS respectivamente, con intervalos de confianza que no incluyen el cero en el caso de IQ2_XXS). En el conjunto de 12.032 items, el IQ2_XXS de este repo supera a UD-IQ1_S. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (backbone, a 16k de contexto con caché KV q8_0, medido en Colab CUDA):
-  - 29B IQ1_M: 9,0 GB de fichero, pico de 9.106 MiB; cabe en 10 GB.
-  - 33B IQ2_XXS: 10,41 GB, pico de 10.398 MiB; cabe en 12 GB.
-  - 33B IQ2_S: 12,80 GB, pico de 12.654 MiB; cabe en 16 GB.
-  - 31B IQ2_XXS: 10,41 GB, pico de 10.398 MiB; cabe en 12 GB.
-  - 31B IQ2_XS: 11,36 GB, pico de 11.302 MiB a 16k y 11.546 MiB a 32k; cabe en 12 GB a 16k y en 16 GB a 32k.
-- Regla de ajuste del autor: una tarjeta admite el modelo si el pico de VRAM medido es como máximo sus MiB menos 768 (reservados para sistema operativo y escritorio).
-- GPU recomendadas: tarjetas de 10, 12 y 16 GB de VRAM según el fichero elegido. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Cabe en GPU de consumo: sí, en tarjetas de 10, 12 y 16 GB con los ficheros correspondientes. Las mediciones se hicieron en Colab CUDA, no en las tarjetas reales.
-- La tabla engram (IQ4_NL de 11,5 GB o Q2_0 de 5,8 GB) no consume VRAM: llama.cpp la mapea desde disco y se carga con `--ple`.
-- Opciones de despliegue: llama.cpp (librería declarada) y endpoints compatibles. No se detallan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia:
+  - IQ2_XXS: 10,41 GB de pesos; pico de 10.398 MiB a 16k contexto (KV cache q8_0) y 10.642 MiB a 32k.
+  - IQ2_XS: 11,36 GB de pesos; pico de 11.302 MiB a 16k en 12 GB, y 11.546 MiB a 32k (requiere 16 GB).
+- GPU recomendadas:
+  - 12 GB: RTX 3060 12GB, RTX 4070, RTX 4070 Ti (para IQ2_XXS a 16k y 32k; IQ2_XS a 16k).
+  - 16 GB: RTX 4060 Ti 16GB, RTX 4070 Ti Super, RTX 4080 (para IQ2_XS a 32k).
+- Cabe en GPU consumer: si, en tarjetas de 12 GB y 16 GB segun el archivo.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama (si se importa el GGUF), y potencialmente otros runners compatibles con GGUF. No se mencionan vLLM ni TGI para este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota: el archivo engram (IQ4_NL de 11,52 GB o Q2_0 de 5,77 GB) se mapea desde disco y no consume VRAM; se carga con `--ple` en llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (MMLU-Pro / KLD) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-31B-A3B-Pruned (este, 218 expertos) | 30,99 B | 16k-32k documentado | Ver tabla de benchmarks | Apache 2.0 | GGUF en HF |
-| Qwen4-33B-A3B-Pruned (230 expertos) | no disponible | 16k-32k documentado | IQ2_XXS con KLD 0,1380 | Apache 2.0 | GGUF en HF |
-| Qwen4-29B-A3B-Pruned (205 expertos) | no disponible | 16k-32k documentado | IQ1_M con MMLU-Pro 71,40 | Apache 2.0 | GGUF en HF |
-| Unsloth Qwen4-35B-A3B-GGUF (sin podar) | 35 B | no disponible | MMLU-Pro 72,37-78,10 según fichero | Apache 2.0 | GGUF en HF |
-| Poindexter-Labs Lite (224 expertos, UD-IQ2_XXS) | no disponible | no disponible | KLD inferior al IQ2_XXS de este repo (3,6σ) | no disponible | GGUF en HF |
+| Modelo | Parametros | Contexto | KLD (vs Q8_0) | MMLU-Pro (3k) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-31B-A3B-Pruned IQ2_XXS (este) | 31B (3B activos) | 16k/32k | 0,1547 | no reportado directamente (inferior a Unsloth UD-IQ1_M en ~1,4 pts) | Apache 2.0 | Hugging Face |
+| Qwen4-31B-A3B-Pruned IQ2_XS (este) | 31B (3B activos) | 16k/32k | 0,1363 | no reportado directamente (inferior a Unsloth UD-IQ2_XXS en ~1,47 pts) | Apache 2.0 | Hugging Face |
+| Qwen4-33B-A3B-Pruned IQ2_XXS (mismo autor) | 33B (3B activos) | 16k/32k | 0,1380 | 74,37 | Apache 2.0 | Hugging Face |
+| Qwen4-29B-A3B-Pruned IQ1_M (mismo autor) | 29B (3B activos) | 16k/32k | 0,1968 | 71,40 | Apache 2.0 | Hugging Face |
+| Unsloth UD-IQ1_M (sin podar) | 35B (3B activos) | 16k/32k | 0,1490 | 75,70 | Apache 2.0 | Hugging Face |
+| Unsloth UD-IQ2_XXS (sin podar) | 35B (3B activos) | 16k/32k | 0,1189 | 76,50 | Apache 2.0 | Hugging Face |
 
-El autor indica que el fichero 33B IQ2_XXS es 0,48 GB más pequeño que el 31B IQ2_XS de este mismo repositorio, con KLD empatado y mayor retención en la "Gate 1". También advierte que el fichero de Poindexter-Labs Lite tiene menor KLD en el conjunto sellado, con un backbone 0,22 GB mayor y una descarga más pequeña.
+La comparativa muestra que, a igualdad de tamano, los archivos podados de este repo no superan sistematicamente a los de Unsloth en MMLU-Pro, aunque ofrecen alternativas con menor KLD en algunos casos (por ejemplo, el 33B IQ2_XXS tiene KLD 0,1380 frente a 0,1490 de UD-IQ1_M). El modelo completo Qwen4-35B-A3B (Q8_0) obtiene 79,33 en MMLU-Pro (3k items) y 79,01 en el conjunto de 12k items.
 
 ## Limitaciones y advertencias
 
-- La poda de expertos degrada la calidad respecto al modelo completo: las diferencias de MMLU-Pro frente a Unsloth son negativas en la mayoría de comparaciones, con intervalos que en varios casos excluyen el cero.
-- El KLD de este modelo es superior al de Unsloth en los ficheros 29B IQ1_M, 33B IQ2_S, 31B IQ2_XXS y 31B IQ2_XS, lo que indica mayor divergencia respecto al modelo original.
-- Las mediciones de VRAM se realizaron en Colab CUDA, no en las tarjetas de destino; el ajuste real puede variar.
-- El fichero 31B IQ2_XS a 32k de contexto requiere una tarjeta de 16 GB (pico de 11.546 MiB), no de 12 GB.
-- La tabla engram debe descargarse por separado y cargarse con `--ple`; sin ella el modelo no funciona según lo previsto por el autor.
-- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni capacidades de tool calling o agentes.
-- La licencia Apache 2.0 permite uso comercial, pero se desconoce si el modelo base Qwen4-35B-A3B impone restricciones adicionales.
-- El autor advierte de que el fichero Poindexter-Labs Lite es superior en KLD a este tamaño, por lo que conviene comparar antes de elegir.
-- No se han publicado datos de latencia ni throughput.
+- La poda de expertos introduce una perdida de calidad medible: en MMLU-Pro (3k items), los archivos de este repo estan por detras de los de Unsloth con tamanos similares (diferencias de -1,40 y -1,47 puntos).
+- El KLD es superior al de Unsloth en varios casos (0,1547 vs 0,1490 para IQ2_XXS; 0,1363 vs 0,1189 para IQ2_XS), lo que indica mayor divergencia respecto al modelo original.
+- La cuantizacion de 2 bits (IQ2_XXS, IQ2_XS) es agresiva y puede degradar tareas que requieran precision numerica o razonamiento complejo; no se recomienda para produccion critica sin evaluacion adicional.
+- No se dispone de informacion sobre sesgos, alucinacion o limitaciones idiomaticas especificas; se heredan las del modelo base Qwen4-35B-A3B, no documentadas en esta ficha.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B podria tener condiciones adicionales (no especificadas aqui); se recomienda verificar la licencia del modelo original.
+- El archivo engram es necesario para el funcionamiento completo y debe descargarse por separado; sin el, el modelo puede no cargar correctamente en llama.cpp.
+- El rendimiento en latencia y throughput no esta documentado; el uso de 2 bits puede implicar velocidades de decodificacion menores que cuantizaciones de 4 bits en algunas GPU.
+- La poda de expertos es una tecnica experimental; no hay garantia de que el comportamiento sea consistente en todos los dominios.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-GGUF
-- Repositorio hermano 33B: https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF
-- Repositorio hermano 29B: https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-GGUF
-- Variante uncensored 31B: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-Uncensored-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Quants de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Fichero IQ1_M (29B): https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-GGUF/blob/main/Qwen4-29B-A3B-Pruned-IQ1_M.gguf
-- Fichero IQ2_XXS (33B): https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF/blob/main/Qwen4-33B-A3B-Pruned-IQ2_XXS.gguf
-- Fichero IQ2_S (33B): https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF/blob/main/Qwen4-33B-A3B-Pruned-IQ2_S.gguf
+- Modelo base (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Variante 29B (205 expertos): https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-GGUF
+- Variante 33B (230 expertos): https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF
+- Variante uncensored: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-Uncensored-GGUF
+- Variante MLX para Apple Silicon: https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-oQ3e-MLX
+- Archivo IQ2_XXS: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-GGUF/blob/main/Qwen4-31B-A3B-Pruned-IQ2_XXS.gguf
+- Archivo IQ2_XS: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-GGUF/blob/main/Qwen4-31B-A3B-Pruned-IQ2_XS.gguf

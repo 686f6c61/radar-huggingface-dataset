@@ -5,7 +5,7 @@
   "author": "Sparkplugx1904",
   "url": "https://huggingface.co/Sparkplugx1904/whisperid",
   "created_at": "2026-12-09T10:56:54.000Z",
-  "updated_at": "2026-12-11T23:51:05.000Z",
+  "updated_at": "2026-12-14T00:32:03.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 343,
+  "downloads_30d": 355,
   "trending_score": 0,
   "parameters": 46177792,
   "parameters_human": "46.2M",

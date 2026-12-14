@@ -5,7 +5,7 @@
   "author": "bingqingzhang",
   "url": "https://huggingface.co/bingqingzhang/BenthicSage-Qwen3.5-9B",
   "created_at": "2026-12-03T05:59:18.000Z",
-  "updated_at": "2026-12-07T04:28:35.000Z",
+  "updated_at": "2026-12-14T04:53:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 65,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "CSIRO-PhysicalAI/BenthicSage-Qwen3.5-9B",
+  "renamed_at": "2026-12-14T09:57:33.102Z",
   "benchmarks": [],
   "sources": []
 }

@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-hu_hu-berta-medium-espeak",
+  "renamed_at": "2026-12-14T06:29:20.192Z",
   "benchmarks": [],
   "sources": []
 }

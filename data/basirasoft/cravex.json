@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "BasiraSoft (Basira Soft) - Hugging Face",
-      "url": "https://huggingface.co/BasiraSoft/models",
-      "snippet": "AI & ML interests ... Recent Activity liked a model about 12 hours ago ... updated a model 4 days ago"
-    },
-    {
-      "title": "BasiraSoft (Basira Soft) - Hugging Face",
-      "url": "https://huggingface.co/BasiraSoft",
-      "snippet": "AI & ML interests ... Recent Activity liked a model about 11 hours ago ... updated a model 4 days ago"
-    },
-    {
-      "title": "AI Model Rankings, Benchmarks & Comparisons | Crafiq",
-      "url": "https://crafiq.ai/models",
-      "snippet": "Compare leading AI models across image, video, language, music, speech, and 3D. Browse rankings, arena scores, benchmarks, and detailed model profiles."
-    },
-    {
-      "title": "Visionaries: Knights of the Magical Light - The Visionaries.net",
-      "url": "https://www.facebook.com/groups/visionaries.net/",
-      "snippet": "Group page for the website www.TheVisionaries.net The site is an online resource / archive for the Visionaries brand from A.G.E and Hasbro Inc Also on..."
-    },
-    {
-      "title": "BasiraSoft Products — Enterprise POS & Business ERP Systems Pakistan",
-      "url": "https://basirasoft.com/products/",
-      "snippet": "Explore BasiraSoft&#x27;s offline-first software suite: TileLogic POS, StackD Restaurant POS, ExChora Forex ERP, SabziPro Mandi ERP, BRental Car Rental, RxVault Pharmacy System, SmartMart POS, and MobiCore."
-    }
-  ]
+  "sources": []
 }

@@ -2,125 +2,100 @@
 
 ## Resumen
 
-`shubhamg2208/opf-metal-megakernel` no es un modelo de lenguaje nuevo, sino un paquete de kernel compilado para Apple Metal que implementa la inferencia completa de `openai/privacy-filter`, un modelo de clasificación de tokens orientado a la detección y redacción de datos personales (PII). El artefacto publicado permite ejecutar ese modelo sobre Apple Silicon sin depender de una pila de operadores genérica: el kernel `opf_megakernel_v1` fusiona las ocho capas de atención/MoE del modelo base y su clasificador en un único *dispatch* por batch nativo, leyendo directamente el checkpoint safetensors original de OpenAI.
+`opf-metal-megakernel` es un paquete de kernels nativos para Apple Metal desarrollado por el usuario shubhamg2208, no un modelo de lenguaje en sentido estricto. Implementa el filtro de privacidad de OpenAI (`openai/privacy-filter`) como un megakernel fusionado que ejecuta las ocho capas de atencion y MoE del modelo junto con el clasificador en un unico dispatch por lote nativo, leyendo directamente el checkpoint original en safetensors y devolviendo etiquetas de token, spans de PII y texto redactado.
 
-Su relevancia es de infraestructura más que de modelado: demuestra que un modelo de clasificación de tokens con mezcla de expertos puede servirse en hardware de consumo Apple con una huella de memoria mucho menor que la ruta de PyTorch en CPU (3,034 GB de RSS máximo frente a 16,128 GB en la ejecución agrupada en CPU). El paquete incluye adaptadores para PyTorch MPS y MLX, plugins HTTP para SGLang 0.5.18 y vLLM/vLLM-Metal 0.28, y un proxy para baseRT.
+El repositorio no contiene pesos: incluye shaders compilados, librerias nativas (`.dylib`, `.metallib`), codigo de carga en Python y dos runtimes optimizados opcionales (v63 y v101) que combinan los parametros densos BF16 originales con los coeficientes de expertos MXFP4 del checkpoint `mlx-community/openai-privacy-filter-mxfp4`. Su proposito es acelerar la inferencia del filtro de privacidad en Apple Silicon sin depender de MLX ni de frameworks de servicio convencionales.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, tamaño de 0,0 GB y licencia no disponible. Está marcado como `library_name: custom` con `pipeline_tag: token-classification`, y el autor indica que el acceso para publicarlo como repositorio de tipo *kernel* está solicitado pero pendiente, por lo que hoy funciona como repositorio de tipo modelo con carga mediante `get_local_kernel()` o `get_kernel()` con `LOCAL_KERNELS`.
+La relevancia actual es limitada pero tecnica: demuestra que un megakernel Metal puede superar a las implementaciones MLX cuantizadas en el mismo hardware (M4 Pro de 48 GB) con una ganancia geometrica de 1,43x en seis perfiles, aunque sin alcanzar el objetivo declarado de 2x. El desarrollo esta pausado segun la propia model card y el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Megakernel Metal fusionado (`opf_megakernel_v1`) que implementa el modelo base `openai/privacy-filter`: 8 capas de atención con mezcla de expertos (MoE) más clasificador de tokens; un único *dispatch* por batch nativo |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base es MoE, pero no se publican cifras de parámetros totales ni activos) |
-| Longitud de contexto | no disponible; el servidor de referencia limita a `--max-tokens 128`, `--max-batch 8`, `--max-request-bytes 1048576` y `--max-request-inputs 64` |
-| Tipos de cuantizacion | no se documentan formatos cuantizados; el checkpoint se usa en BF16 (en la ruta CPU se crean copias FP32 de los expertos agrupados) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors del checkpoint original de OpenAI, más shader Metal precompilado en `build/torch213-metal-aarch64-darwin` |
-| Pipeline | token-classification |
-| Entorno soportado | PyTorch 2.13, macOS 26+, Apple Silicon (aarch64-darwin) |
-| Servidores compatibles | SGLang 0.5.18, vLLM/vLLM-Metal 0.28, baseRT 0.2.3 (mediante proxy) |
-| Tamano del repo | 0.0 GB |
+| Arquitectura | Transformer de 8 capas con mezcla de expertos (MoE) y clasificador de tokens, fusionados en un megakernel Metal |
+| Parametros totales | No disponible (el checkpoint base es `openai/privacy-filter`; el runtime codifica 1.258.291.200 coeficientes de expertos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (los benchmarks usan entradas de hasta 512 tokens) |
+| Tipos de cuantizacion | BF16 denso + MXFP4 para coeficientes de expertos (v101 usa representacion de bytes sin perdida de los mismos coeficientes MXFP4) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors de origen; artefactos propios: `.dylib` (Metal), `.metallib`, manifiestos con checksums y archivo derivado de 1.336.935.232 bytes |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: envuelve el checkpoint de `openai/privacy-filter` en un kernel Metal escrito a medida. La innovación técnica es la fusión total del grafo en un solo *compute kernel*: las ocho capas de atención/MoE y el clasificador se ejecutan con un único *command buffer* y un único *compute encoder* por batch en la ruta nativa, en lugar de encadenar decenas de *dispatches* de operadores. En la ruta PyTorch, el adaptador lanza un kernel de modelo personalizado más cuatro comprobaciones de entrada en MPS, y es PyTorch quien gestiona la planificación de los *command buffers*.
+El modelo subyacente (`openai/privacy-filter`) es un transformer de ocho capas con componentes de mezcla de expertos y una cabeza de clasificacion por token, orientado a la deteccion de informacion personal identificable (PII). Este repositorio no entrena ni ajusta el modelo: reimplementa su forward pass como un megakernel Metal que fusiona todas las capas y el clasificador en una sola secuencia de dispatch. La variante empaquetada para el loader `kernels` ejecuta un unico dispatch en BF16; los runtimes nativos optimizados (v63 y v101) ejecutan 98 dispatches distribuidos en 17 compute encoders dentro de un mismo command buffer.
 
-La ejecución con el checkpoint se organiza con un calendario de expertos agrupado (*grouped expert schedule*); el autor indica que la ruta PyTorch pasa una comprobación de decodificación de ocho documentos contra el calendario sin modificar. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF/DPO, porque el trabajo es de inferencia y no de entrenamiento. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal más allá de la fusión del kernel.
-
-El paquete se distribuye con instrucciones de construcción reproducibles (`scripts/download_model.py`, `scripts/build_native.py`) y con evidencia de validación registrada en `results/evidence/hf_kernel_validation.json`.
+La innovacion tecnica principal es la fusion agresiva de operaciones y el uso de coeficientes de expertos en MXFP4 con una codificacion de bytes sin perdida (v101), que anade 1,171875 GiB de RAM en tiempo de carga sin fichero de pesos adicional y verifica los 1.258.291.200 coeficientes al crear el modelo. Los 27 arrays de logits FP32 de fixtures fijos son identicos bit a bit entre v63 y v101, y las 139.654 etiquetas decodificadas sobre las 127 documentos del split de test TAB coinciden. No se documenta el proceso de entrenamiento original (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Clasificación de tokens para detección de PII: devuelve etiquetas de token, tramos (*spans*) de PII y texto redactado.
-- Redacción de datos personales en texto: el *endpoint* `/plugins/opf_metal/v1/redact` acepta una lista de entradas y devuelve la redacción con tipado opcional (`"typed": true`).
-- Procesamiento por lotes: hasta 8 documentos por batch en la configuración de referencia del servidor.
-- Servido HTTP con autenticación por API key (`OPF_METAL_API_KEY`) sobre SGLang o vLLM-Metal.
-- Adaptadores tensoriales para PyTorch MPS y MLX, además del CLI nativo.
-- Compatibilidad con el cargador `kernels` de Hugging Face en PyTorch 2.13, macOS 26 y Apple Silicon.
-- No es un modelo generativo: no produce texto libre, no hace razonamiento multi-paso, no soporta *tool calling* ni capacidades de visión o audio.
+- Clasificacion de tokens para deteccion de PII sobre texto de entrada.
+- Extraccion de spans de PII y generacion de texto redactado a partir de las etiquetas.
+- Ejecucion nativa en Apple Silicon mediante Metal, con adaptadores tensoriales para PyTorch MPS y MLX.
+- Integracion con servidores HTTP mediante plugins para SGLang y vLLM-Metal; baseRT requiere un proxy complementario.
+- Carga del kernel a traves del loader `kernels` (PyTorch 2.13, macOS 26, Apple Silicon) con `get_local_kernel()` y `get_kernel()`.
+- Procesamiento por lotes nativo (`max_batch` configurable) y longitudes variables mediante arrays de longitudes.
+- No se documentan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling ni modo thinking.
 
 ## Casos de uso
 
-- Redacción de PII en pipelines de datos: enviar lotes de hasta 8 documentos al *endpoint* `/plugins/opf_metal/v1/redact` y sustituir correos, teléfonos y nombres antes de almacenar o compartir el texto, con la ventaja de que todo el procesamiento ocurre en el equipo local.
-- Cumplimiento de RGPD en estaciones de trabajo Apple: desplegar el servidor en un Mac con Apple Silicon para preprocesar documentación interna sin enviar datos personales a la nube, apoyándose en la huella de 3,034 GB de RSS máximo del megakernel.
-- Anonimización previa a anotación humana: generar tramos de PII etiquetados por token que luego se revisan en una herramienta de etiquetado, usando la salida `typed` para distinguir categorías.
-- Saneado de logs y trazas de aplicaciones: ejecutar la clasificación sobre mensajes de error y registros antes de enviarlos a un sistema de observabilidad externo.
-- Prototipado e investigación en privacidad: comparar la paridad de etiquetas entre las rutas CPU, MPS y Metal (el autor documenta acuerdos superiores al 99,9 % sobre 139.654 etiquetas) para estudiar la sensibilidad numérica de los kernels.
-- Evaluación de despliegue en hardware de consumo: medir el consumo de memoria de un modelo MoE de clasificación en un Mac antes de decidir si se migra a un servidor con GPU, usando las cifras de RSS del repositorio como referencia.
-- Integración en herramientas de escritorio para macOS: incorporar el kernel en una aplicación nativa que redacte texto en local antes de exportar documentos.
+- Redaccion de PII en pipelines locales de macOS: el motor `NativeEngine` permite procesar lotes de documentos en Apple Silicon sin salir del equipo, leyendo el checkpoint original y devolviendo texto redactado, lo que encaja en flujos de cumplimiento donde los datos no deben salir del dispositivo.
+- Preprocesamiento de corpus para entrenamiento: dado que clasifica tokens y devuelve spans, puede usarse como etapa previa que elimine nombres, direcciones o identificadores antes de incorporar textos a un dataset.
+- Servicio HTTP de filtrado con vLLM-Metal o SGLang: los plugins permiten exponer el filtro como endpoint compatible con esos servidores, util para integrarlo en arquitecturas de microservicios existentes.
+- Evaluacion comparativa de kernels en hardware Apple: los runtimes v63 y v101 sirven como referencia reproducible (fixtures FP32 identicos bit a bit) para medir latencia de megakernels frente a MLX.
+- Investigacion sobre fusion de operadores: el codigo fuente y los manifiestos con checksums permiten estudiar como se estructura un forward de 98 dispatches en 17 encoders dentro de un command buffer.
+- Procesamiento por lotes de baja latencia en local: con latencias de 3,018 ms para entradas cortas en batch 1 y 7,109 ms en batch 8 sobre M4 Pro, es adecuado para aplicaciones interactivas que redactan texto en tiempo real en el escritorio.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparación de calidad sobre el *split* de test completo de TAB ECHR (127 documentos, B=8) con el checkpoint exacto de OpenAI, con métricas de precisión, recall y F1 a nivel de carácter agrupadas por backend. La gráfica está en `docs/assets/dataset-character-metrics.svg`; los valores numéricos de precisión, recall y F1 no se incluyen en el texto de la model card.
+Resultados medidos en Apple M4 Pro con 48 GB de memoria, comparando v101 con la linea base MLX de 4 bits mas rapida registrada (medianas agrupadas de dos campanas de 24 llamadas por perfil; el limite medido va de IDs de token en host a logits FP32 en host, excluyendo carga, tokenizacion y decodificacion de etiquetas):
 
-Auditoría de paridad sobre el corpus completo de TAB (139.654 etiquetas de token decodificadas):
+| Perfil | Latencia v101 | Latencia MLX mas rapida | Ratio MLX / v101 |
+|---|---:|---:|---:|
+| Entradas cortas, batch 1 | 3,018 ms | 3,944 ms | 1,31x |
+| Entradas cortas, batch 8 | 7,109 ms | 12,849 ms | 1,81x |
+| 128 tokens, batch 1 | 6,904 ms | 10,919 ms | 1,58x |
+| 128 tokens, batch 8 | 25,783 ms | 33,363 ms | 1,29x |
+| 512 tokens, batch 1 | 15,597 ms | 21,541 ms | 1,38x |
+| 512 tokens, batch 8 | 97,992 ms | 124,341 ms | 1,27x |
 
-| Comparación | Acuerdo |
-|---|---:|
-| CPU frente a MPS | 99,9606 % |
-| Metal frente a CPU | 99,9277 % |
-| Metal frente a MPS | 99,9298 % |
-| Los tres backends entre sí | 99,9091 % |
-
-Memoria observada en la misma ejecución:
-
-| Backend | RSS máximo del proceso | Evidencia adicional |
-|---|---:|---|
-| PyTorch CPU, expertos agrupados | 16,128 GB | Checkpoint BF16 residente más copias FP32 de los expertos agrupados |
-| PyTorch MPS, expertos agrupados | 3,429 GB | MPS actual 8,111 GB; pico del driver 11,072 GB; máximo recomendado 40,201 GB |
-| Megakernel Metal | 3,034 GB | 2,918 GB de carga lógica en búferes explícitos, incluidos 0,119 GB de búferes reutilizables |
-
-Advertencias del propio autor: la comparación de calidad no incluye ninguna afirmación de latencia; los recuentos lógicos de Metal excluyen el redondeo de páginas del checkpoint y las asignaciones del runtime/driver de Metal; y de las cinco corpora previstas solo se completaron TAB (y ai4privacy en Metal y CPU, excluida por falta de resultado atómico de MPS). Nemotron-PII, SPY y Gretel PII no se completaron, y ninguna fila faltante se rellenó con ejecuciones parciales ni con el valor de referencia de PII-TRACE.
-
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni métricas equivalentes de modelos generativos, porque el modelo base es un clasificador de tokens y no un modelo de lenguaje.
+La ganancia geometrica es de 1,43x y ninguno de los seis perfiles alcanza el objetivo de 2x declarado por el autor. La calidad medida es un F1 de caracteres del 34,42 % sobre el split de test TAB (127 documentos). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que la tarea del modelo es clasificacion de tokens, no generacion.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: Apple Silicon (aarch64-darwin), macOS 26 o superior, PyTorch 2.13 para la build `build/torch213-metal-aarch64-darwin`.
-- VRAM/memoria unificada estimada: 3,034 GB de RSS máximo de proceso con el megakernel Metal; 3,429 GB con la ruta PyTorch MPS; 16,128 GB con la ruta PyTorch CPU agrupada.
-- GPU recomendadas: cualquier SoC Apple Silicon compatible con Metal y macOS 26; no se documenta soporte para A100, H100 ni RTX 4090.
-- Cabe en hardware de consumo: sí, en equipos Apple Silicon, con un pico de driver MPS de 11,072 GB y un máximo recomendado de 40,201 GB en la prueba.
-- Opciones de despliegue: CLI nativa, adaptadores PyTorch MPS y MLX, SGLang 0.5.18 con `--model-type opf_metal`, vLLM/vLLM-Metal 0.28 con `VLLM_PLUGINS=metal,opf_metal`, baseRT 0.2.3 mediante proxy, y el cargador `kernels` de Hugging Face con `get_local_kernel()`.
-- Límites de servido de referencia: `--max-batch 8`, `--max-tokens 128`, `--max-request-bytes 1048576`, `--max-request-inputs 64`, escucha en `127.0.0.1:30000`.
-- Latencia y throughput: no disponibles; el autor indica explícitamente que la comparación publicada no contiene afirmaciones de latencia.
+- Hardware validado: Apple M4 Pro con 48 GB de memoria unificada; el paquete de kernel esta compilado para Apple Silicon con macOS 26 y PyTorch 2.13.
+- VRAM/RAM estimada: no disponible de forma agregada; el runtime v101 anade 1,171875 GiB de RAM en carga para la codificacion de coeficientes, ademas del checkpoint base y el archivo derivado de 1.336.935.232 bytes generado por `prepare_mxfp4_native.py`.
+- GPU recomendadas: exclusivamente Apple Silicon (Metal). No hay soporte documentado para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en chips Apple M-series con memoria unificada suficiente; no aplica a GPU discretas NVIDIA o AMD.
+- Opciones de despliegue: CLI nativa, adaptadores tensoriales PyTorch MPS y MLX, plugins HTTP para SGLang y vLLM-Metal, y proxy complementario para baseRT. El loader `kernels` 0.17.2 descarga solo `build/<variant>/*` (unos 160 KiB de ficheros de runtime).
+- Latencia y throughput: ver tabla de benchmarks; el rendimiento escala de forma sublineal con el lote (batch 8 tarda entre 2,4x y 6,3x mas que batch 1 segun el perfil).
 
 ## Comparativa con modelos similares
 
-La comparación relevante aquí no es entre modelos, sino entre backends de ejecución del mismo checkpoint, ya que no se han publicado datos de otros modelos de detección de PII en la información disponible.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| opf-metal-megakernel (v101) | Megakernel Metal para filtro PII | No disponible (1.258.291.200 coeficientes de expertos codificados) | No disponible | 1,43x geometrico frente a MLX 4-bit en M4 Pro | No disponible | Hugging Face, 0 descargas |
+| mlx-community/openai-privacy-filter-mxfp4 | Implementacion MLX cuantizada del mismo modelo base | No disponible | No disponible | Linea base de comparacion (3,944 ms en entradas cortas batch 1) | No disponible | Hugging Face, revision fijada `ebfebd6` |
+| openai/privacy-filter | Modelo original en safetensors (BF16) | No disponible | No disponible | Referencia de calidad; no comparable directamente en latencia | No disponible | Hugging Face |
 
-| Alternativa | Parametros | Contexto | Memoria en la prueba | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `shubhamg2208/opf-metal-megakernel` (este repo) | no disponible | no disponible | 3,034 GB RSS (Metal) | no disponible | Repo tipo modelo, 0 descargas, carga local |
-| `openai/privacy-filter` en PyTorch MPS agrupado | no disponible | no disponible | 3,429 GB RSS | no disponible | Checkpoint original en Hugging Face |
-| `openai/privacy-filter` en PyTorch CPU agrupado | no disponible | no disponible | 16,128 GB RSS | no disponible | Checkpoint original en Hugging Face |
-| Modelos de PII de terceros (Nemotron-PII, SPY, Gretel PII) | no disponible | no disponible | no evaluado (ejecuciones no completadas) | no disponible | Referenciados en la model card, sin resultados |
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en Apple Silicon con macOS 26 o superior y PyTorch 2.13; no hay ruta para GPU NVIDIA ni para Linux.
-- El repositorio es de tipo modelo, no de tipo kernel: `get_kernel()` directo desde el Hub requiere un repositorio de tipo kernel y el acceso está pendiente, por lo que hay que usar `get_local_kernel()` o una anulación local.
-- Licencia no disponible, tanto en este repositorio como en los metadatos consultados: no se puede asumir uso comercial sin verificar la licencia de `openai/privacy-filter`.
-- Idiomas soportados no disponibles; la validación publicada se limita al corpus TAB ECHR en inglés.
-- Cobertura de evaluación incompleta: de cinco corpora previstas solo se completó TAB, y ai4privacy quedó excluida por falta de resultado atómico de MPS; Nemotron-PII, SPY y Gretel PII no se evaluaron.
-- Sin datos de latencia ni de throughput: no sirve por sí solo para dimensionar un sistema en producción.
-- Riesgo de falso negativo en PII: cualquier clasificador puede dejar pasar entidades; el propio autor documenta desacuerdos de etiquetado de aproximadamente el 0,07-0,09 % entre backends, lo que implica que la salida depende del backend elegido.
-- Los recuentos de memoria lógica de Metal no incluyen el redondeo de páginas del checkpoint ni las asignaciones del driver, así que el consumo real del sistema es superior a los 2,918 GB declarados.
-- Configuración de servidor conservadora por defecto (batch 8, 128 tokens, 1 MiB por petición): insuficiente para documentos largos sin ajustar los límites y verificar la memoria.
-- Metadatos inconsistentes: el repositorio figura creado el 2026-10-20, con 0 descargas y 0 likes y un tamaño de 0,0 GB, lo que sugiere que el artefacto todavía no está estabilizado ni auditado por terceros.
-- El contenido de la búsqueda web realizada no contiene resultados técnicos relevantes sobre este modelo; no se ha usado como fuente.
+- El desarrollo esta pausado segun la model card; los candidatos posteriores de layout GPU y tablas de busqueda fueron rechazados, y las pruebas de solapamiento CPU SME/GPU quedan como experimentos de etapa sin integracion completa.
+- La integracion de los runtimes nativos optimizados en el adaptador tensorial PyTorch MPS empaquetado esta inacabada; solo el paquete de kernel BF16 de dispatch unico esta integrado en `get_local_kernel()`.
+- Los resultados no establecen paridad con todas las variantes de cuantizacion MLX ni con el modelo completo en BF16; la comparacion se limita a la linea base MLX de 4 bits mas rapida registrada.
+- El F1 de caracteres del 34,42 % sobre TAB es bajo en terminos absolutos y debe tenerse en cuenta antes de usar el filtro en produccion sin validacion adicional sobre el dominio objetivo.
+- No se incluyen pesos ni datasets de benchmark en el repositorio; la descarga del checkpoint original y del checkpoint MXFP4 es una operacion manual y separada, con revisiones fijadas.
+- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial del paquete ni de los pesos subyacentes.
+- Dependencia de versiones concretas (PyTorch 2.13, macOS 26, `kernels` 0.17.2) que limita la portabilidad.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni cobertura idiomatica del modelo base en la documentacion proporcionada.
+- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/shubhamg2208/opf-metal-megakernel
 - Modelo base: https://huggingface.co/openai/privacy-filter
-- Instrucciones de carga del paquete de kernel (ruta relativa al repo): `docs/HUGGING_FACE_KERNEL.md`
-- Evidencia de validación del kernel (ruta relativa al repo): `results/evidence/hf_kernel_validation.json`
-- Guía de servido y adaptadores PyTorch/MLX (ruta relativa al repo): `docs/SERVING_ADAPTERS.md`
-- Guía de baseRT (ruta relativa al repo): `docs/serving/BASE_RT.md`
-- Resultados completos de la comparación de benchmarks (ruta relativa al repo): `results/dataset_benchmarks/comparison.json`
-- Gráfica de métricas por carácter en TAB (ruta relativa al repo): `docs/assets/dataset-character-metrics.svg`
-- Papers, blogs o demos adicionales: no disponible en la información proporcionada.
+- Checkpoint MXFP4 de referencia: https://huggingface.co/mlx-community/openai-privacy-filter-mxfp4 (revision `ebfebd612ced6f3d4f9a02f936f5c90e57485bfb`)
+- Documentacion del paquete de kernel: `docs/HUGGING_FACE_KERNEL.md` dentro del repositorio
+- Runtimes optimizados: `optimized/v63` y `optimized/v101` dentro del repositorio

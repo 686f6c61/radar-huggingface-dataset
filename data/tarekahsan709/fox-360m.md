@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Fox 360M es un modelo de lenguaje de 361.821.120 parámetros, afinado a partir de SmolLM2-360M-Instruct, desarrollado por tarekahsan709 (Lite Mind) para resolver una tarea muy concreta: actuar como árbitro semántico en el juego de palabras «Rock, Paper, Anything». Dada una palabra que designa un objeto, el modelo devuelve una única línea con tres campos separados por ` | `: qué acciones ejecuta el objeto, qué acciones lo vencen y su tamaño (`normal` o `huge`). No es un modelo conversacional general, sino un clasificador generativo de dominio cerrado.
+Fox 360M es un modelo de lenguaje de 361,8 millones de parametros desarrollado por Lite Mind (publicado en el Hub por el usuario tarekahsan709) como componente auxiliar del juego movil offline Rock Paper Anything. No es un modelo conversacional generalista: es un clasificador generativo especializado que, dado el nombre de un objeto, devuelve en una sola linea tres campos separados por el delimitador ` | `: las acciones que ese objeto ejerce, las acciones que lo derrotan y su tamano (normal o huge). El vocabulario de acciones esta cerrado a diez verbos (water, fire, cold, smash, sharp, shock, wind, eat, wrap y light).
 
-El modelo resulta relevante por su enfoque de especialización extrema sobre una base pequeña: en lugar de competir en capacidades generales, se entrena el 100 % de los pesos sobre un corpus de 4.573 palabras del reglamento del juego, con el objetivo de ejecutarse en dispositivos móviles mediante llama.cpp o Ollama. Su formato de pesos incluye tanto safetensors (724 MB) para Transformers y MLX como una cuantización GGUF Q8_0 (386 MB) pensada para su despliegue en teléfonos Android.
+El modelo parte de SmolLM2-360M-Instruct de Hugging Face y se ha afinado con entrenamiento completo de todos los pesos, sin adaptadores, sobre un corpus muy reducido: 4.573 palabras del libro de reglas del juego y 2.210 frases construidas por regla a partir de prefijos como electric, giant o toy. El objetivo es resolver el caso de las palabras desconocidas que no estan en la baraja del juego, actuando como arbitro en el dispositivo mediante llama.cpp.
 
-La arquitectura subyacente es la de SmolLM2-360M-Instruct, un transformer decoder-only, y la licencia Apache 2.0 permite reutilizarlo en proyectos propios. El modelo está pensado para integración en el juego «Rock, Paper, Anything» como fallback cuando el jugador introduce una palabra que no está en el mazo predefinido.
+Su relevancia practica no esta en el rendimiento generalista, sino en el patron de diseno: un modelo diminuto, cuantizado a Q8_0 en 386 MB, que corre en un telefono Android sin red, con latencia despreciable y una tasa de acierto medida y honesta sobre un conjunto de test reservado. Es un ejemplo claro de especializacion estrecha frente a modelos grandes de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base SmolLM2-360M-Instruct) |
+| Arquitectura | Transformer decoder-only (derivada de SmolLM2-360M-Instruct) |
 | Parametros totales | 361.821.120 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de SmolLM2-360M-Instruct) |
-| Tipos de cuantizacion | GGUF Q8_0 (386 MB); safetensors en precision original (724 MB) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (GGUF); safetensors en el repo |
+| Idiomas soportados | ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-360M-Instruct, un transformer decoder-only de 360M parámetros, y se somete a un ajuste completo de todos los pesos (no se emplean adaptadores tipo LoRA). El entrenamiento se realizó sobre 4.573 palabras del reglamento del juego, cada una con su línea de respuesta correspondiente, más 233 ejemplos de validación y 260 palabras reservadas para test. Se ejecutaron 1.300 pasos con batch de 32, learning rate de 5e-5 y pérdida calculada únicamente sobre la respuesta (no sobre el prompt). El entrenamiento se llevó a cabo en un MacBook Pro con chip M4 usando MLX, con un tiempo aproximado de 35 minutos.
+La arquitectura subyacente es la de SmolLM2-360M-Instruct, un transformer decoder-only con atencion causal estandar. Fox 360M no introduce modificaciones estructurales: se ha realizado un fine-tuning completo de todos los pesos (no un adapter tipo LoRA) durante 1.600 pasos, con batch de 32, learning rate 5e-5 y calculo de la perdida unicamente sobre la respuesta, no sobre el prompt. El entrenamiento se ejecuto en un MacBook Pro con chip M4 usando MLX y duro aproximadamente 45 minutos, lo que da una idea de la escala real del proyecto.
 
-La innovación técnica no reside en la arquitectura, sino en la formulación del problema: el modelo aprende un formato de salida rígido de tres campos con un vocabulario cerrado de diez acciones (`water`, `fire`, `cold`, `smash`, `sharp`, `shock`, `wind`, `eat`, `wrap`, `light`) y dos tamaños (`normal`, `huge`). El entrenamiento está diseñado para que el modelo sea conservador: cuando no está seguro, tiende a declarar que el objeto no ejecuta ninguna acción (`-`) en lugar de inventar una.
+Los datos de entrenamiento son deliberadamente estrechos: 4.573 palabras extraidas del libro de reglas del juego, cada una anotada con una linea de respuesta, mas 2.210 frases generadas por regla a partir de esas palabras (electric anade shock, giant convierte el tamano en huge, toy elimina todas las acciones). Se reservaron 314 ejemplos adicionales para validacion y, de forma separada, 260 palabras y 177 frases nunca vistas para los tests publicados. No se menciona uso de RLHF ni DPO. La innovacion tecnica no esta en la arquitectura sino en la formulacion de la tarea: salida estructurada de longitud fija, temperatura 0, parada tras una linea y un maximo de 24 tokens nuevos, lo que permite un control de la generacion muy estricto.
 
 ## Capacidades
 
-- Generación de una línea con formato fijo `acciones | debilidades | tamaño` a partir de una única palabra de entrada.
-- Clasificación semántica de objetos según un vocabulario cerrado de diez acciones.
-- Determinación de tamaño del objeto (`normal` o `huge`).
-- Capacidad de declarar ausencia de acciones o debilidades mediante el token `-`.
+- Clasificacion semantica de objetos en un vocabulario cerrado de diez acciones (water, fire, cold, smash, sharp, shock, wind, eat, wrap, light).
+- Prediccion de relaciones de contra: que acciones derrotan a un objeto dado.
+- Estimacion de escala binaria: normal o huge.
+- Interpretacion de nueve prefijos modificadores aprendidos: flaming, burning, electric, icy, spiky, glowing, giant, tiny y toy.
+- Lectura de la primera palabra en frases compuestas (por ejemplo, electric fence se interpreta por electric, no por fence).
+- Salida estructurada y determinista con temperatura 0, adecuada para parsing automatico.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No soporta conversación multi-turno: solo responde a una palabra por petición.
-- Sin capacidades de visión, audio ni thinking mode.
-- Multilingüe: no, únicamente inglés.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada al ingles; no se ha entrenado en otros idiomas.
+- No mantiene conversacion: solo emite la linea de respuesta solicitada.
 
 ## Casos de uso
 
-- Arbitraje de palabras desconocidas en «Rock, Paper, Anything»: cuando el jugador introduce una palabra que no está en el mazo del juego, el modelo genera la línea de acciones, debilidades y tamaño para resolver la partida. Es el caso de uso principal y para el que fue entrenado.
-- Integración en juegos móviles offline: el GGUF Q8_0 de 386 MB se ejecuta con llama.cpp en Android, permitiendo inferencia local sin conexión ni coste de API.
-- Prototipado rápido de mecánicas de juego basadas en semántica de objetos: desarrolladores que quieran experimentar con reglas de «piedra, papel o tijera» extendidas pueden usar el modelo como oráculo de reglas.
-- Generación de tablas de referencia para game design: dado un listado de objetos, se puede poblar automáticamente una tabla de interacciones para validar el diseño de un sistema de combate.
-- Filtrado y enriquecimiento de datasets de palabras para juegos: clasificar listas de sustantivos según acción y tamaño de forma automática.
-- Evaluación de modelos pequeños especializados: sirve como caso de estudio de fine-tuning completo sobre una base de 360M para una tarea de dominio cerrado, útil en investigación sobre especialización versus capacidades generales.
-- Fallback en asistentes de voz o chatbots de juegos de mesa: cuando el usuario describe un objeto no catalogado, el modelo aporta una respuesta estructurada que el sistema puede parsear.
+- Arbitraje de palabras desconocidas en Rock Paper Anything: el modelo se ejecuta en el propio telefono con llama.cpp y resuelve, sin conexion, las palabras que el jugador introduce y que no estan en la baraja del juego. Su tamano de 386 MB en Q8_0 lo hace viable en dispositivos Android de gama media.
+- Motor de reglas para otros juegos de cartas o party games: cualquier juego que necesite asignar propiedades a objetos arbitrarios puede reutilizar el esquema de salida (acciones, contras, tamano) y adaptar el vocabulario de acciones mediante un fine-tuning similar.
+- Generacion de contenido procedural en juegos: dado un listado de objetos de un escenario, el modelo produce atributos jugables de forma masiva y consistente, con coste de computo despreciable frente a un modelo grande.
+- Clasificacion ligera en el borde (edge computing): util como ejemplo de referencia para desplegar un clasificador generativo de menos de 400 MB en entornos sin GPU y sin conectividad.
+- Filtrado y enriquecimiento de catalogos de objetos: anotacion automatica de listas de items con atributos semanticos normalizados, revisable manualmente alli donde el modelo devuelve el marcador de ninguna accion.
+- Base para experimentos de destilacion o especializacion: por su licencia Apache 2.0 y su reducido coste de entrenamiento (45 minutos en un M4), sirve como banco de pruebas para estudiar el efecto de datasets pequenos y muy estructurados sobre modelos de 360M.
+- Docencia y divulgacion: caso de estudio reproducible de fine-tuning completo con MLX y de evaluacion honesta sobre conjuntos de test reservados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 260 palabras no vistas en entrenamiento:
+Los unicos datos publicados son los de la model card, medidos sobre conjuntos reservados que el modelo no vio en entrenamiento. No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K.
 
-| Metrica | Resultado |
-|---|---|
-| Primera accion correcta (todas las palabras) | 202 de 260 (77 %) |
-| Primera accion correcta (solo las 87 palabras que ejecutan accion) | 41 de 87 (47 %) |
-| Tamano correcto | 252 de 260 (96 %) |
-| Rechazo correcto de victorias que debia rechazar | 254 de 260 |
-| Permiso correcto de victorias que debia permitir | 42 de 87 |
+| Metrica | Version 2 | Version 1 |
+|---|---|---|
+| Primera accion correcta, 260 palabras no vistas | 209 de 260 (80%) | 202 de 260 (77%) |
+| Primera accion correcta, 87 palabras con accion | 48 de 87 (55%) | 41 de 87 (47%) |
+| Tamano correcto, 260 palabras | 254 de 260 (97%) | 252 de 260 (96%) |
+| Primera palabra leida correctamente, 177 frases | 177 de 177 (100%) | 93 de 177 (52%) |
+| Linea completa correcta, 177 frases | 96 de 177 (54%) | 30 de 177 (16%) |
+| Victorias rechazadas correctamente frente a las cartas del juego | 254 de 260 | no disponible |
+| Victorias permitidas correctamente frente a las cartas del juego | 50 de 87 | 42 de 87 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo no está orientado a esas tareas.
+El modelo muestra una asimetria clara: es conservador y prefiere declarar que un objeto no hace nada antes que inventar una accion, lo que explica la diferencia entre el 80% de acierto global en primera accion y el 55% cuando se restringe a palabras que si tienen accion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB con GGUF Q8_0; aproximadamente 0,8 GB con safetensors en fp16.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en iGPU.
-- Cabe en consumer GPU: sí, en cualquier GPU con al menos 1 GB de VRAM, y también en CPU y dispositivos móviles.
-- Opciones de despliegue: llama.cpp, Ollama (`ollama pull hf.co/tarekahsan709/fox-360m`), Transformers, MLX, text-generation-inference (etiqueta endpoints_compatible).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el autor indica que se ejecuta en un teléfono Android con llama.cpp, lo que sugiere latencias de decenas de milisegundos por petición dado el tamaño reducido y los 24 tokens máximos de salida.
+- VRAM estimada para inferencia: inferior a 1 GB en Q8_0; el fichero GGUF ocupa 386 MB y los pesos en safetensors 724 MB.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1050, RTX 3060 o superiores, aunque no es necesario.
+- Cabe en GPU consumer: si, en todas las actuales, y tambien en telefonos Android mediante llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama (con Modelfile), Transformers, MLX y text-generation-inference segun los tags del repositorio.
+- Latencia y throughput estimados: no disponibles de forma numerica en la informacion proporcionada; el autor indica que corre en el telefono con llama.cpp y que 24 tokens nuevos son suficientes por peticion, lo que situa cada inferencia en el orden de decimas de segundo en hardware movil moderno.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Fox 360M | 361.821.120 | no disponible | en | Apache 2.0 | Clasificacion de objetos para juego |
-| SmolLM2-360M-Instruct | 360M aprox. | no disponible | en (multilingue parcial) | Apache 2.0 | Instrucciones generales |
-| Qwen2.5-0.5B-Instruct | 500M aprox. | no disponible | multilingue | Apache 2.0 | Instrucciones generales |
-| TinyLlama-1.1B-Chat | 1.100M aprox. | no disponible | en | Apache 2.0 | Chat general |
+| Fox 360M | 361,8 M | no disponible | en | Apache 2.0 | Clasificador especializado de objetos para un juego |
+| SmolLM2-360M-Instruct | 361,8 M | no disponible en la informacion proporcionada | multilingue (segun model card original) | Apache 2.0 | Modelo conversacional generalista, base de Fox |
+| Qwen2.5-0.5B-Instruct | 0,5 B | no disponible en la informacion proporcionada | multilingue | Apache 2.0 | Asistente generalista de tamano similar |
+| TinyLlama-1.1B-Chat | 1,1 B | no disponible en la informacion proporcionada | en | Apache 2.0 | Chat generalista de mayor tamano |
 
-Fox 360M se diferencia de sus alternativas en que no compite en capacidades generales: su rendimiento en tareas abiertas sería muy inferior al de SmolLM2-360M-Instruct o Qwen2.5-0.5B-Instruct, pero en su tarea específica ofrece una precisión del 96 % en tamaño y del 77 % en primera acción, con un formato de salida garantizado por entrenamiento. Su ventaja principal es el tamaño reducido del GGUF (386 MB) y la posibilidad de ejecución en móvil.
+La comparacion directa con modelos generalistas no es del todo justa: Fox 360M renuncia explicitamente a la conversacion y al conocimiento general para maximizar el acierto en una tarea cerrada. Frente a su modelo base, la diferencia esta en el formato de salida estricto y en el sesgo conservador, no en capacidades adicionales.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no procesa ni responde en otros idiomas.
-- Una palabra por petición: no admite conversación multi-turno ni entradas compuestas.
-- No es un chatbot: solo emite la línea de formato fijo; cualquier otro tipo de petición producirá salidas no útiles.
-- Precisión limitada en acción principal: solo el 47 % de acierto en palabras que sí ejecutan acción, lo que obliga a diseñar el sistema para manejar el caso de que el modelo declare «ninguna acción» (el juego pregunta al jugador).
-- Sesgos heredados del reglamento del juego: el modelo reproduce las opiniones del rulebook (por ejemplo, que un piano aplasta o que la tinta atrapa), que pueden no coincidir con la intuición del usuario.
-- Riesgo de alucinación controlado pero presente: el modelo tiende a ser conservador y a declarar ausencia de acción, pero puede generar acciones incorrectas en palabras ambiguas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda mantener la atribución y conservar el aviso de licencia.
-- Para producción: conviene fijar temperatura 0, limitar a 24 tokens nuevos y usar exactamente el system message de entrenamiento; desviarse de ese prompt degrada la calidad de forma notable.
+- Solo ingles: no se ha entrenado en castellano ni en otros idiomas, por lo que su uso fuera del ingles dara resultados poco fiables.
+- Una cosa por peticion: no procesa listas ni conversaciones multi-turno.
+- No conversa: si se le formula una pregunta abierta, no respondera con un dialogo, sino con la linea estructurada o con una salida degenerada.
+- Vision del mundo sesgada por el libro de reglas del juego: por ejemplo, asume que un piano smashes o que la tinta wrap. Esas asociaciones son arbitrarias fuera del contexto del juego.
+- Cobertura limitada de modificadores: solo nueve prefijos estan aprendidos de forma fiable; el resto es irregular (lightning cat zaps, pero fire sword se reduce a sword).
+- Riesgo de alucinacion controlado pero presente: el modelo tiende a declarar que un objeto no hace nada cuando duda, lo que reduce los falsos positivos pero genera falsos negativos. El juego lo compensa preguntando al jugador.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, con obligacion de conservar el aviso de licencia y el texto de atribucion.
+- Caveat para produccion: el autor advierte de que el repositorio contiene dos ficheros GGUF del mismo tamano (version 1 y version 2); es necesario cargar explicitamente fox-360m-v2-q8_0.gguf para evitar usar la version antigua.
+- No hay datos publicados sobre longitud de contexto, por lo que no debe asumirse una ventana amplia mas alla de lo que requiere una peticion de un solo objeto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tarekahsan709/fox-360m
 - Modelo base SmolLM2-360M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Juego «Rock, Paper, Anything» (Lite Mind): https://litemind.app
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Juego Rock Paper Anything (Lite Mind): https://litemind.app
+- Fichero GGUF version 2: https://huggingface.co/tarekahsan709/fox-360m/resolve/main/fox-360m-v2-q8_0.gguf
+- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.

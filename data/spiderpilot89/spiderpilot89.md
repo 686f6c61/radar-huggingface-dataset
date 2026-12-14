@@ -2,79 +2,83 @@
 
 ## Resumen
 
-El repositorio `spiderpilot89/spiderpilot89` en Hugging Face no contiene un modelo de inteligencia artificial convencional (como un LLM o un modelo de visión), sino un conjunto de datasets y código orientados a la simulación física y al "ground truth" para sistemas autónomos. Según la model card, el proyecto se denomina "Zero-Trust Physics" y está asociado al autor "John Kruze". Se describen "envelopes físicos sellados" para cuerpos que deben funcionar sin comunicación externa, y se ofrecen datasets de "límites de fallo" para humanoides, vehículos, drones, sistemas oceánicos, quirúrgicos, de reentrada atmosférica y acoplamiento micelial.
+El identificador `spiderpilot89/spiderpilot89` corresponde a un repositorio alojado en Hugging Face cuyo contenido técnico no está documentado. La model card asociada, titulada "John Kruze", no describe un modelo de aprendizaje automático: se limita a identificar a John Kruze como CEO de "Protocol Company" y a remitir a la organización `zero-trust-physics` dentro de Hugging Face. No se declara arquitectura, número de parámetros, tokenizador, datos de entrenamiento ni artefactos de pesos.
 
-No se proporciona ninguna especificación técnica de un modelo de IA: no hay arquitectura, número de parámetros, contexto, licencia, idiomas ni pipeline. Los datos disponibles apuntan a que el repositorio es un proyecto de generación de datos de simulación física verificados mediante cadenas hash SHA-256, no un modelo entrenado. Por tanto, esta ficha se limita a documentar la ausencia de información sobre un modelo de IA y a describir el contenido real del repositorio.
+El repositorio no presenta descargas ni interacciones registradas, y no expone pipeline, licencia ni idiomas soportados en sus metadatos. La ausencia de estos campos impide clasificarlo dentro de una categoría funcional (lenguaje, visión, multimodal, embeddings) y también impide verificar que contenga un modelo utilizable en inferencia.
 
-## Especificaciones tecnicas
+Por tanto, esta ficha se emite con la información estrictamente disponible y marca de forma explícita como "no disponible" todo aquello que la fuente no proporciona. Cualquier evaluación de capacidades, rendimiento o requisitos de hardware queda condicionada a la publicación de una model card técnica y de pesos verificables por parte del autor.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre arquitectura de modelo, datos de entrenamiento, tokens, o técnicas como RLHF o DPO. El repositorio no parece contener pesos de un modelo. La model card menciona "sealed physics envelopes" y datasets de "failure boundaries", lo que sugiere que el proyecto se centra en la generación de datos de simulación física, no en el entrenamiento de redes neuronales. No hay evidencia de que exista un modelo subyacente.
+No se ha publicado información sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer decoder-only, un modelo de mezcla de expertos (MoE), una arquitectura híbrida con capas de estado recurrente (SSM) o cualquier otra familia. Tampoco se documentan innovaciones técnicas como atención lineal, decodificación especulativa o modos de razonamiento extendido.
+
+Respecto al entrenamiento, no hay datos sobre volumen de tokens, composición del corpus, uso de ajuste supervisado, RLHF o DPO, ni sobre procesos de alineación. La única referencia externa es la mención a la organización `zero-trust-physics`, que podría alojar el trabajo técnico relacionado, pero el repositorio evaluado no enlaza pesos, configuraciones ni informes de entrenamiento verificables.
 
 ## Capacidades
 
-No se han documentado capacidades de ningún modelo de IA en este repositorio. Los datasets listados podrían ser útiles para entrenar o calibrar modelos de simulación física, pero no se especifica qué modelo los consumiría ni qué tareas resolvería. No hay indicios de generación de texto, razonamiento, código, visión, tool calling, agentes, ni capacidades multilingües.
+- No se documenta ninguna capacidad de generación de texto, razonamiento, código o matemáticas.
+- No consta soporte de tool calling ni de function calling.
+- No consta soporte para flujos agénticos o razonamiento multi-paso.
+- No se declaran capacidades multilingües ni cobertura de idiomas.
+- No se indica la existencia de modo de razonamiento extendido (etiquetas think), visión, audio u otras modalidades.
+- La model card no incluye ejemplos de uso, plantillas de chat ni formato de prompt.
 
 ## Casos de uso
 
-Dado que no hay un modelo de IA, los casos de uso se limitan a los datasets y al código de simulación:
-
-- Calibración Sim-to-Real: los datasets de "ground truth" físico podrían emplearse para ajustar modelos de simulación frente a datos reales en robótica o vehículos autónomos.
-- Validación de sistemas de control: los "failure boundaries" (límites de fallo) para humanoides, drones o vehículos podrían servir para probar algoritmos de control en condiciones extremas.
-- Investigación en física computacional: los datos generados con verificación hash podrían usarse como referencia para validar simulaciones numéricas.
-- Desarrollo de gemelos digitales: los datasets de reentrada atmosférica o quirúrgicos podrían alimentar gemelos digitales en sectores aeroespacial o médico.
-- Auditoría de integridad de datos: el uso de SHA-256 permite verificar que los datos no han sido alterados, útil en entornos regulados.
-- Generación de datos sintéticos: los repositorios podrían servir para crear conjuntos de entrenamiento para modelos de aprendizaje por refuerzo en control de sistemas físicos.
-
-Sin embargo, estos usos son inferencias a partir de los nombres de los datasets; no hay documentación oficial que los confirme.
+- No es posible recomendar casos de uso productivos: el repositorio no acredita pesos, tokenizador ni contrato de entrada/salida que permitan integrarlo en una aplicación.
+- Evaluación de procedencia de artefactos: el repositorio puede servir como caso de estudio de repositorios de Hugging Face sin model card técnica, útil para diseñar políticas internas de admisión de modelos en un catálogo corporativo.
+- Auditoría de cadena de suministro de modelos: permite ejemplificar la comprobación de metadatos (licencia, pipeline, idiomas) antes de incorporar un artefacto a un entorno de producción.
+- Seguimiento de una organización relacionada: si el trabajo real se publica bajo `zero-trust-physics`, este identificador podría actuar como puntero hacia ese espacio, aunque sin garantía de continuidad.
+- Formación interna: útil como ejemplo de por qué una model card debe incluir arquitectura, licencia y formato de pesos para ser evaluable.
+- No se recomienda su uso en atención al cliente, generación de código, análisis documental ni ninguna otra tarea de inferencia mientras no se publiquen pesos y especificaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de rendimiento, precisión, latencia ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No disponible. Al no existir un modelo, no se pueden estimar requisitos de VRAM, GPU recomendadas, ni opciones de despliegue.
+- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y la precisión de los pesos.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no determinable sin conocer el tamaño del modelo.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables hasta que se publiquen pesos en un formato reconocible (safetensors, GGUF, etc.).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay un modelo que comparar con alternativas de la misma categoría.
+No disponible. No es posible establecer una comparativa porque se desconoce la categoría funcional, el tamaño y la licencia del repositorio evaluado.
+
+| Criterio | spiderpilot89/spiderpilot89 | Alternativas comparables |
+|---|---|---|
+| Parámetros | no disponible | no disponible |
+| Contexto | no disponible | no disponible |
+| Licencia | no disponible | no disponible |
+| Pesos publicados | no verificable | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se ha publicado ningún modelo de IA en este repositorio; cualquier uso como modelo de lenguaje o de otro tipo es especulativo.
-- No hay información sobre licencia, por lo que no se puede garantizar el uso comercial o la redistribución de los datasets o el código.
-- Los datasets parecen estar orientados a dominios muy específicos (física, robótica, aeroespacial) y no son aplicables a tareas generales de IA.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones de contexto, porque no existe un modelo que los presente.
-- La ausencia de documentación técnica y de un modelo card convencional dificulta cualquier evaluación rigurosa.
+- Ausencia total de documentación técnica: sin arquitectura, tokenizador ni configuración, no es posible reproducir ni validar el artefacto.
+- Licencia no declarada: no hay autorización explícita para uso comercial, lo que impide su adopción en producción sin aclaración previa del autor.
+- Riesgo de suplantación o repositorio señuelo: la model card contiene únicamente texto promocional sobre una empresa y una persona, un patrón habitual en repositorios sin contenido real de modelo.
+- Sin descargas ni interacciones: no existe evidencia de uso comunitario ni de validación independiente.
+- Riesgo de alucinación y sesgos: no evaluable, al no existir un modelo verificable sobre el que medirlos.
+- Idiomas y contexto: no declarados, por lo que no puede garantizarse ningún comportamiento lingüístico.
+- Recomendación: no incorporar este identificador a pipelines automatizados ni a catálogos de modelos sin una revisión manual previa y sin confirmación de pesos y licencia por parte del autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/spiderpilot89/spiderpilot89
-- Perfil del autor: https://huggingface.co/spiderpilot89
-- Datasets listados en la model card:
-  - https://huggingface.co/datasets/spiderpilot89/doe-genesis-sealed-n2500
-  - https://huggingface.co/datasets/spiderpilot89/humanoid-failure-boundaries-n2500
-  - https://huggingface.co/datasets/spiderpilot89/ocean-failure-boundaries-n2500
-  - https://huggingface.co/datasets/spiderpilot89/drone-failure-boundaries-n2500
-  - https://huggingface.co/datasets/spiderpilot89/surgical-failure-boundaries-n2500
-  - https://huggingface.co/datasets/spiderpilot89/mycelial-coupling-n2500
-  - https://huggingface.co/datasets/spiderpilot89/vehicle-failure-boundaries-n2500
-  - https://huggingface.co/datasets/spiderpilot89/reentry-failure-boundaries-n2500
-- Código en GitHub:
-  - https://github.com/johnkruze/genesis-core
-  - https://github.com/johnkruze/ztp-runtime
-- Sitio web: https://www.zerotrustphysics.com
-- Dataset "G^G Physical Ground Truth (Teaser Pack)" en claru.ai: https://claru.ai/datasets/spiderpilot89-gg-physical-ground-truth
+- Organización mencionada en la model card: https://huggingface.co/zero-trust-physics

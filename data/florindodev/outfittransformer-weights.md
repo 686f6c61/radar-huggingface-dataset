@@ -2,82 +2,126 @@
 
 ## Resumen
 
-El modelo OutfitTransformer-weights es un repositorio de pesos y embeddings precalculados para la implementación PyTorch del modelo OutfitTransformer, desarrollado por FlorindoDev. Este modelo se basa en la arquitectura descrita en el paper "OutfitTransformer: Learning Outfit Representations for Fashion Recommendation" (CVPR 2023) y aborda dos tareas principales en el ámbito de la recomendación de moda: la predicción de compatibilidad (CP) entre prendas y la recuperación de artículos complementarios (CIR) para completar outfits. El repositorio contiene checkpoints de entrenamiento y embeddings precalculados para los splits de train, validation y test del dataset Polyvore (subset nondisjoint), junto con las configuraciones y métricas de cada ejecución.
+OutfitTransformer-weights es un repositorio de pesos y embeddings precalculados para la implementacion propia de OutfitTransformer desarrollada por FlorindoDev. No se trata de un modelo de lenguaje generativo, sino de un transformer especializado en moda que resuelve dos tareas concretas: prediccion de compatibilidad (CP, Compatibility Prediction) entre prendas de un conjunto, y recuperacion de articulos complementarios (CIR, Complementary Item Retrieval). El repositorio publica checkpoints entrenados sobre las dos particiones clasicas del dataset Polyvore (`nondisjoint` y `disjoint`), junto con los embeddings precalculados de FashionCLIP (y de Marqo FashionSigLIP para `nondisjoint`) para los splits de entrenamiento, validacion y prueba.
 
-La arquitectura es un Transformer con 6 capas, 16 cabezas de atención, dimensión de entrada de 1024 (512 por modalidad), feedforward de 2024, activación Mish y dropout de 0.3. El modelo no es un modelo de lenguaje generativo; opera sobre embeddings precalculados de imágenes y descripciones de prendas generados por el encoder fashion-clip de patrickjohncyh. El tamaño del repositorio es de 21.4 GB, lo que incluye tanto los checkpoints como los embeddings precalculados.
+El interes del artefacto es practico: permite reproducir los resultados del proyecto sin necesidad de recalcular los embeddings de imagen, que son la parte mas costosa del pipeline. El repositorio ocupa 52,3 GB, dominado casi por completo por los ficheros de embeddings y los checkpoints por epoca. La model card documenta con detalle las metricas de test, las configuraciones de entrenamiento y la organizacion de directorios, lo que facilita la trazabilidad de cada run.
 
-## Especificaciones técnicas
+Conviene subrayar que este repositorio no contiene un modelo listo para `transformers` ni una pipeline de Hugging Face: el codigo, la arquitectura y las instrucciones de uso viven en el repositorio de GitHub del autor. La licencia no esta declarada en la informacion disponible, lo que condiciona cualquier uso comercial.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (encoder) con self-attention: 6 capas, 16 cabezas, feedforward 2024, activación Mish, dropout 0.3, pre-norm |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | en, it (según metadatos de Hugging Face) |
-| Licencia | No disponible |
-| Formato de pesos | PyTorch (.pt) |
+| Arquitectura | OutfitTransformer (transformer especializado en conjuntos de moda; implementacion propia del autor) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre conjuntos de prendas, no sobre secuencias de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, it (segun tags del repositorio) |
+| Licencia | no disponible |
+| Formato de pesos | PyTorch (`.pt`); embeddings precalculados en cache |
+| Tareas | Compatibility Prediction (CP), Complementary Item Retrieval (CIR) |
+| Backbone de embeddings | FashionCLIP (ambos subsets); Marqo FashionSigLIP (solo `nondisjoint`) |
+| Tamano del repositorio | 52,3 GB |
+| Splits incluidos | train, validation, test |
+| Checkpoints por run | `best.pt`, `config.json`, checkpoints por epoca en `epochs/`, graficas en `plots/` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo sigue el diseño de OutfitTransformer: un encoder Transformer que procesa embeddings de dos modalidades (imagen y texto) concatenados en una representación de 1024 dimensiones. Cada modalidad aporta 512 dimensiones. El modelo consta de 6 capas con 16 cabezas de atención, una dimensión feedforward de 2024, activación Mish y dropout de 0.3. Se aplica pre-normalización (norm_first) y una LayerNorm adicional en la salida para la tarea de CP. Para la tarea de CIR, la salida es un embedding de 128 dimensiones sin normalización L2 en la configuración publicada.
+La arquitectura es un transformer disenado para razonar sobre conjuntos de prendas representadas mediante embeddings visuales y textuales precalculados. El pipeline separa la extraccion de caracteristicas (FashionCLIP o FashionSigLIP) del entrenamiento del transformer de compatibilidad, de modo que los pesos publicados operan sobre caches de embeddings y no sobre imagenes en bruto. Se publican cuatro runs: CP y CIR para `nondisjoint`, y CP y CIR para `disjoint`, cada uno con su `config.json` y su `best.pt`.
 
-El entrenamiento se realizó sobre el dataset Polyvore (identificador mvasil/polyvore-outfits), en el subset nondisjoint. Se utilizaron embeddings precalculados del encoder patrickjohncyh/fashion-clip, con el modo de características fijado a "precomputed" y los encoders no entrenables. Se publican dos ejecuciones: CP_precomputed y CIR_precomputed. La ejecución de CP alcanzó un AUC de 0.95082516 en validación en el epoch 73, con 106612 ejemplos de entrenamiento y 10000 de validación en ese epoch. La ejecución de CIR alcanzó una precisión FITB de 0.6854 en el epoch 17, con 53248 ejemplos de entrenamiento y 5000 de validación. El plan de entrenamiento configurado era de 200 épocas, aunque los checkpoints disponibles documentan hasta la época 81 para CP y la 42 para CIR.
+El entrenamiento se planifico para 200 epocas en los cuatro casos, con seleccion del mejor checkpoint por `val_auc` en CP y por `val_fitb_accuracy` en CIR. En `nondisjoint`, el mejor CP se alcanzo en la epoca 76 (con 106.612 ejemplos de entrenamiento y 10.000 de validacion) y el mejor CIR en la epoca 19 (53.248 ejemplos de entrenamiento y 5.000 de validacion). En `disjoint`, el mejor CP se alcanzo en la epoca 76 (33.990 ejemplos de entrenamiento y 6.000 de validacion) y el mejor CIR en la epoca 22 (16.960 ejemplos de entrenamiento y 3.000 de validacion). Las pruebas de CIR se ejecutaron sin `category_emb`. No se documentan en la informacion disponible detalles sobre composicion del dataset mas alla de Polyvore, ni sobre uso de RLHF/DPO (no aplicable en este dominio).
 
 ## Capacidades
 
-- Predicción de compatibilidad (CP): dado un conjunto de prendas, el modelo predice si forman un outfit coherente. Logra un AUC de 0.9508 en validación.
-- Recuperación de artículos complementarios (CIR): dado un outfit incompleto, el modelo recupera el artículo que lo completa. Alcanza una precisión FITB del 68.54%.
-- Generación de embeddings de outfits: produce representaciones de 128 dimensiones para la tarea CIR, útiles para búsqueda de similitud o clasificación.
-- Integración con embeddings precalculados: el modelo no procesa imágenes ni texto directamente; opera sobre embeddings de fashion-clip precalculados.
-- Soporte multilingüe: los metadatos indican inglés e italiano, pero no hay evidencia de que el modelo procese directamente texto en esos idiomas.
-- No soporta tool calling, agentes, razonamiento multi-step ni generación de texto; es un modelo discriminativo/embedding, no un LLM.
+- Prediccion de compatibilidad (CP): clasifica si un conjunto de prendas es compatible, con salida probabilistica evaluable mediante ROC AUC.
+- Recuperacion de articulos complementarios (CIR): localiza prendas que completan un conjunto, evaluado con FITB accuracy, MRR y Recall@2.
+- Generacion de embeddings de conjuntos a partir de embeddings de item precalculados (FashionCLIP y FashionSigLIP).
+- Soporte bilingue a nivel de documentacion y tags (ingles e italiano); no es un modelo linguistico, por lo que no genera texto.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM.
+- No dispone de modo thinking, vision nativa ni audio: la vision se delega en el extractor de embeddings externo.
+- Reutilizacion de caches de embeddings para train, validation y test, lo que acelera la experimentacion.
 
 ## Casos de uso
 
-- Recomendación de outfits en e-commerce: el modelo puede evaluar la compatibilidad de combinaciones de prendas y sugerir conjuntos completos a los usuarios. Es adecuado porque la tarea CP está optimizada para predecir la coherencia de un outfit.
-- Búsqueda de artículos complementarios: en una tienda online, dado un outfit incompleto, el modelo recupera la prenda que falta mediante la tarea CIR. Es útil para completar compras y aumentar el valor medio del pedido.
-- Estilismo virtual: una aplicación de moda puede usar el modelo para generar sugerencias de outfits personalizados a partir de las prendas del armario del usuario. Los embeddings precalculados permiten una inferencia rápida.
-- Análisis de colecciones de moda: los embeddings de outfits generados por el modelo pueden usarse para agrupar prendas por estilo o detectar tendencias en un catálogo. La representación de 128 dimensiones es compacta y adecuada para clustering.
-- Investigación en recomendación de moda: los checkpoints y embeddings precalculados sirven como baseline reproducible para comparar nuevas arquitecturas o métodos. La documentación incluye métricas de validación claras.
-- Optimización de catálogo: los minoristas pueden identificar qué combinaciones de productos son más compatibles y usar esa información para campañas de marketing o disposición en tienda. El modelo ofrece una puntuación de compatibilidad objetiva.
-- Integración en pipelines de visión-lenguaje: los embeddings precalculados pueden alimentar modelos posteriores que necesiten representaciones de outfits, como sistemas de búsqueda multimodal. Al ser precalculados, reducen el coste computacional.
+- Recomendacion de conjuntos en e-commerce: dado un conjunto parcial, el checkpoint CIR recupera prendas complementarias usando los embeddings precalculados, lo que permite integrar la recomendacion sin reindexar el catalogo en cada peticion.
+- Filtrado de outfits generados por otros sistemas: el checkpoint CP puntua la compatibilidad de un conjunto candidato y descarta combinaciones incoherentes antes de mostrarlas al usuario.
+- Motor de "complete the look" en aplicaciones de moda: el modelo CIR con FITB accuracy de 0,68 en `nondisjoint` ofrece una base medible para funcionalidades de estilo en produccion.
+- Investigacion academica sobre Polyvore: los checkpoints y las caches publicadas permiten reproducir las metricas de la model card sin reentrenar el extractor de embeddings, lo que reduce el coste computacional de la comparacion con nuevos metodos.
+- Evaluacion de extractores visuales de moda: al publicar caches de FashionCLIP y FashionSigLIP para `nondisjoint`, el repositorio sirve para comparar el impacto del backbone en las tareas CP y CIR manteniendo fijo el transformer.
+- Prototipado de asistentes de armario virtual: el modelo puede puntuar combinaciones propuestas por el usuario y sugerir alternativas complementarias, con la salvedad de que requiere un pipeline propio de extraccion de embeddings para prendas nuevas.
+- Benchmark interno de sistemas de recomendacion: las metricas documentadas (ROC AUC 0,9513 en CP `nondisjoint`, MRR 0,8169 en CIR `nondisjoint`) sirven como linea base para comparar modelos propios.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Métrica | Valor | Epoch del mejor checkpoint |
-|---|---|---|---|
-| Predicción de compatibilidad (CP) | AUC (validación) | 0.95082516 | 73 |
-| Recuperación de artículos complementarios (CIR) | Precisión FITB (validación) | 0.6854 (68.54%) | 17 |
+Resultados en Polyvore, split `test`, con embeddings precalculados. Metricas en escala 0-1, redondeadas a cuatro decimales.
 
-No se han publicado comparaciones con otros modelos en la información disponible. Los resultados corresponden únicamente a las ejecuciones CP_precomputed y CIR_precomputed sobre el subset nondisjoint de Polyvore.
+### Nondisjoint
+
+| Metrica / detalle | CP | CIR FITB |
+|---|---:|---:|
+| Epoca del checkpoint | 76 | 19 |
+| Ejemplos evaluados | 20.000 | 10.000 |
+| Accuracy | 0,8478 | 0,6807 (FITB) |
+| Precision | 0,9489 | no disponible |
+| Recall | 0,7352 | no disponible |
+| F1 | 0,8285 | no disponible |
+| ROC AUC | 0,9513 | no disponible |
+| MRR | no disponible | 0,8169 |
+| Recall@2 | no disponible | 0,8782 |
+
+### Disjoint
+
+| Metrica / detalle | CP | CIR FITB |
+|---|---:|---:|
+| Epoca del checkpoint | 76 | 22 |
+| Ejemplos evaluados | 30.290 | 15.145 |
+| Accuracy | 0,6904 | 0,6640 (FITB) |
+| Precision | 0,9816 | no disponible |
+| Recall | 0,3880 | no disponible |
+| F1 | 0,5561 | no disponible |
+| ROC AUC | 0,9202 | no disponible |
+| MRR | no disponible | 0,8063 |
+| Recall@2 | no disponible | 0,8664 |
+
+Las pruebas de CIR se ejecutaron sin `category_emb`. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo es pequeño (6 capas, dim 1024), pero no se especifica el consumo de memoria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el modelo se ejecuta con el código PyTorch del repositorio FlorindoDev/OutfitTransformer. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio no documenta el numero de parametros del transformer ni el consumo en inferencia.
+- GPU recomendadas: no disponible en la informacion proporcionada. El entrenamiento se realizo presumiblemente sobre GPU, pero no se especifica el hardware.
+- Ajuste en GPU de consumo: no disponible. El cuello de botella real no es el transformer, sino el almacenamiento de las caches de embeddings (52,3 GB en total) y la extraccion de embeddings de nuevas prendas.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el despliegue se realiza a traves del codigo del repositorio de GitHub del autor, cargando los `.pt` con PyTorch.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: planificar al menos 52,3 GB para el repositorio completo, o descargar selectivamente solo los checkpoints y caches del subset de interes.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en los datos proporcionados. El modelo es una implementación del OutfitTransformer de CVPR 2023; existen otras implementaciones como owj0421/outfit-transformer, pero no se han encontrado métricas comparables publicadas.
+No se dispone de datos de parametros, contexto ni rendimiento de alternativas en la informacion proporcionada. La comparativa se limita a la categoria funcional.
+
+| Modelo | Tarea | Backbone de embeddings | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OutfitTransformer-weights (FlorindoDev) | CP y CIR sobre Polyvore | FashionCLIP, FashionSigLIP | no disponible | Pesos en Hugging Face, codigo en GitHub |
+| Alternativas de la misma categoria | CP y CIR | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. El dataset Polyvore puede reflejar sesgos de género, cultura o moda occidental, pero no hay documentación al respecto en la información proporcionada.
-- Riesgo de alucinación: no aplica, ya que el modelo no genera texto.
-- Limitaciones de contexto o idioma: el modelo depende de embeddings precalculados de fashion-clip; no procesa directamente texto ni imágenes. Los metadatos indican en e it, pero no hay evidencia de soporte multilingüe real.
-- Restricciones de licencia: la licencia no está especificada en Hugging Face ni en el repositorio. El uso comercial requiere verificar los términos con el autor.
-- Caveat para producción: los pesos están en formato PyTorch (.pt), no en safetensors. El repositorio no incluye documentación de despliegue en servicios de inferencia estándar.
-- El entrenamiento configurado era de 200 épocas, pero los checkpoints publicados solo documentan hasta la época 81 (CP) y 42 (CIR). No se puede confirmar que el entrenamiento esté completo.
+- La licencia no esta declarada; no se puede asumir permiso para uso comercial sin consultar al autor.
+- El repositorio no es un modelo de `transformers`: requiere el codigo del repositorio de GitHub para cargar y ejecutar los checkpoints.
+- El rendimiento cae de forma notable en la particion `disjoint`: el recall de CP baja de 0,7352 a 0,3880 y el F1 de 0,8285 a 0,5561, lo que refleja la dificultad de generalizar a prendas no vistas durante el entrenamiento.
+- El modelo depende de embeddings precalculados de FashionCLIP o FashionSigLIP; cualquier prenda nueva debe pasar por el mismo extractor para mantener la coherencia del espacio vectorial.
+- Las metricas de CIR se obtuvieron sin `category_emb`, por lo que no reflejan el comportamiento con esa caracteristica activada.
+- El dominio esta acotado a moda y al dataset Polyvore; no es transferible a otras tareas sin reentrenamiento.
+- No hay informacion sobre sesgos demograficos, geograficos o de estilo del dataset Polyvore, que suele estar sesgado hacia ciertos estilos y mercados.
+- Riesgo de sobreajuste: en `nondisjoint` el mejor CP se selecciona en la epoca 76 de 200 planificadas, y en `disjoint` solo se conservan las epocas 50-76, lo que sugiere inestabilidad en el entrenamiento.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion externa de los resultados por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FlorindoDev/OutfitTransformer-weights
-- GitHub (código fuente y documentación): https://github.com/FlorindoDev/OutfitTransformer
-- DeepWiki (documentación de la implementación de referencia): https://deepwiki.com/owj0421/outfit-transformer
-
-Nota: El paper original "OutfitTransformer: Learning Outfit Representations for Fashion Recommendation" fue presentado en CVPR 2023, pero no se ha encontrado un enlace directo al paper en la información disponible.
+- Repositorio en Hugging Face: https://huggingface.co/FlorindoDev/OutfitTransformer-weights
+- Codigo y arquitectura en GitHub: https://github.com/FlorindoDev/OutfitTransformer
+- Configuracion CP `nondisjoint`: https://huggingface.co/FlorindoDev/OutfitTransformer-weights/blob/main/checkpoints/nondisjoint/cp_precomputed-flashionclip/config.json
+- Configuracion CIR `nondisjoint`: https://huggingface.co/FlorindoDev/OutfitTransformer-weights/blob/main/checkpoints/nondisjoint/cir_precomputed-flashionclip/config.json
+- Configuracion CP `disjoint`: https://huggingface.co/FlorindoDev/OutfitTransformer-weights/blob/main/checkpoints/disjoint/cp_precomputed-flashionclip/config.json
+- Configuracion CIR `disjoint`: https://huggingface.co/FlorindoDev/OutfitTransformer-weights/blob/main/checkpoints/disjoint/cir_precomputed-flashionclip/config.json

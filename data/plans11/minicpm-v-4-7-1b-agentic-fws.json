@@ -80,8 +80,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ITLL/MiniCPM-V-4.7-1B-Agentic-FwS",
+  "renamed_at": "2026-12-14T06:32:20.594Z",
   "benchmarks": [
     {
       "task": "Tool calling (first tool-call turn)",

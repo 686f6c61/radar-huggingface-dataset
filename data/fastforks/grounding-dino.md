@@ -1,97 +1,98 @@
 # fastforks/grounding-dino
 
 ## Resumen
-Grounding DINO es un modelo de deteccion de objetos de vocabulario abierto (open-vocabulary) desarrollado por IDEA Research, presentado en el paper "Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection" (Liu et al., 2023). El modelo fusiona un backbone de imagen Swin Transformer con un codificador de texto BERT en un transformer deformable de estilo DINO, lo que permite detectar objetos descritos mediante lenguaje natural en lugar de estar limitado a un conjunto fijo de clases. Cada una de las 900 queries del decodificador puntua todos los tokens del caption de entrada, de modo que la puntuacion de una clase se calcula como la media de las puntuaciones de los tokens que componen su nombre.
 
-La variante MM-Grounding-DINO (Zhao et al., 2024, OpenMMLab) mantiene la misma red pero incorpora una cabeza de clases contrastiva escalada y con sesgo, ademas de cabezas de decodificador no compartidas, y se reentrena sobre Objects365, GoldG y V3Det. Existen versiones base (backbone Swin-B) y tiny (backbone Swin-T) para ambos modelos.
+Grounding DINO es un modelo de detección de objetos de vocabulario abierto (open-set) desarrollado por IDEA Research en 2023. Combina un backbone de imagen Swin con un codificador de texto BERT dentro de un transformer deformable estilo DINO, lo que permite localizar objetos a partir de descripciones en lenguaje natural en lugar de depender de un conjunto cerrado de clases predefinidas. Cada una de las 900 queries del decoder puntúa todos los tokens de la caption de entrada, de modo que una clase se detecta calculando la puntuación media de los tokens de su nombre.
 
-Este repositorio concreto (`fastforks/grounding-dino`) es unicamente una model card: no aloja pesos. La libreria `fastforks` descarga los pesos de los repositorios originales de los autores y los verifica contra hashes SHA-256. Es un modelo de deteccion, no un modelo de lenguaje, por lo que las filas de contexto, cuantizacion o parametros activos no aplican en el sentido habitual.
+El repositorio `fastforks/grounding-dino` no contiene pesos propios: es una model card de distribución que agrupa varias variantes (Grounding DINO original, MM-Grounding-DINO de OpenMMLab y LLMDet de SYSU) y descarga los pesos de los repositorios de los autores originales, verificándolos contra hashes SHA-256. Está pensado para el ecosistema de la librería `fastforks`, con backends `portable` y `kernels`, y se marca explícitamente como tier experimental.
+
+El modelo es relevante para tareas de detección guiada por texto, anotación automática de datasets y pipelines de visión por computador donde las categorías no se conocen de antemano. Las variantes disponibles cubren tres tamaños de backbone Swin (Tiny, Base y Large) bajo licencia Apache-2.0, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector open-set: backbone de imagen Swin Transformer + codificador de texto BERT + transformer deformable estilo DINO con 900 queries |
-| Parametros totales | no disponible (no se indica el recuento en la informacion proporcionada) |
+| Arquitectura | Detector open-set: backbone de imagen Swin + codificador de texto BERT + transformer deformable estilo DINO con 900 queries |
+| Parametros totales | no disponible (depende de la variante: Swin-T, Swin-B o Swin-L) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision-deteccion; entrada de imagen redimensionada a 800 px en el lado corto, maximo 1333 en el lado largo) |
-| Tipos de cuantizacion | no disponible (se menciona ejecucion en fp16 y fp32 en las pruebas de memoria; no se listan formatos cuantizados) |
-| Idiomas soportados | no disponible (el codificador de texto es BERT uncased, orientado a ingles) |
-| Licencia | Apache-2.0 (codigo y pesos de las cuatro variantes; uso comercial permitido) |
-| Formato de pesos | safetensors (`model.safetensors`) + `config.json` + `vocab.txt` de BERT |
+| Longitud de contexto | no aplica (modelo de visión; entrada de una imagen RGB) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el codificador de texto es BERT uncased, orientado a inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (pesos de los autores, no alojados en este repo) |
 
 ## Arquitectura y entrenamiento
-Grounding DINO combina tres componentes: un backbone de imagen Swin Transformer (Swin-T en las variantes tiny, Swin-B en las base), un codificador de texto BERT uncased y un transformer deformable de estilo DINO. La innovacion central es la fusion temprana texto-imagen: las features de texto se inyectan en las capas del decodificador, y cada una de las 900 queries puntua todos los tokens del caption. En tiempo de inferencia se pasa `text=[...]` con las clases deseadas (por defecto las 80 clases de COCO), que se unen en un unico caption; la puntuacion de cada clase es la media de las puntuaciones de sus tokens.
 
-Los datos de entrenamiento incluyen Objects365 (anotaciones de caja del split de train), GoldG (Flickr30k Entities + GQA / imagenes de Visual Genome) y Cap4M (pares imagen-caption web con pseudo-cajas). Las variantes MM-Grounding-DINO se reentrenan sobre Objects365, GoldG y V3Det, e incorporan una cabeza de clases contrastiva escalada y con sesgo y cabezas de decodificador no compartidas. La informacion proporcionada no detalla el numero exacto de tokens ni si se aplico RLHF/DPO (no aplica a un detector).
+La red fusiona un backbone de imagen Swin con un codificador de texto BERT en un transformer deformable de tipo DINO. Las 900 queries del decoder se puntúan contra cada token de la caption de texto, lo que permite el planteamiento open-vocabulary: el usuario pasa `text=[...]` en tiempo de llamada (por defecto, las 80 clases de COCO) y las etiquetas se unen en una única caption; la puntuación de una clase es la media de las puntuaciones de sus tokens. Las imágenes se redimensionan a 800 px en el lado corto (máximo 1333 en el lado largo).
+
+Las variantes incluidas difieren en entrenamiento: Grounding DINO original (Liu et al. 2023); MM-Grounding-DINO (Zhao et al. 2024, OpenMMLab), que añade una cabeza de clase contrastiva escalada y sesgada con cabezas de decoder no compartidas y reentrena sobre Objects365, GoldG y V3Det (la variante `large` también sobre GRIT); y LLMDet (Fu et al. 2025, SYSU), que parte de la red MM-Grounding-DINO y la afina usando captions de región e imagen generadas por un modelo de lenguaje como supervisión adicional. Los checkpoints contienen únicamente el detector. Los detalles de número de tokens de entrenamiento y composición exacta del dataset no están disponibles en la información proporcionada.
 
 ## Capacidades
-- Deteccion de objetos de vocabulario abierto: detecta clases descritas en lenguaje natural en el momento de la llamada mediante `text=[...]`, sin reentrenamiento.
-- Salidas estructuradas: cajas (`boxes`), puntuaciones (`scores`), etiquetas de clase (`labels`) y, segun la card, mascaras de instancia (`instance masks`).
-- Segmentacion de instancias: el tag `instance-segmentation` y la salida de mascaras indican soporte de segmentacion a nivel de instancia.
-- Deteccion con prompt de texto por clase: la puntuacion de una clase se agrega como media de los tokens de su nombre.
-- Entrada de imagen flexible: cualquier resolucion H x W >= 32, con padding a multiplo de 32; redimensionado a 800 px en el lado corto (maximo 1333 en el lado largo).
-- Multiples variantes: base y tiny, en versiones originales y MM-Grounding-DINO.
-- Backend `portable` con `module()` que encapsula el lado de imagen con las features de texto del caption de COCO como constantes.
-- No es un modelo generativo de texto ni soporta tool calling, agentes ni razonamiento multi-paso.
+
+- Detección de objetos open-vocabulary guiada por texto: localiza objetos descritos mediante nombres o frases en lenguaje natural.
+- Salidas de cajas delimitadoras (`boxes`), puntuaciones (`scores`) y etiquetas (`labels`).
+- Capacidad de instancia-segmentation según los tags del repositorio (máscaras de instancia en la salida).
+- Selección de clases en tiempo de inferencia mediante el argumento `text=[...]`.
+- Backend `portable` (lado imagen con las características de texto de la caption COCO como constantes) y backend `kernels` (kernels publicados en `fastforks/kernels`).
+- No dispone de tool calling, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de detección.
+- Capacidades multilingües: no disponibles; el codificador de texto es BERT uncased orientado a inglés.
 
 ## Casos de uso
-- Deteccion de clases personalizadas sin reentrenamiento: en un pipeline de inspeccion industrial se pasa `text=["defecto superficial", "grieta", "oxidacion"]` para localizar anomalias sin necesidad de anotar ni entrenar un detector especifico.
-- Anotacion asistida de datasets: el modelo pre-etiqueta imagenes con cajas y puntuaciones para acelerar el etiquetado humano en proyectos de vision; la salida `boxes`/`scores`/`labels` se integra directamente en herramientas de anotacion.
-- Busqueda visual por descripcion: dado un catalogo de imagenes, detectar y localizar objetos descritos en lenguaje natural (por ejemplo, "persona con casco amarillo") para indexacion o filtrado.
-- Robotica y manipulacion: localizar objetos referidos por instrucciones de texto para guiar la pinza de un robot, aprovechando la deteccion open-vocabulary en escenas no vistas durante el entrenamiento.
-- Moderacion y analisis de contenido: detectar elementos concretos (armas, vehiculos, personas) en imagenes mediante prompts de texto adaptables sin reentrenar.
-- Analisis de imagenes de alta resolucion: el modelo se ha probado hasta 3000x4000 con un pico de memoria de 1,3-1,5 GiB en fp16 en una RTX 5060 Ti de 16 GB, lo que permite procesar fotografia aerea o medica de gran tamano en GPU de consumo.
-- Segmentacion de instancias en pipelines de vision: usar las mascaras de instancia para tareas de recorte, conteo o seguimiento downstream.
+
+- Anotación automática de datasets: pre-etiquetar imágenes con categorías definidas por el usuario pasando `text=[...]`, reduciendo el trabajo manual en pipelines de etiquetado.
+- Detección de clases personalizadas en producción: al ser open-vocabulary, permite detectar categorías que no formaban parte de un conjunto cerrado sin reentrenar, simplemente cambiando la caption de texto.
+- Búsqueda visual por descripción: localizar objetos en un catálogo de imágenes a partir de consultas textuales, útil en comercio electrónico o archivos multimedia.
+- Preprocesado en sistemas de robótica o conducción asistida: detección guiada por instrucciones textuales para localizar objetos concretos en la escena antes de etapas posteriores de planificación.
+- Moderación y análisis de contenido visual: identificar elementos específicos definidos dinámicamente mediante texto sobre imágenes subidas por usuarios.
+- Segmentación de instancias en pipelines de visión: combinada con la salida de máscaras, para tareas de recorte y separación de objetos en flujos de edición de imagen.
+- Integración en herramientas de accesibilidad: descripción y localización de objetos solicitados por el usuario mediante lenguaje natural.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks (COCO AP, LVIS AP, etc.) en la informacion disponible. La card unicamente aporta mediciones de velocidad y memoria en deteccion sintetica a 800x1344, comparando la implementacion original (fp32), `portable` y `kernels`. La tabla de la card aparece truncada en la informacion proporcionada, por lo que no se pueden reproducir los valores numericos de tiempo ni de memoria por variante.
 
-Datos de memoria disponibles (fp16, RTX 5060 Ti 16 GB, entrada 3000x4000):
-
-| Variante | Pico asignado | Pico reservado |
-|---|---|---|
-| `grounding-dino-base` | 1,5 GiB | 1,7 GiB |
-| `grounding-dino-tiny` | 1,3 GiB | 1,5 GiB |
-| `mm-grounding-dino-base` | 1,5 GiB | 1,7 GiB |
-| `mm-grounding-dino-tiny` | 1,3 GiB | 1,5 GiB |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: en fp16, aproximadamente 1,3-1,5 GiB de pico asignado para entradas de 3000x4000, segun la variante (tiny o base). Para resoluciones menores el consumo es inferior.
-- GPU probada: RTX 5060 Ti de 16 GB (fp16, backend `portable`).
-- Cabe en GPU de consumo: si, con margen amplio en tarjetas de 8 GB o superiores para las resoluciones probadas; las variantes tiny reducen el consumo frente a las base.
-- Opciones de despliegue: libreria `fastforks` (backend `portable`, con `module()` para el lado de imagen), backend `kernels` (kernels en `fastforks/kernels`), y el codigo original de Hugging Face Transformers en el commit `c4c4605f9618`.
-- Latencia y throughput: la card incluye una tabla de tiempos a 800x1344 (original fp32, portable, kernels) pero aparece truncada en la informacion disponible; no se pueden citar cifras concretas.
-- Entrada: una imagen RGB por llamada; resolucion minima 32x32, padding a multiplo de 32.
+
+- VRAM estimada: no disponible en la información proporcionada; depende de la variante (Swin-T, Swin-B o Swin-L) y del backend.
+- GPU recomendadas: no disponible. El repositorio incluye el tag `cuda`, lo que indica soporte de aceleración por GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: librería `fastforks` con backends `portable` y `kernels`; el código original se basa en `transformers` (commit `c4c4605f9618`), por lo que puede desplegarse también mediante esa librería.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Deteccion open-vocabulary | Variantes | Licencia | Pesos |
-|---|---|---|---|---|---|
-| Grounding DINO (este repo) | Swin + BERT + DINO deformable | Si | base (Swin-B), tiny (Swin-T) | Apache-2.0 | No alojados aqui; descarga desde repos de los autores |
-| MM-Grounding-DINO | Igual + cabeza contrastiva y decodificadores no compartidos | Si | base, tiny | Apache-2.0 | No alojados aqui; repos de OpenMMLab |
-| Otros detectores open-vocabulary (p. ej. OWL-ViT, GLIP) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| fastforks/grounding-dino (este repo) | Swin + BERT + DINO deformable, open-set | Imagen RGB, 800 px lado corto | Apache-2.0 | Pesos en repos de los autores; card en HF |
+| IDEA-Research/grounding-dino-base | Swin-B + BERT + DINO deformable | Imagen RGB | Apache-2.0 | Pesos en HF |
+| openmmlab-community/mm_grounding_dino_large_all | Swin-L + BERT + DINO deformable, cabeza contrastiva | Imagen RGB | Apache-2.0 | Pesos en HF |
+| iSEE-Laboratory/llmdet_large | MM-Grounding-DINO afinado con supervisión de LLM | Imagen RGB | Apache-2.0 | Pesos en HF |
 
-La informacion proporcionada no incluye datos de rendimiento comparativo con OWL-ViT, GLIP u otros detectores open-vocabulary, por lo que no se puede establecer una comparacion cuantitativa.
+Los datos de rendimiento comparativo (mAP y métricas de detección) no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Este repositorio no contiene pesos: es solo una model card. Cualquier uso requiere descargar los pesos desde los repositorios de IDEA-Research u OpenMMLab y verificar los hashes SHA-256.
-- Tier experimental: la propia card clasifica el modelo como `experimental`, lo que desaconseja su uso en produccion sin validacion previa.
-- Idioma: el codificador de texto es BERT uncased, orientado a ingles; el rendimiento con prompts en castellano u otros idiomas no esta documentado (no disponible).
-- Riesgo de alucinacion de detecciones: como detector open-set, puede producir cajas con puntuaciones para clases inexistentes en la imagen; es necesario aplicar umbrales de confianza y validacion.
-- Sesgos: los datos de entrenamiento (Objects365, GoldG, Cap4M, V3Det) pueden introducir sesgos de dominio y de representacion; la informacion no detalla analisis de sesgo.
-- Licencia: codigo Apache-2.0 y pesos Apache-2.0 con uso comercial permitido, pero la card advierte que las cadenas de codigo original se registran tal cual y deben revisarse antes de cualquier otro uso.
-- Resolucion: las imagenes se redimensionan a 800 px en el lado corto (maximo 1333 en el lado largo), lo que puede degradar objetos muy pequenos en imagenes de gran resolucion.
-- Sin soporte de texto generativo, tool calling ni agentes: es exclusivamente un detector.
+
+- El repositorio no aloja pesos: la descarga depende de los repositorios de los autores originales y de la verificación de hashes SHA-256.
+- Marcado como tier experimental por el propio autor de la card; no se recomienda como componente crítico sin validación previa.
+- El codificador de texto es BERT uncased orientado a inglés, por lo que el rendimiento con captions en otros idiomas no está garantizado.
+- El rendimiento en clases poco representadas o descritas con términos ambiguos puede degradarse; las puntuaciones dependen de la formulación exacta del texto de la clase.
+- Riesgo de falsos positivos y de alucinación de cajas en escenas con objetos similares o texto ambiguo.
+- No se dispone de información sobre sesgos del dataset de entrenamiento (Objects365, GoldG, V3Det, GRIT) ni sobre su composición demográfica.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, conviene verificar la licencia de los pesos de cada variante en su repositorio de origen antes de desplegar en producción.
+- Las imágenes se redimensionan a 800 px en el lado corto (máximo 1333), lo que limita la detección de objetos muy pequeños.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/fastforks/grounding-dino
-- Codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
 - Pesos Grounding DINO base: https://huggingface.co/IDEA-Research/grounding-dino-base
 - Pesos Grounding DINO tiny: https://huggingface.co/IDEA-Research/grounding-dino-tiny
+- Pesos LLMDet base: https://huggingface.co/iSEE-Laboratory/llmdet_base
+- Pesos LLMDet large: https://huggingface.co/iSEE-Laboratory/llmdet_large
+- Pesos LLMDet tiny: https://huggingface.co/iSEE-Laboratory/llmdet_tiny
 - Pesos MM-Grounding-DINO base: https://huggingface.co/openmmlab-community/mm_grounding_dino_base_o365v1_goldg_v3det
+- Pesos MM-Grounding-DINO large: https://huggingface.co/openmmlab-community/mm_grounding_dino_large_all
 - Pesos MM-Grounding-DINO tiny: https://huggingface.co/openmmlab-community/mm_grounding_dino_tiny_o365v1_goldg_v3det
-- Paper Grounding DINO: arXiv:2303.05499
-- Codigo original en Transformers (commit `c4c4605f9618`): https://github.com/huggingface/transformers
-- Hashes completos (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/detection/models/grounding_dino/card.toml
+- Código original (transformers): https://github.com/huggingface/transformers
+- Paper Grounding DINO (arXiv:2303.05499): https://arxiv.org/abs/2303.05499

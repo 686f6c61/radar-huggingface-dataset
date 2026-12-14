@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "David Kushner - Daylight (Official Music Video) - YouTube",
-      "url": "https://www.youtube.com/watch?v=MoN9ql6Yymw",
-      "snippet": "Deep down, way down, Lord, I try Try to follow your light, but it's nighttime Please don't leave me in the end [Pre-Chorus] (Ooh) …"
-    },
-    {
-      "title": "GitHub - daylight-00/PREpiBind: Protein Representation-integrated ...",
-      "url": "https://github.com/daylight-00/PREpiBind",
-      "snippet": "PREpiBind predicts MHC class II–peptide binding by leveraging pre-trained protein language model (PLM) representations. It encodes epitope sequences on-the-fly with ESM C 300M and uses pre-computed HLA embeddings for both alpha and beta chains, feeding them into a lightweight self-attention architecture to produce a binding score."
-    },
-    {
-      "title": "Daylight (film, 1996) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Daylight_(film,_1996)",
-      "snippet": "Daylight, ou Tunnel de l'enfer au Québec, est un film américain réalisé par Rob Cohen et sorti en 1996."
-    },
-    {
-      "title": "PREpiBind/README.md at main · daylight-00/PREpiBind · GitHub",
-      "url": "https://github.com/daylight-00/PREpiBind/blob/main/README.md",
-      "snippet": "PREpiBind predicts MHC class II–peptide binding by leveraging pre-trained protein language model (PLM) representations. It encodes epitope sequences on-the-fly with ESM C 300M and uses pre-computed HLA embeddings for both alpha and beta chains, feeding them into a lightweight self-attention architecture to produce a binding score."
-    },
-    {
-      "title": "Daylight - Film 1996 - AlloCiné",
-      "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=15965.html",
-      "snippet": "Daylight : Un film catastrophe tout simplement efficace et comme je les aimée car ce n’est pas la fin du monde ni rien d’autres."
-    }
-  ]
+  "sources": []
 }

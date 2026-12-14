@@ -2,90 +2,85 @@
 
 ## Resumen
 
-SWE015 es un paquete de pesos publicado en Hugging Face que contiene cinco variantes de un clasificador de intenciones para enrutar tickets de soporte al cliente, desde una línea base clásica hasta un transformer destilado y cuantizado. Lo firma el usuario `yusufinfo` como parte de un trabajo de curso (caso de uso 2) vinculado al repositorio `yusufgunesp/swe015-ticket-router`. El problema que aborda es el enrutamiento automático de mensajes entrantes hacia la cola o el agente adecuado, con umbrales de confianza calibrados para derivar a revisión humana.
+SWE015-ticket-router-models es un repositorio de pesos entrenados para un sistema de enrutamiento de tickets de soporte al cliente (clasificación de intención) desarrollado por el usuario yusufinfo como trabajo de curso (caso de uso 2 del proyecto SWE015). El repositorio no contiene un único modelo, sino cinco variantes que cubren el espectro de complejidad: una línea base de tf-idf con regresión logística, una red feedforward con embeddings fastText, un profesor basado en bert-base-multilingual-cased, un estudiante destilado a partir de distilbert-base-multilingual-cased, y las exportaciones a ONNX con cuantización dinámica INT8 de profesor y estudiante.
 
-El repositorio no contiene un único modelo, sino un conjunto de artefactos: `baseline/` (TF-IDF + regresión logística en joblib), `ffn/` (fastText con embeddings promediados y red feedforward en PyTorch), `teacher/` (bert-base-multilingual-cased afinado), `student/` (distilbert-base-multilingual-cased destilado del teacher) y las exportaciones ONNX con cuantización dinámica INT8 de ambos transformers. La aplicación descarga el repositorio automáticamente al ejecutar `python app.py`.
+El objetivo es clasificar mensajes de clientes en intenciones para enrutarlos al departamento adecuado, con umbrales de confianza calibrados sobre el conjunto de validación que permiten derivar a revisión humana los casos ambiguos. El modelo se entrena sobre CLINC150 (variante plus) más 300 mensajes propios de electrodomésticos en turco e inglés y 170 mensajes adicionales solo de entrenamiento, lo que lo hace especialmente relevante para despliegues multilingües turco-inglés en atención al cliente.
 
-Es relevante como ejemplo reproducible de una cadena completa de compresión de modelos para clasificación de texto: destilación de BERT multilingüe a DistilBERT y posterior cuantización INT8 para despliegue en CPU. El entrenamiento combina CLINC150 (variante plus) con 300 mensajes propios de electrodomésticos en turco e inglés, lo que introduce un dominio específico poco cubierto por los benchmarks habituales.
+La relevancia práctica radica en la combinación de destilación de conocimiento y cuantización INT8 para ONNX Runtime: la variante que usa la aplicación es un distilbert multilingüe cuantizado, pensado para ejecutarse en CPU sin GPU, con latencia baja y un tamaño de repositorio de 3,4 GB que incluye todas las variantes. Es un ejemplo didáctico y funcional de pipeline completo de clasificación de texto en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de cinco variantes: TF-IDF + regresión logística; fastText (embeddings promediados) + FFN; BERT multilingüe; DistilBERT multilingüe; exportaciones ONNX INT8 de los dos transformers |
-| Parametros totales | no disponible (no se detalla el recuento por variante; `teacher/` se basa en bert-base-multilingual-cased, ~178 M, y `student/` en distilbert-base-multilingual-cased, ~135 M, según los modelos base referenciados) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no se especifica la longitud máxima de secuencia usada en el afinado) |
-| Tipos de cuantizacion | INT8 dinámica vía ONNX Runtime (`student_int8/`, `teacher_int8/`); el resto en precisión original |
+| Arquitectura | Múltiples variantes: tf-idf + regresión logística (baseline); fastText averaged embeddings + red feedforward en PyTorch (ffn); bert-base-multilingual-cased fine-tuned (teacher); distilbert-base-multilingual-cased destilado (student); exportaciones ONNX INT8 dinámico de teacher y student |
+| Parametros totales | no disponible (depende de la variante; bert-base-multilingual-cased ~178M, distilbert-base-multilingual-cased ~135M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 dinámico (ONNX Runtime) para las variantes student_int8 y teacher_int8 |
 | Idiomas soportados | turco (tr) e inglés (en) |
 | Licencia | no disponible |
-| Formato de pesos | joblib (baseline), PyTorch (ffn, teacher, student), ONNX + safetensors/ONNX Runtime (variantes INT8); el repositorio incluye `thresholds.json` por carpeta |
+| Formato de pesos | joblib (baseline), PyTorch (ffn), safetensors/PyTorch (teacher y student), ONNX (student_int8 y teacher_int8) |
 
 ## Arquitectura y entrenamiento
 
-El paquete agrupa cinco aproximaciones con complejidad creciente. La línea base `baseline/` usa TF-IDF con regresión logística de scikit-learn. `ffn/` emplea embeddings promediados estilo fastText seguidos de una red feedforward entrenada con SGD en PyTorch. `teacher/` es un bert-base-multilingual-cased afinado para clasificación de intenciones, y `student/` es un distilbert-base-multilingual-cased obtenido por destilación de conocimiento desde el teacher. Las carpetas `student_int8/` y `teacher_int8/` son exportaciones ONNX con cuantización dinámica INT8 ejecutadas con ONNX Runtime; la aplicación usa `student_int8/`.
+El repositorio agrupa cinco aproximaciones al mismo problema de clasificación de intención. La línea base usa representación tf-idf con regresión logística mediante scikit-learn y se serializa en joblib. La variante ffn emplea embeddings promediados de fastText alimentando una red feedforward en PyTorch entrenada con SGD. El profesor es un bert-base-multilingual-cased ajustado para clasificación de intención, y el estudiante es un distilbert-base-multilingual-cased obtenido por destilación de conocimiento desde el profesor. Finalmente, profesor y estudiante se exportan a ONNX con cuantización dinámica INT8 para inferencia en ONNX Runtime.
 
-Los datos de entrenamiento combinan CLINC150 (variante plus) con 300 mensajes adicionales de electrodomésticos en turco e inglés, lo que añade un dominio vertical específico. Cada carpeta incluye un `thresholds.json` con dos umbrales de confianza seleccionados sobre el conjunto de validación, lo que sugiere una política de derivación a revisión humana o a una cola genérica cuando la predicción no supera la confianza mínima. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo ajuste por RLHF o DPO.
+Los datos de entrenamiento combinan CLINC150 en su variante plus, 300 mensajes de electrodomésticos en turco e inglés y 170 mensajes adicionales solo de entrenamiento, según se detalla en el directorio `data/custom/` del repositorio de GitHub. Cada carpeta de modelo incluye un fichero `thresholds.json` con dos umbrales de confianza seleccionados sobre el conjunto de validación, lo que sugiere una estrategia de abstención o derivación a revisión humana. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO, algo esperable por otra parte en un clasificador de intención.
 
 ## Capacidades
 
-- Clasificación de intenciones en texto para enrutamiento de tickets de soporte al cliente.
-- Clasificación de texto multilingüe limitada a turco e inglés.
-- Salida de probabilidad por clase con umbrales de confianza precalibrados para abstención o derivación.
-- Tres niveles de coste computacional intercambiables: línea base clásica, red neuronal ligera y transformer destilado.
-- Ejecución en CPU mediante ONNX Runtime con cuantización INT8 dinámica.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Clasificación de intención de mensajes de soporte al cliente en turco e inglés.
+- Enrutamiento automático de tickets a departamentos o colas mediante etiquetas de intención.
+- Gestión de umbrales de confianza para abstención o derivación a revisión humana (ficheros `thresholds.json`).
+- Inferencia en CPU mediante ONNX Runtime con cuantización INT8 dinámica.
+- Comparación entre variantes ligeras (tf-idf, fastText) y transformers destilados para elegir el equilibrio coste/precisión.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Enrutamiento de tickets en mesa de ayuda: el clasificador asigna cada mensaje entrante a una intención y, si la confianza no supera el umbral de `thresholds.json`, lo deriva a una cola de triaje humano; la variante `student_int8/` permite hacerlo en CPU sin GPU.
-- Filtrado previo en atención al cliente multilingüe: al cubrir turco e inglés, un mismo pipeline puede separar consultas de ambos idiomas antes de pasarlas a agentes especializados.
-- Clasificación de mensajes de electrodomésticos: los 300 mensajes de dominio añadidos al entrenamiento hacen que el modelo reconozca vocabulario específico de averías, garantías o instalación que CLINC150 no cubre.
-- Despliegue en entornos con recursos limitados: la línea base `baseline/` en joblib y la variante `student_int8/` en ONNX permiten servir el clasificador en contenedores pequeños o en el propio portátil del desarrollador.
-- Comparación de técnicas de compresión en docencia o evaluación interna: el repositorio permite medir la pérdida de exactitud de teacher a student y de student a student INT8 con los mismos datos y umbrales.
-- Prototipado rápido de un router de intenciones: la aplicación `app.py` descarga los pesos automáticamente, lo que facilita validar el flujo completo antes de invertir en un modelo propio.
-- Etiquetado asistido de nuevos tickets: las predicciones con confianza alta pueden usarse para preetiquetar datos y reducir el coste de anotación en la construcción de un dataset propio.
+- Enrutamiento de tickets en mesas de ayuda: la variante student_int8 clasifica el mensaje entrante en una intención y lo asigna a la cola correspondiente, con umbrales que derivan a revisión humana los casos de baja confianza.
+- Triaje multilingüe turco-inglés: el modelo cubre ambos idiomas de forma nativa, adecuado para equipos de soporte que atienden a clientes en Turquía y en mercados anglófonos.
+- Clasificación en tiempo real sin GPU: al exportarse a ONNX INT8, puede servirse en contenedores CPU ligeros dentro del backend de ticketing, reduciendo coste de infraestructura.
+- Filtrado y priorización previa a agentes humanos: las intenciones detectadas permiten etiquetar automáticamente los tickets y priorizar incidencias de electrodomésticos según categoría.
+- Prototipado y evaluación de pipelines: las cinco variantes permiten comparar coste y precisión entre tf-idf, fastText, BERT y DistilBERT destilado antes de comprometerse con una arquitectura en producción.
+- Docencia y reproducción de experimentos: el repositorio sirve como ejemplo completo de destilación, cuantización y despliegue con umbrales calibrados para asignaturas de ingeniería del software.
+- Enrutamiento en aplicaciones de electrodomésticos: los 300 mensajes específicos de electrodomésticos en turco e inglés permiten adaptar el clasificador a dominios de atención técnica posventa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la carpeta `results/` del repositorio de GitHub para consultar las métricas, pero no se incluyen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al directorio `results/` del repositorio de GitHub para consultar los resultados, pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- La variante `student_int8/` en ONNX Runtime está pensada para inferencia en CPU; no requiere GPU.
-- `baseline/` (TF-IDF + regresión logística) se ejecuta en CPU con requisitos mínimos, del orden de cientos de MB de RAM.
-- `ffn/` (fastText + FFN) también es apta para CPU; el coste depende del vocabulario de embeddings.
-- `teacher/` (BERT multilingüe) y `student/` (DistilBERT) en PyTorch se benefician de GPU; una RTX 4090 o superior permite lotes grandes, y para servir en producción con vLLM o TGI no aplica, ya que son modelos de clasificación y no de generación.
-- El repositorio completo ocupa 1,7 GB, por lo que conviene descargar solo la carpeta necesaria si se despliega una única variante.
-- No se dispone de datos de latencia ni throughput medidos en la información proporcionada.
+- VRAM estimada: no aplica para las variantes ONNX INT8, que están pensadas para ejecución en CPU; para teacher y student sin cuantizar se requeriría una GPU con al menos 2-4 GB de VRAM, aunque no se especifica en la información disponible.
+- GPU recomendadas: no disponible. Cualquier GPU consumer reciente (RTX 3060 o superior) sería suficiente para las variantes transformer sin cuantizar; las variantes INT8 no requieren GPU.
+- Cabe en GPU consumer: sí, las variantes transformer sin cuantizar caben en GPUs consumer de gama media; las variantes INT8 están diseñadas para CPU.
+- Opciones de despliegue: ONNX Runtime (variantes student_int8 y teacher_int8), PyTorch (teacher, student, ffn), scikit-learn con joblib (baseline). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de este tipo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SWE015 (este paquete) | no disponible (teacher ~178 M, student ~135 M según los modelos base) | no disponible | tr, en | no disponible | joblib, PyTorch, ONNX INT8 |
-| bert-base-multilingual-cased | ~178 M | 512 tokens (estándar del modelo base) | 104 idiomas | Apache 2.0 (modelo base) | safetensors, PyTorch |
-| distilbert-base-multilingual-cased | ~135 M | 512 tokens (estándar del modelo base) | 104 idiomas | Apache 2.0 (modelo base) | safetensors, PyTorch |
-| CLINC150 baseline (TF-IDF + LR) | no disponible | no aplica | en (dataset original) | según implementación | joblib |
+| SWE015 ticket router (este repo) | no disponible (5 variantes) | no disponible | no disponible | joblib, PyTorch, safetensors, ONNX | Clasificador de intención turco/inglés con umbrales calibrados |
+| bert-base-multilingual-cased | ~178M | 512 tokens | Apache 2.0 | safetensors, PyTorch | Modelo base del profesor; multilingüe general |
+| distilbert-base-multilingual-cased | ~135M | 512 tokens | Apache 2.0 | safetensors, PyTorch | Modelo base del estudiante; más rápido y ligero |
+| fastText (clasificación supervisada) | no disponible | no aplica | MIT | binario propio | Alternativa ligera para clasificación de texto |
 
-La comparación es aproximada: SWE015 no publica métricas propias, y los modelos base de Hugging Face no están afinados para esta tarea concreta. La ventaja diferencial del paquete es la cadena de destilación y cuantización ya resuelta, junto con los umbrales calibrados; la desventaja es la ausencia de licencia declarada y de resultados reproducibles en la model card.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, por lo que el uso comercial queda en un limbo legal hasta que el autor lo aclare.
-- Es un artefacto de trabajo de curso, sin garantías de mantenimiento ni de soporte.
-- Solo cubre turco e inglés; cualquier otro idioma queda fuera del ámbito declarado.
-- El dominio de entrenamiento es limitado (CLINC150 más 300 mensajes de electrodomésticos), lo que puede degradar la precisión en otros sectores.
-- No hay métricas publicadas en la model card; las cifras del repositorio de GitHub no se han podido verificar en la información disponible.
-- Riesgo de alucinación no aplica en sentido estricto al ser un clasificador, pero sí de calibración deficiente: los umbrales de `thresholds.json` están ajustados a un conjunto de validación concreto y pueden requerir recalibración en producción.
-- Los sesgos del dataset CLINC150 y de los 300 mensajes propios se trasladan al modelo; no se documenta ningún análisis de sesgo.
-- La cuantización INT8 dinámica puede alterar ligeramente la distribución de probabilidades, lo que afecta a la política de umbrales si se cambia de variante sin recalibrar.
-- El tamaño del repositorio (1,7 GB) incluye todas las variantes; descargarlo completo en producción es innecesario y conviene aislar la carpeta que se vaya a servir.
+- El repositorio es un trabajo de curso (course homework), no un modelo validado en producción; su robustez fuera del dominio de electrodomésticos y CLINC150 no está demostrada.
+- La licencia no está disponible, lo que impide confirmar si se permite uso comercial; debe consultarse con el autor antes de cualquier despliegue productivo.
+- Los idiomas soportados son únicamente turco e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- El conjunto de datos propio es muy reducido (300 mensajes más 170 de entrenamiento), lo que puede provocar sobreajuste al dominio de electrodomésticos.
+- No se documentan sesgos conocidos, tasas de alucinación ni evaluación de robustez frente a entradas adversariales.
+- Los umbrales de confianza están calibrados sobre un conjunto de validación concreto; pueden requerir recalibración en otro dominio o distribución de tráfico.
+- Al ser un clasificador de intención, no genera texto ni mantiene conversaciones multi-turno; su uso está limitado a etiquetado de mensajes.
+- El tamaño del repositorio (3,4 GB) incluye todas las variantes, lo que puede ralentizar la descarga inicial en la aplicación.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yusufinfo/swe015-ticket-router-models
-- Repositorio de GitHub del proyecto: https://github.com/yusufgunesp/swe015-ticket-router
-- Modelo base del teacher: https://huggingface.co/bert-base-multilingual-cased
-- Modelo base del student: https://huggingface.co/distilbert-base-multilingual-cased
-- Dataset CLINC150: no disponible enlace directo en la información proporcionada
+- Hugging Face: https://huggingface.co/yusufinfo/swe015-ticket-router-models
+- Repositorio GitHub del proyecto: https://github.com/yusufgunesp/swe015-ticket-router

@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-langleak-mlfix-oQ8e-mtp es una fusión de pesos publicada por el usuario Lemmy45 sobre el modelo Qwen4-35B-A3B de Alibaba Qwen. No se trata de un entrenamiento nuevo, sino de un workaround para el problema documentado en el repositorio QwenLM/Qwen4 (issue #15): el modelo base intercala caracteres chinos y palabras en inglés en respuestas redactadas en otros idiomas, con independencia del runtime y de la cuantización empleada. La ficha del autor lo describe explícitamente como un parche de uso personal, apenas mantenido y compartido por si ahorra trabajo a terceros.
+Qwen4-35B-A3B-langleak-mlfix-oQ8e-mtp es una variante de pesos fusionados del modelo Qwen4-35B-A3B de Qwen (Alibaba), publicada por el usuario Lemmy45. No se trata de un modelo entrenado desde cero: el autor ha tomado la cuantizacion oQ8e con MTP de mlx-community y ha horneado en los pesos dos adaptadores LoRA de terceros (langleak-fix de Baguvics y Multilingual-Fix de LPFchan) para corregir un defecto conocido del modelo base. El problema que aborda es concreto: Qwen4-35B-A3B intercala caracteres chinos y palabras en ingles en respuestas redactadas en otros idiomas, independientemente del runtime o la cuantizacion empleada (issue QwenLM/Qwen4#15).
 
-La receta consiste en tomar la versión ya cuantizada en 8 bits con decodificación especulativa MTP publicada por mlx-community (Qwen4-35B-A3B-oQ8e-mtp) e incrustar en los pesos dos adaptadores LoRA existentes que sus propios autores recomiendan cargar juntos: langleak-fix v1.0 de Baguvics, que actúa sobre las proyecciones de atención y de Gated DeltaNet, y Multilingual-Fix v3.2 de LPFchan, que solo toca la matriz de salida. El resultado es un modelo MLX de arquitectura MoE con 56.823.261.843 parámetros totales en safetensors (35B nominales, 3B activos) y un repositorio de 62,1 GB.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso practico de merge de adaptadores sobre pesos cuantizados en formato MLX. Por otro, el propio autor marca el repositorio como obsoleto: la version oMLX 0.8.6rc2 ya carga estos adaptadores en tiempo de ejecucion, por lo que recomienda usar el modelo base sin modificar junto con el LoRA correspondiente. El repositorio tiene 152 descargas y 2 likes, y no recibe mantenimiento activo.
 
-La relevancia es acotada pero concreta: ofrece una vía para desplegar Qwen4-35B-A3B en Apple Silicon con salida multilingüe limpia sin necesidad de gestionar LoRA en tiempo de ejecución. La evidencia aportada por el autor es un A/B ciego sobre 11 prompts en alemán con 3 respuestas cada uno, juzgado por un LLM, donde no aparecieron deslices de script foráneo en 0 de 33 respuestas, frente a 7 en el base y 6 en la fusión Ungarbled-v2 del mismo autor.
+El modelo hereda la arquitectura MoE de Qwen4 con atencion hibrida (incluye proyecciones Gated DeltaNet), soporte de decodificacion multi-token (MTP) y capacidad multimodal image-text-to-text. Esta pensado para ejecucion local en Apple Silicon mediante MLX, con un consumo de memoria de aproximadamente 58 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo qwen4_moe (tag del repo); incluye atención con Gated DeltaNet y decodificación especulativa MTP |
-| Parametros totales | 56.823.261.843 (dato real de safetensors) |
-| Parametros activos | 3B (denominación A3B del modelo base) |
+| Arquitectura | Transformer MoE con atencion hibrida (Gated DeltaNet) y MTP; formato MLX |
+| Parametros totales | 35B (segun nomenclatura del modelo base; recuento no verificado) |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (oQ8e), con decodificación especulativa MTP |
+| Tipos de cuantizacion | oQ8e (8 bits, esquema de cuantizacion optimizado de MLX) |
 | Idiomas soportados | ru, uk, de, fr, es, hu, el, ar, he, hi, th, ko, ja, zh, en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería mlx) |
+| Formato de pesos | safetensors (MLX), repo de 62,1 GB |
+| Pipeline | image-text-to-text |
+| Runtime probado | oMLX 0.8.6rc1 (motor MLX con MTP y Splash) |
+| Requiere Trust Remote Code | Si |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos derivada de Qwen4-35B-A3B, con 56.823 millones de parámetros totales y 3B activos por token. La arquitectura incorpora proyecciones de Gated DeltaNet, sobre las que actúa el adaptador langleak, y soporte de decodificación especulativa MTP (multi-token prediction), heredado de la versión mlx-community. El pipeline declarado es image-text-to-text, por lo que el modelo base admite entrada de imagen y texto.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token, segun la nomenclatura del nombre. Incorpora proyecciones Gated DeltaNet, un mecanismo de atencion lineal que aparece explicitamente en la descripcion del adaptador langleak, y soporte de decodificacion multi-token (MTP), lo que permite generar varios tokens por paso y mejora el throughput en inferencia. Es multimodal (image-text-to-text) y multilingue en 14 idiomas.
 
-No se ha entrenado nada en esta publicación. El proceso de construcción desquantizó, fusionó y recuantizó únicamente las 191 tensores que tocan los adaptadores, ubicados en los shards 5 y 6; el resto de archivos son idénticos byte a byte al modelo base. La matriz de salida (mlfix) recibió una rejilla nueva y conserva su delta casi exactamente, mientras que los 190 tensores del tronco (langleak) permanecen en la rejilla oQe del base, donde el error de redondeo de 8 bits es del orden del delta, de modo que solo parte de ese adaptador sobrevive a la fusión. Al estar los adaptadores incrustados en los pesos, el modelo se ejecuta como el base, con MTP pero sin soporte de LoRA en tiempo de ejecución.
+En este repositorio no se ha entrenado nada. El proceso de construccion consistio en dequantizar, fusionar y recuantizar unicamente los 191 tensores que tocan los adaptadores, ubicados en los shards 5 y 6; el resto de archivos son byte a byte identicos al modelo base. La matriz de salida (adaptador mlfix) recibio una rejilla de cuantizacion nueva y conserva casi exactamente su delta. Los 190 tensores del tronco (adaptador langleak) permanecen en la rejilla oQe del base, donde el error de redondeo de 8 bits es del orden del delta, por lo que solo sobrevive parte del adaptador. El autor advierte que los adaptadores se midieron sin presence penalty y recomienda temperature 1.0, top_p 0.95, top_k 20 y presence_penalty 0.0.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en 15 idiomas: ruso, ucraniano, alemán, francés, español, húngaro, griego, árabe, hebreo, hindi, tailandés, coreano, japonés, chino e inglés.
-- Entrada multimodal de imagen y texto, según el pipeline image-text-to-text declarado.
-- Decodificación especulativa MTP integrada, que acelera la generación respecto a un decoding autoregresivo convencional.
-- Salida multilingüe corregida: el objetivo declarado del merge es eliminar la intercalación de caracteres chinos y palabras inglesas en respuestas en otros idiomas.
-- Capacidad de razonamiento y código heredada del modelo base Qwen4-35B-A3B (no se detalla en la información disponible).
-- Soporte de tool calling y de agentes: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en 14 idiomas, con correccion del defecto de fuga de caracteres chinos e ingles en respuestas no anglo/chinas.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), heredado del modelo base.
+- Codigo y matematicas: capacidades propias del base Qwen4-35B-A3B, no documentadas de forma independiente en esta ficha.
+- Decodificacion multi-token (MTP) activa, con aceptacion de tokens equivalente a la del base.
+- Ejecucion local en Apple Silicon mediante MLX y oMLX.
+- Sin soporte de LoRA en tiempo de ejecucion: los adaptadores estan horneados en los pesos.
 
 ## Casos de uso
 
-- Asistentes conversacionales en alemán, francés o español sobre Apple Silicon: la fusión elimina los deslices de script foráneo que el base introduce, lo que permite usar el modelo en atención al cliente multilingüe sin postprocesado de limpieza.
-- Despliegue local en estaciones Mac con MLX: al estar los LoRA incrustados, se evita la gestión de adaptadores en runtime y se mantiene el consumo de memoria del base (~58 GB).
-- Traducción y redacción multilingüe con control de idioma: útil en pipelines donde una fuga de caracteres chinos rompería el formato de salida o los validadores posteriores.
-- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite extraer y resumir contenido de capturas o páginas escaneadas en varios idiomas.
-- Generación asistida con decodificación especulativa: para aplicaciones interactivas que necesitan latencia baja, el MTP integrado reduce el coste por token frente a decodificación estándar.
-- Evaluación comparativa de adaptadores: sirve como referencia reproducible para medir el efecto de langleak y mlfix sobre el base, ya que el autor documenta el método de fusión y el protocolo A/B.
+- Evaluacion de tecnicas de merge de LoRA sobre pesos cuantizados: util para investigar como afecta la recuantizacion a la fidelidad de un adaptador, dado que el autor documenta que solo parte del delta del langleak sobrevive al redondeo de 8 bits.
+- Despliegue local en Mac con MLX: al consumir unos 58 GB de memoria, encaja en equipos Apple Silicon de gama alta con memoria unificada suficiente, sin necesidad de GPU dedicada.
+- Generacion multilingue en produccion interna: el merge reduce las fugas de script ajeno en aleman, ruso, arabe, hindi y el resto de idiomas listados, lo que lo hace apto para contenido en esos idiomas sin postprocesado de limpieza.
+- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, sirve para extraer y resumir informacion de capturas, formularios escaneados o figuras acompanadas de texto.
+- Reproduccion de experimentos de cuantizacion: sirve como referencia para comparar oQ8e con otras rejillas sobre el mismo modelo base, ya que el resto de shards son identicos al original.
+- Prototipado de asistentes conversacionales multilingues en local: permite iterar sin coste de API, aceptando la limitacion de que el repositorio no se actualiza.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo aporta una evaluación cualitativa propia:
+El autor reporta una prueba A/B ciega sobre 11 prompts en aleman, con 3 respuestas por prompt y juicio por LLM:
 
-| Evaluación | Base | Ungarbled-v2 | Esta fusión |
-|---|---|---|---|
-| Respuestas con desliz de script foráneo (11 prompts en alemán, 3 respuestas cada uno, 33 totales) | 7 | 6 | 0 |
-| Calidad global (juicio por LLM) | inferior | inferior | ligeramente superior |
+| Modelo | Respuestas con fuga de ingles o script ajeno (de 33) | Calidad global |
+|---|---|---|
+| Este modelo (langleak + mlfix) | 0 | Ligeramente superior |
+| Qwen4-35B-A3B base | 7 | Referencia |
+| Ungarbled-v2 merge | 6 | Inferior a este modelo |
 
-El propio autor califica este resultado como una pista, no como una prueba. No hay datos de throughput ni de latencia publicados; solo se indica que el consumo de memoria y la tasa de aceptación del MTP coinciden con el base (~58 GB).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son una prueba interna del autor, que el propio autor califica como indicio, no como prueba.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~58 GB, según el autor, coincidiendo con el modelo base.
-- Entorno probado: exclusivamente oMLX 0.8.6rc1 (motor MLX con MTP y Splash), en hardware Apple Silicon.
-- Requiere Trust Remote Code, igual que el modelo base.
-- No cabe en GPUs de consumo con 24 GB (RTX 4090) ni en Mac con menos de 64 GB de memoria unificada; encaja en equipos Apple con 64 GB o más.
-- Opciones de despliegue: MLX a través de oMLX; otros runtimes no han sido probados por el autor.
-- Latencia y throughput: no disponibles; el MTP mantiene la tasa de aceptación del base.
+- Memoria estimada: aproximadamente 58 GB, segun el autor, equivalente al modelo base.
+- Plataforma: Apple Silicon con MLX; probado solo con oMLX 0.8.6rc1.
+- No cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB, etc.) por el tamano de pesos y el consumo de memoria indicado.
+- Opciones de despliegue: oMLX con Trust Remote Code activado. Otros runtimes (llama.cpp, vLLM, TGI) no estan documentados para este repositorio.
+- Latencia y throughput: no disponibles; el autor solo indica que la aceptacion de MTP coincide con la del base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Esta fusión (Lemmy45) | 56,8B totales / 3B activos | no disponible | 15 | Apache-2.0 | Hugging Face, MLX 8 bits |
-| Qwen/Qwen4-35B-A3B (base) | 35B nominales / 3B activos | no disponible | multilingüe (no detallado) | Apache-2.0 | Hugging Face |
-| mlx-community/Qwen4-35B-A3B-oQ8e-mtp | 35B nominales / 3B activos | no disponible | multilingüe (no detallado) | Apache-2.0 | Hugging Face, MLX 8 bits |
-| Lemmy45/Qwen4-35B-A3B-Ungarbled-v2-oQ8e-mtp | 35B nominales / 3B activos | no disponible | multilingüe (no detallado) | Apache-2.0 | Hugging Face, MLX 8 bits |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Este modelo | 35B totales / 3B activos | no disponible | Apache-2.0 | Merge horneado, sin mantenimiento, solo MLX |
+| mlx-community/Qwen4-35B-A3B-oQ8e-mtp | 35B / 3B | no disponible | Apache-2.0 | Base sin modificar; recomendado por el autor junto con el LoRA en runtime |
+| Lemmy45/Qwen4-35B-A3B-Ungarbled-v2-oQ8e-mtp | 35B / 3B | no disponible | Apache-2.0 | Merge alternativo; 6 fugas de 33 en la prueba del autor |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | Apache-2.0 | Modelo original; 7 fugas de 33 en la misma prueba |
 
 ## Limitaciones y advertencias
 
-- Proyecto de uso personal y apenas mantenido: el autor lo publica tal cual, sin garantías de soporte ni correcciones.
-- Solo se ha probado con oMLX 0.8.6rc1; no hay validación en vLLM, llama.cpp, Ollama ni TGI.
-- La fusión del adaptador langleak es parcial: los 190 tensores del tronco permanecen en la rejilla de 8 bits del base, donde el error de redondeo es comparable al delta, por lo que parte de la corrección se pierde.
-- La evidencia de mejora proviene de un único A/B ciego con 11 prompts en alemán y juicio automático por LLM; no cubre el resto de los 14 idiomas declarados.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; se heredan los del modelo base Qwen4-35B-A3B.
-- Longitud de contexto no especificada en la ficha.
-- El muestreo recomendado es temperatura 1.0, top_p 0.95, top_k 20 y presence_penalty 0.0; ambos adaptadores se midieron sin penalización de presencia, y desviarse puede degradar la corrección multilingüe.
-- Licencia Apache-2.0 en todos los componentes, con atribuciones recogidas en el archivo NOTICE; no se indican restricciones adicionales para uso comercial.
-- El repositorio ocupa 62,1 GB, lo que exige espacio en disco y memoria unificada considerables.
+- Repositorio obsoleto: el autor recomienda no usarlo y emplear el base con el LoRA cargado en runtime desde oMLX 0.8.6rc2.
+- Mantenimiento minimo: el autor lo describe como construido para uso personal y compartido tal cual, sin garantias.
+- Fidelidad parcial del merge: solo parte del adaptador langleak sobrevive a la recuantizacion de 8 bits; el error de redondeo es del orden del delta.
+- Sin soporte de LoRA en tiempo de ejecucion, al estar los adaptadores horneados.
+- Evaluacion limitada: la unica validacion es una prueba A/B de 11 prompts en aleman juzgada por un LLM, no un benchmark estandar.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se heredan los del modelo base.
+- Contexto maximo no documentado en esta ficha.
+- Requiere Trust Remote Code, lo que implica ejecutar codigo del repositorio.
+- Dependencia de un runtime concreto (oMLX); no hay garantia de funcionamiento en otros motores.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lemmy45/Qwen4-35B-A3B-langleak-mlfix-oQ8e-mtp
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión MLX de referencia: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ8e-mtp
-- Adaptador langleak-fix LoRA v1.0 (Baguvics): https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- Adaptador Multilingual-Fix LoRA v3.2 (LPFchan): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Fusión alternativa Ungarbled-v2: https://huggingface.co/Lemmy45/Qwen4-35B-A3B-Ungarbled-v2-oQ8e-mtp
-- Issue de referencia QwenLM/Qwen4#15: https://github.com/QwenLM/Qwen4/issues/15
+- Repositorio Hugging Face: https://huggingface.co/Lemmy45/Qwen4-35B-A3B-langleak-mlfix-oQ8e-mtp
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Base cuantizada MLX: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ8e-mtp
+- LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- LoRA recomendado en runtime: https://huggingface.co/Lemmy45/Qwen4-35B-A3B-langleak-mlfix-LoRA
+- Merge alternativo Ungarbled-v2: https://huggingface.co/Lemmy45/Qwen4-35B-A3B-Ungarbled-v2-oQ8e-mtp
+- Issue del defecto de fuga de idioma: https://github.com/QwenLM/Qwen4/issues/15
 - Runtime oMLX: https://github.com/jundot/omlx

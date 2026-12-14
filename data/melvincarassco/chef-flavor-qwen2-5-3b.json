@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "melvincarassco/chef-flavor-qwen2.5-3b",
+  "slug": "melvincarassco-chef-flavor-qwen2-5-3b",
+  "author": "melvincarassco",
+  "url": "https://huggingface.co/melvincarassco/chef-flavor-qwen2.5-3b",
+  "created_at": "2026-12-14T07:13:49.000Z",
+  "updated_at": "2026-12-14T07:18:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "culinary",
+    "flavor-pairing",
+    "qwen2.5",
+    "unsloth",
+    "qlora",
+    "en",
+    "dataset:melvincarassco/cookbook-flavor-dataset",
+    "base_model:unsloth/Qwen2.5-3B-Instruct-bnb-4bit",
+    "base_model:finetune:unsloth/Qwen2.5-3B-Instruct-bnb-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 6183349158,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen2.5-3B-Instruct-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

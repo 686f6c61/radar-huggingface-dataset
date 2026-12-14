@@ -5,7 +5,7 @@
   "author": "Lanilen",
   "url": "https://huggingface.co/Lanilen/qwen-3.5-9B-Bicameral",
   "created_at": "2026-12-13T02:20:36.000Z",
-  "updated_at": "2026-12-13T02:25:15.000Z",
+  "updated_at": "2026-12-13T05:36:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -48,7 +48,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 17802181,
   "parameters_human": "17.8M",

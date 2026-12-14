@@ -5,7 +5,7 @@
   "author": "arpanpathak",
   "url": "https://huggingface.co/arpanpathak/tigress_cub",
   "created_at": "2026-12-12T03:19:17.000Z",
-  "updated_at": "2026-12-12T03:42:54.000Z",
+  "updated_at": "2026-12-14T06:56:45.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 6,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": 14386941232,
   "parameters_human": "14.39B",

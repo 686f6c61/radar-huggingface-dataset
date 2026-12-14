@@ -2,80 +2,106 @@
 
 ## Resumen
 
-El modelo `barozp/Qwen3.8-27B-Opus-Distill-v2-clean-GGUF` es una versión cuantizada en formato GGUF de un modelo destilado a partir de Qwen3.8-27B, un modelo denso multimodal de código abierto desarrollado originalmente por el equipo Qwen de Alibaba. El autor `barozp` ha aplicado un proceso de destilación basado en un modelo "Opus" (presumiblemente Claude Opus de Anthropic) para mejorar las capacidades de razonamiento y seguimiento de instrucciones del modelo base, y posteriormente ha convertido los pesos a GGUF para facilitar su despliegue en entornos locales con herramientas como llama.cpp u Ollama.
+Qwen3.8-27B-Opus-Distill-v2-clean-GGUF es un conjunto de cuantizaciones GGUF del modelo barozp/Qwen3.8-27B-Opus-Distill-v2, un ajuste fino de Qwen/Qwen3.8-27B entrenado sobre trazas de razonamiento de Claude Opus. Lo publica el usuario barozp bajo licencia Apache 2.0 y esta pensado para su uso con llama.cpp, con la torre de vision separada en un archivo mmproj opcional. El modelo resuelve un problema concreto de la version anterior: v1 entraba en un bucle de autoverificacion cuando se combinaban restricciones de formato de salida como "no prose" y "no markdown", consumiendo todo el presupuesto de tokens sin producir salida visible.
 
-Con 27 320 697 856 parámetros (aproximadamente 27,3 mil millones), el modelo emplea una arquitectura transformer densa con atención por grupos de consultas (GQA) y 64 capas. Está diseñado para tareas de generación de texto, codificación, flujos de trabajo agénticos y automatización de oficina, según la descripción del repositorio oficial de Qwen. La versión GGUF aquí presentada incluye múltiples cuantizaciones (el repositorio ocupa 168,3 GB), lo que permite adaptar el consumo de memoria a diferentes hardware. Aunque el modelo base es multimodal (imagen-texto), no se dispone de confirmación de que esta capacidad se conserve íntegramente en la versión destilada.
+La version v2 se reentreno sobre un dataset reconstruido en el que cada fila se traza a una traza original de Opus y se eliminaron las filas con el patron de bucle. El repositorio GGUF incluye la capa MTP (multi-token prediction) en el propio archivo (blk.64, nextn.*), lo que habilita decodificacion especulativa en llama.cpp, y mantiene la misma escalera de cuantizacion y la misma importance matrix que el repositorio GGUF de v1.
+
+Con 27.320.697.856 parametros (unos 27,3 mil millones) y un peso BF16 de 54,66 GB, el modelo esta en la franja que requiere cuantizacion agresiva para caber en GPU de consumo. El repo completo ocupa 184,9 GB e incluye desde BF16 hasta IQ1_M, ademas del proyector de vision en f16. No se han publicado mediciones de calidad de las cuantizaciones frente al BF16 de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (qwen3_5_text), 64 capas, hidden size 5120, 24 query heads y 4 key/value heads (GQA) |
-| Parametros totales | 27 320 697 856 (27,3 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Multiples cuantizaciones GGUF (Q2-Q8) presentes en el repositorio; lista exacta no disponible |
-| Idiomas soportados | No disponible (el modelo base Qwen es multilingue, pero no se confirma para esta version) |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (el modelo original en safetensors esta en el repositorio base) |
+| Arquitectura | Transformer (base Qwen3.8-27B) con capa MTP para decodificacion especulativa y torre de vision separada |
+| Parametros totales | 27.320.697.856 (~27,3 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, IQ3_XXS (imatrix), IQ2_XXS (imatrix), IQ1_M (imatrix, bloque MTP en q4_K); mmproj en f16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); safetensors BF16 en el repo base; FP8 y MLX en repos hermanos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es un transformer denso de 64 capas con tamaño oculto de 5120 y atención por grupos de consultas (24 cabezas de consulta, 4 de clave/valor), tal como se detalla en el visor de arquitectura de Hugging Face. El modelo original Qwen3.8-27B es nativamente multimodal, capaz de procesar tanto texto como imagenes, y esta optimizado para tareas de codificacion, flujos agénticos y automatizacion de oficina, segun el repositorio oficial de AlibabaCloud.
+El modelo parte de Qwen3.8-27B, un transformer denso de unos 27,3 mil millones de parametros, y se ajusta sobre trazas de razonamiento de Claude Opus. La publicacion GGUF conserva la capa MTP (blk.64, nextn.*) dentro del archivo, lo que permite decodificacion especulativa en llama.cpp, y separa la torre de vision en un mmproj f16 de 0,93 GB que se carga de forma opcional. La cuantizacion se genero con importance matrix (imatrix) para los niveles IQ, y el bloque MTP se mantiene a q4_K incluso en IQ1_M para no degradar la decodificacion especulativa.
 
-El proceso de destilacion realizado por `barozp` consiste en entrenar el modelo para imitar las salidas de un modelo "Opus" (probablemente Claude Opus de Anthropic), con el objetivo de transferir capacidades avanzadas de razonamiento y estilo de respuesta. La version "v2-clean" sugiere una segunda iteracion con un conjunto de datos depurado. No se dispone de detalles sobre el volumen de datos de entrenamiento, el uso de RLHF/DPO ni otras tecnicas de alineacion. La conversion a GGUF se realizo posteriormente para permitir la ejecucion en CPU/GPU con herramientas como llama.cpp, Ollama o LM Studio.
+El entrenamiento de v2 se hizo sobre un dataset reconstruido en el que cada fila se traza a una traza original de Opus y se eliminaron las filas que reproducían el bucle de autoverificacion de v1. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El autor declara que la calidad de las cuantizaciones frente al BF16 de origen no se midio (sin KL divergence ni perplexity por archivo).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento complejo, mejorado por la destilacion de Opus.
-- Codificacion en multiples lenguajes de programacion, con soporte para generacion, explicacion y depuracion de codigo.
-- Flujos de trabajo agénticos: capacidad de planificar y ejecutar tareas multi-paso, integrable con frameworks de agentes.
-- Automatizacion de oficina: generacion de documentos, resumenes, correos y hojas de calculo.
-- Procesamiento multimodal (imagen-texto) en el modelo base; no confirmado en la version destilada.
-- Soporte de tool calling y function calling (segun las capacidades del modelo Qwen3.8, aunque no se ha verificado en esta version concreta).
-- Compatible con inferencia local mediante formatos GGUF, lo que facilita su uso en entornos sin acceso a APIs.
+- Generacion de texto y razonamiento: el ajuste sobre trazas de Opus busca mejorar el razonamiento paso a paso y la autoverificacion controlada.
+- Modo de razonamiento con etiquetas think: el modelo soporta razonamiento explicito, aunque los benchmarks publicados se midieron con thinking off.
+- Vision: pipeline image-text-to-text, con torre de vision en mmproj f16 opcional; permite entrada de imagen y texto.
+- Codigo y matematicas: no se detallan capacidades especificas en la informacion disponible, pero el ajuste sobre trazas de razonamiento suele cubrir estos dominios.
+- Tool calling / function calling: no se documenta explicitamente en la model card.
+- Agentes y razonamiento multi-paso: la capa MTP y el modo de razonamiento lo hacen apto para flujos multi-paso, aunque no hay evaluacion publicada de agentes.
+- Multilingue: no disponible; no se listan idiomas soportados.
+- Decodificacion especulativa: soportada via capa MTP en llama.cpp.
+- Restricciones de formato de salida: v2 corrige el bucle de v1 al combinar restricciones como "no prose" y "no markdown".
 
 ## Casos de uso
 
-- Asistente de codificacion en IDE: el modelo puede integrarse en editores como VS Code o Neovim para autocompletar, refactorizar y explicar codigo, gracias a su entrenamiento en tareas de programacion y su formato GGUF que permite ejecucion local con baja latencia.
-- Automatizacion de tareas de oficina: generacion de informes, resumenes de reuniones, redaccion de correos y elaboracion de presentaciones a partir de notas o datos estructurados, aprovechando su capacidad de razonamiento y generacion de texto.
-- Chatbot de soporte tecnico: desplegado en local mediante Ollama o llama.cpp, puede atender consultas multi-turno de usuarios, manteniendo el contexto de la conversacion y ofreciendo respuestas precisas en castellano u otros idiomas (si el modelo los soporta, aunque no esta confirmado).
-- Agente de automatizacion de procesos: combinado con frameworks como LangChain o CrewAI, puede planificar y ejecutar secuencias de acciones (llamadas a APIs, consultas a bases de datos) gracias a su capacidad de razonamiento multi-paso.
-- Analisis de documentos con contenido mixto (si se conserva la multimodalidad): extraccion de informacion de imagenes y texto, por ejemplo en facturas o formularios escaneados, aunque esta capacidad no esta verificada en la version destilada.
-- Desarrollo de prototipos de aplicaciones de IA: al ser un modelo abierto en formato GGUF, permite experimentar con tecnicas de destilacion y cuantizacion en entornos de investigacion sin depender de servicios en la nube.
+- Razonamiento asistido en local: usar el modelo en llama.cpp con cuantizacion Q4_K_M (16,81 GB) para tareas de analisis y resolucion de problemas en una estacion de trabajo con una sola GPU de 24 GB, aprovechando el modo de razonamiento con etiquetas think.
+- Procesamiento de documentos con imagen: cargar el mmproj f16 junto con el modelo para extraer informacion de capturas, diagramas o formularios escaneados en un pipeline image-text-to-text.
+- Generacion de codigo en local: integrar el modelo en un editor o CLI mediante llama.cpp para autocompletado y explicacion de codigo, eligiendo Q5_K_M (19,54 GB) si se busca mayor fidelidad y hay VRAM suficiente.
+- Despliegue en Apple Silicon: usar los repos hermanos MLX 4-bit u 8-bit, o MTPLX 3-bit/4-bit con cabeza MTP, para decodificacion especulativa en Mac con memoria unificada.
+- Servicio de chat con contexto largo: desplegar con llama.cpp server o vLLM (para el repo BF16/FP8) y reservar VRAM para la cache KV, ya que el autor no midio el ajuste de memoria de cada archivo.
+- Investigacion sobre destilacion de razonamiento: comparar las salidas del modelo con las trazas de Opus originales para estudiar como se transfiere el razonamiento y donde aparecen divergencias.
+- Evaluacion de cuantizaciones: usar la escalera completa (de BF16 a IQ1_M) para medir el impacto de la cuantizacion en tareas de razonamiento, ya que el autor no publico esas metricas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio de Hugging Face no incluye metricas de evaluacion, y la pagina de LLM Explorer menciona la posibilidad de comparar benchmarks pero no ofrece valores concretos para este modelo. Se recomienda consultar el repositorio base de Qwen3.8-27B para obtener resultados de evaluacion del modelo original, aunque la destilacion puede alterar dichos resultados.
+Los datos publicados corresponden al modelo fuente en BF16, no a los archivos GGUF. Se midieron con lm-evaluation-harness, 0-shot, loglikelihood (opcion multiple), chat template desactivado y --limit 500 por tarea. La columna Delta es la comparacion relevante frente al base; los valores absolutos no son comparables con otros harness.
+
+| Tarea | Metrica | Base | v2 | Delta | Delta v1 |
+|---|---|---:|---:|---:|---:|
+| wikitext | word perplexity (menor es mejor) | 8,4335 | 8,3788 | −0,055 | −0,09 |
+| mmlu | acc | 0,8494 | 0,8476 | −0,002 | −0,001 |
+| hellaswag | acc_norm | 0,7420 | 0,7500 | +0,008 | −0,002 |
+| arc_challenge | acc_norm | 0,5880 | 0,6220 | +0,034 | +0,042 |
+| gpqa_diamond | acc_norm | 0,2323 | 0,4697 | +0,237 | +0,263 |
+
+GPQA-Diamond se midio por loglikelihood con thinking off, por lo que el modelo base puntua cerca del azar (25%); no debe compararse con la puntuacion publicada por Qwen, medida con thinking on y otro harness. ARC-Challenge esta cerca de saturarse y con 500 muestras los deltas tienen poco margen. No hay mediciones de calidad de las cuantizaciones GGUF frente al BF16.
 
 ## Requisitos de hardware
 
-- El modelo en precision FP16 (safetensors) requiere aproximadamente 54 GB de VRAM, segun LLM Explorer (53,8 GB).
-- Las cuantizaciones GGUF permiten reducir el consumo: una cuantizacion Q4_K_M ocuparia alrededor de 16-17 GB, Q5_K_M unos 19-20 GB, Q6_K unos 23 GB y Q8_0 unos 28 GB (estimaciones basadas en el tamaño de parametros; valores exactos no disponibles).
-- Para ejecutar la cuantizacion Q4 en GPU se recomienda una tarjeta con al menos 16 GB de VRAM, como una RTX 4080/4090 o una A4000. Para Q8 se necesitarian 24 GB o mas (RTX 3090/4090, A5000, etc.).
-- Es posible ejecutar el modelo en CPU con cuantizaciones bajas (Q2-Q3), aunque con latencia mayor; se recomienda al menos 32 GB de RAM.
-- Herramientas de despliegue compatibles: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF experimental), y cualquier motor que acepte formato GGUF.
-- El throughput estimado depende de la cuantizacion y el hardware; sin datos concretos, en una RTX 4090 con Q4 se puede esperar entre 20 y 40 tokens por segundo para generacion autoregresiva, aunque no esta confirmado.
+- VRAM estimada para inferencia: BF16 54,66 GB; Q8_0 29,05 GB; Q6_K 22,43 GB; Q5_K_M 19,54 GB; Q4_K_M 16,81 GB; Q3_K_M 13,50 GB; IQ3_XXS 11,43 GB; IQ2_XXS 8,67 GB; IQ1_M 7,87 GB. Hay que sumar la cache KV y, si se usa vision, 0,93 GB del mmproj f16.
+- GPU recomendadas: A100 80 GB o H100 para BF16; A100 40 GB o RTX 4090 24 GB para Q6_K y Q5_K_M; RTX 4090, RTX 3090 o RTX 4080 para Q4_K_M y Q3_K_M.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) con Q4_K_M o Q5_K_M; en GPUs de 12-16 GB con IQ3_XXS o IQ2_XXS, asumiendo perdida de calidad no medida.
+- Opciones de despliegue: llama.cpp (formato nativo, con soporte MTP), Ollama si se importa el GGUF, y vLLM o SGLang para el repo BF16/FP8 (no para estos GGUF). En Apple Silicon, mlx-vlm con los repos MLX 4-bit/8-bit o MTPLX 3-bit/4-bit.
+- Latencia y throughput: no disponibles; el autor no publico mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con otros modelos de la misma categoria. El modelo base Qwen3.8-27B compite con otros modelos abiertos de 27-32B como Qwen2.5-32B, Llama-3.1-8B (inferior en tamaño) o Mistral-7B (inferior). Sin embargo, al ser una destilacion especifica de un autor independiente, no hay datos publicos que permitan una comparacion directa. Se recomienda evaluar el modelo en tareas concretas frente a alternativas como Qwen2.5-32B-Instruct o Llama-3.1-8B-Instruct para determinar su idoneidad.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Opus-Distill-v2-clean-GGUF (este) | ~27,3 mil millones | no disponible | Apache 2.0 | GGUF | Destilado de trazas de Opus, vision via mmproj, MTP |
+| Qwen/Qwen3.8-27B (base) | ~27,3 mil millones | no disponible | no disponible en la informacion | safetensors | Sin ajuste de razonamiento; referencia de los benchmarks |
+| Qwen3.8-27B-Opus-Distill (v1) | ~27,3 mil millones | no disponible | Apache 2.0 | GGUF | Bucle de autoverificacion con restricciones de formato; v2 lo corrige |
+| Qwen3.8-27B-Opus-Distill-v2 (BF16) | ~27,3 mil millones | no disponible | Apache 2.0 | safetensors | Fuente de estas cuantizaciones; mismas metricas de benchmark |
 
 ## Limitaciones y advertencias
 
-- No se ha publicado informacion sobre sesgos o alucinaciones; al ser una destilacion, puede heredar sesgos del modelo profesor y del modelo base.
-- La licencia no esta especificada, por lo que no se garantiza el uso comercial. Se debe contactar con el autor o consultar el repositorio base de Qwen para conocer los terminos de uso.
-- No se confirma la longitud de contexto; si el modelo base soporta 128K tokens, la version destilada podria tener limitaciones, pero no hay datos.
-- La capacidad multimodal (procesamiento de imagenes) no esta verificada en esta version GGUF; puede requerir el modelo safetensors original.
-- El modelo esta etiquetado como "region:us", lo que podria implicar restricciones geograficas de acceso o uso.
-- Al ser un repositorio con cero descargas, no hay comunidad ni soporte establecido; es un proyecto experimental.
-- La destilacion de Opus puede producir respuestas con estilo similar a Claude, pero no se garantiza la misma calidad de razonamiento.
+- Calidad de cuantizacion no medida: no hay KL divergence ni perplexity por archivo; el autor recomienda elegir por tamano y dejar margen para la cache KV.
+- Benchmarks limitados: solo cinco tareas, 0-shot, loglikelihood y 500 muestras; GPQA-Diamond con thinking off no refleja el rendimiento real del modelo en razonamiento.
+- Riesgo de bucle de razonamiento: v2 corrige el caso reportado de v1, pero no hay garantia de que no aparezcan otros patrones de bucle con restricciones de formato nuevas.
+- Sesgos: no se documentan sesgos conocidos ni la composicion del dataset de entrenamiento, lo que dificulta evaluar su comportamiento en dominios sensibles.
+- Idiomas: no se listan idiomas soportados; no se puede garantizar calidad multilingue.
+- Contexto: no se especifica la longitud de contexto, lo que impide planificar despliegues con ventanas largas.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen3.8-27B y de trazas de Opus; conviene revisar las condiciones de ambos origenes antes de un uso comercial.
+- Vision opcional: sin cargar el mmproj f16, el modelo no procesa imagenes aunque el pipeline declarado sea image-text-to-text.
+- Tool calling y agentes: no documentados en la model card; no asumir soporte sin validacion previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo GGUF: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-clean-GGUF
-- Repositorio del modelo base (safetensors): https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill
-- Repositorio GGUF del modelo base (sin v2): https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-GGUF
-- Pagina en LLM Explorer: https://llm-explorer.com/model/barozp%2FQwen3.8-27B-Opus-Distill,3VlOlS40JbJDkIo8TeHR6E
-- Visor de arquitectura (hfviewer): https://hfviewer.com/barozp/Qwen3.8-27B-Opus-Distill
-- Repositorio oficial de Qwen3.8-27B en GitHub: https://github.com/AlibabaCloud-Official/Qwen3.8-27B
+- Repositorio GGUF: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-clean-GGUF
+- Modelo fuente BF16: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2
+- Version FP8: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-FP8
+- MLX 4-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-4bit
+- MLX 8-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MLX-8bit
+- MTPLX 3-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-3bit
+- MTPLX 4-bit: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-v2-MTPLX-4bit
+- Modelo v1: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill
+- Repo GGUF de v1: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill-GGUF
+- Discusion del bug de v1: https://huggingface.co/barozp/Qwen3.8-27B-Opus-Distill/discussions/1
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-27B

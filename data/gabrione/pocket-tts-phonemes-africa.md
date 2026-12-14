@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Pocket TTS phonemes africa es un modelo de síntesis de voz (text-to-speech) desarrollado por el usuario gabrione como fine-tuning de kyutai/pocket-tts. Su particularidad es que no recibe texto ortográfico sino transcripciones fonéticas en IPA (Alfabeto Fonético Internacional) separadas por espacios, lo que permite que un único conjunto de pesos sirva para varias lenguas africanas sin necesidad de un vocabulario ortográfico por idioma. Está ajustado para swahili, amárico, zulú, yoruba, hausa, luganda y kinyarwanda.
+Pocket TTS phonemes Africa es un modelo de síntesis de voz (text-to-speech) desarrollado por el usuario gabrione, un fine-tune del modelo base kyutai/pocket-tts de Kyutai. Su particularidad es que no recibe texto ortográfico sino transcripciones fonéticas en IPA (Alfabeto Fonético Internacional), lo que permite que un único modelo sirva para varias lenguas africanas sin necesidad de un vocabulario de texto específico por idioma. Está ajustado para swahili, amárico, zulú, yoruba, hausa, luganda y kinyarwanda.
 
-La arquitectura subyace al diseño de Pocket TTS de Kyutai: un FlowLM de 24 capas acoplado a un códec Mimi que opera a 24 kHz, con capacidad de clonación de voz a partir de unos pocos segundos de audio de referencia. El modelo cuenta con 336.068.290 parámetros y un repositorio de 1,3 GB en formato safetensors, e incluye además un tokenizador SentencePiece de 4000 piezas sobre IPA y tablas de conversión grafema-fonema (G2P) para cinco de las lenguas.
+El modelo emplea una arquitectura de 24 capas FlowLM combinada con el códec neural Mimi a 24 kHz, con capacidad de clonación de voz a partir de unos pocos segundos de audio. Cuenta con aproximadamente 336 millones de parámetros en pesos completos y un repositorio de 1,3 GB. Su relevancia radica en que aborda la escasez de sistemas TTS de calidad para lenguas africanas de bajos recursos mediante una estrategia fonética compartida: añadir un idioma nuevo consiste en incorporar su G2P (grafema a fonema) y una etapa corta de entrenamiento.
 
-Su relevancia radica en la cobertura de lenguas africanas de bajos recursos, un ámbito donde los sistemas TTS comerciales suelen carecer de soporte. El modelo forma parte del proyecto mynah-s2s como opción de "talker" (`--talker-mode phonemes-africa`), y toda la lógica de servicio, G2P y evaluación se distribuye en ese repositorio, no en la model card de Hugging Face.
+El modelo forma parte del ecosistema mynah-s2s como "talker" opcional del perfil hybrid-african, y se distribuye bajo licencia CC-BY-4.0. La entrada debe ser IPA separada por espacios, sin puntuación y sin marcas de acento, con el mismo G2P con el que fue entrenado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FlowLM de 24 capas + códec Mimi (Pocket TTS de Kyutai) |
-| Parametros totales | 336.068.290 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | FlowLM de 24 capas + códec neural Mimi (24 kHz) |
+| Parámetros totales | 336.068.290 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | sw, am, zu, yo, ha, lg, rw |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (`model.safetensors`), configuración en `model.yaml` |
+| Formato de pesos | safetensors (formato de inferencia pocket-tts: `flow_lm.*`, `mimi.*`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de kyutai/pocket-tts, un sistema TTS inglés basado en un FlowLM de 24 capas que genera representaciones acústicas a través de un códec Mimi a 24 kHz, con clonación de voz a partir de pocos segundos de audio. El fine-tuning introduce una interfaz fonética: la entrada es IPA palabra a palabra, sin puntuación ni marcas de acento, con africadas unidas por barra (`t͡ʃ d͡ʒ t͡s d͡z`). El tokenizador es un SentencePiece de 4000 piezas con byte fallback, procedente de AfriSpeech/africa-tts.
+El modelo se basa en la arquitectura Pocket TTS de Kyutai: un transformer FlowLM de 24 capas acoplado al códec neural Mimi, que opera a 24 kHz y permite clonación de voz a partir de unos pocos segundos de audio de referencia. El texto de entrada no es ortográfico sino IPA, tokenizado mediante un SentencePiece de 4000 piezas con byte fallback, tomado sin cambios de la receta de entrenamiento de AfricaTTS. La entrada se procesa palabra a palabra, con africasas escritas con barra de unión (t͡ʃ d͡ʒ t͡s d͡z) y sin marcas de acento.
 
-El entrenamiento se realizó en varias fases: primero un ajuste sobre IPA para lenguas europeas (MLS, FLEURS), después swahili, amárico, zulú, yoruba y hausa (FLEURS train, unas 10 horas por lengua), luego luganda, kinyarwanda y 20 horas adicionales de swahili (Common Voice 17), y finalmente una etapa de pulido. En total, 11.000 pasos con batch de 32, precisión bf16 y pérdida de flujo LSD. Las marcas de tiempo por palabra se obtuvieron mediante alineamiento forzado con Omni ASR CTC, limitando a 15 minutos por hablante. El entrenador empleado es el código oficial de Kyutai (MIT), distribuido en AfriSpeech/africa-tts.
+El entrenamiento partió del modelo base en inglés, se ajustó primero en IPA para lenguas europeas (MLS, FLEURS), después para swahili, amárico, zulú, yoruba y hausa (FLEURS train, ~10 h por lengua), luego para luganda, kinyarwanda y 20 h adicionales de swahili (Common Voice 17), y finalmente una etapa de pulido. En total fueron 11.000 pasos con batch 32, precisión bf16 y pérdida de flujo LSD. Las marcas de tiempo por palabra se obtuvieron por alineamiento forzado con Omni ASR CTC, con un máximo de 15 minutos por hablante. El entrenador empleado es el código oficial de Pocket TTS (MIT), tal como se distribuye en AfriSpeech/africa-tts.
 
 ## Capacidades
 
-- Síntesis de voz a partir de entrada fonética IPA, no de texto ortográfico.
-- Clonación de voz a partir de unos 5 segundos de audio de referencia del mismo hablante.
-- Soporte de siete lenguas africanas: swahili, amárico, zulú, yoruba, hausa, luganda y kinyarwanda.
-- Generación de audio a 24 kHz mediante el códec Mimi.
-- Entrada multilingüe con un único conjunto de pesos: añadir una lengua requiere su G2P y una etapa corta de entrenamiento.
-- Conversión grafema-fonema incluida para zu, ha, rw, lg y yo mediante tablas de reglas; para sw y am se usa espeak-ng 1.51 a través de phonemizer 3.6.0.
+- Síntesis de voz a partir de entrada fonética IPA, palabra a palabra, sin puntuación ni marcas de acento.
+- Clonación de voz a partir de unos 5 segundos de audio de un hablante de referencia.
+- Cobertura multilingüe de siete lenguas africanas: swahili, amárico, zulú, yoruba, hausa, luganda y kinyarwanda.
+- Pronunciación controlada mediante tablas de léxico (palabra a IPA) y reglas G2P por idioma, lo que permite servir sin depender de espeak-ng en tiempo de ejecución.
+- Soporte de entrada de números escritos como palabras (el modelo no incluye normalizador numérico interno).
+- Integración como talker en un motor de voz conversacional (mynah-s2s), con modo de proceso único y batch continuo.
 - Tonos del yoruba representados como letras de tono (˥ ˩).
-- Integración como motor de voz en mynah-s2s (servidor, frontend y batch).
 
 ## Casos de uso
 
-- Locución para asistentes de voz en swahili o amárico: el modelo permite generar respuestas habladas en estas lenguas a partir de su representación IPA, con clonación de una voz de referencia para mantener consistencia de timbre en toda la conversación.
-- Doblaje y audiolibros en lenguas africanas de bajos recursos: al procesar el texto frase a frase (el modelo degrada en textos de más de ~30 s en una sola pasada), se puede construir un motor de voz que lea documentos largos con pausas naturales entre frases.
-- Accesibilidad para lectores de pantalla en zulú, yoruba o hausa: las tablas G2P del repositorio permiten convertir texto escrito a IPA y alimentar el modelo, ofreciendo síntesis en lenguas que los motores comerciales no cubren.
-- Investigación lingüística y preservación: el modelo sirve para generar estímulos de audio controlados fonéticamente en experimentos de percepción del habla, ya que la entrada IPA permite especificar con precisión la pronunciación.
-- Integración en pipelines de conversión voz-a-voz: forma parte de mynah-s2s como "talker", de modo que un sistema de reconocimiento y traducción puede cerrar el bucle con síntesis en la lengua destino.
-- Prototipado de interfaces de voz multilingües: con un solo modelo y una voz de referencia se pueden generar muestras en las siete lenguas para pruebas de producto, sin depender de varios sistemas TTS.
-- Evaluación de calidad TTS: el repositorio incluye herramientas de evaluación (`fleurs_eval.py`) que permiten medir la degradación de WER de la voz sintética frente a grabaciones reales, útil para comparar variantes de G2P o de entrenamiento.
+- Atención al cliente en lenguas africanas: el modelo puede generar respuestas habladas en swahili, hausa o yoruba dentro de un agente conversacional, usando las tablas de léxico para pronunciar de forma consistente los términos del dominio y los nombres propios.
+- Locución de contenidos comerciales traducidos: los textos de tienda traducidos se convierten a IPA mediante las tablas del repositorio y se sintetizan con una voz clonada del locutor de marca, manteniendo coherencia entre idiomas.
+- Accesibilidad y lectura en voz alta: para usuarios de luganda o kinyarwanda, el modelo lee textos cortos por frases (10-20 s), que es el régimen donde la evaluación muestra menor degradación.
+- Doblaje y audiolibros multilingües: al compartir un único modelo y una única representación fonética, se puede producir la misma voz clonada en varias lenguas sin reentrenar por completo, añadiendo solo el G2P correspondiente.
+- Sistemas de voz para comercio minorista: los números, fechas y precios se normalizan a palabras antes del G2P, lo que permite anunciar precios y horarios en swahili o amárico con pronunciación controlada.
+- Investigación en TTS de bajos recursos: sirve como base para experimentar con nuevas lenguas africanas, ya que añadir un idioma requiere únicamente su G2P y una etapa corta de ajuste, con herramientas de evaluación incluidas (FLEURS).
+- Asistentes de voz embebidos en el motor mynah-s2s: el modo de proceso único y el batch continuo permiten desplegarlo como componente de un pipeline de voz completo.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluación basada en la diferencia de WER (palabras erróneas) entre el habla sintética transcrita por Omni ASR CTC 3B v2 y las grabaciones reales de las mismas frases, usando voces clonadas de 5 segundos. Cuanto menor es la brecha, mejor.
+La model card reporta evaluación mediante voces clonadas (5 s de otro hablante del mismo conjunto de test), transcritas con Omni ASR CTC 3B v2. La métrica es la brecha (gap) entre el WER del habla sintética y el WER de las grabaciones reales de las mismas frases, es decir, lo que pierde el talker.
 
-Frases cortas (100 por lengua; FLEURS test, kinyarwanda con Common Voice test):
+Frases cortas (100 por lengua, FLEURS test; kinyarwanda: Common Voice test):
 
 | Métrica | sw | am | zu | yo | ha | lg | rw |
 |---|---|---|---|---|---|---|---|
-| WER grabaciones reales | 0,102 | 0,235 | 0,255 | 0,458 | 0,182 | 0,433 | 0,378 |
-| Brecha con G2P del repo | 0,110 | 0,165 | 0,112 | 0,108 | 0,079 | 0,027 | 0,068 |
+| WER grabaciones reales | .102 | .235 | .255 | .458 | .182 | .433 | .378 |
+| Brecha con G2P de este repo | .110 | .165 | .112 | .108 | .079 | .027 | .068 |
 
-Textos de dos frases (~10-20 s, sintetizados frase a frase): brecha de sw 0,094, am 0,129, zu 0,070, yo 0,105, ha 0,028, lg −0,019, rw 0,037.
+Textos de dos frases (~10-20 s, locutados frase a frase): brecha de sw .094, am .129, zu .070, yo .105, ha .028, lg −.019, rw .037.
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al tratarse de un modelo TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 336 millones de parámetros, la inferencia en precisión nativa (bf16/fp16) requiere del orden de 0,7 GB solo para pesos, más el códec Mimi y el audio de referencia.
-- GPU recomendadas: no disponible; no se especifican modelos concretos en la documentación.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente, pero el tamaño del modelo (336 M de parámetros, repo de 1,3 GB) sugiere que puede ejecutarse en GPUs de consumo con memoria suficiente, aunque no hay cifras publicadas.
-- Opciones de despliegue: el servicio se realiza a través de mynah-s2s (`frankenstein2/tts/phoneme_batch.py`, `phoneme_server.py`, `phoneme_frontend.py`); no se documentan integraciones con vLLM, llama.cpp u Ollama, que además no son aplicables a un modelo TTS de este tipo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 336 millones de parámetros y pesos en safetensors de 1,3 GB de repositorio, la inferencia en bf16 requiere del orden de 1 GB de pesos, más el coste del códec Mimi y del estado de inferencia.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: probable por el tamaño reducido del modelo, pero no confirmada en la documentación.
+- Opciones de despliegue: el modelo se sirve mediante el motor mynah-s2s (`hybrid/tts/phonemes/`, con `inproc.py` y `batch.py`) y el modo `--talker-mode phonemes-africa`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS de este tipo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Idiomas | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gabrione/pocket-tts-phonemes-africa | 336 M | sw, am, zu, yo, ha, lg, rw | IPA | CC-BY-4.0 | Hugging Face |
-| kyutai/pocket-tts | no disponible | inglés | texto | CC-BY-4.0 | Hugging Face |
-| AfriSpeech/africa-tts | no disponible | lenguas africanas (no detalladas) | no disponible | MIT (código y tokenizador) | GitHub |
+| Pocket TTS phonemes Africa (este) | 336 M | 7 lenguas africanas | IPA | CC-BY-4.0 | Hugging Face |
+| kyutai/pocket-tts (base) | no disponible | inglés (principalmente) | texto | CC-BY-4.0 | Hugging Face |
+| AfricaTTS (AfriSpeech) | no disponible | más lenguas africanas que este modelo | texto | MIT (código y receta) | Hugging Face / GitHub |
 
-La comparación con otros sistemas TTS multilingües comerciales no está disponible en la información proporcionada. Frente a su modelo base, la diferencia principal es la interfaz fonética y la cobertura de siete lenguas africanas, a costa de requerir un G2P externo y de perder la puntuación y el acento léxico en la entrada.
+El modelo base comparte arquitectura y licencia pero está orientado al inglés y a entrada ortográfica. AfricaTTS cubre más lenguas africanas y es el talker por defecto del perfil hybrid-african, mientras que este fine-tune se distingue por la entrada fonética compartida y por el control de pronunciación mediante léxico. No se dispone de datos de benchmarks comparativos entre los tres en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre siete lenguas; la calidad varía según los datos disponibles, y amárico y zulú presentan las brechas mayores en la evaluación.
-- La entrada no incluye acento léxico ni puntuación, por lo que no se genera entonación interrogativa.
-- Los textos mucho más largos que los clips de entrenamiento (~30 s) degradan la salida si se sintetizan en una sola pasada; deben dividirse por frases.
-- Los números deben escribirse como palabras antes del G2P; el modelo no incluye normalizador numérico.
-- La tabla de yoruba hereda una convención del IPA de entrenamiento (vocal antes de n + vocal se nasaliza), pendiente de corrección en una próxima etapa.
-- Riesgo de alucinación acústica y de artefactos en voces clonadas, especialmente con audio de referencia ruidoso o corto.
-- Sesgos: no documentados explícitamente, pero dependen de la composición de FLEURS, Common Voice y MLS.
-- Licencia CC-BY-4.0: permite uso comercial con atribución a Kyutai y al autor del fine-tuning; las tablas G2P son MIT, pero espeak-ng y phonemizer son GPL-3.0 y no se incluyen, por lo que su instalación queda sujeta a esa licencia.
-- No se distribuye ninguna voz: el usuario debe aportar su propio audio de referencia con consentimiento del hablante.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
+- La entrada debe ser IPA palabra a palabra, sin puntuación, sin marcas de acento y con africasas unidas por barra; usar otro G2P distinto al del repositorio degrada la calidad.
+- No incluye normalizador numérico: los números, fechas y precios deben convertirse a palabras antes del G2P.
+- Los textos mucho más largos que los clips de entrenamiento (~30 s) se degradan si se locutan de una sola vez; conviene dividir por frases.
+- La calidad varía por lengua: el yoruba presenta el mayor WER en grabaciones reales (.458), y las brechas son mayores en swahili y amárico que en luganda o hausa.
+- Riesgo de alucinación y artefactos en la síntesis, especialmente en palabras fuera de las tablas de léxico y en hablantes de referencia atípicos.
+- Sesgos de los datos de entrenamiento (FLEURS, Common Voice 17, MLS) en cuanto a variedad de hablantes, acentos y dominios.
+- Licencia CC-BY-4.0: permite uso comercial con atribución a Kyutai y a los autores del fine-tune; las tablas G2P son MIT y el tokenizer procede de AfricaTTS (MIT).
+- El repositorio no incluye el código de servicio ni de entrenamiento, que reside en mynah-s2s; la reproducibilidad depende de ese repositorio externo.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gabrione/pocket-tts-phonemes-africa
 - Modelo base: https://huggingface.co/kyutai/pocket-tts
 - Repositorio mynah-s2s: https://github.com/mynah-org/mynah-s2s
-- Repositorio AfriSpeech/africa-tts: https://github.com/AfriSpeech/africa-tts
+- Receta AfricaTTS (AfriSpeech): https://github.com/AfriSpeech/africa-tts
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
 - Dataset MLS: https://www.openslr.org/94/
-- Common Voice 17: no disponible como enlace directo en la información proporcionada

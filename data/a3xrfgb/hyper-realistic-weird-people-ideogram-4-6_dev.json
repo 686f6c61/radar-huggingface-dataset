@@ -25,8 +25,8 @@
     "license:other",
     "region:us"
   ],
-  "likes": 11,
-  "downloads_30d": 491,
+  "likes": 14,
+  "downloads_30d": 906,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Clubhouse Launches ‘Wave’ Feature, Way to Invite People ... - TechViral",
-      "url": "https://techviral.net/clubhouse-wave-feature-to-invite-people-to-audio-chats/",
-      "snippet": "Sep 24, 2021 · Clubhouse has launched a new feature called “Wave” that allows the users to invite people to audio chats. Last week, …"
-    }
-  ]
+  "sources": []
 }

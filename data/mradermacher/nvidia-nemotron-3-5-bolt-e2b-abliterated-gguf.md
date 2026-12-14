@@ -2,48 +2,48 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated-GGUF es una cuantizacion estatica en formato GGUF del modelo NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated, publicado por el usuario mradermacher en Hugging Face. Se trata, por tanto, de una redistribucion derivada: el modelo original pertenece al linaje Nemotron de NVIDIA, pero esta variante concreta ha sido modificada (el sufijo "Abliterated" indica una intervencion sobre el comportamiento del modelo, tipicamente la eliminacion de mecanismos de rechazo) y posteriormente convertida a GGUF para su uso en herramientas de inferencia local.
+NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated-GGUF es una distribucion de cuantizaciones estaticas en formato GGUF del modelo dragonx2302/NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated, publicada por el usuario mradermacher. No se trata de un modelo original, sino de un trabajo de conversion y cuantizacion orientado a facilitar la inferencia local en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo subyacente pertenece a la familia Nemotron de NVIDIA, en su variante Bolt con etiqueta E2B, aunque la model card no aporta detalles sobre arquitectura, entrenamiento ni capacidades.
 
-El repositorio contiene unicamente pesos cuantizados, sin model card tecnica propia: el README se limita a indicar la fuente original (dragonx2302/NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated) y la lista de cuantizaciones generadas (x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS). El dato fiable disponible es el recuento de parametros del modelo base en safetensors: 4.628.569.635 parametros, es decir, aproximadamente 4,6 mil millones.
+El repositorio pone a disposicion doce variantes de cuantizacion que van desde Q2_K (3,1 GB) hasta f16 (9,4 GB), pasando por opciones intermedias como Q4_K_M, Q5_K_M y Q8_0. Con aproximadamente 4.630 millones de parametros segun los metadatos del Hub, el modelo esta etiquetado como conversacional y en ingles, y cuenta con cerca de 4.000 descargas, lo que sugiere un uso moderado dentro de la comunidad de inferencia local.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el modelo acumula cero descargas y cero likes en el momento de la consulta, no dispone de licencia declarada ni de idiomas declarados, y su naturaleza "abliterated" implica riesgos adicionales de uso. Es util como referencia para quien rastree variantes GGUF del linaje Nemotron, pero no como base recomendada para produccion sin una evaluacion propia.
+La relevancia de esta ficha radica en que permite acceder a un modelo de la familia Nemotron en un formato ligero y desplegable en GPU de consumo, si bien la ausencia de informacion tecnica detallada en la model card limita la evaluacion rigurosa de sus capacidades reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base del linaje Nemotron; arquitectura concreta no declarada en la informacion) |
-| Parametros totales | 4.628.569.635 (~4,6 B) |
+| Arquitectura | no disponible |
+| Parametros totales | 4.628.569.635 (aprox. 4,63 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo fuente se distribuye en safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineacion (RLHF, DPO u otras) empleadas en el modelo original. El unico dato estructural cierto es el recuento de parametros del checkpoint en safetensors (4.628.569.635), que situa al modelo en la franja de ~4,6 B, compatible con un transformer denso de tamano medio, pero esta afirmacion no puede confirmarse con la informacion proporcionada.
+La model card del repositorio no proporciona informacion sobre la arquitectura del modelo original, los datos de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El unico dato estructural disponible es el recuento de parametros (4.628.569.635) y la pertenencia a la familia Nemotron de NVIDIA en su variante Bolt E2B, cuyo significado exacto no se detalla en la documentacion consultada.
 
-Respecto a la variante concreta, el sufijo "Abliterated" hace referencia a una intervencion de post-entrenamiento orientada a suprimir las respuestas de rechazo del modelo, habitual en modificaciones no oficiales. No se documenta el metodo exacto aplicado, ni el impacto sobre capacidades, ni si se realizo sobre el modelo base de NVIDIA o sobre un fine-tuning intermedio. La conversion a GGUF se ha realizado con quantize_version 2 y output_tensor_quantised 1, con skip_mmproj 1 (lo que sugiere que no se ha preservado un proyector multimodal, si el modelo original lo tuviera).
+El trabajo de mradermacher consiste en cuantizaciones estaticas generadas con llama.cpp (quantize_version 2, output_tensor_quantised 1, convert_type hf). No se ha aplicado cuantizacion con imatrix en este repositorio; el autor remite a un repositorio separado (NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated-i1-GGUF) para las variantes ponderadas con imatrix. Tampoco se incluye el proyector multimodal (skip_mmproj 1), lo que sugiere que el modelo base podria tener componentes multimodales no preservados en esta conversion.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la unica etiqueta funcional declarada es "conversational".
-- Compatibilidad con endpoints: el repositorio incluye la etiqueta "endpoints_compatible", lo que indica que puede servirse mediante infraestructura compatible con la API de Hugging Face.
-- Cuantizacion amplia: la disponibilidad de doce variantes (desde Q2_K hasta x-f16) permite ajustar el equilibrio entre calidad y memoria en distintos entornos.
-- Capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling, agentes o modo thinking: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; no se declara ningun idioma.
-- Comportamiento tras la "abliteracion": se espera una reduccion de rechazos, pero no se documenta el alcance ni los efectos secundarios.
+- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" en el Hub, lo que indica uso previsto para dialogos multi-turno.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
+- Capacidades especiales (vision, audio, modo thinking): no disponible en la informacion proporcionada.
+- Compatibilidad con endpoints: el repositorio incluye la etiqueta endpoints_compatible, lo que sugiere despliegue mediante infraestructura de inferencia estandar.
 
 ## Casos de uso
 
-- Inferencia local en equipos de sobremesa: con ~4,6 B parametros, las variantes Q4_K_M y Q5_K_M caben en GPU de consumo con 8-12 GB de VRAM, lo que permite ejecutar el modelo con llama.cpp u Ollama en un PC convencional.
-- Experimentacion con alineacion y rechazo: la variante "abliterated" resulta de interes para investigadores que estudian como la supresion de mecanismos de rechazo afecta a la distribucion de respuestas, siempre en entornos controlados y con revision manual.
-- Pruebas de cuantizacion: la disponibilidad de doce niveles permite comparar la degradacion de calidad entre Q2_K y x-f16 sobre el mismo checkpoint, util para calibrar pipelines de cuantizacion propios.
-- Prototipado de chatbots conversacionales: la etiqueta "conversational" y el soporte de endpoints compatibles permiten desplegar un servicio de chat basico para validar interfaces antes de invertir en modelos mayores.
-- Generacion de texto offline: al ser GGUF, puede ejecutarse sin conexion en portatiles o entornos air-gapped, adecuado para tareas de redaccion asistida no sensibles.
-- Evaluacion comparativa interna: sirve como punto de referencia de bajo coste frente a modelos de 7-8 B en pruebas de regresion de pipelines de inferencia (latencia, memoria, calidad percibida).
+- Despliegue local en equipos de desarrollo: con cuantizaciones de 3,1 a 3,7 GB (Q2_K a Q5_K_M), el modelo puede ejecutarse en portatiles con GPU de 6-8 GB de VRAM mediante llama.cpp u Ollama, lo que permite prototipar asistentes conversacionales sin conexion.
+- Prototipado de chatbots en ingles: al estar etiquetado como conversacional y en ingles, es adecuado para construir demos de atencion al cliente o asistentes internos en ese idioma antes de migrar a un modelo mayor.
+- Experimentacion con cuantizaciones: la disponibilidad de doce variantes permite comparar la degradacion de calidad entre Q2_K, Q4_K_M y Q8_0 en tareas concretas, util para calibrar el equilibrio tamano/calidad en produccion.
+- Educacion e investigacion: sirve como caso de estudio de un pipeline de cuantizacion GGUF completo (conversion HF a GGUF, cuantizacion estatica y publicacion de multiples variantes) para quienes aprenden tecnicas de compresion de modelos.
+- Integracion en pipelines de CI/CD: la variante Q4_K_S, marcada como "fast, recommended", puede integrarse en pruebas automatizadas de generacion de texto donde no se requiere maxima calidad pero si velocidad.
+- Evaluacion de modelos de la familia Nemotron: permite a investigadores comparar el comportamiento de esta variante Bolt E2B con otros modelos Nemotron sin necesidad de descargar los pesos completos en safetensors.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun ~4,6 B parametros y cuantizacion; no confirmada por el autor):
-  - Q2_K: ~2 GB
-  - Q3_K_M: ~2,5 GB
-  - Q4_K_M: ~3 GB
-  - Q5_K_M: ~3,5 GB
-  - Q6_K: ~4 GB
-  - Q8_0: ~5 GB
-  - x-f16: ~9,3 GB
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para las variantes Q4/Q5; RTX 3060, RTX 4060, RTX 4070 o superiores para un rendimiento comodo; A100/H100 no son necesarias para este tamano y solo tendrian sentido para servir muchas instancias en paralelo.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas para las cuantizaciones Q2 a Q6; x-f16 requiere ~10 GB o descarga parcial a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de Hugging Face (etiqueta endpoints_compatible), y en general cualquier runtime que consuma GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que su uso requeriria conversion previa.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 3,1 GB (Q2_K), 3,5 GB (Q4_K_M), 5,0 GB (Q8_0) y 9,4 GB (f16), mas overhead de contexto y KV cache.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 8 GB o superiores para cuantizaciones Q4-Q8; A100/H100 no son necesarias dado el tamano del modelo.
+- Cabe en GPU de consumo: si, en cualquier GPU con 6 GB o mas de VRAM para cuantizaciones Q4_K_S/Q4_K_M; 8 GB o mas para Q8_0.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; tambien es posible servir mediante vLLM si se dispone de los pesos originales.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion fundamentada. Como referencia estructural, el tamano (~4,6 B) lo situa en la franja de modelos densos de 4-5 B, pero no se dispone de datos verificables de este modelo para contrastar parametros, contexto, rendimiento o licencia frente a alternativas concretas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated-GGUF | 4,63 B | no disponible | no disponible | GGUF | Cuantizaciones estaticas de mradermacher |
+| NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated (base) | 4,63 B | no disponible | no disponible | safetensors | Modelo original de dragonx2302 |
+| NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated-i1-GGUF | 4,63 B | no disponible | no disponible | GGUF | Variante con cuantizacion imatrix del mismo autor |
+
+No se dispone de informacion suficiente para comparar con modelos de otras familias (Llama, Qwen, Mistral) en terminos de rendimiento o contexto.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica la licencia del modelo ni del derivado GGUF, lo que impide determinar si el uso comercial esta permitido. No debe utilizarse en produccion sin aclarar este punto con el autor original.
-- Naturaleza "abliterated": la supresion de mecanismos de rechazo puede aumentar la probabilidad de generar contenido danino, sesgado o inapropiado, y reduce las salvaguardas de seguridad del modelo original. Requiere filtros externos y supervision humana.
-- Model card inexistente: el README no documenta arquitectura, contexto, idiomas ni datos de entrenamiento; cualquier dato de este tipo debe obtenerse del modelo fuente (dragonx2302/NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated) o del modelo original de NVIDIA.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas, no puede estimarse su fiabilidad factual.
-- Idiomas y contexto desconocidos: no se declara ningun idioma ni longitud de contexto, por lo que el comportamiento multilingue y en contextos largos es incierto.
-- Adopcion nula: cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Cuantizaciones agresivas: Q2_K y Q3_K_S pueden degradar notablemente la coherencia; para uso serio se recomienda Q4_K_M o superior.
-- Proyector multimodal omitido: el flag skip_mmproj sugiere que, si el modelo original tenia componentes multimodales, estos no se conservan en este repositorio.
-- Trazabilidad: al ser una cadena de derivaciones (NVIDIA -> dragonx2302 -> mradermacher), el linaje exacto y las modificaciones intermedias no estan documentados.
+- La model card no documenta sesgos conocidos, riesgo de alucinacion ni evaluaciones de seguridad; se desconoce el comportamiento del modelo en dominios sensibles.
+- La etiqueta "Abliterated" en el nombre sugiere que el modelo base ha sido modificado para eliminar o reducir ciertos comportamientos (posiblemente rechazos de seguridad), lo que puede implicar una disminucion de las salvaguardas y un mayor riesgo de generar contenido inapropiado.
+- El modelo esta limitado al ingles segun la etiqueta de idioma; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- La licencia no esta especificada en el repositorio, por lo que no se puede confirmar si el uso comercial esta permitido; es necesario consultar el modelo base y la licencia original de NVIDIA Nemotron antes de cualquier despliegue en produccion.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; el autor recomienda Q4_K_S o Q4_K_M para uso general.
+- La ausencia del proyector multimodal (skip_mmproj 1) implica que, si el modelo base tenia capacidades de vision, estas no estan disponibles en esta conversion.
+- El repositorio no incluye informacion sobre la longitud de contexto soportada, lo que impide planificar aplicaciones con ventanas largas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated-GGUF
-- Modelo fuente de la cuantizacion: https://huggingface.co/dragonx2302/NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/dragonx2302/NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated
+- Variante imatrix: https://huggingface.co/mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#NVIDIA-Nemotron-3.5-Bolt-E2B-Abliterated-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos al autor: https://huggingface.co/mradermacher/model_requests

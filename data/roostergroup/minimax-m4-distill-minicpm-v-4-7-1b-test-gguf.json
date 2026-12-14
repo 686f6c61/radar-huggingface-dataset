@@ -5,7 +5,7 @@
   "author": "RoosterGroup",
   "url": "https://huggingface.co/RoosterGroup/MiniMax-M4-Distill-MiniCPM-V-4.7-1B-test-GGUF",
   "created_at": "2026-12-08T11:19:22.000Z",
-  "updated_at": "2026-12-09T11:05:27.000Z",
+  "updated_at": "2026-12-13T13:48:48.000Z",
   "license": "minicpm-model-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 2133,
+  "downloads_30d": 2424,
   "trending_score": 0,
   "parameters": 1006209856,
   "parameters_human": "1.01B",

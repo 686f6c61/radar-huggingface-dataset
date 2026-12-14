@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Animalmind-breed-classifier es un modelo de clasificación de imágenes desarrollado por el usuario firstoff dentro del ecosistema PeloNaRoupa, una aplicación orientada a la identificación de razas de perro. Se trata de un Vision Transformer (ViT) ajustado mediante fine-tuning sobre el dataset Stanford Dogs, que contiene 120 razas caninas, y está pensado para integrarse como componente de clasificación visual en dicha aplicación. El modelo se distribuye en formato safetensors y es compatible con la librería transformers a través del pipeline de image-classification.
+animalmind-breed-classifier es un modelo de clasificación de imágenes basado en la arquitectura Vision Transformer (ViT) y ajustado para identificar 120 razas de perro del dataset Stanford Dogs. Lo desarrolla el autor "firstoff" como componente del ecosistema PeloNaRoupa, una aplicación orientada a la identificación de razas caninas. El modelo resuelve una tarea acotada de visión por computador: dada una imagen, devolver la raza canina más probable entre las presentes en el conjunto de entrenamiento.
 
-El dato más relevante para cualquier evaluador es que la versión publicada actualmente no es funcional. Según la propia model card del autor, fechada en diciembre de 2026, el modelo se encuentra en proceso de reentrenamiento y la versión disponible corresponde a una única época de entrenamiento. Las métricas medidas confirman que el modelo no ha aprendido: la precisión de validación es del 0,0 % y la precisión de entrenamiento del 0,78 %, cifra inferior al azar esperado para 120 clases (0,83 %). La pérdida de entrenamiento (5,13) es incluso superior a la de una inicialización aleatoria (aproximadamente 4,79).
+Con unos 85,9 millones de parámetros y un repositorio de 0,7 GB, es un modelo compacto pensado para inferencia ligera. La versión publicada de los pesos corresponde a la v2.0 de junio de 2026, entrenada durante 10 épocas sobre Stanford Dogs. La model card declara una precisión de validación del 86,08 % (aunque menciona una discrepancia sin resolver con un 86,5 % registrado en el mensaje del commit de los pesos).
 
-Por tanto, esta ficha describe un modelo en estado experimental y no apto para producción. Resulta útil únicamente como referencia de un pipeline de fine-tuning en curso, no como herramienta de clasificación real. Cualquier evaluación práctica debe posponerse hasta que el autor publique los resultados del reentrenamiento previsto con 50 épocas y evaluación sobre un conjunto de test separado.
+Es relevante para quienes necesitan un clasificador de razas caninas listo para usar con la librería transformers, licencia MIT y compatibilidad con endpoints. No obstante, conviene tratarlo como un modelo de nicho: su alcance se limita a las 120 razas del dataset y su documentación presenta inconsistencias métricas que el propio autor reconoce.
 
 ## Especificaciones tecnicas
 
@@ -15,87 +15,79 @@ Por tanto, esta ficha describe un modelo en estado experimental y no apto para p
 | Arquitectura | Vision Transformer (ViT) |
 | Parametros totales | 85.890.936 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | portugues (etiqueta de idioma del repo; el modelo es de vision) |
+| Longitud de contexto | no aplica (modelo de visión, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF u otras) |
+| Idiomas soportados | portugués (etiqueta de idioma del Hub: pt) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers, framework PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Vision Transformer (ViT), la familia de modelos de vision que divide la imagen en parches y los procesa con mecanismos de autoatencion propios de un transformer. Cuenta con 85.890.936 parametros, un tamano coherente con variantes ViT de escala base. El fine-tuning se realizo sobre el dataset Stanford Dogs, compuesto por imagenes de 120 razas caninas, con el objetivo de clasificacion en esas 120 clases.
+El modelo emplea una arquitectura Vision Transformer (ViT), adecuada para clasificación de imágenes mediante atención sobre parches de la imagen de entrada. Se ha ajustado (fine-tuning) sobre el dataset Stanford Dogs, que contiene imágenes de 120 razas caninas. El entrenamiento documentado corresponde a 10 épocas en la versión v2.0 de junio de 2026.
 
-El estado de entrenamiento publicado es muy limitado. La version disponible corresponde a una sola epoca, con una perdida de entrenamiento de 5,13 frente a los aproximadamente 4,79 esperados en una inicializacion aleatoria, y una precision de validacion del 0,0 %. El autor reporta ademas una calibracion con temperatura de 1,7221 y un ECE (expected calibration error) del 2,69 %, mediciones que en este contexto reflejan un modelo practicamente no entrenado. El plan declarado es reentrenar durante 50 epocas y evaluar sobre un conjunto de test independiente, publicando entonces las nuevas metricas. No se dispone de informacion sobre composicion exacta del dataset, numero de tokens o imagenes procesadas, ni sobre uso de RLHF, DPO u otras tecnicas de alineacion.
+La model card no detalla el número de tokens de imagen, la composición exacta del dataset más allá de Stanford Dogs, ni si se aplicaron técnicas de RLHF, DPO u otras optimizaciones posteriores. Tampoco se especifica la resolución de entrada ni el tamaño de parche del ViT. Las métricas declaradas son accuracy y ECE (expected calibration error), lo que sugiere que se evaluó también la calibración de las probabilidades, aunque no se aportan los valores de ECE.
 
 ## Capacidades
 
-- Clasificacion de imagenes de perros en 120 razas, segun el conjunto de clases de Stanford Dogs (capacidad objetivo, no efectiva en la version actual).
-- Integracion con el pipeline `image-classification` de transformers.
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas: es un modelo exclusivamente de vision y clasificacion.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No dispone de capacidades multilingues en sentido estricto; la etiqueta de idioma portugues es administrativa.
-- No dispone de modo de razonamiento (thinking), vision generativa, audio ni otras capacidades especiales.
+- Clasificación de imágenes de perros en 120 razas del dataset Stanford Dogs.
+- Salida de probabilidades por clase mediante el pipeline `image-classification` de transformers.
+- Integración directa con la librería transformers y compatibilidad con endpoints del Hub.
+- Métricas de evaluación declaradas: accuracy y ECE (calibración).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la imagen.
+- No se documentan capacidades multilingües en el sentido textual; la etiqueta de idioma "pt" refleja el contexto del ecosistema PeloNaRoupa, no una función lingüística del modelo.
 
 ## Casos de uso
 
-- Identificacion de raza en la aplicacion PeloNaRoupa: uso previsto por el autor para etiquetar imagenes de perros subidas por usuarios; no obstante, la version actual no produce predicciones fiables y no deberia desplegarse.
-- Prototipado de pipelines de clasificacion visual: sirve como ejemplo de integracion de un ViT con transformers y safetensors para equipos que construyan flujos similares.
-- Referencia de fine-tuning sobre Stanford Dogs: util como punto de partida documentado para quien planifique reentrenar un clasificador de razas con 120 clases.
-- Evaluacion de calibracion: el reporte de temperatura y ECE puede servir de ejemplo metodologico para medir calibracion en clasificadores de imagen.
-- Pruebas de integracion de infraestructura: permite validar el despliegue de un modelo de vision de unos 86 millones de parametros en entornos de test.
-- Docencia y experimentacion: adecuado para demostrar por que una sola epoca es insuficiente y como interpretar metricas cercanas al azar.
+- Identificación de raza en aplicaciones móviles: integrado en la app PeloNaRoupa, el modelo recibe una foto y devuelve la raza probable entre las 120 del dataset, con un coste de inferencia bajo gracias a sus ~86 M de parámetros.
+- Etiquetado asistido de imágenes en bases de datos: permite preclasificar lotes de fotos caninas para revisión humana posterior, reduciendo el trabajo manual en catálogos o refugios.
+- Filtrado y organización de contenido en plataformas: clasificar automáticamente imágenes subidas por usuarios para moderación o categorización temática por raza.
+- Funcionalidad educativa o de divulgación: mostrar la raza estimada y su probabilidad en aplicaciones de aprendizaje sobre razas caninas.
+- Investigación en visión por computador: servir como línea base ViT ajustada a Stanford Dogs para comparar experimentos de calibración o aumento de datos.
+- Preprocesado en pipelines veterinarios o de seguros: como primera estimación de raza para formularios, siempre con validación profesional posterior, dado que el modelo no sustituye una evaluación veterinaria.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las metricas de entrenamiento del autor, que evidencian un modelo no funcional:
+| Metrica | Valor | Fuente |
+|---|---|---|
+| Accuracy (validación, v2.0, junio 2026) | 86,08 % | Model card |
+| Accuracy (mensaje del commit de pesos) | 86,5 % | Mensaje del commit (discrepancia no resuelta) |
+| Prueba en vivo (10 imágenes públicas, 2026-12-11) | 6/10 aciertos | Model card (muestra pequeña) |
+| ECE | no disponible (métrica declarada sin valor) | Model card |
 
-| Metrica | Valor |
-|---|---|
-| Precision de validacion | 0,0 % (1 epoca) |
-| Precision de entrenamiento | 0,78 % |
-| Azar esperado (120 clases) | 0,83 % |
-| Perdida de entrenamiento | 5,13 |
-| Perdida esperada aleatoria | ~4,79 |
-| ECE | 2,69 % |
-| Temperatura calibrada | 1,7221 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni equivalentes de vision como ImageNet) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que se trata de un modelo de clasificación de imágenes. La model card advierte que los 91,40 % publicados anteriormente fueron retirados por falta de soporte en ficheros de métricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,35 GB en fp32 para los 85,9 millones de parametros, mas el coste de activaciones de un ViT base (del orden de 0,5 a 1 GB en total para lotes pequenos).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo es tan pequeno que no aprovechara hardware de gama alta.
-- Cabe holgadamente en GPU de consumo, incluidas GTX 1650, RTX 3050 y superiores.
-- Opciones de despliegue: transformers con pipeline de image-classification, TorchServe, o exportacion a ONNX; no se documenta soporte especifico para vLLM, llama.cpp u Ollama, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos por imagen en GPU moderna, pero no hay medicion publicada.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (fp32) para un modelo de ~86 M de parámetros; aún menos en fp16 o int8.
+- GPU recomendadas: cualquier GPU moderna sirve; una RTX 4090, A100 o H100 ofrecen holgura sobrada, pero el modelo es igualmente viable en GPUs de gama media e incluso en CPU para cargas moderadas.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer actual (por ejemplo, RTX 3060 o superior) e incluso en hardware integrado para inferencia puntual.
+- Opciones de despliegue: pipeline de transformers, endpoints compatibles del Hub; no se documentan integraciones con vLLM, llama.cpp u Ollama (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo que permitan una comparacion significativa. A modo orientativo de categoria:
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| animalmind-breed-classifier | 85,9 M | Clasificación de 120 razas de perro | no aplica | MIT | Hugging Face |
+| ViT-base (ImageNet) | ~86 M | Clasificación de imágenes general | no aplica | según variante | Amplia |
+| Otros clasificadores de razas caninas | no disponible | Clasificación de razas | no aplica | no disponible | no disponible |
 
-| Modelo | Parametros | Tarea | Licencia | Estado |
-|---|---|---|---|---|
-| animalmind-breed-classifier | 85,9 M | Clasificacion de 120 razas | MIT | No funcional (1 epoca) |
-| ViT base generico (ImageNet) | ~86 M | Clasificacion de 1000 clases | Variable | Funcional, referencia habitual |
-| Clasificadores de razas sobre Stanford Dogs | Variable | 120 razas | Variable | Depende del entrenamiento |
-
-No se han publicado resultados de benchmarks que permitan comparar este modelo con alternativas concretas en la informacion disponible.
+No se dispone de datos de rendimiento comparables de alternativas específicas de clasificación de razas caninas en la información proporcionada, por lo que la comparación cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo no es fiable: la version publicada resulta de una sola epoca y su precision de validacion es del 0,0 %, por debajo del azar.
-- Solo reconoce las razas presentes en Stanford Dogs (120 clases); no generaliza a otras razas ni a especies distintas.
-- No sustituye la evaluacion veterinaria profesional, tal como advierte el autor.
-- Los resultados son estimaciones, no diagnosticos medicos.
-- Riesgo elevado de predicciones aleatorias y de calibracion enganosa pese al ECE reportado, dado el estado del entrenamiento.
-- La licencia MIT permite uso comercial, pero el estado del modelo desaconseja cualquier despliegue en produccion.
-- El autor advierte explicitamente de que no debe usarse como fiable hasta completar el reentrenamiento.
-- No hay informacion sobre sesgos del dataset ni sobre la diversidad de las imagenes de Stanford Dogs.
+- Solo reconoce las 120 razas presentes en Stanford Dogs; razas fuera del dataset no se identifican correctamente.
+- El autor reconoce una discrepancia sin resolver entre el 86,08 % de la model card y el 86,5 % del mensaje del commit; además, retiró un 91,40 % previo sin soporte documental.
+- La prueba en vivo reportada (6/10 aciertos sobre 10 imágenes) es una muestra demasiado pequeña para extraer conclusiones fiables.
+- Riesgo de alucinación en el sentido de asignar una raza con alta confianza a imágenes que no corresponden a ninguna del dataset.
+- No sustituye la evaluación veterinaria profesional; los resultados son estimaciones, no diagnósticos.
+- La documentación no detalla sesgos del dataset ni composición demográfica de las imágenes, lo que impide evaluar equidad entre razas.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del dataset Stanford Dogs subyacente.
+- El modelo no ofrece capacidades de texto, tool calling ni razonamiento; su uso en producción debe limitarse a clasificación de imágenes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/firstoff/animalmind-breed-classifier
-- Aplicacion PeloNaRoupa: https://pelonaroupa.app
-- Dataset Stanford Dogs (referenciado en la model card): no disponible como enlace directo en la informacion proporcionada.
+- App PeloNaRoupa: https://pelonaroupa.app
+- Dataset Stanford Dogs: no disponible enlace directo en la información proporcionada
+- Paper o blog del autor: no disponible

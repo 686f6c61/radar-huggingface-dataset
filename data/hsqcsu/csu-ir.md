@@ -2,79 +2,88 @@
 
 ## Resumen
 
-CSU-IR es un framework de aprendizaje profundo desarrollado por Shuqing Huang (usuario Hsqcsu) para la recuperación interpretable de estructuras moleculares a partir de espectros infrarrojos (IR). El modelo, presentado en el artículo "Scaling infrared spectral retrieval to 100 million compounds with interpretable deep learning", unifica representaciones de espectros IR y estructuras moleculares para permitir la identificación de compuestos desconocidos a una escala de hasta 100 millones de compuestos. Su relevancia radica en que combina una alta precisión en la detección de grupos funcionales con una interpretabilidad explícita, algo poco común en sistemas de recuperación espectral.
+CSU-IR es un artefacto de investigacion publicado en Hugging Face por el usuario Hsqcsu, asociado al articulo "Interpretable infrared spectral-structural retrieval scales molecular identification to 100 million compounds". No se trata de un modelo de lenguaje generativo al uso, sino de un paquete de materiales de soporte (pesos, indices o datos auxiliares) para un sistema de recuperacion estructura-espectro infrarrojo a escala de 100 millones de compuestos.
 
-El repositorio de Hugging Face contiene principalmente los pesos del modelo y materiales de soporte asociados al artículo, con un tamaño total de 62,5 GB. No se trata de un modelo de lenguaje, sino de un sistema especializado en química computacional y espectroscopia. La licencia es MIT, lo que permite uso comercial y modificación, aunque la documentación disponible es limitada y se centra en el código y los pesos, no en una API de inferencia estandarizada.
+El repositorio tiene un tamano de 66,6 GB, lo que sugiere que contiene indices vectoriales, embeddings precalculados o pesos de un encoder espectral de gran volumen, mas que un transformer de lenguaje convencional. La model card es extremadamente escueta y no documenta arquitectura, parametros, contexto ni datos de entrenamiento.
 
-## Especificaciones técnicas
+La relevancia actual radica en su aplicacion a quimica analitica e identificacion molecular asistida por IA: la recuperacion interpretable de estructuras a partir de espectros IR es un problema de alto interes en descubrimiento de farmacos, control de calidad y metabolomica. No obstante, la ausencia de documentacion tecnica en el repositorio limita seriamente su evaluacion y reutilizacion fuera del contexto del articulo original.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal profunda (arquitectura específica no detallada en la información disponible) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no lingüístico) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio contiene archivos de pesos, formato sin especificar) |
+| Formato de pesos | no disponible (repo de 66,6 GB; contenido no documentado) |
 
 ## Arquitectura y entrenamiento
 
-La información pública no detalla la arquitectura interna de CSU-IR. Según el repositorio de GitHub, se trata de un framework de aprendizaje profundo que aprende correspondencias entre espectros infrarrojos y estructuras moleculares. El entrenamiento se realiza con datos de espectros y estructuras, pero no se especifican el número de tokens (no aplica), la composición exacta del dataset ni el uso de técnicas como RLHF o DPO. La innovación principal destacada es la interpretabilidad: el modelo fundamenta sus predicciones en propiedades químicas y en correspondencias específicas entre señales espectrales y fragmentos estructurales, lo que permite a los usuarios entender por qué se asigna una determinada estructura a un espectro.
+No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. Por el titulo del articulo asociado ("Interpretable infrared spectral-structural retrieval"), cabe inferir que el sistema implementa un pipeline de recuperacion (retrieval) sobre un espacio latente compartido entre espectros infrarrojos y estructuras moleculares, con algun mecanismo de interpretabilidad, pero no hay confirmacion tecnica en la informacion disponible.
 
-Se menciona que el modelo es capaz de detectar 48 grupos funcionales con una precisión media (recall@1) del 93,80%, lo que sugiere un entrenamiento supervisado con anotaciones de grupos funcionales. Sin embargo, no se proporcionan detalles sobre el volumen de datos de entrenamiento ni sobre el proceso de optimización.
+Tampoco se documentan el volumen de datos de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineamiento como RLHF o DPO (poco probables en un sistema de retrieval quimico). Cualquier detalle sobre tokenizacion, funcion de perdida o estrategia de indexado a escala de 100 millones de compuestos debe consultarse en el articulo de referencia, no incluido en la informacion proporcionada.
 
 ## Capacidades
 
-- Recuperación de estructuras moleculares a partir de espectros IR: dado un espectro de entrada, el modelo devuelve la estructura química más probable entre un espacio de búsqueda de hasta 100 millones de compuestos.
-- Detección de grupos funcionales: identifica hasta 48 grupos funcionales distintos con una precisión media (recall@1) del 93,80%.
-- Interpretabilidad multi-perspectiva: las predicciones se basan en propiedades químicas y correspondencias espectral-estructurales explícitas, lo que facilita la validación por parte de expertos.
-- Escalabilidad: diseñado para funcionar con bases de datos de decenas de millones de compuestos, superando los límites de los métodos tradicionales de búsqueda espectral.
-- No incluye capacidades de generación de texto, razonamiento lingüístico, visión general ni tool calling, al ser un modelo especializado en dominio químico.
+- Recuperacion estructura-espectro: el proposito declarado es la identificacion molecular a partir de espectros infrarrojos, segun el titulo del articulo asociado.
+- Escalado a 100 millones de compuestos: el sistema esta disenado para busqueda sobre una base de datos molecular de gran escala.
+- Interpretabilidad: el articulo menciona explicitamente recuperacion interpretable, aunque no se detalla el mecanismo.
+- Generacion de texto: no disponible.
+- Razonamiento, codigo y matematicas: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes: no disponible.
+- Capacidades multilingues: no disponible.
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Identificación de compuestos desconocidos en química analítica: un laboratorio que obtiene un espectro IR de una muestra desconocida puede usar CSU-IR para recuperar la estructura molecular más probable, acelerando el proceso de caracterización.
-- Control de calidad en industria farmacéutica: verificación de la identidad y pureza de principios activos comparando espectros IR de lotes de producción contra una base de datos de compuestos de referencia.
-- Detección de adulterantes en alimentos y bebidas: análisis rápido de espectros IR para identificar sustancias no declaradas, gracias a la capacidad de recuperación sobre grandes bases de datos.
-- Investigación en química computacional: generación de hipótesis estructurales a partir de datos espectrales experimentales, apoyando el descubrimiento de nuevos compuestos.
-- Construcción de bases de datos espectrales: el modelo puede servir como motor de búsqueda para indexar y consultar grandes colecciones de espectros IR con sus estructuras asociadas.
-- Docencia y formación en espectroscopia: los estudiantes pueden explorar la relación entre grupos funcionales y bandas de absorción mediante las salidas interpretables del modelo.
+- Identificacion de compuestos desconocidos en laboratorio: dado un espectro IR medido, recuperar las estructuras candidatas mas probables de la base de 100 millones de compuestos, acelerando la caracterizacion frente a la busqueda manual en bibliotecas espectrales.
+- Control de calidad en industria quimica y farmaceutica: verificar que una muestra coincide con la estructura declarada comparando su huella IR contra el indice de referencia.
+- Metabolomica y analisis de mezclas complejas: priorizar candidatos estructurales para picos IR no identificados en muestras biologicas.
+- Curacion de bases de datos espectrales: detectar entradas anomalas o mal etiquetadas comparando la coherencia entre espectro y estructura asignada.
+- Investigacion en quimica computacional: usar el espacio de recuperacion como componente de un pipeline mayor de elucidacion estructural combinado con RMN o espectrometria de masas.
+- Docencia y formacion: explorar relaciones espectro-estructura de forma interactiva sobre un corpus masivo de compuestos.
+
+En todos los casos, la viabilidad practica depende de que el repositorio incluya el codigo y los indices necesarios, extremo que la model card no aclara.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados se limitan a la métrica de detección de grupos funcionales:
-
-| Métrica | Valor |
-|---|---|
-| Recall@1 medio en detección de grupos funcionales (48 grupos) | 93,80% |
-
-No se han publicado resultados comparativos con otros métodos de recuperación espectral en la información disponible. Tampoco se ofrecen cifras de rendimiento en términos de velocidad de inferencia o uso de memoria.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de recuperacion (top-1, top-k, MRR), ni comparaciones con bibliotecas espectrales clasicas como NIST o Wiley.
 
 ## Requisitos de hardware
 
-- No se dispone de información oficial sobre requisitos de hardware para CSU-IR.
-- El tamaño del repositorio (62,5 GB) sugiere que los pesos del modelo son voluminosos, lo que probablemente requiera una GPU con al menos 16-24 GB de VRAM para cargar el modelo completo en memoria (estimación razonable basada en el peso de los archivos, no confirmada).
-- No se mencionan opciones de despliegue específicas como vLLM, Ollama o TGI, ya que no es un modelo de lenguaje.
-- Es probable que el código de inferencia se ejecute con PyTorch u otro framework estándar, pero no se detalla en las fuentes consultadas.
+- VRAM estimada: no disponible; depende de la arquitectura real, que no se documenta.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable con la informacion disponible; el indice de 66,6 GB probablemente exige almacenamiento en disco y busqueda ANN en CPU/GPU mixta.
+- Opciones de despliegue: no documentadas; no hay indicios de soporte para vLLM, llama.cpp, Ollama o TGI, que ademas estan orientados a modelos de lenguaje y no a retrieval quimico.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (recuperación espectral IR interpretable a gran escala). Los métodos tradicionales de búsqueda espectral (como bibliotecas espectrales tipo NIST) no son directamente comparables por su naturaleza no basada en aprendizaje profundo. Por tanto, no es posible ofrecer una comparativa cuantitativa en este momento.
+| Modelo | Tipo | Escala | Licencia | Documentacion |
+|---|---|---|---|---|
+| CSU-IR | Retrieval espectro-estructura IR | 100 millones de compuestos (segun titulo) | MIT | Minima (solo referencia al articulo) |
+| Bibliotecas espectrales clasicas (NIST, Wiley) | Busqueda por similitud espectral | Cientos de miles de espectros | Comercial / restrictiva | Extensa |
+| Herramientas de identificacion metabolomica (p. ej. CSI:FingerID para MS) | Prediccion/retrieval estructura desde espectrometria de masas | Millones de compuestos | Variable | Extensa |
+
+No se dispone de datos de rendimiento de CSU-IR que permitan una comparacion cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en espectroscopia infrarroja; no es aplicable a otros tipos de espectroscopia (UV-Vis, RMN, masas) sin adaptación.
-- La interpretabilidad, aunque destacada, depende de la calidad de las anotaciones de grupos funcionales en el entrenamiento; errores en esas anotaciones podrían propagarse a las predicciones.
-- No se han publicado análisis de sesgos o casos límite (por ejemplo, compuestos con grupos funcionales inusuales o espectros ruidosos).
-- La licencia MIT permite uso comercial, pero el usuario debe verificar que los datos de entrenamiento (si se distribuyen) cumplen con las normativas aplicables.
-- No se proporciona una API de inferencia lista para usar; el usuario debe implementar el flujo de preprocesamiento y postprocesamiento a partir del código del repositorio.
-- La documentación es escasa, lo que puede dificultar la reproducción exacta de los resultados del artículo.
+- Documentacion practicamente inexistente: la model card solo remite a los archivos del repositorio y al articulo; no hay instrucciones de uso, formato de entrada ni ejemplos.
+- Naturaleza del artefacto incierta: no esta claro si el repositorio contiene pesos, indices, datos o una combinacion; esto condiciona cualquier intento de reutilizacion.
+- Sin benchmarks publicados: no es posible verificar la calidad de la recuperacion ni compararla con alternativas establecidas.
+- Dominio restringido: la utilidad se limita a espectroscopia infrarroja y estructuras moleculares; no es un modelo de proposito general.
+- Riesgo de falsos positivos en retrieval: en identificacion molecular, un candidato erroneo con espectro similar puede inducir conclusiones invalidas; se requiere validacion experimental.
+- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene revisar si los datos subyacentes (posiblemente derivados de bases de datos de terceros) tienen restricciones adicionales no reflejadas en la licencia del repositorio.
+- Idiomas y sesgos: no aplica en el sentido habitual de modelos de lenguaje, pero no hay informacion sobre sesgos en la cobertura quimica del corpus (posible infrarrepresentacion de ciertas clases de compuestos).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hsqcsu/CSU-IR
-- Repositorio oficial en GitHub: https://github.com/Hsqcsu/CSU-IR
-- Notebook de prueba en Google Colab: https://colab.research.google.com/github/Hsqcsu/CSU-IR/blob/main/colab/test_CSU_IR_in_colab.ipynb
-- Perfil del autor en Hugging Face: https://huggingface.co/Hsqcsu
+- Repositorio Hugging Face: https://huggingface.co/Hsqcsu/CSU-IR
+- Articulo de referencia: "Interpretable infrared spectral-structural retrieval scales molecular identification to 100 million compounds" (no se proporciona URL directa en la informacion disponible)
+- Archivos y versiones del repositorio: seccion "Files and Versions" de la pagina de Hugging Face

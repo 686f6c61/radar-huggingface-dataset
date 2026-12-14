@@ -2,94 +2,85 @@
 
 ## Resumen
 
-pocket-tts-100m-es es un paquete de motores Core ML / ANE publicado por TheStageAI a partir del modelo español de 100 millones de parámetros de kyutai/pocket-tts (variante `languages/spanish`), el sistema de síntesis de voz ligero desarrollado por el laboratorio francés Kyutai. No se trata de un modelo entrenado desde cero, sino de una conversión y empaquetado del checkpoint original de Kyutai para su uso dentro del SDK de Apple de TheStage (`model_type: pocket-tts`, bundle de idioma `es`), lo que permite ejecutar la inferencia sobre los frameworks nativos de Apple (Core ML y la Neural Engine) en lugar de depender de PyTorch.
+pocket-tts-100m-es es la versión en castellano del modelo de síntesis de voz (text-to-speech) pocket-tts-100m de Kyutai, empaquetada por TheStageAI como motores Core ML orientados al Apple Neural Engine (ANE) para su uso dentro del SDK de Apple de TheStage. El modelo base es un TTS de aproximadamente 100 millones de parámetros, publicado por Kyutai bajo licencia CC-BY-4.0, y este repositorio redistribuye los motores compilados para la variante lingüística española (bundle `es`).
 
-El interés de esta ficha está en la combinación de tres factores: un tamaño muy reducido (en torno a 100 M de parámetros en su forma destilada de inferencia), una licencia permisiva CC-BY-4.0 y una orientación explícita a la ejecución local. Según las fuentes públicas sobre el modelo base, Pocket TTS es capaz de sintetizar voz a velocidad superior al tiempo real en CPU convencional (aproximadamente 6x tiempo real en un MacBook Air M4) y de realizar clonación de voz zero-shot a partir de unos 5 segundos de audio de referencia, sin GPU ni claves de API.
+El problema que resuelve es la síntesis de voz en castellano en dispositivos Apple con aceleración por hardware nativa: al estar convertido a Core ML y optimizado para el ANE, permite inferencia local de baja latencia sin depender de servicios en la nube ni de GPUs dedicadas. Es relevante para desarrolladores que construyen aplicaciones de voz en macOS/iOS y necesitan un TTS ligero, multilingüe en origen y con licencia permisiva para uso comercial.
 
-La relevancia para desarrolladores es doble: por un lado, abre la puerta a síntesis de voz en español totalmente on-device en el ecosistema Apple (iPhone, iPad, Mac), con las ventajas de privacidad, latencia y coste marginal cero que eso implica; por otro, al ser una conversión de motores (engines) y no un modelo nuevo, conviene tratarla como un artefacto de despliegue cuyo comportamiento y calidad heredan los del modelo original de Kyutai. El repositorio es muy pequeño (0,3 GB) y, en el momento de redactar esta ficha, no registra descargas ni valoraciones, por lo que no existe validación comunitaria independiente del paquete.
+El repositorio ocupa 0,7 GB, no registra descargas ni interacciones en el momento de la consulta, y la model card es mínima: solo identifica el modelo base, la licencia y el tipo de artefacto (motores Core ML/ANE), sin detallar arquitectura interna, datos de entrenamiento ni métricas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo neuronal de síntesis de voz; la model card no detalla la topología interna) |
-| Parametros totales | ~100 M (heredados del modelo base kyutai/pocket-tts en su forma destilada de inferencia) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo TTS; limitado por la longitud del texto de entrada) |
-| Tipos de cuantizacion | No disponible (se distribuye como motores Core ML / ANE; el formato de precisión interno no se especifica) |
-| Idiomas soportados | Español (`es`), bundle de idioma único |
+| Arquitectura | No disponible (modelo base pocket-tts de Kyutai; artefacto distribuido como motores Core ML/ANE) |
+| Parametros totales | 100M (aproximado, segun nombre del modelo) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (formato Core ML; precision no especificada) |
+| Idiomas soportados | Espanol (es) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Motores Core ML / ANE (artefactos para el SDK de Apple de TheStage), no safetensors ni GGUF |
+| Formato de pesos | Core ML (motores para Apple Neural Engine); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card de este repositorio es deliberadamente escueta: se limita a indicar que contiene los motores Core ML / ANE del modelo español de 100 M de parámetros de kyutai/pocket-tts, empaquetados para el SDK de Apple de TheStage bajo el tipo de modelo `pocket-tts` y el bundle de idioma `es`. No se publican detalles sobre la topología de red, la composición del dataset de entrenamiento, el número de tokens de audio procesados ni si hubo etapas de ajuste fino con preferencias humanas (RLHF/DPO) o destilación específica para la variante española. Cualquier afirmación sobre la arquitectura interna (transformer, difusión, VITS, etc.) sería especulativa y no está respaldada por la información disponible.
+La informacion disponible no detalla la arquitectura interna del modelo. El repositorio es una redistribucion de los motores Core ML/ANE del modelo `kyutai/pocket-tts` en su variante `languages/spanish`, por lo que la arquitectura de red subyacente corresponde al diseno de Kyutai para pocket-tts, del cual no se aportan especificaciones en la model card. El tamano declarado es de 100 millones de parametros.
 
-Lo que sí puede afirmarse es que el modelo base, kyutai/pocket-tts, se describe públicamente como un sistema de síntesis de voz orientado a ejecución en CPU con un tamaño en torno a los 100 M de parámetros y capacidad de clonación de voz zero-shot con aproximadamente 5 segundos de audio de referencia. Este repositorio no añade entrenamiento nuevo: es un artefacto de conversión y empaquetado cuyo valor técnico reside en la compilación a Core ML y en la explotación de la Neural Engine de Apple Silicon, lo que traslada la carga de cómputo desde la CPU/GPU genérica al acelerador neuronal del dispositivo. Las fuentes consultadas discrepan sobre la fecha de publicación del modelo original (septiembre de 2025 en una wiki, enero de 2026 en una reseña y en Grokipedia), por lo que ese dato debe tomarse con cautela.
+Tampoco se documentan en este repositorio los datos de entrenamiento (numero de tokens, composicion del corpus, horas de audio), ni si hubo etapas de ajuste fino supervisado, RLHF o preferencia. El trabajo de TheStageAI parece centrarse en la conversion y optimizacion del modelo para el Apple Neural Engine y su integracion como bundle de idioma dentro del SDK, no en el entrenamiento del modelo base. Cualquier innovacion tecnica concreta (vocoder, tokenizador de audio, decodificacion) debe consultarse en la documentacion del modelo original de Kyutai, no disponible en esta ficha.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en español a partir de texto plano, con salida de audio.
-- Clonación de voz zero-shot heredada del modelo base, a partir de unos 5 segundos de audio de referencia (según las fuentes públicas del modelo original).
-- Ejecución local en dispositivos Apple mediante Core ML y la Neural Engine (ANE), sin necesidad de GPU dedicada ni de conectividad.
-- Inferencia en CPU a velocidad superior al tiempo real en hardware de consumo (referencia publicada: ~6x tiempo real en un MacBook Air M4 para el modelo base).
-- Integración con el SDK de Apple de TheStage a través del tipo de modelo `pocket-tts` y el bundle de idioma `es`.
-- Capacidad multilingüe: no disponible en este repositorio; el bundle está limitado a español.
-- Tool calling / function calling: no disponible (no es una capacidad propia de un modelo TTS).
-- Razonamiento multi-paso o modo "thinking": no disponible (fuera del alcance del modelo).
-- Visión, audio de entrada distinto de la referencia de voz, o generación de texto: no disponible.
+- Sintesis de voz (text-to-speech) a partir de texto en castellano.
+- Ejecucion local en dispositivos Apple con aceleracion por Apple Neural Engine mediante Core ML.
+- Integracion como bundle de idioma (`es`) en el SDK de Apple de TheStage (`model_type: pocket-tts`).
+- Modelo ligero (aproximadamente 100M de parametros), adecuado para entornos con recursos limitados.
+- Soporte de un unico idioma en este repositorio: espanol.
+- No se documentan capacidades de clonacion de voz, control de emocion, streaming, tool calling ni razonamiento; el modelo es exclusivamente de sintesis de voz.
 
 ## Casos de uso
 
-- Lectura de pantalla y accesibilidad en apps iOS/iPadOS/macOS: el modelo puede convertir el texto de la interfaz o de documentos en voz sintética en español directamente en el dispositivo, sin enviar contenido a servidores externos, lo que reduce el riesgo de exposición de datos personales.
-- Audiolibros y contenido largo en español: al ejecutarse sobre la Neural Engine y no requerir GPU, permite generar capítulos completos en un Mac de forma desatendida, con coste marginal cero por carácter sintetizado.
-- Asistentes de voz on-device para apps de productividad: integrado mediante el SDK de TheStage, el modelo puede dar respuestas habladas en español con latencia baja y funcionamiento offline, útil en entornos con conectividad intermitente (transporte, campo, aviación).
-- Doblaje y localización de contenido con voz clonada: usando la clonación zero-shot de ~5 segundos, un equipo de producción puede generar locuciones en español con una voz de referencia consistente, siempre con consentimiento explícito del titular de la voz.
-- E-learning y aprendizaje de idiomas: generación de material de escucha en español con distintas voces y ritmos, empaquetado dentro de una app iOS que no depende de servicios cloud ni de cuotas de API.
-- Prototipado de videojuegos y experiencias interactivas: diálogos de personajes no jugadores sintetizados en tiempo de ejecución en un Mac de desarrollo o en un dispositivo Apple, lo que agiliza la iteración de guion y doblaje sin contratar sesiones de estudio.
-- Sistemas de megafonía y avisos en kioscos o terminales: reproducción de mensajes dinámicos en español en hardware Apple sin conexión, con la ventaja de que el modelo cabe holgadamente en el almacenamiento del dispositivo (repo de 0,3 GB).
+- Lectura de textos en voz alta en aplicaciones iOS/macOS: el modelo convierte articulos, noticias o documentos en audio en castellano ejecutandose en local sobre el ANE, sin enviar contenido a servidores externos.
+- Accesibilidad para personas con discapacidad visual: integracion como motor de lectura de pantalla en apps nativas de Apple, con baja latencia al no requerir red.
+- Asistentes de voz offline: un asistente embebido en una app puede generar respuestas habladas en castellano sin conexion, usando el motor Core ML como componente de salida de voz.
+- Aprendizaje de idiomas: generacion de audio de pronunciacion para ejercicios y tarjetas didacticas en espanol, con sintesis bajo demanda en el dispositivo.
+- Audiolibros y contenido narrado generado en el dispositivo: conversion por lotes de capitulos de texto a audio en castellano, aprovechando el tamano reducido del modelo (0,7 GB de repositorio) para su empaquetado dentro de la app.
+- Sistemas de navegacion o anuncios por voz en apps de movilidad: indicaciones habladas generadas dinamicamente con latencia baja gracias a la ejecucion en el Neural Engine.
+- Prototipado de interfaces conversacionales en el ecosistema Apple: uso del SDK de TheStage para incorporar rapidamente un TTS en castellano en demos y productos internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio no incluye métricas objetivas (MOS, WER, similitud de hablante, latencia medida) ni comparaciones con otros sistemas TTS. Las únicas cifras públicas provienen de fuentes secundarias que describen el modelo base de Kyutai (aproximadamente 6x tiempo real en un MacBook Air M4 y clonación a partir de ~5 segundos de audio), pero no existe una evaluación independiente del paquete Core ML de TheStageAI ni del comportamiento específico de la variante española.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el modelo está pensado para memoria unificada de Apple Silicon y para la Neural Engine. Con ~100 M de parámetros, el peso en precisión de 16 bits rondaría los 200 MB, y el repositorio completo ocupa 0,3 GB.
-- GPU recomendadas: no se especifican; el destino natural es el SoC de Apple (serie M) con aceleración ANE. Para el modelo base, las fuentes públicas indican ejecución en CPU sin GPU.
-- ¿Cabe en hardware de consumo? Sí, por tamaño y por diseño: el modelo base se describe como ejecutable en CPU de portátiles convencionales, y esta conversión apunta a dispositivos Apple (iPhone, iPad, Mac con Apple Silicon).
-- Opciones de despliegue: SDK de Apple de TheStage (motores Core ML / ANE); para el modelo original, el repositorio kyutai-labs/pocket-tts. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no son aplicables a un modelo TTS de este tipo.
-- Latencia y throughput: no hay mediciones publicadas para este paquete. Como referencia del modelo base, una reseña independiente cita ~6x tiempo real en un MacBook Air M4; se desconoce si la conversión a Core ML mantiene, mejora o degrada esa cifra.
+- VRAM: no aplica en el sentido tradicional; el modelo esta empaquetado para Core ML y Apple Neural Engine, por lo que se ejecuta en memoria unificada de dispositivos Apple.
+- Hardware objetivo: chips Apple con Neural Engine (series M y A compatibles con el SDK de TheStage); no se especifican modelos minimos.
+- GPU dedicadas (A100, H100, RTX 4090): no son el objetivo de este artefacto; no se documenta soporte para CUDA.
+- Consumer GPU: no aplica; el despliegue previsto es en hardware Apple.
+- Opciones de despliegue: Core ML / Apple Neural Engine a traves del SDK de TheStage (`model_type: pocket-tts`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
 |---|---|---|---|---|---|
-| TheStageAI/pocket-tts-100m-es (este) | ~100 M | Texto; clonación con ~5 s de audio (según modelo base) | Español | CC-BY-4.0 | Core ML / ANE (SDK Apple de TheStage) |
-| kyutai/pocket-tts (original) | ~100 M | Texto; clonación con ~5 s de audio | Multilingüe (incluye `languages/spanish`) | CC-BY-4.0 | Pesos del repo kyutai-labs/pocket-tts; ejecución en CPU |
-| Kokoro-82M | ~82 M | Texto | No disponible en la información consultada | Apache-2.0 | No disponible en la información consultada |
-| XTTS-v2 (Coqui) | No disponible en la información consultada | Texto; clonación de voz | Multilingüe | No disponible en la información consultada (habitualmente no comercial) | No disponible en la información consultada |
+| pocket-tts-100m-es (TheStageAI) | ~100M | No disponible | Espanol | CC-BY-4.0 | Core ML / ANE |
+| kyutai/pocket-tts (base) | ~100M | No disponible | Multiples (incluye es) | CC-BY-4.0 | Pesos originales (formato no detallado) |
+| Alternativas TTS open source de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación relevante es contra el modelo original de Kyutai: mismo tamaño y misma licencia, pero con distinto formato de distribución (motores Core ML frente a pesos estándar) y distinto alcance idiomático (bundle únicamente español frente a un paquete con múltiples idiomas). Frente a alternativas como Kokoro o XTTS-v2, la falta de datos públicos de benchmarks impide establecer una comparación de calidad objetiva; la ventaja diferencial de este paquete es la integración nativa con el acelerador neuronal de Apple.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no razona, no responde preguntas ni admite tool calling; solo convierte texto en audio.
-- El bundle está restringido a español (`es`); no se documenta soporte de otros idiomas en este repositorio.
-- La model card no aporta información sobre sesgos acústicos, cobertura de acentos (peninsulares, canarios, latinoamericanos) ni comportamiento ante nombres propios, siglas o código.
-- Riesgo de errores de pronunciación, prosodia y entonación (el equivalente TTS de la alucinación): deben validarse con muestras representativas antes de usarlo en producción.
-- La clonación de voz plantea riesgos éticos y legales: exige consentimiento explícito del hablante de referencia y cumplimiento de la normativa aplicable (RGPD, AI Act) cuando se genere voz de personas reales.
-- La licencia CC-BY-4.0 permite uso comercial, pero obliga a atribuir la autoría (Kyutai para el modelo base y TheStageAI para los motores); conviene revisar los términos del SDK de TheStage, que no se detallan en la model card.
-- Dependencia del ecosistema Apple: la conversión a Core ML / ANE limita el despliegue a dispositivos y toolchains de Apple; no hay artefactos para Linux, Android o Windows documentados.
-- Sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin benchmarks ni informes de terceros sobre este paquete concreto.
-- Las fechas de publicación del modelo base difieren entre fuentes (septiembre de 2025 frente a enero de 2026), lo que introduce incertidumbre sobre el estado y la madurez del proyecto.
+- La model card es minima: no se documentan sesgos, calidad de sintesis, prosodia ni cobertura de vocabulario.
+- Riesgo de pronunciacion incorrecta de nombres propios, siglas, numeros y terminos extranos, habitual en sistemas TTS; no hay evaluacion publicada que lo cuantifique.
+- Unicamente soporta espanol en este repositorio; no se debe esperar cobertura multilingue.
+- El artefacto esta ligado al ecosistema Apple (Core ML/ANE) y al SDK de TheStage; no es portable a otros entornos sin conversion adicional.
+- No se especifican requisitos minimos de hardware Apple ni versiones de sistema operativo compatibles.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion; es necesario citar a Kyutai (modelo base) y a TheStageAI (empaquetado) segun los terminos de la licencia.
+- El repositorio no registra descargas ni validacion de la comunidad en el momento de la consulta, por lo que la madurez y el soporte son inciertos.
+- No se documentan medidas de mitigacion de uso indebido (por ejemplo, suplantacion de voz), aunque el modelo no declara capacidades de clonacion.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/TheStageAI/pocket-tts-100m-es
-- Modelo base en Hugging Face: https://huggingface.co/kyutai/pocket-tts
-- Repositorio GitHub de Kyutai: https://github.com/kyutai-labs/pocket-tts
-- Ficha en Learn AI: https://ai.miraheze.org/wiki/Pocket_TTS
-- Reseña en ScriptByAI: https://www.scriptbyai.com/cpu-tts-voice-cloning-pocket/
-- Entrada en Grokipedia: https://grokipedia.com/page/Pocket_TTS
-- Reseña técnica de Andrew: https://andrew.ooo/posts/pocket-tts-kyutai-cpu-voice-cloning-review/
+- Repositorio Hugging Face: https://huggingface.co/TheStageAI/pocket-tts-100m-es
+- Modelo base de Kyutai: https://huggingface.co/kyutai/pocket-tts

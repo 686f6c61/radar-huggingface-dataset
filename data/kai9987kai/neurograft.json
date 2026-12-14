@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - kai9987kai/NEUROGRAFT: A local research instrument for ...",
-      "url": "https://github.com/kai9987kai/NEUROGRAFT",
-      "snippet": "The working package includes typed sparse graphs, CSV and human-matrix importers, recurrent graph encoders, sparse synthetic grafts, a delayed-memory benchmark with matched controls, validated inference checkpoints, a persistent live 3D navigation and continuous-learning workspace (python -m neurograft live), and a differentiable interface to frozen Qwen backbones. The pretrained model is an ..."
-    },
-    {
-      "title": "NEUROGRAFT/README.md at main · kai9987kai/NEUROGRAFT · GitHub",
-      "url": "https://github.com/kai9987kai/NEUROGRAFT/blob/main/README.md",
-      "snippet": "The working package includes typed sparse graphs, CSV and human-matrix importers, recurrent graph encoders, sparse synthetic grafts, a delayed-memory benchmark with matched controls, validated inference checkpoints, a persistent live 3D navigation and continuous-learning workspace (python -m neurograft live), and a differentiable interface to frozen Qwen backbones. The pretrained model is an ..."
-    },
-    {
-      "title": "Kai9987kai (Kai piper) - Hugging Face",
-      "url": "https://huggingface.co/Kai9987kai/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 28 days ago ... published a model 28 days ago ... updated a dataset 3 months ago"
-    },
-    {
-      "title": "Kai9987kai (Kai piper) - Hugging Face",
-      "url": "https://huggingface.co/Kai9987kai",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 1 month ago ... published a model about 1 month ago ... updated a dataset 3 months ago"
-    },
-    {
-      "title": "3D models by kai9987kai - Sketchfab",
-      "url": "https://sketchfab.com/kai9987kai/models",
-      "snippet": "Download 3D model Smart Water Download 3D model Old abandoned turret Download 3D model Lamp Download 3D model Volkswagen Golf Cabriolet MK1 Download 3D model AI bust statue Download 3D model Ethereal Glow - AI gen (made by ai) Download 3D model Desk with draws Download 3D model Wall Shelf Download 3D model Basic Rocket Download 3D model whistle ..."
-    }
-  ]
+  "sources": []
 }

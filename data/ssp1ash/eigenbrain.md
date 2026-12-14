@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Eigenbrain es un paquete de inferencia congelada (frozen inference bundle) publicado por el autor SSp1ash para tres demostraciones independientes de decodificación cerebral: clasificación de señales EEG, decodificación de lenguaje a partir de actividad neuronal y reconstrucción de imágenes desde resonancia magnética funcional (fMRI). No se trata de un modelo entrenable, sino de un conjunto de pesos y rutas de inferencia preconfiguradas que permiten reproducir resultados de investigación sin necesidad de reentrenar ni ajustar preprocesados.
+Eigenbrain es un paquete de inferencia congelado publicado por el usuario SSp1ash en Hugging Face que agrupa tres demostraciones independientes de decodificacion cerebral: clasificacion de senales EEG, decodificacion de lenguaje a partir de actividad neuronal y reconstruccion de imagenes fMRI a partir del dataset NSD (Natural Scenes Dataset). No se trata de un modelo entrenado desde cero, sino de un bundle de pesos y assets congelados que reproducen resultados de investigacion sin reentrenamiento ni ajuste de transformaciones de preprocesado.
 
-El repositorio incluye tres rutas diferenciadas: una para clasificación de EEG usando un encoder de atención temporal/modal, otra para decodificación de lenguaje que combina un modelo de producto de expertos (PoE) con QFormer, tokens BGE y un adaptador LoRA sobre Phi-4-mini-instruct, y una tercera para reconstrucción de imágenes fMRI basada en MindEye2 con un prior de difusión SDXL-unCLIP. El tamaño total del repositorio es de 22 GB, con el archivo más grande (un checkpoint de unCLIP) ocupando aproximadamente 18 GB. La licencia es MIT, aunque los componentes externos (Phi-4, BGE-M3, MindEye2, SDXL-unCLIP y los datos NSD) tienen sus propios términos.
+El repositorio combina componentes propios (encoders de atencion temporal y por modos, capas de sujeto, proyectores, adaptadores LoRA) con modelos base publicos: `microsoft/Phi-4-mini-instruct` y `BAAI/bge-m3` en la ruta de lenguaje, y un checkpoint unCLIP de gran tamano junto con MindEye2 BrainNetwork y un prior de difusion en la ruta de imagen. El resultado es un pipeline de tres tareas que va desde senales EEG hasta texto decodificado y desde datos CIFTI-4096 de fMRI hasta imagenes PNG reconstruidas.
 
-La relevancia de Eigenbrain radica en que proporciona un punto de partida reproducible para investigaciones en interfaces cerebro-computadora y decodificación neural, permitiendo evaluar pipelines completos sin necesidad de entrenar modelos desde cero. Sin embargo, es importante señalar que los resultados reportados corresponden a un "replay" congelado de un subconjunto de ejemplos, no a una evaluación independiente exhaustiva.
+Su relevancia es acotada pero clara: sirve como referencia reproducible para investigadores en neurociencia computacional y decodificacion cerebral que quieran ejecutar las tres rutas sin reconstruir el entrenamiento. El tamano del repositorio (91,8 GB) y la dependencia de GPU CUDA con almacenamiento considerable lo orientan a entornos de laboratorio, no a despliegues de produccion general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multi-ruta: encoder temporal/modal para EEG; PoE + QFormer + BGE + Phi-4 LoRA para lenguaje; MindEye2 + SDXL-unCLIP para imagen |
-| Parametros totales | no disponible (el repositorio pesa 22 GB, pero no se especifica el numero de parametros) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje puro; la ruta de lenguaje usa Phi-4-mini-instruct con su contexto nativo) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en formato safetensors y checkpoint) |
-| Idiomas soportados | no disponible (la decodificacion de lenguaje produce texto en ingles, segun los ejemplos) |
-| Licencia | MIT (para el codigo y assets propios; componentes externos tienen sus propias licencias) |
-| Formato de pesos | safetensors (para la mayoria de assets) y checkpoint (para el archivo unCLIP) |
+| Arquitectura | Pipeline multimodal compuesto: encoder de atencion temporal/por modos (EEG), PoE + capa de sujeto + QFormer + tokens BGE + LoRA sobre Phi-4 (lenguaje), PoE anclado + MindEye2 BrainNetwork + prior de difusion + SDXL-unCLIP (imagen) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (la ruta de lenguaje decodifica texto en ingles segun la model card) |
+| Licencia | MIT (con advertencia sobre licencias de componentes de terceros) |
+| Formato de pesos | safetensors y checkpoints PyTorch (`.ckpt`); adaptadores PEFT/LoRA |
 
 ## Arquitectura y entrenamiento
 
-Eigenbrain no es un modelo unico, sino un conjunto de tres rutas de inferencia independientes, cada una con su propia arquitectura:
+El repositorio no entrena ningun modelo: es un bundle de inferencia y replay. La ruta de clasificacion EEG procesa eigenmodos de SEED-V mediante un encoder con atencion temporal y por modos, seguido de una cabeza de 5 clases. La ruta de lenguaje parte de una observacion BCI y un prior, aplica product-of-experts (PoE) con una capa especifica de sujeto, un QFormer que produce tokens alineados con embeddings de BGE-M3 y un adaptador LoRA sobre Phi-4-mini-instruct para generar texto en ingles.
 
-- **Clasificacion EEG**: utiliza un encoder basado en atencion temporal y de modos (temporal/mode-attention) que procesa señales EEG en el dominio de modos propios (eigenmodes) del dataset SEED-V, seguido de una cabeza de clasificacion de 5 clases.
-- **Decodificacion de lenguaje**: combina un modelo de producto de expertos (PoE) con una capa de sujeto, un QFormer, tokens generados por BGE-M3 y un adaptador LoRA sobre el modelo base `microsoft/Phi-4-mini-instruct`. Esta ruta toma observaciones de actividad cerebral (del dataset Alice BCI) y un "prior" para generar texto decodificado.
-- **Reconstruccion de imagen fMRI**: emplea un enfoque de PoE anclado (anchored PoE) junto con la red BrainNetwork de MindEye2, un prior de difusion y un decodificador SDXL-unCLIP. La entrada son datos CIFTI-4096 y modos-2000 del sujeto 1 del dataset NSD.
-
-El repositorio no incluye informacion sobre el proceso de entrenamiento (datos, numero de tokens, tecnicas de alineacion como RLHF o DPO). Se describe como un "bundle de inferencia congelada" que no entrena modelos ni ajusta transformaciones de preprocesado. Los pesos incluidos son los resultados de proyectos previos, y el codigo de descarga (`download_assets.py`) obtiene los modelos base publicos (Phi-4-mini-instruct y BGE-M3) por separado.
+La ruta de imagen opera sobre datos CIFTI-4096 y modos-2000 del sujeto 1 de NSD: usa PoE anclado, la BrainNetwork de MindEye2, un prior de difusion y SDXL-unCLIP para producir reconstrucciones PNG. El checkpoint mas grande es `unclip.ckpt` (unos 18 GB). La model card no detalla el numero de tokens de entrenamiento, la composicion de los datasets ni si se aplico RLHF o DPO en las rutas propias; esos datos figuran como no disponibles.
 
 ## Capacidades
 
-- Clasificacion de señales EEG en 5 clases (dataset SEED-V), con una precision aproximada del 40% en un subconjunto de 10 ejemplos de prueba.
-- Decodificacion de lenguaje a partir de observaciones de actividad cerebral (dataset Alice BCI), generando texto en ingles con una similitud coseno media de 0.81 en embeddings BGE sobre 5 ejemplos.
-- Reconstruccion de imagenes desde fMRI del sujeto 1 del dataset NSD, con una puntuacion de identificacion CLIP 2-way de 0.783 en el test completo archivado.
-- Soporte de ejecucion en GPU CUDA para las tres rutas.
-- Capacidad de omitir la descarga de los archivos NSD pesados si solo se necesitan las rutas de clasificacion y lenguaje (`--skip-nsd`).
-- No incluye capacidades de tool calling, agentes, ni razonamiento multi-paso; es un sistema de inferencia dirigida a tareas especificas de decodificacion neural.
+- Clasificacion de senales EEG de SEED-V en 5 clases mediante eigenmodos.
+- Decodificacion de lenguaje: generacion de texto en ingles a partir de actividad neuronal con Phi-4-mini-instruct y BGE-M3 como base.
+- Reconstruccion de imagenes fMRI a imagen para el sujeto 1 de NSD, con metricas a nivel de imagen y salidas cualitativas.
+- Ejecucion de inferencia por tarea mediante `run_inference.py` con seleccion de dispositivo (`--device cuda`).
+- Descarga orquestada de assets con `download_assets.py`, incluida la opcion `--skip-nsd` para omitir los archivos grandes de imagen.
+- Verificacion de integridad mediante `demo/checkpoint_manifest.json`, que mapea nombres del Hub a ficheros locales y registra checksums.
+- No se documentan tool calling, function calling, capacidades de agente, vision general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Investigacion en interfaces cerebro-computadora (BCI)**: el modelo permite evaluar pipelines de clasificacion de EEG en entornos de laboratorio, sirviendo como referencia para comparar nuevos algoritmos de decodificacion de señales cerebrales.
-- **Estudios de decodificacion del lenguaje**: la ruta de lenguaje puede utilizarse para explorar como se representa el significado linguistico en la actividad cerebral, facilitando experimentos de neurociencia cognitiva sobre comprension del habla.
-- **Reconstruccion de imagenes percibidas**: la ruta fMRI permite reconstruir visualmente lo que un sujeto esta viendo a partir de su actividad cerebral, util en investigacion sobre percepcion visual y memoria.
-- **Reproducibilidad de resultados cientificos**: al ser un bundle congelado, otros investigadores pueden ejecutar las demos y verificar los resultados publicados sin necesidad de reentrenar modelos, lo que facilita la comparacion entre estudios.
-- **Desarrollo de prototipos de neurotecnologia**: empresas o grupos de investigacion pueden usar las rutas como base para construir aplicaciones de asistencia a pacientes con discapacidad de comunicacion, aunque se requiere validacion adicional y adaptacion a cada sujeto.
-- **Educacion y formacion en neurociencia computacional**: el codigo y los assets pueden emplearse en cursos universitarios para ilustrar conceptos de decodificacion neural, preprocesado de señales y reconstruccion de imagenes.
+- Reproduccion de experimentos de decodificacion EEG: ejecutar la ruta de clasificacion sobre eigenmodos de SEED-V para validar pipelines de preprocesado y comparar predicciones con resultados publicados.
+- Investigacion en decodificacion de lenguaje: usar la ruta de lenguaje para estudiar la alineacion entre actividad neuronal y representaciones de un LLM (Phi-4-mini) mediada por BGE-M3 y QFormer.
+- Evaluacion de reconstruccion visual: correr los diez ejemplos reservados de NSD Subject-1 y revisar metricas de imagen y reconstrucciones cualitativas en `outputs/nsd_sub01/`.
+- Docencia y divulgacion: demostrar de extremo a extremo las tres modalidades de decodificacion cerebral con un unico bundle reproducible y comandos documentados.
+- Benchmarking de componentes: sustituir o comparar el prior de difusion, el BrainNetwork o el adaptador LoRA manteniendo el resto del pipeline congelado.
+- Auditoria de reproducibilidad: verificar checksums y el mapeo de nombres del manifiesto antes de publicar resultados derivados.
+- Prototipado de interfaces BCI en laboratorio: explorar la viabilidad de traducir senales EEG o fMRI a etiquetas o texto en entornos controlados de un solo sujeto.
 
 ## Benchmarks y rendimiento
 
-Los resultados reportados en la model card corresponden a un "replay" congelado de un subconjunto de ejemplos, no a una evaluacion independiente exhaustiva. Se presentan a continuacion:
-
-| Tarea | Metrica | Resultado | Numero de ejemplos |
-|---|---|---|---|
-| Clasificacion EEG | Precision | ~40% | 10 |
-| Decodificacion de lenguaje | Similitud coseno BGE (media) | ~0.81 | 5 |
-| Reconstruccion de imagen fMRI | CLIP 2-way identification (test completo archivado) | 0.783 | no especificado |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la ruta de imagen escribe metricas a nivel de imagen para diez ejemplos reservados de NSD Subject-1, pero no incluye cifras concretas.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no se especifica oficialmente, pero el archivo unCLIP de 18 GB sugiere que la ruta de imagen requiere al menos 24 GB de VRAM para cargar el checkpoint en memoria (probablemente mas con el modelo de difusion y el decodificador). Las rutas de EEG y lenguaje son mas ligeras, pero aun requieren GPU CUDA.
-- **GPU recomendadas**: para la ruta de imagen, se necesitan GPUs de gama alta como NVIDIA A100 (40/80 GB), H100 (80 GB) o RTX 4090 (24 GB) con suficiente almacenamiento. Para las rutas de clasificacion y lenguaje, una GPU con 8-16 GB de VRAM (por ejemplo, RTX 3060/3070/3080) podria ser suficiente, dependiendo del tamano de los modelos base.
-- **Compatibilidad con GPU de consumo**: la ruta de imagen probablemente no cabe en GPUs de consumo con menos de 24 GB de VRAM. Las rutas de EEG y lenguaje podrian ejecutarse en GPUs de consumo con al menos 8 GB, pero no se garantiza.
-- **Opciones de despliegue**: el codigo proporcionado usa `run_demo.py` con PyTorch y CUDA. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI; es un pipeline de investigacion, no un servicio de produccion.
-- **Latencia y throughput**: no disponibles. Dado el tamano de los modelos y la naturaleza de las tareas, se espera una latencia de segundos a minutos por ejemplo, especialmente en la reconstruccion de imagen.
+- VRAM estimada para inferencia: no disponible de forma explicita; la ruta de imagen requiere una GPU CUDA con memoria sustancial y el checkpoint unCLIP pesa unos 18 GB.
+- Almacenamiento: el repositorio completo ocupa 91,8 GB; la ruta de clasificacion y lenguaje puede ejecutarse sin los archivos NSD usando `--skip-nsd`.
+- GPU recomendadas: no disponibles; la model card solo exige CUDA para la ruta de imagen. Por el tamano del checkpoint, se presume necesario al menos una GPU de gama alta con memoria amplia, pero no se confirma en la documentacion.
+- Cabeza en GPU de consumo: no confirmado; la viabilidad en RTX 4090 u otras consumer GPU no se documenta.
+- Opciones de despliegue: scripts Python propios (`run_inference.py`, `download_assets.py`) sobre PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos directamente comparables en el ambito de decodificacion cerebral con las mismas caracteristicas (bundle congelado multi-tarea). Existen modelos academicos como MindEye2 o Brain2Image, pero no se proporcionan datos de comparacion en la documentacion. Por tanto, la comparativa se considera no disponible.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Eigenbrain (SSp1ash) | Bundle de decodificacion cerebral (EEG, lenguaje, fMRI) | no disponible | no disponible | MIT (componentes de terceros con sus propias licencias) | Hugging Face, 0 descargas |
+| MindEye2 | Reconstruccion fMRI a imagen | no disponible en esta ficha | no disponible | no disponible | Referenciado como componente dentro de Eigenbrain |
+| Phi-4-mini-instruct | LLM base usado en la ruta de lenguaje | no disponible en esta ficha | no disponible | no disponible | Modelo publico de Microsoft en Hugging Face |
+| BGE-M3 | Modelo de embeddings usado en la ruta de lenguaje | no disponible en esta ficha | no disponible | no disponible | Modelo publico de BAAI en Hugging Face |
+
+La comparacion directa con alternativas de la misma categoria no esta disponible en la informacion proporcionada; Eigenbrain se distingue por empaquetar tres tareas de decodificacion en un unico bundle reproducible.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo entrenable**: el repositorio es un bundle de inferencia congelada; no se pueden ajustar los pesos ni reentrenar las rutas sin acceso al codigo de entrenamiento original.
-- **Resultados limitados a un subconjunto**: los valores de precision y similitud reportados se basan en 10 y 5 ejemplos respectivamente, lo que no constituye una evaluacion estadisticamente significativa.
-- **Especificidad de sujeto**: la ruta de reconstruccion de imagen esta entrenada para el sujeto 1 del dataset NSD; no es un decodificador generalizable a otros sujetos sin recalibracion.
-- **Riesgo de alucinacion en lenguaje**: aunque la ruta de lenguaje genera texto coherente, la decodificacion puede producir contenido inexacto o inventado, especialmente con señales ruidosas.
-- **Restricciones de licencia de componentes externos**: aunque el codigo y assets propios tienen licencia MIT, los modelos base (Phi-4, BGE-M3, MindEye2, SDXL-unCLIP) y los datos NSD tienen sus propios terminos que pueden limitar el uso comercial o la redistribucion.
-- **Requisitos de almacenamiento y memoria**: el archivo unCLIP de 18 GB y los modelos base adicionales requieren un espacio en disco considerable y una GPU con mucha VRAM, lo que limita su uso en entornos modestos.
-- **Sin soporte de produccion**: el codigo esta orientado a demos de investigacion; no incluye manejo de errores, escalabilidad ni optimizaciones para despliegue en servicios.
+- La ruta de imagen es reconstruccion intra-sujeto para el sujeto 1 de NSD; no es un decodificador de imagenes generalizable entre sujetos.
+- El bundle no entrena modelos ni ajusta transformaciones de preprocesado; cualquier cambio de dominio requiere trabajo externo.
+- La licencia MIT del repositorio no cubre automaticamente los componentes de terceros: deben revisarse las condiciones de Phi-4, BGE-M3, MindEye2, SDXL-unCLIP y los datos NSD antes de redistribuir o usar comercialmente.
+- El idioma de salida de la ruta de lenguaje es el ingles segun la model card; no se documenta soporte multilingue.
+- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de robustez.
+- El repositorio registra 0 descargas y 0 likes, sin pipeline declarado ni resultados de benchmarks publicados; la validacion externa es practicamente inexistente.
+- El tamano de 91,8 GB y la dependencia de CUDA limitan su uso a entornos con almacenamiento y GPU adecuados.
+- Los pesos estan congelados y los nombres de checkpoint se mapean mediante un manifiesto; renombrar ficheros no altera los bytes ni el estado de evaluacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: [SSp1ash/Eigenbrain](https://huggingface.co/SSp1ash/Eigenbrain)
-- No se han encontrado otros enlaces (papers, blogs, repos) en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/SSp1ash/Eigenbrain
+- Repositorio companion en GitHub: no disponible como URL en la informacion proporcionada (la model card lo menciona sin enlace)
+- Modelo base de lenguaje: https://huggingface.co/microsoft/Phi-4-mini-instruct
+- Modelo base de embeddings: https://huggingface.co/BAAI/bge-m3
+- Dataset NSD: no disponible como URL en la informacion proporcionada
+- Paper de MindEye2: no disponible como URL en la informacion proporcionada

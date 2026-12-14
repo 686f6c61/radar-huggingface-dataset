@@ -2,74 +2,86 @@
 
 ## Resumen
 
-Speculate CV emulators es un conjunto de emuladores espectrales desarrollados por la colaboración SIROCCO (Universidad de Southampton y colaboradores) para la inferencia rápida de parámetros de vientos en discos de acreción, específicamente orientados a variables cataclísmicas (CV). El modelo actúa como una aproximación sustituta al código de transferencia radiativa Monte Carlo SIROCCO, que resulta computacionalmente inviable dentro de bucles de inferencia bayesiana. El emulador se entrena sobre librerías sintéticas de espectros generadas con SIROCCO, y permite ajustar observaciones espectroscópicas a los parámetros físicos del viento (densidad, temperatura, velocidad) en milisegundos en lugar de horas o días.
+`Sirocco-rt/speculate_cv_emulators` es un conjunto de emuladores neuronales publicados por el equipo de SIROCCO (Sirocco-rt) para acelerar la síntesis de espectros de vientos de disco de acreción en variables cataclísmicas (CV, cataclysmic variables). No es un modelo de lenguaje: es un emulador de código de transferencia radiativa que sustituye las simulaciones Monte Carlo de SIROCCO por una red neuronal, reduciendo el coste computacional de generar un espectro sintético de horas a fracciones de segundo. El modelo se distribuye como un repositorio de 0,1 GB con pesos y utilidades de inferencia, y se acompaña de dos rejillas de entrenamiento publicadas como datasets (`speculate_cv_bl_grid_v87f` y `speculate_cv_no-bl_grid_v87f`).
 
-La relevancia actual de esta herramienta reside en la creciente necesidad de interpretar espectros de alta resolución de sistemas binarios compactos y núcleos galácticos activos (AGN) con métodos de inferencia estadística. Al ser un emulador, no es un modelo de lenguaje ni de visión, sino un modelo de aprendizaje automático (no se especifica la arquitectura en la información proporcionada) que aproxima la función de mapeo entre los parámetros físicos del viento y el espectro sintético. El repositorio tiene un tamaño de 0,08 GB, con licencia GPL-3.0 y documentación en inglés. La versión actual (0.5.0) corresponde a la infraestructura publicada en el repositorio de GitHub.
+La relevancia del proyecto es práctica: el ajuste de modelos físicos a espectros observados requiere evaluar el modelo directo miles de veces por cada objeto, lo que con SIROCCO completo es prohibitivo. El emulador hace viable el ajuste bayesiano a gran escala de espectros de CV, un caso de uso descrito en el artículo de Wallis et al. (2026) enviado a arXiv (2610.07364). La licencia es GPL-3.0, lo que condiciona su integración en código propietario.
+
+La información disponible en la model card es muy escasa en cuanto a arquitectura, número de parámetros y métricas de error del emulador; esta ficha refleja únicamente lo que el autor publica y marca como "no disponible" todo lo demás.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se especifica en la documentación pública) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica, es un emulador espectral) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | no disponible (emulador neuronal de espectros; red entrenada sobre salidas de SIROCCO) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de secuencia de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (documentación y metadatos) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible (probablemente archivos binarios o pickle del emulador, sin confirmar) |
+| Formato de pesos | no disponible (repositorio de 0,1 GB; formato de los ficheros no especificado en la model card) |
 
 ## Arquitectura y entrenamiento
 
-El emulador se entrena sobre dos conjuntos de datos sintéticos publicados en Hugging Face: `Sirocco-rt/speculate_cv_bl_grid_v87f` y `Sirocco-rt/speculate_cv_no-bl_grid_v87f`. Estos conjuntos contienen espectros sintéticos generados con el código SIROCCO (Matthews et al. 2024, DOI: 10.1093/mnras/stae2677) para vientos de discos de acreción en variables católicas. La arquitectura interna del emulador no está documentada en la información proporcionada; el repositorio de GitHub (`sirocco-rt/speculate`) indica que se trata de una herramienta de emulación que permite la inferencia aproximada de los parámetros de SIROCCO a partir de un espectro observado. No se han publicado detalles sobre el tipo de modelo (red neuronal, proceso gaussiano, etc.) ni sobre el número de tokens o épocas de entrenamiento. La innovación técnica principal es la construcción de una librería sintética de espectros y el emulador asociado para acelerar los bucles de inferencia, evitando ejecutar el código Monte Carlo directamente.
+El emulador se entrena sobre rejillas sintéticas generadas con SIROCCO, un código público de ionización y transferencia radiativa Monte Carlo para flujos astrofísicos (Matthews et al. 2024, MNRAS). Las dos rejillas publicadas corresponden a configuraciones con y sin "bl" (bound-free / líneas de recombinación, según la nomenclatura del proyecto), y cubren el espacio de parámetros físicos de vientos de disco en variables cataclísmicas.
+
+La model card no detalla la topología de la red, el número de capas ni el tamaño del conjunto de entrenamiento en número de espectros. Tampoco indica si se usó validación cruzada, función de pérdida concreta ni técnicas de regularización. El paquete se acompaña de infraestructura de ajuste ("emulator and fitting package") descrita en el artículo de Wallis et al. (2026), que es la referencia técnica a consultar para los detalles de arquitectura y precisión.
 
 ## Capacidades
 
-- Emulación de espectros de vientos en discos de acreción para variables católicas (CVs), incluyendo vientos biconicales y esféricos.
-- Inferencia rápida de parámetros físicos del viento (p.ej., densidad, temperatura, velocidad) a partir de un espectro observado.
-- Aproximación de los resultados de SIROCCO en tiempos de milisegundos, frente a las horas o días que requeriría la simulación completa.
-- Soporte para dos variantes de grid: con y sin "blacklist" de líneas (los datasets `bl` y `no-bl`), que permiten estudiar el efecto de las líneas de absorción en el ajuste.
-- Integración con el paquete `speculate` de Python, que incluye el emulador y funciones de ajuste.
-- Capacidad de generar espectros sintéticos para cualquier combinación de parámetros dentro del rango del grid de entrenamiento.
+- Predicción rápida de espectros sintéticos de vientos de disco de acreción a partir de parámetros físicos, sustituyendo la simulación Monte Carlo completa.
+- Dos modos de emulación correspondientes a las dos rejillas publicadas: con y sin componente bl.
+- Integración con el paquete de ajuste SPECULATE para inferencia de parámetros sobre espectros observados.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No tiene capacidades multilingües, de visión ni de audio.
+- No dispone de modo "thinking" ni de etiquetas think.
 
 ## Casos de uso
 
-- **Análisis de espectros de variables católicas**: el emulador permite a los astrónomos ajustar espectros observados de CVs y obtener los parámetros físicos del viento (densidad, temperatura, velocidad) sin ejecutar SIROCCO completo.
-- **Estudios de población**: al ser rápido, se pueden procesar miles de espectros de catálogos para estadísticas de propiedades de vientos en sistemas binarios.
-- **Validación de modelos físicos**: los investigadores pueden comparar las predicciones del emulador con nuevas simulaciones de SIROCCO para verificar la precisión del emulador en regiones del espacio de parámetros.
-- **Preparación de campañas observacionales**: para planificar observaciones de espectroscopia de alta resolución, el emulador genera espectros sintéticos de referencia.
-- **Educación y divulgación**: como herramienta de demostración para enseñar transferencia radiativa en discos de acreción, sin necesidad de ejecutar códigos Monte Carlo pesados.
-- **Análisis de AGN**: aunque el grid actual es para CVs, la metodología se extiende a AGN (según la publicación en preparación de Wallis et al. 2026), por lo que el emulador puede servir de base para futuras versiones.
+- Ajuste de parámetros físicos de variables cataclísmicas: el emulador evalúa el modelo directo en milisegundos, permitiendo cadenas MCMC o nested sampling con decenas de miles de evaluaciones por objeto, algo inviable con SIROCCO completo.
+- Generación de librerías espectrales sintéticas: producción masiva de espectros sobre rejillas de parámetros para comparar poblaciones de CV o construir plantillas de ajuste.
+- Análisis de campañas espectroscópicas: ajuste sistemático de cientos de espectros de sondeos (por ejemplo, SDSS) sin necesidad de un clúster dedicado por objeto.
+- Docencia y prototipado: exploración interactiva de cómo cambia el espectro al variar parámetros del viento sin esperar horas de simulación.
+- Validación de SIROCCO: comparación rápida entre la salida completa y la emulada para detectar regiones del espacio de parámetros donde el emulador falla.
+- Integración en pipelines de reducción y análisis: al ser un paquete Python con licencia GPL-3.0, puede incorporarse en flujos de análisis astronómico abiertos que ya usen el ecosistema SIROCCO.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los artículos de referencia (Matthews et al. 2024 y Wallis et al. 2026, en preparación) presentarán validaciones del emulador frente a simulaciones SIROCCO completas, pero esos datos no están accesibles en la documentación pública del modelo. No se puede comparar con otros emuladores espectrales porque no se han facilitado métricas cuantitativas (error medio, chi-cuadrado, etc.).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible, pero el tamaño del repo (0,08 GB) sugiere que el modelo es ligero y probablemente ejecutable en CPU sin GPU.
-- **GPU recomendada**: no se especifica; se puede ejecutar en CPU estándar para la mayoría de casos.
-- **Compatibilidad con GPU de consumo**: probablemente sí, si la implementación permite aceleración con GPU, pero no está documentado.
-- **Opciones de despliegue**: el paquete `speculate` se distribuye como librería Python; se puede usar en entornos Jupyter, scripts de análisis, o en pipelines de reducción de datos astronómicos.
-- **Latencia y rendimiento**: no hay cifras publicadas, pero la finalidad del emulador es precisamente reducir el tiempo de inferencia de horas a segundos o milisegundos.
+- Almacenamiento: el repositorio ocupa 0,1 GB, por lo que cabe en cualquier disco local.
+- VRAM: no disponible; el tamaño del modelo no se especifica, pero por el tamaño del repositorio es probable que quepa en GPU de consumo, aunque esto no está confirmado por el autor.
+- GPU recomendadas: no disponible.
+- Despliegue: el proyecto se distribuye como paquete Python asociado a SPECULATE (GitHub `sirocco-rt/speculate`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; la motivación del proyecto es precisamente reducir el coste frente a la simulación Monte Carlo, pero no se publican cifras concretas en la model card.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros emuladores espectrales astronómicos en la información proporcionada. En la literatura existen emuladores para otros códigos de transferencia radiativa (p. ej., Cloudy o TURBOSPEC), pero no se han publicado comparaciones cuantitativas con este modelo. La comparativa sería relevante en términos de precisión y velocidad, pero esos datos no están disponibles.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sirocco-rt/speculate_cv_emulators | Emulador de espectros de vientos de disco | no disponible | no aplica | GPL-3.0 | Hugging Face |
+| SIROCCO (código original) | Monte Carlo de transferencia radiativa | no aplica | no aplica | ver repositorio | GitHub |
+| Emuladores de espectros estelares (por ejemplo, familias tipo "neural spectral emulator") | Redes sobre rejillas sintéticas | variable | no aplica | variable | variable |
+
+No se dispone de una comparación cuantitativa con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Modelo aproximado**: el emulador proporciona una aproximación de los espectros de SIROCCO; no sustituye a la simulación completa en casos de precisión crítica.
-- **Rango de validez**: solo es válido dentro del espacio de parámetros cubierto por los grids de entrenamiento (`speculate_cv_bl_grid_v87f` y `speculate_cv_no-bl_grid_v87f`); extrapolar fuera de estos rangos puede producir resultados erróneos.
-- **Idioma**: la documentación y el modelo están en inglés; no hay soporte multilingüe.
-- **Licencia**: GPL-3.0, que permite uso comercial pero obliga a publicar cualquier derivado bajo la misma licencia y a incluir el código fuente.
-- **Dependencia de la calidad del grid**: la precisión del emulador depende de la densidad y cobertura del grid de espectros sintéticos; grids escasos pueden llevar a errores en regiones no muestreadas.
-- **Estado de desarrollo**: los artículos de publicación están en preparación (2026), por lo que la herramienta puede cambiar sin aviso en versiones futuras.
+- La model card no documenta sesgos, errores de generalización ni regiones de validez del emulador; hay que consultar el artículo de Wallis et al. (2026) antes de usarlo en producción científica.
+- Riesgo de extrapolación: al ser un emulador entrenado sobre rejillas concretas, fuera del espacio de parámetros cubierto por `speculate_cv_bl_grid_v87f` y `speculate_cv_no-bl_grid_v87f` las predicciones pueden ser poco fiables.
+- La licencia GPL-3.0 es copyleft fuerte: integrar el código en software propietario obliga a liberar el conjunto bajo la misma licencia.
+- El modelo solo está documentado en inglés y orientado a un dominio muy específico (astrofísica de vientos de disco en CV); no es reutilizable fuera de ese ámbito.
+- No hay métricas publicadas de error del emulador en la información disponible, por lo que no se puede evaluar su precisión sin acudir al paper.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere una adopción todavía muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sirocco-rt/speculate_cv_emulators
-- Repositorio GitHub de Speculate: https://github.com/sirocco-rt/speculate
-- Documentación de Speculate (ReadTheDocs): https://sirocco-rt.readthedocs.io/en/latest/speculate.html
-- Código SIROCCO: https://github.com/sirocco-rt/sirocco
-- Artículo de SIROCCO (Matthews et al. 2024): DOI: 10.1093/mnras/stae2677
+- Dataset con bl: https://huggingface.co/datasets/Sirocco-rt/speculate_cv_bl_grid_v87f
+- Dataset sin bl: https://huggingface.co/datasets/Sirocco-rt/speculate_cv_no-bl_grid_v87f
+- Artículo SPECULATE (arXiv): https://arxiv.org/abs/2610.07364v1
+- Repositorio SPECULATE: https://github.com/sirocco-rt/speculate
+- Artículo SIROCCO (Matthews et al. 2024): https://doi.org/10.1093/mnras/stae2677
+- Repositorio SIROCCO: https://github.com/sirocco-rt/sirocco

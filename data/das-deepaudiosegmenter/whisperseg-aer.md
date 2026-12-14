@@ -2,130 +2,95 @@
 
 ## Resumen
 
-WhisperSeg AER es una colección de checkpoints para la segmentación de vocalizaciones animales, publicada por el usuario DAS-DeepAudioSegmenter bajo licencia Apache 2.0. El modelo resuelve la detección de eventos acústicos (dónde empieza y termina cada vocalización) sobre audio de fauna, partiendo de la arquitectura encoder-decoder de Whisper. Todos los checkpoints se distribuyen en un único fichero `.ckpt` compatible con la librería DAS que empaqueta modelo y tokenizador, con pesos en FP16 y vocabulario compactado.
+WhisperSeg AER es una familia de checkpoints para segmentación de vocalizaciones animales derivada de la arquitectura Whisper. La publica el colectivo DAS-DeepAudioSegmenter y se distribuye bajo licencia Apache 2.0. El modelo no transcribe habla ni genera texto libre: su tarea es delimitar en el tiempo eventos acústicos (cantos, llamadas, vocalizaciones) dentro de grabaciones de audio, un problema central en bioacústica, monitorización de fauna y análisis ecológico a gran escala.
 
-La familia cubre varios tamaños: desde el modelo Tiny multiespecie (4 capas de encoder y 4 de decoder, 17,89 M de parámetros, 34,5 MiB) hasta el Large compacto (32/32, 1.477,1 M de parámetros, 2.820,9 MiB), pasando por variantes Base compactas y podadas (6E+6D, 6E+4D, 6E+2D, 6E+1D) y un Small multiespecie (12/12, 202 M de parámetros). El sufijo `cmp` indica compactación de vocabulario y `ms` que el modelo se entrenó sobre datos multiespecie.
+La familia cubre un rango amplio de tamaños, desde un modelo Tiny de 17,89 millones de parámetros y 34,5 MiB hasta un Large compacto de 1.477 millones de parámetros y 2.820,9 MiB. Todos los checkpoints se empaquetan en un único fichero `.ckpt` compatible con DAS que incluye pesos y tokenizador. La compresión se consigue por tres vías: compactación de vocabulario con conversión a FP16 sin reentrenamiento, poda del decodificador sobre un encoder congelado, y adaptación de los modelos Tiny y Small multilingües de Whisper al dominio de segmentación.
 
-La relevancia actual del modelo radica en su orientación a bioacústica y ecología acústica: ofrece segmentadores ligeros desplegables en dispositivos de campo y en CPU, con checkpoints intermedios que permiten ajustar el compromiso entre precisión y coste computacional. El repositorio ocupa 6,7 GB y, en el momento de la consulta, registra 0 descargas y 0 likes, por lo que no cuenta con validación de la comunidad.
+El interés actual reside en que ofrece alternativas de tamaño intermedio para un mismo pipeline de segmentación, lo que permite ajustar el coste computacional al hardware disponible sin cambiar de framework. Los checkpoints Tiny y Small están entrenados en datos multiespecie y no incluyen adaptación específica al ruiseñor, por lo que su comportamiento en especies no vistas requiere validación empírica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder tipo Whisper, adaptado a segmentación de eventos acústicos |
-| Parametros totales | Variable segun checkpoint: 17,89 M (Tiny) hasta 1.477,1 M (Large compacto); referencias originales de hasta 1.542,0 M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible. La decodificación usa `max_length=128`; la ventana de audio no se especifica en la información disponible |
-| Tipos de cuantizacion | FP16 (todos los pesos liberados); no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (no aplica: modelo de audio, no de texto) |
+| Parametros totales | Desde 17,89 M (Tiny) hasta 1.477,1 M (Large compacto); variantes Base de 25,1 a 46,1 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de audio de Whisper; no se explicita en la información) |
+| Tipos de cuantizacion | Pesos en FP16 en todos los checkpoints; no se documentan otras cuantizaciones (GGUF, INT8, etc.) |
+| Idiomas soportados | No disponible (modelo de audio, no de texto; Tiny y Small parten de Whisper multilingüe) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ckpt` compatible con DAS (modelo + tokenizador en un único fichero), pesos FP16 |
+| Formato de pesos | `.ckpt` (modelo y tokenizador empaquetados, compatibles con DAS); referencias originales en `pytorch_model.bin` |
 
 ## Arquitectura y entrenamiento
 
-Todos los checkpoints derivan de la arquitectura Whisper (encoder-decoder) y siguen tres estrategias. La primera es la compactación de Base y Large: se eliminan las filas de vocabulario no utilizadas, se conservan los tokens numéricos y especiales necesarios para la segmentación y se convierten los pesos a FP16, sin reentrenamiento y manteniendo profundidades de encoder y decoder. La segunda es el podado de Base: se congelan las seis capas del encoder y se entrena un decoder de seis, cuatro, dos o una capas sobre el split de entrenamiento del dataset `vad-animals`. La tercera es Tiny y Small: se parte de Whisper Tiny y Whisper Small multilingües, se adaptan su vocabulario y posiciones de audio a la segmentación y se entrena el decoder con el encoder congelado sobre los mismos datos multiespecie.
+La base es la arquitectura encoder-decoder de Whisper, con profundidades variables según la variante. Las versiones Base y Large compactas conservan las profundidades originales (6/6 y 32/32) y aplican dos transformaciones sin reentrenamiento: eliminación de filas de vocabulario no utilizadas, conservando los tokens numéricos y especiales necesarios para la segmentación, y conversión de pesos a FP16. Las variantes Base podadas mantienen las seis capas del encoder congeladas y entrenan decodificadores de seis, cuatro, dos o una capa sobre el split de entrenamiento del dataset `nccratliri/vad-animals`.
 
-Los datos de entrenamiento provienen del dataset `nccratliri/vad-animals`, de contenido multiespecie. No se indica en la información disponible el número de tokens ni la composición detallada del corpus, ni si se emplearon técnicas de RLHF o DPO (poco habituales en segmentación acústica). Las innovaciones destacables son la compactación de vocabulario y el uso de pesos FP16, que reducen almacenamiento y memoria, y la reducción de profundidad del decoder en las variantes podadas, que abarata la inferencia a costa de cierta pérdida de precisión o de capacidad de transferencia.
-
-Tamaños y estructura por checkpoint:
-
-| Modelo | Encoder / decoder | Parametros (M) | Fichero (MiB) |
-|---|---:|---:|---:|
-| Tiny multiespecie | 4 / 4 | 17,89 | 34,5 |
-| Animal VAD Base · referencia original | 6 / 6 | 72,1 | 275,1 |
-| Animal VAD Base · compacto | 6 / 6 | 46,1 | 89,5 |
-| Base 6E+6D · reentrenado | 6 / 6 | 46,1 | 88,3 |
-| Base 6E+4D | 6 / 4 | 37,7 | 72,3 |
-| Base 6E+2D | 6 / 2 | 29,3 | 56,2 |
-| Base 6E+1D | 6 / 1 | 25,1 | 48,2 |
-| Small multiespecie | 12 / 12 | 202,00 | 385,8 |
-| Animal VAD Large · referencia original | 32 / 32 | 1.542,0 | 5.882,8 |
-| Animal VAD Large · compacto | 32 / 32 | 1.477,1 | 2.820,9 |
-| Large multiespecie · referencia original | 32 / 32 | 1.542,0 | 5.882,8 |
-| Large multiespecie · compacto | 32 / 32 | 1.477,1 | 2.820,9 |
+Los modelos Tiny y Small parten de `openai/whisper-tiny` y `openai/whisper-small`, adaptan su vocabulario y posiciones de audio a la tarea de segmentación y entrenan el decodificador con el encoder congelado sobre datos multiespecie, conservando las profundidades completas (4/4 y 12/12). La información disponible no detalla el número de tokens de entrenamiento ni la composición completa del dataset, más allá de su carácter multiespecie y de la ausencia del ruiseñor en los datos de entrenamiento. Tampoco se documenta el uso de RLHF o DPO, algo esperable en un modelo discriminativo de segmentación y no de generación abierta.
 
 ## Capacidades
 
-- Segmentación de vocalizaciones animales: detecta eventos acústicos y sus límites temporales en audio de fauna.
-- Salida de eventos con marcas temporales, evaluados con emparejamiento uno a uno a IoU >= 0,5.
-- Funcionamiento multiespecie: la evaluación multiespecie agregada abarca cuatro especies distintas.
-- Variantes de tamaño ajustables: Tiny, Base compacto, Base podado (6E+4D, 6E+2D, 6E+1D), Small y Large compacto, para equilibrar precisión y coste.
-- Ejecución en CPU y GPU mediante la librería DAS (`WhisperSegmenter`).
-- Integración en un único fichero `.ckpt` que incluye modelo y tokenizador.
-- No se documenta generación de texto, tool calling, function calling, soporte de agentes, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento (no aplicables o no disponibles).
+- Segmentación temporal de vocalizaciones animales en audio, delimitando eventos acústicos dentro de grabaciones.
+- Elección de tamaño de modelo según compromiso precisión/coste: Tiny (17,89 M), Base podado (25,1 a 46,1 M), Base compacto (46,1 M), Small (202,00 M) y Large compacto (1.477,1 M).
+- Inferencia con decodificación por beams configurable (`num_beams`), número de intentos (`num_trials`), `batch_size` y `max_length`.
+- Procesamiento a 16 kHz con entrada de audio en formato array NumPy.
+- Ejecución en CPU o GPU mediante el parámetro `device`.
+- Transferencia a especies no vistas, con rendimiento variable que el autor recomienda validar con grabaciones representativas.
+- No incluye transcripción de habla, generación de texto, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Monitorización de biodiversidad acústica en campo: desplegar el checkpoint Tiny (34,5 MiB) en grabadoras o dispositivos de bajo consumo para detectar actividad vocal y enviar solo los eventos relevantes, reduciendo almacenamiento y transmisión.
-- Ecología acústica a gran escala (monitorización acústica pasiva): procesar grandes volúmenes de grabaciones continuas con un checkpoint intermedio (Base 6E+4D o 6E+2D) para localizar eventos vocales antes de un análisis más costoso.
-- Preprocesado de datasets bioacústicos: usar el modelo como VAD animal para recortar y etiquetar segmentos de audio y alimentar pipelines de anotación o de entrenamiento posteriores.
-- Estudios de etología y conteo de eventos: emplear el checkpoint Large compacto cuando se requiere la máxima precisión sobre grabaciones de referencia, aceptando su mayor coste (2.820,9 MiB de pesos).
-- Análisis de grabaciones largas continuas: segmentar registros extensos (la evaluación incluye un segmento continuo de 600 s con 1.387 eventos) para el estudio de patrones temporales de vocalización.
-- Investigación sobre aves nocturnas (nightingale): usar Base o Large compactos en grabaciones de referencia con alto número de eventos (945 s, 2.870 eventos) para la comparación entre variantes.
-- Evaluación comparativa de compromisos coste-precisión: elegir entre 6E+6D, 6E+4D, 6E+2D y 6E+1D con una grabación representativa del caso real, ya que el rendimiento cambia según lo familiares que resulten los sonidos.
-- Integración en flujos de investigación reproducibles: cargar los checkpoints desde Python con DAS y fijar `batch_size`, `num_beams`, `num_trials` y `max_length` para estandarizar experimentos.
+- Monitorización de fauna con sensores acústicos: desplegar el checkpoint Tiny o Base en grabadoras de campo con recursos limitados para detectar y delimitar vocalizaciones, reduciendo el almacenamiento al conservar solo los segmentos con eventos.
+- Análisis ecológico a gran escala: procesar archivos de audio de horas de duración con el checkpoint Large compacto para obtener marcas temporales de eventos que alimenten índices de actividad acústica por especie.
+- Investigación bioacústica: usar la segmentación como paso previo al etiquetado manual, de modo que los anotadores solo revisen fragmentos candidatos en lugar de la grabación completa.
+- Evaluación de transferencia a nuevas especies: aplicar los checkpoints multiespecie a grabaciones de especies ausentes del entrenamiento (como el ruiseñor) y comparar con un ajuste fino sobre audio etiquetado de desarrollo.
+- Detección de presencia/ausencia en estudios de impacto ambiental: emplear el modelo como filtro de eventos antes de un clasificador de especie, aprovechando que el coste del Base podado es inferior al del Large.
+- Integración en pipelines de investigación reproducibles: cargar el `.ckpt` con DAS y fijar la revisión del checkpoint mediante los checksums SHA256 del `manifest.json` para garantizar resultados repetibles.
+- Prototipado rápido en estaciones de trabajo sin GPU: el checkpoint Tiny, de 34,5 MiB, permite iterar sobre el pipeline de segmentación en CPU antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe un protocolo de evaluación pero el contenido proporcionado se corta antes de mostrar la tabla de puntuaciones.
+La información disponible menciona tablas de evaluación que distinguen transferencia a especie no vista frente a ajuste fino, y señala que la evaluación de precisión con entrada compartida de los modelos Base podados está en proceso de actualización. Sin embargo, no se incluyen los valores numéricos de esas tablas en la información proporcionada.
 
-Protocolo descrito (sin cifras disponibles):
-
-- F1 multiespecie: F1 macro de eventos no ponderado sobre cuatro especies, calculado sobre un subconjunto fijo de 65 ficheros y 920 eventos del split de test de `vad-animals`.
-- F1 de ruiseñor (nightingale): agrega los recuentos de eventos dentro de cada grabación de test.
-- Emparejamiento de eventos uno a uno con IoU >= 0,5.
-- Configuración de inferencia: `batch_size=1`, tres ensayos de inferencia, cuatro haces y `max_length=128`.
-- Segmentos de test de ruiseñor: 945 s (2.870 eventos) para la comparación Base/Large; 189 s (530 eventos) para Tiny/Small; 600 s (primeros diez minutos continuos de la grabación de otro pájaro, 1.387 eventos) para Tiny/Small.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (solo pesos FP16, sin activaciones): Tiny ~35 MB; Base compacto ~90 MB; Small ~386 MiB; Large compacto ~2.820,9 MiB (~2,8 GB). Las referencias originales Large alcanzan 5.882,8 MiB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede alojar la variante Large compacta; para Tiny, Base y Small basta con GPUs de gama de entrada. No se indican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Cabe en GPU de consumo: sí. Tiny, Base y Small caben en cualquier GPU moderna, y Large compacto cabe en GPUs de consumo con >= 4-6 GB.
-- CPU: viable, al menos para Tiny; el ejemplo de la model card ejecuta `WhisperSegmenter(..., device="cpu")`.
-- Opciones de despliegue: librería DAS (paquete `das` en PyPI) sobre PyTorch, con selección de `device` (CPU o GPU). vLLM, llama.cpp, Ollama y TGI no se mencionan y no aplican a este formato `.ckpt`.
-- Latencia y throughput: no disponible.
-- Requisito adicional: usar una versión de DAS que incluya la corrección de memoria de generación de Whisper.
+- VRAM estimada: no disponible de forma explícita; como referencia de magnitud, los pesos van de 34,5 MiB (Tiny) a 2.820,9 MiB (Large compacto) en FP16, a lo que hay que sumar activaciones y memoria del decodificador durante la generación.
+- GPU recomendadas: no disponibles en la información. Por tamaño de pesos, el Tiny y las variantes Base podadas son candidatos claros a GPU de consumo; el Large compacto requiere GPU de mayor memoria.
+- GPU de consumo: el Tiny (34,5 MiB) y el Base 6E+1D (48,2 MiB) caben con holgura en cualquier GPU de consumo moderna e incluso en CPU.
+- Opciones de despliegue: el paquete DAS de PyPI mediante la clase `WhisperSegmenter`, con parámetros `device`, `batch_size`, `num_beams` y `max_length`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con un modelo de audio y no de texto.
+- Latencia y throughput: no disponibles. El autor indica que los modelos más pequeños reducen el coste de inferencia, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-Comparativa interna entre los checkpoints liberados (única información disponible):
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WhisperSeg AER Tiny | 17,89 M | No disponible | Segmentación de vocalizaciones animales | Apache 2.0 | Hugging Face (DAS-DeepAudioSegmenter) |
+| WhisperSeg AER Base compacto | 46,1 M | No disponible | Segmentación de vocalizaciones animales | Apache 2.0 | Hugging Face (DAS-DeepAudioSegmenter) |
+| WhisperSeg AER Large compacto | 1.477,1 M | No disponible | Segmentación de vocalizaciones animales | Apache 2.0 | Hugging Face (DAS-DeepAudioSegmenter) |
+| nccratliri/whisperseg-base-animal-vad | 72,1 M | No disponible | Segmentación de vocalizaciones animales | No disponible | Hugging Face (referencia original) |
+| nccratliri/whisperseg-animal-vad | 1.542,0 M | No disponible | Segmentación de vocalizaciones animales | No disponible | Hugging Face (referencia original) |
 
-| Checkpoint | Encoder / decoder | Parametros (M) | Fichero (MiB) | Notas |
-|---|---:|---:|---:|---|
-| Tiny multiespecie | 4 / 4 | 17,89 | 34,5 | El más pequeño; entrenado sobre datos multiespecie; menor precisión que Small |
-| Base compacto | 6 / 6 | 46,1 | 89,5 | Conversión sin reentrenamiento; precisión casi idéntica al original |
-| Base 6E+6D | 6 / 6 | 46,1 | 88,3 | Decoder reentrenado sobre `vad-animals` |
-| Base 6E+4D | 6 / 4 | 37,7 | 72,3 | Mantiene casi el mismo F1 multiespecie que 6E+6D |
-| Base 6E+2D | 6 / 2 | 29,3 | 56,2 | Mantiene casi el mismo F1 multiespecie que 6E+6D |
-| Base 6E+1D | 6 / 1 | 25,1 | 48,2 | El más reducido de la familia Base podada |
-| Small multiespecie | 12 / 12 | 202,00 | 385,8 | Mejora la precisión de Tiny a mayor coste |
-| Large compacto | 32 / 32 | 1.477,1 | 2.820,9 | Mayor capacidad; referencia original de 1.542,0 M |
-
-Modelos alternativos externos: no disponible en la información proporcionada. Las referencias originales enlazadas (`nccratliri/whisperseg-base-animal-vad`, `nccratliri/whisperseg-animal-vad`, `nccratliri/whisperseg-large-ms`) se incluyen solo para comparación y no forman parte de los ficheros de esta release.
+Las referencias originales de `nccratliri` se incluyen como controles de comparación de tamaño y no como alternativas de otro desarrollador. No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los modelos Tiny y Small liberados están entrenados sobre datos multiespecie y no tienen adaptación específica a ruiseñor (nightingale).
-- El rendimiento sobre sonidos poco familiares varía más que sobre las especies de entrenamiento; la propia model card recomienda elegir el checkpoint con una grabación de test representativa del caso de uso.
-- Los checkpoints podados (6E+4D, 6E+2D, 6E+1D) reducen tamaño y coste de inferencia, pero pueden perder precisión o capacidad de transferencia respecto a los de seis capas.
-- La compactación de vocabulario elimina filas no utilizadas; está pensada para segmentación y no se documenta su comportamiento en otras tareas.
-- Riesgo de alucinación: no aplica como generación de texto; el riesgo equivalente es la detección de falsos positivos o falsos negativos de eventos. El emparejamiento uno a uno a IoU >= 0,5 puede penalizar eventos solapados.
-- No se documentan sesgos conocidos ni comportamiento por idioma (es un modelo de audio).
-- La evaluación multiespecie se realiza sobre cuatro especies y un subconjunto fijo (65 ficheros, 920 eventos); la generalización a otras especies o entornos no está cuantificada en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, con las obligaciones habituales de la licencia (atribución y conservación de avisos). Las referencias upstream pueden tener condiciones propias.
-- Se requiere una versión reciente de DAS con la corrección de memoria de generación de Whisper para evitar problemas de memoria.
-- El repositorio registra 0 descargas y 0 likes, por lo que carece de validación externa de la comunidad en el momento de la consulta.
-- El significado de las siglas AER no se especifica en la información disponible.
+- Los modelos Tiny y Small están entrenados en datos multiespecie y no tienen adaptación específica al ruiseñor; su rendimiento en esa especie debe medirse, no asumirse.
+- El rendimiento en sonidos no familiares varía más que en especies representadas en el entrenamiento; el autor recomienda elegir el checkpoint con una grabación de prueba representativa de la aplicación real.
+- La poda del decodificador implica cierta pérdida de precisión o de capacidad de transferencia respecto a las variantes completas; la evaluación de precisión con entrada compartida de los Base podados está pendiente de actualización.
+- Los modelos Tiny y Small no aíslan el efecto de la compresión frente a un WhisperSeg original de igual tamaño, ya que son segmentadores entrenados desde cero sobre esa base.
+- No se documentan sesgos demográficos o de otro tipo, ni tasas de alucinación; en un modelo de segmentación el riesgo relevante es la detección de falsos positivos o la omisión de eventos, no la generación de texto inventado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia de los datos de entrenamiento (`nccratliri/vad-animals`) y de los modelos base de OpenAI antes de un despliegue en producción.
+- Es necesario usar una versión reciente de DAS que incluya la corrección de memoria en la generación de Whisper; versiones antiguas pueden fallar.
+- El cambio de configuración de generación del 2026-11-09 fija `language = "en"` y es solo de metadatos; las tablas de evaluación conservan mediciones anteriores a ese cambio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DAS-DeepAudioSegmenter/whisperseg-aer
-- Dataset utilizado: https://huggingface.co/datasets/nccratliri/vad-animals
-- Modelo base: https://huggingface.co/nccratliri/whisperseg-base-animal-vad
-- Modelo base: https://huggingface.co/nccratliri/whisperseg-animal-vad
-- Modelo base: https://huggingface.co/nccratliri/whisperseg-large-ms
-- Modelo base: https://huggingface.co/openai/whisper-tiny
-- Modelo base: https://huggingface.co/openai/whisper-small
-- Librería DAS: https://pypi.org/project/das/
-- Manifiesto del repositorio (checksums SHA256, revisiones, tamaños de vocabulario y precisión de pesos): `manifest.json` dentro del repositorio del modelo.
+- Dataset de entrenamiento: https://huggingface.co/datasets/nccratliri/vad-animals
+- Modelo base de referencia (Base Animal VAD): https://huggingface.co/nccratliri/whisperseg-base-animal-vad
+- Modelo base de referencia (Animal VAD Large): https://huggingface.co/nccratliri/whisperseg-animal-vad
+- Modelo base de referencia (Large multispecies): https://huggingface.co/nccratliri/whisperseg-large-ms
+- Whisper Tiny de OpenAI: https://huggingface.co/openai/whisper-tiny
+- Whisper Small de OpenAI: https://huggingface.co/openai/whisper-small
+- Paquete DAS en PyPI: https://pypi.org/project/das/

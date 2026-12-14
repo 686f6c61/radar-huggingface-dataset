@@ -2,88 +2,100 @@
 
 ## Resumen
 
-Goblin models es un repositorio de artefactos ONNX que sirve como fuente de descargas para el instalador de modelos de Goblin, un compositor basado en nodos acelerado por GPU desarrollado por rotoshake. El repositorio contiene tres grupos de modelos: re-exportaciones de SAM2 para propagación de video, una versión de ViTMatte con los operadores Einsum reescritos como MatMul, y un espejo de los archivos ONNX de SAM2 en modo imagen. El objetivo principal es que cada versión de Goblin fije exactamente los artefactos con los que fue probada, en lugar de seguir la rama main de los proyectos upstream.
+Goblin models no es un modelo de lenguaje, sino un repositorio de artefactos ONNX que el compositor nodal acelerado por GPU [Goblin](https://github.com/rotoshake/Goblin) descarga durante su instalación. El autor, glowskeleton, publica aquí los ficheros exactos contra los que se ha probado cada versión del compositor, de modo que una versión concreta de Goblin fija sus dependencias en lugar de seguir la rama `main` de los proyectos upstream. El repositorio agrupa cuatro familias de modelos de visión por computador: propagación de vídeo con SAM2, matting con ViTMatte, interpolación de fotogramas con RIFE 4.25 y un espejo de los ficheros de imagen de SAM2.
 
-La relevancia de este repositorio radica en que resuelve dos problemas técnicos concretos: por un lado, `facebook/sam2.1-hiera-tiny` no publica una exportación ONNX de la ruta de video, por lo que Goblin produce la suya propia con una reescritura del RoPE para manejar tensores complejos que ONNX no puede representar. Por otro lado, ViTMatte contiene 24 nodos Einsum que impiden su ejecución en CoreML y causan resultados incorrectos en DirectML, por lo que se reescriben como MatMul con difusión. El resultado es bit-idéntico en CPU y habilita aceleración por hardware en más proveedores.
+La relevancia técnica del repositorio está en los re-exports y reescrituras de grafos que contiene, no en los pesos originales. SAM2 no dispone de exportación ONNX pública de su ruta de vídeo, por lo que el autor ha reescrito el RoPE de valores complejos a valores reales y ha añadido la salida `obj_ptr` que la propagación necesita. ViTMatte se ha reescrito sustituyendo 24 nodos `Einsum` por `MatMul` con broadcasting para poder ejecutarse en CoreML y DirectML sin corromper el resultado. RIFE 4.25 se exporta devolviendo los campos `flow` y `mask` en lugar del fotograma final, lo que permite aplicar el warp sobre los fotogramas lineales en coma flotante originales.
+
+El repositorio ocupa 0,8 GB, no declara pipeline ni idiomas y se distribuye bajo licencia Apache 2.0, con artefactos derivados que conservan sus licencias upstream (Apache 2.0 para SAM2 de Meta, MIT para RIFE de hzwer). No contiene parámetros de lenguaje, contexto ni capacidades de generación de texto: es infraestructura de inferencia visual para postproducción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SAM 2.1 Hiera-Tiny (video e imagen) + ViTMatte Small (composición de mattes) |
-| Parametros totales | no disponible |
+| Arquitectura | No es un modelo único: SAM2 (Hiera), ViTMatte (ViT + decoder), RIFE 4.25 (IFNet), exportados a ONNX |
+| Parametros totales | no disponible (repositorio de artefactos, 0,8 GB en total) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos de vision, sin contexto textual) |
-| Tipos de cuantizacion | no disponible (solo exportaciones ONNX, sin cuantizacion documentada) |
-| Idiomas soportados | no aplica (modelos de vision) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (safetensors no aplica; los pesos constantes se exportan como archivos `.f32`) |
+| Longitud de contexto | no aplica (modelos de visión; RIFE admite H y W dinámicos múltiplos de 64) |
+| Tipos de cuantizacion | no disponible; los pesos se distribuyen en ONNX (se citan tensores constantes en `*.f32`) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | Apache 2.0 (repositorio); SAM2 Apache 2.0, RIFE MIT, ViTMatte según `hustvl/vitmatte-small-composition-1k` |
+| Formato de pesos | ONNX; tensores constantes en ficheros `.f32` |
+| Libreria declarada | sam2 |
+| Tamano del repositorio | 0,8 GB |
+| Fecha de creacion / actualizacion | 2026-08-21 / 2026-11-30 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene modelos entrenados desde cero, sino artefactos derivados y re-exportados de dos modelos existentes. El grupo `sam2-video/` contiene tres exportaciones ONNX producidas especificamente para Goblin: `memory_attention.onnx`, `memory_encoder.onnx` y `prompt_encoder_mask_decoder.onnx`. La primera requirió una reescritura de la atencion RoPE de valor real, porque los tensores complejos de SAM2 no tienen representación en ONNX. La tercera es una re-exportación que incluye la salida `obj_ptr` que la propagación de video necesita, algo que la compilación upstream no ofrece.
+El repositorio no entrena ningún modelo: redistribuye y transforma artefactos existentes. La carpeta `sam2-video/` contiene re-exports del checkpoint `facebook/sam2.1-hiera-tiny` para la ruta de vídeo: `memory_attention.onnx` requiere una reescritura del RoPE a valores reales porque los tensores complejos de SAM2 no tienen representación en ONNX; `memory_encoder.onnx` es el export del codificador de memoria; y `prompt_encoder_mask_decoder.onnx` es un re-export que incorpora la salida `obj_ptr`, los cuatro tokens de máscara y el prompt denso `input_masks`. Este decoder sustituye al upstream, que carece de `obj_ptr` y por tanto no permite la propagación en vídeo.
 
-El grupo `vitmatte/` toma el modelo `Xenova/vitmatte-small-composition-1k` y reescribe sus 24 nodos Einsum (12 de tipo `bhwc,hkc->bhwk` y 12 de tipo `bhwc,wkc->bhwk`, correspondientes al bias de posicion relativa descompuesto de ViT) como broadcastingaciones MatMul. Esta reescritura es bit-idéntica en el execution provider de CPU (diferencia máxima absoluta de 0.000e+00 sobre entradas aleatorias) y no introduce operadores nuevos ni cambios de opset. La herramienta que lo genera, `tools/ml/rewrite_vitmatte_einsum.py`, se niega a emitir un modelo cuya salida se desvíe más de 1e-4.
-
-El grupo `sam2-upstream/` es un espejo byte-a-byte de los archivos ONNX de `onnx-community/sam2.1-hiera-tiny-ONNX`, para que la instalación sea autocontenida y no pueda cambiar si el repositorio upstream hace un force-push. Los pesos de ViTMatte derivan de `hustvl/vitmatte-small-composition-1k`; los de SAM2 son Apache 2.0 de Meta.
+La carpeta `vitmatte/` contiene `model.onnx`, derivado de `Xenova/vitmatte-small-composition-1k`, con sus 24 nodos `Einsum` (12 de tipo `bhwc,hkc->bhwk` y 12 de tipo `bhwc,wkc->bhwk`, correspondientes al sesgo de posición relativa descompuesto del ViT) reescritos como `MatMul` con broadcasting. La reescritura es bit-idéntica en el execution provider de CPU (diferencia absoluta máxima de 0,000e+00 sobre entradas aleatorias), no introduce operadores nuevos ni cambia el opset, y la herramienta que la genera rechaza emitir un modelo cuya salida derive más de 1e-4. La carpeta `rife/` contiene `interp_model.onnx`, exportación de Practical-RIFE 4.25 desde los pesos oficiales `flownet_v4.25.pkl`, que devuelve `flow` con forma `[1,4,H,W]` (desplazamientos de fotograma 0 a t en `xy` y de fotograma 1 a t en `zw`) y `mask` con forma `[1,1,H,W]` (peso del lado del fotograma 0, con sigilo aplicado). Las entradas son `img0` e `img1` en `[1,3,H,W]`, sRGB en rango 0..1 con H y W múltiplos de 64, y `timestep` en `[1,1,1,1]`. Como RIFE 4.x no tiene red de refinamiento, la salida del modelo es exactamente `warp(img0, flow.xy) * mask + warp(img1, flow.zw) * (1 - mask)`, y el export verifica que los campos reconstruyen el fotograma de IFNet de forma bit-idéntica. La carpeta `sam2-upstream/` es un espejo byte a byte de `onnx-community/sam2.1-hiera-tiny-ONNX` para que la instalación sea autocontenida.
 
 ## Capacidades
 
-- Segmentación de imágenes mediante SAM 2.1 en modo imagen (espejo de la exportación comunitaria).
-- Propagación de máscaras en video mediante SAM 2 con memoria temporal, gracias a la re-exportación que incluye `obj_ptr` y los cuatro tokens de máscara.
-- Matting de imágenes (extracción de primer plano con alpha) mediante ViTMatte, con la reescritura de Einsum que permite ejecución en CoreML y DirectML sin errores.
-- Ejecución en múltiples proveedores de ejecución ONNX: CPU, CoreML y DirectML, seleccionados automáticamente por Goblin según el contenido del grafo.
-- Sin dependencias de texto: no hay generación de lenguaje, tool calling ni capacidades multilingües.
+- Segmentación y propagación de máscaras en vídeo mediante SAM2, con prompt de máscara densa (`input_masks`) y salida `obj_ptr` para propagación entre fotogramas.
+- Segmentación de imagen en modo prompt con el decoder original de la comunidad (`sam2-upstream/`).
+- Matting de composición (extracción de alfa con detalle fino de pelo y bordes) con ViTMatte small.
+- Interpolación de fotogramas con RIFE 4.25 devolviendo campos de flujo y máscara en lugar de fotograma final.
+- Ejecución en CoreML y DirectML gracias a la eliminación de `Einsum` en ViTMatte.
+- Warp a resolución completa sobre fotogramas lineales en coma flotante, lo que preserva altas luces HDR y canal alfa.
+- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- **Composición de video en Goblin**: el nodo de segmentación de SAM2 puede rastrear objetos a lo largo de una secuencia de frames usando la propagación de video, lo que permite aislar actores o objetos móviles para composición sin rotoscopia manual.
-- **Matting de alta calidad en flujos de composición**: ViTMatte extrae mattes de primer plano con bordes finos (cabello, pelaje), y la reescritura de Einsum permite ejecutarlo en GPU con DirectML o en Apple Silicon con CoreML, en lugar de quedarse en CPU.
-- **Integración en pipelines de renderizado**: al ser ONNX, los modelos se pueden cargar con el runtime de ONNX dentro de Goblin o en scripts Python externos, facilitando la automatización de tareas de rotoscopia y matting en producción.
-- **Validación de compatibilidad de modelos**: el repositorio sirve como referencia fija de artefactos probados, lo que permite a los usuarios de Goblin verificar que su instalación usa exactamente los archivos testados, evitando regresiones por cambios upstream.
-- **Investigación en exportación ONNX**: los artefactos `sam2-video/` documentan cómo resolver la falta de soporte ONNX para tensores complejos en SAM2, y el grupo `vitmatte/` demuestra una estrategia de reescritura de operadores para sortear limitaciones de ejecución en CoreML y DirectML.
-- **Despliegue de segmentación en entornos sin GPU**: la reescritura de ViTMatte es bit-idéntica en CPU, lo que permite ejecutar matting con resultados exactos en máquinas sin aceleración, manteniendo la compatibilidad con proveedores acelerados cuando estén disponibles.
+- Rotoscopia automática en postproducción: SAM2 en modo vídeo propaga una máscara inicial a lo largo de un plano, usando `obj_ptr` y los cuatro tokens de máscara para mantener la coherencia temporal entre fotogramas.
+- Extracción de alfa para composición: ViTMatte small genera mattes de alta calidad sobre recortes de pelo, cristal o humo, y la reescritura de `Einsum` permite ejecutarlo en GPU mediante CoreML o DirectML en lugar de quedarse en CPU.
+- Retimado de planos (speed ramps): RIFE 4.25 interpolando fotogramas intermedios con `timestep` continuo, aplicando el warp sobre los fotogramas lineales originales para conservar el rango dinámico HDR.
+- Aumento de cadencia de material rodado a 24 fps hacia 60 fps para entregas deportivas o de movimiento rápido, con control del peso de mezcla mediante la máscara sigmoide del modelo.
+- Limpieza de máscaras en flujos de VFX: el prompt denso `input_masks` permite corregir una máscara manual fotograma a fotograma y dejar que SAM2 la propague, reduciendo el trabajo de roto manual.
+- Integración en pipelines de compositor nodal: al estar todo en ONNX y fijado por versión de Goblin, un estudio puede empaquetar una instalación reproducible sin depender de cambios en los repositorios upstream.
+- Prototipado de herramientas de segmentación en aplicaciones de escritorio: el espejo `sam2-upstream/` permite una instalación autocontenida que no se rompe si el repositorio de la comunidad recibe un force-push.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de rendimiento, latencia ni comparativas con otros modelos. La única métrica documentada es la verificación de bit-idéntica (diferencia máxima absoluta 0.000e+00) entre la reescritura de ViTMatte y el modelo original en CPU, y el umbral de 1e-4 de desviación que la herramienta de reescritura impone.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta verificaciones de equivalencia numérica de los exports: ViTMatte con diferencia máxima de 0,000e+00 en CPU y tolerancia de 1e-4 en la herramienta de reescritura; RIFE con reconstrucción bit-idéntica del fotograma de IFNet (0,000e+00) y comprobación frente a PyTorch a tamaños distintos del trazado. Se menciona además que CoreML fragmentaba ViTMatte en unas 51 particiones sin ganancia sobre CPU, y que DirectML tiene un bug documentado de resultados incorrectos con `Einsum` (onnxruntime#19837).
 
 ## Requisitos de hardware
 
-- Los modelos son ONNX, por lo que pueden ejecutarse en cualquier runtime compatible (ONNX Runtime, CoreML, DirectML).
-- El modelo ViTMatte reescrito puede ejecutarse en CPU sin pérdida de exactitud, según la documentación del repositorio.
-- SAM2 en modo imagen requiere una GPU con suficiente VRAM para el procesamiento de imágenes; los tamaños exactos de VRAM no se documentan en el repositorio.
-- La propagación de video de SAM2 requiere memoria adicional para el almacenamiento de los estados de memoria y atención, aunque no se especifican cifras.
-- CoreML (Apple Silicon) y DirectML (Windows con GPU compatible) son soportados para ViTMatte tras la reescritura; antes de la reescritura, CoreML particionaba el grafo en ~51 particiones sin aceleración, y DirectML producía resultados incorrectos.
-- Goblin es el frontend principal, pero los archivos ONNX se pueden usar con cualquier runtime ONNX Runtime.
-- No se proporcionan datos de latencia ni throughput en la información disponible.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 0,8 GB y los modelos son ligeros (SAM2.1 Hiera tiny, ViTMatte small, RIFE 4.25), por lo que se espera que quepan en GPUs de consumo, aunque no se publican cifras.
+- GPU recomendadas: no disponibles; el diseño apunta a aceleración por GPU mediante CoreML (Apple) y DirectML (Windows), además del execution provider de CPU de ONNX Runtime.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de los modelos y del repositorio, sin cifras publicadas.
+- Opciones de despliegue: ONNX Runtime con execution providers CPU, CoreML y DirectML; integración nativa en el compositor Goblin. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a estos modelos.
+- Latencia y throughput: no disponibles. La model card solo indica que la reescritura de ViTMatte evita el particionado de CoreML y el fallo de DirectML, sin métricas de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Licencia | Formato | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `glowskeleton/goblin-models` (este) | SAM2.1 Hiera-Tiny + ViTMatte Small | N/A (vision) | Apache 2.0 | ONNX | Re-exportaciones con fixes para video y CoreML/DirectML |
-| `onnx-community/sam2.1-hiera-tiny-ONNX` | SAM2.1 Hiera-Tiny | N/A (vision) | Apache 2.0 | ONNX | Exportación comunitaria solo en modo imagen; sin `obj_ptr` |
-| `Xenova/vitmatte-small-composition-1k` | ViTMatte Small | N/A (vision) | Apache 2.0 | ONNX | Contiene Einsum; solo ejecutable en CPU con CoreML/DirectML |
+| Goblin models (este repo) | Artefactos ONNX de SAM2, ViTMatte y RIFE | no disponible | no aplica | Apache 2.0 (MIT para RIFE) | Hugging Face, 0 descargas, 1 like |
+| `facebook/sam2.1-hiera-tiny` | Segmentación de imagen y vídeo (PyTorch) | variante tiny de SAM2.1 | no aplica | Apache 2.0 | Hugging Face, upstream oficial |
+| `onnx-community/sam2.1-hiera-tiny-ONNX` | Export ONNX de SAM2 en modo imagen | variante tiny de SAM2.1 | no aplica | Apache 2.0 | Hugging Face, espejo incluido en este repo |
+| `Xenova/vitmatte-small-composition-1k` | Matting de composición | variante small | no aplica | según repositorio upstream | Hugging Face, base de `vitmatte/model.onnx` |
+| Practical-RIFE 4.25 | Interpolación de fotogramas | no disponible | no aplica | MIT | GitHub (hzwer), base de `rife/interp_model.onnx` |
 
-La diferencia principal es que el repositorio Goblin añade la ruta de video de SAM2 (inexistente en la exportación comunitaria) y la reescritura de Einsum para ViTMatte, que la versión original no tiene. El resto de capacidades de segmentación y matting son equivalentes.
+La diferencia frente a los upstream no está en los pesos sino en las modificaciones de grafo: SAM2 con salida `obj_ptr` y RoPE real, ViTMatte sin `Einsum` y RIFE devolviendo campos en lugar de fotograma.
 
 ## Limitaciones y advertencias
 
-- Los modelos no incluyen una ruta de video SAM2 con soporte ONNX de la comunidad; las exportaciones de `sam2-video/` son producidas por Goblin y podrían no coincidir exactamente con el comportamiento del checkpoint de PyTorch en todos los casos, aunque están verificadas para el uso previsto.
-- El modelo `prompt_encoder_mask_decoder.onnx` de `sam2-upstream/` es el original de la comunidad y no tiene la salida `obj_ptr`; si se usa para propagación de video, la propagación no funcionará. Es necesario usar el archivo de `sam2-video/` para ese caso.
-- ViTMatte original (sin la reescritura) produce resultados incorrectos en DirectML debido a un bug documentado en ONNX Runtime (issue #19837), y en CoreML se particiona en ~51 subgrafos sin aceleración. La reescritura resuelve esto, pero solo está presente en el repositorio Goblin.
-- Los modelos son de visión pura; no tienen capacidades de lenguaje, generación de texto ni tool calling.
-- No se documenta el tamaño total de los pesos ni los requisitos de VRAM por modelo, lo que dificulta estimar el despliegue en hardware concreto.
-- La licencia Apache 2.0 permite uso comercial, pero los pesos de ViTMatte derivan de `hustvl/vitmatte-small-composition-1k`, cuyas condiciones se heredan según lo indicado en el repositorio; se recomienda revisar la licencia de ese modelo original.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que es un proyecto muy reciente o de uso limitado; no hay evidencia de uso en producción más allá de Goblin.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier evaluación como LLM carece de sentido.
+- El repositorio tiene 0 descargas y 1 like, y no declara pipeline ni idiomas; la validación externa es prácticamente nula.
+- Los artefactos están pensados para una versión concreta de Goblin; usarlos fuera del compositor requiere conocer las firmas de entrada y salida documentadas en la model card.
+- SAM2 en modo vídeo depende del decoder re-exportado; el decoder upstream no sirve porque carece de `obj_ptr`.
+- ViTMatte sobre DirectML con el grafo original produce resultados incorrectos de forma silenciosa (bug de `Einsum`), por lo que la reescritura es obligatoria, no opcional.
+- RIFE 4.25 está entrenado sobre sRGB de 8 bits; el warp debe aplicarse sobre los fotogramas lineales originales para no perder altas luces HDR ni alfa.
+- RIFE exige H y W múltiplos de 64 en la entrada.
+- Licencias: el repositorio es Apache 2.0, pero los artefactos derivados conservan la licencia upstream (SAM2 Apache 2.0 de Meta, RIFE MIT de hzwer, ViTMatte según `hustvl/vitmatte-small-composition-1k`); conviene revisar cada una antes de uso comercial.
+- No se publican sesgos, tasas de alucinación ni métricas de calidad subjetiva; la única garantía es la equivalencia numérica de los exports.
+- Al ser un espejo y un re-export, la trazabilidad depende de que el autor mantenga la correspondencia con los checkpoints upstream citados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/glowskeleton/goblin-models
-- Proyecto Goblin (GitHub): https://github.com/rotoshake/Goblin
+- Repositorio en Hugging Face: https://huggingface.co/glowskeleton/goblin-models
+- Proyecto Goblin: https://github.com/rotoshake/Goblin
 - Herramienta de reescritura de ViTMatte: https://github.com/rotoshake/Goblin/blob/main/tools/ml/rewrite_vitmatte_einsum.py
-- Modelo original de ViTMatte: https://huggingface.co/Xenova/vitmatte-small-composition-1k
-- Pesos originales de ViTMatte: https://huggingface.co/hustvl/vitmatte-small-composition-1k
-- Exportación ONNX de SAM2 comunidad: https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX
-- Bug de Einsum en DirectML (ONNX Runtime issue): https://github.com/microsoft/onnxruntime/issues/19837
+- Herramienta de exportación de RIFE: https://github.com/rotoshake/Goblin/blob/main/tools/ml/export_rife_fields.py
+- SAM2.1 Hiera tiny (upstream): https://huggingface.co/facebook/sam2.1-hiera-tiny
+- SAM2.1 Hiera tiny ONNX (comunidad): https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX
+- ViTMatte small composition 1k: https://huggingface.co/Xenova/vitmatte-small-composition-1k
+- Pesos ViTMatte originales: https://huggingface.co/hustvl/vitmatte-small-composition-1k
+- Practical-RIFE: https://github.com/hzwer/Practical-RIFE
+- Bug de `Einsum` en DirectML: https://github.com/microsoft/onnxruntime/issues/19837

@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-sl_si-artur-espeak",
-  "renamed_at": "2026-11-17T04:04:06.458Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-sl_si-artur-espeak",
+  "renamed_at": "2026-12-14T06:28:47.086Z",
   "benchmarks": [],
   "sources": [
     {

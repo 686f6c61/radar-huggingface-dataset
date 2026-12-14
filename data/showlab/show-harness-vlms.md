@@ -2,123 +2,101 @@
 
 ## Resumen
 
-Show-Harness VLMs es una colección de seis adaptadores LoRA publicados por el laboratorio showlab que convierten un modelo de vision-lenguaje (VLM) en un controlador de robot. La interfaz es deliberadamente mínima: el modelo recibe dos vistas de cámara y emite un único token semántico de acción perteneciente a un vocabulario de solo nueve tokens. Cada unidad de acción equivale a una traslación de 2 cm idéntica en todos los montajes, de modo que los datos reales y los simulados pueden mezclarse sin reescalado.
+Show-Harness VLMs es una colección de adaptadores LoRA publicada por el laboratorio showlab (Show Lab, Universidad Nacional de Singapur) que convierten modelos de visión-lenguaje de propósito general en controladores robóticos. El modelo recibe dos vistas de cámara (una vista cenital exocéntrica y una vista en primera persona) y emite un único token semántico de acción, que posteriormente se mapea a movimiento físico. La propuesta central del trabajo es que un VLM agéntico, sin cabeza de acción específica ni arquitectura robótica dedicada, puede actuar como política de manipulación.
 
-El paquete incluye cinco adaptadores entrenados con datos de robot real que solo se diferencian en el backbone (Qwen3.5-0.8B, 2B, 4B y 9B, más gemma-4-E4B-it), lo que lo convierte en una comparativa limpia de escalado de modelo: mismos datos, mismos hiperparámetros. El sexto adaptador es una política de simulación única que cubre simultáneamente los simuladores RoboLab y ManiSkill, en lugar de una política por simulador.
+El repositorio contiene seis adaptadores entrenados sobre cinco backbones distintos: cuatro variantes de Qwen3.5 (0,8B, 2B, 4B y 9B) y Gemma-4-E4B-it, todos con datos de robot real, más un adaptador adicional sobre Qwen3.5-2B entrenado exclusivamente con datos de simulación que cubre dos simuladores (RoboLab y ManiSkill) con una sola política. La normalización de acciones a unidades de 2 cm por eje en todos los robots permite mezclar datos reales y simulados sin reescalado.
 
-El interés actual del proyecto radica en su planteamiento de "solo un agente VLM puede jugar con robots": no se entrena una arquitectura específica de visión-lenguaje-acción, sino que se adapta un VLM genérico mediante LoRA para producir tokens de acción. El repositorio de adaptadores ocupa 1,3 GB, se distribuye bajo licencia Apache-2.0 (salvo el adaptador derivado de Gemma) y requiere el repositorio Show-Harness para el servicio y el despliegue en bucle cerrado.
+La relevancia del proyecto reside en su enfoque de contrato de interfaz: el vocabulario de salida se reduce a nueve tokens, de modo que todos los backbones, incluso el de 0,8B, caben en el conjunto de entrenamiento. Esto desplaza la comparación de curvas de entrenamiento a tasa de éxito en bucle cerrado, una métrica mucho más informativa para robótica. La licencia es Apache-2.0 para los adaptadores Qwen, con la excepción del adaptador Gemma, sujeto a los términos de Google.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre modelos vision-language transformer; el backbone lo aporta el modelo base |
-| Parámetros totales | No aplica al adaptador: pesos LoRA de 87 MB a 346 MB sobre modelos base de 0,8B a 9B (ver tabla de adaptadores) |
-| Parámetros activos | No disponible; no se documenta que los modelos base sean MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible; solo se distribuyen adaptadores en safetensors, sin variantes GGUF, AWQ ni GPTQ documentadas |
-| Idiomas soportados | No disponible; la salida está restringida a un vocabulario de 9 tokens de acción |
-| Licencia | Apache-2.0 en los cinco adaptadores Qwen3.5; `gemma4_e4b` se rige por los Gemma Terms of Use |
-| Formato de pesos | safetensors (adaptadores LoRA), librería `peft` |
-| Tamaño del repositorio | 1,3 GB |
-| Pipeline declarado | image-text-to-text |
-| Descargas / likes | 0 descargas, 9 likes |
-| Fecha de creación / actualización | 2026-09-01 / 2026-09-10 |
+| Arquitectura | LoRA (PEFT) sobre backbones VLM transformer: Qwen3.5 (0,8B, 2B, 4B, 9B) y Gemma-4-E4B-it |
+| Parámetros totales | No disponible como modelo único; depende del backbone (0,8B a 9B en Qwen3.5; Gemma-4-E4B-it) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del backbone; no especificada en la información) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (adaptadores Qwen3.5); Gemma Terms of Use (adaptador gemma4_e4b) |
+| Formato de pesos | safetensors (adaptadores LoRA); incluye chat_template.jinja por carpeta |
 
-Adaptadores incluidos:
-
-| Carpeta | Modelo base | Corpus | Épocas | Tamaño | Licencia |
-|---|---|---|---|---|---|
-| `qwen3_5_0_8b` | Qwen/Qwen3.5-0.8B | real | 40 | 87 MB | Apache-2.0 |
-| `qwen3_5_2b` | Qwen/Qwen3.5-2B | real | 40 | 135 MB | Apache-2.0 |
-| `qwen3_5_4b` | Qwen/Qwen3.5-4B | real | 40 | 260 MB | Apache-2.0 |
-| `qwen3_5_9b` | Qwen/Qwen3.5-9B | real | 40 | 346 MB | Apache-2.0 |
-| `gemma4_e4b` | google/gemma-4-E4B-it | real | 40 | 311 MB | Gemma Terms of Use |
-| `qwen3_5_2b_sim` | Qwen/Qwen3.5-2B | sim | 30 | 135 MB | Apache-2.0 |
+Detalles del adaptador: LoRA con r=64, alpha=128, dropout 0,05, target=all, torre de visión congelada. Tamaños de adaptador entre 87 MB (0,8B) y 346 MB (9B). Tamaño total del repositorio: 1,3 GB.
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores no modifican la arquitectura del backbone: se aplica LoRA con r=64, alpha=128, dropout 0,05 y target en todas las capas, manteniendo congelada la torre de visión. La receta es idéntica en los seis adaptadores: learning rate 1e-4 con scheduler coseno y warmup ratio 0,1, precisión bf16, DeepSpeed ZeRO-2 y batch efectivo de 32. El entrenamiento se realizó con LLaMA-Factory. La salida es un único token semántico sobre un vocabulario de solo nueve tokens, por lo que todos los backbones ajustan sobradamente el conjunto de entrenamiento y la comparación entre ellos debe hacerse por tasa de éxito en bucle cerrado, no por curvas de entrenamiento.
+Cada adaptador es un LoRA aplicado sobre un VLM base con torre de visión congelada. La receta es idéntica para los seis adaptadores: r=64, alpha=128, dropout 0,05, target=all, learning rate 1e-4 con scheduler coseno y warmup ratio 0,1, precisión bf16, DeepSpeed ZeRO-2 y batch efectivo de 32. El entrenamiento se realizó con LLaMA-Factory.
 
-El corpus real consta de 7.933 muestras (5.070 de Franka y 2.863 de AgileX) repetidas durante 40 épocas, lo que da 9.920 pasos. El corpus de simulación consta de 13.753 muestras (7.813 de RoboLab y 5.940 de ManiSkill) durante 30 épocas, es decir 12.900 pasos. Las demostraciones de origen están en Show-Harness-Data: 164 episodios reales (Franka y AgileX, 17 tareas) y 230 simulados (RoboLab y ManiSkill), con cada observación emparejada exactamente con un token de acción. No se documenta en la información disponible el uso de RLHF, DPO ni decodificación especulativa.
+El corpus real consta de 7.933 muestras (5.070 de Franka y 2.863 de AgileX) durante 40 épocas, lo que equivale a 9.920 pasos. El corpus de simulación consta de 13.753 muestras (7.813 de RoboLab y 5.940 de ManiSkill) durante 30 épocas, es decir, 12.900 pasos. Los datos de demostración subyacentes son 164 episodios reales (Franka y AgileX, 17 tareas) y 230 episodios simulados, cada observación emparejada con exactamente un token de acción.
 
-El proyecto hace explícitos dos contratos que fallan en silencio. El primero es la plantilla de chat: cada carpeta incluye un `chat_template.jinja` que reproduce lo que se renderizó durante el entrenamiento, no la plantilla oficial del modelo base; la plantilla oficial de Qwen3.5 emite un bloque de pensamiento vacío tras el turno del asistente incluso con `enable_thinking=false`, mientras que la de entrenamiento no emite nada, de modo que servir la plantilla equivocada mantiene las respuestas pero las saca de distribución. El segundo es la convención de dirección: todas las direcciones siguen la vista cenital exocéntrica del montaje Franka, y como el montaje AgileX observa en primera persona, desplegar allí exige intercambiar `MV_FWD` y `MV_BACK`; Franka y simulación no necesitan conversión.
+La innovación técnica principal es la discretización semántica de la acción: el vocabulario de salida se limita a nueve tokens y cada unidad representa una traslación de 2 cm en cada eje, lo que unifica la escala entre robots reales y simulados. El modelo card advierte de dos contratos que fallan en silencio: el chat template (cada carpeta incluye un `chat_template.jinja` que reproduce el renderizado de entrenamiento, distinto del template oficial de Qwen3.5, que emite un bloque think vacío) y la convención de dirección (todas las direcciones siguen la vista cenital exocéntrica del robot Franka; en AgileX, que observa en primera persona, es necesario intercambiar `MV_FWD` y `MV_BACK`).
 
 ## Capacidades
 
-- Percepción visual con dos vistas de cámara simultáneas como entrada.
-- Salida de un único token semántico de acción, con un vocabulario de solo nueve tokens.
-- Control de robot con unidades de acción normalizadas: cada unidad equivale a 2 cm de traslación en todos los montajes.
-- Ejecución de políticas en bucle cerrado sobre robot real en los montajes Franka y AgileX.
-- Una única política de simulación que cubre ambos simuladores, RoboLab y ManiSkill.
-- Transferencia simulación-a-realidad sin reescalado de acciones, gracias a la unidad común de 2 cm.
-- Escalado de backbone documentado de 0,8B a 9B parámetros con datos e hiperparámetros idénticos.
-- Servicio multi-adaptador sobre un mismo modelo base (Qwen3.5-2B tiene variantes real y sim).
-- No se documentan en la información disponible: tool calling o function calling, razonamiento multi-paso orientado a agentes de texto, generación de texto general, capacidades multilingües, visión general, audio ni modo de pensamiento.
+- Control robótico de manipulación a partir de dos vistas de cámara (entrada image-text-to-text, salida de un token de acción semántico).
+- Política de robot real entrenada sobre datos de Franka y AgileX (17 tareas).
+- Política de simulación única que cubre dos simuladores distintos (RoboLab y ManiSkill) con el mismo adaptador.
+- Comparación controlada de escala de backbone: cinco adaptadores con idénticos datos e hiperparámetros sobre Qwen3.5-0,8B, 2B, 4B, 9B y Gemma-4-E4B-it.
+- Integración con despliegue vLLM mediante el repositorio Show-Harness (lanzamiento, ensamblado de prompt y mapeo token-a-movimiento).
+- Soporte de prompt unificado v3 (todos los adaptadores deben ejecutarse con `--version v3`).
+- Capacidades multilingües: no disponibles en la información.
+- Tool calling, agentes multi-paso, visión general o audio: no documentados para estos adaptadores; el modelo es un controlador de acción, no un asistente conversacional.
 
 ## Casos de uso
 
-- Manipulación robótica real con brazo Franka: el adaptador `qwen3_5_2b` o `qwen3_5_9b` se sirve con vLLM y se conecta a `scripts/run_real_mvtoken.py` con `configs/robot_franka_ft.yaml` para ejecutar tareas de las 17 documentadas (5.070 muestras de entrenamiento proceden de este montaje).
-- Despliegue en el montaje AgileX: al observar en primera persona, requiere intercambiar `MV_FWD` y `MV_BACK` respecto de la convención Franka antes de enviar las acciones al robot.
-- Evaluación en simulación: una sola política (`qwen3_5_2b_sim`) cubre RoboLab y ManiSkill, lo que evita mantener una política por simulador en pipelines de validación.
-- Estudio de escalado de backbone: los cinco adaptadores reales comparten corpus e hiperparámetros, de modo que sirven para medir cómo varía la tasa de éxito en bucle cerrado entre 0,8B, 2B, 4B, 9B y gemma-4-E4B.
-- Mezcla sim-to-real en un mismo entrenamiento: la normalización de 2 cm por unidad permite combinar demostraciones reales y simuladas sin reescalar las acciones, útil cuando faltan episodios reales de una tarea.
-- Servicio de inferencia con vLLM: el script `scripts/serve_vlm.sh` permite levantar el modelo base con uno o varios adaptadores LoRA cargados, seleccionando la política con `--model` y la versión de prompt `--version v3`.
-- Recolección de datos y etiquetado de demostraciones: cada observación debe quedar emparejada con exactamente un token de acción, lo que simplifica la anotación frente a esquemas de acción continua.
-- Investigación sobre VLM como política: permite estudiar si un backbone de propósito general adaptado con LoRA puede sustituir a arquitecturas específicas de visión-lenguaje-acción.
+- Manipulación robótica con Franka: el adaptador `qwen3_5_2b` o `qwen3_5_9b` se sirve con vLLM y actúa como política en bucle cerrado, recibiendo las dos vistas de cámara y emitiendo tokens de acción de 2 cm; es adecuado porque fue entrenado con 5.070 muestras de este robot y la convención de dirección coincide sin conversión.
+- Manipulación con AgileX: se emplea el mismo adaptador real, pero el pipeline debe intercambiar `MV_FWD` y `MV_BACK` antes de mapear el token a movimiento, ya que la cámara de AgileX es en primera persona.
+- Evaluación en simulación antes de despliegue real: el adaptador `qwen3_5_2b_sim` cubre RoboLab y ManiSkill con una sola política, lo que permite validar tareas y prompts en simulación sin entrenar un adaptador por simulador.
+- Estudio de escalado de backbone: los cinco adaptadores reales comparten datos e hiperparámetros, por lo que sirven para medir cómo varía la tasa de éxito en bucle cerrado entre 0,8B, 2B, 4B, 9B y Gemma-4-E4B-it, en lugar de comparar pérdidas de entrenamiento.
+- Investigación en VLM agénticos para robótica: el proyecto demuestra que un VLM sin cabeza de acción dedicada puede controlar un robot, lo que facilita experimentos de prompting, ensamblado de contexto y mapeo de tokens sobre el repositorio Show-Harness.
+- Prototipado con hardware modesto: el adaptador de 0,8B (87 MB) sobre Qwen3.5-0,8B permite iterar en un único servidor con vLLM antes de escalar a backbones mayores.
+- Reentrenamiento con datos propios: la receta LoRA (r=64, alpha=128, target=all, visión congelada) y la normalización a 2 cm por eje permiten añadir nuevos robots o tareas mezclando datos reales y simulados sin reescalado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la comparación entre adaptadores debe hacerse por tasa de éxito en bucle cerrado (closed-loop success rate) y no por curvas de entrenamiento, pero no incluye cifras de esa métrica ni resultados de MMLU, HumanEval, GSM8K u otros benchmarks. Tampoco se proporcionan datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. El modelo card indica explícitamente que la comparación entre adaptadores debe hacerse por tasa de éxito en bucle cerrado, no por curvas de entrenamiento, pero no incluye cifras.
 
 ## Requisitos de hardware
 
-- El adaptador en sí es pequeño: entre 87 MB y 346 MB en safetensors. El coste real de memoria lo determina el modelo base, que debe cargarse junto al adaptador.
-- Estimación de VRAM para inferencia en bf16 (sin cuantizar el backbone, incluyendo torre de visión y caché KV): en torno a 4-6 GB para el backbone de 0,8B, 8-10 GB para el de 2B, 12-16 GB para el de 4B y 22-28 GB para el de 9B. Son estimaciones por tamaño de parámetros, no cifras publicadas por el autor.
-- `gemma4_e4b` no permite estimar VRAM con los datos disponibles, ya que no se documenta el total de parámetros del modelo base.
-- GPU de consumo: los adaptadores de 0,8B y 2B son viables en tarjetas de 8-12 GB (por ejemplo RTX 3060 12 GB, RTX 4070); el de 4B encaja en 16-24 GB (RTX 4080, RTX 4090); el de 9B requiere 24 GB o cuantización.
-- GPU de centro de datos: A100, H100 o L40S para servir varios adaptadores en paralelo sobre la misma instancia del modelo base.
-- Despliegue: el proyecto usa vLLM como ruta de servicio (`scripts/serve_vlm.sh` activa un entorno `.venv-vllm`), con PEFT/LoRA para los adaptadores. No se documentan rutas oficiales para llama.cpp, Ollama ni TGI; usar esos motores exigiría convertir los adaptadores a GGUF, algo no soportado explícitamente en la información disponible.
-- Latencia y throughput: no disponibles. Como dato cualitativo, la generación se reduce a un único token de acción sobre un vocabulario de nueve tokens, lo que limita el coste de decodificación por paso.
+- VRAM estimada: no disponible de forma explícita. Como referencia de orden de magnitud, el backbone mayor es Qwen3.5-9B y el menor Qwen3.5-0,8B; los adaptadores LoRA añaden entre 87 MB y 346 MB.
+- GPU recomendadas: no especificadas en la información. El despliegue se realiza vía vLLM a través del repositorio Show-Harness, lo que sugiere GPUs de datacenter (A100, H100) para los backbones mayores.
+- Compatibilidad con GPU de consumo: no confirmada. El adaptador de 0,8B sobre Qwen3.5-0,8B es el candidato más plausible para GPU de consumo, pero no hay datos publicados de VRAM ni de latencia.
+- Opciones de despliegue: vLLM mediante `scripts/serve_vlm.sh` del repositorio Show-Harness; los adaptadores se solicitan por nombre con `--model` siguiendo el patrón `<folder>_showharness_<split>`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada: no hay cifras de benchmarks ni de rendimiento de otras propuestas de visión-lenguaje-acción con las que contrastar. La comparativa posible con los datos disponibles es interna al propio repositorio, ya que cinco adaptadores reales comparten corpus e hiperparámetros y solo cambian de backbone.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Show-Harness VLMs (Qwen3.5-2B) | 2B (backbone) + LoRA 135 MB | No disponible | VLM como política robótica, token de acción discreto | Apache-2.0 | Hugging Face, 0 descargas, 15 likes |
+| Show-Harness VLMs (Qwen3.5-0,8B) | 0,8B (backbone) + LoRA 87 MB | No disponible | Igual, versión mínima para comparación de escala | Apache-2.0 | Hugging Face |
+| Show-Harness VLMs (Gemma-4-E4B-it) | Gemma-4-E4B-it + LoRA 311 MB | No disponible | Igual, backbone alternativo | Gemma Terms of Use | Hugging Face |
+| Políticas robóticas especializadas (p. ej. RT-2, OpenVLA) | No disponible en la información | No disponible | Modelos de acción dedicados | No disponible | No disponible |
 
-| Adaptador | Modelo base | Corpus | Épocas | Pasos | Tamaño | Licencia |
-|---|---|---|---|---|---|---|
-| `qwen3_5_0_8b` | Qwen3.5-0.8B | real (7.933 muestras) | 40 | 9.920 | 87 MB | Apache-2.0 |
-| `qwen3_5_2b` | Qwen3.5-2B | real (7.933 muestras) | 40 | 9.920 | 135 MB | Apache-2.0 |
-| `qwen3_5_4b` | Qwen3.5-4B | real (7.933 muestras) | 40 | 9.920 | 260 MB | Apache-2.0 |
-| `qwen3_5_9b` | Qwen3.5-9B | real (7.933 muestras) | 40 | 9.920 | 346 MB | Apache-2.0 |
-| `gemma4_e4b` | gemma-4-E4B-it | real (7.933 muestras) | 40 | 9.920 | 311 MB | Gemma Terms of Use |
-| `qwen3_5_2b_sim` | Qwen3.5-2B | sim (13.753 muestras) | 30 | 12.900 | 135 MB | Apache-2.0 |
+La información proporcionada no incluye datos de rendimiento de alternativas, por lo que la comparativa se limita a escala, licencia y disponibilidad. No se dispone de cifras de tasa de éxito para ningún modelo de la tabla.
 
 ## Limitaciones y advertencias
 
-- No es un VLM de propósito general: la salida está restringida a nueve tokens de acción y el modelo está entrenado para control robótico, no para conversación ni generación de texto.
-- Riesgo de fallo silencioso por plantilla de chat: usar la plantilla oficial de Qwen3.5 en lugar del `chat_template.jinja` incluido introduce un bloque de pensamiento vacío tras el turno del asistente y desplaza la distribución, sin que la inferencia falle de forma visible.
-- Riesgo de fallo silencioso por convención de dirección: en el montaje AgileX hay que intercambiar `MV_FWD` y `MV_BACK`; omitirlo produce movimientos invertidos sin error aparente.
-- Compatibilidad de prompt: todos los adaptadores se entrenaron con el prompt unificado v3, por lo que deben servirse con `--version v3`.
-- Cobertura de datos limitada: 164 episodios reales en 17 tareas y dos montajes (Franka y AgileX), más 230 episodios simulados en RoboLab y ManiSkill. El comportamiento fuera de esa distribución de tareas y montajes no está documentado.
-- Sesgos conocidos: no se documentan análisis de sesgo, pero la política hereda las limitaciones y los sesgos visuales de los datasets de demostración y del backbone VLM subyacente.
-- Riesgo de alucinación: aunque la salida se restringe a tokens de acción, no se documenta ningún mecanismo de verificación de seguridad o de detección de acciones inválidas antes de enviarlas al robot.
-- Licencia: los cinco adaptadores Qwen3.5 son Apache-2.0, pero `gemma4_e4b` deriva de `google/gemma-4-E4B-it` y se rige por los Gemma Terms of Use. La etiqueta de licencia a nivel de repositorio no puede expresar ambas, por lo que hay que comprobar la licencia del adaptador concreto antes de un uso comercial.
-- Idiomas, longitud de contexto y tipos de cuantización no están documentados, lo que dificulta planificar despliegues con requisitos concretos de contexto o de memoria.
-- Validación externa escasa: el repositorio registra 0 descargas y 9 likes, por lo que no hay evidencia de uso independiente en el momento de redactar esta ficha.
-- El despliegue en bucle cerrado depende del repositorio Show-Harness, que es quien aporta la ruta de lanzamiento con vLLM, el ensamblado del prompt y el mapeo de tokens a movimiento.
+- El chat template es un contrato crítico: servir el template oficial de Qwen3.5 en lugar del `chat_template.jinja` incluido en cada carpeta produce respuestas fuera de distribución que el modelo sigue emitiendo, sin error visible.
+- La convención de dirección asume la vista cenital exocéntrica del Franka; desplegar en AgileX sin intercambiar `MV_FWD` y `MV_BACK` genera movimientos incorrectos en silencio.
+- Todos los adaptadores deben ejecutarse con el prompt unificado v3; versiones anteriores no están soportadas.
+- El adaptador `gemma4_e4b` está sujeto a los Gemma Terms of Use, no a Apache-2.0; la etiqueta de licencia a nivel de repositorio no puede expresar ambas licencias.
+- El vocabulario de salida de nueve tokens limita la expresividad de la acción a traslaciones discretas de 2 cm por eje; no se documentan acciones de rotación, agarre fino ni manipulación de precisión.
+- El modelo card no reporta tasas de éxito en bucle cerrado, sesgos, riesgo de alucinación ni comportamiento fuera de distribución; no hay datos para evaluar robustez en producción.
+- Idiomas soportados no disponibles; el uso previsto es control robótico, no generación de texto multilingüe.
+- El repositorio registra 0 descargas en el momento de la consulta, lo que indica una validación externa todavía inexistente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/showlab/Show-Harness-VLMs
-- Paper (arXiv:2609.10522): https://arxiv.org/abs/2609.10522
+- Hugging Face: https://huggingface.co/showlab/Show-Harness-VLMs
+- Paper: https://arxiv.org/abs/2609.10522
 - Código: https://github.com/showlab/Show-Harness
 - Dataset: https://huggingface.co/datasets/showlab/Show-Harness-Data
 - Página del proyecto: https://showlab.github.io/Show-Harness/
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base gemma-4-E4B-it: https://huggingface.co/google/gemma-4-E4B-it
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- LLaMA-Factory (framework de entrenamiento): https://github.com/hiyouga/LLaMA-Factory
+- Backbone Qwen3.5-0,8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Backbone Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Backbone Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Backbone Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Backbone Gemma-4-E4B-it: https://huggingface.co/google/gemma-4-E4B-it
+- Términos de Gemma: https://ai.google.dev/gemma/terms
+- LLaMA-Factory: https://github.com/hiyouga/LLaMA-Factory

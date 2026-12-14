@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - Rheoecho-Studio/ETETMoE: ETETMoE is the multimodal MoE ...",
-      "url": "https://github.com/Rheoecho-Studio/ETETMoE",
-      "snippet": "ETETMoE is the multimodal MoE architecture and pipeline built by RheoEcho based on the idea of Dense-to-MoE Sparse Upcycling. It is not only committed to running models on edge devices, but also to letting low-compute devices successfully run the entire training pipeline end to end. Its efficient MoE architecture brings high-performance multimodal large models to every device."
-    },
-    {
-      "title": "LiquidAI/LFM2-8B-A1B · Hugging Face",
-      "url": "https://huggingface.co/LiquidAI/LFM2-8B-A1B",
-      "snippet": "A newer version of this model is available: LiquidAI/LFM2.5-8B-A1B"
-    },
-    {
-      "title": "ZenMux — Unified API for 100+ AI Models | Claude, GPT, Gemini",
-      "url": "https://zenmux.ai/",
-      "snippet": "The Enterprise LLM Platform: Unified API for 100+ AI models (Claude, GPT, Gemini, DeepSeek), intelligent routing, and AI Model Insurance that compensates for subpar output."
-    },
-    {
-      "title": "RheoEcho",
-      "url": "https://rheoecho.fyi/",
-      "snippet": "A variety of cross-platform variants meet your different web browsing needs"
-    },
-    {
-      "title": "Best Open-Source LLM Models in 2026: Coding, Local, Agentic AI ...",
-      "url": "https://huggingface.co/blog/daya-shankar/open-source-llms",
-      "snippet": "A Blog post by Daya Shankar on Hugging Face"
-    }
-  ]
+  "sources": []
 }

@@ -2,88 +2,89 @@
 
 ## Resumen
 
-ETET-1.0-24E-1.8B-A1B-Preview es un modelo multimodal de tipo mixture-of-experts (MoE) desarrollado por RheoEcho, construido sobre la arquitectura ETETMoE. Parte del modelo denso MiniCPM5-1B-SFT y lo convierte a una arquitectura MoE mediante la técnica *Dense-to-MoE Sparse Upcycling*, combinando el codificador de visión SigLIP-HD con un modelo de lenguaje modificado. El objetivo es ofrecer comprensión multimodal (imagen-texto) en inglés y chino (simplificado y tradicional) a una escala de entre 1 y 2 mil millones de parámetros, con especial énfasis en ejecutar tanto la inferencia como el entrenamiento completo en dispositivos de bajos recursos.
+ETET-1.0-24E-1.8B-A1B-Preview es un modelo multimodal de tipo vision-language desarrollado por RheoEcho, construido sobre la arquitectura propietaria ETETMoE_LLAMA. Parte del modelo de lenguaje MiniCPM5-1B-SFT y aplica una tecnica de *dense-to-MoE sparse upcycling* para convertir las capas densas finales en capas de mezcla de expertos. El resultado se combina con un codificador visual SigLIP-HD y un conector multimodal propio para dar lugar a un modelo de aproximadamente 1.800 millones de parametros totales, de los cuales solo unos 1.000 millones se activan por token gracias al enrutamiento Top-1.
 
-El modelo cuenta con aproximadamente 1.800 millones de parámetros totales (incluyendo el codificador de visión), de los cuales solo alrededor de 1.000 millones se activan por token gracias al enrutamiento Top-1 en las capas MoE. Su ventana de contexto alcanza los 131.072 tokens, lo que permite manejar secuencias largas. Se distribuye bajo licencia Apache-2.0 y se publica como una versión *Preview*: los pesos han sido ajustados durante un número limitado de pasos y no está recomendado para entornos de producción.
+El modelo esta disenado para ejecutarse en dispositivos de borde y con recursos limitados, y el proyecto ETET persigue ademas que todo el pipeline de entrenamiento pueda completarse en hardware de baja potencia. Su ventana de contexto alcanza los 131.072 tokens, acepta imagenes de 512x512 que se proyectan en 1024 tokens visuales fijos y soporta bloques de razonamiento mediante etiquetas think.
 
-## Especificaciones técnicas
+Se trata de una version Preview: los pesos solo se han ajustado durante un numero limitado de pasos y el autor la destina explicitamente a investigacion y experimentacion comunitaria, no a produccion. La licencia es Apache-2.0 y los idiomas declarados son ingles, chino simplificado y chino tradicional.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | ETETMoE_LLAMA (SigLIP-HD + ETETVisionConnector + ETETMoE + LlamaForCausalLM) |
-| Parametros totales | ~1,8 B (incluye codificador de visión) |
-| Parametros activos | ~1 B (Top-1 routing, 1 de 3 expertos por capa MoE) |
+| Parametros totales | ~1,8B multimodales (~1,42B en el modelo de lenguaje) |
+| Parametros activos | ~1B por token (Top-1 sobre 3 expertos por capa MoE) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16 safetensors) |
-| Idiomas soportados | Inglés, chino simplificado, chino tradicional |
+| Tipos de cuantizacion | GGUF (version publicada en repo separado); no se detallan niveles concretos |
+| Idiomas soportados | Ingles, chino simplificado, chino tradicional |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors (BF16) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura ETETMoE_LLAMA, que combina un codificador de visión SigLIP-HD con un conector de visión propio (ETETVisionConnector) y un modelo de lenguaje de estilo Llama. El modelo de lenguaje tiene 24 capas: las capas 0 a 15 son FFN densas estándar de LlamaForCausalLM, mientras que las capas 16 a 23 son capas MoE personalizadas con 3 expertos por capa y enrutamiento Top-1, lo que activa solo un experto por token. En total hay 24 instancias de expertos.
+El modelo de lenguaje consta de 24 capas: las capas 0 a 15 mantienen un FFN denso con la estructura estandar de LlamaForCausalLM, mientras que las capas 16 a 23 sustituyen el FFN por capas ETETMoE personalizadas. Cada capa MoE contiene 3 expertos y un router lineal sin sesgo que aplica softmax y selecciona unicamente el experto de mayor probabilidad (Top-1), de modo que cada token activa un solo experto. En total hay 24 instancias de experto en el modelo. La rama multimodal anade un codificador SigLIP-HD con procesador de imagen propio y un conector ETETVisionConnector que proyecta las caracteristicas visuales al espacio del lenguaje en el marcador de imagen, con 1024 tokens visuales fijos por imagen de 512x512.
 
-El entrenamiento parte del modelo MiniCPM5-1B-SFT y aplica la técnica *Dense-to-MoE Sparse Upcycling* del proyecto ETETMoE, que convierte un modelo denso en uno MoE sin partir de cero. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. La versión actual es un *Preview* con un ajuste fino limitado, orientado a investigación y experimentación comunitaria.
+El proceso de construccion se basa en *dense-to-MoE sparse upcycling*: se parte de los pesos de MiniCPM5-1B-SFT y se replica el FFN denso para inicializar los expertos, anadiendo el router correspondiente. La model card no especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor indica que los pesos solo han recibido un ajuste limitado de pasos, lo que condiciona la madurez del modelo. La distribucion de pesos emplea un layout propio de ETETMoE que impide cargarlos correctamente con `LlamaForCausalLM.from_pretrained` estandar, ya que los pesos de los expertos se ignorarian; es necesario reconstruir los modulos MoE o usar el repositorio ETETMoE.
 
 ## Capacidades
 
-- Comprensión multimodal: procesa imágenes de 512×512 píxeles, generando 1024 tokens de visión que se insertan en el placeholder `<image>`.
-- Generación de texto y razonamiento: soporta bloques de pensamiento (`thinking… response`) para razonamiento encadenado.
-- Multilingüe: inglés, chino simplificado y chino tradicional.
-- No se documenta soporte explícito de *tool calling*, *function calling* ni capacidades de agente.
-- No se documentan capacidades de audio ni vídeo.
+- Comprension conjunta de imagen y texto (image-text-to-text) con resolucion de entrada de 512x512 y 1024 tokens visuales por imagen.
+- Generacion de texto conversacional multi-turno en ingles y chino (simplificado y tradicional).
+- Razonamiento explicito mediante bloques de etiquetas think, utiles para tareas que requieren trazas intermedias.
+- Contexto largo de hasta 131.072 tokens, adecuado para documentos extensos o conversaciones prolongadas.
+- Capacidad de ejecucion en dispositivos de borde gracias a su reducido numero de parametros activos.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso mas alla de los bloques think: no disponible en la informacion proporcionada.
+- Capacidades de audio o video: no disponibles.
 
 ## Casos de uso
 
-- Atención al cliente automatizada en chino e inglés: gracias a su ventana de contexto de 131.072 tokens, puede gestionar conversaciones multi-turno largas y mantener el historial completo, adecuado para entornos de soporte en dispositivos de bajos recursos.
-- Análisis de imágenes en dispositivos edge: al activar solo ~1 B de parámetros por token, puede ejecutarse en hardware limitado para tareas como clasificación de imágenes, extracción de texto de fotografías o descripción de escenas.
-- Asistente de lectura de documentos: combina la entrada visual con generación de texto para resumir o responder preguntas sobre documentos escaneados, facturas o capturas de pantalla.
-- Traducción multimodal: puede traducir texto presente en imágenes entre inglés y chino, útil en aplicaciones de viajes o comercio internacional.
-- Prototipado de investigación: al ser una versión *Preview* con licencia Apache-2.0, sirve para experimentar con arquitecturas MoE eficientes y validar hipótesis antes de escalar a modelos mayores.
-- Educación y demostraciones técnicas: permite mostrar en aulas o talleres cómo funciona un MoE multimodal sin necesidad de GPUs de alta gama, gracias a su bajo coste de inferencia.
+- Asistente conversacional multimodal en dispositivos de borde: con ~1B parametros activos y pesos BF16 de unos 3,7 GB, el modelo puede desplegarse en equipos con recursos limitados para responder preguntas sobre imagenes capturadas por la camara del dispositivo.
+- Descripcion y analisis de imagenes en aplicaciones de accesibilidad: el modelo recibe una imagen de 512x512 proyectada en 1024 tokens y genera descripciones en ingles o chino, lo que permite construir lectores de pantalla asistidos.
+- Procesamiento de documentos largos con soporte visual: la ventana de 131.072 tokens permite ingerir contratos o informes extensos junto con sus figuras y responder preguntas concretas sobre el contenido combinado.
+- Prototipado de investigacion en arquitecturas MoE: al ser una version Preview con licencia Apache-2.0 y codigo de inferencia publicado, sirve para experimentar con enrutamiento Top-1 y upcycling denso a MoE sin depender de modelos cerrados.
+- Educacion y experimentacion en hardware modesto: el proyecto ETET prioriza que el pipeline completo, incluido el entrenamiento, funcione en equipos de baja potencia, lo que lo hace util en laboratorios docentes.
+- Traduccion y asistencia bilingue ingles-chino en contextos visuales: menus, carteles o capturas de pantalla pueden interpretarse y explicarse en el otro idioma soportado.
+- Integracion en demos comunitarias y evaluaciones comparativas de modelos pequenos multimodales, dado su caracter experimental y su publicacion en formato safetensors y GGUF.
 
 ## Benchmarks y rendimiento
 
-El único benchmark publicado en la información disponible es MMLU (5-shot, 57 materias, ruta solo texto), medido con el framework de evaluación de ETETMoE:
-
-| Modelo | MMLU (5-shot) |
-|---|---|
-| ETET-1.0-24E-1.8B-A1B-Preview | 48,27 % |
-| MiniCPM5-1B-SFT | 53,02 % |
-| Qwen3.5-0.8B (No Thinking) | 46,76 % |
-
-No se han publicado resultados de otros benchmarks (HumanEval, GSM8K, etc.) en la información disponible.
+La model card menciona una seccion de evaluacion con MMLU en configuracion 5-shot y 57 asignaturas sobre la ruta solo texto, medida con las herramientas de ETETMoE, pero el contenido citado se interrumpe antes de mostrar los resultados numericos. No se han publicado resultados de benchmarks completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no hay datos oficiales. Con pesos en BF16, el modelo de lenguaje ocupa aproximadamente 2,8 GB (1,42 B × 2 bytes) y el modelo completo ~3,6 GB. Con cuantización a 8 bits podría reducirse a ~1,8 GB, y a 4 bits a ~0,9 GB, aunque no se han publicado versiones cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM debería poder ejecutar el modelo en BF16 (por ejemplo, RTX 3060, RTX 4060, GTX 1660 Super con limitaciones). Para entrenamiento o fine-tuning se recomienda al menos 12 GB.
-- Compatibilidad con GPU de consumo: sí, cabe en GPUs de consumo de gama media y baja.
-- Opciones de despliegue: el repositorio oficial proporciona `infer_tui.py` para chat por terminal. También puede integrarse con frameworks como vLLM, TGI o llama.cpp si se convierten los pesos al formato adecuado, aunque la carga requiere el repositorio ETETMoE por el layout especial de pesos.
-- Latencia y throughput: no disponible.
+- VRAM estimada en BF16: aproximadamente 3,6 GB solo para pesos (1,8B parametros a 2 bytes), mas overhead de activaciones y cache KV; en la practica conviene reservar entre 5 y 8 GB.
+- VRAM estimada en cuantizacion GGUF de 4 bits: en torno a 1,2-1,5 GB de pesos, con margen adicional para el codificador visual y el contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o superiores para inferencia comoda en BF16; A100 o H100 no son necesarias por el reducido tamano del modelo.
+- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas en BF16 y en GPUs de 4-6 GB con cuantizacion GGUF.
+- Opciones de despliegue: repositorio ETETMoE con `infer_tui.py` para chat por terminal; carga manual mediante Transformers reconstruyendo los modulos MoE; llama.cpp a traves de los GGUF publicados, aunque el autor advierte que el codigo de adaptacion aun no se ha fusionado en el repositorio upstream de llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params totales | Params activos | Contexto | MMLU (5-shot) | Licencia |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Estado |
 |---|---|---|---|---|---|
-| ETET-1.0-24E-1.8B-A1B-Preview | ~1,8 B | ~1 B | 131.072 | 48,27 % | Apache-2.0 |
-| MiniCPM5-1B-SFT | ~1 B | ~1 B | no disponible | 53,02 % | no disponible |
-| Qwen3.5-0.8B (No Thinking) | ~0,8 B | ~0,8 B | no disponible | 46,76 % | no disponible |
+| ETET-1.0-24E-1.8B-A1B-Preview | ~1,8B totales / ~1B activos | 131.072 | Imagen + texto | Apache-2.0 | Preview, sin benchmarks publicados |
+| MiniCPM5-1B-SFT (modelo base) | ~1B densos | no disponible | Texto | no disponible en la informacion | Publicado por OpenBMB |
+| Alternativas multimodales de ~2B | no disponible | no disponible | Imagen + texto | no disponible | no disponible |
 
-El modelo base denso MiniCPM5-1B-SFT supera al ETET en MMLU, lo que es esperable en una versión *Preview* con ajuste limitado. Qwen3.5-0.8B, de menor tamaño, obtiene un resultado ligeramente inferior. No se dispone de datos comparativos con otros MoE multimodales de tamaño similar, como LiquidAI/LFM2-8B-A1B, en la información proporcionada.
+La comparacion cuantitativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia documentado es el modelo base MiniCPM5-1B-SFT, del que ETET hereda la torre de lenguaje antes del upcycling a MoE.
 
 ## Limitaciones y advertencias
 
-- Versión *Preview*: los pesos han sido ajustados durante un número limitado de pasos; no está recomendado para uso en producción.
-- Rendimiento inferior al modelo base denso en MMLU (48,27 % frente a 53,02 %), probablemente debido al ajuste limitado.
-- Solo soporta inglés y chino (simplificado y tradicional); no cubre otros idiomas.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en tareas multimodales donde la interpretación de imágenes puede ser incorrecta.
-- La carga de pesos requiere el repositorio ETETMoE o el script `infer_tui.py`; el uso directo con `LlamaForCausalLM.from_pretrained` no ensambla correctamente los pesos de los expertos.
-- No se documentan sesgos específicos, pero al estar entrenado principalmente en inglés y chino, puede presentar sesgos culturales o lingüísticos en otros contextos.
-- No se han publicado datos sobre latencia, throughput ni requisitos de VRAM oficiales.
+- Version Preview: los pesos solo se han ajustado durante un numero limitado de pasos y el autor desaconseja explicitamente su uso en produccion.
+- Riesgo elevado de alucinacion y de respuestas incompletas por el escaso ajuste recibido.
+- Cobertura linguistica limitada a ingles y chino; no se declara soporte de castellano ni de otras lenguas.
+- El layout de pesos ETETMoE no es compatible con la carga estandar de Transformers; una carga incorrecta descarta silenciosamente los pesos de los expertos y degrada la calidad sin aviso.
+- El soporte en llama.cpp requiere codigo no fusionado en upstream, lo que complica el despliegue con herramientas estandar.
+- No se han publicado datos de sesgos, evaluaciones de seguridad ni resultados de benchmarks verificables.
+- La licencia Apache-2.0 permite uso comercial, pero el estado experimental del modelo hace arriesgada cualquier aplicacion en produccion sin una evaluacion propia exhaustiva.
+- El contexto de 131.072 tokens es una especificacion declarada; no se documenta la degradacion del rendimiento en longitudes proximas al maximo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RheoEcho/ETET-1.0-24E-1.8B-A1B-Preview
-- Repositorio ETETMoE (GitHub): https://github.com/Rheoecho-Studio/ETETMoE
-- Sitio web de RheoEcho: https://rheoecho.fyi/
+- Modelo en Hugging Face: https://huggingface.co/RheoEcho/ETET-1.0-24E-1.8B-A1B-Preview
+- Version GGUF: https://huggingface.co/RheoEcho/ETET-1.0-24E-1.8B-A1B-Preview-GGUF
+- Repositorio ETETMoE: https://github.com/RheoEcho-Studio/ETETMoE
+- Modelo base MiniCPM5-1B-SFT: https://huggingface.co/openbmb/MiniCPM5-1B

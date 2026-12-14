@@ -2,78 +2,84 @@
 
 ## Resumen
 
-Sovereign Dual Runtime es un sistema de ejecución multi-runtime para agentes autónomos, desarrollado por Ahmad Ali Parr bajo el sello de Snapkitty. No se trata de un modelo de lenguaje o de aprendizaje automático al uso, sino de una infraestructura de ejecución que combina tres entornos aislados: un sandbox WASM con Pyodide iPython en el navegador, una máquina virtual soberana basada en el microprocesador MOS 6502 implementada en Rust, y un puente de compatibilidad M5 escrito con Axum que conecta ambos mundos. El sistema se complementa con una cadena WORM (write-once read-many) de sellado SHA-256 que registra cada evento de forma inmutable, y con una opción de emulación QEMU ARM64 para desplegar un teléfono Android completo con Termux.
+Sovereign Dual Runtime es un repositorio publicado en Hugging Face bajo el identificador `Snapkitty/sovereign-dual-runtime`, atribuido al autor Snapkitty. A pesar de su alojamiento en la plataforma, no se trata de un modelo de inteligencia artificial en el sentido habitual: es un entorno de ejecucion multi-runtime compuesto por un sandbox WASM con Python (Pyodide/iPython), una maquina virtual del procesador 6502 implementada en Rust y un puente HTTP en Axum que comunica ambos componentes. El proyecto se presenta como una infraestructura de ejecucion aislada y auditable, con una cadena WORM (write-once-read-many) que sella cada evento mediante SHA-256.
 
-El proyecto resuelve el problema del aislamiento y la trazabilidad en ejecución de agentes: el agente solo puede ejecutar Python dentro del sandbox WASM sin red ni escritura en el sistema de archivos, mientras que la VM 6502 actúa como plano de control soberano con latidos de reloj T0-T10 y sellado WORM. La relevancia actual radica en su enfoque de seguridad por diseño para agentes autónomos, con una constante soberana θ = 89/2462 inyectada en cada entorno de ejecución. El repositorio incluye scripts de inicio con Docker Compose y documentación de arquitectura en diagramas Mermaid. El proyecto se encuentra en una fase temprana, con cero descargas y cero likes en Hugging Face, y su licencia es BSL-1.1 (Business Source License).
+El sistema resuelve el problema de ejecutar codigo generado por agentes en un entorno controlado sin acceso a red ni escritura en el sistema de ficheros, registrando cada accion en una cadena append-only verificable. La arquitectura se distribuye en tres puertos: 8788 para el sandbox WASM, 9090 para la VM 6502 y 9091 para el puente M5. Opcionalmente incluye un emulador QEMU ARM64 de un dispositivo Android con Termux.
 
-## Especificaciones técnicas
+Es relevante para desarrolladores interesados en sandboxing de agentes, trazabilidad criptografica de ejecuciones y entornos de compilacion experimentales (WASM, Python y ensamblador 6502). No contiene pesos de modelo, no realiza inferencia y no expone pipeline de NLP, por lo que las secciones de especificaciones de modelo se completan con "no disponible" cuando el dato no aplica.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema multi-runtime: sandbox WASM (Pyodide iPython) + VM 6502 en Rust + puente M5 (Axum HTTP) + opcional QEMU ARM64 |
-| Parametros totales | no disponible (no es un modelo paramétrico) |
+| Arquitectura | Multi-runtime: sandbox WASM (Pyodide/iPython), VM 6502 en Rust y puente HTTP Axum (M5) |
+| Parametros totales | no disponible (no es un modelo neuronal) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | BSL-1.1 (Business Source License 1.1) |
-| Formato de pesos | no disponible (no hay pesos; se distribuye como código fuente y contenedores Docker) |
+| Licencia | SnapKitty Tri-License (AGPL-3.0 para uso open source; licencia comercial propietaria bajo pago) |
+| Formato de pesos | no disponible (no contiene pesos; el artefacto distribuible es codigo fuente y contenedores Docker) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no sigue una arquitectura de red neuronal ni se ha entrenado con datos. Su arquitectura es de tres runtimes coordinados: un sandbox WASM que ejecuta Pyodide iPython en el navegador del agente (puerto 8788) con acceso exclusivo a la herramienta Python, sin red y sin escritura en el sistema de archivos; una VM soberana 6502 implementada en Rust (puerto 9090) que gestiona el latido de corazón T0-T10 con temporización de 12 ps por puerta lógica, sellado WORM y recepción de doorbell MMIO; y un puente M5 escrito con Axum (puerto 9091) que expone las rutas `/api/runtime-status`, `/api/doorbell/kick` y `/api/worm/latest` para conectar el sandbox WASM con la VM 6502 mediante sockets Unix. Opcionalmente, un cuarto runtime emula un teléfono Android ARM64 con QEMU y Termux (puerto ADB 5555), comunicado con la VM 6502 a través de doorbell virtio-serial.
+No hay entrenamiento ni datos de entrenamiento: el proyecto no es un modelo de lenguaje. La arquitectura descrita en la model card consta de tres runtimes. El primero es un sandbox WASM basado en Pyodide que ejecuta Python en el navegador con la unica herramienta iPython, sin red ni escritura en disco, y expone `sandbox.seal()` para registrar entradas WORM. El segundo es la VM 6502 Sovereign, una implementacion en Rust del latido T0-T10 procedente del proyecto `sovereign-agent-kernel`, con tick de 12 ps por puerta, sellado WORM y recepcion de doorbell por MMIO. El tercero es el puente M5, una API HTTP en Axum que expone `/api/runtime-status`, `/api/doorbell/kick` y `/api/worm/latest` y comunica con la VM mediante IPC por socket Unix.
 
-La cadena WORM es el elemento central de trazabilidad: cada evento de los tres runtimes se sella con SHA-256 en un fichero JSONL append-only en `/sovereign/worm/chain.jsonl`, encadenando cada hash con el anterior desde el bloque génesis. La constante soberana θ = 89/2462 se inyecta en el sandbox WASM como `THETA` y la VM 6502 la usa para la alineación de fase TDMA. No existe proceso de entrenamiento ni ajuste de pesos; el proyecto se distribuye como código fuente con Docker Compose para despliegue.
+Como innovacion tecnica destacable, todos los eventos de los tres runtimes se sellan en una unica cadena append-only en `/sovereign/worm/chain.jsonl` con encadenamiento SHA-256 (cada entrada referencia el hash previo). Se inyecta una constante denominada soberana, `THETA = 89/2462`, en el entorno Python y se usa en la VM 6502 para alineacion de fase TDMA. Opcionalmente se levanta un emulador QEMU ARM64 de un telefono Android con Termux, accesible por ADB en `localhost:5555`, que envia doorbells a la VM por virtio-serial.
 
 ## Capacidades
 
-- Ejecución aislada de código Python del agente dentro de un sandbox WASM sin acceso a red ni escritura en el sistema de archivos.
-- Sellado inmutable de eventos mediante cadena WORM con SHA-256, con consulta del último sello vía `GET /api/worm/latest`.
-- Control de plano soberano mediante VM 6502 con latidos T0-T10 y recepción de doorbell MMIO desde el agente o desde el emulador ARM64.
-- Interfaz HTTP del puente M5 para consultar estado del runtime y disparar el doorbell (`/api/runtime-status`, `/api/doorbell/kick`).
-- Emulación opcional de teléfono Android ARM64 completo con QEMU y Termux, accesible por ADB en `localhost:5555`.
-- Inyección de la constante soberana θ = 89/2462 en todos los entornos de ejecución Python.
-- Supervisión en tiempo real de la cadena WORM mediante `tail -f` en el contenedor Docker.
+- Ejecucion de codigo Python en sandbox WASM aislado, sin acceso a red ni escritura en el sistema de ficheros.
+- Sellado criptografico de eventos en cadena WORM append-only con SHA-256 y encadenamiento por hash previo.
+- Emulacion de una VM 6502 con latido T0-T10 y recepcion de doorbell por MMIO.
+- Puente HTTP para consulta de estado de runtime, envio de doorbell y lectura del ultimo sello WORM.
+- Despliegue en contenedores Docker mediante `docker-compose`.
+- Emulacion opcional de un dispositivo Android ARM64 con Termux a traves de QEMU.
+- No incluye generacion de texto, razonamiento, codigo generativo, vision, tool calling de LLM, agentes conversacionales ni capacidades multilingues propias de un modelo.
 
 ## Casos de uso
 
-- Auditoría de ejecución de agentes autónomos: cada ejecución de código, latido de la VM y evento del puente se sella en la cadena WORM, lo que permite reconstruir el historial completo de acciones de un agente con integridad criptográfica.
-- Sandbox seguro para agentes de código: el agente puede ejecutar Python sin riesgo de exfiltración de datos ni modificación del sistema, gracias al aislamiento WASM sin red ni escritura.
-- Orquestación de agentes con plano de control soberano: la VM 6502 actúa como árbitro de temporización y sellado, útil en sistemas multi-agente donde se requiere un componente de confianza independiente del agente.
-- Entorno de pruebas para agentes móviles: la opción QEMU ARM64 permite simular un teléfono Android completo con Termux, ideal para validar agentes que interactúan con el sistema operativo móvil sin hardware físico.
-- Trazabilidad de eventos en pipelines CI/CD: el patrón WORM append-only puede integrarse en flujos de integración continua para registrar cada paso de despliegue o ejecución de pruebas de forma inmutable.
-- Investigación en seguridad de agentes: el diseño de aislamiento por capas (WASM, VM 6502, contenedor Docker) sirve como banco de pruebas para estudiar vectores de ataque y mecanismos de contención en sistemas de agentes autónomos.
+- Sandboxing de codigo generado por agentes: el runtime WASM ejecuta Python sin red ni escritura en disco, lo que permite validar scripts producidos por un LLM en un entorno sin efectos laterales sobre el host.
+- Auditoria de ejecuciones: la cadena WORM en `/sovereign/worm/chain.jsonl` registra cada evento con hash y referencia al anterior, lo que facilita la verificacion posterior de la secuencia de acciones de un agente.
+- Orquestacion de agentes con control de plano separado: el puente M5 en el puerto 9091 permite consultar el estado del runtime y disparar doorbells sin exponer la VM 6502 directamente.
+- Investigacion en emulacion de hardware clasico: la VM 6502 con latido T0-T10 sirve para experimentar con temporizacion a nivel de puerta y MMIO en un entorno reproducible.
+- Pruebas de integracion en CI/CD: el despliegue con `docker-compose up --build` permite levantar los tres runtimes de forma reproducible para tests de humo sobre el sandbox y la cadena WORM.
+- Emulacion de entorno movil: la opcion QEMU ARM64 con Termux y ADB en `localhost:5555` permite probar flujos que requieren una shell Linux en un dispositivo Android emulado.
+- Docencia de arquitecturas de sandboxing: el proyecto ilustra de forma concreta la separacion entre plano de datos (WASM) y plano de control (VM 6502), con trazabilidad criptografica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El proyecto no es un modelo de aprendizaje automático, por lo que no existen métricas estándar como MMLU, HumanEval o GSM8K. El único indicador técnico documentado es la temporización del latido de la VM 6502, especificada en 12 ps por puerta lógica.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un tick de 12 ps por puerta en la VM 6502, pero no aporta metricas de throughput, latencia ni comparativas medibles.
 
 ## Requisitos de hardware
 
-- Docker con Docker Compose para el despliegue recomendado de los tres runtimes (WASM, 6502 VM y puente M5).
-- Puertos expuestos: 8788 (sandbox WASM), 9090 (VM 6502), 9091 (puente M5) y 5555 (ADB, solo si se activa la opción QEMU).
-- La opción QEMU ARM64 requiere recursos adicionales de CPU y RAM para emular un dispositivo Android completo; no se especifican requisitos mínimos en la documentación.
-- No requiere GPU: la carga es de entrada/salida y emulación, no de cómputo de redes neuronales.
-- Opciones de despliegue: contenedores Docker con `docker-compose up --build`, scripts de inicio `scripts/dual-runtime-start.sh` y `qemu/launch-phone.sh` para la opción móvil.
-- El sandbox WASM se ejecuta en el navegador del cliente, por lo que el servidor solo necesita servir los estáticos y gestionar las APIs del puente M5.
+- VRAM: no aplica; el proyecto no ejecuta inferencia de modelos neuronales.
+- CPU y memoria: no especificados en la informacion disponible. El despliegue recomendado es Docker con `docker-compose`.
+- GPU: no se requiere ninguna GPU dedicada.
+- Cabe en hardware de consumo: si, al tratarse de contenedores con cargas de CPU; no se detallan minimos de RAM ni nucleos.
+- Opciones de despliegue: Docker y Docker Compose; el sandbox WASM se sirve en el puerto 8788, la VM 6502 en el 9090 y el puente M5 en el 9091. QEMU ARM64 es opcional.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sovereign Dual Runtime no pertenece a la categoría de modelos de lenguaje o de generación de texto, por lo que no existe una comparativa directa con modelos como Llama, Mistral o Qwen. En el ámbito de infraestructura para agentes, el proyecto comparte filosofía con frameworks como LangGraph o AutoGen, pero no se dispone de datos de rendimiento comparativo en la información proporcionada.
+No disponible. El proyecto no es un modelo de lenguaje y no se han identificado en la informacion proporcionada alternativas comparables de la misma categoria (runtimes de sandboxing con cadena WORM integrada). Las comparaciones con modelos como Llama, Mistral o Qwen no serian pertinentes por diferencia de naturaleza del artefacto.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA generativa: no genera texto, código ni respuestas; es exclusivamente una infraestructura de ejecución para agentes.
-- La licencia BSL-1.1 no es de código abierto convencional: impone restricciones de uso comercial hasta la fecha de cambio a licencia permisiva, que no se especifica en la documentación.
-- El proyecto está en fase inicial: cero descargas y cero interacciones en Hugging Face, lo que sugiere ausencia de validación externa y posibles errores no detectados.
-- No hay documentación sobre seguridad auditada: los claims de aislamiento (sin red, sin escritura) no están respaldados por pruebas de penetración publicadas.
-- La dependencia de Pyodide limita el sandbox a Python; los agentes que requieran otros lenguajes no podrán ejecutarse en el entorno WASM.
-- La cadena WORM crece de forma lineal y sin rotación: en despliegues prolongados con alta frecuencia de eventos, el fichero `chain.jsonl` puede crecer sin límite.
-- La constante θ = 89/2462 y el concepto de "sovereign VM" carecen de justificación técnica documentada más allá de la propia model card; se recomienda cautela antes de adoptar el sistema en producción.
-- La opción QEMU ARM64 implica un consumo significativo de recursos y una superficie de ataque adicional (ADB expuesto en el puerto 5555).
+- No es un modelo de IA: no genera texto, no razona, no responde a prompts y no debe evaluarse con benchmarks de NLP.
+- La licencia es SnapKitty Tri-License: AGPL-3.0 para uso open source, con obligaciones de compartir codigo y de red; el uso comercial propietario requiere una licencia de pago contactando con el autor.
+- El repositorio no tiene descargas ni likes y fue creado en 2026, por lo que no hay evidencia de adopcion ni de mantenimiento por parte de la comunidad.
+- La cadena WORM se describe como append-only, pero la model card no detalla mecanismos de proteccion frente a manipulacion del fichero subyacente ni verificacion externa de la cadena.
+- El sandbox WASM se limita a Python via Pyodide, sin red ni escritura en disco; cualquier flujo que requiera persistencia o llamadas externas no es posible dentro de ese runtime.
+- La constante `THETA = 89/2462` y el resto de terminologia del proyecto no cuentan con justificacion tecnica publicada en la informacion disponible.
+- No se especifican idiomas soportados ni documentacion de seguridad mas alla de la descripcion del aislamiento.
+- Los datos de autor, entidad titular y direccion de contacto aparecen en la model card; conviene verificar su vigencia antes de cualquier tramite de licencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/sovereign-dual-runtime
-- Arquitectura del kernel soberano: https://github.com/SNAPKITTYWEST/sovereign-agent-kernel
-- Hipervisor ARM64 con motor M5: https://github.com/SNAPKITTYWEST/sovereign-hypervisor-arm64
+- Hugging Face: https://huggingface.co/Snapkitty/sovereign-dual-runtime
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/sovereign-dual-runtime
+- Licencia: https://huggingface.co/Snapkitty/sovereign-dual-runtime/blob/main/LICENSE
+- Proyecto relacionado (kernel): https://github.com/SNAPKITTYWEST/sovereign-agent-kernel
+- Proyecto relacionado (hipervisor ARM64): https://github.com/SNAPKITTYWEST/sovereign-hypervisor-arm64
+- Contacto para licencia comercial: mailto:A.parr@belespritdaccord.uk

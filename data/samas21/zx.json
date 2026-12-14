@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Samas21/zx · Hugging Face",
-      "url": "https://huggingface.co/Samas21/zx",
-      "snippet": "Samas21 / zx like 0 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "Samas21 (Ma) - Hugging Face",
-      "url": "https://huggingface.co/Samas21",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 4 hours ago ... updated a model 2 days ago"
-    }
-  ]
+  "sources": []
 }

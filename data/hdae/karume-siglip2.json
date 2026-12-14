@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Augentropfen: Inhaltsstoffe und ihre Wirkung für das Auge",
-      "url": "https://augenarzt-weitblick.de/augentropfen/",
-      "snippet": "Jul 31, 2026 · Einige Augentropfen enthalten Hydrogele wie Hyaluronsäure und Carboxymethylcellulose. Diese Stoffe sind besonders …"
-    },
-    {
-      "title": "GitHub - hdae/karume · GitHub",
-      "url": "https://github.com/hdae/karume",
-      "snippet": "A general-purpose NN inference stack running on WebGPU (Deno + browser, pure TypeScript + WGSL, zero runtime dependencies). Composed of three JSR packages — @karume/runtime (IR execution) / @karume/hub (model resolution, fetch, and caching) / @karume/models (pipelines and tokenizer) — plus the PyPI package karume (exporter CLI) that lowers PyTorch models to IR."
-    },
-    {
-      "title": "Welche Augentropfen passen zu mir? Tränenersatzmittel nach Wirkstoff …",
-      "url": "https://www.drvision.de/trockene-augen/welche-augentropfen-passen-zu-mir-traenenersatzmittel-nach-wirkstoff-erklaert/",
-      "snippet": "Tränenersatzmittel sind Medizinprodukte in Tropfen- oder Gelform, die den natürlichen Tränenfilm ergänzen oder stabilisieren. Diese …"
-    },
-    {
-      "title": "SigLIP2 · Hugging Face",
-      "url": "https://huggingface.co/docs/transformers/model_doc/siglip2",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "TREHAPAN® Augentropfen 10 ml - Shop Apotheke",
-      "url": "https://www.shop-apotheke.com/arzneimittel/18831581/trehapan-augentropfen.htm?msockid=191070f2acf961cc03286738adf06057",
-      "snippet": "Durch die einzigartige Kombination der drei Wirkstou001ee Natriumhyaluronat, Trehalose und Dexpanthenol sorgen TREHAPAN® …"
-    }
-  ]
+  "sources": []
 }

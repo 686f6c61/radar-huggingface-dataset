@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Using Adaptive Cards on Power Virtual Agent - Dynamics 365 …",
-      "url": "https://community.dynamics.com/blogs/post/?postid=6db4e8ec-182c-496a-8f1e-d4c59666a629",
-      "snippet": "May 12, 2023 · Adaptive Card for Power Virtual Agent its on preview, this feature will enable you to enhance your bot with a better …Read more"
-    }
-  ]
+  "sources": []
 }

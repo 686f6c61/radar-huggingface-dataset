@@ -2,81 +2,109 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje en sí, sino un conjunto de artefactos crudos de investigación: activaciones y estados ocultos registrados al ejecutar un modelo de lenguaje recurrente en profundidad (*depth-recurrent*, también llamado *looped transformer* o *universal transformer*) muy por encima del número de recurrencias con el que fue entrenado. El modelo base es `ByteDance/Ouro-1.4B`, un transformer de 24 capas decodificadoras que se aplican repetidamente sobre el mismo flujo residual, con un total de pasos de recurrencia entrenado de 4. Los artefactos empujan ese número hasta 20 y conservan todos los estados intermedios.
+Este repositorio no contiene un modelo entrenado, sino artefactos de investigación sobre el modelo `ByteDance/Ouro-1.4B`, un transformer con recurrencia en profundidad (weight-tied) que reaplica sus 24 capas decoder sobre el mismo stream residual un número configurable de veces por token. El autor, JunYoungLee, publica las activaciones internas y los registros de evaluación generados al forzar el modelo a operar con profundidades de recurrencia entre 1 y 20, muy por encima de las 4 con las que fue entrenado.
 
-El autor, JunYoungLee, publica estos datos como material de investigación para estudiar qué ocurre internamente cuando un modelo de este tipo extrapola su profundidad de recurrencia. La medición principal muestra que la precisión en GSM8K y MATH-500 alcanza su máximo en el bucle 4 (la profundidad entrenada) y luego cae de forma monótona, sin meseta ni segundo pico, hasta degenerar en repetición cerca del bucle 20. El repositorio incluye los scripts que generaron cada grupo de datos y un protocolo fijado para garantizar la comparabilidad entre archivos.
+El hallazgo central es que la precisión en GSM8K alcanza su máximo en el bucle 4 (0,7900 de exact match) y decae de forma monótona a partir de ahí, hasta 0,0167 en el bucle 20, donde las generaciones dejan de terminar y degeneran en repetición. La misma forma de curva aparece en MATH-500, con pico en el bucle 4 (0,7320). La conclusión metodológica es que más recurrencia no equivale a más razonamiento.
+
+El interés del repositorio es de interpretabilidad mecanicista: permite inspeccionar los estados ocultos intermedios de cada bucle y reproducir el barrido profundidad-precisión. Ocupa 311,4 GB y está organizado en tres grupos con sus propios scripts y resultados, con un protocolo fijado (revisión del modelo, commit de lm-eval, dtype, presupuesto de generación) que determina qué ficheros son comparables entre sí.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decodificador aplicado recurrentemente (looped/depth-recurrent) sobre el modelo base ByteDance/Ouro-1.4B |
-| Parametros totales | No disponible (el repositorio contiene activaciones, no pesos; el modelo base tiene 1.4B) |
-| Parametros activos | No aplicable (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no se especifica; el modelo base tiene una ventana estándar, pero los artefactos no la documentan) |
-| Tipos de cuantizacion | No disponible (los tensores se almacenan en formato nativo, probablemente bfloat16 según el protocolo de generación) |
-| Idiomas soportados | No disponible (no se indican en la model card; el modelo base es multilingüe pero no se detalla) |
-| Licencia | other (no especificada) |
-| Formato de pesos | No aplica (son tensores de activación en archivos `.npz`; el repositorio también incluye scripts y resultados) |
+| Arquitectura | Transformer decoder con recurrencia en profundidad (weight-tied, universal transformer); 24 capas aplicadas repetidamente |
+| Parametros totales | no disponible (el modelo evaluado es `ByteDance/Ouro-1.4B`, 1,4B según su nombre) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los artefactos se generaron en bfloat16) |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | safetensors (artefactos); el modelo base no se redistribuye aquí |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `ByteDance/Ouro-1.4B`, un transformer con 24 capas decodificadoras que se aplican repetidamente al mismo flujo residual, un diseño conocido como *depth-recurrent* o *looped transformer*. En este paradigma, los mismos pesos se reutilizan en cada paso de recurrencia, lo que permite en principio profundizar el razonamiento sin aumentar el número de parámetros. El modelo fue entrenado con `total_ut_steps = 4`, es decir, cada token pasa por las 24 capas 4 veces. Los artefactos aquí publicados extienden ese número hasta 20 pasos por token, conservando los estados ocultos de cada bucle.
+El modelo subyacente es `ByteDance/Ouro-1.4B`, un transformer decoder de 24 capas que se aplica de forma recurrente sobre el mismo stream residual. El número de aplicaciones por token se controla con el parámetro `total_ut_steps`, fijado en 4 durante el entrenamiento. Al compartir pesos entre iteraciones, el coste paramétrico no crece con la profundidad efectiva, pero sí el coste computacional por token.
 
-El entrenamiento del modelo base no se documenta en esta model card; se asume que sigue el procedimiento estándar de Ouro (preentrenamiento autoregresivo, posiblemente con fases de ajuste). Lo relevante de este repositorio es el experimento de extrapolación: se fuerza una recurrencia mayor que la entrenada y se registran las activaciones. No se menciona el uso de RLHF, DPO u otras técnicas de alineación en la información disponible.
+Este repositorio no entrena nada: ejecuta el modelo con `total_ut_steps` entre 1 y 20 y registra las activaciones de cada bucle. El protocolo está fijado y documentado: revisión `e3b1e0993b1231a51d6069a870476dda4162c00a` del modelo, bfloat16, decodificación greedy con temperatura 0, commit `64f3d0924fc695efd6d776a5ac91f97138085516` de lm-eval, sin prefix caching, y presupuestos de generación de 1024 tokens para GSM8K, 2048 para MATH-500 y 4096 para AIME24. Cualquier profundidad superior a 4 constituye extrapolación respecto al régimen de entrenamiento.
+
+Los artefactos se organizan en tres grupos: `loopedtransformer_probe/` (estados ocultos por bucle, horas de GPU), `loopedtransformer_forced_depth/` (barrido profundidad-precisión, minutos por profundidad) y `loopedtransformer_analysis/` (registros de preflight y smoke tests en CPU). Cada tensor se almacena una sola vez en la carpeta canónica de su benchmark; las carpetas por lotes se conservan bajo `results/shards/` con sus registros de prompt y corrección.
 
 ## Capacidades
 
-- No es un modelo generativo: no se puede usar para generar texto, responder preguntas ni realizar tareas de razonamiento.
-- Contiene activaciones de capas intermedias (estados ocultos) para cada paso de recurrencia (1 a 20) sobre conjuntos de evaluación GSM8K, MATH-500 y AIME24.
-- Incluye scripts de reproducción para cada grupo de datos (`loopedtransformer_probe`, `loopedtransformer_forced_depth`, `loopedtransformer_analysis`).
-- Proporciona un protocolo fijado (revisión del modelo, dtype, presupuesto de generación, caché de prefijo desactivada) para garantizar comparaciones válidas entre archivos.
-- Los datos permiten analizar la degradación del rendimiento con la profundidad de recurrencia, incluyendo la pérdida de terminación y la degeneración en repetición.
+- Generación de texto y razonamiento matemático en el modelo base, evaluado en GSM8K, MATH-500 y AIME24.
+- Exposición de estados ocultos intermedios por cada bucle de recurrencia, aptos para análisis de representaciones.
+- Reproducción del barrido profundidad-precisión con scripts incluidos en cada grupo.
+- Registro de corrección por documento y por prompt, lo que permite analizar fallos a nivel de ejemplo.
+- Trazabilidad de procedencia: cada grupo incluye los scripts que generaron sus resultados.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: los tensores de activación permiten estudiar cómo se distribuye la información a lo largo de los bucles recurrentes y por qué el rendimiento cae al superar la profundidad entrenada.
-- Análisis de extrapolación en modelos recurrentes: los datos de precisión frente a profundidad (bucle 1 a 20) sirven para validar teorías sobre el límite de profundidad efectiva en transformers con pesos compartidos.
-- Desarrollo de métodos de diagnóstico de degeneración: las secuencias que dejan de terminar y caen en repetición pueden usarse para entrenar detectores de fallos de generación.
-- Reproducción de experimentos de *looped transformers*: los scripts incluidos permiten regenerar la curva de precisión en minutos por profundidad, facilitando la verificación de resultados.
-- Estudio de la relación entre profundidad de razonamiento y exactitud en tareas matemáticas: la curva GSM8K y MATH-500 muestra un pico en el bucle 4 y una caída posterior, útil para investigar el equilibrio entre profundidad y estabilidad.
-- Evaluación de protocolos de comparación en investigación: el repositorio documenta explícitamente qué condiciones deben coincidir para comparar archivos (revisión del modelo, presupuesto de generación, etc.), sirviendo como referencia metodológica.
+- Estudio de extrapolación en profundidad: comparar la curva de precisión frente a `total_ut_steps` para caracterizar hasta qué punto un modelo weight-tied tolera más bucles de los entrenados.
+- Interpretabilidad mecanicista: analizar los estados ocultos de cada bucle para localizar en qué iteración se consolida la representación de la respuesta y en cuál se degrada.
+- Diagnóstico de degeneración: usar los registros de generación del bucle 16 y 20 para estudiar el fallo de terminación y la repetición, con presupuesto de tokens fijado.
+- Validación de pipelines de evaluación: los scripts y los pins de lm-eval sirven como referencia reproducible para montar evaluaciones con decodificación greedy y sin prefix caching.
+- Diseño de políticas de cómputo adaptativo: los datos sugieren que aumentar la profundidad recurrente más allá del régimen de entrenamiento no mejora el resultado, lo que informa decisiones sobre asignación de cómputo en inferencia.
+- Auditoría de artefactos de investigación: el repositorio documenta ficheros corruptos conocidos (`probe-math500-100-loops6-full/tensors/doc94.npz` y `probe-aime24-loops6-full/tensors/doc3.npz`) y cómo detectarlos, útil como caso de estudio de robustez en el manejo de datos.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de precisión frente a profundidad de recurrencia forzada, con el protocolo indicado (bfloat16, greedy, temperatura 0, sin caché de prefijo, presupuestos de generación específicos). Los resultados son los siguientes:
+Precisión frente a profundidad de recurrencia forzada, splits completos, sin prefix caching:
 
-| Bucles | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 14 | 16 | 20 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **GSM8K** (exact_match, flexible-extract) | 0.2032 | 0.6346 | 0.7589 | 0.7900 | 0.7756 | 0.7415 | 0.7293 | 0.7074 | 0.6717 | 0.5914 | 0.5133 | 0.4253 | 0.2555 | 0.1077 | 0.0167 |
-| **MATH-500** (math_verify, none) | 0.2440 | 0.6120 | 0.7120 | 0.7320 | 0.7160 | 0.7200 | 0.6900 | 0.6700 | 0.6280 | 0.5340 | 0.4060 | 0.2860 | 0.1480 | — | — |
-| **AIME24** (exact_match, none) | 0.0000 | 0.0000 | 0.1000 | 0.1000 | 0.0333 | 0.0667 | 0.1000 | 0.0667 | 0.0333 | 0.0333 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| Bucles | GSM8K (exact_match, flexible-extract) | MATH-500 (math_verify, none) | AIME24 (exact_match, none) |
+|---|---|---|---|
+| 1 | 0,2032 | 0,2440 | 0,0000 |
+| 2 | 0,6346 | 0,6120 | 0,0000 |
+| 3 | 0,7589 | 0,7120 | 0,1000 |
+| 4 | 0,7900 | 0,7320 | 0,1000 |
+| 5 | 0,7756 | 0,7160 | 0,0333 |
+| 6 | 0,7415 | 0,7200 | 0,0667 |
+| 7 | 0,7293 | 0,6900 | 0,1000 |
+| 8 | 0,7074 | 0,6700 | 0,0667 |
+| 9 | 0,6717 | 0,6280 | 0,0333 |
+| 10 | 0,5914 | 0,5340 | 0,0333 |
+| 11 | 0,5133 | 0,4060 | 0,0000 |
+| 12 | 0,4253 | 0,2860 | 0,0000 |
+| 14 | 0,2555 | 0,1480 | 0,0000 |
+| 16 | 0,1077 | no disponible | 0,0000 |
+| 20 | 0,0167 | no disponible | 0,0000 |
 
-El pico de rendimiento en GSM8K y MATH-500 se produce en el bucle 4 (la profundidad entrenada) y decae de forma monótona después. En AIME24 (solo 30 documentos) la curva es mayormente cero y aporta poca información. No se proporcionan comparaciones con otros modelos en estos datos.
+El pico se sitúa en el bucle 4, la profundidad de entrenamiento, en GSM8K y MATH-500. AIME24 tiene solo 30 documentos y su curva es mayoritariamente de ceros, por lo que aporta poca señal.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 162 GB en disco, por lo que se necesita almacenamiento suficiente para descargarlo y procesarlo.
-- Los tensores de activación se generaron con GPU (horas de cómputo), pero el análisis posterior puede realizarse en CPU si se cargan selectivamente.
-- Para reproducir la barrida de profundidad (precisión frente a bucles) se requieren minutos por profundidad en una GPU moderna (por ejemplo, A100, RTX 4090 o similar).
-- El grupo `loopedtransformer_probe` es el más costoso: contiene los estados ocultos por bucle y requiere horas de GPU para regenerarse.
-- No se indican requisitos mínimos de VRAM; al tratarse de activaciones, el consumo dependerá del tamaño de los lotes y de si se cargan en memoria completa o de forma incremental.
-- Los scripts incluidos permiten un procesamiento por lotes para evitar pérdidas de datos en entornos con pods efímeros.
+- Los artefactos ocupan 311,4 GB en disco; el almacenamiento es el requisito dominante, no la VRAM.
+- La generación de los tensores de sonda requirió horas de GPU según el autor; el barrido de profundidad, minutos por profundidad.
+- El modelo base es de 1,4B parámetros en bfloat16, por lo que la inferencia cabe en GPU de consumo con holgura (aproximadamente 3 GB de pesos más caché de activaciones y KV).
+- GPU recomendadas para regenerar los artefactos: no disponible en detalle; el autor solo indica GPU y horas/minutos.
+- Opciones de despliegue para el modelo base: no documentadas en este repositorio; los artefactos no incluyen pesos desplegables.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de lenguaje comparable con otras alternativas; es un conjunto de artefactos de investigación asociados a un experimento específico sobre un modelo base concreto (ByteDance/Ouro-1.4B). No se han publicado comparaciones con otros conjuntos de activaciones o experimentos de recurrencia en la información disponible.
+| Modelo | Parametros | Contexto | Recurrencia en profundidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `ByteDance/Ouro-1.4B` (objeto de estudio) | 1,4B | no disponible | Sí, `total_ut_steps` configurable, entrenado a 4 | no disponible | Hugging Face |
+| `JunYoungLee/ut-depth-probe-artifacts` (este repo) | no aplica (artefactos) | no disponible | Barrido de 1 a 20 | other | Hugging Face, 311,4 GB |
+| Universal Transformer (original) | no disponible | no disponible | Sí, weight-tied | no disponible | Literatura |
+
+No se dispone de datos de benchmarks comparables de otros modelos en la información proporcionada, por lo que no se establece comparación de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: no contiene pesos entrenados ni puede generar texto; solo activaciones y resultados de evaluación.
-- Los artefactos se publican "as-is" (tal cual), sin curado ni garantías de calidad; el autor lo indica explícitamente.
-- Hay dos archivos de tensores conocidos como corruptos en una colección anterior (bucles=6): `probe-math500-100-loops6-full/tensors/doc94.npz` (BadZipFile) y `probe-aime24-loops6-full/tensors/doc3.npz` (falla CRC al leer). El código de análisis debe detectarlos y reducir la `n` en lugar de fallar silenciosamente.
-- La licencia es "other" sin especificar, lo que impide conocer las restricciones de uso comercial o redistribución. Se recomienda contactar al autor antes de usarlo en proyectos con fines lucrativos.
-- Los resultados de rendimiento solo son válidos bajo el protocolo fijado (revisión del modelo, presupuesto de generación, caché de prefijo desactivada). Comparar archivos de diferentes condiciones invalida las conclusiones.
-- La extrapolación a profundidades superiores a 4 muestra una degradación severa; no debe interpretarse como una capacidad de "pensar más" del modelo.
-- No se documentan sesgos ni alucinaciones del modelo base, pero al ser un artefacto de investigación no se recomienda su uso en producción.
+- No es un modelo: es un conjunto de artefactos de investigación publicado tal cual, sin curaduría de release.
+- Todas las profundidades superiores a 4 son extrapolación respecto al régimen de entrenamiento; los resultados en esos bucles no reflejan el comportamiento previsto del modelo.
+- Los resultados solo son comparables si coinciden revisión del modelo, commit de lm-eval, dtype, decodificación y presupuesto de generación; ejecuciones con presupuestos distintos no son comparables.
+- AIME24 tiene 30 documentos, insuficiente para extraer conclusiones robustas de su curva.
+- Existen ficheros corruptos conocidos en la colección anterior de bucles=6, fuera de este repositorio; el código de análisis debe detectarlos y reportar el `n` reducido, ya que envolver solo `numpy.load` en un `try` no captura el fallo de CRC.
+- La licencia es `other`; no se especifican condiciones de uso comercial, por lo que deben consultarse los términos del autor y los del modelo base `ByteDance/Ouro-1.4B` antes de cualquier uso en producción.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos.
+- El tamaño de 311,4 GB y el coste en horas de GPU de la sonda limitan su reproducción a entornos con recursos considerables.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/JunYoungLee/ut-depth-probe-artifacts
+- Repositorio en Hugging Face: https://huggingface.co/JunYoungLee/ut-depth-probe-artifacts
+- Modelo base evaluado: https://huggingface.co/ByteDance/Ouro-1.4B
+- Commit de lm-eval fijado: `64f3d0924fc695efd6d776a5ac91f97138085516`
+- Revisión del modelo fijada: `e3b1e0993b1231a51d6069a870476dda4162c00a`
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

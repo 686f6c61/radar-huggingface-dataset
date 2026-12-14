@@ -2,102 +2,89 @@
 
 ## Resumen
 
-BeyondAkshara-Telugu-1B-Base es un modelo de lenguaje causal de tipo decoder-only con 1.261.529.088 parámetros (aproximadamente 1,26B), desarrollado por el autor independiente nayeshdaggula bajo la arquitectura `LlamaForCausalLM`. Se trata de un modelo base (no instruido) entrenado desde cero sobre el subconjunto `verified/tel` del corpus `ai4bharat/sangraha`, con el objetivo de dotar al telugu de un modelo fundacional ligero con tokenizador nativo adaptado a la escritura telugu.
+BeyondAkshara-Telugu-1B-Base es un modelo de lenguaje de tipo base (pretraining desde cero, sin ajuste por instrucciones) desarrollado por el usuario nayeshdaggula, especializado en telugu (te), una lengua dravidica hablada principalmente en el estado indio de Andhra Pradesh y Telangana. Con 1.261.529.088 parametros (aproximadamente 1,26 mil millones), se posiciona en la gama de modelos pequenos orientados a un idioma concreto, un nicho poco cubierto por los grandes modelos multilingues, que suelen dedicar una fraccion minima de su capacidad al telugu.
 
-El modelo es relevante por dos motivos. Primero, incorpora un tokenizador byte-level BPE propio de 32.000 entradas entrenado sobre 550 MB de texto telugu, que preserva las vocales y el virama unidos a su consonante y alcanza una compresión de 4,43 caracteres por token, frente a 1,38 del tokenizador anterior de estilo GPT-2. Segundo, es un proyecto abierto con licencia Apache-2.0 que documenta de forma transparente su curva de validación y sus limitaciones.
+El modelo emplea la arquitectura Llama (tag `llama` en el Hub) implementada sobre transformers, con pesos en safetensors y compatibilidad con text-generation-inference. Se ha entrenado desde cero sobre el dataset ai4bharat/sangraha, una de las mayores colecciones de texto indic, lo que sugiere un enfasis en corpus nativo en telugu mas que en adaptacion de un modelo ya existente. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-No obstante, el propio autor advierte que el repositorio contiene un checkpoint temprano de un reentrenamiento en curso con el tokenizador corregido, y que las métricas publicadas corresponden a una ejecución piloto previa con el tokenizador antiguo. El modelo está pensado para preentrenamiento continuado o ajuste supervisado, no para uso conversacional directo.
+Su relevancia actual radica en la escasez de modelos base dedicados a lenguas indicas de tamano contenido: la mayoria de alternativas o son multilingues masivos (con rendimiento desigual en telugu) o son modelos ajustados para tareas concretas. Un base model de 1B entrenado especificamente en telugu sirve como punto de partida para fine-tuning supervisado, adaptacion a dominio y experimentacion academica con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`LlamaForCausalLM`) |
-| Parametros totales | 1.261.529.088 (~1,26B, embeddings no atados) |
+| Arquitectura | Llama (transformer decoder-only), segun tag del Hub |
+| Parametros totales | 1.261.529.088 (~1,26B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; sin GGUF oficial) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
 | Idiomas soportados | Telugu (te) |
-| Licencia | Apache-2.0 (pesos y codigo); dataset CC-BY-4.0 de AI4Bharat |
-| Formato de pesos | safetensors (bfloat16, ~2,52 GB) |
-
-Otros datos de arquitectura: 22 capas, hidden size 2048, intermediate size 5632 con SwiGLU (`silu`), 16 cabezas de consulta y 16 de clave/valor (MHA) con `head_dim=128`, RoPE con `theta=10000.0`, Pre-RMSNorm con `eps=1e-6`. El repositorio ocupa 20,2 GB en total, aunque el fichero `model.safetensors` declarado pesa 2,52 GB.
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Transformer decoder-only estándar de la familia Llama, con atención multi-cabeza completa (sin GQA), normalización Pre-RMSNorm, activación SwiGLU y codificación posicional rotatoria RoPE. Los embeddings de entrada y salida no están atados. El tokenizador es un byte-level BPE de 32.000 entradas con normalización Unicode NFC y un pre-tokenizador que divide por `[\p{L}\p{M}]+`, de modo que las matras y el virama permanecen adheridos a su letra; es lossless en UTF-8, no requiere `trust_remote_code` y no produce tokens `<unk>`.
+La informacion disponible indica que el modelo sigue la arquitectura Llama, es decir, un transformer decoder-only con atencion causal, aunque no se detallan el numero de capas, dimensiones ocultas, cabezas de atencion ni el tamano de vocabulario. El tag `from-scratch` y `pretraining` confirma que se entreno desde cero en lugar de partir de un modelo existente, lo cual es coherente con su condicion de modelo base y con el objetivo de capturar las particularidades morfologicas y ortograficas del telugu.
 
-Los datos de entrenamiento provienen del subconjunto `verified/tel` de `ai4bharat/sangraha`, empaquetado en secuencias de 2048 tokens. La ejecución piloto documentada entrenó 104.857.600 tokens (800 pasos × 131.072 tokens por paso) sobre una única NVIDIA GeForce RTX 4090 de 24 GB, en bfloat16 con SDPA, gradient checkpointing y AdamW8bit (lr de 3e-4 a 3e-5 con decaimiento coseno, 40 pasos de warmup lineal, weight decay 0,1, grad clip 1,0). La ejecución completa duró 223,2 minutos, con un pico de 11,26 GB de VRAM y un throughput de aproximadamente 7,8k tokens por segundo. No se menciona RLHF, DPO ni ninguna fase de alineación; es un preentrenamiento puro de predicción del siguiente token. El autor indica que la nueva ejecución con el tokenizador corregido apunta a 6.000 millones de tokens y se actualiza aproximadamente una vez al día.
+El corpus de entrenamiento declarado es ai4bharat/sangraha, un dataset de texto indic de gran escala. No se especifican el numero total de tokens procesados, la composicion exacta del dataset, la tokenizacion empleada ni si hubo fases de ajuste (SFT, RLHF o DPO). Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento. Toda esta informacion debe considerarse no disponible a partir de los metadatos publicos del repositorio.
 
 ## Capacidades
 
-- Generación de texto en telugu mediante predicción del siguiente token, en modo modelo base (completado, no instrucciones).
-- Modelado de lenguaje y continuación de texto sobre dominio telugu.
-- Punto de partida para preentrenamiento continuado y para ajuste supervisado (SFT) posterior.
-- Tokenización nativa y sin pérdidas de escritura telugu, con 4,43 caracteres por token y cero fallos de round-trip en la evaluación del tokenizador.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no; solo telugu.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de texto en telugu: al ser un modelo base, completa secuencias y continua texto, sin alineacion instruccional.
+- Modelado del lenguaje: util para perplexity, scoring de frases y evaluacion de fluidez en telugu.
+- Base para fine-tuning: punto de partida para SFT en tareas como resumen, traduccion o clasificacion.
+- Capacidades multilingues: limitadas al telugu segun los metadatos; no se declara soporte de otros idiomas.
+- Tool calling / function calling: no disponible de forma nativa en un modelo base sin ajuste.
+- Razonamiento multi-paso y agentes: no disponible sin post-entrenamiento.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Preentrenamiento continuado en telugu: el modelo sirve como inicialización para escalar el entrenamiento de 105M a miles de millones de tokens, aprovechando que ya ha aprendido estadísticas del script telugu y un tokenizador eficiente.
-- Ajuste supervisado para tareas downstream: partiendo del checkpoint base, se puede aplicar SFT sobre pares instrucción-respuesta en telugu para obtener un asistente conversacional específico del idioma.
-- Investigación sobre tokenizadores para lenguas índicas: el repositorio incluye el script de entrenamiento del tokenizador y la comparación entre el esquema `\p{L}+` y `[\p{L}\p{M}]+`, útil para estudiar el impacto de la segmentación en la compresión y en la perplejidad.
-- Generación y aumento de datos en telugu: el modelo puede completar fragmentos de texto para construir corpus sintéticos de dominio telugu que alimenten otros pipelines.
-- Modelado de lenguaje para evaluación lingüística: sirve para medir perplejidad y pérdida en bits por carácter sobre corpus telugu de referencia, como métrica comparable entre tokenizadores.
-- Reproducción de entrenamiento a pequeña escala: al estar documentados los hiperparámetros y el hardware (una RTX 4090), es un caso de estudio reproducible de preentrenamiento desde cero en una lengua de bajos recursos.
+- Fine-tuning supervisado para asistentes en telugu: partir del base y ajustar con pares instruccion-respuesta para construir un chatbot orientado a hablantes de telugu, aprovechando que el modelo ya ha visto corpus nativo.
+- Generacion aumentada de datos: producir texto sintetico en telugu para aumentar corpus de entrenamiento de otros sistemas o para tareas de data augmentation en NLP indico.
+- Modelado de lenguaje y evaluacion linguistica: calcular perplexity sobre corpus de telugu para comparar tokenizadores, dominios o variantes dialectales.
+- Traduccion automatica telugu-ingles: servir como decoder o encoder inicial en pipelines de traduccion neuronal que requieran un modelo con conocimiento del idioma de origen.
+- Clasificacion y etiquetado de texto en telugu: adaptar la cabeza de clasificacion para moderacion de contenido, analisis de sentimiento o deteccion de temas en redes sociales y prensa.
+- Investigacion academica en lenguas de bajos recursos: experimentar con recetas de pretraining desde cero en un idioma dravidico con un presupuesto de computo moderado (~1,26B parametros).
+- Extraccion de informacion y NER en telugu: ajustar el modelo para tareas de reconocimiento de entidades sobre documentos administrativos o noticias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye la curva de validación de la ejecución piloto sobre un shard reservado de `verified/tel`:
-
-| Paso | Tokens vistos | Val loss | Perplejidad |
-|---|---|---|---|
-| 5 | 0,66M | 7,5700 | 1939,07 |
-| 250 | 32,8M | 2,1126 | 8,27 |
-| 500 | 65,5M | 1,8138 | 6,13 |
-| 750 | 98,3M | 1,7343 | 5,66 |
-| 800 | 104,9M | 1,7307 | 5,64 |
-
-La pérdida final equivale a aproximadamente 1,80 bits por carácter, métrica independiente del tokenizador. Estas cifras corresponden al tokenizador antiguo y el autor advierte que se reemplazarán al terminar la nueva ejecución.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bfloat16: unos 2,52 GB solo para los pesos, más overhead de activaciones y caché KV; en la práctica cabe holgadamente en GPUs de 8 GB o más.
-- VRAM para entrenamiento: el piloto consumió un pico de 11,26 GB con gradient checkpointing y AdamW8bit sobre secuencias de 2048 tokens.
-- GPU recomendadas: cualquier GPU con al menos 8 GB para inferencia (RTX 3060/4060 en adelante); una RTX 4090 de 24 GB fue suficiente para el preentrenamiento documentado. Para entrenamiento a mayor escala se recomendarían A100 o H100.
-- Cabe en GPU de consumo: sí, en todas las RTX con 8 GB o más; también en GPUs integradas o CPU con cuantización, aunque no se distribuyen pesos GGUF oficiales.
-- Opciones de despliegue: transformers (con `device_map="auto"`), text-generation-inference (el modelo está etiquetado como `text-generation-inference` y `endpoints_compatible`); vLLM, llama.cpp u Ollama requerirían conversión propia, no disponible en el repo.
-- Latencia y throughput: el entrenamiento reportó ~7,8k tokens/s en una RTX 4090; no se han publicado cifras de latencia de inferencia.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2,5 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 4 y 6 GB para contextos moderados.
+- VRAM estimada en cuantizacion 8 bits: en torno a 1,3-1,5 GB para pesos.
+- VRAM estimada en cuantizacion 4 bits: en torno a 0,7-1 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer moderna con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070) es suficiente en FP16; A100/H100 no son necesarias salvo para entrenamiento o fine-tuning a gran escala.
+- Cabe en GPU consumer: si, practicamente en toda la gama actual, incluidas GPUs de portatil con 6-8 GB en cuantizacion.
+- Opciones de despliegue: transformers (referencia), text-generation-inference (declarado compatible), vLLM y llama.cpp/Ollama si se generan pesos GGUF (no confirmados en el repo).
+- Latencia y throughput: no disponibles; al ser un modelo de 1,26B, el throughput en una RTX 4090 deberia ser alto, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Estado |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| BeyondAkshara-Telugu-1B-Base | ~1,26B | 2048 | Telugu | Apache-2.0 | Checkpoint temprano, entrenamiento en curso |
-| Modelos fundacionales multilingues de ~1B (p. ej. familia Llama/TinyLlama) | ~1B | 2048-4096 | Multilingue | Licencias variables | Publicados y estables |
-| Modelos especificos para lenguas indicas de ~1B | no disponible | no disponible | Indica | no disponible | no disponible |
+| BeyondAkshara-Telugu-1B-Base | ~1,26B | no disponible | Telugu | Apache 2.0 | Base desde cero, acceso gated |
+| Sarvam-1 (si disponible) | no disponible | no disponible | Indic (multi) | no disponible | Alternativa indic multilingue |
+| Krutrim-2B | ~2B | no disponible | Indic (multi) | no disponible | Mayor tamano, multilingue |
+| TinyLlama-1.1B | ~1,1B | 2048 | Ingles (principal) | Apache 2.0 | Base generico, no especializado en telugu |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa fiable con alternativas de la misma categoría; la comparación anterior es meramente estructural.
+La comparativa es orientativa: no se dispone de datos verificados de rendimiento para este modelo ni de especificaciones detalladas de las alternativas indicas en la informacion proporcionada. La principal ventaja diferencial es la especializacion mono-idioma en telugu con licencia permisiva; la desventaja es la ausencia de benchmarks publicos y el acceso restringido.
 
 ## Limitaciones y advertencias
 
-- El checkpoint publicado es temprano y corresponde a un reentrenamiento en curso; el autor advierte que produce texto débil y que se actualiza a diario hasta alcanzar los 6.000 millones de tokens.
-- Las métricas de la model card pertenecen a la ejecución piloto con el tokenizador antiguo y no son representativas del checkpoint actual.
-- Con ~0,08 tokens por parámetro, el modelo está muy por debajo del régimen compute-optimal (~20 tokens por parámetro, unos 25.000 millones de tokens); cabe esperar conocimiento factual escaso y generaciones repetitivas.
-- Es un modelo base sin alineación: no sigue instrucciones ni mantiene conversaciones de forma fiable sin SFT previo.
-- Riesgo elevado de alucinación y de texto incoherente, especialmente en el checkpoint actual.
-- Contexto limitado a 2048 tokens, insuficiente para documentos largos.
-- Solo soporta telugu; no hay capacidades multilingües.
-- Licencia Apache-2.0 para pesos y código, pero el dataset subyacente es CC-BY-4.0 de AI4Bharat, por lo que la atribución al dataset es obligatoria.
-- No se distribuyen pesos cuantizados ni formatos GGUF, lo que limita el despliegue en entornos de bajos recursos sin conversión manual.
-- No hay información sobre sesgos específicos del corpus más allá de los inherentes a `ai4bharat/sangraha`.
+- Modelo base sin alineacion: no sigue instrucciones de forma fiable; requiere fine-tuning para uso conversacional o de tareas.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar contenido factualmente incorrecto, especialmente en dominios poco representados en el corpus.
+- Sesgos: el corpus ai4bharat/sangraha puede contener sesgos de dominio, geograficos o de registro; no se documenta ningun proceso de mitigacion.
+- Cobertura limitada a telugu: no se declara soporte de otros idiomas ni de variantes dialectales especificas.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin verificacion empirica.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar pipelines automatizados.
+- Documentacion escasa: no hay model card detallada con hiperparametros, tokens de entrenamiento ni evaluaciones; la reproducibilidad es limitada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset de origen (ai4bharat/sangraha) por si imponen restricciones adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nayeshdaggula/BeyondAkshara-Telugu-1B-Base
-- Dataset de entrenamiento: https://huggingface.co/datasets/ai4bharat/sangraha
-- Repositorio del tokenizador (referenciado en la model card como `tokenizer_training/`): no disponible como enlace directo
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Dataset de entrenamiento declarado: https://huggingface.co/datasets/ai4bharat/sangraha
+- Perfil del autor: https://huggingface.co/nayeshdaggula

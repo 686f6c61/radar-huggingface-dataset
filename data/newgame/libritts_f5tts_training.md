@@ -2,54 +2,54 @@
 
 ## Resumen
 
-NewGame/libritts_f5tts_training es un bundle de inferencia empaquetado por el usuario NewGame a partir de la receta `egs3/libritts/f5tts` del framework ESPnet3. Se trata de un sistema de síntesis de voz (text-to-speech) zero-shot basado en la arquitectura F5-TTS, entrenado sobre el corpus LibriTTS a 24 kHz. El modelo no es un LLM generativo de texto, sino un modelo acústico condicionado por texto y audio de referencia que produce波形 de voz clonando la identidad del hablante de la referencia.
+NewGame/libritts_f5tts_training es un paquete de pesos entrenado con la receta `egs3/libritts/f5tts` del framework ESPnet3, que implementa el sistema F5-TTS para síntesis de voz (text-to-speech) con clonación de voz zero-shot. El modelo ha sido empaquetado como bundle autocontenido para su uso mediante la API `InferenceModel` de ESPnet3 y está pensado para reproducir el pipeline de entrenamiento sobre el corpus LibriTTS.
 
-El paquete contiene 157.945.188 parámetros entrenables (100 % del total) en formato torch.float32, con un tamaño de pesos de 631,78 MB y un repositorio de 0,6 GB. La arquitectura es un transformer de 18 capas con hidden size 768, 12 cabezas de atención de 64 dimensiones, 4 capas de convolución y atención rotatoria parcial, siguiendo el diseño F5-TTS con solver ODE Euler para la generación.
+Se trata de un modelo de difusión para TTS con arquitectura transformer de 18 capas, hidden size 768 y 12 cabezas de atención (64 dimensiones por cabeza), con un total de 157.945.188 parámetros entrenables (100% del modelo) y un peso de 631,78 MB en float32. La innovación principal de F5-TTS es el uso de un solver ODE (Euler) sobre un flujo de difusión condicionado por texto y una referencia de audio, lo que permite generar habla con la identidad vocal del audio de referencia sin necesidad de un altavoz predefinido.
 
-Su relevancia radica en que permite reproducir inferencia TTS zero-shot con clonación de voz directamente desde el ecosistema ESPnet3, sin necesidad de reentrenar, aunque con métricas de calidad moderadas (UTMOS 4,13, similitud de hablante 0,71) y una licencia no declarada que conviene verificar antes de cualquier uso en producción.
+El modelo es relevante para investigadores que quieran reproducir o extender el sistema F5-TTS dentro del ecosistema ESPnet3, ya que incluye la configuración completa de entrenamiento, los manifiestos y los pesos resultantes. No obstante, la información pública disponible es limitada: no se especifican licencia, idiomas soportados ni pipeline declarado en Hugging Face, y el número de descargas (65) y likes (0) indica un uso muy incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer F5-TTS (18 capas, hidden 768, 12 cabezas, atencion rotatoria parcial, 4 capas convolucionales) |
+| Arquitectura | Transformer de difusión (F5-TTS) con solver ODE Euler |
 | Parametros totales | 157.945.188 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (condicionado por duracion de audio, max_wav_duration 20 s en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en torch.float32) |
-| Idiomas soportados | no disponible (corpus LibriTTS es ingles) |
+| Longitud de contexto | no disponible (condicionado por longitud de texto y audio de referencia; entrenamiento limitado a 20 s de audio) |
+| Tipos de cuantizacion | no disponible (pesos en float32) |
+| Idiomas soportados | no disponible (corpus LibriTTS, predominantemente inglés) |
 | Licencia | no disponible |
-| Formato de pesos | bundle ESPnet3 `model_pack` con pesos PyTorch (float32); no se ofrecen safetensors ni GGUF |
+| Formato de pesos | no disponible (bundle ESPnet3, presumiblemente safetensors/pt; tamaño repo 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura F5-TTS: un transformer no autorregresivo con 18 capas, hidden size 768, 12 cabezas de atención de 64 dimensiones y feed-forward multiplier 2. Incorpora atención rotatoria parcial (`rotary_attention_heads: 1`), 4 capas convolucionales, embeddings de texto de 512 dimensiones y un extractor de features mel a 24 kHz (n_fft 1024, hop 256, win 1024, 100 canales mel). La generación se realiza mediante un solver ODE Euler (`ode_solver_method: euler`), característico de los modelos de flow matching como F5-TTS.
+El modelo sigue la arquitectura F5-TTS: un transformer de 18 capas con hidden size 768, 12 cabezas de atención de 64 dimensiones, feed-forward con multiplicador 2, embeddings de texto de 512 dimensiones, 4 capas de convolución y atención rotatoria (rotary attention heads = 1). La generación se realiza mediante un solver ODE de tipo Euler sobre un proceso de difusión condicionado por texto y por una referencia de audio (reference speech + reference text), con probabilidad de dropout de audio de 0,3 y de condición de 0,2 durante el entrenamiento. La extracción de features usa n_fft=1024, hop_length=256, win_length=1024 y 100 canales mel a 24 kHz.
 
-El entrenamiento se realizó sobre LibriTTS con 4 dispositivos, AdamW (lr 7,5e-5, weight decay 0,01) y scheduler LinearWarmupDecay con 20.000 pasos de warmup y 600.000 pasos totales. Se aplicó EMA con decay 0,9999, gradient clipping 1,0, acumulación de gradientes de 8 y dropout de audio (0,3) y de condición (0,2) para robustez zero-shot. El preprocesado usa tokenización a nivel de carácter con limpiador Tacotron y sin G2P explícito. Los audios se filtraron a duraciones entre 1 y 20 segundos.
+El entrenamiento se realizó sobre el corpus LibriTTS con tokenización a nivel de carácter (tacotron cleaner, sin G2P), 4 dispositivos, AdamW con lr 7,5e-05, weight decay 0,01, warmup lineal de 20.000 pasos y un total de 600.000 pasos, con acumulación de gradientes de 8 y EMA con decay 0,9999. Se filtraron muestras de audio entre 1 y 20 segundos de duración. No se especifica el número total de tokens de entrenamiento ni si hubo fases de RLHF o DPO (no aplicables típicamente a TTS).
 
 ## Capacidades
 
-- Síntesis de voz zero-shot: genera audio a partir de texto y un audio de referencia con su transcripción.
-- Clonación de voz: reproduce la identidad del hablante de la referencia (spk_similarity 0,7058 en la evaluación reportada).
-- Generación de habla a 24 kHz con 100 canales mel.
-- Condicionamiento por texto de referencia (`reference_text`) para alinear contenido y estilo.
-- Inferencia mediante `InferenceModel.from_pretrained` de ESPnet3 con `trust_user_code=True`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo acústico, no un LLM.
-- Capacidades multilingües: no disponibles; el corpus de entrenamiento es LibriTTS (inglés).
+- Síntesis de voz (text-to-speech) a partir de texto y un audio de referencia.
+- Clonación de voz zero-shot: reproduce la identidad vocal del audio de referencia sin fine-tuning.
+- Condicionamiento por texto de referencia (reference_text) para alinear prosodia y contenido.
+- Generación de audio a 24 kHz con 100 canales mel.
+- Soporte de inferencia mediante la API `InferenceModel` de ESPnet3.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la referencia de voz.
+- Capacidades multilingües: no disponibles (corpus LibriTTS en inglés).
 
 ## Casos de uso
 
-- Prototipado de TTS zero-shot en investigación: permite evaluar la receta F5-TTS de ESPnet3 sin reentrenar, cargando el bundle y sintetizando con una referencia corta.
-- Generación de voces sintéticas para doblaje interno: con 24 kHz y clonación por referencia, útil para pruebas de concepto en producción de audio.
-- Aumento de datos de habla: generar variaciones de una misma voz para entrenar otros sistemas (ASR, diarización) con datos sintéticos controlados.
-- Evaluación comparativa de sistemas TTS: sirve como baseline F5-TTS dentro de ESPnet3 frente a otros sistemas de la misma suite (p. ej. variantes VITS o Tacotron).
-- Investigación en similitud de hablante: las métricas reportadas (spk_similarity, UTMOS, CER/WER con fwhisper) permiten analizar el equilibrio entre inteligibilidad y fidelidad de voz.
-- Reproducción de experimentos académicos: el bundle incluye la configuración completa de entrenamiento, lo que facilita replicar o extender la receta.
-- Demostraciones de clonación de voz controladas: para talleres o papers, siempre que se respeten las consideraciones éticas y legales sobre voz sintética.
+- Clonación de voz para doblaje y localización: el modelo permite generar una pista de voz sintética con la identidad del hablante de referencia, útil para prototipos de doblaje en inglés.
+- Generación de audiolibros: a partir de un texto y una muestra de voz de referencia, se puede sintetizar narración con la voz del lector, aunque limitado a fragmentos cortos por el filtrado de 20 s.
+- Asistentes de voz personalizados: integración en pipelines de TTS donde se requiera una voz concreta sin entrenar un modelo por hablante.
+- Investigación en TTS y difusión: reproducción de experimentos con ESPnet3 y comparación de recetas sobre LibriTTS.
+- Generación de datos sintéticos de voz: creación de corpus de audio para aumento de datos en tareas de ASR o diarización.
+- Pruebas de accesibilidad: síntesis de contenido textual a voz con una identidad vocal familiar para usuarios.
+- Evaluación de métricas TTS: el modelo sirve como baseline para CER/WER (fwhisper), similitud de hablante y UTMOS en experimentos académicos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre `librispeech_pc`:
+Resultados publicados en la model card sobre el conjunto `librispeech_pc`:
 
 | Metrica | Valor |
 |---|---|
@@ -70,42 +70,36 @@ No se han publicado comparaciones con otros modelos en la información disponibl
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1-2 GB en float32 para los pesos (631,78 MB) más overhead de activaciones y del solver ODE; cómodo en GPUs consumer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090); para lotes grandes o baja latencia, A100 o H100.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas modernas con 4 GB o más.
-- Opciones de despliegue: exclusivamente vía ESPnet3 (`InferenceModel.from_pretrained` con `trust_user_code=True`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un LLM.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo tiene 157,9 M de parámetros en float32 (≈632 MB de pesos); con overhead de activaciones y buffers (4,19 M de buffers, 16,78 MB) se estima un consumo de 2-4 GB de VRAM en fp32, y menos de 2 GB en fp16/bf16.
+- GPU recomendadas: cualquier GPU con ≥4 GB de VRAM; RTX 3060/4060, RTX 4090, A100 o H100 son suficientes. No requiere GPU de datacenter.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas (≥4 GB).
+- Opciones de despliegue: API `InferenceModel` de ESPnet3 (principal); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS de difusión).
+- Latencia y throughput: no disponibles; dependen del número de pasos del solver ODE Euler y de la longitud del audio generado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / duracion | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NewGame/libritts_f5tts_training | 157,9 M | no disponible | no disponible | Hugging Face (ESPnet3) |
-| F5-TTS oficial (SWivid) | ~336 M (variante base) | no disponible | CC-BY-NC (no comercial) | Hugging Face / GitHub |
-| XTTS-v2 (Coqui) | ~467 M | no disponible | Coqui Public Model License (no comercial) | Hugging Face |
-| VITS / ESPnet2 TTS | variable (~20-80 M) | no disponible | depende de receta | ESPnet |
+| NewGame/libritts_f5tts_training | 157,9 M | audio de referencia, filtrado 1-20 s | no disponible | Hugging Face (65 descargas) |
+| F5-TTS original (SWivid) | no disponible en la informacion | no disponible | no disponible | no disponible |
+| Modelos TTS de ESPnet2 (p. ej. Tacotron2, FastSpeech2) | variable | variable | variable | repositorios ESPnet |
+| XTTS-v2 (Coqui) | no disponible en la informacion | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos directos en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos comparativos verificados en la información proporcionada; la comparativa anterior es orientativa y no debe tomarse como benchmark.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial; hay que contactar con el autor o revisar el repositorio de origen antes de producción.
-- Corpus LibriTTS es en inglés: el rendimiento en castellano u otros idiomas no está garantizado ni evaluado.
-- Métricas de inteligibilidad moderadas: CER 0,76 y WER 1,64 sobre librispeech_pc indican errores de pronunciación no despreciables.
-- Similitud de hablante 0,71: la clonación es reconocible pero no perfecta; puede fallar con voces atípicas o ruidosas.
-- UTMOS 4,13: calidad perceptual aceptable pero por debajo de sistemas TTS comerciales actuales.
-- Riesgo de alucinación acústica: el modelo puede generar artefactos, ruido o pronunciaciones inventadas, especialmente con textos fuera de dominio.
-- Requiere `trust_user_code=True` en la carga: ejecuta código del backend ESPnet3, con el riesgo de seguridad asociado.
-- No es un LLM: no soporta tool calling, agentes ni razonamiento; no debe evaluarse como modelo de lenguaje.
-- Duración de audio limitada en entrenamiento (1-20 s): entradas muy largas pueden degradar la calidad.
-- Uso ético: la clonación de voz sin consentimiento puede ser ilegal en varias jurisdicciones; se recomienda aplicar marcas de agua o detección de voz sintética.
+- Sesgos conocidos: al entrenarse sobre LibriTTS (audiolibros en inglés), el modelo hereda sesgos de dominio, acento y estilo de lectura; el rendimiento fuera de ese dominio es incierto.
+- Riesgo de alucinación: en TTS se traduce en artefactos, prosodia incorrecta o pronunciación errónea, especialmente con texto fuera del vocabulario de caracteres o idiomas distintos del inglés.
+- Limitaciones de contexto: el filtrado de audio a 1-20 s limita la duración de las muestras de entrenamiento; la generación de audios largos puede degradarse.
+- Restricciones de licencia: la licencia no está especificada, por lo que no se recomienda uso comercial sin aclaración previa con el autor.
+- Caveats para producción: el modelo es un bundle de investigación (65 descargas, 0 likes), sin pipeline declarado en Hugging Face ni garantías de soporte; el rendimiento CER/WER reportado (CER 0,76; WER 1,64) sugiere que las métricas están en escala porcentual y deben interpretarse con cautela.
+- El uso de clonación de voz plantea riesgos éticos y legales (suplantación, deepfakes); se requiere consentimiento del hablante de referencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NewGame/libritts_f5tts_training
-- Repositorio de origen citado en la model card: https://github.com/NewGamezzz/espnet.git
-- Framework ESPnet3: https://github.com/espnet/espnet
-- Corpus LibriTTS: https://www.openslr.org/60/
-- Receta de referencia `egs3/libritts/f5tts`: no disponible como enlace público en la información proporcionada
-- Paper de F5-TTS: no disponible en la información proporcionada
+- Repositorio ESPnet (fork del autor): https://github.com/NewGamezzz/espnet
+- Framework ESPnet3: no disponible enlace directo en la información
+- Paper F5-TTS: no disponible enlace en la información
 - Demo: no disponible

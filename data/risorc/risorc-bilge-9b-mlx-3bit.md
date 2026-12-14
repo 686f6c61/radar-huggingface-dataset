@@ -2,87 +2,111 @@
 
 ## Resumen
 
-risorc-Bilge-9B-MLX-3bit es un modelo de generacion de texto derivado de la familia Qwen3, publicado por el usuario risorc en Hugging Face. Se distribuye exclusivamente en formato MLX cuantizado a 3 bits, lo que lo orienta a la inferencia en hardware Apple Silicon (Macs con chip M1 en adelante) a traves del framework MLX de Apple. El repositorio contiene 9.031.693.312 parametros en pesos safetensors y ocupa 4,0 GB, un tamano coherente con una cuantizacion agresiva de un modelo de aproximadamente 9.000 millones de parametros.
+`risorc/risorc-Bilge-9B-MLX-3bit` es una cuantización no oficial en 3 bits, en formato MLX, del modelo base `BILGEM-AI/Bilge-9B-base`, desarrollado por TÜBİTAK BİLGEM. El modelo original es un transformer de tipo Qwen3 con aproximadamente 9 000 millones de parámetros, orientado a generación de texto en turco e inglés. Esta variante ha sido convertida y cuantizada por el usuario `risorc` con `mlx-lm 0.32.2` para su ejecución en Apple Silicon, sin entrenamiento ni ajuste fino adicional.
 
-La model card publicada es practicamente vacia: solo incluye metadatos minimos (idioma ingles, libreria mlx, tarea text-generation) y ninguna descripcion del entrenamiento, los datos utilizados ni las capacidades declaradas. No se especifica licencia, y el modelo no registra descargas ni likes en el momento de la consulta, lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+El interés práctico de esta ficha reside en que permite ejecutar un modelo de 9B en Macs con tan solo 8 GB de memoria unificada, a costa de una pérdida de precisión considerable. El repositorio ocupa 4,0 GB y el autor reporta 26,4 tokens por segundo en un Mac mini M4 de 16 GB, con un pico de memoria de 4,0 GB. La cuantización a 3 bits es la más agresiva de la familia de variantes MLX publicadas por el mismo autor.
 
-Por su relevancia practica, el interes esta en disponer de un Qwen3 de ~9B ejecutable en Macs con memoria unificada modesta gracias a los 4 GB de pesos en 3 bits. Sin embargo, la ausencia total de documentacion tecnica, de licencia explicita y de benchmarks obliga a tratar esta ficha como una evaluacion preliminar basada en los metadatos disponibles.
+Es importante señalar que se trata de un modelo base: no incluye plantilla de chat ni ha sido ajustado para instrucciones, por lo que debe utilizarse como modelo de continuación de texto o con ejemplos few-shot en el prompt. La licencia es la TÜBİTAK Bilge Community License 1.0, basada en Apache 2.0 con términos adicionales de uso aceptable.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3, segun el tag del repo) |
-| Parametros totales | 9.031.693.312 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3, según etiquetas del repositorio) |
+| Parámetros totales | no disponible (el recuento del repositorio no está verificado y no debe inferirse) |
+| Parámetros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits (formato MLX); no se documentan otros niveles en el repo |
-| Idiomas soportados | en (segun metadatos) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en formato MLX (repo de 4,0 GB) |
+| Tipos de cuantización | 3 bits (MLX); el autor publica también variantes de 4, 5, 6 y 8 bits y una mixta 4-6 |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License, Apache 2.0 con términos adicionales) |
+| Formato de pesos | safetensors en formato MLX (librería `mlx`) |
+| Tamaño del repositorio | 4,0 GB |
+| Modelo base | BILGEM-AI/Bilge-9B-base |
+| Librería de inferencia | mlx-lm (versión usada en la conversión: 0.32.2) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. El unico dato estructural fiable es el tag `qwen3`, que indica que el modelo base pertenece a la familia Qwen3 de Alibaba, una serie de transformers decoder-only con atencion por grupos (GQA) y, en algunas variantes, modos de razonamiento explicito mediante etiquetas think.
+La información disponible no detalla la arquitectura interna del modelo base más allá de las etiquetas del repositorio, que lo asocian a la familia Qwen3. Se trata, por tanto, de un transformer decoder-only de aproximadamente 9 000 millones de parámetros según la nomenclatura del modelo original, aunque el recuento exacto no está verificado en esta ficha. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
 
-La unica transformacion documentada es la cuantizacion a 3 bits en formato MLX. Esta compresion reduce el peso del modelo a 4,0 GB, lo que implica una perdida de precision notable respecto a los pesos originales en BF16; no se documenta la tecnica exacta (por ejemplo, cuantizacion de grupo, calibracion o capas excluidas) ni se aportan metricas de degradacion frente al modelo sin cuantizar.
+Esta variante concreta no ha sido entrenada ni ajustada: el autor indica explícitamente que los pesos fueron convertidos y cuantizados mediante `mlx_lm convert -q` con `mlx-lm 0.32.2`, sin entrenamiento adicional. La cuantización a 3 bits reduce el tamaño de los pesos a 3,96 GB, lo que permite ejecutar el modelo en equipos con 8 GB de memoria unificada. El autor advierte que la cuantización no está respaldada ni probada por TÜBİTAK BİLGEM y que se trata de una versión comunitaria no oficial.
 
 ## Capacidades
 
-- Generacion de texto en ingles, segun los metadatos del repositorio.
-- Hereda potencialmente las capacidades del modelo base Qwen3 (razonamiento, codigo, matematicas), aunque no hay validacion publicada para esta version cuantizada.
-- Soporte de tool calling y function calling: no disponible como dato verificado; depende de la plantilla de chat conservada, que no se documenta.
-- Razonamiento multi-paso y modo de pensamiento: no disponible; no se confirma la presencia de etiquetas think en esta build.
-- Capacidades multilingues: limitadas a ingles segun los metadatos; el resto de idiomas no esta declarado.
-- Vision y audio: no disponibles.
+- Generación de texto por continuación: el modelo es de tipo base y no dispone de plantilla de chat, por lo que debe recibir texto plano para continuar.
+- Razonamiento y respuesta a preguntas mediante ejemplos few-shot incluidos en el prompt.
+- Capacidades multilingües limitadas a turco e inglés.
+- Generación de código y matemáticas, aunque el autor advierte que con `repetition_penalty` de 1,1 la puntuación en GSM8K-TR cayó de 57,5 a menos de 1, por lo que recomienda no aplicar penalización de repetición en tareas numéricas o de código.
+- No consta soporte de tool calling, function calling ni modo agente en la información disponible.
+- No consta soporte de visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Tokens especiales: inicio de secuencia `<|im_start|>` (BOS, id 0) y fin de texto `<|im_end|>` (id 1).
 
 ## Casos de uso
 
-- Prototipado local en Mac: ejecutar un modelo de ~9B en un Mac con memoria unificada de 16 GB o mas usando MLX, gracias a los 4,0 GB de pesos en 3 bits, para experimentar con generacion de texto sin GPU dedicada.
-- Asistentes de escritura en ingles: redaccion, resumen y reescritura de textos en aplicaciones de escritorio nativas de macOS que integren MLX, con latencia aceptable en chips M-series.
-- Generacion de codigo en local para desarrolladores: autocompletado y explicacion de fragmentos en un entorno de desarrollo sobre Mac, siempre que se valide la calidad tras la cuantizacion a 3 bits.
-- Chat de proposito general en ingles: conversaciones multi-turno en herramientas personales o demos, asumiendo que la ventana de contexto real debe medirse empiricamente al no estar documentada.
-- Evaluacion comparativa de cuantizacion: usar este repo como referencia para medir la degradacion de un Qwen3 de ~9B a 3 bits frente a versiones de 4 u 8 bits en MLX.
-- Base para fine-tuning ligero o adaptadores: partir de los pesos cuantizados en MLX para experimentos de ajuste en hardware Apple, con las limitaciones propias de trabajar sobre pesos de 3 bits.
+- Continuación de texto en turco en aplicaciones locales para Mac: el modelo puede generar texto libre en turco con una temperatura de 0,6 y top_p de 0,9, aprovechando su reducido consumo de memoria (4,0 GB de pico) para ejecutarse en portátiles Apple Silicon de 8 GB.
+- Prototipado de asistentes conversacionales en turco mediante few-shot: aunque no tiene plantilla de chat, se pueden incluir varios ejemplos de pregunta y respuesta en el prompt para obtener respuestas estructuradas sin necesidad de ajuste fino.
+- Evaluación de cuantizaciones en Apple Silicon: el repositorio incluye datos de benchmarks comparativos entre variantes MLX (3, 4, 5, 6 y 8 bits) que permiten medir el compromiso entre velocidad (26,4 tok/s en 3 bits frente a 11,3 tok/s en 8 bits) y calidad.
+- Generación de texto en entornos con recursos muy limitados: con 4,0 GB de pico de memoria, es adecuado para Macs con 8 GB de RAM unificada donde no caben variantes de 4 bits o superiores.
+- Tareas de continuación de código o texto técnico en inglés: el modelo soporta inglés y puede usarse para autocompletar documentación o fragmentos de código, siempre que no se aplique penalización de repetición.
+- Investigación sobre el impacto de la cuantización agresiva: los scripts y datos brutos publicados en el dataset de benchmarks del autor permiten reproducir las mediciones de ARC-TR, HellaSwag-TR, PIQA-TR, GSM8K-TR y perplejidad en turco.
+- Despliegue local sin conexión para privacidad de datos: al ejecutarse íntegramente en el equipo del usuario mediante `mlx-lm`, no requiere enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica una tabla comparativa entre las variantes MLX del mismo modelo, medida en un Mac mini M4 de 16 GB sobre un subconjunto de 150 ítems por tarea (no comparable con los conjuntos completos de otros formatos). La variante de 3 bits no tiene métricas de calidad medidas (`n/m`), solo de velocidad y memoria.
+
+| Variante | Tamaño (GB) | Tok/s (Mac mini M4, 16 GB) | Memoria pico (GB) | ARC-TR | HellaSwag-TR | PIQA-TR | GSM8K-TR | PPL tr |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| MLX-3bit | 3,96 | 26,4 | 4,0 | n/m | n/m | n/m | n/m | n/m |
+| MLX-4bit | 5,09 | 20,7 | 5,1 | 68,00 | 67,33 | 76,67 | 56,00 | 23,81 |
+| MLX-5bit | 6,22 | 17,3 | 6,3 | 66,00 | 70,00 | 78,00 | 53,33 | 19,27 |
+| MLX-6bit | 7,35 | 14,9 | 7,4 | 67,33 | 68,00 | 80,67 | 55,33 | 18,57 |
+| MLX-8bit | 9,61 | 11,3 | 9,6 | 65,33 | 70,67 | 79,33 | 57,33 | 18,35 |
+| MLX-mixed-4-6 | 5,52 | 19,1 | 5,6 | 65,33 | 70,00 | 78,00 | 52,67 | 18,85 |
+
+No se han publicado resultados de benchmarks de la variante de 3 bits en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: los pesos ocupan 4,0 GB; con overhead de KV cache y runtime, se recomienda un minimo de 8 GB de memoria unificada, y 16 GB para contextos largos.
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX; no esta pensado para CUDA.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas de forma nativa por este repo al estar en formato MLX; requeriria conversion a otro formato.
-- Cabe en GPU de consumo: si, en Macs con memoria unificada; en GPUs NVIDIA consumer solo tras conversion y recuantizacion.
-- Despliegue: MLX y mlx-lm son las vias documentadas por la libreria declarada; vLLM, llama.cpp, Ollama y TGI no estan soportados directamente para pesos MLX sin conversion.
-- Latencia y throughput: no disponibles.
+- Memoria mínima: 8 GB de memoria unificada en Mac, según indica el autor.
+- Memoria pico medida: 4,0 GB en Mac mini M4 de 16 GB.
+- Tamaño en disco: 4,0 GB (repositorio safetensors MLX).
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y superiores); el autor midió en un Mac mini M4 de 16 GB.
+- No es compatible con GPU NVIDIA ni AMD, ya que el formato MLX está diseñado para Apple Silicon.
+- Throughput medido: 26,4 tokens por segundo en Mac mini M4 de 16 GB.
+- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate` o API de Python `load` y `generate`). No consta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia: no disponible de forma explícita; el throughput de 26,4 tok/s implica aproximadamente 38 ms por token en el hardware medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| risorc-Bilge-9B-MLX-3bit | 9,03 B | no disponible | MLX 3 bits | no disponible | Sin benchmarks ni model card sustantiva |
-| Qwen3 8B (original) | ~8 B | no disponible en esta ficha | safetensors BF16 | Apache 2.0 (familia Qwen3) | Modelo base de referencia, con documentacion y evaluaciones publicas |
-| Llama 3.1 8B | 8 B | 128K | safetensors, GGUF | Llama 3.1 Community License | Amplia documentacion y ecosistema de cuantizaciones |
-| Mistral 7B v0.3 | 7,2 B | 32K | safetensors, GGUF | Apache 2.0 | Alternativa ligera con licencia permisiva |
+La información disponible solo permite comparar con las otras variantes MLX del mismo modelo base, no con modelos de otros autores.
 
-La comparacion con el Qwen3 original debe tomarse con cautela: este repo es una derivacion cuantizada sin documentacion propia, por lo que sus resultados no son directamente equiparables a los del modelo base.
+| Modelo | Tamaño (GB) | Tok/s | Memoria pico (GB) | GSM8K-TR | PPL tr | Licencia |
+|---|---:|---:|---:|---:|---:|---|
+| risorc-Bilge-9B-MLX-3bit | 3,96 | 26,4 | 4,0 | n/m | n/m | bilge-community-1.0 |
+| risorc-Bilge-9B-MLX-4bit | 5,09 | 20,7 | 5,1 | 56,00 | 23,81 | bilge-community-1.0 |
+| risorc-Bilge-9B-MLX-mixed-4-6 | 5,52 | 19,1 | 5,6 | 52,67 | 18,85 | bilge-community-1.0 |
+| risorc-Bilge-9B-MLX-8bit | 9,61 | 11,3 | 9,6 | 57,33 | 18,35 | bilge-community-1.0 |
+
+No se dispone de datos de modelos comparables de otros autores (mismo tamaño o misma tarea) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no aporta informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion no cuantificado; la cuantizacion a 3 bits puede incrementar errores factuales y degradar el razonamiento respecto al modelo original.
-- La licencia no esta declarada, lo que impide asumir uso comercial permitido; es imprescindible contactar con el autor o verificar la licencia del modelo base Qwen3 antes de cualquier despliegue en produccion.
-- Idioma declarado unicamente ingles; el rendimiento en castellano no esta verificado.
-- Longitud de contexto no documentada; debe medirse empiricamente antes de disenar aplicaciones que dependan de ventanas largas.
-- Formato exclusivamente MLX: no es portable a CUDA sin conversion y recuantizacion.
-- Cero descargas y likes en el momento de la consulta: ausencia de validacion comunitaria y de reportes de calidad.
-- No se confirma la presencia de plantilla de chat ni de modo de razonamiento, lo que puede afectar al uso conversacional.
+- Es un modelo base sin plantilla de chat: no responde a instrucciones de forma conversacional y requiere continuación de texto o ejemplos few-shot.
+- La cuantización a 3 bits es la más agresiva de la familia y no tiene métricas de calidad publicadas; se espera una degradación mayor que en las variantes de 4 bits o superiores, pero no está cuantificada.
+- La cuantización es no oficial y no está respaldada, probada ni aprobada por TÜBİTAK BİLGEM; los pesos han sido modificados respecto al original.
+- Riesgo de alucinación no evaluado en la información disponible; al ser un modelo base, la generación libre puede producir contenido incoherente o inventado.
+- Aplicar `repetition_penalty` de 1,1 en tareas numéricas o de código degrada gravemente el rendimiento (el autor reporta una caída de GSM8K-TR de 57,5 a menos de 1).
+- Soporte lingüístico limitado a turco e inglés; no consta cobertura de otros idiomas, incluido el español.
+- La licencia `bilge-community-1.0` incluye términos adicionales de uso aceptable más allá de Apache 2.0; es necesario revisar `LICENSE`, `NOTICE` y `TRADEMARK.md` antes de un uso comercial.
+- "Tübitak Bilge" es una marca registrada de TÜBİTAK BİLGEM y solo puede usarse para identificar el origen del modelo.
+- Los benchmarks publicados se midieron sobre subconjuntos de 150 ítems y no son comparables con los conjuntos completos de otras publicaciones.
+- No consta soporte de tool calling, agentes, visión ni audio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-3bit
-- Framework MLX (Apple): https://github.com/ml-explore/mlx
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
-- Familia Qwen3 (modelo base de referencia): https://huggingface.co/Qwen
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Colección de cuantizaciones del autor: https://huggingface.co/risorc
+- Dataset de benchmarks de cuantización: https://huggingface.co/datasets/risorc/risorc-Bilge-9B-quantization-benchmarks
+- Licencia Bilge: https://bilge.gov.tr/license
+- Sitio del cuantizador: https://risorc.com

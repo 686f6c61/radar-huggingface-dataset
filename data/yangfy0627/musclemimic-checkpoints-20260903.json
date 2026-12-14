@@ -36,31 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "eCAC - Centro Virtual de Atendimento",
-      "url": "https://cav.receita.fazenda.gov.br/",
-      "snippet": "eCAC - Centro Virtual de Atendimento Para cadastrar um procurador, o contribuinte pode utilizar: a opção \"Procuração Eletrônica\", …"
-    },
-    {
-      "title": "eCAC - Centro Virtual de Atendimento",
-      "url": "https://cav.receita.fazenda.gov.br/autenticacao/Login/LogoutGovBR",
-      "snippet": "Logout realizado com sucesso Para fazer um novo acesso, você pode Voltar para a página de login. Caso o acesso tenha sido feito …"
-    },
-    {
-      "title": "Extrato IRPF",
-      "url": "https://irpf.cav.receita.fazenda.gov.br/",
-      "snippet": "Extrato IRPF Carregando Meu Imposto de Renda ..."
-    },
-    {
-      "title": "Ambiente em Migração - SERPRO",
-      "url": "https://mon.cav.receita.fazenda.gov.br/",
-      "snippet": "Monitoração Clique aqui para entrar BD ECAC BD LIS/EFAU"
-    },
-    {
-      "title": "eCAC - Centro Virtual de Atendimento",
-      "url": "https://cav.receita.fazenda.gov.br/eCAC/publico/erros/ErroEcac.aspx?Cod=2043",
-      "snippet": "1 day ago · Ocorreu um erro. (Código: 2043) Prezado Usuário, a data de nascimento obtida na autenticação é divergente da …"
-    }
-  ]
+  "sources": []
 }

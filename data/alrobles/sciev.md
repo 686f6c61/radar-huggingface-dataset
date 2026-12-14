@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Sciev (Open System-One Scientific Decision Models) es una familia de cabezas de decision tipadas entrenadas sobre un backbone congelado LLaDA-8B-Instruct, un transformer de difusion enmascarada (masked diffusion). Lo desarrolla alrobles y se publica bajo licencia Apache-2.0 en Hugging Face, con el codigo en el repositorio `alrobles/sciev` y distribucion via `pip install sciev`. El modelo no genera texto: recibe un `state` no estructurado junto con preguntas tipadas (`choice`, `noul`, `score`) y devuelve decisiones estructuradas con probabilidades en un unico forward pass por decision, sin necesidad de parsear la salida.
+Sciev es una familia de cabezas de decisión tipadas ("decision heads") construidas sobre un backbone de difusión enmascarada congelado, LLaDA-8B-Instruct. El modelo no genera texto: recibe un `state` no estructurado junto con preguntas tipadas (`choice`, `noul`, `score`) y devuelve decisiones estructuradas con probabilidades en un único forward pass por decisión, sin necesidad de parsear la salida. Lo desarrolla alrobles y se distribuye con licencia Apache-2.0.
 
-La propuesta encaja en la idea de "system one" aplicada a ciencia: en lugar de encadenar generacion de texto y post-procesado, se acoplan cabezas ligeras y especializadas a un backbone congelado para producir decisiones calibradas. Las cabezas publicadas en la release son tres: `fr_choice.pt` (AttnPoolHead, 67,2 M de parametros), `fr_noul.pt` (MLP, 16,8 M) y `fr_score.pt` (MLP con perdida auxiliar ordinal, 16,8 M). El repositorio ocupa 0,8 GB y el backbone se descarga por separado desde `GSAI-ML/LLaDA-8B-Instruct`.
+El proyecto se enmarca en lo que el autor denomina "system-one scientific decision models": modelos de decisión rápidos y calibrados para tareas científicas, en contraposición a pipelines de generación de texto con razonamiento extendido. La relevancia actual reside en la separación explícita entre el backbone (LLaDA-8B, con su propia licencia) y las cabezas ligeras (16,8M a 67,2M de parámetros), lo que permite actualizar el comportamiento de decisión sin reentrenar el modelo base.
 
-Es relevante ahora porque plantea una alternativa al paradigma dominante de "LLM generativo mas parser" para tareas de decision cientifica (verificacion de afirmaciones, seleccion multiple, puntuacion ordinal), con resultados internos altos en su bateria propia (0,970 en `choice`, n=448) pero mucho mas modestos en evaluaciones externas (0,295 en GPQA main, n=441; 0,483 en SciFact `noul`, n=332 para la release congelada).
+La versión v0.3.0 introduce cabezas "anti-leakage" (`alp25_*`) entrenadas sobre una mezcla de corrupción de evidencia con ρ=0,25, diseñadas para que la evidencia corrupta se mapee a la clase de rechazo en lugar de a un acuerdo con la opción. El repositorio ocupa 1,0 GB e incluye pesos en formato PyTorch (`.pt`) y un ledger de evidencia (`evidence.json`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezas de decision tipadas sobre backbone congelado LLaDA-8B-Instruct (masked diffusion transformer). Cabezas: AttnPoolHead para `choice`, MLP para `noul`, MLP con perdida auxiliar ordinal para `score` |
-| Parametros totales | Cabezas: 100,8 M en total (67,2 M `choice` + 16,8 M `noul` + 16,8 M `score`); backbone LLaDA-8B-Instruct de 8B, descargado aparte |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; queda determinada por el backbone LLaDA-8B-Instruct |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen como checkpoints PyTorch (`.pt`) sin versiones cuantizadas publicadas |
-| Idiomas soportados | no disponible; los conjuntos de evaluacion citados (GPQA, SciFact) estan en ingles |
-| Licencia | Apache-2.0 para el codigo y los pesos de las cabezas; el backbone y los datasets de origen conservan sus propias licencias |
-| Formato de pesos | PyTorch `.pt` (state dicts); no se distribuyen en safetensors ni GGUF |
+| Arquitectura | Cabezas de decisión (AttnPoolHead y MLP) sobre backbone LLaDA-8B-Instruct de difusión enmascarada congelado |
+| Parametros totales | Backbone LLaDA-8B (8B, descargado aparte) + cabezas: 67,2M (`fr_choice`), 16,8M (`alp25_noul`), 16,8M (`alp25_score`), 16,8M (`fr_noul`), 16,8M (`fr_score`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (código y pesos de las cabezas); el backbone y los datasets conservan sus propias licencias |
+| Formato de pesos | PyTorch (`.pt`), más `evidence.json` como ledger |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un modelo de lenguaje generativo, sino un conjunto de cabezas tipadas sobre un backbone de difusion enmascarada congelado. La cabeza `choice` es un AttnPoolHead de 67,2 M de parametros (agregacion por atencion sobre representaciones del backbone); `noul` y `score` son MLP de 16,8 M, y la de `score` incorpora una perdida auxiliar ordinal que refleja la naturaleza ordenada de las etiquetas. La receta de evaluacion del repositorio hace explicito el uso de pooling por spans (`--r2-mode spanpool`) sobre las capas -1, -9, -17 y -25 en orden canonico, y el ajuste de temperatura de calibracion sobre datos de desarrollo (`--r2-temp-fit-decisions`). No hay generacion de texto ni parseo de salida: una decision por forward pass.
+El sistema combina un backbone de difusión enmascarada (LLaDA-8B-Instruct) que permanece congelado con cabezas de decisión específicas por tipo de tarea. La cabeza `choice` es un AttnPoolHead de 67,2M de parámetros; las cabezas `noul` y `score` son MLP de 16,8M, y la de `score` incorpora una pérdida auxiliar ordinal. La extracción de representaciones usa un modo `spanpool` sobre las capas -1, -9, -17 y -25 con orden canónico, y las temperaturas de calibración se ajustan sobre datos de desarrollo reservados.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del dataset. El manuscrito indica que el estudio es un "matched study" (`systemone-v2`) con 3 semillas de cabeza y 60 informes, cuyo registro compacto se publica en `evidence.json`. Existe una rama experimental (`experimental/da_*.pt`) que combina la misma receta con un unico adaptador LoRA de archivo; el autor advierte que la perdida de ese adaptador no es el estimador nativo por token de LLaDA, por lo que los resultados `da_*` son observaciones dependientes de la tarea y no una estimacion causal de DAPT.
+El entrenamiento de las cabezas `alp25_*` (v0.3.0) parte de la receta v0.2 pero se reentrena sobre una mezcla de corrupción de evidencia con ρ=0,25, de modo que la evidencia corrupta se dirige a la clase de rechazo en lugar de producir un acuerdo con la opción. La cabeza `fr_choice.pt` es byte-idéntica a los activos de v0.2.x y se conserva junto con `fr_noul.pt` y `fr_score.pt` por trazabilidad. Existe además una rama experimental `da_*` que empareja la misma receta con un adaptador LoRA de archivo, cuyos resultados son observaciones dependientes de tarea y no una estimación causal de DAPT.
 
 ## Capacidades
 
-- Decision de seleccion tipada (`choice`): elegir entre opciones con distractores, devolviendo probabilidades calibradas por opcion.
-- Decision `noul` (tipo definido por el autor, empleado en SciFact, un corpus de verificacion de afirmaciones cientificas).
-- Puntuacion ordinal (`score`): asignar puntuaciones ordenadas con perdida auxiliar ordinal, util para grading o severidad.
-- Calibracion de confianza mediante temperatura ajustada en datos de desarrollo, con soporte explicito en la CLI (`--r2-temp-fit-decisions`).
-- Inferencia sin generacion de texto: una pasada hacia delante por decision, sin parseo de la salida del modelo.
-- Adaptacion a una distribucion concreta: las temperaturas de calibracion deben reajustarse para cada dominio de uso.
-- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, agentes, multi-step reasoning, vision, audio ni modo de razonamiento explicito.
-- Capacidades multilingues: no disponibles; los benchmarks citados son en ingles.
+- Decisión tipada estructurada: clasificación de opción (`choice`), rechazo/abstención (`noul`) y puntuación ordinal (`score`) con probabilidades calibradas.
+- Inferencia en un único forward pass por decisión, sin generación de texto ni parseo de salida.
+- Procesamiento de estados no estructurados (texto libre) junto con preguntas tipadas.
+- Detección de evidencia insuficiente o corrupta mediante la clase de rechazo (cabezas `alp25`).
+- Calibración ajustable por distribución mediante temperaturas ajustadas en dev.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (fuera del alcance declarado).
 
 ## Casos de uso
 
-- Clasificacion multiple en pipelines cientificos: dado un `state` (por ejemplo, el resumen de un articulo) y una pregunta `choice` con distractores, obtener la opcion mas probable con su probabilidad en un solo forward pass, sin parsear texto generado.
-- Verificacion de afirmaciones cientificas: usar la cabeza `noul` sobre pares afirmacion-evidencia al estilo SciFact para clasificar el grado de respaldo; el autor reporta 0,483 ± 0,023 con la release congelada y 0,709 ± 0,020 con la rama experimental, lo que permite comparar configuraciones antes de desplegar.
-- Puntuacion ordinal de calidad o severidad: la cabeza `score` con perdida auxiliar ordinal sirve para asignar grados ordenados (por ejemplo, calidad metodologica de un estudio) manteniendo el orden entre categorias.
-- Filtrado previo en revisiones sistematicas: descartar candidatos poco prometedores en cribado de titulos y resumenes, con umbral de confianza calibrado por dominio, reduciendo el volumen que pasa a revision humana.
-- Componente de decision en un agente de investigacion: como "system one" rapido que decide entre rutas (consultar base de datos, pedir evidencia adicional o abstenerse) antes de invocar un modelo generativo mas costoso.
-- Control de calidad de respuestas de evaluacion: comprobar de forma consistente si la respuesta de otro sistema satisface criterios tipados, aprovechando que la salida es una distribucion de probabilidad y no texto libre.
-- Experimentacion academica en calibracion: banco de pruebas para estudiar el efecto del pooling por spans, la eleccion de capas (-1, -9, -17, -25) y el ajuste de temperatura sobre cabezas congeladas.
+- Triaje de evidencia científica: dado un abstract o pasaje y una afirmación, la cabeza `noul` decide si la evidencia respalda, refuta o es insuficiente, con rechazo explícito ante evidencia vacía o barajada (acuerdo con la referencia de 0,667 en `noul` bajo evidencia vacía, valor de la prior de rechazo).
+- Verificación de afirmaciones en pipelines de curación: la cabeza `score` asigna puntuaciones ordinales calibradas a pares evidencia-afirmación, útil para priorizar revisiones humanas por nivel de confianza.
+- Enrutado de preguntas de opción múltiple en entornos científicos: la cabeza `choice` selecciona opción en un solo forward pass, adecuada para evaluaciones tipo GPQA donde no se requiere texto explicativo.
+- Control de calidad de datasets: detectar elementos con evidencia ausente o corrupta antes de incluirlos en entrenamiento, usando la tasa de rechazo como señal.
+- Abstención en sistemas de decisión sensibles: integrar la clase de rechazo como mecanismo de seguridad para que el sistema no emita una decisión cuando la evidencia no la sostiene.
+- Evaluación comparativa de backbones: al mantener el backbone congelado y variar solo las cabezas, permite medir el efecto de cambios en la representación sobre la calidad de decisión con coste de entrenamiento reducido.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (matched study `systemone-v2`, 3 semillas de cabeza; valores tal como se publican):
+Resultados publicados en la model card para v0.3.0 (`alp25`) frente a v0.2 (`fr`), semilla 7331:
 
-| Evaluacion | fr (release) | da (experimental) |
+| Evaluacion | Tipo | v0.3 `alp25` | v0.2 `fr` |
+|---|---|---:|---:|
+| Batería científica elite (limpia), n=1200/1218 | noul / score | 0,907 / 0,911 | 0,931 / 0,896 |
+| Acuerdo con evidencia vacía | noul / score | 0,667 / 0,336 (prior) | 0,810 / 0,575 |
+| Acuerdo con evidencia barajada | noul / score | 0,667 / 0,336 (prior) | 0,669 / 0,385 |
+| SciFact dev (codificación canónica), n=332 | noul | 0,702 | 0,464 |
+| SciFact dev, n=304 | score | 0,757 | 0,757 |
+
+Estudio emparejado v0.2 (`systemone-v2`, 3 semillas de cabeza):
+
+| Evaluacion | fr (v0.2) | da (experimental) |
 |---|---:|---:|
-| sci battery choice, n=448 | 0,970 ± 0,017 | 0,961 ± 0,011 |
-| sci battery noul, n=1200 | 0,925 ± 0,006 | 0,913 ± 0,007 |
-| sci battery score, n=1218 | 0,859 ± 0,075 | 0,779 ± 0,109 |
+| Batería científica choice, n=448 | 0,970 ± 0,017 | 0,961 ± 0,011 |
+| Batería científica noul, n=1200 | 0,925 ± 0,006 | 0,913 ± 0,007 |
+| Batería científica score, n=1218 | 0,859 ± 0,075 | 0,779 ± 0,109 |
 | GPQA main, n=441 | 0,295 ± 0,014 | 0,288 ± 0,018 |
 | SciFact noul, n=332 | 0,483 ± 0,023 | 0,709 ± 0,020 |
 
-Advertencia del propio autor: la bateria interna emplea distractores construidos y etiquetas de puntuacion sinteticas, por lo que la precision alta no equivale a correccion cientifica general. Como control, al eliminar el pasaje, la cabeza `choice` congelada sigue coincidiendo con la referencia en el 87,5% de los items. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
-
 ## Requisitos de hardware
 
-- VRAM estimada (estimaciones a partir del tamano del backbone de 8B; no publicadas por el autor): aproximadamente 16-17 GB en fp16, 9-10 GB en int8 y 5-6 GB en 4 bits para el backbone, mas 0,2-0,4 GB para las cabezas.
-- GPU recomendadas: A100 (40/80 GB) o H100 para lotes grandes y experimentacion; RTX 4090 (24 GB) suficiente para el backbone en fp16 con contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 en fp16; en GPUs de 8-12 GB solo con cuantizacion del backbone, que el autor no publica para las cabezas.
-- Opciones de despliegue: PyTorch + CUDA mediante la CLI del paquete (`python -m sciev.eval --ckpt ... --decision-type choice --r2-mode spanpool --r2-layers=-1,-9,-17,-25 --canonical-order --device cuda`). No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, ya que no se distribuye un modelo de lenguaje generativo con pesos propios y el backbone se descarga aparte.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo indica que se realiza un forward pass por decision.
+- VRAM estimada: no disponible en la información proporcionada; depende del backbone LLaDA-8B-Instruct, que debe cargarse además de las cabezas (16,8M a 67,2M de parámetros, despreciables frente al backbone).
+- GPU recomendadas: no disponible; los ejemplos de la model card usan `--device cuda`.
+- Encaje en GPU de consumo: no confirmado; un backbone de 8B en precisión reducida requiere típicamente GPUs de gama alta, pero no se aportan cifras.
+- Opciones de despliegue: el paquete `sciev` (`pip install sciev`) con el módulo `sciev.eval`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card destaca un único forward pass por decisión como ventaja de latencia frente a generación de texto, sin cifras.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye comparaciones con otros modelos de decision cientifica. La unica referencia directa es el propio backbone y las dos variantes de cabeza publicadas.
-
-| Sistema | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sciev, cabezas `fr` (release) | 100,8 M de cabezas + backbone de 8B | no disponible | choice 0,970 (n=448); GPQA 0,295 (n=441); SciFact noul 0,483 (n=332) | Apache-2.0 (cabezas y codigo) | Hugging Face, 0 descargas, 0 likes |
-| Sciev, cabezas `da` (experimental) | 100,8 M de cabezas + backbone de 8B | no disponible | choice 0,961 (n=448); GPQA 0,288 (n=441); SciFact noul 0,709 (n=332) | Apache-2.0 (cabezas y codigo) | Hugging Face (carpeta `experimental`) |
-| LLaDA-8B-Instruct (`GSAI-ML/LLaDA-8B-Instruct`) | 8B | no disponible en la informacion proporcionada | no disponible | licencia propia del backbone | Hugging Face, descarga separada |
-| Otros modelos de decision cientifica comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Sciev (este modelo) | Backbone 8B + cabezas 16,8M-67,2M | No disponible | Decisiones tipadas sobre difusión enmascarada | Apache-2.0 (cabezas) | Hugging Face, PyPI |
+| LLaDA-8B-Instruct | 8B | No disponible | Generación de texto por difusión enmascarada | Propia del backbone | Hugging Face (GSAI-ML) |
+| Modelos de clasificación/verificación científica | No disponible | No disponible | Clasificación o scoring | No disponible | No disponible |
+
+No se dispone de comparativas publicadas frente a alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La bateria interna usa distractores construidos y etiquetas de puntuacion sinteticas: la precision alta no mide correccion cientifica general.
-- Control de atajos: al eliminar el pasaje, la cabeza `choice` congelada sigue coincidiendo con la referencia en el 87,5% de los items, lo que sugiere dependencia de senales superficiales del formato.
-- Las evaluaciones externas (GPQA, SciFact) se usaron para seleccionar candidatos: son estimaciones exploratorias, no un test final intacto.
-- Las cabezas `da_*` emparejan la receta con un unico adaptador LoRA de archivo cuya perdida no es el estimador nativo por token de LLaDA; sus resultados son observaciones dependientes de la tarea, no una estimacion causal.
-- La temperatura de calibracion debe ajustarse con datos de desarrollo propios de cada distribucion; la confianza no garantiza correccion.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de decisiones erroneas con alta confianza si la calibracion no se reajusta.
-- Idiomas: no se declaran idiomas soportados; los benchmarks citados son en ingles.
-- Licencia: Apache-2.0 cubre codigo y pesos de las cabezas, pero el backbone y los datasets de origen mantienen sus propias licencias, que hay que revisar antes de un uso comercial.
-- Madurez: 0 descargas y 0 likes en Hugging Face, sin validacion independiente conocida; el manuscrito esta en preparacion para envio a arXiv.
-- Se han publicado cabezas experimentales en la misma pagina; conviene no mezclarlas con la release congelada en produccion.
-- Las fechas indicadas por Hugging Face (creacion 2026-09-28) son las reportadas por la plataforma.
+- La batería interna usa distractores construidos y etiquetas de score sintéticas; una precisión alta no mide corrección científica general.
+- Con el pasaje eliminado, la cabeza `choice` sigue coincidiendo con la referencia en el 87,5% de los ítems: existe un atajo de fuga documentado que las cabezas `alp25` solo han eliminado para `noul`/`score`.
+- Las cabezas `da_*` son experimentales y dependientes de tarea; no constituyen una estimación causal de DAPT.
+- Las evaluaciones externas informaron la selección de candidatos, por lo que son estimaciones exploratorias y no un test final intacto.
+- Las temperaturas de calibración deben ajustarse sobre datos de desarrollo de la distribución del usuario; la confianza no garantiza corrección.
+- El backbone y los datasets de origen conservan sus propias licencias, que pueden imponer restricciones adicionales al uso comercial.
+- No hay información sobre sesgos, cobertura idiomática ni longitud de contexto soportada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alrobles/sciev
-- Codigo (GitHub): https://github.com/alrobles/sciev
+- Repositorio de código: https://github.com/alrobles/sciev
 - Sitio del proyecto: https://sciev.org
-- Manuscrito (en preparacion): https://sciev.org/static/sciev-paper.pdf
-- Release v0.2.3: https://github.com/alrobles/sciev/releases/tag/v0.2.3
+- Manuscrito: https://sciev.org/static/sciev-paper.pdf?v=030
+- Release v0.3.0: https://github.com/alrobles/sciev/releases/tag/v0.3.0
 - Backbone: https://huggingface.co/GSAI-ML/LLaDA-8B-Instruct
-- Nota: la busqueda web realizada no devolvio resultados relevantes sobre este modelo; los enlaces obtenidos correspondian a contenido no relacionado y se han descartado.

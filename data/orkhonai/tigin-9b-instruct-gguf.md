@@ -2,109 +2,99 @@
 
 ## Resumen
 
-Tigin-9B-Instruct-GGUF es la versión cuantizada en formato GGUF del modelo Tigin-9B-Instruct, un ajuste fino conversacional en turco desarrollado por OrkhonAI a partir del modelo base Bilge-9B-base de TÜBİTAK BİLGEM. Con 9.031.693.312 parámetros, está diseñado como un modelo de chat "Turkish-first" orientado a conversación multi-turno, con soporte secundario de inglés. La versión GGUF está pensada para su despliegue en llama.cpp y entornos compatibles con endpoints.
+Tigin-9B-Instruct-GGUF es la distribucion cuantizada en formato GGUF del modelo de chat Tigin-9B-Instruct, desarrollado por OrkhonAI sobre el modelo base Bilge-9B-base de TÜBİTAK BİLGEM. Se trata de un modelo de 9.031.693.312 parametros orientado a generacion de texto conversacional, con enfasis en turco como idioma principal y soporte de ingles. La ficha corresponde al repositorio de cuantizaciones para llama.cpp, con un tamano total de 75,7 GB repartidos entre las distintas variantes de cuantizacion.
 
-El modelo se entrena mediante un epoch de supervisión completa (full-parameter SFT) sobre 63.496 conversaciones en turco e inglés, con una plantilla ChatML que incluye una línea de identidad explícita. La relevancia actual radica en que cubre el hueco de modelos conversacionales abiertos para turco con pesos publicados en GGUF, aunque con limitaciones documentadas por el propio autor en razonamiento, gramática y traducción.
-
-La ficha se basa exclusivamente en la información de la model card y los metadatos del repositorio; los datos no disponibles se indican explícitamente.
+La relevancia de esta publicacion radica en dos aspectos tecnicos concretos: por un lado, emplea un pre-tokenizador propio denominado `bilge` que no esta soportado por las versiones estables de llama.cpp anteriores al commit `5303dd9c7bf2ce61248dff810d091d7b5a5b9f89`, lo que provoca el error `unknown pre-tokenizer type: 'bilge'` en LM Studio; por otro, la model card documenta de forma exhaustiva el efecto del parametro de repeticion sobre la calidad de las respuestas, con mediciones comparativas entre penalizacion 1.0 y 1.1. El modelo se distribuye bajo la licencia `bilge-community-1.0`, una licencia comunitaria propia del ecosistema Bilge.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Bilge-9B-base); detalles de atención y capas no disponibles |
+| Arquitectura | no disponible |
 | Parametros totales | 9.031.693.312 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 (publicadas en el repo) |
-| Idiomas soportados | turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (license_name: bilge-community-1.0, license: other) |
-| Formato de pesos | GGUF (librería llama.cpp); pesos originales v0 en safetensors en el repo base |
-| Modelo base | BILGEM-AI/Bilge-9B-base (finetune) |
-| Plantilla de chat | ChatML con tokens originales; fin de turno en `<|im_end|>` (ID 1) |
-| Tamaño del repo | 30.3 GB |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la model card menciona que el modelo afirmo tener 2048 de contexto, pero como ejemplo de alucinacion, no como dato oficial) |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 (variantes publicadas en el repo) |
+| Idiomas soportados | turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 (license: other) |
+| Formato de pesos | GGUF (para llama.cpp); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Bilge-9B-base de TÜBİTAK BİLGEM, un transformer decoder-only de 9.031 millones de parámetros. La model card no detalla el número de capas, el tipo de atención ni la longitud de contexto nativa, por lo que estos datos se consideran no disponibles. El ajuste fino realizado por OrkhonAI es de parámetros completos (full-parameter supervised fine-tuning) durante un único epoch.
+La informacion disponible no detalla la arquitectura interna del modelo (tipo de transformer, atencion, etc.). Si se especifica que Tigin-9B-Instruct deriva de Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM, y que OrkhonAI realizo un ajuste fino (fine-tuning) sobre los datos de instruccion existentes de Tonyukuk, tras excluir solapamientos con los conjuntos de evaluacion. El modelo es un modelo de chat que utiliza la plantilla ChatML con los tokens originales de inicio y fin, terminando el turno del asistente en `<|im_end|>` (ID 1).
 
-El conjunto de entrenamiento parte de 63.807 conversaciones en turco e inglés; se eliminaron 40 que coincidían con material de evaluación, quedando 63.496 conversaciones de entrenamiento y 271 de validación. El archivo de entrenamiento incluye 26.000 completaciones generadas localmente con modelos Qwen3.6 y Qwen4 (Apache-2.0). Se añadió una porción separada de 3.841 filas sobre valores y franqueza, generada con un modelo comercial, revisada, deduplicada y filtrada contra los conjuntos de evaluación. Otras fuentes incluyen Marul-SFT-TR (19.973 filas), Turkish Chat SFT v4 de Serhat Kağan Şahin (2.000 filas), Aya, Dolly, OASST2, QA derivado de Wikipedia y datasets de instrucciones y código de NVIDIA. No se menciona RLHF ni DPO; el entrenamiento es exclusivamente SFT. La plantilla ChatML incorpora una línea de identidad que se suministra siempre, incluso cuando el llamador pasa un mensaje de sistema.
+Un elemento tecnico destacable es el uso del pre-tokenizador `bilge`, que requiere soporte especifico en llama.cpp (integrado en el commit `5303dd9c7bf2ce61248dff810d091d7b5a5b9f89`). La model card reporta que, con el tokenizador sin modificar, los IDs de token coincidieron con Hugging Face en los 20.580 IDs de un conjunto de prueba de 247 textos para los cuatro archivos GGUF publicos. Forzar el tokenizador por defecto de versiones anteriores incremento el numero de tokens de una muestra en turco un 7,75% y altero la continuacion greedy. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en turco e inglés con plantilla ChatML.
-- Conversación con identidad controlada mediante línea de identidad en la plantilla (evita atribuciones erróneas a otros desarrolladores cuando la plantilla se respeta).
-- Traducción bidireccional turco-inglés, con rendimiento documentado de 8/10 en inglés→turco y 4/5 en turco→inglés sobre 15 peticiones.
-- Respuestas de rechazo ante peticiones sobre privacidad personal, credenciales falsas y confirmaciones de pago falsas (tres prompts de muestra).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el autor califica el razonamiento como débil.
-- Capacidades multilingües limitadas a turco e inglés.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto conversacional multi-turno en turco e ingles.
+- Razonamiento basico y aritmetica (la model card documenta respuestas correctas a problemas de calculo sencillo, como el calculo de precio por kilo de manzanas, con penalizacion de repeticion 1.0).
+- Traduccion entre turco e ingles (se menciona un caso de traduccion en las pruebas documentadas).
+- Identidad y rechazo de suplantacion: el modelo niega correctamente ser otro modelo (se documenta que niega ser DeepSeek).
+- Plantilla de chat ChatML con tokens de inicio y fin originales; el asistente termina en `<|im_end|>` (ID 1).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Asistente conversacional en turco para atención al cliente: el modelo gestiona diálogos multi-turno con plantilla ChatML y terminación controlada en `<|im_end|>` (ID 1), adecuado para flujos de soporte donde se requiere respuesta en turco nativo.
-- Traducción turco-inglés en pipelines de contenido: útil para traducción de frases y documentos cortos, con la advertencia de que el autor documenta fallos en frases concretas (por ejemplo, no traducir una oración y devolverla en inglés).
-- Generación de texto asistida en aplicaciones de escritorio o móviles con llama.cpp: los GGUF Q4_K_M y Q8_0 permiten despliegue local sin GPU dedicada en entornos con recursos limitados.
-- Prototipado de chatbots con identidad de marca controlada: la línea de identidad de la plantilla permite fijar el nombre y la atribución del asistente, útil para demos y productos internos.
-- Filtrado y rechazo de peticiones sensibles: los rechazos documentados sobre privacidad, credenciales y pagos permiten usar el modelo como primera capa en flujos con requisitos de compliance básicos.
-- Evaluación comparativa de modelos turcos: sirve como referencia abierta en GGUF para comparar con otros modelos conversacionales en turco en tareas de chat e identidad.
-- Generación de respuestas en entornos sin conectividad: al ser un modelo de 9B en GGUF, puede ejecutarse en local para asistentes offline en turco.
+- **Atencion al cliente en turco**: el modelo puede gestionar conversaciones multi-turno en turco con la plantilla ChatML y decodificacion greedy, usando penalizacion de repeticion 1.0 para mantener la calidad de las respuestas, segun las mediciones de la model card.
+- **Asistentes conversacionales bilingues turco-ingles**: adecuado para entornos donde se requiere alternar entre ambos idiomas, con la precaucion de fijar la penalizacion de repeticion en 1.0 para evitar respuestas incorrectas o comentarios en ingles no solicitados.
+- **Generacion de texto en local con llama.cpp**: el formato GGUF permite desplegar el modelo en entornos sin GPU mediante llama.cpp, con el binario `llama-cli` de la imagen Docker `ghcr.io/ggml-org/llama.cpp:light-b13209` o superior.
+- **Integracion en LM Studio**: una vez que el runtime incluya soporte para el pre-tokenizador `bilge`, el modelo puede cargarse en LM Studio mediante `lms runtime get llama.cpp` y `lms runtime select`; hasta entonces requiere compilacion propia o el contenedor Docker indicado.
+- **Evaluacion y benchmarking de modelos turcos**: el modelo sirve como referencia para comparar cuantizaciones Q4_K_M frente a Q8_0 en tareas de generacion en turco, dado que la model card publica mediciones de tasa de finalizacion en EOS y aparicion de caracteres CJK.
+- **Prototipado de chatbots con contexto corto**: para aplicaciones que no requieran ventanas de contexto extensas, el modelo puede ejecutarse en CPU con un limite de 512 tokens nuevos por respuesta, segun las recomendaciones de la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye únicamente comprobaciones de release:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). En su lugar, documenta mediciones internas sobre 128 prompts fijos en turco y 30 conversaciones de lanzamiento:
 
-| Prueba | Resultado |
-|---|---|
-| 128 prompts turcos fijos, greedy, tope 512 tokens | 126/128 terminan en EOS con repetition penalty 1.0; 0/128 con 1.1 |
-| Caracteres CJK en respuestas | 0 respuestas con caracteres chinos, japoneses o coreanos |
-| Autopresentación (4 chats por ajuste) | Q4_K_M con penalty 1.0: 4/4 terminan; Q4_K_M con 1.1: 3/4; Q8_0 con 1.0: 4/4; Q8_0 con 1.1: 4/4 |
-| Identidad (21 respuestas) | Todas evitan identidad extranjera o atribución incorrecta con la plantilla revisada |
-| Traducción (15 peticiones) | 8/10 inglés→turco y 4/5 turco→inglés en el idioma solicitado |
-| Revisión de 30 chats | 5 respuestas con errores (razonamiento, gramática, conteo de frases, traducción) |
+| Prueba | Configuracion | Resultado |
+|---|---|---|
+| 128 prompts turcos, plantilla P, BF16, penalty 1.0 | Transformers | 125/128 respuestas terminan en EOS antes del limite; 0 respuestas con caracteres CJK |
+| 128 prompts turcos, plantilla D, BF16, penalty 1.1 | Transformers | 13/128 terminan en EOS; 7 respuestas con caracteres CJK |
+| 128 prompts turcos, plantilla P, BF16, penalty 1.1 | Transformers | 15/128 terminan en EOS; 4 respuestas con caracteres CJK |
+| 128 prompts turcos, Q4_K_M, penalty 1.1, repeat-last-n 64 | llama.cpp | 127/128 terminan en EOS; 0 respuestas CJK |
+| 128 prompts turcos, Q8_0, penalty 1.1, repeat-last-n 64 | llama.cpp | 126/128 terminan en EOS; 0 respuestas CJK |
+| 30 conversaciones de lanzamiento, Q4, penalty 1.0 | llama.cpp CPU, greedy, plantilla P, limite 320 tokens | 23/30 aprobadas en contenido; 30/30 terminan en EOS; 0/30 respuestas CJK |
+| 30 conversaciones de lanzamiento, Q4, penalty 1.1 | llama.cpp CPU, greedy, plantilla P, limite 320 tokens | 12/30 aprobadas en contenido; 30/30 terminan en EOS; 0/30 respuestas CJK |
+
+Ademas, se documenta una prueba cualitativa en Metal con Q4_K_M: con penalizacion 1.0 las seis respuestas fueron juzgadas correctas; con 1.1 se observaron errores aritmeticos, invencion de capacidades y comentarios extra en ingles tras una traduccion al turco.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; para un modelo de 9B, Q4_K_M requiere aproximadamente 6-7 GB y Q8_0 alrededor de 10 GB, aunque estas cifras son estimaciones generales y no datos publicados por el autor.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; por tamaño, un modelo de 9B en Q4_K_M es viable en GPUs de consumo con 8 GB o más, pero no hay validación publicada.
-- Opciones de despliegue: llama.cpp (librería declarada), servidor llama.cpp con endpoints compatibles; otras opciones como vLLM, Ollama o TGI no están confirmadas.
-- Latencia y throughput: no disponibles.
-- Ajustes de generación recomendados: decodificación greedy (`temperature: 0`, `--temp 0`), `repeat_penalty: 1.0`, máximo 512 tokens nuevos, terminación en token ID 1. Los headers GGUF fijan `general.sampling.temp=0` y `general.sampling.penalty_repeat=1`.
+- **VRAM estimada**: no se proporciona una estimacion oficial. Como referencia orientativa para un modelo de 9.031 millones de parametros, las cuantizaciones Q4_K_M y Q8_0 requieren menos memoria que el modelo en BF16, pero el repositorio no publica cifras concretas de VRAM.
+- **GPU recomendadas**: no disponible en la informacion proporcionada. La model card menciona pruebas en CPU (Linux x86-64) y en Metal (Apple Silicon), sin especificar modelos de GPU.
+- **Cabe en GPU consumer**: no se indica de forma explicita; el modelo se ha probado en CPU y en Metal, lo que sugiere viabilidad en equipos sin GPU dedicada de gran VRAM, aunque no se confirma el modelo concreto de GPU consumer.
+- **Opciones de despliegue**: llama.cpp (commit `5303dd9c` o superior), imagen Docker `ghcr.io/ggml-org/llama.cpp:light-b13209`, LM Studio (pendiente de soporte del pre-tokenizador `bilge`), Transformers (para BF16).
+- **Latencia y throughput**: no disponible. La model card menciona ejecuciones con `-t 8` hilos en CPU y limite de 64 tokens nuevos en el ejemplo Docker, sin cifras de latencia o throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas. La siguiente tabla recoge únicamente datos verificables de la información disponible:
+No se dispone de datos comparativos con modelos de la misma categoria en la informacion proporcionada. El modelo base Bilge-9B-base de TÜBİTAK BİLGEM es el unico referente citado, pero no se ofrecen parametros, contexto ni rendimiento de modelos alternativos.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Tigin-9B-Instruct-GGUF | 9.031.693.312 | no disponible | bilge-community-1.0 | GGUF | Ajuste turco de Bilge-9B-base |
-| Bilge-9B-base (BILGEM-AI) | 9B (base) | no disponible | no disponible | safetensors (repo base) | Modelo base sin ajuste conversacional |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | Sin datos en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tigin-9B-Instruct-GGUF | 9.031.693.312 | no disponible | bilge-community-1.0 | GGUF en Hugging Face |
+| Bilge-9B-base | no disponible | no disponible | no disponible | citado como base en la model card |
+| Alternativas de 9B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Razonamiento y explicaciones gramaticales débiles según el propio autor; en la revisión de 30 chats, 5 respuestas contuvieron errores (ordenación incorrecta, explicación errónea de un número, afirmación incorrecta sobre identidad de enteros en CPython, eco de una frase en inglés en lugar de traducirla, etiquetado erróneo de sufijo en *Evde*).
-- Puede repetir frases o alcanzar el límite de 512 tokens; el autor documenta esta posibilidad.
-- Puede inventar hechos y atribuciones de fuentes.
-- Riesgo de fuga de identidad: sin la línea de identidad de la plantilla, el modelo se identificó como DeepSeek-V3.0 en turco, Qwen en inglés y atribuyó su desarrollo a OpenAI. La plantilla publicada siempre incluye la línea de identidad, pero la completación en bruto o runtimes que ignoren la plantilla pueden mostrar el comportamiento antiguo.
-- Traducción inconsistente: en las pruebas documentadas, una petición inglés→turco devolvió la frase sin traducir y otra turco→inglés produjo una traducción incorrecta ("Anahtarlarını evde unuttun" en lugar de la forma correcta).
-- Licencia bilge-community-1.0: es una licencia "other" con nombre propio; deben revisarse los términos en el enlace de licencia antes de uso comercial. No se confirma permiso de uso comercial en la información disponible.
-- Restricciones de idioma: solo turco e inglés; no se garantiza calidad en otros idiomas.
-- Longitud de contexto no documentada; no se recomienda asumir ventanas largas sin verificación.
-- Datos de entrenamiento con origen sintético parcial: los datasets de Marul-SFT-TR y Turkish Chat SFT v4 no revelan la identidad de sus generadores y sus términos de servicio y permisos de salida están sin resolver, según el autor.
-- Independencia: TÜBİTAK BİLGEM solo construyó el modelo base y no ha probado ni respaldado este ajuste fino.
-- Los ajustes de generación son críticos: con repetition penalty 1.1 el modelo falla en terminar correctamente (0/128 terminan en EOS en la prueba de 128 prompts), por lo que debe usarse 1.0 explícitamente.
+- **Pre-tokenizador `bilge` no soportado en versiones estables de llama.cpp**: LM Studio muestra el error `unknown pre-tokenizer type: 'bilge'` con Q4_K_M y Q8_0; es necesario compilar el commit `5303dd9c7bf2ce61248dff810d091d7b5a5b9f89` o superior, o usar la imagen Docker indicada.
+- **Penalizacion de repeticion debe ser 1.0**: con 1.1 se documentan errores aritmeticos (por ejemplo, 75π en lugar de 60 km/h), invencion de capacidades (afirmar tener carga de archivos o contexto de 2048) y comentarios en ingles no solicitados tras traducciones; la tasa de aprobacion de contenido cae de 23/30 a 12/30.
+- **Riesgo de alucinacion**: el modelo puede afirmar capacidades que no tiene, como se documenta en las pruebas con penalizacion 1.1.
+- **Aparicion de caracteres CJK**: con plantillas y configuraciones incorrectas (plantilla D, penalty 1.1), se observaron respuestas con caracteres chinos, japoneses o coreanos.
+- **Contexto no documentado**: no se especifica la longitud de contexto oficial; el valor de 2048 mencionado por el propio modelo en una prueba se cita como ejemplo de alucinacion, no como dato verificado.
+- **Restricciones de licencia**: la licencia `bilge-community-1.0` es una licencia comunitaria propia; no se detallan en la informacion proporcionada las condiciones para uso comercial.
+- **Idiomas limitados**: solo turco e ingles; no se garantiza el rendimiento en otros idiomas.
+- **Limite de tokens nuevos**: la model card recomienda un maximo de 512 tokens nuevos por respuesta.
+- **Plantilla de chat**: debe conservarse la plantilla embebida; el modelo es de chat y no debe usarse sin ella.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OrkhonAI/Tigin-9B-Instruct-GGUF
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Hugging Face: https://huggingface.co/OrkhonAI/Tigin-9B-Instruct-GGUF
+- Modelo base: OrkhonAI/Tigin-9B-Instruct (referenciado en los metadatos del Hub)
 - Licencia Bilge: https://bilge.gov.tr/license
-- Plantilla revisada (SHORT-NAME.md): https://huggingface.co/OrkhonAI/Tigin-9B-Instruct-GGUF/blob/main/SHORT-NAME.md
-- Chats verbatim (SAMPLES.md): https://huggingface.co/OrkhonAI/Tigin-9B-Instruct-GGUF/blob/main/SAMPLES.md
-- Traducciones (TRANSLATIONS.md): https://huggingface.co/OrkhonAI/Tigin-9B-Instruct-GGUF/blob/main/TRANSLATIONS.md
-- Comprobaciones de identidad (IDENTITY.md): https://huggingface.co/OrkhonAI/Tigin-9B-Instruct-GGUF/blob/main/IDENTITY.md
-- Revisión original v0: https://huggingface.co/OrkhonAI/Tigin-9B-Instruct/tree/e0567b3cb18b54f03d35e35dfa5ca9fbf82638b6
-- Descripción de datos de entrenamiento: https://huggingface.co/OrkhonAI/Tonyukuk-1#training-and-provenance
+- Commit de llama.cpp con soporte Bilge: https://github.com/ggml-org/llama.cpp/commit/5303dd9c7bf2ce61248dff810d091d7b5a5b9f89
+- Pull request de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/34408
+- Documentacion Docker de llama.cpp: https://github.com/ggml-org/llama.cpp/blob/b13209/docs/docker.md
+- Documentacion de runtimes de LM Studio: https://lmstudio.ai/docs/cli/runtime/runtime

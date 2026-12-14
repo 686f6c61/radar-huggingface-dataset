@@ -1,53 +1,58 @@
 # Xylolabs/medgemma-2-26B-A4B-it-GGUF
 
 ## Resumen
-MedGemma 2 26B-A4B-it es un modelo multimodal de tipo imagen-texto desarrollado por Google dentro de la familia MedGemma, construido sobre la arquitectura Gemma 4 sin modificaciones estructurales y afinado para comprensión de texto e imagen de carácter médico. Esta ficha describe la cuantización GGUF publicada por Xylolabs, que convierte los pesos originales a formatos de baja precisión para permitir su ejecución en hardware más modesto manteniendo la fidelidad respecto a la referencia BF16.
 
-El modelo original es un Mixture-of-Experts (MoE) de 25.233.142.046 parámetros totales, con variante de instrucción (it) y capacidades multimodales que incluyen proyección visual (mmproj). La versión de Xylolabs incluye un escalón completo de cuantizaciones (desde IQ2_XXS de 9,92 GB hasta Q8_K_XL de 27,47 GB) con métricas de divergencia KL frente a la referencia BF16, lo que facilita elegir el equilibrio entre tamaño y precisión.
+MedGemma 2 26B A4B IT es un modelo multimodal de comprensión de texto e imagen orientado a aplicaciones sanitarias, desarrollado por Google sobre la arquitectura Gemma 4. Se trata de un modelo Mixture-of-Experts con 26 mil millones de parámetros totales y aproximadamente 4 mil millones activos por token, lo que permite desplegarlo en servidores on-premise hospitalarios y nubes privadas con un coste de inferencia contenido. Soporta una ventana de contexto de hasta 256K tokens y está afinado por instrucciones para tareas clínicas.
 
-Su relevancia actual radica en que permite desplegar un modelo médico multimodal de gran tamaño en entornos con GPU de consumo o servidores modestos mediante llama.cpp u otros runtimes GGUF, algo crítico para investigación clínica y prototipado sanitario donde el acceso a hardware de alto rendimiento es limitado.
+Esta ficha describe la versión cuantizada en GGUF publicada por Xylolabs, que convierte los pesos originales de `google/medgemma-2-26B-A4B-it` a formatos compatibles con llama.cpp mediante cuantización OBS/GPTQ. El repositorio incluye además los proyectores multimodales `mmproj-BF16.gguf` y `mmproj-Q8_0.gguf`, necesarios para el procesamiento de imagen.
+
+La relevancia actual del modelo radica en su orientación explícita a flujos de trabajo clínicos reales: pasa de la respuesta pasiva a preguntas multimodales a un razonamiento capaz de sostener tareas de varios pasos, con despliegue tanto en servidor como en entornos con recursos limitados (la variante hermana E4B). La licencia HAI-DEF de Google restringe el uso a desarrolladores que acepten sus términos específicos para salud.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (Gemma 4, sin modificaciones estructurales) |
-| Parametros totales | 25.233.142.046 |
-| Parametros activos | no disponible (variante A4B, valor exacto no publicado en la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_M, Q2_K_XL, IQ3_XXS, IQ3_S, Q3_K_M, Q3_K_XL, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_XL; mmproj en BF16 y Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Gemma 4), Mixture-of-Experts en la variante 26B |
+| Parametros totales | 25.233.142.046 (~26B) |
+| Parametros activos | ~4B por token (variante A4B) |
+| Longitud de contexto | Hasta 256K tokens |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_M, Q2_K_XL, IQ3_XXS, IQ3_S, Q3_K_M, Q3_K_XL, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_XL (OBS/GPTQ, con imatrix) |
+| Idiomas soportados | No disponible |
 | Licencia | health-ai-developer-foundations (HAI-DEF Terms of Use) |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Formato de pesos | GGUF (incluye mmproj BF16 y Q8_0 para visión) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un Mixture-of-Experts construido sobre la arquitectura Gemma 4, sin modificaciones en la arquitectura base según la model card de Google. La variante A4B indica un diseño MoE con un número reducido de parámetros activos por token, lo que reduce el coste computacional en inferencia frente a un modelo denso del mismo tamaño total. Incluye componentes multimodales: un proyector visual (mmproj) que permite procesar imágenes junto con texto.
 
-La cuantización de Xylolabs emplea una técnica propia denominada Full-Hessian Block-OBS combinada con GPTQ intra-bloque, aplicada sobre los pesos BF16 originales. Según la model card, cada escalón de cuantización iguala o reduce el tamaño de los archivos de Unsloth mientras disminuye la divergencia KL en WikiText-2, chat y texto reservado. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo original.
+El modelo sigue la arquitectura Gemma 4 sin modificaciones estructurales en la base: un transformer decoder-only con diseño Mixture-of-Experts en la variante de 26B, que activa aproximadamente 4B parámetros por token. Esta configuración reduce el coste computacional por token frente a un modelo denso del mismo tamaño total, manteniendo la capacidad de representación de los 26B parámetros. El checkpoint está afinado por instrucciones (IT) para tareas médicas de texto e imagen.
+
+La model card original de Google no detalla en el fragmento disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se indica que el modelo se construye sobre Gemma 4 y que su entrenamiento está orientado a comprensión médica de texto e imagen y a razonamiento clínico. La versión GGUF de Xylolabs aplica cuantización con observación de pesos (OBS/GPTQ) e imatrix, preservando la fidelidad respecto a BF16 según las métricas de divergencia KL publicadas.
 
 ## Capacidades
-- Generación de texto y razonamiento sobre contenido médico y clínico.
-- Comprensión de imágenes médicas junto con texto (pipeline image-text-to-text).
-- Respuesta a preguntas multimodales (VQA) en dominio sanitario.
-- Modo conversacional de instrucción (variante -it).
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: la model card menciona un giro hacia modelos "reasoning-capable", aunque sin detallar mecanismos concretos.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, audio): no disponible.
+
+- Comprensión de texto e imagen (pipeline image-text-to-text): interpretación de documentos clínicos, radiografías y otra imaginería médica junto con texto asociado.
+- Razonamiento clínico multi-paso: la model card describe el paso de respuesta pasiva a modelos capaces de razonar en flujos de trabajo reales.
+- Generación de texto conversacional multi-turno con contexto largo (hasta 256K tokens).
+- Procesamiento multimodal mediante los proyectores `mmproj` incluidos en el repositorio.
+- Compatibilidad con llama.cpp y endpoints compatibles (tag `endpoints_compatible`).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Soporte explícito de tool calling o function calling: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
-- Asistencia en lectura de informes radiológicos: el modelo puede recibir una imagen y texto asociado para generar descripciones o resúmenes preliminares, aprovechando su naturaleza multimodal y su ajuste en dominio médico.
-- Triaje documental clínico: clasificación y resumen de notas clínicas e imágenes en entornos de investigación, ejecutable en GPU de consumo gracias a las cuantizaciones de 10-17 GB.
-- Prototipado de asistentes médicos conversacionales: la variante de instrucción permite mantener diálogos multi-turno sobre contenido sanitario, útil para validar flujos antes de invertir en infraestructura de gran escala.
-- Investigación en visión médica: evaluación de la capacidad del modelo sobre conjuntos de imágenes médicas con la cuantización Q8_K_XL (27,47 GB) para minimizar la pérdida de fidelidad respecto a BF16.
-- Educación médica: generación de explicaciones y preguntas de estudio a partir de material visual y textual, desplegable en estaciones de trabajo con una sola GPU.
-- Despliegue en entornos con recursos limitados: uso de IQ2_XXS (9,92 GB) o Q2_K_XL (10,55 GB) para pruebas rápidas en portátiles con GPU de 12 GB, aceptando mayor divergencia KL.
-- Integración en pipelines de evaluación: comparación de cuantizaciones mediante las métricas KL publicadas para seleccionar el escalón adecuado según el presupuesto de memoria.
+
+- Asistencia clínica documental: el modelo puede procesar historiales extensos e informes junto con imágenes asociadas gracias a su ventana de 256K tokens, resumiendo y relacionando información de múltiples fuentes en un único contexto.
+- Interpretación de imágenes médicas asistida: con los proyectores mmproj, puede analizar radiografías o ecografías acompañadas de texto clínico para generar descripciones estructuradas y apoyar la revisión por parte de profesionales.
+- Despliegue on-premise hospitalario: al ser un MoE con ~4B parámetros activos, puede ejecutarse en servidores privados de hospital sin exponer datos de pacientes a servicios externos, cumpliendo requisitos de privacidad.
+- Triage y priorización de casos: el razonamiento multi-paso permite clasificar la urgencia de casos a partir de notas clínicas y estudios de imagen, derivando a revisión humana los casos críticos.
+- Generación de resúmenes de alta clínica: a partir de la conversación multi-turno y los documentos del episodio, el modelo puede producir borradores de resumen para validación médica.
+- Investigación clínica y extracción de datos: procesamiento de grandes volúmenes de informes y figuras para extraer variables estructuradas en estudios retrospectivos.
+- Formación y simulación: generación de casos clínicos y preguntas de razonamiento a partir de material multimodal para entornos docentes.
 
 ## Benchmarks y rendimiento
-La model card de Xylolabs publica métricas de divergencia KL y acuerdo top-1 frente a la referencia BF16 en GPU completa, no benchmarks de tareas médicas estándar.
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Held-out KL | Top-1 | Ans7 |
+La model card de la versión GGUF publica métricas de fidelidad de cuantización medidas en NVIDIA H200 con llama.cpp (`-ngl 99`) frente a BF16, sobre WikiText-2, chat y texto reservado (held-out). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 | Ans7 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | IQ2_XXS | 9,92 GB | 1,010404 | 65,46% | 0,380163 | 0,587043 | 77,18% | 7/7 |
 | IQ2_M | 10,01 GB | 0,991370 | 65,79% | 0,371791 | 0,578754 | 77,58% | 7/7 |
@@ -61,35 +66,45 @@ La model card de Xylolabs publica métricas de divergencia KL y acuerdo top-1 fr
 | Q6_K_XL | 23,30 GB | 0,246846 | 84,90% | 0,047523 | 0,108044 | 92,41% | 7/7 |
 | Q8_K_XL | 27,47 GB | 0,169647 | 88,87% | 0,028431 | 0,062713 | 94,01% | 7/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
-
 ## Requisitos de hardware
-- VRAM estimada para inferencia: desde ~10 GB (IQ2_XXS) hasta ~28 GB (Q8_K_XL), más el proyector visual (mmproj BF16 o Q8_0).
-- GPU recomendadas: RTX 4090 (24 GB) permite Q5_K_XL y Q6_K_XL; A100 40/80 GB y H100 admiten Q8_K_XL con holgura.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantizaciones hasta Q6_K_XL; en GPUs de 12 GB con IQ2_XXS, IQ2_M o Q2_K_XL.
-- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF que soporten el modelo base google/medgemma-2-26B-A4B-it. La model card indica "endpoints_compatible".
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: desde ~10 GB con IQ2_XXS hasta ~27,5 GB con Q8_K_XL, más el espacio del proyector multimodal (mmproj BF16 o Q8_0) y el contexto KV cache.
+- GPU recomendadas: H200 (usada para las mediciones de fidelidad) para despliegues de producción; A100 y H100 como alternativas de centro de datos.
+- Cabe en GPU de consumo: las cuantizaciones IQ2 y Q2 (≈10-10,5 GB) caben en tarjetas de 12 GB; Q4_K_XL (17 GB) requiere 24 GB (RTX 4090, RTX 3090); Q5 a Q8 requieren 24-32 GB o más.
+- Opciones de despliegue: llama.cpp (`llama-server -hf Xylolabs/medgemma-2-26B-A4B-it-GGUF:Q4_K_XL --mmproj mmproj-BF16.gguf --jinja`), endpoints compatibles; vLLM, TGI y Ollama no se mencionan en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada; solo se documenta la configuración de medición (`-ngl 99` en H200).
 
 ## Comparativa con modelos similares
-No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (médicos multimodales MoE) con parámetros, contexto y rendimiento verificables. Se indica "no disponible" para evitar datos no contrastados. Como referencia cualitativa, el propio modelo base google/medgemma-2-26B-A4B-it en BF16 sería la alternativa de mayor fidelidad, pero requiere hardware muy superior al de estas cuantizaciones.
+
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| MedGemma 2 26B A4B IT (este, GGUF) | ~26B (MoE) | ~4B | 256K | HAI-DEF | GGUF |
+| MedGemma 2 4B (E4B) | ~4B efectivos | denso | 128K | HAI-DEF | no disponible en esta ficha |
+| MedGemma 1.5 | no disponible | no disponible | no disponible | HAI-DEF | no disponible |
+| MedGemma 1 | no disponible | no disponible | no disponible | HAI-DEF | no disponible |
+
+La comparativa se limita a la familia MedGemma porque la información proporcionada no incluye datos de modelos de otras familias con los que contrastar parámetros, contexto o rendimiento. Los datos de MedGemma 1 y 1.5 no están detallados en el fragmento disponible.
 
 ## Limitaciones y advertencias
-- Licencia HAI-DEF: restringe el uso a los términos de Google Health AI Developer Foundations; revisar condiciones antes de uso comercial o clínico.
-- Riesgo de alucinación: como todo modelo generativo en dominio médico, puede producir afirmaciones incorrectas; no debe usarse como dispositivo médico sin validación.
-- Las cuantizaciones de menor tamaño (IQ2_XXS, Q2_K_XL) presentan divergencia KL elevada (≈0,88-1,01 en WikiText-2) y acuerdo top-1 de solo 65-68%, lo que puede degradar respuestas.
-- Idiomas soportados no documentados; el rendimiento en castellano no está garantizado.
-- Longitud de contexto no disponible; planificar el diseño de aplicaciones sin asumir ventanas largas.
-- Sesgos conocidos: no documentados en la información disponible.
-- Los benchmarks publicados son métricas de fidelidad de cuantización, no de precisión clínica; no sustituyen una evaluación en tareas médicas reales.
+
+- Licencia HAI-DEF: el uso comercial está sujeto a los términos de Google para desarrolladores de salud; es necesario revisarlos antes de cualquier despliegue en producción.
+- Modelo orientado a salud: no es un dispositivo médico y no debe usarse para diagnóstico o decisión clínica autónoma sin supervisión profesional.
+- Riesgo de alucinación: como todo modelo generativo, puede producir información clínica incorrecta con apariencia plausible.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado fuera de los idiomas cubiertos por Gemma 4.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Las cuantizaciones agresivas (IQ2, Q2) degradan notablemente la fidelidad (KL de 0,87-1,01 en WikiText-2 frente a 0,17 en Q8_K_XL); para uso clínico se recomienda Q4_K_XL o superior.
+- El contexto de 256K exige memoria KV cache considerable; en GPU de consumo habrá que reducirlo.
+- La ficha de Xylolabs no documenta el proceso de conversión más allá de OBS/GPTQ e imatrix; conviene validar los pesos en el dominio clínico propio.
 
 ## Enlaces
-- Hugging Face (cuantización): https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-GGUF
+
+- Repositorio GGUF: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-GGUF
 - Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
 - Colección MedGemma 2: https://huggingface.co/collections/google/medgemma-2
-- GitHub: https://github.com/google-health/medgemma
+- GitHub de Google Health: https://github.com/google-health/medgemma
 - Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/health/medgemma-2
 - Blog de investigación: https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers
-- Documentación: https://developers.google.com/health-ai-developer-foundations/medgemma
+- Documentación HAI-DEF: https://developers.google.com/health-ai-developer-foundations/medgemma
 - Términos de licencia: https://developers.google.com/health-ai-developer-foundations/terms
 - Model Garden: https://console.cloud.google.com/agent-platform/publishers/google/model-garden/medgemma2
-- Repositorio de la técnica de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de herramientas de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq

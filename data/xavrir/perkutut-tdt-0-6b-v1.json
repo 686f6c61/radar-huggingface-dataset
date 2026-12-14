@@ -42,8 +42,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 969569519714,
-  "storage_human": "969.6 GB",
+  "storage_bytes": 289559600879,
+  "storage_human": "289.6 GB",
   "context_length": null,
   "base_model": "nvidia/parakeet-tdt-0.6b-v3",
   "formats": [

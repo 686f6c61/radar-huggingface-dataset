@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Lesswrong",
-      "url": "http://go/v1/Ac6h-PTF49HpawGx8AGvwJXanZdNQ8cKn8o0pCRxgmRy8AwlPwnKQO3CT4IygEIAQE6uEbTOtXF7UKm5U4ImCSEON0nuCJcP3bwYOkX7nEHUB5ca7C5on8Gw1pMOc-qGblHqNKivovKX1KGn-E9GZVSY7XVRxF9efl8F3WBk7MgAy3WLv73L-EQSdejf0k4nRYfGoWiYr-ZtMU0AgWqLpplJl-8iR9yEX_ubOPeqJz3Jx-x3lLt-ywssf18zPkL21SED7Ybn_JXyMokRFDKoksAlyjRjkV2bDg",
-      "snippet": "Robustness of Model-Graded Evaluations and Automated Interpretability ... Re: hidden messages in neuron explanations, yes it seems like a possible problem. A way to try to avoid this is to train the simulator model to imitate what a human would say given the explanation."
-    }
-  ]
+  "sources": []
 }

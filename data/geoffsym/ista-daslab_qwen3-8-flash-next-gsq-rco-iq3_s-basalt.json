@@ -5,7 +5,7 @@
   "author": "geoffsym",
   "url": "https://huggingface.co/geoffsym/ISTA-DASLab_Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-basalt",
   "created_at": "2026-12-08T01:16:00.000Z",
-  "updated_at": "2026-12-08T01:22:49.000Z",
+  "updated_at": "2026-12-13T12:14:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -21,8 +21,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 2,
-  "downloads_30d": 1333,
+  "likes": 3,
+  "downloads_30d": 1411,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "geoffsym/ISTA-DASLab_Qwen3.8-Flash-Next-GSQ-RCO-basalt",
+  "renamed_at": "2026-12-14T12:28:44.498Z",
   "benchmarks": [],
   "sources": []
 }

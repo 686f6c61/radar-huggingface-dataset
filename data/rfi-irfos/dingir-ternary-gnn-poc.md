@@ -2,101 +2,110 @@
 
 ## Resumen
 
-DINGIR Ternary-Weight GNN, Arm D es un checkpoint de investigación publicado por RFI-IRFOS, un instituto de investigación independiente con sede en Graz (Austria) que desarrolla la Ternary Intelligence Stack (TIS), una plataforma de IA post-binaria basada en aritmética ternaria balanceada {-1, 0, +1}. Este modelo demuestra que es posible aplicar cuantización ternaria de pesos (estilo BitNet-b1.58, con escala absmean y straight-through estimator) al 99,5 % de la masa paramétrica de un GNN de producción real, con una pérdida de calidad acotada en la predicción de existencia de enlaces en un grafo de conocimiento.
+DINGIR Ternary-Weight GNN — Arm D es un checkpoint de investigación publicado por RFI-IRFOS que demuestra la aplicación de cuantización ternaria de pesos ({-1, 0, +1}) sobre una red neuronal de grafos (GNN) real denominada `KindomGNN`, el componente de predicción de enlaces del sistema DINGIR. El modelo opera sobre un grafo de entidades vivo con aproximadamente 40 tipos de nodo (países, entidades sancionadas, desastres, empresas y eventos geopolíticos) y emplea una GCN residual de dos capas con atención ponderada más una cabeza DistMult para predicción de enlaces tipados.
 
-El checkpoint corresponde a una variante específica (Arm D) de KindomGNN, el GNN de producción de DINGIR: una red convolucional de grafos (GCN) de 2 capas con atención y residual, rematada con una cabeza de scoring de relaciones tipo DistMult. El modelo tiene 1.641.632 parámetros totales, de los cuales 1.633.568 (99,5 %) se ternarizan en tiempo de forward a partir de los pesos float32 almacenados. Está entrenado sobre el grafo real de entidades de DINGIR (50.729 nodos, 214.162 aristas entrenables) y reporta una AUC media de 0,6410 y un MRR de relación medio de 0,5649 en tres semillas. Es un prototipo de investigación, no un modelo de producción.
+El checkpoint ternariza tres submódulos concretos (`embed`, `lin1` y `lin2`), que en conjunto cubren el 99,5% de la masa de parámetros, mientras mantiene en float32 los parámetros de atención, el embedding de relaciones y la puerta softplus de relación. Esta selección no es arbitraria: reproduce el brazo ganador de un barrido previo de 18 ejecuciones que midió el impacto de ternarizar cada submódulo sobre la calidad de ranking de relaciones.
+
+Es relevante como evidencia empírica reproducible de que la cuantización ternaria estilo BitNet-b1.58 puede aplicarse a la mayor parte de los parámetros de una GNN en producción con una pérdida de calidad limitada en predicción de existencia de enlaces (test_auc medio de 0,6410 en tres semillas). No es una optimización de velocidad ni una arquitectura ternaria completa, y el autor lo declara explícitamente como prototipo de investigación, no como modelo de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GCN de 2 capas con atención (GAT-style), residual y head DistMult para link prediction |
+| Arquitectura | GCN residual de 2 capas con atención ponderada (estilo GAT) y cabeza DistMult para predicción de enlaces tipados |
 | Parametros totales | 1.641.632 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de grafos, no de texto) |
-| Tipos de cuantizacion | Ternaria de pesos {-1, 0, +1} con escala absmean por tensor y umbral tau=0,05; solo en forward pass |
-| Idiomas soportados | No aplica (modelo sobre grafos de entidades; etiquetas y datos en inglés) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | Checkpoint PyTorch (.pt) con parámetros float32; la ternarización se reproduce en tiempo de forward a partir de los floats almacenados |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo sobre grafo, no sobre secuencias de texto) |
+| Tipos de cuantizacion | Ternaria de solo pesos ({-1, 0, +1}) con escala absmean por tensor y umbral `tau = 0.05`; resto de parámetros en float32 |
+| Idiomas soportados | en |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | `.pt` (PyTorch) con parámetros float32 entrenados; la ternarización se aplica en tiempo de forward, no hay export empaquetado de 2 bits |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un GCN de 2 capas con pesos ternarizados en tres submódulos: la tabla de embeddings de nodos (`nn.Embedding(50729, 32)`, que concentra el 98,9 % de los parámetros), la capa de fusión de características (`nn.Linear(94, 64)`) y la segunda capa GCN (`nn.Linear(64, 64)`). Los sesgos de estas capas y el resto de submódulos —parámetros de atención GAT (`att_src`, `att_dst`), embedding de relaciones (`rel_embed`) y puerta softplus de relaciones (`rel_gate`)— permanecen en float32. La selección de submódulos (Arm D) proviene de un barrido previo de 18 ejecuciones que mostró que ternarizar también `rel_embed` y `rel_gate` degradaba el MRR de ranking de relaciones (0,5863 con Arm D solo, frente a 0,5664 añadiendo `rel_embed` y 0,5473 añadiendo `rel_gate`).
+`KindomGNN` es una GCN de dos capas con atención ponderada sobre el grafo de entidades de DINGIR. La capa `lin1` (nn.Linear(94, 64)) fusiona características de nodo y la capa `lin2` (nn.Linear(64, 64)) constituye la segunda capa GCN; sobre ellas se sitúa una cabeza DistMult que puntúa relaciones tipadas. El modelo incluye además parámetros de atención estilo GAT (`att_src`, `att_dst`), un embedding de relaciones (`rel_embed`) y una puerta softplus de relación (`rel_gate`), todos ellos mantenidos en float32.
 
-La cuantización sigue el esquema BitNet-b1.58: escala por tensor `gamma = media(|w|)`, umbral `tau * gamma` con `tau = 0,05`, pesos por debajo del umbral a 0 y el resto a `sign(w) * gamma`. El entrenamiento usa un estimador de paso recto (straight-through estimator): el forward ve el valor ternarizado, pero los gradientes fluyen sin cambios al parámetro float32 subyacente. El checkpoint almacena los floats entrenados, no una codificación empaquetada de 2 bits, por lo que ocupa ~6,5 MB en lugar de los ~1,6 MB que tendría una exportación 2-bit/int8 real. El entrenamiento se realizó en Modal (16 GiB RAM, 4 CPU) con 3 semillas, sobre el grafo real de producción (50.729 nodos, 482.850 aristas, de las cuales 214.162 son entrenables tras excluir 268.688 aristas tautológicas `EXPOSES`), con partición hash-held-out y paso de mensajes restringido a aristas de entrenamiento (topology holdout).
+La cuantización ternaria se aplica por tensor con escala `gamma = mean(|w|)` y umbral `tau * gamma`; los pesos por debajo del umbral se redondean a 0 y el resto a `sign(w) * gamma`. El entrenamiento usa un estimador straight-through: el forward ve el valor ternarizado y los gradientes fluyen sin modificar al parámetro float32 subyacente. Los submódulos ternarizados son `embed` (nn.Embedding(50729, 32), 1.623.328 parámetros, el 98,9% del total), `lin1` y `lin2`; sus tensores `.weight` suman 1.633.568 de 1.641.632 parámetros (99,5%).
+
+El checkpoint se entrenó el 2026-08-30 sobre Modal (16 GiB de RAM, 4 CPU) con tres semillas, contra el grafo de producción de DINGIR: 50.729 nodos y 482.850 aristas, de las cuales 214.162 son entrenables tras excluir 268.688 aristas tautológicas de tipo `EXPOSES`. El conjunto de test usa partición por hash con paso de mensajes restringido a aristas de entrenamiento (holdout topológico). La exclusión de `rel_embed` y `rel_gate` de la ternarización se justifica por un barrido previo de 18 ejecuciones que midió una caída del MRR de relación al ternarizarlos (0,5863 con solo el brazo D frente a 0,5664 añadiendo `rel_embed` y 0,5473 añadiendo `rel_gate`).
 
 ## Capacidades
 
-- Predicción de existencia de enlaces (link prediction) en grafos de conocimiento con tipos de nodos heterogéneos (~40 tipos: países, entidades sancionadas, desastres, empresas, eventos geopolíticos).
-- Scoring de relaciones tipado mediante head DistMult, que permite ranking de relaciones plausibles entre pares de entidades.
-- Cuantización ternaria de pesos demostrada sobre el 99,5 % de la masa paramétrica con pérdida acotada de calidad (AUC media 0,6410 vs. 0,6429 del control no ternario en el mismo grafo).
-- Capacidad de razonamiento sobre grafos con atención ponderada y conexiones residuales entre capas.
-- No soporta generación de texto, tool calling, agentes ni capacidades multimodales; es un modelo puramente estructural para grafos.
+- Predicción de existencia de enlaces (link prediction) sobre un grafo de entidades heterogéneo con unos 40 tipos de nodo.
+- Predicción de enlaces tipados mediante la cabeza DistMult, con puntuación de relaciones y ranking de candidatos.
+- Razonamiento sobre grafo de conocimiento: propagación de mensajes en dos capas con atención ponderada entre nodos origen y destino.
+- Representación de entidades en un espacio de 32 dimensiones (tabla de embeddings de 50.729 entradas).
+- Fusión de características de nodo de 94 dimensiones en representaciones de 64 dimensiones.
+- Operación en inglés como único idioma declarado en la model card.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Detección de relaciones entre entidades sancionadas y empresas: el modelo puede predecir si existe un vínculo (por ejemplo, propiedad, control o financiación) entre una entidad sancionada y una empresa, usando el embedding ternarizado de nodos y el head DistMult para tipificar la relación.
-- Enriquecimiento de grafos de inteligencia de código abierto (OSINT): dado un grafo de eventos geopolíticos, desastres y empresas, el modelo sugiere nuevas aristas plausibles que un analista puede verificar manualmente, reduciendo el esfuerzo de curado.
-- Validación de consistencia de grafos: al predecir la probabilidad de existencia de enlaces, puede detectar aristas espurias o faltantes en un grafo de conocimiento en evolución, como el que mantiene DINGIR tras ingestas de SEC EDGAR o datos AIS marítimos.
-- Investigación en cuantización extrema de GNN: sirve como banco de pruebas para estudiar el impacto de la ternarización de pesos en métricas de link prediction, comparando con el baseline float32 (AUC 0,7598, MRR 0,8706 en el grafo histórico).
-- Prototipado de modelos de grafos eficientes en memoria: con solo 1,6 M de parámetros y un checkpoint de ~6,5 MB, es viable para entornos con restricciones de almacenamiento o para despliegue en dispositivos de bajos recursos, aunque no se ha optimizado ningún kernel de inferencia rápida.
-- Reproducción de experimentos de cuantización: el repositorio incluye el código del experimento (`intelligence/gnn_weight_ternary_experiment.py`) y las medidas (`intelligence/MEASUREMENTS.md`), lo que permite replicar el barrido de 18 ejecuciones y validar los resultados reportados.
+- Predicción de enlaces en grafos de conocimiento de compliance: dado el grafo de entidades sancionadas y empresas, el modelo puntúa la probabilidad de relación entre un nodo y otro, útil para priorizar revisiones manuales de vínculos no documentados.
+- Enriquecimiento de grafos de inteligencia geopolítica: a partir de eventos, países y organizaciones ya presentes en el grafo, el modelo propone aristas candidatas que un analista puede validar antes de incorporarlas.
+- Detección de vínculos corporativos opacos: con la ingesta de datos de SEC EDGAR integrada en el grafo, el modelo puede señalar relaciones potenciales entre entidades societarias para investigación posterior.
+- Análisis de impacto de desastres: dado un nodo de desastre y los nodos de países, empresas y eventos conectados, el modelo estima enlaces plausibles que ayuden a construir cadenas de afectación.
+- Prototipado de arquitecturas cuantizadas en entornos con restricciones de memoria: el checkpoint sirve como referencia reproducible para evaluar cuantización ternaria sobre GNN antes de comprometerse con un pipeline completo.
+- Investigación académica sobre cuantización de GNN: al publicar métricas por semilla, la selección de submódulos y las exclusiones justificadas, permite replicar y comparar variantes de ternarización sobre el mismo grafo.
+- Ranking de relaciones candidatas en sistemas de alerta temprana: la cabeza DistMult permite ordenar pares (entidad, relación, entidad) por plausibilidad, adecuado para generar colas de revisión en lugar de decisiones automáticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) porque el modelo es un GNN de investigación, no un LLM. Los datos de rendimiento disponibles se refieren a la tarea de link prediction y se resumen a continuación.
+Resultados medidos en este checkpoint sobre el grafo de producción actual (50.729 nodos, 214.162 aristas entrenables), tres semillas:
 
-| Metrica | Valor (este checkpoint, seed 42) | Media 3 semillas (42/43/44) | Baseline producción (float32, grafo histórico) |
-|---|---|---|---|
-| test_auc | 0,6461 | 0,6410 | 0,7598 |
-| relation_mrr | 0,5618 | 0,5649 | 0,8706 |
-
-Comparación con el barrido original (2026-08-29, Arm D):
-
-| | test_auc (media) | relation_mrr (media) | aristas entrenables | nodos |
+| Semilla | test_auc | relation_mrr | Mejor época | Checkpoint incluido |
 |---|---|---|---|---|
-| Barrido original, Arm D | 0,6469 | 0,5863 | 113.737 | 50.861 |
-| Ejecución actual, Arm D | 0,6410 | 0,5649 | 214.162 | 50.729 |
+| 42 | 0,6461 | 0,5618 | 60 | sí (mejor test_auc) |
+| 43 | 0,6330 | 0,5910 | 100 | no |
+| 44 | 0,6439 | 0,5420 | 50 | no |
+| Media | 0,6410 | 0,5649 | — | — |
+
+Comparación con la línea base de producción (`reasoning_layer_gnn.pt`, float32 congelado, entrenado el 2026-08-28): test_auc de 0,7598 y relation_mrr de 0,8706. El autor advierte que la comparación no es directa porque el grafo de producción es anterior a un incremento del 25,6% en aristas por la ingesta de SEC EDGAR y AIS marítimo.
+
+Comparación con el barrido original del brazo D (2026-08-29):
+
+| | test_auc (media) | relation_mrr (media) | Aristas entrenables | Nodos |
+|---|---|---|---|---|
+| Barrido original, brazo D, semillas 42/43/44 | 0,6469 | 0,5863 | 113.737 | 50.861 |
+| Esta ejecución, semillas 42/43/44 | 0,6410 | 0,5649 | 214.162 | 50.729 |
 | Diferencia | -0,0059 | -0,0214 | +100.425 | -132 |
 
-La AUC se mantiene esencialmente plana dentro del ruido entre semillas, mientras que el MRR de relación muestra un descenso modesto y real. La caída frente al baseline de producción se atribuye al crecimiento del grafo (+25,6 % en aristas por ingestas de SEC EDGAR y AIS marítimo) y a diferencias en el harness de evaluación, no a la ternarización, según el barrido original ya documentado.
+El test_auc se mantiene esencialmente plano dentro del ruido entre semillas; el relation_mrr muestra una caída modesta. El autor atribuye el descenso al crecimiento del grafo en aristas entrenables y deja abierta la observación de que el número de nodos sea ligeramente inferior.
 
 ## Requisitos de hardware
 
-- El modelo tiene 1.641.632 parámetros (~6,5 MB en float32), por lo que la inferencia es viable en CPU sin GPU. No se han publicado requisitos oficiales de VRAM.
-- El entrenamiento se realizó en una instancia Modal con 16 GiB de RAM y 4 CPU; no se requiere GPU para reproducir el entrenamiento a esta escala.
-- Cabe en cualquier GPU consumer (p. ej., RTX 3060 o superior) y en hardware de borde, aunque no se ha implementado ningún kernel de inferencia específico para la cuantización ternaria (la ternarización es una operación en tiempo de forward, no una exportación empaquetada).
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. El checkpoint es un archivo `.pt` de PyTorch, por lo que el despliegue requiere cargarlo con PyTorch y ejecutar el código de forward del modelo.
-- Latencia y throughput: no disponibles. Dado el tamaño, se espera una latencia de milisegundos en CPU para grafos del orden de 50.000 nodos, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: muy reducida; el checkpoint ocupa aproximadamente 6,5 MB en disco al almacenar los parámetros float32, y en memoria cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; el entrenamiento se realizó en Modal con 16 GiB de RAM y 4 CPU. Una GPU consumer de gama baja o incluso CPU es suficiente para inferencia sobre el grafo actual.
+- Cabe en cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) y en CPU.
+- Opciones de despliegue: no disponible; el autor indica que no se construyó un kernel de inferencia rápido ni un export empaquetado de 2 bits o int8, por lo que el modelo se ejecuta con PyTorch estándar aplicando la ternarización en tiempo de forward.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No existen modelos comparables directos en la misma categoría (GNN ternario de investigación para link prediction). La comparación más relevante es con el propio modelo sin ternarizar y con el barrido original:
-
-| Modelo | test_auc | relation_mrr | Parámetros | Cuantización | Licencia |
+| Modelo | Parámetros | Contexto | test_auc / MRR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DINGIR Arm D (este checkpoint) | 0,6410 | 0,5649 | 1,64 M | Ternaria (99,5 % pesos) | CC-BY-4.0 |
-| DINGIR producción (float32) | 0,7598 | 0,8706 | ~1,64 M | Ninguna | No especificada |
-| Barrido original Arm D (2026-08-29) | 0,6469 | 0,5863 | ~1,64 M | Ternaria | No especificada |
+| DINGIR Ternary-Weight GNN — Arm D (este) | 1.641.632 | no aplica | 0,6410 / 0,5649 | cc-by-4.0 | Hugging Face |
+| DINGIR `reasoning_layer_gnn.pt` (producción, float32) | no disponible | no aplica | 0,7598 / 0,8706 | no disponible | no público |
+| Alternativas GNN de predicción de enlaces de propósito general | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-La comparación con el baseline de producción no es apples-to-apples por el crecimiento del grafo entre ambos entrenamientos. No se dispone de otros GNN ternarios públicos con los que comparar.
+No se dispone de información sobre modelos comparables de terceros con arquitectura, tamaño y tarea equivalentes en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un prototipo de investigación, no un modelo de producción. El autor lo declara explícitamente: "no es una optimización de velocidad, no es una arquitectura totalmente ternaria, y no es el modelo que realmente corre en producción".
-- La ternarización se aplica solo a los pesos de tres submódulos (embed, lin1, lin2); el resto de parámetros permanecen en float32. No es una arquitectura ternaria completa.
-- El checkpoint almacena pesos float32, no una codificación empaquetada de 2 bits. La cuantización se reproduce en tiempo de forward, por lo que no hay ganancia de velocidad ni de memoria en inferencia frente al modelo float32.
-- El rendimiento (AUC 0,6410, MRR 0,5649) es significativamente inferior al baseline de producción (0,7598 y 0,8706), aunque parte de esa diferencia se atribuye al crecimiento del grafo y a diferencias de evaluación, no a la ternarización.
-- El MRR de relación muestra un descenso real de -0,0214 frente al barrido original, atribuido al aumento de aristas entrenables (+100.425) y a posibles cambios de deduplicación de nodos.
-- Riesgo de sesgos: no se han evaluado sesgos del modelo; al operar sobre entidades geopolíticas y empresas, podría reflejar sesgos presentes en los datos de origen.
-- Licencia CC-BY-4.0 permite uso comercial con atribución, pero el modelo no tiene garantías de idoneidad para producción.
-- Idioma: los datos y la documentación están en inglés; no hay soporte multilingüe.
+- Es un prototipo de investigación, no un modelo de producción; el propio autor lo declara así.
+- No es una optimización de velocidad: la ternarización se aplica en tiempo de forward sobre parámetros float32 almacenados, sin kernel rápido ni formato empaquetado de 2 bits.
+- No es una arquitectura ternaria completa: atención, embedding de relaciones y puerta de relación permanecen en float32.
+- El checkpoint distribuido corresponde a la semilla 42; las semillas 43 y 44 se entrenaron y exportaron pero no se seleccionaron.
+- Riesgo de alucinación estructural: las predicciones de enlaces son puntuaciones probabilísticas, no hechos verificados; requieren validación humana antes de cualquier uso analítico.
+- Sesgos conocidos: no documentados en la información disponible; el grafo subyacente refleja la composición de las fuentes ingeridas (SEC EDGAR, AIS marítimo y datos geopolíticos), con los sesgos de cobertura que ello implica.
+- Limitación de idioma: solo inglés declarado.
+- Restricciones de licencia: cc-by-4.0 permite uso comercial con atribución, pero el modelo depende de un grafo de producción no distribuido, por lo que su reproducibilidad completa es limitada.
+- La comparación con la línea base float32 de producción no es directa por diferencias en el grafo de entrenamiento; el autor no la presenta como evidencia concluyente sobre el coste de la ternarización.
+- El número de nodos del grafo actual es ligeramente inferior al del barrido original (50.729 frente a 50.861), observación que el autor deja sin explicar.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación externa de los resultados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rfi-irfos/dingir-ternary-gnn-poc
-- Repositorio GitHub de la Ternary Intelligence Stack: https://github.com/rfi-irfos/ternary-intelligence-stack
-- Perfil de GitHub de RFI-IRFOS: https://github.com/rfi-irfos/
-- Sitio web de RFI-IRFOS: https://rfi-irfos.com/
-- Perfil de RFI-IRFOS en Hugging Face: https://huggingface.co/rfi-irfos/about/blob/main/README.md
-- Entrada en OSSPath: https://osspath.com/oss/rfi-irfos/ternary-intelligence-stack
+- [Modelo en Hugging Face](https://huggingface.co/rfi-irfos/dingir-ternary-gnn-poc)
+- [Perfil del autor RFI-IRFOS en Hugging Face](https://huggingface.co/rfi-irfos)
+- Referencias internas citadas en la model card, sin URL pública disponible: `intelligence/gnn_weight_ternary_experiment.py`, `intelligence/MEASUREMENTS.md`, `intelligence/ternary_quant.py`

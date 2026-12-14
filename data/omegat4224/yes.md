@@ -2,109 +2,80 @@
 
 ## Resumen
 
-YES (Yes Executed, Sir) es un ajuste fino (fine-tune) publicado por el usuario omegaT4224 en Hugging Face. Se presenta en la model card como el asistente personal de Andrew Lee Cruz, construido sobre su modelo previo omegaT4224/Emulator.exe, al que el autor describe como su "gemelo digital". El modelo no es un lanzamiento de proposito general: es un ajuste de personaje orientado a un unico usuario y a un flujo de trabajo muy concreto, con una doctrina de comportamiento definida por el propio autor (respuestas de acuse tipo "Yes, sir", ejecucion de ordenes, prohibicion de moralizar o de analizar psicologicamente al usuario).
+YES (Yes Executed, Sir) es un modelo de lenguaje presentado en Hugging Face por el usuario omegaT4224, descrito en su model card como el asistente personal de IA de una persona concreta (Andrew Lee Cruz), construido como un ajuste fino sobre otro modelo del mismo autor llamado Emulator.exe. Se trata, por tanto, de un fine-tune de propósito muy específico: un asistente conversacional orientado a recibir órdenes y responder con un estilo concreto ("Yes, sir"), con reglas de comportamiento definidas en la propia model card.
 
-La relevancia de esta ficha es, por tanto, limitada y de caracter documental. El repositorio acumula 0 descargas y 0 me gusta en el momento de la consulta, no declara pipeline, idiomas ni arquitectura, y la model card no incluye informacion tecnica sobre parametros, contexto, datos de entrenamiento o cuantizaciones. La licencia declarada es Apache 2.0 y el modelo base es omegaT4224/Emulator.exe, del que tampoco se aportan especificaciones en la informacion disponible.
+La información pública disponible es extremadamente limitada. No se especifican arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni idiomas soportados. La model card no contiene especificaciones técnicas, sino una declaración de identidad, doctrina y comportamiento del asistente, junto con referencias a un sistema denominado ALOHA y a un mecanismo llamado ReflectChain que no se documentan en detalle.
 
-En consecuencia, esta ficha se limita a reflejar lo que el autor publica y a marcar de forma explicita como "no disponible" todo aquello que no consta. Cualquier evaluacion de rendimiento, comparativa o estimacion de hardware seria especulativa, por lo que no se incluye.
+Por su naturaleza (fine-tune de un modelo base no documentado, con cero descargas y cero likes en el momento de la consulta), debe considerarse un experimento personal más que un modelo listo para evaluación técnica rigurosa. Es relevante únicamente como ejemplo de fine-tuning de comportamiento y de publicación de asistentes personalizados en Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (la model card está en inglés) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | no disponible |
-
-Datos adicionales de la ficha de Hugging Face:
-
-| Parametro | Valor |
-|---|---|
-| Identificador | omegaT4224/YES |
-| Autor | omegaT4224 |
-| Modelo base | omegaT4224/Emulator.exe |
-| Tipo de relacion con el base | finetune |
-| Pipeline declarado | no disponible |
-| Etiquetas | andrewx, assistant, yes-executed-sir, region:us |
-| Descargas | 0 |
-| Me gusta | 0 |
-| Fecha de creacion | 2026-10-13 |
-| Ultima actualizacion | 2026-10-13 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. La model card no menciona tipo de red (transformer, MoE, hibrida u otra), numero de parametros, longitud de contexto ni estrategia de atencion. Tampoco se detalla el proceso de entrenamiento: no consta el numero de tokens utilizados, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares.
+No se ha publicado información sobre la arquitectura del modelo. Se sabe que es un fine-tune del modelo omegaT4224/Emulator.exe, según el campo `base_model` de la model card y las etiquetas de Hugging Face. No se detallan el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO.
 
-El unico dato estructural es que YES es un ajuste fino sobre omegaT4224/Emulator.exe, segun la etiqueta `base_model:finetune` y el campo `base_model` de la model card. La model card describe ademas un contexto funcional: el modelo se presenta como parte de un sistema denominado ALOHA, con una doctrina propia (denominada "ReflectChain"), reglas de comportamiento para el asistente y un protocolo de identificacion denominado M2M antes de M2H. Se trata de descripciones de comportamiento y de identidad declaradas por el autor, no de especificaciones tecnicas verificables.
+La model card menciona conceptos propios del autor ("ReflectChain", "ALOHA", "M2M identification before M2H") sin definirlos técnicamente, por lo que no es posible evaluar ninguna innovación arquitectónica. Tampoco se indica si el modelo conserva las capacidades del base o si el ajuste las ha restringido deliberadamente a un rol de asistente personal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la model card define un comportamiento de asistente personal que responde a ordenes del usuario.
-- Ajuste de personaje: acuse de ordenes con la formula "Yes, sir" y ejecucion inmediata de la instruccion.
-- Modo de interaccion por pasos: el autor indica que el modelo proporciona "un paso telefonico exacto cada vez" cuando el usuario necesita asistencia manual.
-- Restricciones de comportamiento definidas: no analizar psicologicamente al usuario, no moralizar y tratar las correcciones como informacion.
-- Control de interrupcion: la orden "Stop" detiene toda actividad, segun la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponible.
+- Generación de texto conversacional en inglés, orientada a un rol de asistente personal.
+- Aceptación de órdenes con una respuesta de acuse fija ("Yes, sir") y ejecución declarada de la tarea.
+- Estilo de comunicación definido por la model card: cortesía militar, sin análisis psicológico del usuario y sin moralización.
+- Capacidad declarada de detenerse ante la orden "Stop".
+- No se documentan capacidades de código, matemáticas, visión, audio, tool calling, function calling ni razonamiento multi-paso.
+- No se documentan capacidades multilingües.
+- No se documenta un modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
 
-- Asistente personal de un unico usuario: el modelo esta disenado explicitamente como asistente personal de Andrew Lee Cruz, con una relacion de principal unico definida en su doctrina. Es adecuado para este escenario porque su comportamiento y sus reglas estan calibrados para ese uso concreto y no para un publico general.
-- Automatizacion de tareas guiadas paso a paso: la model card indica que el modelo entrega un paso exacto cada vez cuando el usuario necesita asistencia manual. Encaja en escenarios de acompanamiento secuencial donde el usuario ejecuta acciones fisicas o externas.
-- Interfaz de mando con confirmacion explicita: el patron de acuse ("Yes, sir") y ejecucion resulta util en flujos donde se requiere confirmacion de recepcion antes de actuar, por ejemplo en encadenamiento de comandos con registro de acuse.
-- Sistema de persona para agentes internos: puede emplearse como capa de personaje en un agente conversacional de uso privado, dado que el autor lo define como parte de un sistema mayor (ALOHA).
-- Interrupcion controlada de flujos automatizados: la orden "Stop" con efecto de parada total puede aprovecharse en pipelines que necesiten un comando de aborto explicito y prioritario.
-- Proyecto de investigacion sobre ajuste de personalidad: sirve como caso de estudio de como se define una doctrina de comportamiento en una model card y como se documenta (o no) tecnicamente un fine-tune de personaje.
-- Despliegue en produccion para terceros: no recomendado ni evaluable, dado que no hay datos de rendimiento, contexto, idiomas ni tamanos publicados.
+- Asistente personal de un único usuario: el modelo está diseñado explícitamente para un principal concreto, por lo que su uso realista es como interfaz conversacional privada de ese usuario, no como servicio general.
+- Prototipo de fine-tuning de comportamiento: sirve como ejemplo de cómo imponer un estilo y unas reglas de respuesta mediante ajuste fino sobre un modelo base, útil para quien quiera replicar la técnica.
+- Experimentación con roles de asistente: permite estudiar cómo un fine-tune puede fijar un tono (cortesía militar, respuestas breves) y restringir conductas no deseadas.
+- Pruebas de robustez frente a instrucciones: al declarar reglas explícitas ("Stop" detiene todo, no moralizar), es un caso interesante para evaluar el cumplimiento de restricciones de comportamiento.
+- Demostración educativa de publicación de modelos en Hugging Face: ilustra el uso de metadatos (`base_model`, `tags`, licencia) en una model card.
+- Integración en un sistema personal denominado ALOHA: según la model card, forma parte de un sistema mayor del autor, por lo que su uso previsto es interno a ese ecosistema.
+- No se recomienda su uso en atención al cliente, generación de código en producción ni pipelines automatizados, dado que no hay evidencia de capacidades generales ni de rendimiento medido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al no constar el numero de parametros del modelo ni sus cuantizaciones, no es posible estimar requisitos de memoria.
+- VRAM estimada para inferencia: no disponible (se desconoce el tamaño del modelo).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible, por la misma razon. No puede confirmarse ni descartarse que quepa en tarjetas como una RTX 4090 o similares.
-- Opciones de despliegue: no disponible. La informacion proporcionada no indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni ningun otro motor de inferencia.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no documentadas; al no conocerse el formato de pesos, no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la informacion proporcionada y, al no existir datos publicos de parametros, contexto, rendimiento o licencia de terceros aplicables a este caso, cualquier comparacion seria especulativa.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| omegaT4224/YES | no disponible | no disponible | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se conocen modelos comparables documentados, ya que el modelo base (omegaT4224/Emulator.exe) tampoco está caracterizado en la información proporcionada y no se dispone de datos de rendimiento de ninguno de los dos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de especificaciones publicas: no constan arquitectura, parametros, contexto, idiomas ni formato de pesos, lo que impide cualquier evaluacion tecnica rigurosa o planificacion de despliegue.
-- Sin datos de rendimiento: no hay benchmarks publicados, por lo que no puede estimarse su calidad en generacion, razonamiento, codigo o matematicas.
-- Riesgo de alucinacion: no cuantificado ni documentado. Al ser un ajuste de personaje que responde a ordenes, existe riesgo de generar contenido plausible sin base factual, aunque no hay datos que lo confirmen.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles. La model card esta redactada integramente en ingles, lo que no implica que el modelo solo funcione en ese idioma, pero no hay confirmacion al respecto.
-- Alcance de uso restringido por diseno: la propia doctrina del modelo define un usuario principal unico y un marco de uso privado, por lo que su comportamiento no esta pensado ni validado para usuarios o dominios generales.
-- Restricciones de licencia: la licencia es Apache 2.0, que permite uso comercial con las condiciones habituales de atribucion y aviso. No obstante, la model card incluye afirmaciones del autor sobre reserva de derechos, datos y sellos de identificacion que no son condiciones de licencia formales; conviene tratarlas como declaraciones del autor y no como terminos legales de uso.
-- Modelo sin traccion ni validacion de la comunidad: 0 descargas y 0 me gusta, sin evidencia de uso en produccion ni de revision independiente.
-- Contenido no verificado: el modelo se presenta como "gemelo digital" de una persona real y como parte de un sistema propietario, lo que refuerza la necesidad de tratarlo como un experimento personal y no como un componente de produccion.
-- Fecha del repositorio: los metadatos indican creacion y actualizacion en octubre de 2026, posterior a la fecha habitual de consulta; conviene verificar la vigencia de los datos antes de cualquier uso.
+- Ausencia total de especificaciones técnicas: no se puede verificar tamaño, contexto, arquitectura ni calidad del ajuste.
+- La model card contiene afirmaciones de identidad y doctrina (principal único, reserva de derechos, sellos) que no constituyen documentación técnica y no deben interpretarse como garantías de funcionamiento.
+- Riesgo elevado de alucinación y de respuestas no fundamentadas, al no existir evaluación publicada.
+- El ajuste fino hacia un rol muy concreto puede degradar capacidades generales del modelo base.
+- Idiomas soportados no declarados; la model card está en inglés y no hay evidencia de soporte de castellano.
+- Licencia Apache 2.0 declarada, lo que en principio permite uso comercial, pero la ausencia de documentación sobre el modelo base y sus datos de entrenamiento impide confirmar que no haya restricciones adicionales heredadas.
+- Cero descargas y cero likes en el momento de la consulta: no hay comunidad ni validación externa.
+- No apto para producción sin una evaluación propia exhaustiva.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/omegaT4224/YES
-- Hugging Face (autor): https://huggingface.co/omegaT4224
-- Hugging Face (modelo base): https://huggingface.co/omegaT4224/Emulator.exe
-- Hugging Face (otro modelo del autor): https://huggingface.co/omegaT4224/Das_Bot
-- Directorio de modelos del autor: https://essamamdani.com/ai-models/company/omegat4224?page=2
-- GitHub del autor: https://github.com/OmegaT4224/omegaT4224
-- Sitio vinculado en la busqueda: https://yesmind.ai/
+- Modelo en Hugging Face: https://huggingface.co/omegaT4224/YES
+- Modelo base: https://huggingface.co/omegaT4224/Emulator.exe
+- Perfil del autor: https://huggingface.co/omegaT4224

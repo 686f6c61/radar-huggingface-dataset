@@ -2,104 +2,103 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-REAP192-Thor es una compilación optimizada del modelo DeepSeek-V4.1-Flash-1017, publicado por el desarrollador independiente patrickbdevaney. Se trata de una versión podada del modelo base de DeepSeek en la que se han eliminado 192 de los 384 expertos enrutados (50%) mediante la técnica REAP (expert pruning), reduciendo el peso del checkpoint hasta los 106,9 GiB en un formato propietario denominado `thor-v1`. El objetivo declarado es que el modelo quepa y funcione en una única placa NVIDIA Jetson AGX Thor de 128 GB, un dispositivo de borde (edge) con memoria unificada, no en un clúster de GPUs de centro de datos.
+DeepSeek-V4.1-Flash-1017-REAP192-Thor es una compilación podada y recuantizada del modelo multimodal DeepSeek-V4.1-Flash-1017, publicada por el desarrollador independiente patrickbdevaney. El modelo original, de arquitectura Mixture of Experts (MoE) con 40 capas de decodificador, se reduce de 384 expertos enrutados por capa a solo 192, aplicando la técnica REAP (expert pruning) y recuantizando los expertos restantes a K-quant de 2,83 bits por peso. El objetivo es hacer viable el despliegue de un modelo de gran tamaño en un único dispositivo NVIDIA Jetson AGX Thor con 128 GB de memoria unificada.
 
-La arquitectura subyacente es un transformer de mezcla de expertos (MoE) con atención MLA/DSA, expertos compartidos, enrutador y una ruta "mHC", según se deduce de los nombres de ficheros del repositorio. El autor no publica en la model card el número total de parámetros ni la longitud de contexto del modelo base, aunque sí menciona un estado de contexto de hasta 1M de tokens en FP8 (2,0 GiB) dentro del presupuesto de memoria del dispositivo. El modelo está pensado exclusivamente para generación de texto en inglés; la torre de visión está presente en los pesos pero el servidor CUDA no la ejecuta todavía.
+La compilación se almacena en un formato propietario denominado `thor-v1`, que mantiene las capas densas (atención, compresor, indexador, experto compartido) en FP8 E4M3, el router y los embeddings en BF16, y los expertos enrutados en bloques K-quant. Incluye además una superposición opcional NVFP4 para las capas densas. El modelo conserva la torre de visión ViT de 32 capas y las tres capas de decodificación especulativa DSpark/MTP del modelo base, lo que permite generar entre 25,1 y 40,2 tokens por segundo en el hardware objetivo.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso real de despliegue de un MoE de gran tamaño en hardware de borde con streaming de tablas Engram desde NVMe mediante O_DIRECT; por otro, ilustra las limitaciones de los artefactos derivados de terceros, con licencia MIT, sin benchmarks publicados y con un ecosistema de herramientas propio (servidor CUDA y rama de llama.cpp del mismo autor) que condiciona su adopción.
+La relevancia de esta ficha radica en que documenta un caso de estudio sobre poda de expertos en modelos MoE de gran escala y su empaquetado para hardware edge. No obstante, el propio autor reconoce que esta compilación no supera su puerta de calidad preinscrita en dos cláusulas (concordancia top-1 de 0,7756 frente a un mínimo de 0,78, y no supera a un conjunto aleatorio en la métrica kl32), y que dichas cláusulas fueron eximidas a posteriori. Existe además una compilación posterior (U312-Thor) que el autor recomienda por encima de esta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención MLA/DSA, expertos compartidos, enrutador y ruta mHC (según nombres de ficheros del repo) |
-| Parametros totales | no disponible (el modelo base no declara cifra en la información proporcionada) |
-| Parametros activos | no disponible (MoE con 192 de 384 expertos enrutados tras poda) |
-| Longitud de contexto | hasta 1M de tokens (estado de contexto FP8 de 2,0 GiB citado por el autor) |
-| Tipos de cuantizacion | `thor-v1`: K-quant de 2,828 bpw en expertos enrutados + FP8/BF16 en ruta densa; artefactos hermanos en MXFP4+FP8 y GGUF (2,46 bpw I-quant + Q8_0/Q6_K) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | MIT |
-| Formato de pesos | safetensors por capas (`layer-00.safetensors` a `layer-39.safetensors`, `dense.safetensors`, `vision.safetensors`) con layout `thor-v1` (`thor.json`) |
+| Arquitectura | Transformer MoE (DeepSeek-V4.1-Flash): 40 capas de decodificador, hidden 5120, Engram en capas 1 y 14, hyper-conexiones de 4 flujos, ViT de 32 capas |
+| Parametros totales | No disponible (no se indica el recuento total; el repo ocupa 118,4 GB) |
+| Parametros activos | 192 de 384 expertos enrutados por capa, 6 activos, más 1 experto compartido |
+| Longitud de contexto | 1.048.576 tokens en la configuración base; el servidor limita por defecto a 32.768 (`SEQMAX`); calidad no evaluada más allá de 8K |
+| Tipos de cuantizacion | Expertos enrutados: K-quant (Q3_K y Q2_K) a 2,828 bpw con redondeo GPTQ; capas densas: FP8 E4M3 con escalas E8M0; router, embeddings y cabeza: BF16; normas y hyper-conexiones: F32; superposición opcional NVFP4 para densas; capas MTP en MXFP4 |
+| Idiomas soportados | Inglés (según la model card y los tags del repositorio) |
+| Licencia | MIT (heredada del modelo base) |
+| Formato de pesos | `thor-v1` (safetensors por capa: `globals.safetensors`, `layer-00..39.safetensors`, `mtp-0/1/2.safetensors`, `vision.safetensors`, `overlay_nvfp4/L00..L39.safetensors`), más manifiesto `thor.json` y `reap_keepset.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1017 es un transformer de mezcla de expertos con atención MLA (Multi-head Latent Attention) y DSA, expertos compartidos y un enrutador que selecciona expertos por token. El artefacto aquí descrito no reentrena el modelo: aplica una poda REAP que conserva 192 de los 384 expertos enrutados mediante un keep-set fijo (`1ace9b33134a2ca7`, registrado en `reap_keepset.json`), y después recuantiza los expertos supervivientes desde el checkpoint MXFP4 original con redondeo por retroalimentación de error GPTQ y una ganancia de "healing" plegada. La ruta densa (MLA, DSA, expertos compartidos, enrutador y mHC) se mantiene en FP8/BF16 nativo.
+El modelo base DeepSeek-V4.1-Flash-1017 es un transformer MoE con 40 capas de decodificador, dimensión oculta de 5120 y una arquitectura de hyper-conexiones de 4 flujos. Incorpora módulos Engram en las capas 1 y 14, que en esta compilación permanecen en NVMe y se leen por token, lo que permite que los 106,9 GiB de la compilación quepan en la memoria unificada del Jetson AGX Thor. La torre de visión es un ViT de 32 capas con alineador, mantenido en BF16 sin cambios respecto al modelo base. Las tres capas de decodificación especulativa DSpark/MTP (128 expertos MXFP4 cada una) también se conservan intactas del modelo base.
 
-La innovación principal del despliegue es el streaming de las tablas Engram: en lugar de mantenerlas residentes en memoria, el servidor CUDA las lee por token desde NVMe local con `O_DIRECT`, lo que permite ajustar el modelo en los 128 GB unificados del Jetson AGX Thor. El autor reporta un consumo residente de 106,9 GiB (89,5 GiB de expertos enrutados a 2,828 bpw más la ruta densa), con 2,0 GiB para el estado de contexto de 1M de tokens y 6,0 GiB de workspace del decodificador, sobre un presupuesto total de 114,9 de 117,0 GiB. La decodificación especulativa DSpark (3 borradores por verificación) está activada por defecto y promedia 1,345× sobre decodificación plana en 27 prompts retenidos, con salida idéntica en modo greedy. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+Esta compilación no entrena el modelo: aplica poda de expertos REAP (192 de 384 expertos enrutados por capa, usando el keep-set de la variante REAP192-MXFP4) y recuantiza los expertos restantes a K-quant con redondeo de error GPTQ. Las capas protegidas (0, 1, 2, 8, 14, 20, 37, 38, 39) usan Q3_K en ambos grupos de proyección, y las capas 28, 29 y 36 usan Q3_K para `w2`; el resto emplea Q2_K. El autor indica que el "heal" (ajuste posterior a la poda) fue rechazado, con ganancia 1,0 en todas las capas. No se documentan en la información disponible los datos de entrenamiento originales, el número de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto en inglés con pipeline `text-generation`.
-- Razonamiento multi-paso y conversación multi-turno gracias a una ventana de contexto de hasta 1M de tokens (según el autor).
-- Soporte de tool calling mediante DSML tools en el servidor CUDA propietario (`deepseek-v4.1-flash-cuda-server`), con API compatible con OpenAI y interfaz web.
-- Decodificación especulativa integrada (DSpark) para acelerar la generación sin cambiar la salida en modo greedy.
-- Capacidad de visión presente en los pesos (`vision.safetensors`) pero no operativa en este build: el servidor CUDA no acepta entradas de imagen. Para visión hay que usar el artefacto GGUF con su mmproj en la rama de llama.cpp del autor.
-- No se documentan capacidades de audio ni de otros modos.
+- Generación de texto y razonamiento multimodal: pipeline `image-text-to-text`, con torre ViT de 32 capas y alineador conservados del modelo base.
+- Razonamiento multi-paso y agentes: la arquitectura MoE con 6 expertos activos y las capas DSpark/MTP permiten decodificación especulativa (K=3) para acelerar la generación.
+- Tool calling / function calling: la model card menciona una evaluación específica de "tool-call decision-token kl32" sobre 2.122 llamadas retenidas, lo que indica soporte de decisión de llamadas a herramientas.
+- Generación de código: se evalúa con KernelBench L1 y se reporta truncación en generación larga de código.
+- Capacidades multilingües: limitadas al inglés según la model card y los tags; el autor excluyó el multilingüe del test de superación aleatoria.
+- Contexto largo: hasta 1.048.576 tokens en la configuración base, aunque el servidor limita a 32.768 por defecto y la calidad solo se evaluó hasta 8K.
+- Decodificación especulativa DSpark/MTP integrada, con 25,1–40,2 tok/s medidos en Jetson AGX Thor.
 
 ## Casos de uso
 
-- Inferencia de borde en un único Jetson AGX Thor: el caso de uso central del artefacto; permite servir un MoE de gran tamaño en un dispositivo de 128 GB sin clúster, con 25-40 tok/s de decodificación y 739 tok/s de prefill.
-- Asistente conversacional local con contexto largo: la ventana de hasta 1M de tokens y el estado de contexto en FP8 permiten mantener historiales extensos o documentos completos en memoria, útil en entornos sin conectividad.
-- Automatización con tool calling en local: el servidor expone API compatible con OpenAI y herramientas DSML, lo que facilita integrar el modelo en agentes que llaman a funciones externas sin depender de la nube.
-- Procesamiento por lotes de texto en inglés: tareas de resumen, extracción o clasificación sobre corpus largos, aprovechando el prefill de 739 tok/s para digerir entradas extensas.
-- Investigación en poda de expertos y cuantización extrema: el repositorio incluye pipeline (`ops/s01` a `s12`), keep-set y formato documentado, lo que lo convierte en material de estudio para reproducir REAP y GPTQ con retroalimentación de error.
-- Prototipado de despliegues edge con streaming desde NVMe: el patrón Engram con O_DIRECT sirve de referencia para servir modelos que no caben íntegramente en memoria unificada.
-- Evaluación comparativa de formatos: al existir artefactos hermanos en MXFP4+FP8, `thor-v1` y GGUF, permite medir el compromiso entre tamaño, velocidad y fidelidad en el mismo hardware.
+- Despliegue en edge con Jetson AGX Thor: el formato `thor-v1` y los 106,9 GiB permiten ejecutar un modelo MoE multimodal de gran tamaño en un único dispositivo de 128 GB de memoria unificada, leyendo las tablas Engram desde NVMe por token.
+- Asistente multimodal con imagen y texto: el pipeline `image-text-to-text` y el ViT de 32 capas permiten tareas de descripción de imágenes, VQA o extracción de información de documentos en entornos con recursos limitados.
+- Agente con tool calling en producción: la evaluación de tokens de decisión de llamadas a herramientas (kl32 0,1469 sobre 2.122 llamadas) permite integrar el modelo en flujos de agente que deciden cuándo invocar funciones externas.
+- Generación de código asistida: útil para autocompletado y generación de kernels (KernelBench L1 0,32 en la compilación REAP192 según la comparativa del autor), aunque con truncación del 0,116 en generación larga.
+- Investigación sobre poda de expertos: sirve como artefacto reproducible para estudiar el impacto de REAP en la fidelidad respecto al modelo sin podar, con métricas kl32 y tasas de paso por dominio.
+- Prototipado de decodificación especulativa: las capas DSpark/MTP permiten medir el rendimiento de la especulación K=3 en hardware edge (25,1–40,2 tok/s frente a 25,3 tok/s en decodificación plana).
+- Evaluación de cuantización K-quant en MoE: el manifiesto `thor.json` documenta por tensor el dtype, tipo de cuantización y forma, lo que facilita estudios de precisión y errores de redondeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo reporta métricas de rendimiento de inferencia medidas el 2026-10-30 en un Jetson AGX Thor de 128 GB:
+| Metrica | REAP192-Thor (esta compilacion) | U312-Thor (recomendada por el autor) |
+|---|---|---|
+| L1 kl32 (69 filas retenidas) | 0,764 | 0,490 |
+| Tool-call decision-token kl32 (2.122 llamadas) | 0,1469 | 0,0649 |
+| Tasa de paso agrupada por dominio (1.922 items) | 0,407 | 0,460 |
+| Guard (McNemar p 8,4e-08) | 0,744 | 0,816 |
+| Truncacion en generacion larga de codigo | 0,116 | 0,163 |
+| KernelBench L1 | 0,32 | 0,18 |
+| Concordancia top-1 | 0,7756 (minimo exigido 0,78) | No disponible |
+| Decodificacion en Jetson AGX Thor (2026-10-30) | 25,3 tok/s plana; 25,1–40,2 con DSpark K=3 | No disponible |
 
-| Metrica | Valor |
-|---|---|
-| Decodificacion (plana) | 25,3 tok/s |
-| Decodificacion (DSpark, por defecto) | 25-40 tok/s (media 1,345× sobre plana en 27 prompts) |
-| Decodificacion con muestreo (T=0,7) | misma velocidad que plana |
-| Prefill | 739 tok/s |
-| Cifra de release previa | 8,09 tok/s |
-| Decodificacion via GGUF en llama.cpp | 12,4 tok/s (19,9 con DSpark) |
-| Huella residente | 106,9 GiB de 114,9/117,0 GiB de presupuesto |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 106,9 GiB residentes en memoria unificada; presupuesto total de 114,9 de 117,0 GiB, incluyendo 2,0 GiB de estado de contexto de 1M de tokens y 6,0 GiB de workspace.
-- GPU objetivo: una única NVIDIA Jetson AGX Thor de 128 GB (arquitectura `sm_110a`). No se documenta soporte para A100, H100 ni RTX 4090 en este build.
-- GPU de consumo: no cabe en ninguna GPU de consumo convencional por el tamaño del checkpoint (106,9 GiB) y por el requisito de memoria unificada y streaming NVMe.
-- Almacenamiento: NVMe local imprescindible para el streaming O_DIRECT de las tablas Engram.
-- Despliegue: servidor CUDA propietario `deepseek-v4.1-flash-cuda-server` (`./start.sh`, API OpenAI, DSML tools, interfaz web). Alternativa GGUF con la rama `deepseek-v4.1-reap-thor` de llama.cpp (12,4 tok/s, 19,9 con DSpark, con visión vía mmproj).
-- Latencia y throughput: 25-40 tok/s de decodificación y 739 tok/s de prefill en el hardware objetivo, según medición del autor.
+- VRAM/memoria: 106,9 GiB para la compilación principal más 3,42 GiB de la superposición NVFP4 opcional; requiere un dispositivo con al menos 128 GB de memoria unificada.
+- GPU recomendada: NVIDIA Jetson AGX Thor (sm_110a) exclusivamente; el layout `thor-v1` no lo lee ningún otro runtime.
+- GPU de consumo: no cabe en GPU de consumo convencionales (RTX 4090 con 24 GB, etc.); el modelo está diseñado para el Jetson AGX Thor.
+- Despliegue: servidor CUDA propietario `deepseek-v4.1-flash-cuda-server`; no hay soporte para vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Almacenamiento: las tablas Engram residen en NVMe y se leen por token, por lo que se requiere almacenamiento NVMe con latencia adecuada.
+- Latencia y throughput: 25,3 tok/s en decodificación plana y 25,1–40,2 tok/s con especulación DSpark K=3, medidos el 2026-10-30.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-REAP192-Thor (este) | MoE, 192/384 expertos enrutados | hasta 1M (según autor) | `thor-v1`, 106,9 GiB | MIT | 1× Jetson AGX Thor 128 GB |
-| DeepSeek-V4.1-Flash-1017-REAP192-MXFP4 (hermano) | MoE, 192/384 expertos enrutados | no disponible | MXFP4+FP8 safetensors, 146,4 GiB | MIT | Checkpoint maestro bit-exacto |
-| DeepSeek-V4.1-Flash-1017-REAP192-GGUF (hermano) | MoE, 192/384 expertos enrutados | no disponible | GGUF 3 shards, 85,55 GiB | MIT | llama.cpp (rama del autor) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | no disponible | no disponible en la información | no disponible |
-
-No se dispone de datos de benchmarks que permitan comparar calidad con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Formato | Runtime | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| REAP192-Thor (esta compilacion) | 192/384 expertos por capa, 6 activos | 1.048.576 (servidor 32.768) | `thor-v1` | CUDA server, Jetson AGX Thor | MIT | Falla la puerta de calidad preinscrita; 25,3 tok/s plana |
+| REAP192-GGUF | Misma poda REAP192 | No disponible | GGUF | llama.cpp (presumiblemente) | MIT | No disponible en detalle |
+| U312-Thor | Poda distinta (U312) | No disponible | `thor-v1` | CUDA server, Jetson AGX Thor | MIT | Recomendada por el autor; mejor kl32 y tasa de paso, peor en código |
+| DeepSeek-V4.1-Flash-1017 (base) | 384 expertos por capa | 1.048.576 | Original | No disponible | MIT | Modelo sin podar; referencia de fidelidad |
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo declara únicamente el idioma `en`; no hay soporte multilingüe documentado.
-- Sin benchmarks de calidad publicados: no hay evidencia en la información disponible sobre MMLU, HumanEval, GSM8K ni evaluaciones de alucinación o sesgo.
-- Poda agresiva del 50% de expertos enrutados: puede degradar capacidades respecto al modelo base, especialmente en dominios poco representados; el autor no publica una evaluación de la pérdida de calidad.
-- Visión no operativa en este build: aunque los pesos de la torre de visión están presentes, el servidor CUDA no acepta imágenes; hay que recurrir al artefacto GGUF.
-- Dependencia de herramientas propietarias del autor: servidor CUDA propio, rama de llama.cpp propia y formato `thor-v1` documentado solo en un repositorio de GitHub; no hay soporte en vLLM, TGI u Ollama documentado.
-- Requisito de hardware muy específico: Jetson AGX Thor de 128 GB con NVMe local; no es desplegable en GPUs de centro de datos ni de consumo según la información disponible.
-- Riesgo de alucinación: inherente a los modelos generativos; no se documentan mitigaciones específicas.
-- Licencia MIT: permite uso comercial, pero al ser un artefacto derivado de un modelo base de DeepSeek, conviene verificar las condiciones del modelo original antes de producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación comunitaria mínimos.
+- Falla la puerta de calidad preinscrita: concordancia top-1 de 0,7756 frente al mínimo de 0,78, y no supera a un conjunto aleatorio en kl32; ambas cláusulas fueron eximidas por el propietario después del resultado.
+- La puerta de corrección capa por capa de CUDA también falló según el registro (89,1% de desacuerdos fueron casi-empates frente a la regla del 90%), y el propietario la eximió.
+- Riesgo de alucinación y degradación por la poda agresiva (192 de 384 expertos) y la cuantización a 2,828 bpw; la fidelidad respecto al modelo sin podar es limitada.
+- Idiomas: solo inglés según la model card; el multilingüe se excluyó del test de superación aleatoria.
+- Contexto: aunque la configuración base admite 1.048.576 tokens, el servidor limita a 32.768 por defecto y la calidad no se evaluó más allá de 8K tokens.
+- Licencia MIT heredada del modelo base; verificar las condiciones del modelo original DeepSeek-V4.1-Flash-1017 para uso comercial.
+- Formato propietario `thor-v1`: solo lo lee el servidor CUDA del autor; no hay portabilidad a otros runtimes.
+- El autor recomienda una compilación posterior (U312-Thor) que supera a esta en kl32 y tasa de paso, aunque empeora en generación larga de código.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-REAP192-Thor
+- Hugging Face: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-REAP192-Thor
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Artefacto hermano MXFP4: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-REAP192-MXFP4
-- Artefacto hermano GGUF: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-REAP192-GGUF
-- Pipeline y parches: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor
+- Variante REAP192-MXFP4: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-REAP192-MXFP4
+- Compilación recomendada U312-Thor: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-U312-Thor
 - Servidor CUDA: https://github.com/patrickbdevaney/deepseek-v4.1-flash-cuda-server
-- Rama de llama.cpp: https://github.com/patrickbdevaney/llama.cpp/tree/deepseek-v4.1-reap-thor
-- Propuesta de formato `thor-v1`: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/blob/main/cuda/FORMAT_PROPOSAL.md
-- Script de streaming Engram: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/blob/main/ops/s09_engram_rowfile.py
+- Repositorio del proyecto: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor
+- Propuesta de formato: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/blob/main/cuda/FORMAT_PROPOSAL.md
+- Write-up S10: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/blob/main/docs/S10_WRITEUP.md
+- Puntuaciones de evaluación U312: https://huggingface.co/datasets/patrickbdevaney/DeepSeek-V4.1-Flash-1017-U312-eval-scores

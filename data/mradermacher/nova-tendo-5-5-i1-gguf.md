@@ -2,98 +2,81 @@
 
 ## Resumen
 
-NOVA-Tendo-5.5-i1-GGUF es una distribucion de pesos cuantizados en formato GGUF del modelo NOVA-Tendo-5.5, publicado por el usuario mradermacher, especializado en la generacion de cuantizaciones para llama.cpp y ecosistemas compatibles. El modelo original lo desarrolla cortex-ai-nova y se distribuye bajo licencia MIT, lo que permite uso comercial sin restricciones adicionales. Esta version concreta emplea cuantizaciones ponderadas mediante fichero imatrix, una tecnica que reduce la perplejidad respecto a las cuantizaciones estaticas de tamano equivalente.
+NOVA-Tendo-5.5-i1-GGUF es una colección de cuantizaciones GGUF del modelo base NOVA-Tendo-5.5, publicada por el usuario mradermacher, conocido en el ecosistema por generar versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles. El modelo base lo desarrolla cortex-ai-nova y cuenta con aproximadamente 31.200 millones de parámetros según los metadatos del Hub, lo que lo sitúa en la categoría de modelos de tamaño medio-grande.
 
-El modelo base cuenta con 31.221.488.576 parametros (aproximadamente 31,2 mil millones), lo que lo situa en la categoria de modelos densos de gran tamano. Esta orientado a tareas conversacionales y declara soporte para ingles y chino. La relevancia de esta publicacion radica en que facilita el despliegue local del modelo en hardware de consumo o en servidores sin GPU de gama alta, al ofrecer un abanico amplio de niveles de cuantizacion que van desde IQ1_S hasta Q6_K.
+Esta ficha describe específicamente el repositorio de cuantizaciones, no el modelo original. Las cuantizaciones se han generado con el método i1 (imatrix) de mradermacher, que utiliza un fichero de importancia de pesos para mejorar la calidad de las versiones de baja precisión. El repositorio ofrece un abanico amplio de tipos de cuantización, desde IQ1_S de 7,7 GB hasta Q6_K de 26,1 GB, lo que permite desplegar el modelo en hardware muy diverso.
 
-La model card del repositorio no aporta informacion sobre la arquitectura interna, los datos de entrenamiento ni los resultados de benchmarks del modelo original, por lo que esta ficha se limita a los datos verificables disponibles en los metadatos y en la documentacion del cuantizador.
+La relevancia de esta publicación radica en que facilita el uso local del modelo base en equipos de consumo, algo imposible con los pesos completos en precisión original. Sin embargo, la información pública disponible sobre el modelo base es muy limitada: no se detallan arquitectura interna, datos de entrenamiento ni resultados de benchmarks, por lo que muchas especificaciones quedan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, no confirmado en la informacion) |
-| Parametros totales | 31.221.488.576 (31,2 B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base transformer, no confirmado) |
+| Parametros totales | 31.221.488.576 (~31,2 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-IQ3_S, i1-Q3_K_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_K_S, i1-Q4_0, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizaciones ponderadas con imatrix); el modelo base en safetensors |
-| Tamano del repositorio | 25,4 GB |
+| Formato de pesos | GGUF (con fichero imatrix adicional) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base NOVA-Tendo-5.5 en la documentacion proporcionada. Los metadatos confirman que se trata de un modelo de 31,2 mil millones de parametros con pesos en safetensors y que se ha convertido a formato GGUF mediante la libreria transformers como puente. No se especifica si emplea atencion completa, atencion lineal, arquitectura MoE o hibrida, ni se detallan los datos de entrenamiento, el numero de tokens procesados, la composicion del corpus o si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de información pública sobre la arquitectura del modelo base NOVA-Tendo-5.5 en la documentación proporcionada. El recuento de parámetros (~31,2 B) sugiere un transformer denso de gran tamaño, pero no se confirma si emplea mezcla de expertos, atención lineal u otras variantes. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La innovacion tecnica destacable de esta publicacion es el uso de cuantizaciones ponderadas con fichero imatrix (importance matrix), generado a partir de datos de calibracion. Este enfoque, popularizado en el ecosistema llama.cpp, asigna mayor precision a los tensores que mas contribuyen a la perplejidad final, lo que se traduce en una perdida de calidad menor que las cuantizaciones estaticas equivalentes en tamano. El repositorio incluye el propio fichero imatrix (0,2 GB) para que otros usuarios puedan generar sus propias cuantizaciones personalizadas.
+Lo que sí está documentado es el proceso de cuantización: mradermacher ha generado las versiones i1 utilizando un fichero imatrix (NOVA-Tendo-5.5.imatrix.gguf, 0,2 GB) que pondera la importancia de los pesos durante la cuantización. Este método produce, según el autor, cuantizaciones de mayor calidad que las estáticas equivalentes, especialmente en rangos bajos. El repositorio incluye además un conjunto de cuantizaciones estáticas en un repositorio hermano (NOVA-Tendo-5.5-GGUF) para quienes prefieran ese formato.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta ajustado para dialogos multi-turno.
-- Soporte bilingue: ingles y chino declarados en los metadatos.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere integracion con infraestructuras de inferencia estandar.
-- Despliegue en llama.cpp y derivados: al estar en formato GGUF, es compatible con llama.cpp, Ollama, LM Studio y otras herramientas del ecosistema.
-- Generacion de codigo, matematicas, vision, tool calling o agentes: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Capacidades multimodales (audio, imagen): no disponible.
+- Generación de texto conversacional: el tag "conversational" del Hub indica que el modelo base está orientado a diálogo multi-turno.
+- Soporte multilingüe limitado a inglés (en) y chino (zh) según los metadatos del modelo.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse a través de infraestructura de inferencia estándar.
+- No hay información disponible sobre tool calling, function calling, capacidades de agente, visión, audio, modo de razonamiento extendido ni otras capacidades especiales.
+- Las cuantizaciones conservan las capacidades del modelo base en la medida en que la precisión reducida lo permite; las versiones IQ1 e IQ2 degradan notablemente la calidad.
 
 ## Casos de uso
 
-- Despliegue local de asistente conversacional: con cuantizaciones Q4_K_M o Q5_K_M, el modelo puede ejecutarse en una GPU de consumo con 24 GB de VRAM (RTX 3090/4090) y mantener conversaciones multi-turno en ingles o chino sin depender de servicios en la nube.
-- Prototipado de aplicaciones bilingues en entornos sin conectividad: al soportar ingles y chino y distribuirse bajo MIT, es adecuado para entornos corporativos con requisitos de soberania de datos donde no se permite enviar informacion a APIs externas.
-- Investigacion academica sobre cuantizacion: el repositorio incluye el fichero imatrix y multiples niveles de cuantizacion, lo que permite estudiar el impacto de la precision en la calidad del modelo de forma controlada.
-- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden comparar cuantizaciones estaticas (NOVA-Tendo-5.5-GGUF) frente a las ponderadas por imatrix (este repositorio) sobre el mismo modelo base.
-- Integracion en pipelines de CI/CD para pruebas de regresion: al ser un GGUF ligero en sus versiones bajas (IQ2, Q3), puede incorporarse en entornos de test automatizados para validar respuestas del modelo sin requerir hardware dedicado.
-- Fine-tuning posterior sobre pesos cuantizados: aunque limitado, el ecosistema llama.cpp permite adaptaciones LoRA sobre modelos GGUF, util para especializar el modelo en dominios concretos manteniendo el despliegue ligero.
-- Generacion de contenido multilingue en produccion: con licencia MIT y soporte para chino e ingles, puede integrarse en plataformas de publicacion de contenido sin restricciones de atribucion comercial.
+- Despliegue local en estaciones de trabajo con GPU de consumo: usando la cuantización i1-Q4_K_M (19,6 GB) el modelo cabe en GPUs con 24 GB de VRAM como la RTX 4090, permitiendo conversación local sin conexión a servicios en la nube.
+- Servicio de chat en inglés o chino: dado que los idiomas declarados son en y zh, es adecuado para asistentes conversacionales en esos dos idiomas, no así en castellano.
+- Prototipado e investigación: la licencia MIT y la disponibilidad de cuantizaciones de todos los tamaños permiten experimentar con el modelo en distintos regímenes de precisión y medir el impacto en calidad.
+- Inferencia en CPU con llama.cpp: las versiones IQ2 e IQ3 (9-15 GB) pueden ejecutarse en equipos sin GPU dedicada, con throughput reducido pero funcional para tareas por lotes.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de veinte variantes del mismo modelo, útil para estudiar la curva calidad/tamaño con el fichero imatrix incluido.
+- Integración en pipelines de generación de texto autoalojados: mediante llama.cpp u Ollama, puede servir como componente de generación en aplicaciones que requieran soberanía del dato y no puedan usar APIs externas.
+- Fine-tuning posterior sobre el modelo base: quien necesite adaptar el modelo puede partir de los pesos originales (no de estas cuantizaciones) y luego cuantizar con el imatrix proporcionado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (31,2 B parametros):
-  - IQ1_S / IQ1_M: aproximadamente 8-10 GB, viable en GPUs de 12 GB con contexto reducido.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: aproximadamente 10-13 GB, viable en RTX 3060 12 GB o RTX 4070.
-  - Q3_K_S / Q3_K_M / Q3_K_L: aproximadamente 14-16 GB, viable en RTX 4080 16 GB.
-  - Q4_K_S / Q4_K_M / IQ4_XS: aproximadamente 18-20 GB, viable en RTX 3090 / 4090 24 GB.
-  - Q5_K_S / Q5_K_M: aproximadamente 22-24 GB, al limite en RTX 4090 24 GB.
-  - Q6_K: aproximadamente 26-28 GB, requiere GPU profesional (A6000, A100 40 GB) o descarga parcial a CPU.
-- GPUs recomendadas: RTX 3090, RTX 4090, A6000, A100 40/80 GB, H100 para despliegues de alta concurrencia.
-- Cabe en GPU de consumo: si, en las cuantizaciones IQ1 a Q4, dependiendo de la VRAM disponible y la longitud de contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, llama-cpp-python. Tambien vLLM si se convierte a otro formato, aunque no es el flujo nativo para GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada según cuantización: IQ1_S ~7,7 GB; IQ2_M ~11,4 GB; IQ3_S ~14,5 GB; IQ4_XS ~17,5 GB; Q4_K_M ~19,6 GB; Q5_K_M ~22,7 GB; Q6_K ~26,1 GB (cifras de tamaño de fichero; la VRAM necesaria añade overhead de contexto y caché KV).
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) equivalente; A100 40/80 GB y H100 para las versiones Q6_K con contexto largo; GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) para IQ3_S e IQ4_XS.
+- Cabe en GPU de consumo: sí, desde IQ1_S (8 GB) hasta Q5_K_M (24 GB) según el modelo de tarjeta.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python o text-generation-webui). vLLM y TGI no consumen GGUF de forma nativa, por lo que requerirían los pesos originales.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| NOVA-Tendo-5.5-i1-GGUF (este) | 31,2 B | no disponible | MIT | GGUF (imatrix) | Cuantizacion ponderada por imatrix, bilingue en/zh |
-| NOVA-Tendo-5.5-GGUF (estatico) | 31,2 B | no disponible | MIT | GGUF (estatico) | Mismo modelo base, cuantizaciones sin imatrix |
-| NOVA-Tendo-5.5 (original) | 31,2 B | no disponible | MIT | safetensors | Pesos completos en transformers |
-
-No se dispone de informacion sobre modelos de otros desarrolladores comparables en la informacion proporcionada.
+No disponible. La información proporcionada no incluye datos de rendimiento del modelo base ni de alternativas comparables de la misma categoría, por lo que no es posible establecer una comparación rigurosa con otros modelos de ~30 B.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, datos de entrenamiento ni procesos de alineacion, lo que dificulta evaluar riesgos de sesgo en produccion.
-- Riesgo de alucinacion inherente a modelos generativos de este tamano; no se han publicado evaluaciones de fidelidad.
-- La longitud de contexto no esta documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Soporte limitado a ingles y chino; no se declara castellano ni otros idiomas.
-- Las cuantizaciones de menor tamano (IQ1, IQ2) degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
-- Aunque la licencia MIT permite uso comercial, se recomienda revisar la documentacion del modelo base por si existieran terminos adicionales no reflejados en los metadatos del cuantizador.
-- El repositorio registra 0 descargas en el momento de la consulta, lo que indica ausencia de validacion comunitaria sobre la calidad de estas cuantizaciones concretas.
-- El tag "endpoints_compatible" no garantiza compatibilidad con todas las APIs de inferencia; conviene validar el comportamiento en el entorno objetivo.
+- La información pública sobre el modelo base es mínima: se desconocen arquitectura, contexto, datos de entrenamiento y rendimiento, lo que dificulta evaluar su idoneidad para producción.
+- Idiomas limitados a inglés y chino; no se declara soporte de castellano, por lo que su uso en español no está garantizado.
+- Las cuantizaciones de baja precisión (IQ1, IQ2, Q2_K_S) degradan la calidad de forma notable; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para este modelo.
+- Licencia MIT: permite uso comercial y modificación, pero conviene verificar la licencia del modelo base original en su repositorio (cortex-ai-nova/NOVA-Tendo-5.5) por si impusiera condiciones adicionales.
+- El repositorio ocupa 346,2 GB en total; descargar todas las cuantizaciones no es práctico, conviene seleccionar una sola variante.
+- No hay información sobre sesgos conocidos ni sobre mitigaciones aplicadas durante el entrenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/NOVA-Tendo-5.5-i1-GGUF
+- Repositorio de cuantizaciones i1: https://huggingface.co/mradermacher/NOVA-Tendo-5.5-i1-GGUF
 - Modelo base: https://huggingface.co/cortex-ai-nova/NOVA-Tendo-5.5
-- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/NOVA-Tendo-5.5-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#NOVA-Tendo-5.5-i1-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- README de referencia sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Grafico comparativo de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/NOVA-Tendo-5.5-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#NOVA-Tendo-5.5-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

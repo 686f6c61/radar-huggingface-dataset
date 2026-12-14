@@ -2,51 +2,52 @@
 
 ## Resumen
 
-ProtScribe-SoT-RL-GGUF es una colección de cuantizaciones en formato GGUF del modelo ProtScribe-SoT-RL, publicado por el usuario mradermacher a partir de los pesos originales de Hanlard. Se trata de una conversión estática de pesos (no de un modelo entrenado desde cero) orientada a facilitar la inferencia local de un modelo de aproximadamente 9.019 millones de parámetros, probablemente vinculado al dominio de proteínas y biología computacional por el prefijo "Prot" del nombre, aunque la model card no lo confirma explícitamente.
+ProtScribe-SoT-RL es un modelo de lenguaje especializado en diseno de proteinas, desarrollado originalmente por Hanlard y distribuido en formato GGUF por mradermacher. El modelo combina una arquitectura transformer de aproximadamente 9.000 millones de parametros con tecnicas de razonamiento explicito (structure-of-thought y chain-of-thought) aplicadas al dominio de la biologia estructural. Su proposito es generar y razonar sobre secuencias y estructuras proteicas, una tarea de alto valor en ingenieria de proteinas y descubrimiento cientifico.
 
-El modelo base ProtScribe-SoT-RL parece haber sido ajustado con técnicas de reinforcement learning (indicado por el sufijo "RL" y "SoT", posiblemente "scratchpad of thought"), partiendo de una arquitectura transformer de unos 9.000 millones de parámetros. La model card del repositorio GGUF es extremadamente escueta y se limita a listar los tipos de cuantización generados, sin aportar información sobre arquitectura, entrenamiento, idiomas o licencia.
+La relevancia de este modelo radica en su enfoque hibrido: integra las capacidades de un LLM general (los tags apuntan a una base tipo Qwen 3.5) con un modulo especializado en proteinas (dplm2) y un proceso de reinforcement learning (RL) que refina la cadena de razonamiento estructural. Esto lo situa en la interseccion entre los modelos de lenguaje convencionales y los modelos cientificos de dominio especifico.
 
-La relevancia de esta publicación radica en que permite ejecutar el modelo en hardware de consumo mediante cuantizaciones de 2 a 8 bits, con un rango de tamaños que va desde Q2_K hasta Q8_0, además de una versión sin cuantizar en F16. El repositorio ocupa 32,4 GB en total, lo que refleja la suma de todas las variantes incluidas.
+Esta ficha cubre la version cuantizada en GGUF, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, con tamanos que van desde 4,1 GB (Q2_K) hasta 18,2 GB (f16). La licencia Apache 2.0 facilita su uso comercial, aunque el rendimiento real en tareas de diseno proteico no esta documentado en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (inferida por el tamaño y el formato; no confirmada en la model card) |
-| Parametros totales | 9.019.339.264 (aprox. 9,02 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (base tipo Qwen 3.5 segun tags) con modulo de proteinas dplm2 y razonamiento structure-of-thought |
+| Parametros totales | 9.019.339.264 (aprox. 9,02 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (generado con convert_type: hf, quantize_version: 2, output_tensor_quantised: 1) |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, ademas de mmproj Q8_0 y f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base ProtScribe-SoT-RL. Por el número de parámetros (9.019 millones) y el formato de conversión (convert_type: hf, es decir, conversión desde pesos Hugging Face), se trata con alta probabilidad de un transformer decoder-only de escala media, similar en tamaño a modelos de 8-9B. No hay datos sobre número de capas, dimensión oculta, número de cabezas de atención ni tipo de atención (full, sliding window, etc.).
+La informacion disponible indica que el modelo parte de una base tipo Qwen 3.5 (segun los tags de la model card) e incorpora un componente especializado en proteinas identificado como dplm2, junto con un esquema de razonamiento denominado structure-of-thought. El sufijo RL del nombre sugiere un ajuste mediante reinforcement learning orientado a mejorar la calidad de las cadenas de razonamiento estructural. No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF o DPO de forma explicita.
 
-Respecto al entrenamiento, el nombre del modelo sugiere un ajuste mediante reinforcement learning ("RL") sobre un modelo previo denominado "ProtScribe" con una variante "SoT" (posiblemente "Scratchpad of Thought" o "Statement of Task"). No se especifican en la información disponible los datos de preentrenamiento, el número de tokens, la composición del dataset, ni si hubo fases de SFT, RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. La model card del repositorio GGUF no incluye ninguna de estas informaciones.
+El proceso de cuantizacion realizado por mradermacher es estatico (no imatrix), con versiones ponderadas/imatrix disponibles en un repositorio separado (ProtScribe-SoT-RL-i1-GGUF). Se incluyen archivos mmproj, lo que indica soporte multimodal en el pipeline de llama.cpp, presumiblemente para entrada de estructuras proteicas junto al texto.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" del repositorio indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante APIs compatibles con el formato de Hugging Face.
-- Posible especialización en proteínas: el prefijo "Prot" del nombre apunta a un dominio de biología computacional, aunque no se confirma en la documentación.
-- Razonamiento con "SoT": el sufijo sugiere un modo de razonamiento estructurado o scratchpad, no verificado.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente y multi-step reasoning: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades de visión o audio: no disponible.
+- Generacion y razonamiento sobre secuencias de proteinas y estructuras proteicas.
+- Razonamiento explicito mediante chain-of-thought y structure-of-thought (etiquetas think).
+- Diseno de proteinas y tareas de ingenieria de proteinas.
+- Descubrimiento cientifico asistido (scientific-discovery segun tags).
+- Procesamiento multimodal a traves de los archivos mmproj (entrada no textual, presumiblemente estructural).
+- Conversacion multi-turno (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de 9B en hardware de consumo: gracias a las cuantizaciones Q4_K_M y Q5_K_M, el modelo puede ejecutarse en GPUs con 8-12 GB de VRAM mediante llama.cpp u Ollama, lo que facilita experimentación sin infraestructura de datacenter.
-- Despliegue en servidores con vLLM o TGI: las variantes F16 y Q8_0 permiten servir el modelo con throughput alto en GPUs A100 o H100 para aplicaciones conversacionales.
-- Prototipado de asistentes conversacionales: el tag "conversational" y la compatibilidad con endpoints permiten integrar el modelo en chatbots de prueba con contexto multi-turno, aunque se desconoce la ventana de contexto real.
-- Investigación en biología computacional (si se confirma la especialización): el nombre sugiere aplicaciones en anotación o generación de secuencias proteicas, pero no hay documentación que lo respalde.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 variantes de cuantización, lo que permite medir el impacto de la compresión en calidad y latencia sobre un mismo modelo base.
-- Fine-tuning posterior sobre GGUF: mediante técnicas como LoRA sobre modelos cuantizados (por ejemplo, con llama.cpp), se podría adaptar el modelo a dominios específicos partiendo de las variantes Q4_K_M o Q5_K_M.
-- Experimentación con RLHF/RL: si el modelo base incorpora ajuste por refuerzo, puede servir como caso de estudio para comparar comportamientos antes y después del RL, siempre que se disponga del modelo original.
+- Diseno de proteinas de novo: el modelo puede proponer secuencias candidatas a partir de especificaciones funcionales o estructurales, apoyandose en su modulo dplm2 y en el razonamiento structure-of-thought para justificar las elecciones de residuos.
+- Ingenieria de proteinas existentes: dado que el modelo razona sobre estructuras, se puede emplear para sugerir mutaciones dirigidas que mejoren estabilidad o actividad, documentando el razonamiento paso a paso.
+- Analisis de estructura-funcion: usar el modelo para explicar relaciones entre motivos estructurales y funcion biologica en un contexto de investigacion.
+- Asistente de laboratorio en biologa computacional: integrado en un pipeline de Python, el modelo puede interpretar resultados de predicciones estructurales y proponer siguientes experimentos.
+- Docencia y formacion en biologia estructural: el modo de razonamiento explicito permite generar explicaciones detalladas de por que una secuencia adopta un plegamiento concreto.
+- Prototipado rapido en hardware de consumo: con cuantizaciones Q4_K_M (5,8 GB) el modelo cabe en GPUs de gama media, lo que permite iterar localmente sin depender de la nube.
+- Investigacion reproducible: al ser Apache 2.0 y estar disponible en GGUF, se puede desplegar en entornos aislados con llama.cpp para experimentos que requieran confidencialidad de datos.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (9,02B parámetros):
-  - F16: ~18 GB
-  - Q8_0: ~9,6 GB
-  - Q6_K: ~7,4 GB
-  - Q5_K_M: ~6,4 GB
-  - Q4_K_M: ~5,5 GB
-  - Q3_K_M: ~4,4 GB
-  - Q2_K: ~3,3 GB
-  (estimaciones basadas en el número de parámetros; no confirmadas por el autor)
-- GPU recomendadas: A100 40GB o H100 para F16/Q8_0 con contexto largo; RTX 4090 (24 GB) para F16 en contexto corto o Q8_0 con holgura; RTX 3090/4080 (16-24 GB) para Q6_K y Q5_K_M.
-- Cabe en GPU de consumo: sí, desde Q4_K_M en adelante en GPUs de 8 GB (RTX 3060 Ti, RTX 4060), y Q2_K en GPUs de 4-6 GB con contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLL y TGI para variantes F16/Q8_0.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 4,1 GB (Q2_K), 5,5-5,8 GB (Q4_K_S / Q4_K_M), 6,7 GB (Q5_K_M), 9,7 GB (Q8_0) y 18,2 GB (f16), sin contar el overhead de contexto y los archivos mmproj (0,7-1,0 GB adicionales si se usa entrada multimodal).
+- GPU recomendadas: RTX 3060 12 GB o superior para cuantizaciones Q4-Q5; RTX 4090 (24 GB) para Q8_0 o f16; A100/H100 para despliegues de mayor throughput o f16 con contexto largo.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para Q4_K_M y en 12 GB o mas para Q6_K/Q8_0.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base (transformers) puede servirse con vLLM o TGI si se dispone del formato original.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables de la misma categoría ni ofrece datos de rendimiento que permitan establecer una comparación rigurosa con alternativas de tamaño similar (por ejemplo, Llama 3.1 8B, Mistral 7B o Qwen2.5 7B), ya que se desconoce la licencia, el contexto y las capacidades reales del modelo.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| ProtScribe-SoT-RL (este) | ~9,02 B | no disponible | Apache 2.0 | GGUF, transformers | Especializado en proteinas con razonamiento estructural |
+| Modelos base tipo Qwen 3.5 | no disponible | no disponible | no disponible | transformers | Base generica del LLM subyacente, sin especializacion proteica |
+| dplm2 | no disponible | no disponible | no disponible | no disponible | Componente de proteinas citado en los tags, sin ficha comparativa disponible |
+
+No se dispone de datos de rendimiento comparativo con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información documental mínima: la model card no especifica arquitectura, contexto, idiomas, licencia ni datos de entrenamiento, lo que impide evaluar su idoneidad para producción.
-- Licencia desconocida: al no indicarse la licencia, no se puede garantizar el uso comercial; es imprescindible contactar con el autor original (Hanlard) antes de cualquier despliegue comercial.
-- Riesgo de alucinación: sin benchmarks ni documentación sobre alineamiento, se desconoce la tasa de alucinación y la fiabilidad factual del modelo.
-- Sesgos: no disponibles; al no documentarse la composición del dataset, no se pueden evaluar sesgos de género, idioma o dominio.
-- Contexto e idiomas desconocidos: no se puede garantizar el soporte multilingüe ni la longitud de contexto, lo que limita su uso en tareas de contexto largo.
-- Cuantizaciones agresivas: Q2_K y Q3_K_S pueden degradar notablemente la calidad; se recomienda validar Q4_K_M o superior antes de usar variantes más comprimidas.
-- Especialización incierta: la posible orientación a proteínas no está confirmada; usar el modelo en dominios biomédicos sin validación previa es arriesgado.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que la comunidad haya validado su comportamiento.
+- El modelo esta orientado al ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- No se han publicado benchmarks, por lo que el rendimiento real en tareas de diseno proteico es incierto y debe validarse experimentalmente.
+- Riesgo de alucinacion: como LLM generativo, puede producir secuencias o justificaciones estructurales plausibles pero incorrectas; toda salida debe validarse con herramientas de prediccion estructural y experimentos de laboratorio.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; para uso cientifico se recomienda Q5_K_M o superior.
+- El modelo base proviene de un autor (Hanlard) con poca trazabilidad publica; conviene revisar la model card original antes de uso en produccion.
+- Aunque la licencia es Apache 2.0, el uso comercial en aplicaciones biotecnologicas puede estar sujeto a regulaciones adicionales (por ejemplo, aprobaciones regulatorias de proteinas terapeuticas).
+- No se documenta el soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/ProtScribe-SoT-RL-GGUF
-- Modelo original: https://huggingface.co/Hanlard/ProtScribe-SoT-RL
+- Modelo base: https://huggingface.co/Hanlard/ProtScribe-SoT-RL
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/ProtScribe-SoT-RL-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#ProtScribe-SoT-RL-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

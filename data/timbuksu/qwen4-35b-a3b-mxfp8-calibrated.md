@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MXFP8-Calibrated es una cuantizacion de precision mixta MXFP8 del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario timbuksu en Hugging Face. Se trata de un derivado, no de un modelo original: aplica GPTQ con informacion de Hessiana y una busqueda optima de escalas E8M0 por bloque de 32 elementos sobre los expertos enrutados y las proyecciones densas del transformer MoE original. El objetivo es reducir el peso en memoria y el coste de inferencia manteniendo una divergencia KL baja frente al modelo maestro en BF16.
+Qwen4-35B-A3B-MXFP8-Calibrated es una cuantización en formato MXFP8 del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario timbuksu en Hugging Face. Se trata de una conversión de precisión reducida (FP8 con escalas por bloque) que busca preservar al máximo la calidad del modelo original en BF16 mientras reduce el espacio en disco y los requisitos de memoria. El repositorio incluye dos variantes modulares que comparten los mismos shards de expertos enrutados, la tabla PLE oficial en FP8 y los shards mantenidos en BF16.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con atencion dispersa QSA, recurrencia GDN y una tabla de embeddings por capa (PLE) en formato FP8_E4M3_GLOBAL de 19,07 GiB. El repositorio contiene 56.823.261.863 parametros totales en safetensors (63,3 GB), con 256 expertos por capa en las capas 0 a 39 y capacidades multimodales de imagen-texto segun el pipeline declarado. La licencia es Apache 2.0.
+El modelo base Qwen4-35B-A3B es un transformer de tipo mezcla de expertos (MoE) con arquitectura qwen4_moe, que combina atención dispersa QSA, recurrencia GDN y una tabla de embeddings por capa (PLE). La cuantización se ha realizado con una metodología de calibración basada en GPTQ con Hessian por bloques y búsqueda óptima de exponentes E8M0, buscando minimizar la pérdida cuadrática intra-bloque en lugar de aplicar un simple redondeo (RTN).
 
-La relevancia de esta ficha radica en que documenta una tecnica de cuantizacion calibrada (Hessian-GPTQ con escalas E8M0 optimas) aplicada a un MoE grande con atencion dispersa, un escenario donde la cuantizacion naive suele degradar mucho la calidad. El autor publica dos ramas (main y bf16-dense) con distinto compromiso entre tamano y fidelidad, y ofrece metricas de divergencia KL frente al maestro en un panel de seis dominios.
+La relevancia de esta ficha radica en que ofrece una alternativa práctica para desplegar un modelo MoE de gran tamaño en hardware con soporte FP8, manteniendo una divergencia KL reducida respecto al profesor BF16. El repositorio tiene 63,3 GB, 120 descargas y licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines de inferencia existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa QSA, recurrencia GDN y tabla PLE; pipeline image-text-to-text |
-| Parametros totales | 56.823.261.863 |
-| Parametros activos | no disponible (MoE con 256 expertos por capa en L0-L39; numero de expertos activos no indicado) |
+| Arquitectura | qwen4_moe (MoE con atencion dispersa QSA, recurrencia GDN y Per-Layer Embedding PLE) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible (variante A3B sugiere ~3B activos, dato no confirmado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP8 (E4M3 + E8M0, grupo 32) calibrado; FP8_E4M3_GLOBAL para la tabla PLE; BF16 en capas L0-L3, indexers, embeddings, lm_head, vision y MTP |
-| Idiomas soportados | no disponible (la calibracion incluye ingles, codigo multilingue y chino/CJK) |
+| Tipos de cuantizacion | MXFP8 (E4M3 + escalas E8M0 por bloque de 32), FP8_E4M3_GLOBAL para PLE, BF16 para capas no cuantizadas |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (formato ModelOpt MIXED_PRECISION) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos enrutados por capa en las capas 0 a 39, atencion dispersa QSA (con escalas KV en FP8 calibradas) y recurrencia GDN que se calibra especificamente con documentos largos. Incluye una tabla de embeddings por capa (PLE) en FP8_E4M3_GLOBAL de 19,07 GiB, ademas de componentes multimodales (vision) y MTP. Esta ficha describe la cuantizacion, no el entrenamiento original del modelo base, cuyos datos de preentrenamiento y alineacion (RLHF/DPO) no se detallan en la informacion disponible.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 256 expertos por capa en las capas 0 a 39, atención dispersa QSA (con escalas KV calibradas en FP8) y recurrencia GDN. Incluye además una tabla Per-Layer Embedding (PLE) oficial en FP8_E4M3_GLOBAL de 19,07 GiB, capas densas en L0–L3, indexadores, embeddings, lm_head, visión y MTP. La cuantización mantiene en BF16 estos componentes críticos y cuantiza a MXFP8 los expertos enrutados y, en la variante `main`, también las proyecciones densas de L4–L39.
 
-La cuantizacion se realizo con calibracion secuencial capa a capa (L0-L39), propagando las salidas cuantizadas de los expertos para que las capas posteriores se adapten al error acumulado. Se uso GPTQ con Cholesky por bloques de 32 en FP64 con amortiguamiento diagonal del 1%, combinado con una busqueda optima del exponente E8M0 por fila y por bloque de 32 elementos sobre {e_ceil, e_ceil-1, e_ceil-2}, minimizando la perdida cuadratica exacta intra-bloque de la Hessiana. Las Hessianas se ponderaron por el cuadrado del peso de enrutamiento (r^2 * x x^T) sobre activaciones MXFP8 cuantizadas en linea para los 10.240 expertos enrutados, con contraccion Empirical-Bayes de H1 hacia la Hessiana agrupada por capa (tau = 32) y contraccion fuera de diagonal en H2 para expertos con pocos impactos (10.237 de 10.240 observados directamente; 3 regularizados por el prior agrupado). El corpus de calibracion fue de 1.048.576 tokens en 384 secuencias y cuatro cubos de longitud (32 x 8.192, 96 x 4.096, 128 x 2.048, 128 x 1.024), con composicion de chat general en ingles (30,2%), codigo multilingue (29,6%), razonamiento STEM/CoT (21,3%), prosa tecnica de contexto largo (10,1%), function calling multiturno (6,7%) y razonamiento chino/CJK (2,1%), excluyendo WikiText-2. La reduccion media de perdida Hessiana frente a RTN MXFP8 fue del -62,58% en gate_proj, -61,95% en up_proj y -35,28% en down_proj.
+El proceso de calibración utilizó un corpus de 1.048.576 tokens en 384 secuencias con cuatro buckets de longitud (32×8192, 96×4096, 128×2048, 128×1024), compuesto por chat general en inglés (30,2%), código multilingüe (29,6%), razonamiento STEM/CoT (21,3%), prosa técnica de contexto largo (10,1%), function calling multi-turno (6,7%) y razonamiento en chino/CJK (2,1%). Se aplicó GPTQ con Hessian por bloques de 32, Cholesky en FP64 con amortiguamiento diagonal del 1% y búsqueda óptima de exponentes E8M0 sobre {e_ceil, e_ceil-1, e_ceil-2}. La calibración es secuencial capa por capa (L0–L39), propagando las salidas cuantizadas de los expertos para que las capas posteriores se adapten al error acumulado. Se observó una reducción media de la pérdida Hessiana frente a RTN MXFP8 del 62,58% en gate_proj, 61,95% en up_proj y 35,28% en down_proj.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modos de esfuerzo de razonamiento (xhigh, high, low) y modo no-thinking, segun la plantilla de chat nativa del modelo base.
-- Razonamiento multi-paso con etiquetas think, presentes en el corpus de calibracion (2.063 pares).
-- Function calling y tool calling con etiquetas tool_call, presentes en el corpus de calibracion (459 pares).
-- Generacion de codigo multilingue, calibrada con CodeFeedback y Magicoder.
-- Razonamiento matematico y STEM/CoT, calibrado con OpenThoughts.
-- Capacidades multimodales imagen-texto segun el pipeline declarado (image-text-to-text) y los componentes de vision conservados en BF16.
-- Procesamiento de contexto largo, con calibracion especifica de la recurrencia GDN y la atencion QSA en documentos largos.
-- Capacidades multilingues parciales (ingles, codigo multilingue y chino/CJK en calibracion); el conjunto completo de idiomas soportados no esta disponible.
+- Generación de texto y razonamiento multi-paso, con modos de esfuerzo de razonamiento xhigh, high, low y off.
+- Generación de código multilingüe, incluyendo instrucciones y feedback filtrado.
+- Razonamiento matemático y STEM con cadenas de pensamiento (CoT).
+- Soporte de tool calling y function calling, con emisión de etiquetas tool_call nativas.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text).
+- Procesamiento de contexto largo, calibrado específicamente en documentos coherentes de hasta 8192 tokens.
+- Soporte multilingüe parcial (inglés, chino/CJK y código multilingüe en el corpus de calibración).
+- Modo thinking nativo con etiquetas think verificadas durante la calibración.
 
 ## Casos de uso
 
-- Despliegue de inferencia en produccion con menor huella de memoria: la cuantizacion MXFP8 reduce el peso de los expertos y las proyecciones densas frente a BF16, lo que permite servir el modelo en GPUs con menos VRAM manteniendo una divergencia KL baja (0,14348 de media en seis dominios en la rama main).
-- Atencion al cliente automatizada: el modelo conserva la plantilla de chat nativa y el modo no-thinking, adecuado para conversaciones multiturno; la calibracion incluye chat general en ingles.
-- Generacion de codigo en pipelines de CI/CD: la calibracion con codigo multilingue y el soporte de tool calling permiten integrarlo en flujos de asistencia a desarrollo y revision automatizada.
-- Agentes con function calling: los pares tool_call del corpus de calibracion y la conservacion de los componentes de indexacion en BF16 facilitan el uso en agentes que invocan herramientas externas.
-- Analisis de documentos tecnicos largos: la calibracion especifica de GDN y QSA en contexto largo (cubos de 8K y 4K) lo hace adecuado para resumen y extraccion sobre prosa tecnica y articulos cientificos.
-- Razonamiento STEM y matematicas con modo thinking: los modos de esfuerzo de razonamiento y la calibracion con OpenThoughts permiten usarlo en tareas de resolucion de problemas paso a paso.
-- Evaluacion y comparacion de tecnicas de cuantizacion: las dos ramas (main y bf16-dense) y las metricas de KLD frente al maestro lo convierten en un caso de referencia para estudiar el impacto de MXFP8 calibrado en MoE.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo, aprovechando su calibración en chat general y su ventana de contexto extendida para mantener el hilo de la conversación.
+- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas, gracias a su entrenamiento en código multilingüe y function calling.
+- Asistentes de razonamiento STEM: útil para resolver problemas matemáticos y de ciencia con cadenas de pensamiento, activando el modo thinking para tareas que requieren varios pasos.
+- Análisis de documentos técnicos largos: su calibración en prosa técnica de arXiv y su contexto extendido permiten resumir o extraer información de artículos y manuales.
+- Agentes autónomos multi-paso: la combinación de tool calling, razonamiento y contexto largo lo hace adecuado para orquestar agentes que consultan APIs y ejecutan acciones encadenadas.
+- Procesamiento de imágenes con texto: al ser un modelo image-text-to-text, puede describir imágenes, responder preguntas sobre ellas o extraer información visual en flujos documentales.
+- Despliegue en infraestructura con aceleración FP8: su formato MXFP8 permite servirlo en GPUs con soporte FP8 (por ejemplo, Blackwell) reduciendo el uso de memoria frente a BF16.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion de calidad frente al maestro exacto en BF16 sobre un panel retenido y disjunto de 65.536 tokens en seis dominios (wikitext2, general, code, reasoning, tools y long_arxiv), con divergencia KL de vocabulario completo (248.320), acuerdo Top-1% y perplejidad, medida en una NVIDIA RTX PRO 6000 Blackwell (SM120) con aritmetica W8A8 MXFP8 exacta.
+Los datos disponibles comparan la calidad de la cuantización frente al profesor BF16 exacto, no frente a otros modelos. Se evaluó en un panel held-out de 65.536 tokens y 6 dominios, con divergencia KL de vocabulario completo (248.320 tokens), acuerdo Top-1% y perplejidad, sobre NVIDIA RTX PRO 6000 Blackwell (SM120).
 
-| Metrica (↓ KLD, ↑ Top-1%) | RTN MXFP8 | main (calibrado) | bf16-dense (calibrado + densas BF16) |
+| Metrica | RTN MXFP8 | main (calibrado) | bf16-dense |
 |---|---|---|---|
 | KLD media 6 dominios | 0,15482 | 0,14348 (-7,3%) | 0,12957 (-16,3%) |
 | KLD mediana 6 dominios | 0,00999 | 0,00834 (-16,5%) | 0,00638 (-36,1%) |
 | KLD P95 6 dominios | 0,6112 | 0,5616 (-8,1%) | 0,4931 (-19,3%) |
 | Top-1% 6 dominios | 90,52% | 91,05% (+0,53 pp) | 91,74% (+1,22 pp) |
 | WikiText-2 KLD media | 0,04546 | 0,04302 (-5,4%) | 0,03531 (-22,3%) |
-| WikiText-2 KLD mediana / Top-1% | 0,01447 / 91,85% | 0,01264 / 92,24% | 0,00987 / 92,92% |
-| WikiText-2 PPL (BF16: 6,0288) | 6,0385 (+0,0096) | 6,0244 (variacion no disponible en el texto) | no disponible en el texto |
+| WikiText-2 mediana KLD / Top-1% | 0,01447 / 91,85% | 0,01264 / 92,24% | 0,00987 / 92,92% |
+| WikiText-2 PPL (BF16: 6,0288) | 6,0385 (+0,0096) | 6,0244 (dato truncado en la model card) | no disponible |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 63,3 GB en safetensors; la rama main en MXFP8 requiere aproximadamente esa cifra de memoria para cargar los pesos completos, mas overhead de activaciones y KV cache.
-- La tabla PLE en FP8_E4M3_GLOBAL ocupa 19,07 GiB y se comparte entre ambas ramas.
-- GPU recomendadas: el autor evalua en NVIDIA RTX PRO 6000 Blackwell (SM120); para servir el modelo completo se requieren GPUs de alta capacidad (A100 80 GB, H100 80 GB o equivalentes con suficiente memoria agregada).
-- Cabe en GPU de consumo solo con cuantizaciones adicionales o descarga por capas; no se dispone de datos de VRAM para configuraciones consumer en la informacion proporcionada.
-- Opciones de despliegue: el formato es ModelOpt MIXED_PRECISION en safetensors, orientado a frameworks que soporten MXFP8/W8A8; no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada; el tamaño del repositorio es de 63,3 GB, por lo que se requiere al menos esa cantidad de memoria para cargar todos los pesos en FP8/BF16, más overhead de activaciones.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (SM120) fue la utilizada para la evaluación; se espera compatibilidad con GPUs con soporte FP8 (H100, H200, B200 y familia Blackwell).
+- Cabe en GPU consumer: no disponible; el tamaño del repositorio supera la VRAM de la mayoría de GPUs consumer actuales.
+- Opciones de despliegue: al estar en formato ModelOpt MIXED_PRECISION con safetensors, requiere runtimes compatibles con MXFP8 (por ejemplo, TensorRT-LLM o vLLM con soporte FP8). No se mencionan integraciones con llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Calidad (KLD media 6 dominios) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MXFP8-Calibrated (este) | 56.823.261.863 | no disponible | MXFP8 calibrado + PLE FP8 | apache-2.0 | Dos ramas; KLD media 0,14348 (main) |
-| eidonix/Qwen4-35B-A3B-MXFP8 | mismo base | no disponible | MXFP8 RTN | no disponible | Referencia de comparacion del autor; KLD media 0,15482 |
-| Qwen/Qwen4-35B-A3B (maestro) | mismo base | no disponible | BF16 | no disponible | Modelo original en BF16; PPL WikiText-2 6,0288 |
-
-No se dispone de datos de otras alternativas comparables en la informacion proporcionada.
+| Qwen4-35B-A3B-MXFP8-Calibrated (main) | no disponible | no disponible | 0,14348 | apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-MXFP8-Calibrated (bf16-dense) | no disponible | no disponible | 0,12957 | apache-2.0 | Hugging Face |
+| eidonix/Qwen4-35B-A3B-MXFP8 (RTN) | no disponible | no disponible | 0,15482 | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B (BF16 profesor) | no disponible | no disponible | referencia (PPL WikiText-2 6,0288) | apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un derivado cuantizado, no un modelo entrenado: hereda los sesgos y limitaciones del modelo base Qwen/Qwen4-35B-A3B, que no se detallan en la informacion disponible.
-- La cuantizacion introduce divergencia frente al maestro (KLD media de 0,14348 en la rama main y 0,12957 en bf16-dense en seis dominios); en dominios con colas de error (P95 de 0,5616 y 0,4931) la degradacion puede ser mayor.
-- La calibracion se realizo con un corpus concreto (1,05M tokens, mayoritariamente ingles, codigo y STEM); el rendimiento en otros idiomas o dominios puede diferir.
-- El conjunto de idiomas soportados no esta declarado en la model card.
-- La licencia Apache 2.0 se aplica al artefacto publicado; conviene verificar las condiciones del modelo base antes de uso comercial.
-- El formato ModelOpt MIXED_PRECISION puede requerir toolchains especificos; no se documentan integraciones con frameworks de inferencia habituales.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad en la informacion disponible.
-- El repositorio tiene 55 descargas y 0 likes en el momento de la consulta, lo que limita la validacion comunitaria.
+- La cuantización introduce una divergencia respecto al profesor BF16; la variante `main` reduce la KLD media un 7,3% frente a RTN, pero no es idéntica al modelo original.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- La model card no especifica la longitud de contexto soportada ni los idiomas oficiales; el soporte multilingüe se limita a lo observado en el corpus de calibración.
+- Riesgo de alucinación inherente al modelo base; la cuantización puede amplificar errores en dominios poco representados en la calibración (por ejemplo, lenguas distintas del inglés y el chino).
+- La variante `main` cuantiza las proyecciones densas de L4–L39, lo que puede afectar más a la calidad que la variante `bf16-dense`; esta última ocupa más memoria.
+- El formato MXFP8 requiere hardware y runtimes compatibles; no es directamente usable en GPUs sin soporte FP8.
+- Aunque la licencia es Apache 2.0, conviene revisar los términos del modelo base Qwen/Qwen4-35B-A3B para uso comercial.
+- El repositorio tiene pocas descargas (120) y ningún like, por lo que su validación por la comunidad es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-Calibrated
+- Repositorio Hugging Face: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-Calibrated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Rama FLARE gb202-fast: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-FLARE/tree/gb202-fast
-- Rama WARMIND DUO gb202-fast: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-WARMIND-DUO-FLARE/tree/gb202-fast
-- Rama FLARE gb202: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-FLARE/tree/gb202
-- Rama WARMIND DUO gb202: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-WARMIND-DUO-FLARE/tree/gb202
-- Referencia RTN: https://huggingface.co/eidonix/Qwen4-35B-A3B-MXFP8
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.
+- Variante FLARE gb202-fast: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-FLARE/tree/gb202-fast
+- Variante WARMIND DUO FLARE gb202-fast: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-WARMIND-DUO-FLARE/tree/gb202-fast
+- Variante FLARE gb202: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-FLARE/tree/gb202
+- Variante WARMIND DUO FLARE gb202: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-WARMIND-DUO-FLARE/tree/gb202
+- Referencia RTN comparada: https://huggingface.co/eidonix/Qwen4-35B-A3B-MXFP8

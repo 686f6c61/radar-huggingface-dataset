@@ -2,122 +2,126 @@
 
 ## Resumen
 
-laya-ad v2.2 es un modelo de clasificación de texto especializado en la detección de publicidad no deseada, spam y contenido fraudulento en chino. Lo desarrolla el usuario x6nux y se construye mediante fine-tuning del modelo base convaiinnovations/laya-multilingual, un encoder de la familia ModernBERT/mmBERT con 322M de parámetros publicado bajo licencia Apache-2.0. El modelo resuelve un problema concreto de moderación: no solo decide si un mensaje es publicidad, sino que clasifica simultáneamente su tipo, su alcance (cuenta o mensaje) y su gravedad.
+laya-ad v2.3 es un clasificador de texto especializado en la deteccion de publicidad no deseada (spam, promociones, esquemas de fraude, contenido para adultos y flood) en chino. Lo desarrolla el usuario x6nux y se construye sobre el encoder compartido del modelo `convaiinnovations/laya-multilingual`, una arquitectura ModernBERT de aproximadamente 309,3 millones de parametros. El modelo resuelve un problema concreto de moderacion: no solo decide si un mensaje es publicidad, sino que ademas clasifica su naturaleza, su alcance y su gravedad mediante cuatro cabezas de clasificacion independientes.
 
-Técnicamente es un encoder transformer con un tronco compartido y cuatro cabezas de clasificación que se ejecutan en un único pase hacia delante: una binaria (ad/normal), una de siete clases de tipo de anuncio, una de alcance (account/message) y una de severidad ordinal de 0 a 3. El modelo completo suma 309,3M de parámetros y se distribuye en seis precisiones distintas (fp32, fp16, bf16, fp8, int8, int4) dentro de un repositorio de 13 GB.
+La relevancia de esta version radica en su enfoque de ingenieria: publica seis formatos de precision (FP32, FP16, BF16, FP8, INT8, INT4) derivados de los mismos pesos, con una validacion cruzada que mide la consistencia de cada uno frente a FP32 sobre un conjunto de regresion comun. Esto permite a los equipos de produccion elegir el equilibrio entre latencia, memoria y fidelidad de clasificacion con datos medidos, no estimados.
 
-Su relevancia es acotada pero específica: la versión 2.2 incorpora 880 muestras de texto promocional procedentes de cuentas realmente baneadas, lo que mejora de forma medible las métricas en los conjuntos de validación más grandes respecto a la versión 2.1. Está pensado para pipelines de moderación en plataformas de chat en chino, no como modelo generativo de propósito general.
+El modelo esta pensado para pipelines de moderacion en tiempo real en plataformas de mensajeria o foros en chino, con una ventana de entrada de 384 tokens y una licencia Apache-2.0 que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT / mmBERT) con tronco compartido y cuatro cabezas de clasificación |
-| Parametros totales | 309,3M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; se recomienda `max_length` de 384 tokens para inferencia |
-| Tipos de cuantizacion | fp32, fp16, bf16, fp8, int8, int4 (incluidas como subdirectorios del repo) |
-| Idiomas soportados | Chino (zh) |
+| Arquitectura | ModernBERT (encoder transformer) con cuatro cabezas de clasificacion |
+| Parametros totales | ~309,3 M (encoder compartido) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 384 tokens (maximo de entrada) |
+| Tipos de cuantizacion | FP32, FP16, BF16, FP8, INT8, INT4 |
+| Idiomas soportados | chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (con scripts de carga en `code/scripts/`) |
+| Formato de pesos | safetensors (por directorio de precision: fp32, fp16, bf16, fp8, int8, int4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema multi-tarea con encoder compartido. El texto pasa por el encoder ModernBERT de 322M parámetros y de su representación se derivan cuatro cabezas: binaria (`ad`/`normal`), de tipo (7 clases: `crypto`, `gambling`, `porn`, `porn_bait`, `promo`, `scam`, `spam_flood`), de alcance (`account`/`message`) y de severidad (0–3, con salida expresada como puntuación esperada Σi·pᵢ). Las cabezas de alcance y severidad se entrenan únicamente sobre muestras publicitarias, mientras que la decisión de si algo es anuncio queda delegada a la cabeza binaria.
+El modelo parte de un encoder ModernBERT compartido de unos 309,3 M de parametros, sobre el que se anaden cuatro cabezas de clasificacion que comparten la representacion del encoder. Las cabezas son: `binary` (0=ad, 1=normal), `kind` (crypto, gambling, porn, porn_bait, promo, scam, spam_flood), `scope` (account, message) y `severity` (0=harmless, 1=mild promotion, 2=clear traffic-driving, 3=scam/explicit porn/mass flooding). La version v2.3 corresponde al checkpoint local v25 y es compatible en estructura de cabezas, orden de etiquetas y tokenizer con v2.2.
 
-El entrenamiento combina una pérdida binaria ponderada con sobremuestreo de la clase publicitaria hasta el 22,4 % del conjunto, y ponderación por clase en las cabezas de tipo y severidad. La versión 2.2 añade al conjunto de entrenamiento 880 muestras de texto promocional extraídas de cuentas realmente baneadas (etiquetadas con un modelo profesor denominado jev-1.13), de las cuales 752 entran en el pool de entrenamiento y 128 se reservan como conjunto de test independiente. No se documenta el volumen total de tokens de entrenamiento ni el uso de RLHF o DPO; el modelo es un encoder de clasificación, no un modelo generativo.
+No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del dataset. La model card indica que las etiquetas provienen principalmente de modelos historicos o de un teacher, y que los conjuntos de regresion son historicos, no pruebas ciegas anotadas manualmente. Se aplico un filtrado por clave (texto sin espacios y en minusculas) para excluir de la evaluacion los textos de entrenamiento candidatos y los de versiones v2.2, v23 y v25, con el objetivo de reducir la contaminacion entre entrenamiento y evaluacion. El umbral de decision recomendado es 0,5 y la longitud maxima de entrada es de 384 tokens.
 
 ## Capacidades
 
-- Clasificación binaria de publicidad: distingue entre mensaje publicitario (`ad`) y normal (`normal`).
-- Clasificación fina en siete categorías de anuncio: criptomonedas, apuestas, pornografía, cebo pornográfico, promoción comercial, estafa y flood de spam.
-- Distinción de alcance: identifica si la cuenta en sí es publicitaria (`account`) o si solo el mensaje lo es (`message`), lo que orienta la acción de moderación (banear cuenta o borrar mensaje).
-- Puntuación de severidad ordinal de 0 a 3 (inocuo, promoción leve, tráfico claro, estafa/pornografía explícita/flood masivo).
-- Inferencia en un único pase hacia delante con las cuatro salidas simultáneas.
-- Soporte de cuantización hasta int4 para despliegue en CPU o entornos con poca memoria.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio: es un clasificador de texto.
-- Capacidad multilingüe limitada al chino según la model card.
+- Clasificacion binaria de publicidad: distingue entre mensaje publicitario y mensaje normal con un umbral recomendado de 0,5.
+- Clasificacion de tipo de anuncio en siete categorias: crypto, gambling, porn, porn_bait, promo, scam y spam_flood.
+- Clasificacion de alcance (scope): determina si el anuncio opera a nivel de cuenta o de mensaje.
+- Puntuacion de gravedad (severity): cuatro niveles, con un score de esperanza calculado sobre las probabilidades de las cuatro clases.
+- Inferencia multi-tarea en una sola pasada mediante `forward_all`, que devuelve las cuatro salidas simultaneamente.
+- Procesamiento de texto en chino, incluyendo mensajes cortos (la model card reporta metricas especificas para anuncios de menos de 20 caracteres).
+- No soporta tool calling, agentes, vision ni audio: es un clasificador de texto, no un modelo generativo.
 
 ## Casos de uso
 
-- Moderación de chats y comunidades en chino: el modelo puede filtrar en tiempo real los mensajes de un canal y decidir si se eliminan, usando la cabeza binaria como puerta y la de tipo para enrutar la política de actuación.
-- Detección de cuentas publicitarias persistentes: la cabeza de alcance permite distinguir cuentas dedicadas a la promoción (`account`) de mensajes aislados, lo que habilita el baneo de la cuenta frente al simple borrado del mensaje.
-- Priorización de revisiones por gravedad: la puntuación de severidad 0–3 permite ordenar la cola de moderación humana, enviando primero los casos con severidad 3 (estafas, pornografía explícita, flood masivo).
-- Filtrado de spam en foros y secciones de comentarios: con 309M de parámetros y variantes int8/int4 de ~295 MB y ~157 MB, puede desplegarse en CPU para prefiltrar grandes volúmenes antes de un clasificador más costoso.
-- Detección de estafas financieras y esquemas piramidales: la clase `scam` y la severidad alta cubren los textos de captación con promesas de ingresos, útiles en plataformas de mensajería.
-- Cumplimiento y reporte regulatorio: la clasificación por tipo (`crypto`, `gambling`, `porn`, etc.) permite generar estadísticas agregadas de contenido retirado por categoría para informes de cumplimiento.
-- Enrutado a políticas diferenciadas: la combinación tipo + alcance + severidad permite aplicar reglas distintas (por ejemplo, bloquear automáticamente `scam` con severidad 3 y enviar `promo` con severidad 1 a revisión).
+- Moderacion de chats en tiempo real: el modelo clasifica mensajes de hasta 384 tokens en una sola pasada con las cuatro cabezas, lo que permite filtrar spam y publicidad en flujos de mensajeria con latencia baja (segun la model card, unos 8 ms por muestra individual en FP16 sobre una RTX 5060 Ti).
+- Deteccion de esquemas de fraude financiero: la cabeza `kind` identifica la categoria `scam` y `crypto`, y la cabeza `severity` asigna nivel 3 a estafas, lo que permite priorizar la revision humana de los casos mas graves.
+- Filtrado de contenido para adultos en foros y comunidades: las categorias `porn` y `porn_bait` permiten separar el contenido explicito del senuelo, con distinct tratamiento segun la politica de la plataforma.
+- Gestion de flood y spam masivo: la categoria `spam_flood` junto con `scope=account` ayuda a detectar cuentas que inundan canales, lo que habilita acciones a nivel de cuenta en lugar de solo borrar mensajes.
+- Clasificacion por gravedad para colas de revision: el score de severidad (esperanza de las cuatro clases) permite ordenar la cola de moderacion y reservar la revision humana para los niveles 2 y 3.
+- Despliegue en produccion con restricciones de memoria: las variantes INT8 e INT4 reducen el peso a 295,8 MiB y 156,8 MiB respectivamente con una consistencia frente a FP32 del 99,89 % y 99,30 % en la decision binaria, utiles en entornos con VRAM limitada.
+- Integracion en pipelines de clasificacion por lotes: con batch=32 y longitud 384, la model card reporta 203,48 muestras/s en FP16 sobre una RTX 5060 Ti, adecuado para reprocesar historicos o auditar volumenes grandes.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Cada conjunto de test tiene una fuente de etiquetas distinta (modelo profesor o modelo de producción previo), por lo que los valores representan la concordancia con esas etiquetas y no una precisión absoluta frente a anotación humana.
+Resultados de regresion publicados en la model card. La comparacion v2.2 frente a v2.3 se realiza sobre el mismo conjunto, con FP32 y umbral 0,5:
 
-| Metrica | teacher holdout (2.732; 64 ads) | earlier val (2.927; 685 ads) | gmeow_val128 (128 ads) |
-|---|---:|---:|---:|
-| Exactitud binaria | 98,87 % | 96,99 % | 96,88 % |
-| F1 de publicidad | 0,735 | 0,937 | 0,984 |
-| Exactitud de tipo / core-F1 | 77,59 % / 0,695 | 95,47 % / 0,923 | 79,69 % / 0,825 |
-| Exactitud de alcance (sobre ads) | 93,75 % | 96,08 % | 94,53 % |
-| MAE de severidad esperada (0–3) | 0,352 | 0,476 | 0,122 |
+| Conjunto | Muestras (anuncios) | F1 anuncio v2.2 | F1 anuncio v2.3 | Precision v2.3 | Recall v2.3 |
+|---|---:|---:|---:|---:|---:|
+| val | 1989 (1866) | 99,08 % | 99,62 % | 99,78 % | 99,46 % |
+| holdout827 | 168 (65) | 97,64 % | 96,00 % | 100,00 % | 92,31 % |
+| teacher_holdout | 2317 (41) | 73,33 % | 89,16 % | 88,10 % | 90,24 % |
+| earlier_val | 2764 (683) | 94,85 % | 96,18 % | 94,62 % | 97,80 % |
 
-Comparación v2.1 frente a v2.2 en bf16:
+Metricas de las cabezas `kind`, `scope` y `severity` en FP32:
 
-| Test | Metrica | v2.1 | v2.2 |
-|---|---|--:|--:|
-| earlier val | Exactitud binaria | 96,34 % | 97,03 % |
-| earlier val | F1 de publicidad | 0,926 | 0,938 |
-| earlier val | Exactitud de tipo | 91,37 % | 95,47 % |
-| earlier val | MAE de severidad | 0,534 | 0,475 |
-| gmeow_val128 | F1 de publicidad | 0,980 | 0,984 |
-| gmeow_val128 | Exactitud de tipo | 67,19 % | 79,69 % |
-| gmeow_val128 | Exactitud de alcance | 64,84 % | 94,53 % |
-| gmeow_val128 | MAE de severidad | 0,269 | 0,122 |
-| teacher holdout | Exactitud binaria | 99,16 % | 98,87 % |
-| teacher holdout | F1 de publicidad | 0,803 | 0,735 |
-| teacher holdout | Exactitud de tipo | 86,21 % | 75,86 % |
+| Conjunto | kind macro-F1 (7 clases) | scope accuracy | severity MAE (esperanza) | Anuncios cortos (<20 car.) | Recall cortos |
+|---|---:|---:|---:|---:|---:|
+| val | 87,57 % | 98,93 % | 0,0655 | 45 | 86,67 % |
+| holdout827 | 58,07 % | 100,00 % | 0,0458 | 5 | 40,00 % |
+| teacher_holdout | 76,52 % | 92,50 % | 0,3299 | 15 | 86,67 % |
+| earlier_val | 81,60 % | 95,44 % | 0,4803 | 29 | 86,21 % |
 
-Rendimiento por variante de precisión (teacher holdout):
+Consistencia entre precisiones sobre los cuatro conjuntos externos combinados y deduplicados:
 
-| Subdirectorio | Exactitud binaria | F1 de publicidad | Exactitud de tipo / core-F1 | Alcance | MAE severidad | Concordancia con fp32 (binaria/tipo) | Tamano |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `fp32/` | 98,87 % | 0,735 | 77,59 % / 0,695 | 93,75 % | 0,352 | — | 1180 MB |
-| `fp16/` | 98,87 % | 0,735 | 75,86 % / 0,691 | 93,75 % | 0,351 | 100,00 % / 98,28 % | 590 MB |
-| `bf16/` | 98,87 % | 0,735 | 75,86 % / 0,691 | 93,75 % | 0,352 | 100,00 % / 98,28 % | 590 MB |
-| `fp8/` | 98,87 % | 0,748 | 75,86 % / 0,692 | 93,75 % | 0,358 | 99,63 % / 98,28 % | 295 MB |
-| `int8/` | 98,76 % | 0,721 | 75,86 % / 0,691 | 93,75 % | 0,352 | 99,82 % / 98,28 % | 296 MB |
-| `int4/` | 98,50 % | 0,692 | 74,14 % / 0,669 | 90,62 % | 0,324 | 99,05 % / 91,38 % | 157 MB |
+| Precision | Peso (MiB) | F1 anuncio | kind macro-F1 | Consistencia binaria vs FP32 | Consistencia kind vs FP32 | Flips binarios |
+|---|---:|---:|---:|---:|---:|---:|
+| FP32 | 1180,0 | 98,48 % | 86,57 % | 100,00 % | 100,00 % | 0 |
+| FP16 | 590,0 | 98,48 % | 86,57 % | 100,00 % | 100,00 % | 0 |
+| BF16 | 590,0 | 98,46 % | 86,23 % | 99,99 % | 99,73 % | 1 |
+| FP8 | 295,0 | 98,41 % | 86,32 % | 99,75 % | 98,62 % | 18 |
+| INT8 | 295,8 | 98,41 % | 86,48 % | 99,89 % | 99,66 % | 8 |
+| INT4 | 156,8 | 98,24 % | 81,06 % | 99,30 % | 92,28 % | 51 |
+
+Rendimiento de forward puro en GPU (RTX 5060 Ti, PyTorch 2.11.0+cu128, Transformers 5.20.2):
+
+| Precision | batch=1, len=128 p50 (ms) | batch=32, len=384 p50 (ms) | samples/s (batch 32) | VRAM pico (MiB) |
+|---|---:|---:|---:|---:|
+| FP32 | 7,654 | 355,222 | 89,82 | 1609,5 |
+| FP16 | 8,478 | 153,567 | 203,48 | 882,8 |
+| BF16 | 12,559 | 168,089 | 192,60 | 882,8 |
+| FP8 | 8,700 | 154,206 | 207,26 | 882,8 |
+| INT8 | 8,339 | 154,876 | 206,42 | 882,8 |
+| INT4 | 8,880 | 156,313 | 203,12 | 882,8 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 1,2 GB en fp32, 590 MB en fp16/bf16, ~295 MB en fp8/int8 y ~157 MB en int4, sin contar el overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 4090, A100 o H100 queda sobredimensionada para este modelo, que se beneficia más del batching que de la potencia por muestra.
-- Cabe en cualquier GPU de consumo moderna (RTX 3060, RTX 4060, GTX 1660, etc.) e incluso en CPU para las variantes int8/int4.
-- Opciones de despliegue: la model card proporciona scripts propios de carga (`code/scripts/dual_head_model.py`) sobre `transformers`; al ser un encoder de clasificación estándar, es compatible con servidores de inferencia tipo TGI o batching con `transformers`, aunque no se documentan integraciones específicas con vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: entre 882,8 MiB (FP16/BF16/FP8/INT8/INT4, batch 32, longitud 384) y 1609,5 MiB (FP32, mismo lote) segun la medicion de pico asignado por PyTorch en la model card.
+- GPU recomendadas: la model card solo documenta pruebas en una NVIDIA GeForce RTX 5060 Ti; no se publican mediciones en A100, H100 ni otras GPU de datacenter.
+- Cabe en GPU de consumo: si, con holgura. El pico de 882,8 MiB en FP16 permite ejecutarlo en tarjetas consumer de gama media; la model card no especifica requisitos minimos.
+- Opciones de despliegue: la model card documenta carga via `transformers` y `huggingface_hub` con el script `dual_head_model.py` incluido en el repositorio. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en FP16, 8,478 ms p50 por muestra individual (batch 1, longitud 128) y 153,567 ms p50 para un lote de 32 con longitud 384 (203,48 muestras/s). En FP32 el lote de 32 tarda 355,222 ms. No se midio rendimiento en CPU ni throughput HTTP concurrente.
 
 ## Comparativa con modelos similares
 
+No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos de deteccion de spam o publicidad en chino, ni de comparaciones directas con otros clasificadores ModernBERT. La model card solo compara el modelo consigo mismo (v2.2 frente a v2.3) y entre sus propias precisiones de cuantizacion.
+
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| laya-ad v2.2 | 309,3M | No disponible (recomendado 384 tokens) | Clasificación multi-cabeza de publicidad en chino | Apache-2.0 | Hugging Face (x6nux/laya-ad) |
-| convaiinnovations/laya-multilingual | 322M | No disponible | Encoder base multilingüe (modelo del que deriva) | Apache-2.0 | Hugging Face |
-| ModernBERT base | ~149M | Hasta 8.192 tokens (según la familia ModernBERT) | Encoder de propósito general | Apache-2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos con otros clasificadores de spam o publicidad en chino en la información proporcionada.
+| laya-ad v2.3 | ~309,3 M | 384 tokens | Clasificacion multi-tarea de publicidad (zh) | Apache-2.0 | Hugging Face |
+| convaiinnovations/laya-multilingual | no disponible | no disponible | Modelo base multilingue | no disponible | Hugging Face |
+| Alternativas de deteccion de spam en chino | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las métricas publicadas se calculan frente a etiquetas generadas por modelos (profesor jev-1.13 o modelo de producción v1), no por anotación humana; representan concordancia con esas etiquetas, no precisión absoluta.
-- El modelo solo está entrenado y evaluado en chino; su uso en otros idiomas no está soportado ni validado.
-- La cabeza de tipo tiene un rendimiento notablemente más bajo en el conjunto teacher holdout (77,59 % de exactitud, core-F1 0,695) y en gmeow_val128 (79,69 %), lo que sugiere sensibilidad a la distribución de los datos.
-- La variante int4 degrada la clasificación fina de tipo (concordancia con fp32 del 91,38 % y exactitud de tipo de 92,11 % en earlier val); para escenarios sensibles al subtipo debe usarse bf16, fp16 o fp32.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos: la F1 de publicidad en el conjunto con menos muestras positivas cae a 0,735.
-- No se documentan sesgos específicos ni análisis de equidad; al tratarse de un clasificador de contenido en chino, puede heredar sesgos de los datos de entrenamiento y del modelo profesor.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni se documenta un proceso de auditoría externa.
-- El repositorio pesa 13 GB porque incluye las seis precisiones; conviene descargar solo el subdirectorio necesario mediante `allow_patterns`.
-- La carga requiere los scripts personalizados del repositorio (`dual_head_model`), no un `AutoModelForSequenceClassification` estándar, lo que añade fricción de integración.
+- El modelo solo soporta chino (zh); no se ha validado su comportamiento en otros idiomas.
+- Las etiquetas de entrenamiento provienen principalmente de modelos historicos o de un teacher, no de anotacion humana ciega; los conjuntos de regresion son historicos y no deben interpretarse como pruebas ciegas independientes.
+- Los resultados de v2.3 no mejoran en todos los conjuntos: en `holdout827` el F1 cae del 97,64 % al 96,00 %, y el recall de anuncios cortos en ese conjunto es solo del 40 % (sobre 5 muestras). La model card advierte explicitamente de esta relacion de compromiso.
+- El rendimiento en clases poco frecuentes es inestable: el macro-F1 de `kind` varia entre 58,07 % (holdout827) y 87,57 % (val), y la model card senala que la macro-media oscila cuando hay pocas muestras por clase.
+- INT4 degrada la consistencia de la cabeza `kind` hasta el 92,28 % frente a FP32 y reduce el macro-F1 a 81,06 %; no se recomienda en escenarios sensibles a la clasificacion fina.
+- Los archivos FP8, INT8 e INT4 son cuantizacion de almacenamiento: se descomprimen o convierten a BF16 antes de la inferencia, por lo que su menor tamano no implica necesariamente menor VRAM de ejecucion ni el uso de operadores de baja precision nativos.
+- No se realizaron pruebas de rendimiento en CPU ni de throughput HTTP concurrente; los datos de GPU no sustituyen una medicion en la maquina de destino.
+- Riesgo de alucinacion no aplica directamente (es un clasificador, no un generador), pero si existe riesgo de falsos positivos y negativos en los limites de decision, especialmente con el umbral fijo de 0,5.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base `convaiinnovations/laya-multilingual` tiene condiciones propias que no se detallan en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/x6nux/laya-ad
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
+- Resultados completos por conjunto y clase: https://huggingface.co/x6nux/laya-ad/blob/main/performance.json
+- Manifiesto de release con SHA256: https://huggingface.co/x6nux/laya-ad/blob/main/release_manifest.json

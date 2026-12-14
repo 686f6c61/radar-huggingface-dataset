@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 78,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 7212759280,
   "parameters_human": "7.21B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "exa-quants/Arete-27B-oQ4h-mtp",
+  "renamed_at": "2026-12-14T11:48:57.289Z",
   "benchmarks": [],
   "sources": []
 }

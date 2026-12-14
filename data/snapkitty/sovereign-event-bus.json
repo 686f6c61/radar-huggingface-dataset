@@ -38,21 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SnapKitty Downloads — Sovereign OS Ecosystem",
-      "url": "https://collectivekitty.com/downloads",
-      "snippet": "8-phase boot sequence. VEG execution engine. SKCL coordination layer. KernelEventBus ring buffer. AppRegistry. Cryptographically sealed at every layer. INSTALL."
-    },
-    {
-      "title": "[Recap] Band of Agents Hackathon | lablab.ai",
-      "url": "https://lablab.ai/ai-hackathons/band-of-agents-hackathon",
-      "snippet": "This event has now ended, but you can still register for upcoming events on lablab.ai. ... Use Featherless AI to integrate open-source model inference into an ..."
-    },
-    {
-      "title": "agent-mesh · GitHub Topics",
-      "url": "https://github.com/topics/agent-mesh",
-      "snippet": "... ai-agent-platform agent-mesh model-routing. Updated on Jul 16 ... typescript fintech sacm sovereign-ai agent-mesh cryptographic-audit worm-chain snapkitty."
-    }
-  ]
+  "sources": []
 }

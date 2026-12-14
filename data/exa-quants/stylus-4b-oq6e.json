@@ -5,7 +5,7 @@
   "author": "exa-quants",
   "url": "https://huggingface.co/exa-quants/Stylus-4B-oQ6e",
   "created_at": "2026-12-11T16:38:05.000Z",
-  "updated_at": "2026-12-13T14:55:19.000Z",
+  "updated_at": "2026-12-13T14:59:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

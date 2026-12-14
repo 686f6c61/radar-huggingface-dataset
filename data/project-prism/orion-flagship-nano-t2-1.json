@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Gestion de projet conçue pour suivre tous les aspects de votre travail",
-      "url": "https://www.microsoft.com/fr-fr/microsoft-365/project/project-management?msockid=0ac9aa62f56f65b73d7bbd8af46264e1",
-      "snippet": "Simplifiez la tâche des responsables de projet grâce à notre logiciel de gestion de projet. Découvrez comment Project vous permet …"
-    },
-    {
-      "title": "Install Project | Microsoft Support",
-      "url": "https://support.microsoft.com/en-us/project/install-project",
-      "snippet": "Before installing Project the first time, sign in with an existing or new Microsoft Account and enter your product key* at …"
-    },
-    {
-      "title": "Project",
-      "url": "https://www.project-sas.fr/",
-      "snippet": "Project fournit des pièces usinées et des ensembles pouvant intégrer des fonctions électriques voire électroniques. Nous vous …"
-    },
-    {
-      "title": "project.microsoft.com",
-      "url": "https://project.microsoft.com/msal-redirect2",
-      "snippet": ""
-    },
-    {
-      "title": "Microsoft 365 Project: Compare Plans and Pricing",
-      "url": "https://www.microsoft.com/en-us/microsoft-365/project/microsoft-project-enterprise-plans-and-pricing?msockid=0ac9aa62f56f65b73d7bbd8af46264e1",
-      "snippet": "Compare Microsoft Project plans and pricing. Explore tools to manage projects, track resources, and deliver results with solutions …"
-    }
-  ]
+  "sources": []
 }

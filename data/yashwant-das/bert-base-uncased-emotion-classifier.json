@@ -48,6 +48,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Emotion Classification",
+      "dataset": "dair-ai/emotion",
+      "metric": "Accuracy",
+      "value": 0.9006
+    },
+    {
+      "task": "Emotion Classification",
+      "dataset": "dair-ai/emotion",
+      "metric": "Weighted F1",
+      "value": 0.8988
+    }
+  ],
   "sources": []
 }

@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/matcha-ca-multiaccent_wavenext-espeak",
-  "renamed_at": "2026-11-17T04:00:03.747Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/matcha-ca-multiaccent_wavenext-espeak",
+  "renamed_at": "2026-12-14T06:23:38.060Z",
   "benchmarks": [],
   "sources": []
 }

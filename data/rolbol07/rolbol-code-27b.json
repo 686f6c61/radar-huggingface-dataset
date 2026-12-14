@@ -5,7 +5,7 @@
   "author": "Rolbol07",
   "url": "https://huggingface.co/Rolbol07/RolBol-Code-27B",
   "created_at": "2026-11-20T05:29:43.000Z",
-  "updated_at": "2026-11-22T12:05:36.000Z",
+  "updated_at": "2026-12-13T14:04:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -55,16 +55,5 @@
   "renamed_to": "RolBolSystems/RolBol-Code-27B",
   "renamed_at": "2026-11-24T05:18:40.911Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - microsoft/sample-app-aoai-chatGPT: Sample code for a …",
-      "url": "https://github.com/microsoft/sample-app-aoai-chatGPT",
-      "snippet": "Oct 14, 2026 · Sample code for a simple web chat experience through Azure OpenAI, including Azure OpenAI On Your Data. - …"
-    },
-    {
-      "title": "Unable to resolve chat model with family selection: gpt-4.1",
-      "url": "https://github.com/microsoft/vscode/issues/287081",
-      "snippet": "Jan 12, 2026 · Unable to resolve chat model with family selection: gpt-4.1 #287081 Closed Hein Meling (meling) opened on Jan 12"
-    }
-  ]
+  "sources": []
 }

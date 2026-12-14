@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "junafinity (Arjun Reddy) - Hugging Face",
-      "url": "https://huggingface.co/junafinity/models",
-      "snippet": "AI & ML interests Hope you find the model you&#x27;re looking for"
-    },
-    {
-      "title": "AI Detector - Free AI Checker for ChatGPT, GPT-5 & Gemini",
-      "url": "https://gptzero.me/",
-      "snippet": "GPTZero detects AI content from Claude, ChatGPT, GPT-5, Gemini, and checks writing quality to make every word worth reading."
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google&#x27;s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "MLX Studio — Chat, Code, Generate Images & More on Mac | On-Device AI ...",
-      "url": "https://mlx.studio/",
-      "snippet": "MLX Studio — create anything locally on your Mac. Chat, agentic coding, image generation & editing with Flux and Qwen, voice, vision, and reasoning. 5-layer caching, 20+ built-in tools, Anthropic + OpenAI APIs, built-in GGUF-to-MLX and JANG model converter. The most capable on-device AI app for Apple Silicon."
-    },
-    {
-      "title": "AI Aimbot Models & YOLO Detection Models | MossyModels",
-      "url": "https://mossymodels.com/",
-      "snippet": "Browse 661+ free YOLO and ONNX detection models across 43+ games. Community library for Fortnite, Valorant, Warzone, Apex Legends, and more."
-    }
-  ]
+  "sources": []
 }

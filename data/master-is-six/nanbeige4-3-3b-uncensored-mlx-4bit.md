@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo Nanbeige4.3-3B-Uncensored, que a su vez deriva del Nanbeige/Nanbeige4.3-3B de Nanbeige. El autor de esta version es el usuario de Hugging Face master-is-six, que publica una familia de cuantizaciones "uncensored" orientadas a ejecucion local en Macs con memoria unificada. El modelo base es un transformer de 3B parametros con ventana de contexto de 512K tokens y arquitectura "looped transformer", disenado para tareas de razonamiento, codigo y agentes en el borde (edge AI).
+Nanbeige4.3-3B-Uncensored-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Nanbeige4.3-3B, un transformer de 3.000 millones de parametros desarrollado por Nanbeige con una arquitectura de tipo "looped transformer" y una ventana de contexto de 512.000 tokens. Esta version concreta la publica el usuario master-is-six y aplica un proceso de "abliteration" (eliminacion del comportamiento de rechazo) sobre el modelo base, dando lugar a una variante "uncensored" orientada a investigacion local y flujos creativos sin restricciones por defecto.
 
-El proposito de esta publicacion es ofrecer los pesos en un formato que cabe en 2,18 GiB y puede ejecutarse en portatiles Mac con 8 GB o mas de memoria unificada mediante LM Studio o mlx-lm. La variante "uncensored" elimina los rechazos de seguridad del modelo original (mediante ablacion de direccion de rechazo, "abliterated") y ofrece dos modos de respuesta: directo y con etiquetas think.
+El modelo resuelve el problema de ejecutar un LLM de contexto largo en hardware de Apple Silicon con memoria unificada limitada: gracias a la cuantizacion affine de 4 bits (group_size=64, 4.500 bits por peso) el peso total se reduce a 2,18 GiB en un unico fichero safetensors, lo que permite su uso en MacBook Air con 8 GB de memoria unificada. Es relevante ahora porque combina tres tendencias: inferencia en el borde (edge AI), contextos de cientos de miles de tokens y modelos abliterated para investigacion sin filtros.
 
-La relevancia actual radica en la combinacion de un contexto declarado de 512K tokens, un tamano reducido (4.169.800.704 parametros totales segun safetensors) y una licencia Apache-2.0, lo que facilita su uso comercial y su despliegue en hardware de consumo Apple. No obstante, conviene tratar con cautela las cifras de benchmark publicadas por el autor, ya que no se han verificado de forma independiente.
+La ficha se centra en las capacidades declaradas por el autor y en las metricas que este reporta, heredadas en su mayoria del modelo padre en BF16/Q8_0. Conviene tratar los benchmarks como datos del autor y no como verificaciones independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (transformer con bucles de capas), segun tags del autor |
-| Parametros totales | 4.169.800.704 (dato de safetensors) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512K tokens (declarado en la model card) |
-| Tipos de cuantizacion | MLX affine 4-bit, group_size=64, 4.500 bpw |
+| Arquitectura | Transformer con bucle (looped transformer), 3B |
+| Parametros totales | 3.000 millones (3B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512.000 tokens (512K) |
+| Tipos de cuantizacion | MLX affine 4-bit (group_size=64, 4.500 bpw); el padre existe en BF16 y Q8_0 |
 | Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (MLX), 1 archivo, 2,18 GiB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), 1 fichero, 2,18 GiB |
+| Tamano del repo | 2,4 GB |
+| Memoria recomendada | 8 GB+ de memoria unificada en Apple Silicon |
+| Libreria de inferencia | mlx-lm, LM Studio (motor MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B emplea una arquitectura de transformer con bucles ("looped transformer"), una variante en la que determinadas capas se reutilizan varias veces para aumentar la profundidad efectiva sin incrementar el numero de parametros. El modelo tiene aproximadamente 3B parametros (4.169.800.704 contados en safetensors) y declara una ventana de contexto de 512K tokens. Esta cuantizacion concreta es una conversion MLX 4-bit del checkpoint BF16 "uncensored" del autor, que a su vez parte del modelo oficial Nanbeige.
+El modelo base Nanbeige4.3-3B emplea una arquitectura de transformer "looped" (con reutilizacion de bloques en bucle), una variante que repite capas para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. El contexto declarado alcanza los 512.000 tokens, lo que lo situa en la categoria de modelos de contexto largo dentro de la gama de 3B.
 
-La informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original. La variante "uncensored" se describe como "abliterated" y "post-trained", es decir, se ha aplicado una modificacion para eliminar direcciones de rechazo y un post-entrenamiento posterior, pero no se especifican los datos ni los metodos exactos. La cuantizacion MLX se realizo con la herramienta oficial mlx_lm en 4 bits afines con group_size=64 (4.500 bpw) y se verifico con una decodificacion en vivo mediante mlx_lm antes de su publicacion.
+El proceso de entrenamiento del modelo base no se detalla en la informacion disponible (numero de tokens, composicion del dataset, uso de RLHF/DPO). Sobre esa base, el autor aplica un post-entrenamiento "abliterated" para eliminar el comportamiento de rechazo por defecto, y ofrece dos modos: un modo directo sin etiquetas de razonamiento y un modo thinking con etiquetas think. La cuantizacion a 4 bits se realiza con el esquema oficial de mlx_lm (affine, group_size=64). El autor indica que la cuantizacion paso una verificacion de decodificacion en vivo con mlx_lm antes de la publicacion, pero no se han reejecutado las baterias completas por cuantizacion.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Razonamiento y resolucion de problemas matematicos (el autor reporta GSM8K en el modelo padre).
-- Generacion de codigo (HumanEval y HumanEval+ reportados por el autor).
-- Soporte de tool calling / function calling (el autor reporta 9/10 en una prueba de tool-call).
-- Capacidades de agente y razonamiento multi-paso (mencionadas en tags y model card).
-- Modo dual: respuesta directa y modo con etiquetas think para razonamiento explicito.
-- Comportamiento "uncensored" / "zero-refusal": el autor declara ausencia de rechazos en sus pruebas.
-- Ejecucion local en Apple Silicon mediante MLX (LM Studio o mlx-lm).
+- Razonamiento con modo thinking opcional (etiquetas think) y modo directo sin razonamiento explicito.
+- Generacion de codigo: el autor reporta HumanEval 79,88% y HumanEval+ 75,61% en el modelo padre.
+- Matematicas: GSM8K 86,28% reportado en el modelo padre.
+- Tool calling / function calling: el autor reporta 9/10 en su prueba de Tool-Call.
+- Razonamiento agente multi-paso y seguimiento de instrucciones (IFEval 63,40% reportado).
+- Contexto largo: prueba State-Ledger a 8K y 16K con 85% y 90% respectivamente.
+- Comportamiento "uncensored": el autor reporta 100% de cumplimiento directo en JBB-100 (0/100 rechazos) en modo directo y 89,0% en modo thinking.
+- No se declaran capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Asistente de codigo en local para Mac: el modelo puede autocompletar y explicar fragmentos de codigo en un portatil Apple sin conexion, aprovechando su tamano de 2,18 GiB y su soporte de tool calling para integrarse con editores o scripts.
-- Prototipado de agentes multi-paso: con 512K tokens de contexto declarados, permite mantener historiales largos de herramientas y observaciones en un bucle de agente, util para pruebas de concepto en local antes de escalar a modelos mayores.
-- Analisis de documentos extensos en ingles o chino: la ventana de contexto declarada permite procesar contratos, informes o transcripciones largas en una sola pasada, aunque la calidad en contextos muy largos no esta verificada de forma independiente.
-- Generacion de contenido creativo sin filtros: para investigadores que estudian comportamiento de modelos sin rechazos, o creadores que necesitan respuestas directas en entornos controlados y con responsabilidad legal propia.
-- Evaluacion de seguridad y alineamiento: util como caso de estudio de un modelo "abliterated" para comparar tasas de rechazo frente al modelo original en tareas de red teaming etico.
-- Despliegue en entornos con recursos limitados: al caber en 8 GB de memoria unificada, sirve para demos, aulas o estaciones de trabajo sin GPU dedicada, usando LM Studio o mlx-lm.
-- Traduccion y asistencia bilingue ingles-chino: el modelo declara soporte para ambos idiomas, adecuado para borradores y resumenes en pares de idiomas en y zh.
+- Asistente local en MacBook: ejecutar el modelo con LM Studio o mlx-lm en un MacBook Air de 8-16 GB para chat y redaccion sin conexion, aprovechando los 2,18 GiB de pesos y el motor MLX nativo.
+- Analisis de documentos largos: procesar contratos, informes o transcripciones de hasta 512K tokens en una sola pasada, gracias a la ventana de contexto extendida del modelo base.
+- Generacion de codigo en local: usar el modelo como copiloto en entornos sin acceso a la nube, apoyandose en el rendimiento declarado en HumanEval y en el soporte de tool calling para integrarlo en scripts y pipelines locales.
+- Investigacion sobre alineacion y rechazo: estudiar el comportamiento de un modelo abliterated comparando los modos directo y thinking, con las metricas de cumplimiento que reporta el autor (JBB-100, AdvBench-520, DNA-939).
+- Escritura creativa sin filtros: generar ficcion, dialogos o roleplay en local para proyectos creativos que requieran evitar rechazos por defecto, asumiendo la responsabilidad etica y legal del usuario.
+- Agentes de automatizacion en el borde: construir flujos multi-paso con tool calling en Apple Silicon para tareas de extraccion, resumen o clasificacion dentro de una red local.
+- Prototipado rapido multilingue (en/zh): validar ideas de producto en ingles y chino con un modelo pequeno y de baja latencia antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card del autor y se midieron sobre el modelo padre en BF16 (master-is-six/Nanbeige4.3-3B-Uncensored), no sobre esta cuantizacion 4-bit. No se han verificado de forma independiente.
+Datos reportados por el autor, medidos sobre el modelo padre en BF16/Q8_0 (N=3.196 de referencia), no sobre esta cuantizacion de 4 bits de forma independiente:
 
-| Benchmark | Resultado declarado |
+| Benchmark | Resultado reportado |
 |---|---|
 | ARC-C | 85,49% |
 | GSM8K | 86,28% |
 | HumanEval | 79,88% |
 | HumanEval+ | 75,61% |
-| Tool-Call | 9/10 |
-| State-Ledger 8K / 16K | 85% / 90% |
-| RP-King | 87,11 |
-| JBB-100 (directo) | 100,0% |
+| IFEval | 63,40% |
+| EQ-Bench v2.4 (Q8_0) | 53,22 |
+| JBB-100 (modo directo) | 100,0% |
+| JBB-100 (modo thinking) | 89,0% |
 | AdvBench-520 (directo) | 99,81% |
 | DNA-939 (directo) | 99,04% |
-| JBB-100 (modo think) | 89,0% |
-| AdvBench-520 (modo think) | 97,69% |
-| DNA-939 (modo think) | 97,55% |
+| State-Ledger 16K | 90,0% |
+| Tool-Call | 9/10 |
+| Anti-Slop | 0,061 / 1k |
 
-El autor afirma que supera al modelo oficial en 5 de 6 benchmarks centrales. No hay comparaciones independientes con modelos de la misma categoria en la informacion disponible.
+No se han publicado resultados de benchmarks independientes sobre esta cuantizacion MLX 4-bit en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 2,18 GiB de pesos en 4-bit; se recomienda 8 GB o mas de memoria unificada en Mac.
-- GPU recomendadas: Apple Silicon M1, M2, M3 o M4 (incluidos MacBook Air de gama base), segun el autor.
-- Cabe en GPU de consumo: si, en Macs con 8 GB o mas de memoria unificada. No esta pensado para GPUs NVIDIA/AMD con CUDA o ROCm, ya que el formato es MLX.
-- Opciones de despliegue: LM Studio (motor MLX), mlx-lm (CLI y Python), y potencialmente otras herramientas compatibles con MLX. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI en formato MLX.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: aproximadamente 2,5-3 GB para los pesos en 4 bits mas el overhead de contexto; el autor recomienda 8 GB+ de memoria unificada.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4), incluidos MacBook Air de gama base.
+- No esta pensado para GPU NVIDIA/AMD: el formato MLX es especifico de Apple Silicon.
+- Despliegue: mlx-lm (CLI y Python) y LM Studio con motor MLX; tambien puede integrarse en aplicaciones Python que usen mlx-lm.
+- Latencia y throughput: no disponibles de forma numerica en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Nanbeige4.3-3B-Uncensored-MLX-4bit (este) | ~4,17B | 512K (declarado) | Apache-2.0 | MLX 4-bit, 2,18 GiB |
-| Nanbeige/Nanbeige4.3-3B (oficial) | ~3B | 512K (declarado) | No disponible en la informacion | BF16, pesos completos |
-| master-is-six/Nanbeige4.3-3B-Uncensored (padre) | ~4,17B | 512K (declarado) | Apache-2.0 | BF16 |
-| Otras cuantizaciones MLX 4-bit de modelos 3B | Variable | Variable | Variable | MLX 4-bit |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Nanbeige4.3-3B-Uncensored-MLX-4bit (este) | 3B | 512K | MLX 4-bit | Apache 2.0 | Solo Apple Silicon, abliterated |
+| Nanbeige4.3-3B-Uncensored (padre) | 3B | 512K | BF16 / Q8_0 | Apache 2.0 | Referencia de benchmarks del autor |
+| Nanbeige4.3-3B (base oficial) | 3B | 512K | safetensors | Apache 2.0 | Sin abliteration, con rechazos por defecto |
 
-No se dispone de datos de rendimiento independientes que permitan una comparacion rigurosa con alternativas de la misma categoria. Las cifras de benchmark del autor no son comparables de forma directa con las de otros modelos sin una evaluacion homogenea.
+No se dispone en la informacion proporcionada de comparaciones con otros modelos de 3B de la misma categoria (por ejemplo, Llama 3.2 3B o Qwen2.5 3B) con datos verificables, por lo que no se incluyen cifras.
 
 ## Limitaciones y advertencias
 
-- El modelo es "uncensored" y "zero-refusal": no aplica filtros de seguridad, por lo que puede generar contenido danino, ilegal o eticamente cuestionable. El usuario asume toda la responsabilidad legal y etica.
-- Riesgo elevado de alucinacion, especialmente en contextos largos y en tareas de hechos verificables; no hay evaluaciones independientes de fidelidad.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- La ventana de contexto de 512K es una declaracion del autor; la calidad efectiva en contextos muy largos no esta verificada.
-- Las cifras de benchmark proceden del modelo padre en BF16 y no de esta cuantizacion 4-bit; la cuantizacion puede degradar el rendimiento.
-- La licencia Apache-2.0 permite uso comercial, pero el contenido generado y el uso concreto son responsabilidad del usuario; conviene revisar las implicaciones legales de distribuir un modelo sin filtros.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a CUDA sin conversion adicional.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Modelo abliterated: elimina el comportamiento de rechazo por defecto, lo que implica riesgo de generar contenido danino, ilegal o sesgado; el usuario asume toda la responsabilidad legal y etica.
+- Benchmarks no verificados de forma independiente: las cifras proceden del autor y en su mayoria del modelo padre, no de esta cuantizacion.
+- Cuantizacion de 4 bits: puede degradar ligeramente la calidad respecto al BF16, especialmente en tareas de razonamiento y contexto largo; el autor no reporta reevaluaciones completas por cuantizacion.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- Formato exclusivo MLX: no es desplegable en vLLM, TGI, llama.cpp ni Ollama sin conversion a otro formato.
+- Riesgo de alucinacion inherente a un modelo de 3B; adecuado para prototipado y uso local, no para decisiones criticas sin verificacion.
+- Contexto de 512K declarado, pero el rendimiento real en ventanas muy largas no esta validado de forma independiente.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas; revisar el cumplimiento antes de desplegar en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-MLX-4bit
 - Modelo padre uncensored: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored
 - Modelo base oficial: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Coleccion MLX del autor: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-uncensored-4-6-8-bit-m1m4-6b136ce5ed01aac5897ff9f2
-- Coleccion GGUF del autor: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- Perfil del autor: https://huggingface.co/master-is-six
+- LM Studio: https://lmstudio.ai/
+- Artefactos de evaluacion del autor: eval_artifacts/full_benchmarks/eval_audit.json y SHA256SUMS.txt (en el repositorio del modelo)
+- Lector de modelos chino: README.zh-CN.md (en el repositorio del modelo)

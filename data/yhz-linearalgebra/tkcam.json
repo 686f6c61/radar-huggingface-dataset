@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TKCAM: Text and Keyframe to Camera Trajectory Generation",
-      "url": "https://linearalgebrayhz.github.io/projects/TKCAM/",
-      "snippet": "Generating high-quality and controllable camera motion is essential for AI-assisted cinematography, video synthesis, and 3D scene understanding. We introduce TKCAM, a text- and keyframe-conditioned camera-motion synthesis framework based on generative masked modeling."
-    },
-    {
-      "title": "GitHub - linearalgebrayhz/TKCAM",
-      "url": "https://github.com/linearalgebrayhz/TKCAM",
-      "snippet": "TKCAM generates camera trajectories (rotation + translation over time) from text, optionally conditioned on a first frame or sparse keyframes. It adapts the MoMask residual masked-transformer recipe from human motion to continuous camera trajectories, and is evaluated with a contrastive language-trajectory model (CLaTr)."
-    },
-    {
-      "title": "TKCAM: Text and Keyframe to Camera Trajectory Generation",
-      "url": "https://arxiv.org/abs/2610.11105",
-      "snippet": "Generating high-quality and controllable camera motion is essential for AI-assisted cinematography, video synthesis, and 3D scene understanding. We introduce TKCAM, a Text- and Keyframe-conditioned CAMera-motion synthesis framework based on generative masked modeling. We represent camera dynamics using a 12-dimensional kinematic feature comprising position, velocity, and a continuous rotation ..."
-    },
-    {
-      "title": "Publications - Haozhe Yang",
-      "url": "https://linearalgebrayhz.github.io/publications/",
-      "snippet": "TKCAM: Text and Keyframe to Camera Trajectory Generation Haozhe Yang, Zhiyang Dou, Zekai Gu, Cheng Lin, Wenping Wang, Yuan Liu, Taku Komura Advances in Neural Information Processing Systems (NeurIPS), 2026 Poster We introduce TKCAM, a text- and keyframe-conditioned camera trajectory generation framework based on generative masked modeling. Camera dynamics are formulated as continuous 12-DoF ..."
-    },
-    {
-      "title": "TKCAM: Text and Keyframe to Camera Trajectory Generation",
-      "url": "https://arxiv.org/pdf/2610.11105",
-      "snippet": "As a result, at inference, TKCAM supports both text-only generation and animator-style keyframe conditioning: users can provide free-form text prompts alongside sparse RGB keyframes (e.g., first-frame or start/end observations), which serve as temporally localized visual guidance while the model generates coherent in-between trajectories ..."
-    }
-  ]
+  "sources": []
 }

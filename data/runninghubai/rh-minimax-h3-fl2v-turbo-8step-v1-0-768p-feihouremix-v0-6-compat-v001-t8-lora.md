@@ -2,104 +2,91 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA de difusión para generación de vídeo, identificado como `rh-minimax-h3-fl2v-turbo-8step-v1.0-768p-feihouremix-v0.6-compat-v001-t8-lora`. Lo publica la cuenta `RunningHubAI` en nombre del autor `@darkHUB`, dentro de la plataforma RunningHub, y está afinado a partir del modelo base `minimax-h3`. No es un modelo de lenguaje ni un modelo multimodal de texto: es un conjunto de pesos LoRA (1866 MiB en `safetensors`) pensado para cargarse junto al modelo base en ComfyUI, en la propia plataforma RunningHub o desde Hugging Face.
+`rh-minimax-h3-fl2v-turbo-8step-v1.0-768p-feihouremix-v0.6-compat-v001-t8-lora` es un adaptador LoRA publicado por RunningHubAI para el modelo base minimax-h3, orientado a la generacion de video a partir de imagen y texto (fl2v, frame-to-video) en resolucion 768p. El nombre codifica su configuracion: variante turbo de 8 pasos de muestreo, version 1.0 del modelo base, remix FeiHouRemix v0.6, compatibilidad v001 y entrenamiento T8. Se distribuye como un unico fichero safetensors de 1866 MiB.
 
-La nomenclatura del identificador resume sus rasgos principales: variante `fl2v` (generación de vídeo a partir de fotogramas), destilación `turbo` de 8 pasos (`8step`, `T8`), resolución de trabajo a 768p, una mezcla de estilo o receta de ajuste denominada `FeiHouRemix` en versión `v0.6` y una revisión de compatibilidad `compat v001`. La familia upstream MiniMax H3 Turbo dispone, según la documentación pública de terceros, de una ruta de destilación a 8 pasos capaz de generar vídeo con audio, lo que sitúa a este adaptador en el segmento de generación de vídeo con pocos pasos de inferencia.
+El artefacto esta pensado para cargarse en ComfyUI o en la plataforma RunningHub, no como modelo autonomo. No se trata de un modelo de lenguaje: es una capa de ajuste fino sobre un generador de video, por lo que las fichas habituales de LLM (parametros, contexto, benchmarks de razonamiento) no aplican directamente. La informacion publica disponible es minima: no hay model card tecnica, no hay licencia explicita y no se han publicado resultados de evaluacion.
 
-La relevancia del repositorio es limitada por su estado: cero descargas y cero «likes» en el momento de la consulta, licencia no declarada explícitamente y una model card muy escueta que remite al proyecto original. Resulta útil, por tanto, como pieza de una familia de LoRAs publicadas en serie por el mismo autor (variantes de 4 pasos, de 8 pasos y variantes «pruned»), más que como un modelo validado por la comunidad.
+Su relevancia practica reside en el ecosistema: permite a usuarios de ComfyUI obtener generacion de video imagen-a-video en pocos pasos (8) sin reentrenar, a costa de depender del modelo base minimax-h3 y de la infraestructura de RunningHub. La ausencia de descargas y likes en el momento de la consulta sugiere un artefacto recien publicado y poco validado por la comunidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre el modelo base `minimax-h3`; la arquitectura del base no se detalla en la información disponible) |
-| Parámetros totales | no disponible (el fichero de pesos ocupa 1866 MiB) |
-| Parámetros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable / no disponible (modelo de difusión de vídeo, no de texto) |
-| Tipos de cuantización | no disponible para este adaptador; el mismo autor publica variantes de la familia con pesos bf16 y etiqueta `comfyui-bf16` |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que se siga la licencia del proyecto original o upstream y que el copyright permanece en el autor) |
-| Formato de pesos | safetensors (pesos LoRA) |
-| Tipo de modelo | LoRA de difusión para generación de vídeo |
+| Arquitectura | LoRA sobre modelo base minimax-h3 (generacion de video imagen-a-video); arquitectura interna del base no disponible |
+| Parametros totales | no disponible (el adaptador pesa 1866 MiB en safetensors) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible; el fichero se distribuye en safetensors (presumiblemente fp16/bf16, no confirmado) |
+| Idiomas soportados | no disponible (prompts de texto, idioma no declarado) |
+| Licencia | no disponible; la model card remite a la licencia del proyecto original o upstream |
+| Formato de pesos | safetensors (LoRA, 1866 MiB) |
 | Modelo base | minimax-h3 |
-| Resolución | 768p |
-| Pasos de inferencia | 8 (sufijo `8step` / `T8`) |
-| Tamaño del repositorio | 2,0 GB |
-| Fichero principal | `minimax_h3_fl2v_turbo_8step_v1.0_768p_FeiHouRemix_v0.6_compat_v001_T8.safetensors` (1866 MiB) |
-| Plataformas compatibles | ComfyUI, RunningHub, Hugging Face |
-| Fecha de publicación | 29 de septiembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Resolucion de salida | 768p (segun nombre del artefacto) |
+| Pasos de muestreo | 8 (variante turbo) |
+| Plataformas | ComfyUI, RunningHub, Hugging Face |
+| Fecha de creacion | 2026-09-29 |
+| Fecha de actualizacion | 2026-10-02 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se aplican sobre los pesos del modelo base `minimax-h3` sin reentrenar el modelo completo. El nombre del fichero indica que se trata de una destilación orientada a inferencia en 8 pasos a 768p, una práctica habitual en modelos de difusión de vídeo para reducir drásticamente el coste por clip. La etiqueta `compat v001` sugiere una revisión de compatibilidad con una versión concreta del base, y `FeiHouRemix v0.6` apunta a una receta de mezcla o ajuste propio del autor.
+El artefacto es un adaptador LoRA (Low-Rank Adaptation) que se aplica sobre el modelo minimax-h3. La model card no documenta la arquitectura del modelo base ni la del adaptador: no se especifica rango, modulos objetivo, alpha, ni si se entreno sobre atencion, MLP o ambos. Tampoco se detalla la composicion del dataset de entrenamiento, el numero de pasos, el regimen de precision ni si hubo tecnicas de destilacion para lograr la variante "turbo" de 8 pasos.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de pasos de entrenamiento, el número de tokens o fotogramas vistos, ni sobre el uso de técnicas de ajuste por preferencias (RLHF, DPO u otras). La model card no incluye hiperparámetros, receta de destilación ni evaluación. Como referencia externa, la documentación de ComfyUI Wiki sobre MiniMax H3 Turbo Ref2VA 8-Step v1.0 describe una destilación a 8 pasos y 768p de la ruta referencia-a-vídeo realizada por los equipos Lightx2v y ModelTC, que genera vídeo con audio partiendo de una o varias imágenes de referencia; no consta que este LoRA concreto derive de ese mismo proceso.
+Por el nombre se infiere que el entrenamiento busca dos objetivos combinados: reducir el numero de pasos de muestreo necesarios (de los tipicos 20-50 de un modelo de difusion de video a 8) y adaptar el estilo o la estetica del remix FeiHouRemix v0.6. La etiqueta "compat v001" sugiere compatibilidad con una version concreta del pipeline o del modelo base. No hay informacion sobre innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.) ni sobre el proceso de entrenamiento.
 
 ## Capacidades
 
-- Generación de vídeo mediante la ruta `fl2v` (vídeo a partir de fotogramas) sobre el modelo base `minimax-h3`, con destino a 768p y 8 pasos de muestreo.
-- Aplicación como LoRA: modifica el comportamiento del base sin sustituirlo, por lo que hereda las capacidades del modelo sobre el que se carga.
-- Integración en flujos de trabajo de ComfyUI y en la plataforma RunningHub, incluyendo su API.
-- Posible generación de audio asociada al vídeo si el base cargado es la variante con audio de la familia H3 Turbo; no confirmado para este adaptador concreto.
-- No hay evidencia en la información disponible de soporte de tool calling, function calling, razonamiento multi-paso, agentes ni generación de texto.
+- Generacion de video a partir de imagen y texto (frame-to-video) sobre el modelo base minimax-h3.
+- Muestreo acelerado en 8 pasos, orientado a inferencia rapida en ComfyUI.
+- Resolucion de salida de 768p segun la nomenclatura del artefacto.
+- Integracion como nodo LoRA en flujos de ComfyUI y en la plataforma RunningHub.
+- Aplicacion de un estilo o ajuste concreto (FeiHouRemix v0.6) sobre las generaciones del base.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision analitica ni audio; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Interpolación entre primer y último fotograma: dado un par de imágenes de entrada y salida, el adaptador genera la transición en vídeo a 768p, un caso típico en animación de viñetas y en montaje publicitario.
-- Prototipado rápido de clips en ComfyUI: con 8 pasos de muestreo en lugar de una cadena completa de difusión, permite iterar sobre ideas visuales con un coste por prueba reducido.
-- Previsualización de storyboards: convertir bocetos o fotogramas clave en animáticas antes de comprometer un render final de mayor calidad.
-- Producción de contenido para redes: clips cortos en 768p generados de forma repetible mediante un flujo guardado en ComfyUI.
-- Automatización por API: la plataforma RunningHub expone una API que permite invocar el modelo desde un pipeline programático, útil para generar variantes a escala.
-- Experimentación con estilos: al ser un LoRA, puede combinarse o compararse con otros adaptadores compatibles de la misma familia (4 pasos, versiones «pruned») para ajustar el equilibrio entre fidelidad y velocidad.
-- Evaluación comparativa de destilaciones: sirve como punto de referencia interno frente a la variante de 4 pasos del mismo autor para medir la pérdida de calidad al reducir pasos.
+- Prototipado rapido de video en ComfyUI: cargar el LoRA sobre minimax-h3 y generar clips de 768p en 8 pasos para validar ideas de guion o composicion antes de un render de mayor calidad.
+- Animacion de imagenes fijas para redes sociales: convertir una fotografia o ilustracion en un clip corto con movimiento, usando el LoRA como capa de estilo sobre el base.
+- Previsualizacion en produccion audiovisual: generar versiones animatic de planos para revisar ritmo y encuadre con un coste computacional bajo gracias al muestreo en 8 pasos.
+- Creacion de contenido para marketing: producir variaciones de video a partir de una imagen de producto, aplicando el remix FeiHouRemix para mantener una estetica coherente de campana.
+- Iteracion de estilo en pipelines de diseno: al ser un LoRA, se puede activar y desactivar o combinar con otros adaptadores para comparar acabados sin reentrenar el modelo base.
+- Automatizacion via API de RunningHub: desplegar el flujo en la plataforma para generar video bajo demanda desde una aplicacion externa, sin gestionar la infraestructura de GPU.
+- Experimentacion en investigacion de difusion de video: usar el adaptador como punto de partida para estudiar el efecto del muestreo en pocos pasos sobre la calidad temporal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de video (FVD, CLIP score, consistencia temporal) ni comparaciones cuantitativas con otros adaptadores o modelos base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- El adaptador añade 1866 MiB de pesos al espacio ocupado por el modelo base `minimax-h3`, que debe cargarse además en memoria; el requisito total depende del base y no está documentado aquí.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (flujo de trabajo con nodos LoRA), plataforma RunningHub (ejecución en la nube y API) y descarga de pesos desde Hugging Face.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. El adaptador pesa 1866 MiB; a ello hay que sumar la memoria del modelo base minimax-h3, que no se documenta en esta ficha.
+- GPU recomendadas: no disponibles. Para generacion de video en 768p se suele requerir GPU de datacenter (A100, H100) o consumer de gama alta (RTX 4090, RTX 5090), pero no hay confirmacion del autor.
+- Cabe en consumer GPU: no confirmado; depende del modelo base y de la cuantizacion aplicada, datos no disponibles.
+- Opciones de despliegue: ComfyUI (principal), plataforma RunningHub y API de RunningHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un generador de video.
+- Latencia y throughput estimados: no disponibles. El diseno de 8 pasos sugiere una reduccion significativa frente a muestreos de 20-50 pasos, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo y peso | Resolución y pasos | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `rh-minimax-h3-fl2v-turbo-8step-v1.0-768p-feihouremix-v0.6-compat-v001-t8-lora` (este) | LoRA, 1866 MiB | 768p, 8 pasos | safetensors | no disponible | Hugging Face, RunningHub |
-| `rh-minimax-h3-fl2v-turbo-4step-v1.0-768p-comfyui-bf16.safetensors-lora` | LoRA, 1,96 GB | 768p, 4 pasos | safetensors (bf16) | no disponible | Hugging Face |
-| `rh-minimax-h3-fl2v-turbo-8step-v1.0-768p-comfyui-bf16.safetensors-lora` | LoRA, tamaño no disponible | 768p, 8 pasos | safetensors (bf16) | no disponible | Hugging Face |
-| `minimax_h3_fl2v_turbo_8step_v1.0_10ErosMax_beta1_pruned_compat_v001_T8` | LoRA con poda, tamaño no disponible | 768p, 8 pasos | no disponible | no disponible | RunningHub |
-| MiniMax H3 Turbo Ref2VA 8-Step v1.0 (Lightx2v / ModelTC) | destilación del modelo base | 768p, 8 pasos, ruta referencia-a-vídeo con audio | no disponible | no disponible | documentado en ComfyUI Wiki |
-
-La comparación se limita a la propia familia de adaptadores del autor y a la destilación upstream citada, porque no se ha encontrado documentación técnica ni métricas de los modelos base que permitan una comparación cuantitativa.
+No disponible. No se han identificado en la informacion proporcionada adaptadores LoRA comparables para minimax-h3 ni alternativas equivalentes de generacion de video imagen-a-video con las que contrastar parametros, contexto, rendimiento o licencia. La comparacion con otros modelos de difusion de video (por ejemplo, familias tipo SVD, CogVideoX o Wan) requeriria datos del modelo base minimax-h3 que no se incluyen en esta model card.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada de forma explícita: la model card remite a la licencia del proyecto original o upstream, por lo que el uso comercial queda en un terreno jurídicamente ambiguo hasta verificarlo en la fuente original.
-- Sin validación comunitaria: cero descargas y cero «likes» en el momento de la consulta, y ausencia de evaluación publicada.
-- Model card mínima: no incluye receta de entrenamiento, hiperparámetros, datos de evaluación ni instrucciones de uso detalladas.
-- Enlace externo en la model card: el README apunta a un sitio de terceros (`yesoco.xyz`) sin relación aparente con el proyecto; conviene verificar la procedencia antes de integrarlo en producción.
-- Compatibilidad frágil: el sufijo `compat v001` implica dependencia de una revisión concreta del base `minimax-h3`; cargarlo con otra versión puede degradar el resultado.
-- Riesgo de artefactos típicos de la difusión de vídeo: parpadeo temporal, incoherencia entre fotogramas y degradación en movimientos rápidos o escenas con mucha oclusión.
-- Limitaciones de idioma y texto: no hay información sobre manejo de prompts multilingües ni sobre texto renderizado dentro del vídeo.
-- Al ser un LoRA, su comportamiento depende por completo del modelo base con el que se combine; los resultados no son reproducibles sin conocer la versión exacta del base y la cadena de muestreo.
+- No es un modelo autonomo: requiere el modelo base minimax-h3 y un entorno compatible (ComfyUI o RunningHub) para funcionar.
+- Licencia no declarada: la model card remite a la licencia del proyecto original o upstream, lo que impide confirmar si el uso comercial esta permitido.
+- Ausencia de documentacion tecnica: no se detallan rango del LoRA, modulos objetivo, dataset ni hiperparametros, lo que dificulta reproducir o auditar el ajuste.
+- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta; no hay evidencia independiente de calidad.
+- Riesgo de artefactos y alucinacion visual: como todo generador de video, puede producir inconsistencias temporales, deformaciones y contenido no fiel al prompt; no hay evaluaciones publicadas que lo cuantifiquen.
+- Dependencia de la plataforma: parte de la documentacion y del flujo de uso apunta a RunningHub, lo que puede limitar la portabilidad a otros entornos.
+- Idioma de los prompts no declarado: no se especifica que idiomas estan soportados ni su calidad relativa.
+- Resolucion fija en la nomenclatura (768p): no se documenta si admite otras resoluciones o relaciones de aspecto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/RunningHubAI/rh-minimax-h3-fl2v-turbo-8step-v1.0-768p-feihouremix-v0.6-compat-v001-t8-lora
-- Página del modelo en RunningHub: https://www.runninghub.ai/model/public/2095846035461906434
-- Página del autor en RunningHub: https://www.runninghub.ai/user-center/2025565893677027330
-- Plataforma RunningHub: https://www.runninghub.ai
-- Documentación de la API de RunningHub (inglés): https://www.runninghub.cn/runninghub-api-doc-en/
-- Variante de 4 pasos en Hugging Face: https://huggingface.co/RunningHubAI/rh-minimax-h3-fl2v-turbo-4step-v1.0-768p-comfyui-bf16.safetensors-lora/tree/main
-- Variante de 8 pasos en Hugging Face: https://huggingface.co/RunningHubAI/rh-minimax-h3-fl2v-turbo-8step-v1.0-768p-comfyui-bf16.safetensors-lora
-- Variante «pruned» en RunningHub: https://www.runninghub.ai/model/public/2087239557498994690
-- Nota de ComfyUI Wiki sobre MiniMax H3 Turbo Ref2VA 8-Step v1.0: https://comfyui-wiki.com/en/news/2026-09-04-minimax-h3-turbo-ref2v-8step
-- Sitio externo enlazado desde la model card: https://yesoco.xyz/#generator
-- Entrenamiento de modelos en RunningHub: https://www.runninghub.ai/page-model
+- Hugging Face: https://huggingface.co/RunningHubAI/rh-minimax-h3-fl2v-turbo-8step-v1.0-768p-feihouremix-v0.6-compat-v001-t8-lora
+- Proyecto original en RunningHub: https://www.runninghub.cn/model/public/2093222933937352705
+- Pagina del autor en RunningHub: https://www.runninghub.cn/user-center/1819214514410942465
+- RunningHub (internacional): https://www.runninghub.ai
+- RunningHub (China): https://www.runninghub.cn
+- Documentacion de la API (ingles): https://www.runninghub.cn/runninghub-api-doc-en/
+- Documentacion de la API (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
+- Entrenamiento en RunningHub: https://www.runninghub.ai/page-model
+- Detalle de API Seedance 2.5: https://www.runninghub.ai/call-api/api-detail/2133100000000700025

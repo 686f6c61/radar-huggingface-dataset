@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Qwen4-29B-A3B-Pruned-oQ3e-MLX es una variante podada y cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario barozp. El autor ha recortado los expertos enrutados (routed experts) de cada capa de 256 a 205 mediante una lista de retención por saliencia, y ha empaquetado el resultado en formato MLX de 3 bits (oQ3e) para su ejecución en Apple Silicon. No se recuantiza nada: los 3.184 tensores del repositorio son idénticos byte a byte a los del build de origen mlx-community, salvo los 400 tensores de experto y router que se han rebanado a lo largo del eje de expertos.
+Qwen4-29B-A3B-Pruned-oQ3e-MLX es una compilación cuantizada y podada del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario barozp. Se trata de una versión en formato MLX de 3 bits (denominada oQ3e) en la que se han eliminado expertos enrutados de la arquitectura MoE, reduciéndolos de 256 a 205 por capa, con el objetivo de que el modelo quepa y funcione en un Mac Apple Silicon con 24 GB de memoria unificada. El resultado es un backbone de 13,85 GB frente a los 16,66 GB del modelo fuente sin podar.
 
-El modelo está pensado para un Mac de Apple Silicon con 24 GB de memoria unificada. Incorpora una tabla n-gram de 12,8 GB que se mapea desde el SSD mediante la función SSD N-gram Offload de oMLX, de modo que solo el backbone permanece residente en memoria. También incluye una cabeza MTP (multi-token prediction) para decodificación especulativa, que se activa opcionalmente en oMLX.
+La relevancia de esta ficha radica en que demuestra una técnica práctica de compresión agresiva (poda de expertos más cuantización de 3 bits) para llevar un modelo MoE de gran tamaño a hardware de consumo. El autor documenta con rigor las métricas de degradación (KLD de 0,1505 frente a 0,0709 del fuente) y el rendimiento en MMLU-Pro (74,13, un 93,45% del original), lo que permite evaluar el compromiso calidad-tamaño con datos concretos.
 
-Es relevante porque demuestra una ruta práctica para ejecutar un MoE de gran tamaño con capacidades multimodales y de razonamiento en hardware de consumo Apple, a costa de una poda de expertos que reduce el número de parámetros y de una dependencia estricta de una versión concreta del runtime oMLX (0.8.5 o superior).
+El modelo conserva la pipeline image-text-to-text del original, lo que sugiere capacidades multimodales, y mantiene la licencia Apache 2.0. Está pensado específicamente para el runtime oMLX con la función SSD N-gram Offload, que permite mapear desde SSD una tabla de n-gramas de 12,8 GB, dejando solo el backbone residente en memoria (unos 15,5 GB estimados).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con torre de visión, hyper-connections y cabeza MTP |
-| Parametros totales | 50.241.262.227 (según safetensors) |
-| Parametros activos | 3B nominales (A3B); no disponible el recuento exacto tras la poda |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits (oQ3e) en el backbone; cabeza MTP en 4 bits (grupo 64, experto compartido 8 bits, router y norms BF16); tabla n-gram en 4 bits (grupo 32) |
-| Idiomas soportados | no disponible (probado en inglés, turco y código) |
+| Arquitectura | Transformer MoE (qwen4_moe), poda de expertos enrutados de 256 a 205 por capa |
+| Parametros totales | No disponible (el recuento del Hub no esta verificado; el nombre indica 29B pero no se confirma) |
+| Parametros activos | No disponible (el nombre indica A3B, ~3B activos, sin verificar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 3 bits (oQ3e / oMLX); tensores no-expertos en mezcla de 5, 6 y 8 bits; tabla n-grama en 4 bits grupo 32 |
+| Idiomas soportados | No disponibles oficialmente; el autor prueba ingles, turco y codigo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 13 archivos |
+| Formato de pesos | safetensors (MLX); hermanos en GGUF para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 40 capas, con 256 expertos enrutados por capa en su versión original. Esta variante conserva la atención, los expertos compartidos, las hyper-connections, las embeddings, las norms, la torre de visión y el tokenizer sin cambios. La modificación se limita a los tensores `switch_mlp.{gate,up,down}_proj.*` y al router `mlp.gate.weight`, rebanados a los 205 expertos retenidos por capa según una lista de saliencia, con `num_experts: 205` en `config.json`. La cabeza MTP, procedente del commit `e45bb9529f` de Qwen/Qwen4-35B-A3B, también se ha rebanado a la misma lista de 205 expertos y se distribuye en un archivo aparte (`model-mtp.safetensors`, 76 tensores, 22 overrides de cuantización).
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 256 expertos enrutados por capa y un total de 35B parametros (aproximadamente 3B activos por token, segun la nomenclatura A3B). Esta compilacion no reentrena ni recuantiza: parte de mlx-community/Qwen4-35B-A3B-oQ3e-mtp y aplica una poda de expertos, cortando de 256 a 205 expertos enrutados por capa. De los 3.184 tensores del repositorio, 400 (expertos y router) se han rebanado a lo largo del eje de expertos y 2.784 se copian sin cambios, siendo byte-identicos al fuente.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre si hubo RLHF o DPO; esos datos corresponden al modelo base y no se detallan en la model card. La innovación técnica destacable es el empaquetado para MLX con soporte de SSD N-gram Offload (la tabla n-gram de 12,8 GB se mapea desde disco) y la decodificación especulativa mediante la cabeza MTP, que en modo predeterminado de oMLX usa drafting adaptativo con hasta 3 tokens por ciclo.
+La innovacion tecnica principal es la combinacion de poda de expertos con cuantizacion de 3 bits y el uso de la cabeza MTP (multi-token prediction) para decodificacion especulativa en oMLX Lightning MTP, que segun el autor aporta un factor de velocidad de 1,12 a 1,28x a profundidad fija 1 con salida greedy identica. Ademas, el runtime oMLX emplea SSD N-gram Offload (qwen4_ple_ssd_offload) para mapear desde disco una tabla de n-gramas de 12,8 GB, reduciendo la memoria residente a unos 15,5 GB. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto coherente en inglés y turco, además de código, según las pruebas del autor en un Mac.
-- Razonamiento con modo thinking activable o desactivable por petición mediante `chat_template_kwargs` (`enable_thinking: true` o `false`).
-- Capacidades multimodales: incluye torre de visión (13,86 GB del backbone sin visión frente a 14,75 GB con visión), aunque la model card no detalla tareas de visión concretas.
-- Decodificación especulativa opcional mediante cabeza MTP (Lightning MTP de oMLX), con aceleración medida de hasta 1,42x en código.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: probado en inglés y turco; el resto de idiomas no está documentado.
+- Generacion de texto en ingles, turco y codigo, segun las pruebas del autor en Mac.
+- Capacidades multimodales (pipeline image-text-to-text heredado del modelo base).
+- Razonamiento y conocimiento general medido en MMLU-Pro (74,13 sobre 3.000 items).
+- Decodificacion especulativa mediante cabeza MTP para acelerar la generacion.
+- Compatibilidad con el ecosistema MLX y el runtime oMLX.
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Capacidades multilingues adicionales no documentadas.
 
 ## Casos de uso
 
-- Inferencia local en Mac de 24 GB: el modelo está diseñado para ejecutarse en Apple Silicon con memoria unificada de 24 GB, usando SSD N-gram Offload para mantener residente solo el backbone (unos 15,49 GB) y dejar la tabla n-gram en disco. Adecuado para desarrolladores que quieren un MoE grande sin GPU dedicada.
-- Generación de código en local: las pruebas del autor muestran generación coherente de código y una velocidad de 73,6 tok/s sin MTP y hasta 107,8 tok/s con profundidad fija 2 en código. Útil para asistentes de programación offline.
-- Asistente conversacional multilingüe: el modelo genera prosa coherente en inglés y turco, lo que permite desplegar chatbots locales en esos idiomas sin depender de la nube.
-- Prototipado de agentes con razonamiento: el modo thinking activable por petición permite alternar entre respuestas rápidas y cadenas de razonamiento más largas según la tarea.
-- Evaluación de técnicas de poda de expertos: al conservar los pesos idénticos byte a byte salvo el rebanado, sirve como banco de pruebas para estudiar el impacto de reducir expertos de 256 a 205 en calidad y velocidad.
-- Experimentación con decodificación especulativa: la cabeza MTP incluida permite medir el rendimiento de Lightning MTP en distintas cargas (código, prosa, turco) con profundidades de drafting configurables.
-- Procesamiento multimodal local: la torre de visión incluida abre la puerta a tareas de imagen-texto en hardware Apple, aunque la model card no documenta resultados específicos.
+- Inferencia local en Mac de 24 GB: el modelo esta disenado para ejecutarse en un Apple Silicon con 24 GB de memoria unificada usando oMLX 0.8.5 o superior, lo que permite tener un MoE de gran tamano en hardware de consumo sin GPU dedicada.
+- Prototipado de aplicaciones multimodales: al heredar la pipeline image-text-to-text, sirve para experimentar con tareas de imagen y texto en local antes de desplegar en infraestructura mayor.
+- Evaluacion de tecnicas de compresion: util como referencia practica para investigadores que estudien el impacto de la poda de expertos y la cuantizacion de 3 bits en la calidad del modelo.
+- Generacion de codigo en local: el autor verifica la generacion de codigo en ingles, adecuado para asistentes de programacion en entornos sin conexion.
+- Desarrollo de asistentes multilingues ligeros: con soporte verificado de ingles y turco, puede emplearse en aplicaciones de atencion al cliente o traduccion en local.
+- Pruebas de decodificacion especulativa: la cabeza MTP integrada permite experimentar con aceleracion de inferencia en el runtime oMLX.
+- Escenarios con presupuesto de memoria ajustado: cuando no es posible mantener el modelo sin podar (16,66 GB de backbone), esta version de 13,85 GB ofrece un compromiso documentado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
-|---|---|---|
-| MMLU-Pro (100 ítems) | 76/100 en Mac; 77/100 en harness GGUF sobre Colab CUDA | Misma prompt de harness; respuesta extraída idéntica en 86/100 |
-| Velocidad de generación (sin MTP) | 73,6 tok/s | M5 Pro 24 GB, 512 tokens de prompt, 128 generados, 4 ejecuciones |
-| Tiempo hasta el primer token | 0,38 s | Misma configuración |
-| Procesamiento de prompt | ~1.345 tok/s | Misma configuración |
-| Generación con MTP profundidad 1 (código) | 97,5 ± 2,3 tok/s (1,28x) | 256 tokens generados, temperatura 0, thinking off |
-| Generación con MTP profundidad 2 (código) | 107,8 ± 5,3 tok/s (1,42x) | Misma configuración |
-| Generación con MTP predeterminado oMLX (código) | 103,1 ± 5,5 tok/s (1,35x) | Drafting adaptativo hasta 3 tokens |
-| Generación con MTP profundidad 1 (prosa) | 84,6 ± 4,3 tok/s (1,12x) | Misma configuración |
-| Generación con MTP profundidad 1 (turco) | 87,5 ± 1,9 tok/s (1,15x) | Misma configuración |
+| Modelo | Backbone | KLD vs Q8_0 (menor mejor) | Top-1 agreement | MMLU-Pro (3.000 items) |
+|---|---:|---:|---:|---:|
+| ggml-org Q8_0 sin podar (referencia) | - | 0 | 100% | - |
+| oQ3e sin podar, 256 expertos (fuente) | 16,66 GB | 0,0709 | 88,51% | no medido |
+| Este repositorio (205 expertos, oQ3e) | 13,85 GB | 0,1505 | 84,66% | 74,13 |
+| GGUF IQ2_XS 33B (llama.cpp) | 11,87 GB | 0,1179 | - | 75,70 |
+| GGUF IQ2_XXS 31B (llama.cpp) | 10,41 GB | 0,1547 | - | 74,30 |
+| Unsloth UD-IQ1_M GGUF (llama.cpp) | 10,83 GB | 0,1490 | - | 75,70 |
+| AtomicChat AD-IQ2_XS GGUF (llama.cpp) | 12,71 GB | 0,1565 | - | 74,83 (no emparejado) |
 
-No se han publicado resultados de benchmarks estándar (MMLU completo, HumanEval, GSM8K) en la información disponible.
+El MMLU-Pro de este repositorio (74,13) equivale al 93,45% del modelo original (79,33), con intervalo del 95% [91,66, 95,24] y 5 respuestas invalidas. Las mediciones se realizaron en Colab CUDA descomprimiendo los pesos MLX a un esqueleto GGUF, no en Mac ni a traves de MLX. En una prueba en Mac con 100 items de MMLU-Pro, el modelo obtuvo 76/100 frente a 77/100 del harness de prueba, con coincidencia en la respuesta extraida en 86/100. El autor advierte que los tensores no-expertos del harness estan en Q8_0, mientras que el oQ3e real usa mezcla de 5, 6 y 8 bits, por lo que el error real difiere ligeramente.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: 28,93 GB para el modelo completo según oMLX; 15,49 GB residentes con la tabla n-gram en SSD; huella del proceso del servidor de 14 a 15 GB.
-- Hardware objetivo: Apple Silicon con 24 GB de memoria unificada (probado en Apple M5 Pro).
-- Ajuste del límite de memoria de oMLX: es necesario subir el techo por encima de ~15,5 GB o desactivar el guardián de memoria; con el valor por defecto (10,54 GB medidos en el Mac de prueba) la carga se rechaza con HTTP 507.
-- Cabe en GPU de consumo: no está diseñado para GPU NVIDIA; el formato es MLX y requiere Apple Silicon.
-- Opciones de despliegue: exclusivamente oMLX 0.8.5 o superior (la 0.8.3 no reconoce el tipo `qwen4_moe` ni tiene SSD offload para la tabla n-gram). Requiere `trust_remote_code` por el código personalizado del repositorio.
-- Latencia y throughput: 0,38 s hasta el primer token, ~1.345 tok/s de procesamiento de prompt y 73,6 tok/s de generación sin MTP en M5 Pro de 24 GB; con MTP activado, entre 80 y 108 tok/s según carga y profundidad.
-- Advertencia de memoria: en el Mac de prueba con otras aplicaciones abiertas, la memoria libre cayó al 7% y el swap subió de 1,7 GB a 5,5 GB; se recomienda cerrar otras aplicaciones antes de cargar.
+- Memoria residente estimada: unos 15,5 GB segun oMLX (frente a 28,93 GB del modelo completo).
+- Backbone: 13,85 GB; tabla de n-gramas de 12,8 GB mapeada desde SSD.
+- Hardware probado: Apple M5 Pro con 24 GB de memoria unificada.
+- Runtime: oMLX 0.8.5 o superior con SSD N-gram Offload.
+- No esta disenado para GPU NVIDIA ni CUDA; requiere el ecosistema MLX de Apple Silicon.
+- Formatos hermanos en GGUF para llama.cpp disponibles en otros repositorios del mismo autor (205, 218 y 230 expertos).
+- Latencia y throughput: factor de 1,12 a 1,28x con MTP a profundidad fija 1; no se detallan mas cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | MMLU-Pro | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-29B-A3B-Pruned-oQ3e-MLX (este) | 50,24 B totales, 3B activos nominales, 205 expertos/capa | no disponible | Apache 2.0 | safetensors MLX 3 bits | Hugging Face, 161 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B nominales, 3B activos, 256 expertos/capa | no disponible | Apache 2.0 | safetensors | Hugging Face (modelo oficial) |
-| mlx-community/Qwen4-35B-A3B-oQ3e-mtp | 35B nominales, 3B activos, 256 expertos/capa | no disponible | Apache 2.0 | safetensors MLX 3 bits | Hugging Face (build de referencia) |
+| Este repositorio (MLX, 205 expertos) | ~29B (no verificado) | no disponible | 74,13 | Apache 2.0 | MLX, 27,95 GB |
+| mlx-community/Qwen4-35B-A3B-oQ3e-mtp (fuente) | 35B-A3B | no disponible | no medido | Apache 2.0 | MLX, mayor tamano |
+| barozp/Qwen4-33B-A3B-Pruned-GGUF | ~33B | no disponible | 75,70 | Apache 2.0 | GGUF, 11,87 GB |
+| barozp/Qwen4-31B-A3B-Pruned-GGUF | ~31B | no disponible | 74,30 | Apache 2.0 | GGUF, 10,41 GB |
+| Unsloth UD-IQ1_M GGUF | 35B-A3B | no disponible | 75,70 | Apache 2.0 | GGUF, 10,83 GB |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de benchmarks frente a modelos de otras familias en la información proporcionada.
+La comparativa se limita a variantes del mismo modelo base; no se dispone de datos frente a modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- La poda de expertos de 256 a 205 por capa puede degradar la calidad respecto al modelo base; el autor solo reporta una comparación de 100 ítems de MMLU-Pro (76/100 en Mac frente a 77/100 en harness), sin evaluación exhaustiva.
-- Dependencia estricta de oMLX 0.8.5 o superior; versiones anteriores no reconocen el tipo de modelo ni soportan el offload de la tabla n-gram.
-- Requiere subir el límite de memoria de oMLX o desactivar el guardián; con la configuración por defecto la carga falla.
-- Requiere `trust_remote_code` por el código personalizado incluido en el repositorio.
-- Consumo de memoria elevado en Mac de 24 GB: con otras aplicaciones abiertas, la memoria libre cae al 7% y el swap aumenta notablemente.
-- Los números de calidad se midieron en Colab CUDA con los pesos MLX en un harness GGUF de llama.cpp, no en un Mac; el autor advierte de que la divergencia es esperada.
-- Idiomas documentados limitados a inglés y turco (más código); no hay información sobre otros idiomas.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación ni evaluación de seguridad.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el build de origen deben respetar sus propias condiciones; no se detallan restricciones adicionales.
-- Solo 161 descargas y 0 likes en el momento de la consulta; comunidad pequeña y poca validación externa.
-- El repositorio ocupa 28 GB, con 12,8 GB correspondientes a la tabla n-gram que debe residir en SSD.
+- La poda de expertos degrada la calidad: el KLD sube de 0,0709 a 0,1505 y el Top-1 agreement baja de 88,51% a 84,66%.
+- El autor reconoce que no es la opcion mas cercana al original en su rango de tamano; el oQ3e sin podar es claramente mejor si hay memoria suficiente.
+- Las mediciones de calidad se hicieron en Colab CUDA con un esqueleto GGUF, no en Mac ni a traves de MLX, por lo que el error real difiere.
+- Dependencia estricta del runtime oMLX 0.8.5 o superior y de Apple Silicon; no funciona en CUDA.
+- La tabla de n-gramas requiere mapeo desde SSD, lo que implica requisitos de almacenamiento y puede afectar la latencia.
+- Idiomas oficialmente soportados no documentados; solo se verifica ingles, turco y codigo.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- Sesgos conocidos no documentados en la informacion disponible.
+- El recuento de parametros del Hub no esta verificado; el nombre (29B-A3B) no debe tomarse como dato confirmado.
+- Licencia Apache 2.0 permite uso comercial, pero al ser una modificacion de un modelo de terceros conviene verificar las condiciones del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-oQ3e-MLX
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build de origen MLX: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ3e-mtp
+- Repositorio Hugging Face: https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-oQ3e-MLX
+- Modelo fuente MLX: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ3e-mtp
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Version GGUF con los mismos 205 expertos: https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-GGUF
+- Version GGUF con 218 expertos: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-GGUF
+- Version GGUF con 230 expertos: https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF
 - Runtime oMLX: https://github.com/jundot/omlx
+- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- GGUF de AtomicChat: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF

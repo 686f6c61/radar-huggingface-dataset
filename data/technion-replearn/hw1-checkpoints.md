@@ -2,101 +2,89 @@
 
 ## Resumen
 
-`technion-replearn/hw1-checkpoints` es una colección de checkpoints de encoders ResNet-18 entrenados sobre CIFAR-10 para el curso *Representation Learning (00480108)* del Technion. No es un modelo generativo ni un LLM: es material docente que agrupa siete pesos entrenados con distintos paradigmas de aprendizaje de representaciones (supervisado con distintas fracciones de etiquetas, autoencoder y SimCLR con tres temperaturas). Su propósito es que el alumnado implemente cada método y evalúe sus resultados cargando estos checkpoints entrenados durante más épocas.
+`technion-replearn/hw1-checkpoints` es un repositorio de puntos de control (checkpoints) de redes ResNet-18 entrenadas sobre CIFAR-10 en el contexto de un trabajo practico de la asignatura de Representation Learning del Technion. No se trata de un modelo generativo de lenguaje, sino de un conjunto de siete archivos `.pt` de PyTorch que contienen encoders convolucionales y sus cabezas asociadas (clasificador lineal, decodificador o proyeccion contrastiva), tal como se describe en la model card.
 
-La arquitectura es una ResNet-18 adaptada a entradas de 32×32 (primera convolución 3×3 con stride 1, sin max-pooling, `fc` sustituido por identidad), de modo que el encoder produce un vector h ∈ R^512. Todos los archivos comparten exactamente la misma arquitectura de encoder, lo que permite comparar métodos de forma controlada mediante linear probing sobre características congeladas.
+El repositorio cubre tres paradigmas de aprendizaje: entrenamiento supervisado con distintos porcentajes de etiquetas (100 %, 10 % y 1 %), un autoencoder convolucional sin etiquetas y tres variantes de SimCLR con temperatura τ = 0.1, 0.5 y 1.0. Todos comparten la misma arquitectura de encoder ResNet-18 adaptada a entradas de 32×32 píxeles, con la primera convolucion reducida a 3×3 y la capa de max-pooling eliminada, de forma que la salida es un vector de 512 dimensiones.
 
-El interés práctico es acotado pero claro: sirve como referencia reproducible para comparar aprendizaje supervisado, autoencoders y aprendizaje contrastivo en un dataset pequeño y bien conocido, y como base para experimentos de representación con recursos muy modestos (el repositorio completo ocupa 0,3 GB).
+Es relevante como material didactico y como referencia reproducible para comparar representaciones aprendidas de forma supervisada frente a auto-supervisada en un dataset pequeno (CIFAR-10). Su tamano total es de 0.3 GB, no declara licencia y no incluye pipeline ni idiomas, lo que lo aleja de un uso en produccion y lo acerca a un recurso de investigacion y docencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 adaptada a 32×32 (conv1 3×3 stride 1, sin max-pooling, `fc` = identidad); salida h ∈ R^512 |
-| Parametros totales | no disponible (ResNet-18 estándar ronda 11,2 M, pero el autor no lo declara) |
+| Arquitectura | ResNet-18 adaptada (conv 3×3, sin max-pooling, salida 512-d) |
+| Parametros totales | no disponible (ResNet-18 estandar ronda 11,2 M; el repo no lo declara) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`; no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 3×32×32) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch `.pt`) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch `.pt` (state dicts con claves `encoder` y `head`/`decoder`, más `epochs` y `loss_history`) |
+| Formato de pesos | `.pt` (PyTorch, `torch.load` con `weights_only=False`) |
 
 ## Arquitectura y entrenamiento
 
-El encoder es una ResNet-18 modificada para CIFAR-10: la primera convolución pasa a 3×3 con stride 1 y padding 1, se elimina el max-pooling inicial y la capa fully connected se reemplaza por identidad. Las entradas se normalizan con media (0,4914, 0,4822, 0,4465) y desviación típica (0,2470, 0,2435, 0,2616). El repositorio contiene siete checkpoints:
+El encoder es un ResNet-18 de torchvision modificado: `conv1` pasa a ser una convolucion 3×3 con stride 1 y padding 1, `maxpool` se sustituye por `nn.Identity()` y `fc` se reemplaza por `nn.Identity()`, de modo que la salida es un vector de 512 dimensiones. Sobre esa representacion se anaden cabezas especificas segun el checkpoint: un clasificador lineal `Linear(512, 10)` en los supervisados, un decodificador convolucional (512 → 256×4×4 → 128×8×8 → 64×16×16 → 3×32×32 con sigmoide) en el autoencoder, y una cabeza de proyeccion `Linear(512, 512) → ReLU → Linear(512, 128)` en SimCLR.
 
-- **Supervisado**: encoder + `Linear(512, 10)`, entropía cruzada, random crop (padding 4) y flip horizontal, SGD con Nesterov (momentum 0,9, weight decay 5e-4) y one-cycle LR (máx. 0,1). Tres variantes con 100 % (50 épocas), 10 % (150 épocas) y 1 % (300 épocas) de las etiquetas, con subconjuntos estratificados (semilla 0).
-- **Autoencoder**: encoder + decoder de convoluciones transpuestas (`Linear(512, 4096)` → 256×4×4 → 128×8×8 → 64×16×16 → 3×32×32 con sigmoid), pérdida MSE, flip horizontal, Adam (lr 1e-3, schedule coseno), 50 épocas.
-- **SimCLR**: cabeza de proyección `Linear(512, 512) → ReLU → Linear(512, 128)`, pérdida InfoNCE sobre las 2B vistas de un batch (B = 256), random resized crop (escala 0,2–1) + flip, color jitter (0,4, 0,4, 0,4, 0,1) con p = 0,8, escala de grises aleatoria con p = 0,2, SGD con one-cycle LR (máx. 0,12), 200 épocas. Tres temperaturas: τ = 0,1, 0,5 y 1,0.
-
-No se documentan datos de preentrenamiento externos ni fases de RLHF/DPO (no aplican). El único dataset es CIFAR-10.
+El dataset de entrenamiento es CIFAR-10 (60 000 imagenes de 32×32 en 10 clases). Los checkpoints supervisados se entrenaron con el 100 %, 10 % y 1 % de las etiquetas respectivamente, mientras que el autoencoder y las tres variantes de SimCLR no usan etiquetas. Las variantes SimCLR se diferencian en la temperatura τ del objetivo contrastivo (0.1, 0.5 y 1.0). La model card no especifica numero de epocas, optimizador, aumentos de datos ni detalles del objetivo de reconstruccion, por lo que esos hiperparametros quedan como no disponibles.
 
 ## Capacidades
 
-- Extracción de características visuales de imágenes de 32×32 (salida de 512 dimensiones) para clasificación mediante linear probing.
-- Clasificación directa de CIFAR-10 en las diez clases del dataset con los checkpoints supervisados.
-- Reconstrucción de imágenes de entrada con el checkpoint de autoencoder (PSNR de reconstrucción en test de 25,6 dB).
-- Aprendizaje de representaciones sin etiquetas evaluable mediante regresión logística sobre características congeladas (SimCLR).
-- Comparación controlada de paradigmas de representación (supervisado, autoencoder, contrastivo) bajo una arquitectura idéntica.
-- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto, visión generalista ni capacidades multilingües.
+- Extraccion de caracteristicas visuales: cualquier encoder produce un vector de 512 dimensiones a partir de una imagen de 3×32×32 normalizada con las estadisticas de CIFAR-10.
+- Clasificacion de imagenes CIFAR-10 en 10 clases mediante los checkpoints supervisados (`logits = classifier(encoder(x))`).
+- Reconstruccion de imagenes con el autoencoder (`decoder(encoder(x))` devuelve pixeles en [0, 1]).
+- Aprendizaje de representaciones auto-supervisado: las variantes SimCLR permiten obtener representaciones y proyecciones de 128 dimensiones.
+- Evaluacion comparativa de regimenes de supervisión (100 %, 10 %, 1 %, sin etiquetas) sobre una misma arquitectura.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; no es un modelo de lenguaje.
+- No dispone de modo thinking, vision a alta resolucion, audio ni otras modalidades.
 
 ## Casos de uso
 
-- **Docencia y prácticas de aprendizaje de representaciones**: el alumnado implementa cada método y evalúa contra estos checkpoints de referencia; la arquitectura idéntica elimina la variabilidad y permite comparar linear probe de forma justa.
-- **Referencia de linear probing en CIFAR-10**: usar las características congeladas del encoder SimCLR τ=0,5 y entrenar una regresión logística para reproducir la precisión publicada (82,2 % con el 100 % de etiquetas).
-- **Estudio del efecto de la temperatura en InfoNCE**: los tres checkpoints SimCLR (τ = 0,1, 0,5, 1,0) permiten analizar empíricamente cómo afecta la temperatura a la calidad de las representaciones con muy pocas etiquetas.
-- **Comparación supervisado frente a auto-supervisado con pocas etiquetas**: comparar el checkpoint supervisado al 1 % (43,5 %) con SimCLR τ=0,5 (80,3 %) ilustra la ventaja del preentrenamiento contrastivo en régimen de baja supervisión.
-- **Prototipado rápido de clasificadores de imágenes pequeñas**: con 0,3 GB de pesos y un encoder ResNet-18, se puede ejecutar en CPU o en una GPU de consumo para experimentos de transferencia a otros datasets de 32×32.
-- **Base para experimentos de destilación o fine-tuning**: partir del encoder SimCLR preentrenado y ajustar con pocas etiquetas en lugar de entrenar desde cero, dado su buen rendimiento en el régimen del 1 % (80,3 %).
-- **Evaluación de decodificadores de reconstrucción**: el checkpoint de autoencoder sirve para estudiar la calidad de reconstrucción (PSNR 25,6 dB) y comparar arquitecturas de decoder alternativas.
+- Docencia y practicas de representation learning: el repositorio sirve como material de partida para que estudiantes carguen encoders preentrenados y comparen curvas de accuracy segun el porcentaje de etiquetas.
+- Baseline supervisado en CIFAR-10: usar `load_supervised(1.0)` como referencia fuerte y `load_supervised(0.01)` como referencia de regimen de pocas etiquetas en experimentos de semi-supervisión.
+- Evaluacion de transferencia lineal: congelar el encoder de SimCLR y entrenar solo un clasificador lineal encima para medir la calidad de la representacion auto-supervisada, comparando τ = 0.1, 0.5 y 1.0.
+- Estudio de autoencoders como preentrenamiento: emplear `load_autoencoder()` para analizar la calidad de las reconstrucciones y la utilidad de las representaciones latentes frente a SimCLR.
+- Reproducibilidad de experimentos: los scripts de carga incluidos en la model card permiten reconstruir exactamente las arquitecturas y verificar resultados en un entorno nuevo.
+- Prototipado rapido en CPU o GPU de gama baja: al tratarse de ResNet-18 sobre 32×32, la inferencia es ligera y cabe en cualquier GPU consumer, lo que facilita demos en portatiles.
+- Analisis de sensibilidad a la temperatura en contraste: usar las tres variantes SimCLR para estudiar como τ afecta a la separacion de clases en el espacio de proyeccion.
 
 ## Benchmarks y rendimiento
 
-Resultados en el test de CIFAR-10 publicados en la model card. Para los checkpoints supervisados se reporta la precisión del propio clasificador entrenado; para el resto, linear probe (regresión logística sobre características congeladas) con el 100 %, 10 % y 1 % de las etiquetas de entrenamiento.
-
-| Checkpoint | 100 % | 10 % | 1 % |
-|---|---|---|---|
-| Supervisado (entrenado con esa fracción) | 94,0 | 80,7 | 43,5 |
-| Autoencoder (PSNR de reconstrucción en test: 25,6 dB) | 40,6 | 39,1 | 33,4 |
-| SimCLR τ=0,1, salida del encoder h | 78,1 | 77,8 | 75,0 |
-| SimCLR τ=0,5, salida del encoder h | **82,2** | **81,9** | **80,3** |
-| SimCLR τ=0,5, salida de la cabeza de proyección z | 80,5 | 80,5 | 78,5 |
-| SimCLR τ=1,0, salida del encoder h | 79,5 | 79,5 | 78,3 |
-
-No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) porque no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: muy baja. El encoder ResNet-18 adaptado ronda los 11 M de parámetros; en fp32 ocupa aproximadamente 45 MB y en fp16 unos 22 MB. El repositorio completo pesa 0,3 GB.
-- **GPU recomendadas**: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia; para entrenamiento de linear probe o fine-tuning, una RTX 3060/4060 o superior es más que suficiente. A100/H100 no son necesarias.
-- **GPU de consumo**: cabe holgadamente en cualquier GPU de consumo moderna (GTX 1650, RTX 3050, RTX 4090) e incluso en CPU para inferencia por lotes pequeños.
-- **Opciones de despliegue**: PyTorch nativo (carga con `torch.load` y `hf_hub_download`); exportación a TorchScript u ONNX posible, aunque no documentada por el autor. No aplican vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje.
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; un ResNet-18 en fp32 ocupa del orden de decenas de MB de pesos y activaciones pequenas para lotes moderados, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se requiere hardware especifico; funciona en CPU, en GPUs integradas y en cualquier GPU dedicada (GTX 1060, RTX 3060, RTX 4090, A100, H100).
+- Cabe en GPU consumer: si, en todas las gamas actuales; incluso en CPU la inferencia es viable para lotes pequenos.
+- Opciones de despliegue: PyTorch nativo (`torch.load` + `hf_hub_download`), exportacion a TorchScript u ONNX no documentada pero factible; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento en CIFAR-10 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| technion-replearn/hw1-checkpoints (este) | no disponible (ResNet-18) | Imágenes 32×32 | Linear probe SimCLR τ=0,5: 82,2 % (100 % etiquetas) | no disponible | Hugging Face |
-| ResNet-18 supervisado estándar (torchvision) | ~11,2 M | Imágenes 224×224 (adaptable) | ~94–95 % con entrenamiento completo | BSD-3-Clause | torchvision |
-| SimCLR oficial (paper, ResNet-50) | ~23,5 M (backbone) | Imágenes 224×224 | Resultados en ImageNet, no directamente comparables en CIFAR-10 | no disponible en este contexto | Repos oficiales de los autores |
+| technion-replearn/hw1-checkpoints | no declarado (ResNet-18 ~11,2 M) | 3×32×32 | Vision (clasificacion, SSL, AE) | no disponible | Hugging Face |
+| ResNet-18 preentrenado en ImageNet (torchvision) | ~11,2 M | 3×224×224 | Clasificacion visual | BSD-3-Clause (torchvision) | torchvision |
+| SimCLR oficial (TPU, ResNet-50) | ~23,5 M | 3×224×224 | SSL contrastivo | Apache-2.0 (referencia) | repositorio Google |
+| Modelos CIFAR-10 de referencia en papers | variable | 3×32×32 | Clasificacion CIFAR-10 | variable | variable |
 
-La comparación con modelos de lenguaje no aplica. Frente a un ResNet-18 supervisado de torchvision, este repositorio ofrece checkpoints preentrenados específicamente para CIFAR-10 con protocolos reproducibles y comparables entre paradigmas; frente a SimCLR con ResNet-50, la escala es mucho menor y el dataset distinto, por lo que los números no son directamente trasladables.
+La comparativa es orientativa: el repositorio no publica metricas propias, por lo que no es posible contrastar rendimiento numerico con las alternativas.
 
 ## Limitaciones y advertencias
 
-- **Ámbito muy restringido**: solo funciona con imágenes de 32×32 similares a CIFAR-10; no es un modelo de propósito general ni un extractor de características para imágenes naturales de alta resolución.
-- **Licencia no especificada**: al no declararse licencia, no hay garantía de uso comercial; conviene contactar con el autor antes de cualquier uso fuera del ámbito docente.
-- **Sin model card de sesgos**: no se documentan sesgos, riesgos de alucinación (no aplica) ni limitaciones idiomáticas (no aplica). CIFAR-10 contiene categorías limitadas y desbalanceadas, lo que puede sesgar las representaciones.
-- **Checkpoints docentes**: los pesos están pensados para evaluación en el contexto del curso; no se garantiza su idoneidad para producción ni su mantenimiento.
-- **Formato `.pt` con `weights_only=False`**: la carga requiere deserialización completa de pickle, lo que implica riesgos de seguridad si el archivo no procede de una fuente fiable.
-- **Rendimiento modesto del autoencoder**: con un 40,6 % de linear probe al 100 % de etiquetas, está muy por debajo de SimCLR y del supervisado; no debe usarse como extractor de características principal.
-- **Sin datos de latencia ni throughput**: no se han publicado mediciones de rendimiento en inferencia.
+- No es un modelo de lenguaje: no genera texto, no soporta instrucciones ni conversacion.
+- Dominio muy restringido: entrenado exclusivamente en CIFAR-10; no se espera buena generalizacion fuera de imagenes de 32×32 con estadisticas similares.
+- Licencia no declarada: no hay autorizacion explicita de uso comercial; conviene contactar con el autor antes de reutilizarlo en produccion.
+- Sin metricas publicadas: no se puede afirmar su calidad relativa frente a otros encoders sin evaluarlo.
+- Dependencia de la normalizacion: los pesos esperan entradas normalizadas con las medias y desviaciones de CIFAR-10; usarlas sin normalizar degrada la salida.
+- Carga con `weights_only=False`: el codigo de la model card desactiva el modo seguro de `torch.load`, lo que implica riesgo si los archivos no son de confianza.
+- Riesgo de sobreajuste en los checkpoints con 1 % de etiquetas; su uso como baseline debe acompanarse de validacion independiente.
+- No hay informacion sobre sesgos, composicion del dataset mas alla de CIFAR-10, ni limitaciones eticas documentadas por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/technion-replearn/hw1-checkpoints
-- Curso *Representation Learning (00480108)*, Technion: no disponible en la información proporcionada
-- Paper de SimCLR (referencia del método): no disponible en la información proporcionada
-- Paper de ResNet (referencia de la arquitectura): no disponible en la información proporcionada
-- Dataset CIFAR-10: https://www.cs.toronto.edu/~kriz/cifar.html
+- Repositorio en Hugging Face: https://huggingface.co/technion-replearn/hw1-checkpoints
+- CIFAR-10 (dataset): https://www.cs.toronto.edu/~kriz/cifar.html
+- ResNet-18 en torchvision: https://pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html
+- SimCLR (paper de referencia): https://arxiv.org/abs/2002.05709
+- Documentacion de `huggingface_hub`: https://huggingface.co/docs/huggingface_hub

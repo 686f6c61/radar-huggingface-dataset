@@ -2,102 +2,90 @@
 
 ## Resumen
 
-Vyogo-Coder v2 es un ajuste fino (fine-tuning) de dominio del modelo `thinkingmachines/Inkling-2-Mini`, especializado en el framework Frappe (versiones 16 y 17), ERPNext, bases de datos MariaDB/PostgreSQL y el ecosistema propio Vyogo. Lo desarrolla el usuario `vyogotech` y está orientado a tareas de generación de código y agentes de codificación (coding agents) dentro de ese stack concreto, no a propósito general. La distribución que nos ocupa es una cuantización GGUF `UD-Q4_K_M` (~16,6 GB) pensada para servir en local con `llama.cpp`, Ollama o el runtime Colibri.
+Vyogo-Coder-v2-Inkling-26B-A5B es un ajuste fino del modelo base thinkingmachines/Inkling-2-Mini, desarrollado por Vyogo Technologies y orientado al dominio de desarrollo sobre Frappe Framework y ERPNext. El modelo se distribuye en formato GGUF y está etiquetado como trabajo en curso. La model card indica que la arquitectura es un transformer con mezcla de expertos (MoE), con una nomenclatura que sugiere 26B parámetros totales y aproximadamente 5B activos por token, aunque el recuento de parámetros no está verificado.
 
-La model card declara una arquitectura MoE con 26,4B parámetros totales, 3,4B activos y 5,4B "efectivos" mediante una innovación de bucle (looped MoE) que el autor etiqueta como `inkling2_loop`. Conviene señalar una discrepancia relevante: el recuento real de parámetros en los pesos safetensors es de 13.369.344 (13,3M), muy inferior a los 26,4B que anuncia el título. Esta ficha recoge ambos datos de forma explícita.
+El modelo es relevante por su especialización vertical: en lugar de competir en capacidades generales, apunta a la generación de código y scaffolding de DocTypes dentro del ecosistema Frappe/ERPNext, un nicho con convenciones propias que los modelos generalistas cubren de forma irregular. La licencia Elastic 2.0 impone restricciones relevantes para uso comercial en servicios gestionados.
 
-El modelo es relevante para equipos que desarrollan sobre Frappe/ERPNext y quieren un asistente de código local con grounding específico del dominio, sin depender de APIs externas. Su licencia es Elastic License 2.0, lo que restringe ciertos usos comerciales como servicio gestionado, a diferencia del modelo base, que es Apache 2.0.
+En el momento de la última actualización, los pesos del checkpoint inicial fueron retirados de publicación tras pruebas de QA interactivas que detectaron olvido catastrófico fuera de dominio, fuga de tokens multilingües y regresiones de repetición. El autor indica que está reconstruyendo el corpus de entrenamiento con replay de conocimiento general y código general, cobertura de abstención y una puerta de QA automatizada antes de publicar los pesos definitivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle (`inkling2_loop`), según model card; no verificable en detalle |
-| Parametros totales | 26,4B declarados en model card; 13.369.344 en safetensors (discrepancia) |
-| Parametros activos | 3,4B activos / 5,4B efectivos (declarado) |
-| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de `llama-server`) |
-| Tipos de cuantizacion | GGUF `UD-Q4_K_M`; LoRA F16 GGUF; adaptador PEFT safetensors (r=32, alpha=64) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun la model card |
+| Parametros totales | 26B (segun nomenclatura del nombre; no verificado) |
+| Parametros activos | Aproximadamente 5B por token (segun nomenclatura "A5B"; no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
-| Licencia | Elastic License 2.0 (ELv2); modelo base Apache 2.0 |
-| Formato de pesos | GGUF (principal y LoRA), safetensors (adaptador DPO) |
+| Licencia | Elastic License 2.0 (ELv2) |
+| Formato de pesos | GGUF |
+| Modelo base | thinkingmachines/Inkling-2-Mini (Apache 2.0) |
+| Tamano del repositorio | 254,2 GB |
+| Estado | Pesos retirados temporalmente (QA hold); reentrenamiento en curso |
 
 ## Arquitectura y entrenamiento
 
-Según la model card, el modelo parte de `thinkingmachines/Inkling-2-Mini` y aplica un ajuste fino de dominio sobre Frappe, ERPNext, SQL y el ecosistema Vyogo. La arquitectura se describe como MoE con una técnica de bucle que da lugar a los "5,4B efectivos", pero no se aportan detalles sobre número de expertos, dimensión de capas ni mecanismo exacto del bucle. El entrenamiento incluye una fase de DPO con un adaptador LoRA de rango 32 y alpha 64, distribuido como safetensors PEFT.
+La model card describe el modelo como un MoE de 26B parámetros totales con unos 5B activos, construido como ajuste fino del modelo thinkingmachines/Inkling-2-Mini. No se detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO. El ajuste está claramente orientado al dominio: las etiquetas incluyen frappe, erpnext y vyogo, y la documentación menciona convenciones de scaffolding de DocTypes de Frappe como parte del corpus.
 
-No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF adicional. La model card sí incluye transcripciones de evaluación en vivo (`eval_reports/`) y checksums SHA256 verificables, lo que aporta trazabilidad, pero no documenta la receta de datos. La discrepancia entre los 26,4B declarados y los 13,3M reales en safetensors debe tratarse como un punto a verificar antes de cualquier despliegue en producción.
+La información más relevante desde el punto de vista técnico es la del proceso de QA: el autor retiró el primer checkpoint completo tras detectar en pruebas interactivas tres fallos no capturados por las evaluaciones de dominio: olvido catastrófico fuera de dominio, fuga de tokens multilingües y regresiones de repetición. El plan de reentrenamiento incluye replay de conocimiento general y código general, cobertura de abstención más estricta, convenciones actualizadas de scaffolding de DocTypes y una puerta de QA automatizada anti-colapso. No se documentan innovaciones arquitectónicas propias; el valor diferencial es el ajuste de dominio, no la arquitectura.
 
 ## Capacidades
 
-- Generación de código específico para Frappe Framework v16/v17 y ERPNext (controladores, hooks, doctypes, scripts de servidor).
-- Consultas y operaciones sobre MariaDB y PostgreSQL en el contexto del stack Frappe.
-- Agente de codificación en IDE en streaming, con soporte para herramientas (tool calling) vía el preset OpenCode incluido.
-- Servidor MCP (`frappe_scaffold_mcp.py`) de cero dependencias para scaffolding de proyectos Frappe.
-- Razonamiento multi-paso orientado a tareas de agente (la evaluación "IDE Agentic Gate" mide esto).
-- Grounding y "humildad" (reconocer lo que no sabe) evaluados explícitamente en la gate de 58 ítems.
-- Capacidades multilingües: no disponible.
-- Modo thinking: no disponible en la información.
+- Generación de código orientada a Frappe Framework y ERPNext, incluyendo scaffolding de DocTypes.
+- Generación de texto y código general, aunque el autor reconoce olvido catastrófico fuera de dominio en el primer checkpoint.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles; el autor reporta fuga de tokens multilingües como defecto detectado.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en IDE para desarrolladores Frappe/ERPNext: integrado vía OpenCode con el preset incluido, el modelo completa doctypes, controladores y hooks con conocimiento del framework, reduciendo errores de API frente a un modelo generalista.
-- Scaffolding de aplicaciones Frappe: el servidor MCP `frappe_scaffold_mcp.py` permite al agente crear la estructura de una app, sus módulos y fixtures de forma automatizada y reproducible.
-- Migraciones y consultas SQL: dado su ajuste en MariaDB/PostgreSQL, puede redactar migraciones de esquema y consultas compatibles con el ORM de Frappe.
-- Agente de refactorización en CI/CD: con tool calling y contexto de 32K, puede analizar varios ficheros de una app y proponer parches que se validen en pipeline antes de fusionar.
-- Soporte interno a equipos de desarrollo: responde preguntas sobre el ecosistema Vyogo y ERPNext con grounding, útil como base de conocimiento local sin enviar código a terceros.
-- Despliegue en local con baja VRAM: gracias a la cuantización `UD-Q4_K_M` y al runtime Colibri, puede servirse en estaciones de trabajo modestas para equipos que no pueden usar GPUs de datacenter.
-- Evaluación de alucinación en dominio: sus informes de evaluación permiten medir la tasa de trampas de alucinación (17,24% / 22,41%) antes de adoptarlo en producción.
+- Scaffolding de DocTypes en ERPNext: el modelo se entrenó con convenciones actualizadas de DocType scaffolding, por lo que puede generar definiciones de DocType, controladores y fixtures coherentes con las prácticas de Frappe, reduciendo el trabajo manual de configuración inicial de módulos.
+- Migración y refactor de código Frappe: útil para transformar código heredado de versiones anteriores de Frappe a las convenciones actuales, siempre que se valide la salida, dado el riesgo de regresiones documentado.
+- Asistencia en desarrollo de apps personalizadas sobre ERPNext: generación de hooks, parches y scripts de migración dentro de una app Frappe, un dominio con APIs y patrones específicos que los modelos generalistas cubren de forma irregular.
+- Generación de pruebas para controladores de DocType: el modelo puede producir tests unitarios sobre la lógica de negocio de un DocType, aprovechando el conocimiento del dominio para cubrir casos límite propios de Frappe.
+- Documentación técnica de módulos ERPNext: redacción de documentación y guías de integración a partir del código y de las convenciones del framework.
+- Despliegue local en entornos con requisitos de privacidad: al distribuirse en GGUF, puede ejecutarse en infraestructura propia sin enviar código de cliente a servicios externos, algo relevante para consultoras que trabajan con datos de ERP sensibles.
+- Prototipado rápido de integraciones: generación de conectores entre ERPNext y servicios externos (pasarelas de pago, APIs de terceros) usando los patrones de integración de Frappe.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (cuantización `UD-Q4_K_M`, `temperature=0`):
-
-| Eval | Inkling-2-Mini stock | Vyogo-Coder v2 |
-|---|---|---|
-| IDE Agentic Gate (12 casos) | 6/12 (50,0%) | 9/12 (75,0%) |
-| Grounding & Humility Gate (58 ítems, max_tokens=1024) | 14/58 (24%) / 19/58 low (33%) | 26/58 (44,83%) |
-| Grounding & Humility Gate (58 ítems, max_tokens=4096) | — | 27/58 (46,55%) |
-| Gaslighting Rate | 0,0% | 0,0% |
-| Hallucination Traps (1024 / 4096) | 10,3% / 8,6% | 17,24% / 22,41% |
-| Truncations (1024 / 4096) | 35 / 22 | 11 / 7 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son evaluaciones propias del autor, no comparables con terceros.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona evaluaciones de dominio y pruebas de QA interactivas, pero no publica cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF `UD-Q4_K_M` ocupa ~16,6 GB en disco; en inferencia requiere aproximadamente esa cifra más overhead de contexto. Con 32K de contexto conviene reservar 20-24 GB de VRAM.
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para el Q4_K_M con contexto completo. En GPUs de 16 GB puede requerir offload parcial a CPU.
-- Cabe en consumer GPU: sí, en RTX 4090/3090 (24 GB) con margen; en 16 GB solo con cuantizaciones más agresivas u offload.
-- Opciones de despliegue: `llama.cpp` (>= b12611) con `--jinja -fa on`, Ollama, y el runtime Colibri (`coli import` / `coli serve`) para servir MoE con baja VRAM.
-- Latencia y throughput: no disponibles. El autor no publica cifras de tokens/s.
+- VRAM estimada para inferencia: no disponible. El recuento de parámetros no está verificado y el tamaño del repositorio (254,2 GB) corresponde a múltiples cuantizaciones GGUF, no a un único archivo.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Viabilidad en GPU de consumo: no disponible; dependerá de la cuantización concreta y del número real de parámetros activos.
+- Opciones de despliegue: llama.cpp y cualquier runtime compatible con GGUF (Ollama, LM Studio). vLLM y TGI no aplican directamente al formato GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Vyogo-Coder v2 Inkling-26B-A5B | 26,4B declarados / 13,3M reales | 32K | ELv2 | Frappe/ERPNext, agente de código |
-| Inkling-2-Mini (base) | no disponible | no disponible | Apache 2.0 | Propósito general |
-| Modelos de código generalistas (p. ej. Qwen-Coder, DeepSeek-Coder) | variable | 32K-128K | variable | Código general, no dominio Frappe |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Enfoque |
+|---|---|---|---|---|---|
+| Vyogo-Coder-v2-Inkling-26B-A5B | 26B totales / ~5B activos (no verificado) | no disponible | Elastic 2.0 | Pesos retirados temporalmente (QA hold) | Frappe / ERPNext |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | Apache 2.0 | Publicado | Generalista |
+| Modelos de código generalistas de tamaño similar | no disponible | no disponible | Variable | Publicados | Código general |
 
-La comparación con alternativas generalistas no puede hacerse con datos de rendimiento porque el autor no publica benchmarks estándar. La ventaja diferencial del modelo es el ajuste de dominio Frappe/ERPNext y el ecosistema de herramientas (MCP, preset OpenCode), no un rendimiento bruto superior.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas. La comparación cualitativa más directa es con el modelo base, que es generalista y de licencia más permisiva.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parámetros: el título declara 26,4B pero los safetensors contienen 13.369.344 parámetros. Verificar antes de dimensionar hardware o confiar en las cifras de la model card.
-- Tasa de alucinación superior al modelo base en las propias evaluaciones del autor (17,24% / 22,41% frente a 10,3% / 8,6%), lo que exige validación humana en producción.
-- Grounding limitado: solo el 44,83% de acierto en la gate de 58 ítems; no es fiable como fuente única de verdad sobre el dominio.
-- Licencia Elastic 2.0: prohíbe ofrecer el modelo como servicio gestionado y restringe ciertos usos comerciales; revisar el texto de la licencia antes de integrarlo en un producto.
-- Idiomas no declarados; probablemente orientado a inglés, sin garantías en castellano.
-- Contexto de 32K: insuficiente para repositorios grandes; requiere troceado o recuperación externa.
-- Es un ajuste de dominio estrecho: su rendimiento fuera de Frappe/ERPNext/Vyogo no está evaluado y probablemente sea inferior a modelos generalistas.
-- Solo 172 descargas y 0 likes en el momento de la consulta: ecosistema pequeño, poca validación comunitaria.
-- Fecha de creación (2026-12-10) y actualización muy reciente: posible inestabilidad en el artefacto y en la documentación.
+- Los pesos están retirados de publicación en el momento de la última actualización; el repositorio no contiene un checkpoint listo para producción.
+- El autor documenta olvido catastrófico fuera de dominio en el primer checkpoint: el modelo puede degradarse notablemente en tareas generales de código y conocimiento.
+- Se detectaron fuga de tokens multilingües y regresiones de repetición no capturadas por las evaluaciones de dominio; la fiabilidad en generación larga es dudosa.
+- La licencia Elastic 2.0 restringe el uso comercial: no permite ofrecer el modelo como servicio gestionado ni redistribuirlo como producto sin cumplir las condiciones de ELv2. Revisar el archivo LICENSE antes de cualquier uso comercial.
+- El recuento de parámetros no está verificado y no debe inferirse de los tamaños de archivo del repositorio.
+- No hay información sobre sesgos, idiomas soportados ni longitud de contexto.
+- Riesgo de alucinación en APIs y convenciones de Frappe: validar siempre la salida contra la documentación oficial del framework.
+- Estado de trabajo en curso: no apto para producción hasta que se publiquen los pesos definitivos y sus evaluaciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vyogotech/Vyogo-Coder-v2-Inkling-26B-A5B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/vyogotech/Vyogo-Coder-v2-Inkling-26B-A5B-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Licencia ELv2: incluida en el repositorio como `LICENSE`
-- Checksums: `SHA256SUMS.txt` en el repositorio
-- Informes de evaluación: `eval_reports/` en el repositorio
-- Preset OpenCode y servidor MCP: `ide-presets/` en el repositorio
+- Licencia Elastic 2.0: https://www.elastic.co/licensing/elastic-license
+- Frappe Framework: https://frappeframework.com
+- ERPNext: https://erpnext.com

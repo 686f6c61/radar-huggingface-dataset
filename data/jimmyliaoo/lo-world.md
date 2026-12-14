@@ -2,87 +2,85 @@
 
 ## Resumen
 
-LO-World es una colección de checkpoints preentrenados para la predicción conjunta de ocupación 3D futura y LiDAR en un espacio latente BEV compartido, orientada a la conducción autónoma. Lo publica el usuario JimmyLiaoo en Hugging Face y se distribuye como pesos PyTorch (`.pth`) que acompañan a un repositorio de código separado, no incluido en el propio repositorio del modelo. El paquete incluye un tokenizador conjunto de ocupación y LiDAR (`occ_lidar_vae.pth`) y varios modelos del mundo (world models) entrenados sobre nuScenes y Waymo.
+LO-World es un modelo de investigación publicado por Zhimin Liao, Ping Wei, Kai Mao y Shuaijia Chen (repositorio de Hugging Face bajo el usuario JimmyLiaoo) orientado a la conducción autónoma. Su objetivo no es la generación de lenguaje, sino el modelado del mundo (world model) en el espacio BEV (Bird's Eye View): predice conjuntamente la ocupación 3D futura y la nube de puntos LiDAR futura dentro de un espacio latente BEV compartido. Se distribuye como un conjunto de checkpoints de PyTorch (`.pth`) junto con un transformer denominado GenieDrive para la generación de vídeo de seis cámaras.
 
-El modelo aborda un problema clásico de la planificación y predicción en conducción autónoma: anticipar cómo evolucionará el entorno 3D (qué celdas de ocupación estarán libres u ocupadas) y cómo se verá ese entorno en un sensor LiDAR, en lugar de limitarse a predecir trayectorias o cajas 3D. La innovación declarada es el uso de un latente BEV compartido entre ambas modalidades, lo que permite generar ocupación y LiDAR de forma acoplada y coherente.
+El paquete incluye varios world models preentrenados sobre nuScenes (6 fotogramas, 12 fotogramas autorregresivo, variante con condicionamiento BEVLayout y variante ajustada con entradas STCOcc), una variante entrenada sobre Waymo, un tokenizador conjunto de ocupación y LiDAR (`occ_lidar_vae.pth`) y el transformer de vídeo `geniedrive_448x800.safetensors`, que depende del modelo base Wan2.1-Fun-V1.1-1.3B-Control de Alibaba PAI.
 
-La relevancia es acotada pero específica: se trata de un artefacto de investigación (0 descargas, 0 likes en el momento de la consulta, licencia no declarada en la ficha) con checkpoints para 6 y 12 fotogramas, variantes autorregresivas, condicionamiento por BEVLayout y una variante específica para Waymo. No es un modelo de lenguaje ni un modelo multimodal de propósito general: es un modelo del mundo para percepción y predicción en BEV.
+Es relevante por su enfoque unificado: en lugar de tratar la predicción de ocupación y la de LiDAR como tareas separadas, las integra en un mismo latente BEV, lo que facilita el pronóstico espacio-temporal conjunto para planificación y simulación en conducción autónoma. El repositorio ocupa 12,5 GB e incluye además datos auxiliares (anotaciones de nuScenes, arrays BEVLayout a 2 Hz y 12 Hz). No se trata de un modelo de lenguaje y no dispone de pipeline declarado en Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo del mundo en espacio latente BEV con tokenizador VAE conjunto de ocupación y LiDAR; variantes autorregresivas de 12 fotogramas |
+| Arquitectura | World model basado en transformer con espacio latente BEV compartido; tokenizador VAE conjunto de ocupación y LiDAR; transformer GenieDrive para generación de vídeo |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventanas de 6 y 12 fotogramas; paquetes de condición de 81 fotogramas a 12 Hz) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch en punto flotante; no se documentan cuantizaciones) |
-| Idiomas soportados | en (etiqueta de idioma de la ficha; el modelo no procesa texto) |
-| Licencia | no disponible en la ficha del modelo; los datos BEVLayout derivados de nuScenes son de uso no comercial bajo los términos de nuScenes |
-| Formato de pesos | `.pth` (PyTorch), con `SHA256SUMS` para verificación |
+| Longitud de contexto | no disponible (ventanas de 6 y 12 fotogramas en los checkpoints publicados) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (metadatos del repositorio) |
+| Licencia | no disponible (los datos BEVLayout derivados de nuScenes son de uso no comercial según los términos de nuScenes) |
+| Formato de pesos | `.pth` (PyTorch) y `.safetensors` (GenieDrive) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe un modelo del mundo que opera en un espacio latente BEV compartido y que predice de forma conjunta la ocupación 3D futura y la observación LiDAR futura. El paquete separa un tokenizador VAE conjunto de ocupación y LiDAR (`occ_lidar_vae.pth`) de los modelos del mundo propiamente dichos, que incluyen los parámetros del tokenizador. Hay checkpoints para ventanas de 6 fotogramas (`bev_world_6f.pth`, `bev_world_6f_stc.pth`, `bev_world_6f_waymo.pth`) y para 12 fotogramas en modo autorregresivo (`bev_world_12f_autoregressive.pth`) y con condicionamiento BEVLayout (`bev_world_12f_layout_autoregressive.pth`).
+LO-World se plantea como un modelo de mundo unificado: un tokenizador VAE conjunto (`occ_lidar_vae.pth`) codifica ocupación 3D y LiDAR en un latente BEV compartido, y sobre ese espacio se entrena un transformer que predice el futuro de forma autorregresiva. Los checkpoints publicados cubren ventanas de 6 fotogramas y de 12 fotogramas autorregresivas, con una variante adicional condicionada por BEVLayout (mapas de layout BEV a 2 Hz y paquetes opcionales a 12 Hz con 81 fotogramas por escena) y otra ajustada con entradas STCOcc. Existe además una variante entrenada sobre Waymo, lo que sugiere capacidad de generalización entre conjuntos de datos de conducción.
 
-No se detallan en la información proporcionada el número de parámetros, la composición exacta del dataset de entrenamiento, el número de tokens vistos, ni si hubo etapas de RLHF o DPO (poco probables en este dominio). Los datos de entrenamiento se apoyan en nuScenes (anotaciones de train/validación en `nus_infos/*.pkl`) y en Waymo para la variante correspondiente; las etiquetas de ocupación provienen de Occ3D y, para la variante STC, de predicciones STCOcc codificadas con el tokenizador publicado. Los paquetes de condición BEVLayout se ofrecen a 2 Hz y, opcionalmente, a 12 Hz con clips de 81 fotogramas para 700 escenas de entrenamiento y 150 de validación.
+El componente GenieDrive es un transformer para generar vídeo de seis cámaras a resolución 448 × 800, condicionado por RGB y semántica de escena, y requiere el modelo base Wan2.1-Fun-V1.1-1.3B-Control. Los world models se entrenan sobre nuScenes (con etiquetas Occ3D y datos LiDAR originales que el usuario debe descargar por separado), y el repositorio proporciona infos de anotaciones de nuScenes, arrays BEVLayout y paquetes de condiciones a 12 Hz para 700 escenas de entrenamiento y 150 de validación. No se especifican en la información disponible el número de tokens de entrenamiento ni detalles sobre RLHF o DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- Predicción conjunta de ocupación 3D futura y LiDAR futuro en un latente BEV compartido.
-- Predicción multi-fotograma: ventanas de 6 fotogramas y generación autorregresiva de 12 fotogramas.
-- Condicionamiento por BEVLayout para las variantes layout-autorregresivas.
-- Soporte de entradas de ocupación provenientes de STCOcc en la variante `bev_world_6f_stc.pth`.
-- Variante específica entrenada sobre Waymo (`bev_world_6f_waymo.pth`).
-- Tokenización y reconstrucción de ocupación y LiDAR mediante el VAE conjunto.
-- No soporta tool calling, function calling, agentes, texto, visión genérica ni audio.
+- Predicción conjunta de ocupación 3D futura y nube de puntos LiDAR futura en un espacio latente BEV compartido.
+- Pronóstico multi-fotograma: ventanas de 6 fotogramas y generación autorregresiva de 12 fotogramas.
+- Condicionamiento por BEVLayout para incorporar información de layout del entorno.
+- Ajuste con entradas STCOcc para integrar predicciones de ocupación de un modelo externo.
+- Generalización a distintos conjuntos de datos: checkpoints específicos para nuScenes y Waymo.
+- Generación de vídeo multivista de seis cámaras a 448 × 800 mediante GenieDrive, con salida en MP4 por cámara y GIF surround-view.
+- Tokenización conjunta de ocupación y LiDAR mediante VAE.
+- No soporta tool calling, function calling, agentes ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Predicción de ocupación futura para planificación de trayectorias: el modelo genera mapas de ocupación 3D a varios fotogramas vista, lo que permite a un planificador evaluar el espacio libre futuro antes de emitir una trayectoria.
-- Simulación de sensor LiDAR para aumento de datos: a partir de una secuencia BEV, el modelo puede generar observaciones LiDAR futuras coherentes con la ocupación predicha, útil para entrenar detectores con datos sintéticos.
-- Evaluación de modelos de percepción en escenarios contrafactuales: el condicionamiento por BEVLayout permite alterar la disposición del entorno y observar cómo cambia la predicción conjunta de ocupación y LiDAR.
-- Investigación en modelos del mundo para conducción autónoma: sirve como base para comparar estrategias de predicción en espacio latente frente a predicción en espacio de observación.
-- Predicción autorregresiva a horizonte largo: la variante de 12 fotogramas autorregresiva permite estudiar la degradación de la coherencia al extender el horizonte de predicción.
-- Transferencia entre datasets: la variante Waymo permite evaluar la generalización de la arquitectura y del tokenizador entre nuScenes y Waymo.
-- Integración en pipelines de percepción con STCOcc: la variante `bev_world_6f_stc.pth` acepta predicciones STCOcc como entrada, lo que permite encadenar un detector de ocupación existente con el modelo del mundo.
+- Simulación y validación de percepción en conducción autónoma: generar ocupación 3D y LiDAR futuros para escenas de nuScenes permite evaluar cómo respondería un planificador ante evoluciones plausibles del entorno sin necesidad de recoger datos reales.
+- Aumento de datos para entrenamiento de detectores: los world models de 6 y 12 fotogramas pueden producir secuencias sintéticas de ocupación y LiDAR que amplíen la diversidad de escenarios de entrenamiento, especialmente en situaciones poco frecuentes.
+- Predicción de ocupación para planificación de trayectorias: el checkpoint de 12 fotogramas autorregresivo proporciona pronósticos espacio-temporales que un módulo de planificación puede consumir para anticipar colisiones y obstáculos.
+- Condicionamiento por layout para mapas y entorno: la variante BEVLayout permite integrar información de estructura de la escena (carreteras, carriles) en la predicción, útil en pipelines que ya dispongan de mapas vectoriales o rasterizados.
+- Integración con modelos de ocupación existentes: el checkpoint ajustado con STCOcc permite reutilizar predicciones de un modelo de ocupación previo y propagarlas al futuro, encajando en arquitecturas modulares ya desplegadas.
+- Generación de vídeo multivista para inspección cualitativa: GenieDrive produce vídeos de seis cámaras a 448 × 800 que permiten revisar visualmente la coherencia de las predicciones y comunicar resultados en investigación.
+- Transferencia entre dominios: el checkpoint de Waymo permite evaluar el comportamiento del modelo en un conjunto de datos distinto al de entrenamiento principal, útil para estudiar generalización entre ciudades y sensores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 9,2 GB e incluye seis checkpoints, pero no se desglosa el tamaño por checkpoint ni el número de parámetros.
-- GPU recomendadas: no disponible. No se documentan requisitos de memoria ni GPUs validadas.
-- Cabe en GPU de consumo: no disponible; sin datos de parámetros ni de memoria pico no puede confirmarse.
-- Opciones de despliegue: inferencia mediante PyTorch con el repositorio de código asociado; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 12,5 GB e incluye múltiples checkpoints y datos auxiliares, por lo que el requisito depende del checkpoint concreto que se cargue.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tipo de tarea (ocupación 3D, LiDAR y generación de vídeo multivista) es razonable esperar requisitos de GPU de datacenter, pero no se confirma en la model card.
+- ¿Cabe en GPU de consumo? No disponible.
+- Opciones de despliegue: inferencia mediante el repositorio de código oficial (https://github.com/lzzzzzm/LO-World) con entornos Conda dedicados (`loworld-genie` para generación de vídeo). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entradas/salidas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LO-World | Modelo del mundo BEV con tokenizador VAE ocupación-LiDAR | Secuencias BEV a ocupación 3D y LiDAR futuros | No disponible | Pesos en Hugging Face, código en repositorio aparte |
-| OccWorld | Modelo del mundo de ocupación 3D | Secuencias a ocupación 3D futura | No disponible en esta ficha | Referencia de la literatura; no verificada aquí |
-| Cam4DOcc | Benchmark y modelos de predicción de ocupación 4D | Cámara a ocupación 4D | No disponible en esta ficha | Referencia de la literatura; no verificada aquí |
-
-No se dispone de datos de benchmarks ni de especificaciones verificadas de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación rigurosa con otras propuestas de world models para conducción autónoma.
 
 ## Limitaciones y advertencias
 
-- La ficha del modelo no declara licencia; el uso comercial queda sin autorización explícita y debe consultarse con el autor.
-- Los datos BEVLayout derivados de nuScenes están sujetos a los términos de nuScenes, que restringen el uso a investigación no comercial.
-- Es necesario descargar por separado los datos de sensores originales de nuScenes y las etiquetas Occ3D; el repositorio no los incluye.
-- La variante STC requiere predicciones STCOcc externas codificadas con el tokenizador publicado, lo que añade una dependencia de un enlace de Google Drive externo.
-- El modelo no procesa texto ni lenguaje natural; la etiqueta de idioma `en` de la ficha no implica capacidades lingüísticas.
-- No se documentan sesgos, tasas de alucinación ni métricas de error de predicción, por lo que no puede evaluarse su fiabilidad en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria conocida.
-- El código de inferencia y entrenamiento no está en el repositorio del modelo; se remite a un repositorio de código separado cuya URL no se especifica en la información disponible.
-- No se documentan requisitos de hardware ni tiempos de inferencia, lo que dificulta planificar un despliegue.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y los metadatos de idioma ("en") se refieren únicamente a la documentación.
+- Licencia del modelo no especificada en la información disponible; es imprescindible contactar con los autores antes de cualquier uso comercial.
+- Los datos BEVLayout derivados de nuScenes están restringidos a investigación no comercial según los términos de uso de nuScenes.
+- Requiere descargar por separado los datos de sensores originales de nuScenes y las etiquetas Occ3D; los modelos STCOcc necesitan además predicciones STCOcc externas codificadas con el tokenizador publicado.
+- GenieDrive depende del modelo base Wan2.1-Fun-V1.1-1.3B-Control, lo que añade una dependencia externa y requisitos adicionales de descarga y cómputo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de validación por parte de la comunidad.
+- Riesgo de alucinación en el sentido de predicciones futuras plausibles pero incorrectas: como todo world model generativo, puede producir evoluciones de escena que no se correspondan con la realidad física.
+- Sesgos potenciales derivados de los conjuntos de datos de entrenamiento (nuScenes y Waymo): condiciones meteorológicas, geográficas y de tráfico limitadas a las presentes en esos datasets.
+- No se documentan limitaciones específicas de contexto ni de idioma más allá de las anteriores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JimmyLiaoo/LO-World
-- Términos de uso de nuScenes: https://www.nuscenes.org/terms-of-use
+- Paper (arXiv): https://arxiv.org/abs/2611.11912
+- Código: https://github.com/lzzzzzm/LO-World
+- Modelo base de GenieDrive (Wan2.1-Fun-V1.1-1.3B-Control): https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-1.3B-Control
 - Predicciones STCOcc (Google Drive): https://drive.google.com/file/d/1dXB9mtROLWChycBZlhYIf_JBLshXogBs/view?usp=drive_link
+- Términos de uso de nuScenes: https://www.nuscenes.org/terms-of-use

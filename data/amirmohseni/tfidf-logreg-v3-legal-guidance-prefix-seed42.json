@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AmirMohseni (Amir Mohseni) - Hugging Face",
-      "url": "https://huggingface.co/AmirMohseni/datasets",
-      "snippet": "updated a model about 2 months ago Organizations"
-    },
-    {
-      "title": "AmirMohseni (Amir Mohseni) - Hugging Face",
-      "url": "https://huggingface.co/AmirMohseni/activity/all",
-      "snippet": "AmirMohseni &#x27;s activity All Models Datasets Spaces Buckets Papers Collections Community Posts Upvotes Likes Articles updated a model29 days ago"
-    },
-    {
-      "title": "Amir Mohseni",
-      "url": "https://amir-mohseni.github.io/",
-      "snippet": "Studied whether small language models can learn legal query routing from frontier-model annotations on real-world chatbot conversations. A 4B instruction-tuned model reached 91.2% agreement on legal-guidance routing; a Don&#x27;t-Know abstention option improved handling of borderline cases."
-    },
-    {
-      "title": "legal-ai-analytics/scripts/train_baseline_tfidf_logreg.py at main ...",
-      "url": "https://github.com/shubhampardule/legal-ai-analytics/blob/main/scripts/train_baseline_tfidf_logreg.py",
-      "snippet": "245 lines (204 loc) · 8.27 KB main legal-ai-analytics / scripts / train_baseline_tfidf_logreg.py Top Code Blame 245 lines (204 loc) · 8.27 KB Raw Edit and raw ..."
-    },
-    {
-      "title": "GitHub - ameer-qureshi/tfidf_logreg_text_classification",
-      "url": "https://github.com/ameer-qureshi/tfidf_logreg_text_classification/tree/main",
-      "snippet": "Contribute to ameer-qureshi/tfidf_logreg_text_classification development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

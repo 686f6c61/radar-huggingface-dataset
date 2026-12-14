@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Frontier AI LLMs, assistants, agents, services | Mistral",
-      "url": "https://mistral.ai/",
-      "snippet": "The most powerful AI platform for enterprises. Customize, fine-tune, and deploy AI assistants, autonomous agents, and multimodal AI with open models."
-    },
-    {
-      "title": "mistralai (Mistral AI_) - Hugging Face",
-      "url": "https://huggingface.co/mistralai/models",
-      "snippet": "Org profile for Mistral AI_ on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "SnapKitty — Download Center",
-      "url": "https://snapkittywest.github.io/download.html",
-      "snippet": "SnapKitty sovereign apps. Router, MyLaw, CARTO, Snap OS, KittyBrowse, BOB MCP."
-    },
-    {
-      "title": "Models - from cloud to edge | Mistral",
-      "url": "https://mistral.ai/models/",
-      "snippet": "The most powerful AI platform for enterprises. Customize, fine-tune, and deploy AI assistants, autonomous agents, and multimodal AI with open models."
-    },
-    {
-      "title": "SNAPKITTYWEST (SNAPKITTY COLLECTIVE) · GitHub",
-      "url": "https://github.com/SNAPKITTYWEST",
-      "snippet": "Specializing in: Agentic orchestration systems Recursive AI architectures Deterministic runtime design Embedded governance and observability Cryptography - SNAPKITTYWEST"
-    }
-  ]
+  "sources": []
 }

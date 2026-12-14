@@ -2,97 +2,100 @@
 
 ## Resumen
 
-MoGe-2 p150 es un paquete de despliegue del modelo MoGe-2 ViT-L con cabeza de normales, desarrollado originalmente por Microsoft Research y derivado del checkpoint `Ruicheng/moge-2-vitl-normal`. Resuelve el problema de la reconstruccion de geometria monoculo a partir de una sola imagen RGB: devuelve un mapa de puntos metrico en espacio de camara, profundidad metrica, normales de superficie unitarias, una mascara de validez y los parametros intrinsecos de camara (distancia focal y campo de vision) estimados a partir de la imagen. Es relevante porque combina escala metrica real con detalle geometrico fino, algo que los modelos de profundidad relativos no ofrecen.
+MoGe-2 p150 es un paquete de despliegue del modelo MoGe-2 ViT-L con cabeza de normales, desarrollado originalmente por Microsoft Research y publicado en este repositorio por el usuario changh95 para su ejecución sobre hardware Tenstorrent p150. El modelo resuelve el problema de la geometría monocular: a partir de una única imagen RGB estima un mapa de puntos 3D métrico en espacio de cámara, profundidad métrica, normales de superficie, una máscara de validez y los intrínsecos de la cámara (distancia focal y campo de visión). Es relevante porque combina escala métrica real con detalle de alta frecuencia, algo que la mayoría de estimadores monoculares no logran simultáneamente.
 
-La arquitectura combina un codificador DINOv2 ViT-L/14 de 309M parametros con un cuello convolucional y cuatro cabezas de prediccion (mapa de puntos, normales, mascara de validez y escala metrica), sumando 331M parametros totales. La imagen se coloca en un lienzo fijo de 1920x1080, lo que produce 1800 tokens de ViT con una rejilla de 32x57.
+La arquitectura parte de un codificador DINOv2 ViT-L/14 de 309M de parámetros, al que se añaden un cuello convolucional y cuatro cabezas específicas, sumando 331M de parámetros totales. La imagen se coloca en un lienzo fijo de 1920x1080 que produce 1800 tokens de ViT. El paquete no modifica los pesos originales: es una adaptación de inferencia para el acelerador Tenstorrent p150, con la decodificación de imagen, el ajuste al lienzo, la recuperación de la distancia focal y el desplazamiento de profundidad, y la codificación de salida ejecutándose en la CPU del host.
 
-Este repositorio concreto no contiene pesos nuevos: empaqueta los pesos originales sin modificar para ejecutarlos sobre hardware Tenstorrent p150 mediante `tt-model-manager`. La inferencia de la red corre en el chip, mientras que la decodificacion de imagen, el ajuste al lienzo, la recuperacion de distancia focal y el reescalado se ejecutan en la CPU del host.
+El interés práctico de esta ficha es doble: por un lado documenta las capacidades del modelo subyacente MoGe-2, y por otro describe un caso concreto de despliegue en hardware no convencional (aceleradores Tenstorrent), con su propio servidor HTTP y formato de petición/respuesta específico, distinto de una API de chat compatible con OpenAI.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DINOv2 ViT-L/14 (309M) + cuello convolucional + 4 cabezas (mapa de puntos, normales, mascara de validez, escala metrica) |
-| Parametros totales | 331M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada de una imagen en lienzo fijo 1920x1080 (1800 tokens ViT, rejilla 32x57) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
+| Arquitectura | Transformer ViT (DINOv2 ViT-L/14) con cuello convolucional y cuatro cabezas (mapa de puntos, normales, máscara de validez, escala métrica) |
+| Parámetros totales | 331M (309M del codificador ViT-L/14) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de una imagen sobre lienzo fijo 1920x1080 (1800 tokens de ViT) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | pesos originales de `Ruicheng/moge-2-vitl-normal` (revision `cb0e8bbd6b1e243589717c78e750b1ba4c093acf`), descargados al cache de HF; imagen Docker para el servidor; tamano del repo 9.8 GB |
+| Formato de pesos | no disponible en la información proporcionada; el paquete descarga los pesos de `Ruicheng/moge-2-vitl-normal` en la revisión `cb0e8bbd6b1e243589717c78e750b1ba4c093acf`; tamaño del repo 9.8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura MoGe-2: un codificador DINOv2 ViT-L/14 que extrae caracteristicas de la imagen, un cuello convolucional que las proyecta y cuatro cabezas que predicen en paralelo el mapa de puntos metrico en espacio de camara, las normales de superficie unitarias, la mascara de validez y la escala metrica. La imagen de entrada se ajusta a un lienzo canonico de 1920x1080 con relleno (letterbox) por defecto o estiramiento, generando 1800 tokens con una rejilla de 32x57. La red estima ademas la distancia focal y el campo de vision a partir de la propia imagen, y opcionalmente acepta un `fov_x` conocido para estimar solo el desplazamiento de profundidad.
+El modelo es un estimador de geometría monocular basado en un codificador DINOv2 ViT-L/14 de 309M de parámetros, seguido de un cuello convolucional y cuatro cabezas de predicción: mapa de puntos, normales de superficie, máscara de validez y escala métrica. La entrada es una imagen RGB que se normaliza a un lienzo canónico de 1920x1080 mediante letterboxing (opción `pad`, por defecto) o redimensionado directo (opción `stretch`), generando una rejilla de 32x57 tokens (1800 tokens de ViT). La salida se devuelve a la resolución de entrada e incluye profundidad métrica, puntos 3D en espacio de cámara, normales unitarias, máscara y intrínsecos estimados.
 
-Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada; la model card remite a la model card original y al repositorio `microsoft/MoGe` y al paper arXiv:2507.02546. Este repositorio en particular no modifica los pesos: solo los empaqueta para ejecucion en Tenstorrent p150 con `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1), con compilacion de kernels en el primer arranque que tarda varios minutos.
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas) no están disponibles en la información proporcionada; la model card remite explícitamente a la model card y repositorio originales de Microsoft Research para esos datos. La innovación destacable del trabajo original, según el título del paper, es la obtención de escala métrica precisa junto con detalles nítidos en la geometría estimada. En este paquete concreto, la particularidad es de despliegue: la red se ejecuta en el chip Tenstorrent p150 mientras el host CPU realiza el preprocesado y postprocesado (decodificación de imagen, ajuste al lienzo, recuperación de focal y desplazamiento de profundidad, redimensionado y codificación de salida).
 
 ## Capacidades
 
-- Estimacion de profundidad metrica a partir de una sola imagen RGB.
-- Generacion de mapas de puntos 3D metricos en espacio de camara.
-- Prediccion de normales de superficie unitarias.
-- Mascara de validez para descartar pixeles no fiables (por defecto, profundidad y puntos a `inf` y normal cero en pixeles invalidos).
-- Estimacion de intrinsecos de camara: distancia focal y campo de vision horizontal y vertical en grados.
-- Aceptacion opcional de `fov_x` conocido (entre 1 y 179 grados) para mejorar la estimacion del desplazamiento de profundidad.
-- Multiples formatos de salida: `npz` en base64 dentro del JSON, `npz_binary` como cuerpo de respuesta con metadatos en la cabecera `X-MoGe-Meta`, PNG de profundidad de 16 bits y normales y mascara de 8 bits, o JSON anidado para imagenes de hasta 512x512.
-- Ajuste configurable al lienzo: `pad` (letterbox, preserva relacion de aspecto) o `stretch`.
-- Reproyeccion opcional de los puntos a partir de la profundidad y los intrinsecos (`force_projection`).
-- Servidor HTTP propio con `POST /predict`, `GET /health` y `GET /info`; `GET /v1/models` es un stub y no hay API compatible con OpenAI Chat.
-- No soporta tool calling, agentes, razonamiento multi-turno ni capacidades linguisticas o de audio.
+- Estimación de profundidad métrica a partir de una única imagen RGB.
+- Generación de mapas de puntos 3D métricos en espacio de cámara.
+- Predicción de normales de superficie unitarias.
+- Generación de máscara de validez para píxeles no fiables.
+- Estimación de intrínsecos de cámara: distancia focal y campo de visión horizontal y vertical.
+- Aceptación opcional de un `fov_x` conocido (entre 1 y 179 grados), en cuyo caso solo se estima el desplazamiento de profundidad.
+- Múltiples formatos de salida: `npz` en base64 dentro del JSON, `npz_binary` como cuerpo de respuesta, PNG de 16 bits para profundidad y 8 bits para normales y máscara, y `json` con listas anidadas (limitado a imágenes de hasta 512x512 píxeles).
+- Re-proyección forzada de puntos a partir de profundidad e intrínsecos (opción `force_projection`, activada por defecto).
+- Servidor HTTP propio con endpoints `POST /predict`, `GET /health`, `GET /info` y un stub `GET /v1/models` (no es una API de chat).
+- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modo de pensamiento: es un modelo puramente visual y geométrico.
 
 ## Casos de uso
 
-- Anotacion de datasets de vision: procesar lotes de imagenes para generar profundidad metrica y normales como etiquetas o pseudoetiquetas en pipelines de entrenamiento de modelos 3D, aprovechando la escala metrica real.
-- Previsualizacion de escenas 3D: convertir una foto en un mapa de puntos con intrinsecos estimados para generar vistas preliminares de reconstruccion antes de un pipeline fotogrametrico completo.
-- Robotica y navegacion: obtener profundidad metrica y campo de vision de una camara monocular para planificacion de movimiento o evitacion de obstaculos en prototipos de investigacion.
-- Realidad aumentada: estimar normales de superficie y profundidad para colocar objetos virtuales con orientacion coherente sobre superficies reales.
-- Analisis offline de imagenes aereas o de interiores: medir distancias y geometria de escena con la mascara de validez para filtrar regiones poco fiables.
-- Evaluacion de hardware Tenstorrent: servir el modelo en p150 como banco de pruebas de despliegue de modelos de vision en aceleradores no GPU, con endpoint HTTP propio.
-- Extraccion de intrinsecos de camara: recuperar distancia focal y FOV de imagenes sin metadatos EXIF para calibrar reconstrucciones posteriores.
+- Anotación de datasets de visión 3D: el modelo genera mapas de puntos métricos y normales para imágenes individuales, lo que permite preetiquetar escenas y reducir el trabajo manual en la construcción de datasets de profundidad o geometría.
+- Previsualización de escenas 3D: a partir de una foto se obtiene una nube de puntos con escala métrica y normales, suficiente para generar vistas previas interactivas o prototipos de reconstrucción antes de recurrir a métodos multi-vista más costosos.
+- Análisis offline de imágenes de arquitectura o ingeniería: la estimación de intrínsecos y profundidad métrica permite medir distancias aproximadas y orientaciones de superficies en fotografías de obra o interiores, con la salvedad de que la escala depende de la calibración del modelo.
+- Realidad aumentada y sustitución de fondo: la profundidad y la máscara de validez permiten segmentar primer plano y fondo y colocar objetos virtuales con oclusión coherente en aplicaciones de prototipado.
+- Robótica y navegación asistida en prototipos: la profundidad métrica de una sola cámara RGB sirve como entrada para planificación de trayectorias o evitación de obstáculos en entornos controlados, evitando el coste de un sensor de profundidad dedicado.
+- Investigación en geometría monocular: el paquete facilita reproducir el modelo sobre hardware Tenstorrent p150 y comparar sus salidas con las de la implementación original en GPU, útil para estudios de portabilidad y eficiencia energética.
+- Evaluación de aceleradores Tenstorrent: sirve como caso de referencia de un modelo de visión desplegado con `tt-model-manager`, con métricas de latencia y compilación de kernels útiles para equipos que evalúan esa plataforma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas comparativas de métricas como MMLU, HumanEval o GSM8K (no aplicables a un modelo de geometría), ni métricas específicas de profundidad o normales. Tampoco se detallan cifras de latencia o throughput más allá de la mención a "Expected performance" para CPUs x86-64 con AVX2 y FMA, cuyos valores concretos no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Acelerador Tenstorrent p150 obligatorio (malla `P150`); no se contempla ejecucion en GPU en este paquete.
-- CPU host x86-64 con AVX2 y FMA (x86-64-v3) para las velocidades del lado host indicadas por el autor; en otras CPU el servidor usa una ruta mas lenta.
-- Docker y la CLI de Tenstorrent (`tt`), instalable con `uv tool install tenstorrent`, o bien `tt-model` directamente.
-- Primer arranque con compilacion de kernels para el dispositivo, que tarda varios minutos.
-- Tamano del repositorio: 9.8 GB; los pesos se descargan aparte al cache de Hugging Face.
-- Respuesta densa de aproximadamente 39 MB en `.npz` para una imagen de 1920x1080.
-- Latencia y throughput: no disponibles.
-- No cabe en GPU de consumo: requiere hardware Tenstorrent p150.
+- Acelerador Tenstorrent p150 obligatorio (malla `P150`); no se contempla ejecución en GPU convencional dentro de este paquete.
+- CPU host x86-64 con AVX2 y FMA (x86-64-v3) para la ruta rápida del host; en otras CPUs el servidor usa una ruta más lenta.
+- Docker necesario para el despliegue mediante `tt serve` o `tt-model serve`.
+- VRAM estimada para inferencia: no disponible (no aplica a GPU; el modelo corre en el chip p150).
+- GPU recomendadas: no aplica; el paquete está diseñado para hardware Tenstorrent.
+- ¿Cabe en GPU de consumo? No disponible para este paquete; el modelo original de 331M de parámetros sería manejable en GPUs de consumo, pero esta ficha documenta únicamente el despliegue en p150.
+- Opciones de despliegue: `tt serve changh95/moge-2-p150` (con Tenstorrent CLI instalado vía `uv tool install tenstorrent`) o `tt-model serve changh95/moge-2-p150`; el servidor escucha en el puerto 20000 o el siguiente libre.
+- La primera ejecución compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- Latencia y throughput estimados: no disponible.
+- Tamaño de respuesta: aproximadamente 39 MB en formato `npz` para una imagen de 1920x1080.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Salidas | Licencia | Hardware |
+| Modelo | Parámetros | Contexto / entrada | Salidas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MoGe-2 p150 (este) | 331M | 1 imagen RGB, lienzo 1920x1080 | Puntos metricos, profundidad, normales, mascara, intrinsecos | MIT | Tenstorrent p150 |
-| Ruicheng/moge-2-vitl-normal | 331M | 1 imagen RGB | Puntos metricos, profundidad, normales, mascara, intrinsecos | MIT | GPU convencional |
-| Alternativas de estimacion de profundidad monoculo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MoGe-2 p150 (este paquete) | 331M | Imagen única, lienzo 1920x1080 (1800 tokens) | Puntos métricos, profundidad, normales, máscara, intrínsecos | MIT | Hugging Face, requiere Tenstorrent p150 |
+| Ruicheng/moge-2-vitl-normal (original) | 331M | Imagen única | Mismos tipos de salida | MIT | Hugging Face, ejecución en GPU |
+| Otros estimadores monoculares (p. ej. Depth Anything, MiDaS) | no disponible en la información | Imagen única | Profundidad (relativa o métrica según variante) | no disponible | no disponible |
+
+La comparación con alternativas de la misma categoría no puede completarse con datos verificados en la información proporcionada; los modelos citados como ejemplo no cuentan aquí con especificaciones contrastadas. La diferencia principal de este paquete frente al checkpoint original es el backend de ejecución (Tenstorrent p150 frente a GPU) y la exposición mediante un servidor HTTP propio con formatos de salida específicos.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente de vision: no genera texto, no soporta chat, tool calling ni razonamiento multi-turno; `GET /v1/models` es un stub.
-- Dependencia de hardware especifico: solo funciona en Tenstorrent p150, lo que limita portabilidad y despliegue en infraestructura GPU convencional.
-- La primera ejecucion requiere compilar kernels, con varios minutos de espera.
-- La salida JSON anidada solo es valida para imagenes de hasta 512x512; para resoluciones mayores hay que usar `npz` o `npz_binary`.
-- Limites de entrada: imagenes de al menos 8x8 pixeles y como maximo 32 MB.
-- La estimacion de intrinsecos y escala metrica puede degradarse en escenas sin referencias de escala o con geometria ambigua; la mascara de validez debe usarse para filtrar pixeles no fiables.
-- Riesgo de artefactos en bordes, superficies reflectantes o transparentes, comun en modelos de geometria monoculo.
-- Sesgos: no disponibles en la informacion proporcionada.
-- Licencia MIT: permite uso comercial, pero conviene revisar la licencia del modelo base y del codigo `microsoft/MoGe`.
-- El paquete no incluye los pesos en la imagen Docker; requiere acceso a Hugging Face y cache local.
+- Modelo puramente visual: no procesa texto ni mantiene conversaciones; el endpoint `GET /v1/models` es un stub y no debe confundirse con una API de chat compatible con OpenAI.
+- Dependencia de hardware muy específica: requiere un acelerador Tenstorrent p150 y Docker; no es portable a GPU o CPU sin el trabajo de adaptación correspondiente.
+- La primera puesta en marcha implica compilación de kernels de varios minutos, lo que complica despliegues efímeros o autoescalado.
+- La ruta rápida del host exige CPU x86-64 con AVX2 y FMA; en otras CPUs el rendimiento del pre/postprocesado se degrada.
+- Formato de salida `json` limitado a imágenes de hasta 512x512 píxeles; para resoluciones mayores hay que usar `npz` o PNG.
+- Las respuestas `npz` pueden alcanzar unos 39 MB por imagen de 1920x1080, lo que impone requisitos de ancho de banda y memoria en el cliente.
+- La escala métrica es una estimación: sin un `fov_x` conocido, el modelo estima también la focal, lo que introduce incertidumbre adicional en las distancias absolutas.
+- La máscara de validez marca píxeles no fiables, pero no elimina el riesgo de geometría incorrecta en superficies reflectantes, transparentes o con texturas repetitivas.
+- No hay datos publicados de sesgos, robustez o evaluación cuantitativa en esta información; la model card remite al repositorio original para esos detalles.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del checkpoint base y de las dependencias (DINOv2, Tenstorrent CLI, Docker) antes de desplegar en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/changh95/moge-2-p150
+- Repositorio del modelo: https://huggingface.co/changh95/moge-2-p150
 - Modelo base: https://huggingface.co/Ruicheng/moge-2-vitl-normal
-- Paper MoGe-2: https://arxiv.org/abs/2507.02546
-- Repositorio de codigo: https://github.com/microsoft/MoGe
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Requisitos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Paper: https://arxiv.org/abs/2507.02546
+- Repositorio de Microsoft Research: https://github.com/microsoft/MoGe
+- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
+- Prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
 - Imagen de ejemplo: https://huggingface.co/changh95/moge-2-p150/resolve/main/media/source.png

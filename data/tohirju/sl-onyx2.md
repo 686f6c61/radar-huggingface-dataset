@@ -2,66 +2,90 @@
 
 ## Resumen
 
-El modelo Tohirju/sl-onyx2 es un modelo de lenguaje de aproximadamente 8.950 millones de parámetros publicado en Hugging Face por el usuario Tohirju. El repositorio está marcado con la etiqueta `qwen3_5_text`, lo que sugiere una posible base arquitectónica en la familia Qwen 3.5, aunque no se ha confirmado oficialmente. El modelo se distribuye en formato safetensors y su acceso está restringido (gated), lo que implica que los usuarios deben aceptar condiciones específicas antes de poder descargarlo.
+Tohirju/sl-onyx2 es un modelo de lenguaje publicado en Hugging Face por el usuario Tohirju, con un total de 8.953.803.264 parámetros según los metadatos del Hub (aproximadamente 9 mil millones). El tag de arquitectura `qwen3_5_text` indica que se trata de un modelo derivado o afinado de la familia Qwen 3.5 en su variante de texto, aunque no se dispone de documentación oficial que confirme la base exacta ni el proceso de entrenamiento. El repositorio ocupa 17,9 GB en formato safetensors.
 
-La información pública disponible es extremadamente limitada: no se especifican la arquitectura exacta, la longitud de contexto, los idiomas soportados, la licencia concreta (solo se indica "other") ni los datos de entrenamiento. El repositorio no presenta descargas ni valoraciones, y no se han publicado resultados de benchmarks ni documentación técnica adicional. A pesar de su tamaño considerable, la falta de transparencia y de métricas de rendimiento dificulta su evaluación objetiva para casos de uso en producción.
+El modelo está distribuido bajo una licencia genérica "other" y con acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos. No se han publicado resultados de benchmarks, idiomas soportados ni datos sobre el dataset de entrenamiento en la información disponible, y el repositorio no registra descargas ni interacciones, lo que sugiere una publicación reciente o de baja difusión.
+
+Por su tamaño y su linaje arquitectónico, el modelo se sitúa en la categoría de modelos de ~9B parámetros aptos para despliegue en una sola GPU de gama alta o en configuraciones cuantizadas sobre hardware de consumo. La ausencia de documentación técnica y de métricas publicadas limita seriamente su evaluación objetiva, por lo que cualquier adopción en producción debería ir precedida de una validación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta sugiere posible base Qwen 3.5, sin confirmar) |
+| Arquitectura | Transformer decoder-only (tag `qwen3_5_text`, derivado de la familia Qwen 3.5) |
 | Parametros totales | 8.953.803.264 (~8,95 B) |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible en el repositorio (solo pesos safetensors; cuantizaciones GGUF/AWQ no publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | other (requiere aceptar condiciones en Hugging Face) |
-| Formato de pesos | safetensors (según etiqueta) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo. La etiqueta `qwen3_5_text` podría indicar que se basa en la arquitectura de la serie Qwen 3.5, pero no hay confirmación oficial. Tampoco se dispone de datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO, etc.) o innovaciones técnicas específicas. El repositorio no incluye un modelo card detallado ni referencias a papers o documentación técnica.
+El tag `qwen3_5_text` sugiere una arquitectura transformer decoder-only heredada de Qwen 3.5 en su variante exclusivamente textual, sin módulo de visión. Con ~8,95 B de parámetros, el modelo encaja en el rango de modelos densos de tamaño medio-alto, aunque no se especifica si emplea atención completa, atención lineal o alguna variante híbrida. Tampoco se detalla la configuración de capas, cabezas de atención, dimensión oculta ni el vocabulario.
+
+No hay información publicada sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF, DPO o ajuste supervisado, ni sobre innovaciones técnicas como decodificación especulativa o modos de razonamiento extendido. El nombre "sl-onyx2" no aporta pistas documentadas sobre el propósito del ajuste, y el autor no incluye model card con detalles de entrenamiento en la información disponible.
 
 ## Capacidades
 
-No se dispone de información verificada sobre las capacidades del modelo. Dado su tamaño (~9B parámetros) y la etiqueta de texto, es plausible que pueda realizar tareas de generación de texto, razonamiento básico y posiblemente generación de código, pero estas afirmaciones son especulativas y no están respaldadas por documentación oficial. No se ha confirmado soporte para tool calling, agentes, visión, audio u otras modalidades.
+- Generación de texto autoregresiva, asumiendo el comportamiento estándar de la familia Qwen 3.5.
+- Razonamiento y respuesta a instrucciones: no confirmado por documentación del autor.
+- Generación de código: no confirmado.
+- Razonamiento matemático: no confirmado.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponible; el tag `_text` descarta visión.
+- Etiquetas think: no se documenta su uso en este repositorio concreto.
 
 ## Casos de uso
 
-No se pueden determinar casos de uso concretos y realistas debido a la ausencia de información sobre capacidades, rendimiento y licencia. Cualquier aplicación práctica requeriría primero una evaluación empírica del modelo en tareas específicas, así como la verificación de los términos de uso. Se recomienda no considerar este modelo para entornos de producción sin una validación previa exhaustiva.
+- Evaluación comparativa interna: dado que no hay benchmarks publicados, un uso razonable inicial es medir el modelo frente a la base Qwen 3.5 en tareas propias (resumen, clasificación, extracción) para determinar si el ajuste aporta valor.
+- Prototipado de asistentes conversacionales: con ~9 B de parámetros puede ejecutarse en una GPU única y servir como base para pruebas de diálogo multi-turno, siempre validando el comportamiento real del modelo.
+- Generación de texto asistida en dominios verticales: si el ajuste "sl-onyx2" estuviera orientado a un dominio concreto, podría emplearse para redacción especializada, aunque esto requiere verificación empírica.
+- Investigación sobre ajuste fino: útil como caso de estudio de modelos derivados de Qwen 3.5 con licencia "other" y acceso gated, para analizar prácticas de publicación y licenciamiento.
+- Despliegue en entornos con hardware limitado: al ser un modelo denso de ~9 B, cabe en GPUs de 24 GB en precisión reducida, lo que permite experimentación local con llama.cpp o vLLM si se generan cuantizaciones propias.
+- Base para fine-tuning adicional: el tamaño y el formato safetensors facilitan reentrenamiento con LoRA o QLoRA sobre datasets propios, sujeto a los términos de la licencia "other".
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos sobre MMLU, HumanEval, GSM8K u otras métricas estándar. Tampoco se han comparado sus resultados con modelos similares.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información específica sobre requisitos de hardware. Como referencia orientativa para un modelo de ~9B parámetros en formato safetensors, se estima:
-
-- VRAM necesaria para inferencia en FP16: aproximadamente 18-20 GB (sin cuantización).
-- Con cuantización INT8: alrededor de 10-12 GB; con INT4: 6-8 GB (valores estimados, no confirmados).
-- GPU recomendadas: tarjetas con al menos 24 GB de VRAM (RTX 3090/4090, A10G, A100) para FP16; GPUs de 12-16 GB podrían funcionar con cuantización.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI, siempre que el formato de pesos sea compatible (safetensors es compatible con la mayoría de frameworks).
-- Latencia y throughput: no disponibles.
-
-Estas cifras son estimaciones genéricas basadas en el tamaño del modelo y no en datos oficiales.
+- VRAM estimada para inferencia en FP16/BF16: en torno a 18 GB solo para pesos, más overhead de KV cache; requiere GPU de 24 GB o superior (RTX 3090/4090, A10G, L4, A100 40 GB).
+- VRAM estimada en cuantización de 8 bits: ~9-10 GB de pesos, viable en RTX 4080/4090 con margen para contexto moderado.
+- VRAM estimada en cuantización de 4 bits: ~5-6 GB de pesos, cabe en GPUs de consumo de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB), con contexto limitado.
+- GPU recomendadas para producción: A100 40/80 GB, H100, L40S para FP16 con contexto largo; RTX 4090 para prototipos.
+- Opciones de despliegue: vLLM, TGI y SGLang para serving con safetensors; llama.cpp/Ollama requieren convertir los pesos a GGUF, ya que el repositorio no incluye cuantizaciones.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables de la misma categoría (mismo tamaño y tarea) con los que se pueda establecer una comparación objetiva, dado que no hay información sobre el rendimiento de este modelo.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Tohirju/sl-onyx2 | ~8,95 B | no disponible | other (gated) | Hugging Face, acceso restringido | Sin benchmarks ni model card detallada |
+| Qwen 2.5 7B Instruct | ~7,6 B | 32.768 tokens (configuración típica) | Apache 2.0 (variantes) | Hugging Face, abierto | Base probable de la familia; benchmarks públicos |
+| Llama 3.1 8B Instruct | ~8 B | 128.000 tokens | Llama 3.1 Community License | Hugging Face, abierto | Referencia de código abierto con contexto largo |
+| Mistral 7B Instruct v0.3 | ~7,2 B | 32.768 tokens | Apache 2.0 | Hugging Face, abierto | Alternativa densa de tamaño similar |
+
+La comparación es aproximada: para sl-onyx2 no se dispone de contexto, licencia clara ni métricas, lo que impide una comparación rigurosa frente a estos modelos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles, pero al ser un modelo entrenado con datos no especificados, es probable que herede sesgos presentes en los datos de entrenamiento.
-- Riesgo de alucinación: no evaluado; se desconoce su fiabilidad factual.
-- Limitaciones de contexto e idioma: no especificadas; se desconoce la longitud máxima de contexto y los idiomas soportados.
-- Restricciones de licencia: la licencia "other" y el acceso restringido (gated) implican que el uso comercial y la redistribución pueden estar sujetos a condiciones particulares que deben revisarse antes de cualquier uso.
-- Caveat para producción: la ausencia total de documentación, benchmarks y soporte comunitario hace que este modelo no sea recomendable para entornos de producción sin una evaluación exhaustiva previa.
+- Ausencia total de model card técnica: no hay información sobre datos de entrenamiento, idiomas, contexto ni evaluación, lo que impide estimar sesgos y capacidades reales.
+- Riesgo elevado de alucinación no caracterizada: sin benchmarks ni evaluaciones publicadas, no es posible acotar la fiabilidad factual.
+- Licencia "other" con acceso gated: los términos comerciales no están estandarizados; es imprescindible revisar las condiciones aceptadas antes de cualquier uso en producción.
+- Idiomas no declarados: no se puede asumir un rendimiento multilingüe correcto sin pruebas propias.
+- Longitud de contexto desconocida: planificar el despliegue con un contexto conservador hasta verificarlo en la configuración del modelo.
+- Repositorio sin descargas ni likes y sin pipeline declarado: indica falta de validación por parte de la comunidad; tratar como modelo experimental.
+- Formato único safetensors: no hay GGUF, AWQ ni GPTQ publicados, por lo que la cuantización corre a cargo del usuario.
+- Posible deriva respecto a la base Qwen 3.5: el ajuste "sl-onyx2" podría degradar capacidades originales; conviene comparar contra la base antes de adoptarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tohirju/sl-onyx2
-- Otros modelos del mismo autor (sin relación confirmada): https://huggingface.co/Tohirju/sl-niobium, https://huggingface.co/Tohirju/sl-dolmen3
-
-No se han encontrado papers, blogs, demos o repositorios adicionales relacionados con este modelo.
+- Modelo en Hugging Face: https://huggingface.co/Tohirju/sl-onyx2
+- Perfil del autor: https://huggingface.co/Tohirju
+- Documentación de la familia Qwen (referencia arquitectónica): https://huggingface.co/Qwen
+- Repositorio oficial de Qwen: https://github.com/QwenLM/Qwen

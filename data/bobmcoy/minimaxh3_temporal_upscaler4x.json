@@ -23,9 +23,9 @@
     "base_model:finetune:George0667/MiniMax_Temporal_Upscaler",
     "region:us"
   ],
-  "likes": 8,
+  "likes": 22,
   "downloads_30d": 0,
-  "trending_score": 0,
+  "trending_score": 20,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 691529506,

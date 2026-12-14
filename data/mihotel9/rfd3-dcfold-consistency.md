@@ -2,92 +2,96 @@
 
 ## Resumen
 
-RFD3 DCFold Consistency es un repositorio de checkpoints experimentales de destilación (SiD, *Score-based Implicit Distillation*) aplicados al modelo de diseño de proteínas RFD3, orientados a la tarea de diseño de interacciones proteína-proteína (PPI). No se trata de un modelo base ni de los pesos oficiales del profesor RFD3 ni de RFD4-Proteina, sino de tres exportaciones de alumnos (*students*) entrenados hasta 1.000, 2.000 y 3.000 actualizaciones del optimizador, publicadas por el usuario mihotel9 con código asociado en el repositorio `fungloeng/rfd3-dcfold-consistency`.
+RFD3 DCFold Consistency es un conjunto de checkpoints experimentales de tipo "estudiante" (student) obtenidos mediante destilacion sobre el modelo profesor RFD3, orientado al diseno de proteinas y a la prediccion de interacciones proteina-proteina (PPI). El autor, mihotel9, publica tres exportaciones de inferencia correspondientes a 1.000, 2.000 y 3.000 actualizaciones de optimizador, entrenadas con la metodologia SiD (distillation) sobre la variante DCFold. No se trata de los pesos oficiales del profesor RFD3 ni de RFD4-Proteina, sino de artefactos de investigacion derivados de ellos.
 
-Cada fichero contiene únicamente el diccionario de estado `G` del alumno y el número de paso; se excluyen el modelo auxiliar `f_psi`, los estados del optimizador, los estados RNG, los datos de entrenamiento y la configuración cruda de la ejecución. Por tanto, estos checkpoints no permiten reanudar el entrenamiento completo ni funcionan de forma autónoma: el pipeline de inferencia actual sigue requiriendo el checkpoint oficial del profesor RFD3 para la configuración del modelo y componentes auxiliares.
+El modelo resuelve el problema de generar disenos de proteinas condicionados por una especificacion (design spec) mediante un muestreador de difusion con pasos de renoise, reciclado y control de sigma. Cada checkpoint contiene unicamente el diccionario de estado `G` del estudiante y el numero de paso, sin estados de optimizador, RNG ni configuracion de entrenamiento, por lo que no permiten reanudar el entrenamiento completo.
 
-El interés del artefacto es acotado y marcadamente de investigación: documenta un intento de escalado de destilación sobre RFD3 con evaluación exploratoria en 24 dianas (AF3) y resultados de pases estrictos de 1/24, 0/24 y 0/24 para 1.000, 2.000 y 3.000 actualizaciones respectivamente. El propio autor advierte que no hay un mejor checkpoint establecido ni evidencia de ventaja consistente sobre el profesor.
+Su relevancia actual es limitada y de caracter exploratorio: la evaluacion AF3 sobre 24 dianas con semilla 0 arroja 1/24, 0/24 y 0/24 pases estrictos para 1.000, 2.000 y 3.000 actualizaciones respectivamente, sin evidencia de ventaja consistente sobre el profesor. Es un modelo PyTorch personalizado, no un AutoModel de Transformers, con un repositorio de 58,1 GB que incluye checkpoints completos e historicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo PyTorch personalizado derivado de RFD3; no es un Transformers AutoModel) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | no disponible (modelo PyTorch personalizado de difusion para diseno de proteinas, derivado de RFD3) |
+| Parametros totales | no disponible (697 tensores por exportacion) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (no aplica en el sentido de LLM; condicionado por design spec) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (segun metadatos del repositorio) |
-| Licencia | no disponible (sujeto a los terminos upstream de RFD3; la model card no otorga licencia independiente) |
-| Formato de pesos | `.pt` (PyTorch pickle con diccionario `G` y `step`); tamano del repo 9,6 GB |
+| Idiomas soportados | en, zh (documentacion y model card) |
+| Licencia | no disponible (sujeto a los terminos upstream de RFD3; no se afirma licencia independiente) |
+| Formato de pesos | PyTorch `.pt` (pickle), state dict `G` + `step`; checkpoints completos con optimizador en `releases/20261106/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se enmarca en la familia RFD3 (diseño de proteínas por difusión) y emplea una técnica de destilación denominada SiD (destilación implícita basada en score) aplicada a la tarea PPI. Los tres checkpoints exportados corresponden a distintos momentos de un mismo proceso de entrenamiento: 1.000 actualizaciones en la ejecución "repaired-prefix Mix1000, 2026-10-17 r2" y 2.000 y 3.000 actualizaciones en una "scaling continuation" del 2026-10-21. No se dispone de información sobre el número de tokens, la composición del dataset ni la existencia de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo de difusion para diseno de proteinas derivado del profesor RFD3, con un estudiante entrenado mediante destilacion (SiD) en la variante DCFold. El estudiante se exporta como un state dict `G` de 697 tensores, acompanado del numero de paso de optimizador. El pipeline de inferencia utiliza un muestreador con parametros `--steps 48 --sampler renoise --sigma_max 160 --rho 7 --n_recycle 2`, lo que indica un esquema de difusion con renoise y reciclado de pasos.
 
-La exportación incluye 697 tensores por fichero, verificados uno a uno para igualdad exacta con el alumno original, y un `manifest.json` con tamaños, sumas SHA-256 y procedencia. El sampler existente acepta directamente el diccionario `G` exportado; la invocación de ejemplo usa 48 pasos, sampler `renoise`, `sigma_max 160`, `rho 7`, `n_recycle 2` y semilla 0, y requiere GPU compatible además del checkpoint del profesor. La verificación de la exportación se realizó en CPU y no se ejecutó una nueva inferencia end-to-end en GPU para esta publicación.
+El entrenamiento se realizo en tres fases: `student_step001000.pt` corresponde a la ejecucion "repaired-prefix Mix1000" del 2026-10-17 (r2); los checkpoints de 2.000 y 3.000 pasos corresponden a una continuacion de escalado del 2026-10-21. No se especifican el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO, ya que el dominio es diseno de proteinas y no modelado de lenguaje. Los ficheros de exportacion excluyen el modelo auxiliar `f_psi`, estados de optimizador, RNG, datos de entrenamiento y configuracion cruda. Ademas, se publican checkpoints completos con optimizador en `releases/20261106/blitz/final.pt`, `releases/20261106/dcfold/final.pt`, `releases/20261106/mix_u2000/` y `releases/20261106/mix_u3000/`, entrenados durante 2.000 actualizaciones.
 
 ## Capacidades
 
-- Diseño de proteínas condicionado, heredado del profesor RFD3, en el marco de la tarea PPI (interacciones proteína-proteína).
-- Generación de secuencias y backbones evaluada mediante ProteinMPNN (cuatro secuencias por backbone en la evaluación exploratoria).
-- Muestreo con sampler `renoise` y múltiples pasos de reciclado (`n_recycle`), configurable por CLI.
-- No hay evidencia publicada de tool calling, function calling, capacidades de agente ni razonamiento multi-paso.
-- No se documentan capacidades multilingües más allá de las etiquetas `en` y `zh` del repositorio.
-- No se documentan modos especiales (thinking, visión, audio) ni otras modalidades.
+- Generacion de disenos de proteinas condicionados por una especificacion (`design_spec.json`) mediante muestreo por difusion.
+- Prediccion y diseno de interacciones proteina-proteina (PPI) en la variante SiD-PPI.
+- Muestreo configurable con renoise, control de `sigma_max`, `rho`, numero de pasos y reciclado (`n_recycle`).
+- Exportacion de state dicts compatibles con el sampler existente del repositorio de codigo.
+- Inspeccion en CPU sin construccion del modelo (carga con `torch.load` y `weights_only=True`).
+- Soporte de checkpoints completos con estados de optimizador y RNG para recuperacion y reproducibilidad.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigación en destilación de modelos generativos de proteínas: usar los tres checkpoints para comparar el efecto del número de actualizaciones (1.000, 2.000, 3.000) sobre métricas continuas y pases estrictos en un protocolo AF3 de 24 dianas.
-- Reproducción de resultados de escalado: el repositorio de código incluye el documento `sid/docs/52_scaling_rfd3_final_results_20261022_cn.md` con el protocolo y resultados, lo que permite replicar la evaluación exploratoria con semilla 0.
-- Auditoría de exportaciones: cargar los `.pt` en CPU con `torch.load(..., weights_only=True)` para inspeccionar el diccionario `G`, el paso y el número de tensores, y verificar los checksums SHA-256 del `manifest.json`.
-- Estudio de consistencia entre destilación y profesor: comparar el comportamiento del alumno frente al checkpoint oficial RFD3 en el pipeline de muestreo, siempre que se disponga de los componentes auxiliares y del profesor.
-- Base para experimentos de continuación de escalado: los ficheros `releases/20261106/blitz/final.pt` y `releases/20261106/dcfold/final.pt` incluyen parámetros del alumno, optimizador, estados aleatorios y configuración de entrenamiento grabada, lo que facilita adaptaciones experimentales posteriores (no son implementaciones oficiales).
-- Diseño de proteínas de investigación con condicionamiento PPI: ejecutar el sampler con un `design_spec.json` propio para generar candidatos, asumiendo que los resultados no establecen actividad de unión experimental ni ventaja sobre el profesor.
+- Investigacion en destilacion de modelos de difusion para proteinas: comparar el estudiante SiD con el profesor RFD3 en las mismas dianas y especificaciones para medir la perdida de calidad por destilacion.
+- Reproduccion de experimentos de escalado: cargar los checkpoints de 1.000, 2.000 y 3.000 pasos con el sampler documentado para replicar la curva de metricas continuas observada.
+- Desarrollo de pipelines de diseno de proteinas de union (binder design): integrar el sampler en flujos internos que ya dispongan del checkpoint del profesor RFD3 como configuracion base.
+- Auditoria de artefactos de investigacion: verificar checksums SHA-256 y la igualdad exacta de los 697 tensores frente al estudiante original usando `manifest.json`.
+- Estudio de recuperabilidad de entrenamiento: usar los checkpoints completos de `releases/20261106/` para reanudar o analizar estados de optimizador y RNG en entornos controlados.
+- Docencia y formacion en protein design: servir como ejemplo practico de exportacion de estudiantes de difusion y de evaluacion AF3 sobre 24 dianas con ProteinMPNN.
+- Benchmarking de infraestructura de inferencia: medir latencia y consumo de GPU del sampler con distintos valores de `--steps` y `--n_recycle` en hardware compatible.
 
 ## Benchmarks y rendimiento
 
 | Evaluacion | 1.000 updates | 2.000 updates | 3.000 updates |
 |---|---|---|---|
-| AF3 exploratoria, pases estrictos (24 dianas) | 1/24 | 0/24 | 0/24 |
+| AF3 pases estrictos (24 dianas, semilla 0, 4 secuencias ProteinMPNN por backbone, MSA solo de diana, sin hotspot) | 1/24 | 0/24 | 0/24 |
 
-La evaluación usó semilla 0, cuatro secuencias ProteinMPNN por backbone y MSA solo de diana, sin condicionamiento por hotspot. El baseline de 2.000 actualizaciones mejoró algunas métricas continuas, pero la mejora no se sostuvo en 3.000 actualizaciones. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks comparables en la información disponible; estos resultados no establecen una ventaja consistente sobre el profesor ni actividad de unión experimental. La evaluación completa con hotspot emparejado sigue incompleta.
+Las metricas continuas mejoraron ligeramente en el checkpoint de 2.000 actualizaciones, pero la mejora no se mantuvo en 3.000. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican al dominio del modelo. La evaluacion completa con acondicionamiento por hotspot permanece incompleta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; la invocación de ejemplo requiere una GPU compatible y el repositorio pesa 9,6 GB.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; es un modelo PyTorch personalizado que se ejecuta mediante `sid/src/sid_ppi/sample.py` con `PYTHONPATH=sid/src`.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 58,1 GB e incluye checkpoints completos con optimizador; los exports `student_step*.pt` son mas pequenos pero su tamano exacto no se detalla.
+- GPU recomendadas: no disponible de forma explicita; la invocacion de ejemplo requiere "a compatible GPU" y el autor verifico la exportacion en CPU, sin ejecutar inferencia GPU end-to-end para esta release.
+- Cabe en GPU de consumo: no disponible; depende del tamano del modelo profesor RFD3, que debe cargarse junto al estudiante.
+- Opciones de despliegue: sampler propio del repositorio `fungloeng/rfd3-dcfold-consistency` (commit `aa06da4fe99c8ff30fb84c9089d8bbe2d10662a7`), con `PYTHONPATH=sid/src`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- La verificación de la exportación se hizo en CPU; no se ejecutó inferencia end-to-end en GPU para esta publicación.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RFD3 DCFold Consistency (estos students) | no disponible | no disponible | 1/24, 0/24, 0/24 pases estrictos en AF3 exploratoria | sujeta a terminos upstream de RFD3 | pesos `.pt` en Hugging Face, requiere profesor RFD3 |
-| RFD3 (profesor oficial) | no disponible | no disponible | no disponible en esta informacion | no disponible | checkpoint oficial requerido por el pipeline |
-| RFD4-Proteina | no disponible | no disponible | no disponible en esta informacion | no disponible | no incluido en este repositorio |
+| RFD3 DCFold Consistency (este) | no disponible (697 tensores por export) | no aplica | 1/24, 0/24, 0/24 pases estrictos AF3 | no disponible (sujeto a upstream RFD3) | Hugging Face, repo de 58,1 GB |
+| RFD3 (profesor) | no disponible | no aplica | Referencia de comparacion; no se publican cifras en esta informacion | terminos upstream RFD3 | Requerido por el pipeline de inferencia |
+| RFD4-Proteina | no disponible | no aplica | no disponible | no disponible | Mencionado como pesos oficiales distintos |
+| Otros estudiantes SiD del mismo proyecto (`releases/20261106/blitz`, `dcfold`) | no disponible | no aplica | 2.000 updates; sin claim de exito AF3 | sujeto a upstream RFD3 | Hugging Face |
 
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría.
+No se dispone de datos suficientes para comparar con alternativas externas de diseno de proteinas (por ejemplo, ProteinMPNN, RFdiffusion u otras) mas alla de las mencionadas en la model card.
 
 ## Limitaciones y advertencias
 
-- Son checkpoints experimentales de alumnos, no los pesos oficiales del profesor RFD3 ni de RFD4-Proteina; no hay un mejor checkpoint establecido.
-- Los ficheros contienen solo `G` y `step`; no permiten reanudar el entrenamiento completo (faltan `f_psi`, optimizador, RNG, datos y configuración cruda).
-- El pipeline de inferencia sigue requiriendo el checkpoint oficial del profesor RFD3 para configuración y componentes auxiliares.
-- Evaluación muy limitada: 24 dianas, semilla 0, sin condicionamiento por hotspot; la evaluación completa con hotspot emparejado está incompleta.
-- Los resultados no establecen ventaja consistente sobre el profesor ni actividad de unión experimental.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Licencia: no se otorga licencia independiente; rigen los términos upstream de RFD3, y la disponibilidad pública del repositorio no sustituye dichos términos.
-- Los ficheros `releases/20261106/*/final.pt` son pickles PyTorch que deben cargarse solo desde una fuente de confianza.
-- No confundir estas ejecuciones con la serie anterior `update_scaling_20261012`.
+- Artefactos de investigacion sin mejor checkpoint establecido: los tres exports son experimentales y no se declara ninguno como superior.
+- Resultados de evaluacion muy debiles: 1/24, 0/24 y 0/24 pases estrictos AF3, sin ventaja consistente sobre el profesor.
+- La mejora en metricas continuas a 2.000 updates no se sostiene a 3.000, lo que sugiere inestabilidad en el escalado.
+- Evaluacion incompleta: falta la evaluacion completa con acondicionamiento por hotspot y no hay evidencia de actividad de union experimental.
+- Los exports no permiten reanudar el entrenamiento (sin `f_psi`, optimizador, RNG ni configuracion).
+- Requieren el checkpoint oficial del profesor RFD3 para configuracion y componentes auxiliares, no incluido en el repositorio.
+- Los ficheros `.pt` son pickles de PyTorch: deben cargarse solo desde fuentes de confianza.
+- Licencia no explicitada: el uso comercial queda sujeto a los terminos upstream de RFD3; la disponibilidad publica no sustituye dichos terminos.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma en el sentido de LLM, ya que el dominio es diseno de proteinas.
+- No se ejecuto inferencia GPU end-to-end para esta release; la verificacion fue en CPU.
+- No confundir con la serie anterior `update_scaling_20261012` ni con los checkpoints historicos en `releases/20261106/legacy_runs/`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mihotel9/rfd3-dcfold-consistency
-- Repositorio de código: https://github.com/fungloeng/rfd3-dcfold-consistency
-- Commit de referencia: `aa06da4fe99c8ff30fb84c9089d8bbe2d10662a7`
-- Documento de resultados de escalado: `sid/docs/52_scaling_rfd3_final_results_20261022_cn.md`
-- Documento de reproducibilidad y recuperación: https://github.com/fungloeng/rfd3-dcfold-consistency/blob/sid-ppi-online-20260929/sid/docs/REPRODUCIBILITY_AND_RECOVERY_CN.md
+- Hugging Face: https://huggingface.co/mihotel9/rfd3-dcfold-consistency
+- Repositorio de codigo: https://github.com/fungloeng/rfd3-dcfold-consistency
+- Documento de recuperacion y reproducibilidad: https://github.com/fungloeng/rfd3-dcfold-consistency/blob/sid-ppi-online-20260929/sid/docs/REPRODUCIBILITY_AND_RECOVERY_CN.md
+- Documento de resultados de escalado (referenciado en la model card): `sid/docs/52_scaling_rfd3_final_results_20261022_cn.md` en el repositorio de codigo
+- Licencia upstream RFD3 incluida como `RFD3_UPSTREAM_LICENSE.md` en el repositorio de Hugging Face

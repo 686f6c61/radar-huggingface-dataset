@@ -2,91 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-mlx es una version cuantizada a 4 bits en formato MLX del modelo AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, que a su vez es un ajuste fino (fine-tune) sin censura de Qwen/Qwen4-35B-A3B. El autor de esta conversion es el usuario de Hugging Face changliu8541, que se ha limitado a transformar los pesos bf16 originales a cuantizacion afin de 4 bits (grupo de 64, 4,505 bits por peso de media) sin modificar los pesos mas alla de la cuantizacion. El resultado es un checkpoint de aproximadamente 29 GB pensado para ejecutarse en Apple Silicon mediante la libreria MLX.
+Qwen4-35B-A3B-Uncensored-mlx es una cuantizacion de 4 bits en formato MLX del modelo AtomicChat/Qwen4-35B-A3B-Uncensored, un ajuste fino sin censura del Qwen4-35B-A3B de Alibaba. El modelo original emplea una arquitectura Mixture of Experts (MoE) con 35 000 millones de parametros totales y aproximadamente 3 000 millones activos por token, segun la denominacion A3B del nombre. Esta version la publica el usuario changliu8541 y esta pensada especificamente para ejecucion en Apple Silicon mediante el framework MLX.
 
-El modelo pertenece a la familia Qwen4 y emplea una arquitectura MoE (mixture of experts) con el identificador interno `qwen4_moe`, con 55.518.000.128 parametros totales segun el recuento real de safetensors (el nombre comercial indica 35B-A3B, es decir, aproximadamente 35 mil millones de parametros con unos 3 mil millones activos por token, aunque el recuento del fichero de pesos es superior). Es un modelo exclusivamente de texto en esta conversion: la torre de vision del modelo original no esta soportada por el cargador de MLX.
+El checkpoint contiene unicamente los pesos de texto en cuantizacion afin de 4 bits con tamano de grupo 64 (4,505 bits por peso de media), lo que resulta en un repositorio de 31,26 GB. No se han modificado los pesos mas alla de la cuantizacion. Esta orientado a generacion de texto conversacional y, por su origen "uncensored", a usos donde se busca menor filtrado de contenido respecto al modelo base original.
 
-Su relevancia es practica: permite ejecutar un modelo de tipo MoE de gran tamano en un Mac de gama alta (probado en un M3 Max de 128 GB con unos 67 tokens/s de generacion y 31 GB de memoria pico), algo que seria inviable con los pesos en bf16. La limitacion principal es de madurez del ecosistema: la version publicada de mlx-lm (0.32.2 y anteriores) no soporta aun la arquitectura `qwen4_moe`, por lo que es necesario instalar una rama concreta del pull request abierto.
+Su relevancia practica es doble: por un lado, permite ejecutar un MoE de 35B en un Mac de gama alta (se reportan unos 67 tokens/s en un M3 Max con 128 GB); por otro, ejemplifica el flujo de cuantizacion MLX para arquitecturas MoE recientes. La principal advertencia es que la version estable de mlx-lm no soporta aun la arquitectura `qwen4_moe`, por lo que requiere una rama especifica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (identificador `qwen4_moe`, familia Qwen4) |
-| Parametros totales | 55.518.000.128 (segun safetensors) |
-| Parametros activos | aproximadamente 3B (denominacion A3B del nombre comercial; no confirmado en la model card) |
+| Arquitectura | Transformer MoE (qwen4_moe) |
+| Parametros totales | 35B (segun denominacion; alcance del recuento sin verificar) |
+| Parametros activos | ~3B (segun denominacion A3B; sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afin, group size 64 (4,505 bits por peso de media) |
+| Tipos de cuantizacion | 4-bit afin, group size 64 (4,505 bits/peso de media) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), repo de 31,3 GB, checkpoint de aproximadamente 29 GB |
+| Formato de pesos | MLX safetensors (4-bit) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos (MoE) de la familia Qwen4, con el identificador de arquitectura `qwen4_moe` que MLX debe reconocer explicitamente. El modelo base Qwen/Qwen4-35B-A3B se distribuye con pesos en bf16 y safetensors; sobre el se aplico un fine-tune sin censura por parte de AtomicChat, y finalmente changliu8541 realizo la conversion a MLX con cuantizacion de 4 bits mediante `mlx_lm.convert` (MLX 0.32.5 y mlx-lm en el commit `7b35ab5` de la rama `qwen4-moe`). No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
+El modelo subyacente es un transformer con mezcla de expertos (MoE) de la familia Qwen4, identificado en el repositorio con la arquitectura `qwen4_moe`. La variante A3B implica activacion de aproximadamente 3 000 millones de parametros por token sobre un total de 35 000 millones, lo que reduce el coste computacional de inferencia manteniendo la capacidad del modelo completo. Esta version concreta es una cuantizacion: se convirtio desde el checkpoint bf16 en safetensors del modelo AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF mediante `mlx_lm.convert` con 4 bits y grupo 64, usando MLX 0.32.5 y mlx-lm en el commit `7b35ab5` de la rama `qwen4-moe`. No se alteraron los pesos mas alla de la cuantizacion.
 
-La innovacion tecnica destacable de esta ficha no esta en el modelo sino en el proceso de conversion: la cuantizacion afin de 4 bits con grupo de 64 reduce el peso a unos 29 GB manteniendo un ratio de 4,505 bits por peso, lo que hace viable la inferencia en memoria unificada de Apple Silicon. El modelo incluye un tokenizer custom en Python (`tokenization_qwen4.py`, copiado sin cambios del upstream) que exige `trust_remote_code=True` y que no funciona con la plantilla de chat automatica de mlx-lm, por lo que hay que escribir el formato de chat manualmente en el prompt y usar `--ignore-chat-template`. El modelo razona dentro de etiquetas think antes de dar la respuesta.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el ajuste fino "uncensored" empleo RLHF o DPO; la model card remite a la del modelo original para esos detalles. La innovacion tecnica destacable de esta publicacion es el propio pipeline de cuantizacion MLX aplicado a una arquitectura MoE reciente, junto con la inclusion de tokenizer de compatibilidad, `chat_template.jinja` y `preprocessor_config.json` para su uso en oMLX.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo produce cadenas de razonamiento internas (etiquetas think) antes de la respuesta final, segun la model card.
-- Razonamiento multi-paso: el formato de prompt documentado incluye la apertura de un bloque de razonamiento, lo que sugiere soporte de cadenas de pensamiento.
-- Codigo y matematicas: no confirmado explicitamente en la informacion disponible, aunque es esperable en la familia Qwen4; no se aportan datos.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente: no disponible en la informacion proporcionada.
-- Multilingue: no disponible; la model card no declara idiomas.
-- Vision: no soportada en esta conversion MLX (la torre de vision no la carga el loader de MLX).
-- Audio: no disponible.
-- Sin censura: el fine-tune upstream esta etiquetado como "uncensored", lo que implica ausencia de rechazos alineados, con los riesgos asociados.
+- Generacion de texto conversacional en modo chat, con plantilla de chat incluida (`chat_template.jinja`).
+- Soporte de modo thinking configurable mediante `--chat-template-config '{"enable_thinking":false}'` en mlx-lm.
+- Comportamiento "uncensored": menor filtrado de contenido respecto al modelo base original (ver limitaciones).
+- Arquitectura MoE que activa ~3B parametros por token, con mayor eficiencia de inferencia que un denso de 35B.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision y audio: no soportados (checkpoint de solo texto).
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: ejecutar un MoE de gran tamano en un Mac Studio o MacBook Pro con memoria unificada suficiente (probado en M3 Max de 128 GB a unos 67 tokens/s), usando MLX como runtime nativo y evitando GPUs dedicadas.
-- Prototipado de razonamiento con cadenas de pensamiento: el modelo genera bloques de razonamiento internos, util para experimentar con tecnicas de prompting que separan el razonamiento de la respuesta final en entornos de investigacion locales.
-- Generacion de texto creativo sin restricciones de alineacion: el fine-tune sin censura permite explorar generacion de ficcion, dialogos o contenido que los modelos alineados rechazan; requiere revision humana obligatoria antes de cualquier publicacion.
-- Evaluacion comparativa de cuantizaciones: al ser una conversion 4-bit de un modelo mayor, sirve para medir la perdida de calidad frente al bf16 original en tareas concretas de razonamiento o generacion.
-- Desarrollo de herramientas sobre mlx-lm: el modelo depende de una rama no fusionada del pull request de mlx-lm, por lo que es un caso de prueba realista para validar soporte de nuevas arquitecturas MoE en el ecosistema MLX.
-- Experimentacion en investigacion de alineacion: comparar el comportamiento del modelo sin censura frente a su base alineada permite estudiar sesgos, rechazos y derivas de contenido en entornos controlados.
-- Despliegue en pipelines de generacion de texto por lotes: con 29 GB de pesos y una velocidad de decodificacion de decenas de tokens por segundo, es adecuado para tareas offline de resumen o reescritura en maquinas Apple de gama alta.
+- Inferencia local en Apple Silicon: ejecutar un MoE de 35B en un Mac con memoria unificada suficiente (probado en M3 Max de 128 GB a ~67 tokens/s), sin GPU dedicada.
+- Prototipado de asistentes conversacionales en escritorio: usar el modelo con oMLX u mlx-lm para chats multi-turno en local, aprovechando la plantilla de chat incluida.
+- Investigacion sobre cuantizacion MoE: servir como referencia reproducible del flujo `mlx_lm.convert` con 4 bits y grupo 64 sobre una arquitectura `qwen4_moe`.
+- Generacion de texto sin filtrado para estudios de seguridad y alineamiento: analizar el comportamiento de una variante "uncensored" frente al modelo base en tareas de red teaming controlado.
+- Evaluacion de pipelines MLX en produccion interna: medir throughput y memoria pico (31 GB reportados) para dimensionar despliegues en hardware Apple.
+- Desarrollo y pruebas de integracion con mlx-lm: validar la rama `qwen4-moe` (PR #2140) y la compatibilidad de tokenizer y plantillas antes de adoptar la version estable.
+- Experimentacion con modo thinking activado/desactivado: comparar calidad y latencia segun `enable_thinking` en tareas de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento documentada es de inferencia: aproximadamente 67 tokens/s de generacion y 31 GB de memoria pico en un Apple M3 Max de 128 GB.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos de rendimiento aportados son de inferencia en hardware concreto:
+
+| Metrica | Valor |
+|---|---|
+| Hardware de prueba | Apple M3 Max, 128 GB |
+| Velocidad de generacion | ~67 tokens/s |
+| Memoria pico | 31 GB |
+| Tamano del checkpoint | 31,26 GB (29,11 GiB) |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 29 GB de pesos en 4 bits; la model card reporta 31 GB de memoria pico durante la generacion en un M3 Max de 128 GB.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia (probado en M3 Max de 128 GB). No hay datos de ejecucion en A100, H100 o RTX 4090 para este checkpoint MLX.
-- Cabe en GPU consumer: no hay datos; en el ecosistema MLX el requisito es memoria unificada de al menos unos 32 GB libres, lo que apunta a configuraciones de 64 GB o superiores para trabajar con margen.
-- Opciones de despliegue: MLX con mlx-lm (rama del PR #2140 en el commit `7b35ab57159442082a64f0a8282ea61b4940cd17`), con `tiktoken` y `xgrammar` instalados y `trust_remote_code=True`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta conversion.
-- Latencia y throughput: aproximadamente 67 tokens/s de generacion en M3 Max de 128 GB; sin datos de latencia de prefill ni de throughput en lote.
+- VRAM/memoria estimada: el checkpoint ocupa 31,26 GB; se reporta un pico de 31 GB de memoria en inferencia. En Apple Silicon se usa memoria unificada.
+- GPU recomendadas: Apple Silicon de gama alta con memoria unificada amplia (probado en M3 Max de 128 GB). Para GPUs NVIDIA no se proporcionan datos; el formato MLX esta orientado a Apple Silicon.
+- Cabe en consumer GPU: no hay datos para GPUs de consumo NVIDIA; en Apple Silicon requiere equipos con memoria unificada suficiente (referencia: M3 Max 128 GB).
+- Opciones de despliegue: oMLX 0.8.5 (con loader Qwen4, Trust Remote Code desactivado) y mlx-lm (requiere la rama del PR #2140 con el commit `7b35ab5`; la version estable 0.32.2 y anteriores no soportan `qwen4_moe`).
+- Latencia y throughput: ~67 tokens/s de generacion en M3 Max 128 GB; sin datos de latencia de prefill ni de otras plataformas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-mlx (esta ficha) | 55.518.000.128 totales (A3B activos) | no disponible | 4 bits MLX | Apache 2.0 | Hugging Face, requiere rama de mlx-lm |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (upstream) | mismos pesos que el modelo base | no disponible | GGUF (cuantizaciones no detalladas) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base original) | 35B-A3B (denominacion comercial) | no disponible | bf16 safetensors | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Uncensored-mlx (este) | 35B totales / ~3B activos | no disponible | 4-bit MLX | Apache 2.0 | Hugging Face, formato MLX |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B totales / ~3B activos | no disponible | GGUF (upstream) | Apache 2.0 | Hugging Face, formato GGUF |
+| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos | no disponible | bf16 (original) | Apache 2.0 | Hugging Face, safetensors |
 
-No se dispone de datos de benchmarks ni de contexto declarado para ninguno de los tres, por lo que la comparacion se limita a formato, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: el fine-tune upstream elimina los rechazos alineados, por lo que puede generar contenido ofensivo, ilegal o danino; es imprescindible filtrar y revisar en cualquier uso con usuarios finales.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad; como todo modelo generativo, puede inventar hechos, citas o codigo incorrecto.
-- Soporte de ecosistema incompleto: la version publicada de mlx-lm no soporta `qwen4_moe`; hay que instalar una rama concreta de un pull request abierto, lo que implica riesgo de cambios incompatibles y falta de soporte oficial.
-- Tokenizer custom: requiere `trust_remote_code=True` y no funciona con la plantilla de chat automatica de mlx-lm; hay que escribir el formato de chat a mano.
-- Solo texto en esta conversion: la torre de vision del modelo original no esta soportada por el loader de MLX.
-- Contexto e idiomas no declarados: la model card no especifica longitud de contexto ni idiomas soportados, lo que dificulta planificar despliegues multilingues o con documentos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado por un modelo sin censura sigue sujeto a la legislacion aplicable y a las politicas de la plataforma de destino.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de comunidad ni de validacion independiente de la conversion.
+- La version estable de mlx-lm (0.32.2 y anteriores) no soporta la arquitectura `qwen4_moe`; es necesario instalar la rama del PR #2140 en el commit indicado.
+- El modelo es "uncensored": presenta menor filtrado de contenido, lo que implica riesgo de generar material inapropiado, ofensivo o danino; requiere evaluacion y salvaguardas propias en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se aportan datos de evaluacion al respecto.
+- Solo texto: no procesa imagenes ni audio.
+- Idiomas soportados no documentados en esta ficha; conviene validar el comportamiento multilingue antes de desplegar.
+- Longitud de contexto no disponible; no debe asumirse una ventana concreta sin consultar la model card del modelo original.
+- Formato MLX orientado a Apple Silicon; no es directamente desplegable en vLLM, TGI o llama.cpp sin conversion.
+- El recuento de parametros figura como no verificado en los metadatos; el tamano y los requisitos de memoria deben tomarse del checkpoint real (31,26 GB), no de la etiqueta 35B.
+- Licencia Apache 2.0 permite uso comercial, pero el caracter "uncensored" puede implicar obligaciones adicionales de moderacion segun el contexto de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/changliu8541/Qwen4-35B-A3B-Uncensored-mlx
-- Modelo base (GGUF sin censura): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base (GGUF): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio MLX: https://github.com/ml-explore/mlx
 - Pull request de soporte Qwen4 MoE en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2140
-- Rama de mlx-lm usada para la conversion: https://github.com/jundot/mlx-lm (commit `7b35ab57159442082a64f0a8282ea61b4940cd17`)
+- Rama de mlx-lm usada en la conversion: https://github.com/jundot/mlx-lm (commit `7b35ab57159442082a64f0a8282ea61b4940cd17`)

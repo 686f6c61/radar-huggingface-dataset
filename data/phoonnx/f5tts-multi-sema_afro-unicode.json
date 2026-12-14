@@ -69,7 +69,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 3804,
+  "downloads_30d": 3808,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -86,8 +86,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/f5tts-multi-sema_afro-unicode",
+  "renamed_at": "2026-12-14T06:21:36.488Z",
   "benchmarks": [],
   "sources": [
     {

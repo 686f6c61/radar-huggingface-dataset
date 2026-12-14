@@ -2,104 +2,103 @@
 
 ## Resumen
 
-`qwen3.5-4b-sob-extract-v1` es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario ashwinhegde19. Su proposito concreto es la extraccion de informacion estructurada: recibe un contexto largo (documentos, salida de OCR, transcripciones), una pregunta y un JSON Schema, y devuelve un objeto JSON que cumple estrictamente dicho esquema. El modelo esta entrenado y evaluado sobre el Structured Output Benchmark (SOB) de InterfazeAI.
+qwen3.5-4b-sob-extract-v1 es un ajuste fino mediante LoRA del modelo Qwen/Qwen3.5-4B, desarrollado por ashwinhegde19, especializado en extracción de información estructurada. El modelo recibe un contexto largo, una pregunta y un JSON Schema, y devuelve un objeto JSON que sigue estrictamente ese esquema, con valores extraídos únicamente del contexto proporcionado. Está entrenado y evaluado sobre el Structured Output Benchmark (SOB) de InterfazeAI.
 
-Se trata de un modelo decoder-only de tipo causal con arquitectura hibrida Gated DeltaNet, aproximadamente 4.200 millones de parametros en bf16, solo texto. Hereda la ventana de contexto de 262K tokens del modelo base, aunque los ejemplos de entrenamiento no superaron los 32K tokens. El ajuste LoRA (r=64) fue fusionado en los pesos base, por lo que el repositorio contiene un modelo bf16 listo para servir con vLLM o Transformers.
+La arquitectura subyacente es un transformer decoder-only híbrido con Gated DeltaNet, de aproximadamente 4.2B parámetros en bf16, heredando la ventana de contexto de 262K tokens del modelo base. El ajuste se realizó con SFT sobre adaptadores LoRA de rango 64, posteriormente fusionados en los pesos base. El modo de razonamiento (thinking) está desactivado por defecto en la plantilla de chat.
 
-Su relevancia radica en que aborda un problema muy especifico de produccion —la generacion de JSON fiable y fiel al contexto— con metricas declaradas muy altas en tasa de JSON valido (0,998) y cobertura de estructura (0,991), manteniendo una precision de valores del 0,855. No esta pensado para chat abierto, razonamiento general ni generacion de codigo.
+Su relevancia radica en que aborda un problema concreto de producción: convertir documentos, transcripciones u OCR en JSON conforme a esquema con alta fiabilidad estructural. En la prueba oficial de SOB (5.000 registros) obtiene una precisión de valor de 0,855 ponderada por dificultad y una tasa de JSON válido de 0,998, lo que lo hace adecuado para pipelines de extracción donde el fallo de formato es costoso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Decoder-only causal LM, hibrida Gated DeltaNet (segun model card) |
-| Parametros totales | 4.205.751.296 (aprox. 4,2B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262K tokens heredados del base; entrenamiento hasta ~32K |
-| Tipos de cuantizacion | No disponible (repo en bf16; el base admite cuantizaciones habituales, no confirmado para este ajuste) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only causal híbrido (Gated DeltaNet), solo texto |
+| Parámetros totales | ~4,2B |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262K tokens (heredada del base); entrenamiento con ejemplos de hasta ~32K tokens |
+| Tipos de cuantización | No disponible (pesos publicados en bf16; no se documentan otras cuantizaciones) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (modelo fusionado bf16) + adaptador LoRA en `lora_adapter/checkpoint-1226/` |
+| Formato de pesos | safetensors (modelo fusionado en bf16); adaptador LoRA en `lora_adapter/checkpoint-1226/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer causal decoder-only con arquitectura hibrida Gated DeltaNet segun la model card. Sobre esa base se aplico un ajuste fino supervisado (SFT) con LoRA de rango 64, cuyos pesos fueron posteriormente fusionados en el modelo base. El resultado es un unico checkpoint bf16 sin adaptadores separados, aunque el repositorio conserva el adaptador junto con estado de optimizador, scheduler y RNG para reanudar entrenamiento.
+El modelo parte de Qwen/Qwen3.5-4B, un LM causal decoder-only con arquitectura híbrida Gated DeltaNet, de unos 4,2B parámetros en bf16 y contexto nativo de 262K tokens. Sobre esa base se aplicó un ajuste supervisado (SFT) con LoRA de rango 64, cuyos pesos se fusionaron posteriormente en el modelo base para producir un checkpoint bf16 listo para servir con vLLM o Transformers.
 
-Todos los datos de entrenamiento proceden del dataset interfaze-ai/sob. El modelo se entrena y evalua con el formato de prompt propio de SOB: un system prompt fijo, seguido del contexto, la pregunta y el esquema JSON. La model card indica que el modo de razonamiento (thinking) esta desactivado por defecto mediante la plantilla de chat (`enable_thinking=false` salvo que se active explicitamente). No se especifica el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO; la informacion disponible solo confirma SFT con LoRA.
+Todos los datos de entrenamiento provienen del dataset interfaze-ai/sob (Structured Output Benchmark). El formato de prompt es fijo: un system prompt que impone reglas estrictas (solo JSON, sin markdown, sin texto adicional, campos requeridos obligatorios, `null` cuando el contexto no contiene la respuesta), seguido del contexto, la pregunta y el esquema. Los ejemplos de entrenamiento alcanzan hasta ~32K tokens. El autor documenta una corrección del 8 de diciembre de 2026: 13 de los 5.000 registros de test y 35 de los 500 de validación aparecían también en entrenamiento por solapamiento entre splits de SOB; sin ellos, la precisión de valor en test es 0,854 en lugar de 0,855. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Extraccion de valores desde texto largo hacia JSON conforme a un JSON Schema proporcionado por el llamante.
-- Generacion de JSON estricto: sin markdown, sin texto adicional, sin prefijos ni sufijos, segun las reglas del system prompt de SOB.
-- Manejo de campos desconocidos devolviendo `null` en lugar de inventar valores (faithfulness).
-- Cumplimiento de tipos de datos y campos requeridos del esquema (type safety y structure coverage).
-- Procesamiento de contextos largos (documentos, OCR, transcripciones) gracias a la ventana heredada de 262K tokens.
-- Modo thinking desactivado por defecto; no orientado a razonamiento abierto ni a chat conversacional general.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No dispone de capacidades de vision, audio ni tool calling declaradas.
+- Extracción de valores desde texto largo (documentos, salida de OCR, transcripciones) hacia JSON conforme a un JSON Schema proporcionado por el llamante.
+- Generación de JSON estrictamente válido: 0,998 de tasa de paso JSON y 0,998 de seguridad de tipos en la prueba oficial de SOB.
+- Cobertura de estructura y recall de rutas del esquema del 0,991, es decir, respeta las claves definidas y rellena los campos requeridos.
+- Fidelidad al contexto del 0,901: las respuestas se extraen del contexto y se devuelve `null` cuando el dato no está presente.
+- Manejo de contexto largo: ventana de 262K tokens, con entrenamiento sobre ejemplos de hasta ~32K tokens.
+- Modo thinking desactivado por defecto (`enable_thinking=false` en la plantilla de chat salvo que se active explícitamente).
+- No está ajustado para chat abierto, razonamiento general ni generación de código.
 
 ## Casos de uso
 
-- Extraccion de datos de facturas y documentos financieros: dado el texto de una factura (o su OCR) y un esquema con campos como emisor, CIF, importe y fecha, el modelo devuelve el JSON poblado, con `null` cuando un campo no aparece en el contexto.
-- Procesamiento de transcripciones de reuniones: a partir de una transcripcion larga y un esquema de acciones, decisiones y responsables, se obtiene una estructura JSON lista para insertar en un CRM o gestor de tareas.
-- Enriquecimiento de registros en pipelines ETL: el modelo actua como paso de normalizacion que transforma texto libre en filas estructuradas conformes a un esquema fijo, con alta tasa de JSON valido (0,998) que reduce reintentos en produccion.
-- Extraccion de entidades de contratos legales: con contexto de hasta decenas de miles de tokens, se pueden procesar clausulas extensas y extraer partes, fechas, importes y condiciones a un esquema predefinido.
-- Digitalizacion de formularios y documentos escaneados: combinado con un motor de OCR, convierte la salida textual en campos estructurados, usando `null` para campos ausentes y evitando alucinaciones segun la metrica de faithfulness (0,901).
-- Automatizacion de ingestion de curriculos: dado el texto de un CV y un esquema de candidato (nombre, experiencia, formacion, habilidades), se genera el JSON para alimentar un ATS.
-- Servicio interno de extraccion via API compatible con OpenAI: desplegado con vLLM y `--served-model-name`, se expone como endpoint que recibe contexto, pregunta y esquema, integrándose en flujos existentes sin cambios de cliente.
+- Extracción de campos de contratos y facturas: se envía el texto completo del documento junto con un esquema de campos (partes, fechas, importes, condiciones) y el modelo devuelve JSON listo para persistir, aprovechando su contexto de 262K tokens para documentos extensos.
+- Procesamiento de salida de OCR: se alimenta el texto reconocido de digitalizaciones y se obtiene JSON estructurado conforme a esquema, con `null` en los campos que el OCR no haya capturado, lo que evita valores inventados en el pipeline.
+- Enriquecimiento de transcripciones: a partir de transcripciones de llamadas o reuniones, extraer entidades, acuerdos y acciones en un esquema fijo para su carga en CRM o sistemas de tickets.
+- Normalización de datos hacia bases de datos relacionales: usar el modelo como paso de conversión de texto libre a registros JSON con tipos seguros (0,998 de type safety), reduciendo errores de validación aguas abajo.
+- Pipelines de ingesta documental por lotes: servir el modelo con vLLM detrás de una API compatible con OpenAI y procesar volúmenes altos con temperatura 0 para extracción determinista.
+- Extracción condicionada por esquema variable: como el esquema se pasa en el prompt, un mismo despliegue puede servir distintos dominios (financiero, legal, logístico) sin reentrenar, cambiando únicamente el JSON Schema de la petición.
+- Auditoría de fidelidad: en flujos donde es crítico que los datos provengan del documento, la métrica de fidelidad de 0,901 y la política de `null` permiten construir verificaciones de que cada valor extraído aparece en el contexto.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de texto de SOB (5.000 registros), ejecutados con el runner y `evaluate.py` de InterfazeAI/sob (commit da785a8). Metricas ponderadas por dificultad; `verified: false`.
+Resultados declarados por el autor sobre SOB (Structured Output Benchmark), split de test de texto con 5.000 registros, ejecutados con el runner oficial de InterfazeAI/sob y `evaluate.py` (commit da785a8). Todas las métricas están ponderadas por dificultad y no verificadas de forma independiente.
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Overall (text only, weighted) | 0,899 |
-| Value accuracy (weighted) | 0,855 |
-| Faithfulness (weighted) | 0,901 |
-| JSON pass rate (weighted) | 0,998 |
-| Path recall (weighted) | 0,991 |
-| Structure coverage (weighted) | 0,991 |
-| Type safety (weighted) | 0,998 |
-| Perfect response rate (weighted) | 0,561 |
+| Overall (solo texto, ponderado) | 0,899 |
+| Precisión de valor (ponderada) | 0,855 |
+| Fidelidad (ponderada) | 0,901 |
+| Tasa de paso JSON (ponderada) | 0,998 |
+| Recall de rutas (ponderado) | 0,991 |
+| Cobertura de estructura (ponderada) | 0,991 |
+| Seguridad de tipos (ponderada) | 0,998 |
+| Tasa de respuesta perfecta (ponderada) | 0,561 |
 
-Nota de correccion del 8 de diciembre de 2026 recogida en la model card: SOB repite algunos registros entre splits, por lo que 13 de los 5.000 registros de test y 35 de los 500 de validacion estaban tambien en los datos de entrenamiento. Sin ellos, la precision de valores en test es 0,854 en lugar de 0,855. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+Corrección del autor (8 de diciembre de 2026): tras eliminar 13 registros de test con solapamiento con entrenamiento, la precisión de valor en test queda en 0,854. La comparación en validación se realizó sobre 465 registros limpios de los 500 originales. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 8,5-9 GB solo para pesos (4,2B parametros x 2 bytes), mas overhead de KV cache y activaciones; con contexto largo la KV cache crece de forma significativa.
-- Para servir con contexto completo de 262K tokens se requiere memoria adicional considerable; la model card sugiere `--max-model-len 65536` como punto de partida razonable.
-- GPU recomendadas: A100 (40/80 GB) o H100 para contextos muy largos y mayor throughput; L40S o RTX 6000 Ada como alternativas de 48 GB.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 para contextos moderados; en GPUs de 16 GB seria necesario cuantizar, aunque no se documentan cuantizaciones oficiales para este ajuste.
-- Despliegue recomendado: vLLM 0.34 o superior con Transformers 5.x (la model card advierte de problemas con versiones anteriores). Compatible con endpoints estilo OpenAI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El modelo se publica en bf16 con ~4,2B parámetros; el repositorio ocupa 10,0 GB. La VRAM de inferencia debe calcularse a partir del tamaño real de los pesos, no del recuento de parámetros sin verificar.
+- En bf16, los pesos de un modelo de ~4,2B rondan los 8-9 GB; con overhead de KV cache para contextos largos, se recomienda al menos 16-24 GB de VRAM para ventanas moderadas y GPUs de 40-80 GB (A100, H100) para explotar contextos de decenas de miles de tokens.
+- Cabe en GPUs de consumo como RTX 4090 (24 GB) en bf16 para contextos moderados; para contextos muy largos conviene cuantización o GPUs con más memoria.
+- Despliegue recomendado: vLLM versión 0.34 o superior con Transformers 5.x, por ejemplo `vllm serve ashwinhegde19/qwen3.5-4b-sob-extract-v1 --max-model-len 65536`. El autor advierte de problemas con versiones anteriores.
+- La API es compatible con OpenAI (`/v1/chat/completions`), lo que facilita la integración con clientes existentes.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen3.5-4b-sob-extract-v1 | ~4,2B | 262K (entrenado ~32K) | Extraccion JSON segun esquema (SOB) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | ~4,2B | 262K | LM general, chat, razonamiento | Apache-2.0 | Hugging Face |
-| Alternativas especializadas en structured output de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de resultados comparativos con otros modelos en la información proporcionada. La model card no incluye comparaciones frente a alternativas de extracción estructurada, y los benchmarks publicados corresponden únicamente a este modelo sobre SOB.
 
-La comparacion directa con otros ajustes especificos de structured output no esta disponible en la informacion proporcionada. Frente al modelo base, este ajuste sacrifica capacidades generales de chat y razonamiento a cambio de mayor fiabilidad en la generacion de JSON conforme a esquema.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento en SOB |
+|---|---|---|---|---|---|
+| qwen3.5-4b-sob-extract-v1 | ~4,2B | 262K | Apache-2.0 | Hugging Face | 0,855 precisión de valor; 0,998 JSON pass |
+| Qwen/Qwen3.5-4B (base) | ~4,2B | 262K | Apache-2.0 | Hugging Face | No disponible |
+| Alternativas de extracción estructurada | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo esta ajustado para extraccion JSON en formato SOB; no es adecuado para chat abierto, razonamiento general ni generacion de codigo.
-- Idioma limitado al ingles segun la model card; el rendimiento en castellano u otros idiomas no esta evaluado.
-- Riesgo de alucinacion mitigado pero no eliminado: la precision de valores es 0,855 y la tasa de respuesta perfecta solo 0,561, lo que implica que una parte relevante de respuestas contiene algun error aunque el JSON sea valido.
-- Contaminacion parcial reconocida por el autor: 13 registros de test y 35 de validacion estaban en entrenamiento; las metricas corregidas apenas cambian (0,854 frente a 0,855 en value accuracy), pero conviene tenerlo en cuenta al interpretar los resultados.
-- Las metricas declaradas no estan verificadas (`verified: false`); proceden del propio autor.
-- Requiere versiones recientes de vLLM (0.34+) y Transformers (5.x); versiones anteriores pueden fallar segun la model card.
-- El modo thinking esta desactivado por defecto; activarlo no forma parte del entrenamiento y puede degradar la adherencia al formato JSON.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, se recomienda validar el comportamiento en el dominio propio antes de desplegar en produccion, dado el caracter especifico del ajuste.
-- El repositorio ocupa 10 GB (modelo fusionado bf16 mas adaptador y estados de entrenamiento), lo que puede ser relevante para almacenamiento y distribucion.
+- Solo inglés: el modelo está entrenado y evaluado únicamente en inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- No es un modelo de chat general: no está ajustado para conversación abierta, razonamiento ni generación de código; usarlo fuera del formato SOB (system prompt fijo, contexto, pregunta y esquema) puede degradar gravemente los resultados.
+- Dependencia del formato de prompt: el rendimiento reportado se obtuvo con el system prompt y la estructura exactos de SOB; desviarse de ese formato no garantiza las métricas publicadas.
+- Riesgo de alucinación: aunque la fidelidad es alta (0,901) y se instruye devolver `null` ante datos ausentes, un 9,9% de los casos no alcanza fidelidad plena; la tasa de respuesta perfecta es solo 0,561, por lo que conviene validar la salida contra el esquema y el contexto en producción.
+- Solapamiento en la evaluación: el autor corrige que 13 registros de test y 35 de validación estaban también en entrenamiento; las cifras corregidas son ligeramente inferiores (0,854 de precisión de valor en test).
+- Métricas no verificadas: todos los resultados del model-index están marcados como `verified: false` y proceden del propio autor.
+- Compatibilidad de versiones: requiere vLLM 0.34 o superior y Transformers 5.x; versiones anteriores pueden fallar.
+- Licencia Apache-2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
+- El recuento de parámetros del Hub está sin verificar; no debe usarse para dimensionar hardware.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ashwinhegde19/qwen3.5-4b-sob-extract-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset SOB: https://huggingface.co/datasets/interfaze-ai/sob
-- Repositorio de entrenamiento y evaluacion del autor: https://github.com/Ashwinhegde19/qwen3.5-4b-sob-extract
-- Runner y evaluacion de SOB (InterfazeAI): https://github.com/InterfazeAI/sob
+- Repositorio de entrenamiento y evaluación: https://github.com/Ashwinhegde19/qwen3.5-4b-sob-extract
+- Runner y evaluación oficiales de SOB: https://github.com/InterfazeAI/sob

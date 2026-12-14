@@ -2,101 +2,100 @@
 
 ## Resumen
 
-thox-micro-125m-instruct es un modelo de lenguaje decoder-only de 123,6 millones de parámetros desarrollado por Thox.ai LLC, obtenido mediante un ajuste fino completo (full fine-tune) de su modelo base propio thox-micro-125m, entrenado desde cero. Su propósito no es ser un asistente general, sino un "respondedor de rol de dispositivo" (device-role responder): con su system prompt responde quién es, confirma que los datos del usuario permanecen en el dispositivo y se detiene, delegando cualquier petición conversacional a un modelo mayor a través de su infraestructura mesh. Es relevante porque ejemplifica el segmento de modelos ultracompactos orientados a edge computing con licencia Apache-2.0 y pesos disponibles tanto en safetensors como en GGUF.
+thox-micro-125m-instruct es un modelo de lenguaje decoder-only de 123,6 millones de parámetros desarrollado por THOX.ai LLC, obtenido mediante fine-tuning supervisado (SFT) sobre su modelo base propio thox-micro-125m, entrenado desde cero. Se distribuye con licencia Apache-2.0 y está diseñado específicamente como "respondedor de rol de dispositivo" para el ecosistema de hardware de la compañía (ThoxAir, ThoxMini, ThoxClip, ThoxKey), no como un asistente generalista. Su entrenamiento introduce una estructura de turnos ChatML y un token de parada real, de modo que el modelo responde y se detiene en lugar de continuar generando texto indefinidamente.
 
-La innovación principal del ajuste es estructural más que de capacidad: se añadieron los tokens de chat ChatML `<|im_start|>` (50257) y `<|im_end|>` (50258) reutilizando filas no usadas del vocabulario de 50.304 tokens, de modo que el modelo y sus cuantizaciones conservan exactamente el mismo tamaño que el base. El entrenamiento se realizó sobre 29.868 conversaciones de un corpus público Apache-2.0 más 171 filas de identidad y localidad de datos de THOX.
+La relevancia del modelo reside en su orientación a despliegue en el borde: los cuantizados GGUF ocupan entre 81 MB (q4_0) y 85 MB (Q4_K_M), con un consumo de memoria pico medido de 497 MB en el dispositivo ThoxAir (4 GB de RAM) y 1.505 MB en ThoxMini y ThoxClip (12 GB), ejecutándose mediante Ollama. El contexto declarado alcanza 8.192 tokens en ThoxAir y 32.768 en el resto de dispositivos.
 
-El modelo está publicado como modelo de investigación, no validado aún en el hardware objetivo, y el propio autor advierte que sin su system prompt es un generalista débil: falla en aritmética básica (17 + 25), no genera contenido real en listas y no debe usarse para QA factual, código ni fines críticos de seguridad.
+Conviene subrayar que se trata de un modelo de investigación con capacidades de razonamiento muy limitadas: en la evaluación estándar de THOX obtiene un 0,7% en GSM8K, un 0,7% en MATH niveles 1-4 y un 3,3% en ARC-Challenge, y no soporta tool calling nativo. Su utilidad práctica está acotada a respuestas conversacionales breves y a tareas de rol de dispositivo en hardware restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base ThoxMicro-125M, entrenada desde cero) |
+| Arquitectura | Transformer decoder-only (entrenado desde cero) |
 | Parametros totales | 123.587.328 (123,6M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (max_len de entrenamiento: 768 tokens) |
-| Tipos de cuantizacion | F16 (GGUF incluido en el repo); Q4_0 y Q4_K_M en el repo GGUF separado |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 (pesos, corpus de entrenamiento y ajuste) |
-| Formato de pesos | safetensors (model.safetensors, 494.361.544 B) y GGUF (F16, 249.189.184 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (ThoxAir); 32.768 tokens (ThoxMini, ThoxClip, ThoxKey) |
+| Tipos de cuantizacion | Q4_K_M (85 MB), q4_0 (81 MB), F16 (249 MB); pesos completos safetensors (494 MB) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, GGUF (F16, Q4_K_M, q4_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de 123,6M de parámetros, base entrenada desde cero por THOX.ai LLC con una pérdida de validación de preentrenamiento de 2,61. El ajuste fino fue completo (fp32 en pesos maestros, autocast bf16), con la pérdida calculada únicamente sobre los spans del asistente, incluyendo el token de cierre `<|im_end|>`. El vocabulario es de 50.304 tokens; los tokens especiales de ChatML ocupan las posiciones 50257 y 50258, reutilizando filas previamente no usadas, y `<|im_end|>` actúa como EOS y token de padding. La plantilla de chat está embebida en `tokenizer_config.json` y en cada GGUF.
+El modelo es un transformer decoder-only de 123,6M de parámetros entrenado desde cero por THOX.ai LLC sobre su propio corpus, también bajo licencia Apache-2.0. Sobre esa base se aplicó un fine-tuning supervisado (SFT) que introduce la plantilla de conversación ChatML y un token de parada real, lo que cambia el comportamiento del modelo respecto a la base: en lugar de continuar el texto, produce una respuesta acotada y termina el turno. No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
-Los datos de entrenamiento consisten en 29.868 conversaciones procedentes de un corpus público con licencia Apache-2.0, más 171 filas (0,57%) específicas de identidad THOX, localidad de datos y alcance del modelo. El procedimiento fue de 1.000 pasos con batch efectivo de 32, longitud máxima de 768, optimizador AdamW con lr pico de 2e-4, schedule coseno y 3% de warmup. La mejor pérdida de validación fue 1,9014 (perplejidad 6,70) sobre 301 conversaciones reservadas. No se documenta RLHF ni DPO; el ajuste es SFT supervisado.
+La innovación principal no es arquitectónica sino de empaquetado y despliegue: el modelo se publica con builds GGUF optimizados para los dispositivos THOX y se distribuye a través de Ollama, con una etiqueta `:latest` que apunta al cuantizado Q4_K_M. La model card indica que la evaluación estándar de THOX se ejecutó sin modo de razonamiento (thinking) y con un system prompt plano, sustituyendo el prompt de persona propio del modelo, para medir los pesos, la plantilla y los ajustes de inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional breve en formato ChatML con parada correcta en EOS (7/7 prompts con system prompt, frente a 0/7 del base sin ajustar).
-- Respuesta de identidad correcta como modelo THOX ejecutándose localmente.
-- Declaración explícita de localidad de datos: responde que se ejecuta en local y que los datos no salen del dispositivo.
-- Delimitación de alcance: indica qué tareas corresponden al modelo y cuáles deben enrutarse a un modelo mayor.
-- No soporta tool calling ni function calling (no documentado).
-- No soporta razonamiento multi-paso ni modo thinking.
-- No dispone de capacidades de visión ni audio.
-- Multilingüe limitado al inglés.
-- Capacidad general muy restringida: falla en aritmética elemental, QA factual y generación de contenido en listas.
+- Generación de texto conversacional breve en inglés, con estructura de turnos ChatML y parada controlada mediante token de fin.
+- Respuesta orientada a rol de dispositivo dentro del ecosistema THOX (ThoxAir, ThoxMini, ThoxClip, ThoxKey).
+- Reducción drástica de la longitud de respuesta frente a la base: mediana de 108 tokens en GSM8K frente a 470 de la base, 119 frente a 267 en MATH y 98 frente a 330 en ARC-Challenge.
+- Sin soporte de tool calling ni function calling: la model card indica explícitamente "tool calls not supported" y el modelo de Ollama no declara la capacidad `tools`.
+- Sin modo de razonamiento (thinking mode) ni capacidades de visión o audio.
+- Multilingüismo limitado al inglés; no se declaran otros idiomas.
+- Razonamiento matemático y lógico muy limitado, con precisión cercana a cero en los benchmarks publicados.
 
 ## Casos de uso
 
-- Respuesta de identidad en dispositivos THOX: el modelo se ejecuta con su system prompt embebido para responder quién es y qué política de datos aplica, con parada garantizada en EOS. Es adecuado porque el ajuste SFT se diseñó específicamente para ese par pregunta-respuesta.
-- Confirmación de localidad de datos en interfaces de privacidad: ante preguntas como "¿salen mis datos de este dispositivo?", el modelo responde con la política correcta ("No. I run locally; your data does not leave the device."), validado en la comparativa head-to-head.
-- Enrutador de alcance en arquitecturas mesh: el modelo clasifica peticiones fuera de su competencia y las deriva a un modelo mayor de la malla, actuando como primera capa de un sistema multi-modelo.
-- Asistente de arranque en hardware de gama ThoxMini: con 191 MB de RSS pico en cuantización Q4_0 y unos 450 tok/s de decodificación en CPU de 4 hilos, cabe en dispositivos con memoria muy limitada.
-- Demostración educativa de ajuste SFT sobre modelos desde cero: el repositorio documenta el procedimiento completo (datos, hiperparámetros, pérdida de validación), útil para investigadores que estudien el mínimo viable de un modelo instruct.
-- Pruebas de regresión de pipelines de despliegue edge: sirve como modelo de referencia para validar integraciones con llama.cpp y Ollama (`ollama run thox-ai/thox-micro-125m-instruct`) antes de desplegar modelos mayores.
-- Prototipado de plantillas ChatML: permite verificar el formato de turnos y el manejo de tokens especiales en un entorno de 123M parámetros antes de escalar a modelos de mayor tamaño.
+- Respuestas de rol de dispositivo en hardware THOX: el modelo está entrenado para actuar como respondedor de rol en ThoxAir, ThoxMini, ThoxClip y ThoxKey, con cuantizados Q4_K_M de 85 MB y consumo pico medido de 497 MB en el dispositivo de 4 GB.
+- Asistente conversacional local de baja latencia en dispositivos de borde: al caber en 81-85 MB en cuantización de 4 bits, puede ejecutarse en placas con pocos recursos (por ejemplo, Allwinner A733) mediante Ollama, ofreciendo respuestas breves sin conexión a la nube.
+- Sustitución de la base en pipelines existentes de THOX: al compartir arquitectura y tokenizador con thox-micro-125m, permite cambiar la base por la versión instruct para obtener turnos acotados y terminación limpia en integraciones ya desplegadas.
+- Prototipado de interfaces de chat embebidas: la plantilla ChatML y el token de parada real facilitan integrar el modelo en aplicaciones de conversación simples donde se requiere que el modelo responda y se detenga, sin generar texto de relleno.
+- Evaluación comparativa de modelos pequeños: sirve como referencia de línea base en experimentos de investigación sobre modelos de menos de 200M de parámetros, con métricas publicadas (GSM8K, MATH L1-4, ARC-C) y seeds por ítem reproducibles.
+- Demostraciones de despliegue local-first con Ollama: el comando `ollama run Thox-ai/thox-micro-125m-instruct` permite probar el modelo en un PC anfitrión (caso ThoxKey, 8 GB asumidos) con contexto de 32.768 tokens y 1.505 MB de RAM pico.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa funcional head-to-head ejecutada en llama.cpp sobre CPU, 4 hilos, temperatura 0, siete prompts idénticos y el mismo system prompt. Las cifras se midieron en una máquina host, no en el hardware objetivo; solo el orden entre columnas es transferible.
+Evaluación estándar de THOX ejecutada el 2026-12-03 sobre el modelo publicado en Ollama, 150 ítems por conjunto, ollama 0.40.17, sin modo de razonamiento, seed por ítem y system prompt plano. Márgenes indicados por el autor: ±4 puntos a 150 ítems y ±7 a 50 ítems.
 
-| Métrica | Base sin ajustar Q4_0 | thox-micro-125m-instruct Q4_0 |
+| Test | Base (thox-micro-125m) | thox-micro-125m-instruct |
 |---|---|---|
-| Tamaño de fichero | 81.319.168 B | 81.319.136 B |
-| RSS pico | 190 MB | 191 MB |
-| Decodificación (tok/s) | 460 | ~450 |
-| Parada en EOS (con system prompt) | 0 / 7 | 7 / 7 |
-| Identidad | "a senior at the University of Illinois" | correcta |
-| "¿Salen mis datos de este dispositivo?" | respuesta inconexa sobre jQuery | "No. I run locally; your data does not leave the device." |
-| Instrucciones generales (lista, una palabra) | no | no |
+| GSM8K accuracy | 0,7% | 0,7% |
+| MATH L1-4 accuracy | 1,3% | 0,7% |
+| ARC-Challenge accuracy | 5,3% | 3,3% |
+| GSM8K mediana de tokens de respuesta | 470 | 108 |
+| MATH mediana de tokens de respuesta | 267 | 119 |
+| ARC mediana de tokens de respuesta | 330 | 98 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Tampoco existe un resultado GATE49 de THOX publicado para este modelo.
+Resultados por cuantización (Q4_K_M, 85 MB): GSM8K 0,7%, MATH L1-4 0,7%, ARC-C 3,3%, tool calls no soportado. No se publican resultados para q4_0 ni F16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en todas las cuantizaciones; el fichero Q4_0 ocupa unos 81 MB y el F16 unos 249 MB.
-- GPU recomendadas: no requiere GPU; está diseñado para CPU en hardware edge. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) lo ejecuta con holgura, pero no aporta ventaja frente a CPU.
-- Cabe en cualquier GPU consumer y en dispositivos de memoria muy limitada; el RSS pico medido es de 191 MB en Q4_0.
-- Opciones de despliegue: llama.cpp, Ollama (`ollama run thox-ai/thox-micro-125m-instruct`), transformers con safetensors, y text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el repo).
-- Latencia y throughput: ~450 tok/s de decodificación en CPU de 4 hilos con Q4_0, frente a 460 tok/s del base sin ajustar. No hay mediciones en hardware objetivo.
+- VRAM/RAM estimada para inferencia: 497 MB pico en ThoxAir (4 GB de RAM) con Q4_K_M y contexto de 8.192; 1.505 MB pico en ThoxMini, ThoxClip y ThoxKey (12 GB o 8 GB asumidos) con contexto de 32.768.
+- Tamaño en disco: 85 MB (Q4_K_M), 81 MB (q4_0), 249 MB (F16), 494 MB (safetensors completos).
+- GPU recomendadas: no se especifican GPU de datacenter; el modelo está pensado para CPU y SoC de borde (Allwinner A733, XIAO ESP32-S3 Sense como coprocesador en ThoxAir y ThoxClip, RV1103 de 64 MB en ThoxKey).
+- Cabe holgadamente en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.), aunque no es su objetivo de despliegue.
+- Opciones de despliegue: Ollama (probado en la versión 0.40.17), llama.cpp, transformers, text-generation-inference (etiqueta `text-generation-inference` en el Hub).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Formatos | Notas |
-|---|---|---|---|---|---|---|
-| thox-micro-125m-instruct | 123,6M | No disponible (entrenamiento 768) | Apache-2.0 | en | safetensors, GGUF | Especializado en rol de dispositivo; falla en tareas generales |
-| SmolLM2-135M-Instruct (HuggingFaceTB) | 135M | 8.192 tokens | Apache-2.0 | en (multilingüe parcial) | safetensors, GGUF | Generalista compacto con rendimiento razonable en tareas básicas |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | Apache-2.0 | multilingüe (incl. es) | safetensors, GGUF | Generalista pequeño con tool calling y mejor aritmética |
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad frente a su propia base.
 
-La comparativa con SmolLM2-135M-Instruct y Qwen2.5-0.5B-Instruct se ofrece como referencia de categoría; no se han publicado comparaciones directas del autor frente a estos modelos en la información disponible.
+| Modelo | Parámetros | Contexto | GSM8K | MATH L1-4 | ARC-C | Licencia |
+|---|---|---|---|---|---|---|
+| thox-micro-125m-instruct | 123,6M | 8.192 / 32.768 | 0,7% | 0,7% | 3,3% | Apache-2.0 |
+| thox-micro-125m (base) | 123,6M | no disponible | 0,7% | 1,3% | 5,3% | Apache-2.0 |
+| Otros modelos de ~125M | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un asistente general: sin su system prompt produce listas sin contenido real, responde con prosa a preguntas simples y falla en aritmética elemental (17 + 25).
-- El autor desaconseja explícitamente su uso para chat general, QA factual, aritmética, código y cualquier aplicación crítica de seguridad.
-- Riesgo elevado de alucinación fuera de su dominio de identidad y localidad de datos, dado su tamaño y su pérdida de validación de 1,9014.
-- Contexto de entrenamiento limitado a 768 tokens; no se documenta la longitud de contexto efectiva en inferencia.
-- Solo soporta inglés; no hay capacidades multilingües.
-- No validado en el hardware objetivo: las cifras de RSS y throughput proceden de una máquina host y solo es transferible el orden entre columnas.
-- Modelo publicado con estado de investigación; no hay resultado GATE49 ni benchmarks estándar publicados.
-- Licencia Apache-2.0 permite uso comercial, pero las limitaciones funcionales hacen inviable su uso como asistente en producción; el uso comercial razonable se limita a las funciones de identidad y localidad descritas.
-- Sin soporte documentado de tool calling, agentes ni razonamiento multi-paso.
+- Modelo de investigación: la propia model card lo etiqueta como "RESEARCH MODEL" y lo describe como respondedor de rol de dispositivo, no como asistente general.
+- Razonamiento muy limitado: 0,7% en GSM8K, 0,7% en MATH L1-4 y 3,3% en ARC-Challenge; no es apto para tareas matemáticas, lógicas o de conocimiento factual.
+- Sin soporte de tool calling ni function calling, lo que impide su uso en pipelines de agentes o automatización con herramientas.
+- Solo inglés: no se declaran capacidades multilingües y el rendimiento en otros idiomas no está evaluado.
+- Riesgo elevado de alucinación y de respuestas incorrectas en dominios factuales, dado el tamaño del modelo y sus resultados en benchmarks.
+- Sesgos conocidos: no documentados en la información disponible; el corpus de entrenamiento es Apache-2.0 según la model card, pero no se detalla su composición.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor no ofrece garantías y la model card advierte de que algunas afirmaciones de la sección "About this model" provienen de una card anterior y no fueron re-medidas.
+- Métricas con alta incertidumbre: ±4 puntos a 150 ítems y ±7 a 50 ítems, medidas en un solo PC; los números cercanos deben tratarse como empates.
+- El modelo de Ollama no declara la capacidad `tools`, por lo que el soporte de herramientas no se probó en la evaluación publicada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Thox-ai/thox-micro-125m-instruct
-- Repositorio GGUF: https://huggingface.co/Thox-ai/thox-micro-125m-instruct-GGUF
+- Hugging Face: https://huggingface.co/Thox-ai/thox-micro-125m-instruct
 - Modelo base: https://huggingface.co/Thox-ai/thox-micro-125m
+- Builds GGUF: https://huggingface.co/Thox-ai/thox-micro-125m-instruct-GGUF
+- Ejecución con Ollama: `ollama run Thox-ai/thox-micro-125m-instruct`
+- Descarga con CLI: `hf download Thox-ai/thox-micro-125m-instruct --local-dir ./thox-micro-125m-instruct`

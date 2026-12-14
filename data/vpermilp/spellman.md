@@ -2,110 +2,103 @@
 
 ## Resumen
 
-Spellman es un detector de idioma optimizado para escritura cirílica, desarrollado por vpermilp y publicado bajo licencia MIT. Resuelve un problema específico: distinguir lenguas eslavas y túrquicas muy cercanas (ruso, ucraniano, bielorruso, búlgaro, macedonio, serbio, kazajo, kirguís, tártaro, baskir, etc.) en texto real de internet, corto y ruidoso (tuits, comentarios, mensajes). A diferencia de los detectores generalistas, Spellman dedica 21 de sus 30 clases a lenguas cirílicas y añade un canal léxico (palabras completas y bigramas de palabras) además de los n-gramas de caracteres.
+spellman es un modelo de detección de idioma optimizado para texto cirílico, desarrollado por vpermilp. No es un transformer generativo, sino un clasificador de texto basado en fastText con una innovación notable: la red entrenada se pliega algebraicamente en una única tabla de búsqueda int8 de 7,9 MB, de modo que la inferencia consiste en búsquedas de hash sin multiplicaciones de matrices. Cubre 30 idiomas: 21 de escritura cirílica (incluyendo lenguas minoritarias como yakuto, tuvano, udmurto, komi, mari, osetio o checheno), 5 latinos (inglés, español, francés, portugués, alemán) y 4 enrutados por script sin columnas propias (mandarín, japonés, hindi, árabe).
 
-El modelo es un clasificador fastText-like con una matriz plegada `P = E·W` de 131.073×30 en f16 (7,86 MB), que permite inferencia por tablas puras sin multiplicaciones de matrices, alcanzando ~3,5 µs por muestra en CPU. No es un modelo generativo ni un LLM: es un clasificador de texto especializado en identificación de idioma. Su diseño permite cuantizaciones int8 y fp8 sin pérdida apreciable de precisión (±0,02 pp), lo que lo hace adecuado para despliegue en entornos con recursos limitados.
+El problema que resuelve es concreto: los detectores de idioma convencionales fallan en textos cortos, tuits, comentarios y pares cercanos como ruso/ucraniano. spellman reporta un 98,74% de precisión en un mix retenido de 718.647 filas, un 95,06% en textos de 20 caracteres o menos y un 72,04% en palabras sueltas, con un rendimiento de aproximadamente 3,3 µs por documento en un núcleo de CPU (unos 0,5 µs en 14 núcleos sobre Apple M4 Max).
 
-La relevancia actual radica en que los detectores generalistas (fastText, lingua, whichlang) fallan en pares cirílicos cercanos y en texto corto con ruido, y Spellman los supera en esas tareas específicas, con una velocidad muy superior.
+Es relevante ahora por su eficiencia extrema y su cobertura de lenguas cirílicas de bajos recursos, un nicho desatendido por los detectores dominantes. El modelo se consume a través del runtime Rust del proyecto (crate o CLI), no como checkpoint autónomo, porque el featurizador vive en el runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | fastText-like (char n-grams 1..5 + canal léxico de palabras y bigramas, hashing con signo) |
-| Parametros totales | 3.932.220 (matriz P [131073×30] f16 + bias [30]) |
+| Arquitectura | fastText plegado en tabla de búsqueda int8 (clasificador lineal sobre n-gramas con hash) |
+| Parametros totales | 7.864.410 (tabla P de 262145×30 más escalas y sesgo) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificador de texto, procesa por ventanas de línea) |
-| Tipos de cuantizacion | f16 (original), int8-row, int8-col, fp8 e4m3-row, fp8 e4m3-col |
-| Idiomas soportados | 30: 21 cirílicos (rus, ukr, bel, bul, mkd, srp, kaz, kir, tgk, uzn, tat, bak, chv, sah, tyv, mon, oss, che, udm, mhr, kpv) + 5 latinos (eng, spa, fra, por, deu) + 4 por script (cmn, jpn, hin, ara) |
+| Longitud de contexto | no disponible (clasificación por documento, sin ventana definida) |
+| Tipos de cuantizacion | int8 con escalas f32 por columna de idioma (formato único de distribución) |
+| Idiomas soportados | 30: 21 cirílicos, 5 latinos y 4 enrutados por script |
 | Licencia | MIT |
-| Formato de pesos | safetensors (f16) y variantes int8/fp8 también en safetensors |
+| Formato de pesos | safetensors (model.safetensors) más model.json como contrato del runtime |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el enfoque fastText: el espacio de características son n-gramas de caracteres de longitud 1 a 5, más un canal léxico adicional donde cada palabra contribuye su clave FNV-1a-64 completa y una clave de bigrama de palabras adyacentes (equivalente a los features `word` y `wordNgram` de fastText). Todas las características se proyectan mediante hashing con signo a un espacio de buckets de 131.073 dimensiones. La matriz final `P` es el producto algebraico `E·W` de la matriz de embeddings y la matriz de clasificación, de modo que la inferencia se reduce a sumas de filas de `P` (tabla lookups) más un bias, sin gathers de embeddings ni matmuls.
+El modelo es un clasificador de idioma tipo fastText: características consistentes en n-gramas de caracteres de orden 1 a 5, claves de palabra completa y de bigrama de palabras, con canonicalización previa, proyectadas mediante hash con signo (fmix32) en 2^18 cubos. La red entrenada se pliega algebraicamente en una sola tabla de pesos P de dimensión 262145×30, almacenada como int8 con una escala f32 por columna de idioma y un sesgo de clase. La inferencia es pura búsqueda en tabla, sin matmul, lo que explica la latencia de microsegundos. El archivo model.json define el orden de idiomas, la semilla e identificador de hash, la configuración de n-gramas, los indicadores de canonicalización y léxicos, y el umbral de confianza θ = 0,67 por debajo del cual la detección se marca como incierta.
 
-El entrenamiento usó datos de FineWeb-2 por idioma (muestreados como ventanas de línea, licencia ODC-BY), FineWeb para inglés, ~104.000 frases de Tatoeba (CC BY 2.0 FR) y corpus comunitarios/paralelos para las clases débiles (tártaro, baskir, chuvasio, tuvano, kirguís, udmurto, mari, macedonio, checheno, etc.), con filtrado de higiene y protección de lenguas gemelas. La metodología completa está documentada en el repositorio spellman (design doc + guía de entrenamiento). No se menciona el uso de RLHF ni DPO; es un entrenamiento supervisado estándar para clasificación.
+El entrenamiento se realizó sobre un mix de 4,2 millones de filas y 26 idiomas publicado junto con su receta byte-exacta y una tabla de licencias por fuente. Las fuentes incluyen ventanas de línea de FineWeb-2, Tatoeba, corpus comunitarios y paralelos por idioma, un carril de redes sociales, un carril verificado de enunciados cortos y seis datasets de crawl abiertos (vpermilp/lid-*) construidos para el proyecto con sitios de noticias y bibliotecas más Telegram y VK para yakuto, tuvano, komi, mari, osetio y udmurto. Cada fuente pasa un filtro de higiene de detección de idioma y los idiomas gemelos se arbitran por ortografía y vocabulario, descartando filas cuyas letras o palabras pertenecen al gemelo de la etiqueta. La versión v16 (4 de octubre de 2026) introdujo compuertas ortográficas y léxicas de gemelos, retiró un carril de 41.000 tuits etiquetados como ruso que era mayoritariamente ucraniano, sustituyó el ruso corto por fuentes de chat y foro, y garantiza por construcción que los ficheros de referencia queden fuera del entrenamiento.
 
 ## Capacidades
 
-- Detección de idioma en 30 clases, con especialización en pares cirílicos cercanos (ru/be/uk, bg/mk/sr, kk/ky/tt/ba).
-- Funciona bien en texto corto y ruidoso: tuits con menciones (@) y URLs, mensajes de una sola palabra, pares o tripletas de palabras.
-- Canal léxico que captura información de palabras completas y bigramas, mejorando la discriminación en fragmentos muy breves.
-- Inferencia extremadamente rápida en CPU: ~3,5 µs por muestra en plan JIT fp16.
-- Soporte de cuantización int8 y fp8 sin pérdida significativa de precisión (±0,02 pp).
-- No requiere GPU; corre en cualquier CPU moderna.
-- API de línea de comandos (`spellman detect`) y biblioteca Rust (crate detector).
-- Capacidad de procesar líneas individuales o flujos de texto (`--lines`).
+- Detección de idioma sobre texto libre con 30 etiquetas, incluyendo 21 lenguas de escritura cirílica.
+- Clasificación robusta en textos muy cortos: tuits, comentarios, palabras sueltas y pares de palabras.
+- Distinción fina entre pares cercanos como ruso/ucraniano/bielorruso y entre lenguas túrquicas cirílicas (kazajo, kirguís, tártaro, bashkir, chuvasio, yakuto, tuvano).
+- Enrutado por script para mandarín, japonés, hindi y árabe sin columnas de modelo dedicadas.
+- Salida con umbral de confianza calibrado (θ = 0,67) que marca detecciones inciertas y predice errores.
+- Procesamiento por líneas en lote mediante la CLI (`--lines`).
+- Integración como crate Rust (`SingleDetector::from_hub`) y carga de pesos desde el Hub.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderación de contenido en redes sociales: detectar automáticamente el idioma de tuits, comentarios o mensajes cortos en ruso, ucraniano, bielorruso, etc., incluso con ruido (menciones, URLs, emojis), gracias a su robustez en texto salvaje y su velocidad de microsegundos.
-- Enrutamiento de tickets de soporte: clasificar consultas de usuarios escritas en lenguas cirílicas minoritarias (tártaro, baskir, chuvasio, tuvano) para dirigirlas al equipo de soporte adecuado, sin depender de detectores que solo cubren idiomas mayoritarios.
-- Preprocesamiento de pipelines de NLP: identificar el idioma de cada documento o línea antes de aplicar modelos de análisis (sentimiento, NER, traducción), con un coste computacional despreciable (~3,5 µs/muestra) y sin necesidad de GPU.
-- Análisis de redes sociales para investigación sociolingüística: distinguir entre ruso y ucraniano, o entre búlgaro y macedonio, en corpus de texto real para estudiar patrones de uso lingüístico, donde los detectores generalistas fallan.
-- Clasificación de dominios web o de archivos de texto: etiquetar automáticamente páginas o documentos en 30 idiomas, incluyendo lenguas con escritura cirílica poco representadas en herramientas comerciales.
-- Filtrado de datos para entrenamiento de modelos multilingües: separar por idioma corpus masivos (p. ej., FineWeb) con alta precisión y a gran velocidad, superando a fastText lid.176 en las clases cirílicas (98,66% vs 94,90% en Tatoeba).
-- Detección de idioma en dispositivos edge o embebidos: el modelo en f16 ocupa solo 7,86 MB y la inferencia es por tablas, por lo que puede ejecutarse en Raspberry Pi, routers o microcontroladores con CPU limitada.
+- Moderación y enrutado de contenido multilingüe: clasificar comentarios y publicaciones en tiempo real para dirigirlos al equipo o al modelo lingüístico adecuado, aprovechando la latencia de 3,3 µs por documento en un solo núcleo.
+- Filtrado de corpus para entrenamiento: etiquetar y limpiar grandes volúmenes de texto raspado antes de incluirlos en datasets, con la ventaja de que el modelo cubre lenguas cirílicas de bajos recursos que otros detectores confunden con ruso.
+- Análisis de redes sociales en ruso y ucraniano: distinguir ambas lenguas en tuits y comentarios cortos, escenario donde el modelo reporta un 96,55% en tuits rusos silvestres frente al 82,73% de GlotLID v3.
+- Enrutado lingüístico en pipelines de atención al cliente: detectar el idioma de mensajes breves de usuario para seleccionar plantillas, respuestas o modelos downstream, con un 95,82% en enunciados reales de 19 caracteres o menos.
+- Investigación en lenguas minoritarias: identificar yakuto, tuvano, udmurto, komi, mari, osetio o checheno en corpus comunitarios y de Telegram/VK, tarea para la que existen pocas alternativas.
+- Preprocesamiento en buscadores y sistemas de recuperación: etiquetar documentos por idioma antes de indexar, con throughput de aproximadamente 0,5 µs por documento en 14 núcleos.
+- Control de calidad de datasets paralelos: verificar que cada segmento de un corpus alineado está realmente en el idioma declarado y descartar pares mal etiquetados.
 
 ## Benchmarks y rendimiento
 
-Según la model card del autor, los resultados son los siguientes:
+| Evaluación | spellman (v16) | fastText lid.176 | GlotLID v3 |
+|---|---|---|---|
+| Mix retenido (718.647 filas) | 98,74% | 81,97% | 92,92% |
+| Textos de ≤20 caracteres (59.932) | 95,06% | no disponible | no disponible |
+| Tatoeba fuera de dominio (37.051) | 99,08% | no disponible | 99,25% |
+| Palabras sueltas (escalera Tatoeba) | 72,04% | no disponible | 43,9% |
+| Pares de palabras | 89,78% | no disponible | no disponible |
+| Tríos de palabras | 95,37% | no disponible | no disponible |
+| Tuits rusos silvestres (2.606) | 96,55% | no disponible | 82,73% |
+| COSMUS ruso etiquetado (2.713) | 99,15% | 99,37% | 98,82% |
+| Enunciados cortos reales (574, ≤19 caracteres) | 95,82% | no disponible | 71,25% |
+| Ruso literario (2.000 frases) | 98,40% | no disponible | no disponible |
 
-| Evaluación | Precisión |
-|---|---|
-| Held-out mix (85.283 filas, test limpio) | 98,28% |
-| Tatoeba (37.051 frases, fuera de dominio) | 98,66% |
-| Tatoeba granularidad (palabra / par / tripleta) | 68,5 / 87,1 / 94,1 |
-| Tuits rusos salvajes (2.679; 61% @menciones, 20% URLs) | 93,73% |
-| Throughput | ~3,5 µs/muestra (fp16, CPU) |
-
-Comparación con otros detectores en las mismas evaluaciones (según el autor):
-
-| Detector | Tatoeba (out-of-domain) | Single-word (Tatoeba) | Wild held-out | Velocidad relativa |
-|---|---|---|---|---|
-| Spellman | 98,66% | 68,5% | 98,28% | ~1× (3,5 µs) |
-| fastText lid.176 | 94,90% | no disponible | no disponible | ~30× más lento |
-| GlotLID v3 | 99,25% | 43,9% | 96,43% | ~100× más lento |
-| lingua 1.8 high-accuracy | no disponible | no disponible | no disponible | ~30× más lento que Spellman |
-
-Spellman gana a GlotLID en la tarea de texto salvaje (98,28 vs 96,43) y en la de una sola palabra (68,5 vs 43,9), aunque GlotLID, con un conjunto de entrenamiento mucho mayor, supera en frases limpias fuera de dominio (99,25 vs 98,66). En cuanto a cobertura, whichlang y lingua cubren solo 10 y 17 de las 30 clases respectivamente.
+Rendimiento: aproximadamente 3,3 µs por documento en lote y 6,7 µs en modo individual sobre un núcleo; unos 0,5 µs por documento en 14 núcleos (Apple M4 Max). El modelo afirma ser unas 100 veces más rápido que los detectores comparados. En la comparación contra la versión v14 sobre las mismas filas, el ucraniano sube de 96,1% a 98,6% y los textos de 20 caracteres o menos de 92,4% a 97,6%; el ruso silvestre baja ligeramente de 96,78% a 96,55% y el literario de 98,95% a 98,40%.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU pura, sin GPU necesaria. El modelo f16 pesa 7,86 MB; las variantes cuantizadas pesan entre 3,93 y 4,46 MB.
-- VRAM: no aplica (no usa GPU). RAM necesaria: menos de 10 MB para el modelo en memoria.
-- GPU recomendadas: ninguna. Cualquier CPU x86_64 o ARM moderna es suficiente.
-- En consumer hardware: funciona en cualquier portátil, Raspberry Pi o incluso microcontroladores con suficiente RAM.
-- Opciones de despliegue: biblioteca Rust (crate `detector`), CLI `spellman` (que puede descargar modelos directamente del Hub), o integración en pipelines de Python mediante subprocess o FFI. No se menciona soporte para vLLM, Ollama o TGI (no es un LLM).
-- Latencia: ~3,5 µs por muestra en CPU (plan JIT fp16). Throughput estimado: cientos de miles de muestras por segundo en un solo núcleo.
+- VRAM: no requiere GPU; el modelo es de 7,9 MB en int8 y opera íntegramente en CPU.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
+- Cabe en cualquier equipo, incluidos sistemas embebidos y contenedores de recursos mínimos.
+- Despliegue mediante el crate Rust `spellman` o la CLI `spellman detect`, cargando pesos desde el Hub (`hf:vpermilp/spellman`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia: aproximadamente 3,3 µs por documento en un núcleo y 0,5 µs en 14 núcleos; 6,7 µs en modo individual.
+- Memoria: el repositorio ocupa 0,2 GB, pero el artefacto de inferencia es de 7,9 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Precisión (Tatoeba) | Velocidad | Licencia |
-|---|---|---|---|---|---|
-| Spellman | 3,93 M | 30 (21 cirílicos) | 98,66% | ~3,5 µs/muestra | MIT |
-| fastText lid.176 | ~1 M (estimado) | 176 | 94,90% | ~100 µs/muestra (estimado) | MIT |
-| GlotLID v3 | no disponible | ~1600 | 99,25% (frases limpias) | ~350 µs/muestra (estimado) | CC-BY |
-| lingua 1.8 | no disponible | 75 | no disponible | ~100 µs/muestra (estimado) | Apache-2.0 |
+| Modelo | Tipo | Idiomas | Licencia | Precisión mix retenido | Precisión palabras sueltas | Velocidad relativa |
+|---|---|---|---|---|---|---|
+| spellman v16 | fastText plegado int8 | 30 (21 cirílicos) | MIT | 98,74% | 72,04% | ~100× |
+| fastText lid.176 | fastText | 176 | MIT | 81,97% | no disponible | referencia |
+| GlotLID v3 | fastText/red neuronal | más de 1.600 | no disponible en la información | 92,92% | 43,9% | más lento |
 
-Spellman se posiciona como la opción más rápida y precisa para pares cirílicos cercanos y texto corto, a costa de un número de idiomas mucho menor que GlotLID o fastText. Para uso general multilingüe, GlotLID o fastText cubren más idiomas; para tareas específicas con lenguas cirílicas, Spellman es superior en velocidad y precisión en escenarios ruidosos.
+spellman gana en el mix retenido, tuits rusos silvestres, enunciados cortos y palabras sueltas, mientras GlotLID mantiene una ligera ventaja en frases limpias fuera de dominio (99,25% frente a 99,08%). En el conjunto COSMUS ruso limpio los tres quedan dentro de 0,6 puntos porcentuales. La cobertura de spellman es mucho menor que la de lid.176 o GlotLID, pero está especializada en el espacio cirílico.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no genera texto, solo clasifica idioma. No debe usarse para tareas de comprensión o generación.
-- Cobertura limitada a 30 idiomas. Idiomas como polaco, checo, eslovaco, croata o esloveno (que usan alfabeto latino) no están incluidos; solo los 5 latinos principales (ing, esp, fra, por, deu).
-- Los idiomas chino, japonés, hindi y árabe se manejan por enrutamiento de script, no por modelo: cualquier texto en esos alfabetos se clasificará como su idioma correspondiente sin distinción fina (p. ej., no distingue entre chino simplificado y tradicional).
-- Riesgo de confusión en pares muy cercanos fuera de los evaluados (p. ej., serbio y croata, aunque croata no está en la lista).
-- Los datos de entrenamiento incluyen corpus comunitarios y paralelos para clases débiles, lo que puede introducir sesgos de dominio (por ejemplo, textos religiosos o folclóricos en tártaro o baskir).
-- El rendimiento en texto extremadamente corto (una sola palabra) es limitado (68,5% en Tatoeba), aunque superior a GlotLID.
-- No se proporcionan métricas de calibración de confianza ni umbrales de rechazo para entradas fuera de los 30 idiomas; puede clasificar erróneamente texto en idiomas no soportados.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo depende del runtime Rust spellman, que debe cumplir su propia licencia (no especificada en la model card).
-- El autor no indica la versión exacta de la librería fastText utilizada; el modelo se consume a través del runtime spellman, no como un archivo `.bin` de fastText estándar.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
+- Cobertura limitada a 30 idiomas; fuera de ese conjunto no hay detección fiable.
+- Rendimiento bajo en palabras sueltas (72,04%), aunque superior al de GlotLID v3 (43,9%).
+- El umbral de confianza θ = 0,67 marca incertidumbre, pero no elimina los errores; las detecciones por debajo deben tratarse con cautela.
+- Requiere el runtime Rust del proyecto: no es un checkpoint autónomo utilizable con librerías genéricas de transformers.
+- Los idiomas enrutados por script (mandarín, japonés, hindi, árabe) se identifican por escritura, no por modelo, por lo que no distingue variedades dentro de cada script.
+- Riesgo de confusión entre lenguas gemelas en textos muy cortos pese a las compuertas ortográficas y léxicas de la v16.
+- Licencia MIT, que permite uso comercial sin restricciones documentadas; las fuentes de entrenamiento no incluyen licencias NC según la auditoría de agosto de 2026, aunque algunas fuentes usan la etiqueta de licencia del propio uploader.
+- El modelo se publicó en agosto de 2026 y no registra descargas ni valoraciones en el Hub, por lo que la validación externa es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vpermilp/spellman
-- Variantes cuantizadas (mencionadas en la model card): `vpermilp/spellman/int8-row`, `vpermilp/spellman/int8-col`, `vpermilp/spellman/fp8-row`, `vpermilp/spellman/fp8-col`
-- Repositorio spellman (no se proporciona URL directa; referenciado en la model card como "spellman repository" con design doc y guía de entrenamiento)
-- Datos de entrenamiento: FineWeb-2 (ODC-BY), Tatoeba (CC BY 2.0 FR)
+- Repositorio del proyecto: https://github.com/vpermilp/spellman
+- Benchmarks y metodología: https://github.com/vpermilp/spellman/blob/main/docs/benchmarks.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/vpermilp/spellman

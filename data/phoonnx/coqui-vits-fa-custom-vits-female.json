@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-fa-custom_female-espeak",
-  "renamed_at": "2026-11-17T03:58:27.825Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-fa-custom_female-espeak",
+  "renamed_at": "2026-12-14T06:21:07.817Z",
   "benchmarks": [],
   "sources": []
 }

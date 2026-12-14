@@ -2,57 +2,73 @@
 
 ## Resumen
 
-El modelo `Context_PReLU`, publicado por Abdullah Nazhat Abdullah, se presenta como un artefacto de investigacion centrado en el mapeo de contexto mediante funciones no lineales parametricas (PReLU). La model card es extremadamente escueta: solo indica la licencia (BSD-3-Clause) y anuncia un articulo cientifico proximamente. Con cero descargas y cero 'likes' en Hugging Face, parece un lanzamiento preliminar o un repositorio de codigo asociado a una linea de investigacion del autor, cuyo perfil academico se centra en vision por computador y aprendizaje profundo. A dia de hoy, no se dispone de informacion sobre arquitectura, tamano, contexto o capacidades, lo que impide cualquier evaluacion tecnica seria.
+Context_PReLU es un modelo publicado en Hugging Face por el usuario Abdullah-Nazhat bajo licencia BSD-3-Clause. La model card lo describe con el subtítulo "Context Wide Mapping with Parametric Non-Linear Functions" y anuncia la publicación de un paper próximamente, sin ofrecer detalles sobre arquitectura, tamaño o datos de entrenamiento. El nombre sugiere una propuesta centrada en el mapeo de contexto amplio mediante funciones no lineales parametrizadas, probablemente relacionada con la función de activación PReLU aplicada a mecanismos de atención o a la proyección de representaciones de contexto.
+
+El repositorio no incluye pipeline declarado, idiomas soportados ni información sobre pesos o formato de los mismos. Con cero descargas y un único "like" en el momento de la consulta, se trata de una publicación de investigación incipiente, presumiblemente asociada a un trabajo académico en preparación. La fecha de creación es el 26 de octubre de 2025 y la última actualización registrada es el 8 de noviembre de 2026.
+
+Por tanto, esta ficha se limita a documentar los escasos metadatos verificables y marca explícitamente como "no disponible" todo aquello que la información proporcionada no cubre. No debe interpretarse como una evaluación funcional del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (la model card sugiere mapeo de contexto con funciones no lineales parametrizadas, sin detallar) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | bsd-3-clause |
+| Licencia | BSD-3-Clause |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona ningun detalle sobre la arquitectura. El nombre sugiere el uso de PReLU (Parametric Rectified Linear Unit) aplicada a un mapeo de contexto amplio ('Context Wide Mapping'), pero no se especifica si se trata de un transformer, un modelo de estado solido (SSM) o una arquitectura hibrida. Tampoco hay informacion sobre el dataset de entrenamiento, el numero de tokens procesados, ni si se aplicaron tecnicas de RLHF o DPO. En la busqueda web se ha localizado un articulo en arXiv del mismo autor sobre 'Context-level Language Modeling by Learning Predictive Context Embeddings', pero la model card no confirma que este modelo implemente dicha arquitectura.
+No se ha publicado información sobre la arquitectura interna, el número de parámetros, la composición del dataset de entrenamiento ni las técnicas de alineación empleadas (RLHF, DPO u otras). El título de la model card, "Context Wide Mapping with Parametric Non-Linear Functions", apunta a una contribución metodológica sobre cómo proyectar o transformar representaciones de contexto mediante funciones no lineales con parámetros aprendibles, posiblemente en la línea de variantes de activación tipo PReLU integradas en bloques de atención. Sin el paper anunciado ("Paper Coming Soon") ni documentación adicional, no es posible confirmar si se trata de un transformer, un híbrido o una arquitectura experimental distinta.
+
+Tampoco se especifican el número de tokens de entrenamiento, la procedencia de los datos, ni innovaciones como decodificación especulativa o atención lineal. Toda esta sección queda pendiente de la publicación del artículo asociado.
 
 ## Capacidades
 
-No disponible. La model card no describe ninguna capacidad funcional. No se puede confirmar si el modelo genera texto, codigo, soporta tool calling, ni si tiene capacidades multimodales.
+- No se documentan capacidades funcionales en la información disponible.
+- No hay evidencia publicada de generación de texto, razonamiento, código, matemáticas o visión.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte de agentes ni razonamiento multi-paso.
+- No se especifican capacidades multilingües.
+- No se mencionan modos especiales (thinking mode, visión, audio).
 
 ## Casos de uso
 
-No disponible. Dada la ausencia total de especificaciones y benchmarks, no es posible recomendar casos de uso concretos. Cualquier integracion en un entorno de produccion seria altamente arriesgada sin documentacion previa.
+No es posible proponer casos de uso concretos y realistas sin información sobre las capacidades del modelo. La publicación no incluye pipeline, ejemplos de inferencia, demos ni documentación técnica que permita evaluar su idoneidad para escenarios de producción. Cualquier aplicación práctica queda supeditada a la publicación del paper y de los pesos, así como a la validación empírica por parte de terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No disponible. Se desconoce el tamano del modelo, por lo que no se puede estimar la VRAM necesaria, las GPU recomendadas ni las opciones de despliegue.
+- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura ni el tamano, no es posible establecer una comparativa con modelos de la misma categoria.
+No disponible. Al no conocerse el tamaño, la arquitectura ni el propósito funcional del modelo, no es posible establecer una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card no incluye instrucciones de uso, detalles de arquitectura ni ejemplos.
-- Sin articulo cientifico publicado, no hay validacion externa de los resultados.
-- Riesgo de alucinacion y sesgos desconocidos: al no haber informacion sobre los datos de entrenamiento, no se pueden evaluar sesgos ni fiabilidad.
-- No apto para produccion: con cero descargas y cero validaciones, cualquier uso en aplicaciones criticas es desaconsejable.
-- Licencia permisiva: la licencia BSD-3-Clause permite uso comercial, pero sin conocer el origen de los datos, podria haber problemas de atribucion o derechos de autor.
+- Información técnica prácticamente inexistente: la model card se limita a un título y un subtítulo, con un paper pendiente de publicación.
+- Sin evidencia de evaluación: no hay benchmarks, demos ni resultados reproducibles.
+- Licencia BSD-3-Clause: permite uso comercial y modificación con atribución y conservación del aviso de copyright, pero conviene revisar el texto completo de la licencia antes de integrarlo en productos.
+- Riesgo de sesgos y alucinaciones: no evaluable sin datos de entrenamiento ni pruebas empíricas.
+- Sin garantías de mantenimiento: cero descargas y un único "like" sugieren un proyecto incipiente, con riesgo de abandono o cambios incompatibles.
+- No apto para producción: la ausencia de pesos documentados, pipeline y especificaciones impide cualquier despliegue responsable.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Abdullah-Nazhat/Context_PReLU)
-- [Repositorio en GitHub](https://github.com/Abdullah-88/Context_PReLU)
-- [Perfil del autor en Hugging Face](https://huggingface.co/Abdullah-Nazhat)
-- [Perfil academico del autor en Google Scholar](https://scholar.google.com/citations?user=QQPn4FMAAAAJ&hl=en)
-- [Articulo relacionado en arXiv (no confirmado como arquitectura de este modelo)](https://arxiv.org/pdf/2510.20280v2)
+- Hugging Face: https://huggingface.co/Abdullah-Nazhat/Context_PReLU
+- Paper: anunciado como "Coming Soon", sin URL disponible.
+- Repositorio de código: no disponible.
+- Demo: no disponible.
+- Blog del autor: no disponible.

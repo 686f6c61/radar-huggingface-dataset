@@ -2,91 +2,81 @@
 
 ## Resumen
 
-NoTokenLM-Gen-5.5 es un modelo de lenguaje base desarrollado por VeroLM que prescinde por completo del tokenizador: trabaja directamente sobre bytes UTF-8, sin vocabulario ni BPE. En lugar de dedicar un pase completo de la red a cada byte, agrupa los bytes en parches de longitud variable (unos 6 bytes de media) y ejecuta el tronco principal una sola vez por parche, lo que reduce de forma notable el coste computacional de la generacion.
+NoTokenLM-Gen-5.5 es un modelo de lenguaje base desarrollado por VeroLM que prescinde por completo del tokenizador: trabaja directamente sobre bytes UTF-8, de modo que la entrada y la salida son secuencias de bytes sin vocabulario ni BPE intermedio. Para evitar el coste de un forward completo por cada byte, agrupa los bytes en parches de longitud variable (unos 6 bytes de media, máximo 16) y ejecuta el tronco principal una sola vez por parche, lo que reduce de forma notable el coste computacional de la generación.
 
-Con 168,9 millones de parametros totales (incluida una tabla de hash-embeddings de 19,9 M y un patcher de entropia congelado de 4,5 M), el modelo se entreno sobre aproximadamente 100.000 millones de bytes de texto mayoritariamente en ingles, con mezcla de matematicas, codigo y frances. Su ventana de contexto es de 4096 bytes, que es tambien la ventana usada durante el entrenamiento.
+Con 168,9 millones de parametros totales (incluida una tabla de embeddings hasheados de n-gramas de 19,9 M y un patcher de entropia congelado de 4,5 M), el modelo se entreno sobre aproximadamente 100.000 millones de bytes de texto con predominio del ingles, mas matematicas, codigo y frances. Su ventana de contexto es de 4.096 bytes, correspondiente a la ventana de entrenamiento.
 
-Es relevante ahora porque explora una via alternativa al paradigma tokenizador-modelo dominante: elimina los problemas de cobertura de vocabulario, los artefactos de tokenizacion multilingue y la dependencia de un vocabulario fijo, manteniendo un coste de inferencia contenido gracias al esquema de parcheo por entropia y a un tronco hibrido RWKV-7 con atencion intercalada. Se distribuye bajo licencia Apache-2.0 con pesos en safetensors y codigo de arquitectura propio.
+Es relevante ahora porque explora una via alternativa a la tokenizacion clasica (modelos libres de tokenizador) combinando un tronco hibrido RWKV-7 con atencion con compuerta, segmentacion por entropia y un mecanismo de copia basado en automata de sufijos (ROSA). Se distribuye como modelo base, sin ajuste por instrucciones, bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida jerarquica byte-level: encoder local convolucional + parcheo por entropia + tronco de 20 capas (5 x [RWKV-7, atencion con puerta, RWKV-7, RWKV-7]) + decoder local con atencion de ventana |
-| Parametros totales | 168,9 M (incluye tabla de hash-embeddings de 19,9 M y patcher de entropia congelado de 4,5 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 bytes |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32; la model card recomienda ejecutar en float32) |
-| Idiomas soportados | Ingles y frances (entrenamiento con mezcla mayoritariamente inglesa) |
+| Arquitectura | Hibrida byte-level sin tokenizador: encoder local convolucional, patching por entropia, tronco de 20 capas (5 x [RWKV-7, atencion con compuerta, RWKV-7, RWKV-7]) con d=768 y SwiGLU, decoder local con 4 bloques de atencion ventaneada |
+| Parametros totales | 168,9 M (incluye tabla de embeddings hasheados de 19,9 M y patcher de entropia congelado de 4,5 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 bytes |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32; la model card recomienda ejecutar en float32) |
+| Idiomas soportados | Ingles y frances (entrenamiento con predominio del ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fp32, pesos EMA) |
+| Formato de pesos | safetensors (fp32, pesos EMA); requiere `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura hibrida jerarquica. La entrada son bytes UTF-8 crudos (0..255, con el byte 0 reservado como fin de documento) que pasan por una embedding de byte, una embedding de n-gramas hasheada con ordenes 3-8 (solo contexto pasado) y caracteristicas de coincidencia de sufijo ROSA. Un encoder local (dos convoluciones y atencion de ventana, d = 256) procesa la secuencia de bytes. A continuacion, un patcher de entropia congelado, basado en un pequeno modelo convolucional causal de bytes, marca el inicio de un nuevo parche cuando su entropia supera un umbral calibrado (`theta`, guardado en `config.json`); como las fronteras solo dependen de bytes ya vistos, son reproducibles en generacion. Los parches se agrupan mediante attention pooling y se introducen en un tronco de 20 capas y d = 768 con SwiGLU, compuesto por cinco bloques de [RWKV-7, atencion con puerta sin posicion (NoPE) y QK-norm, RWKV-7, RWKV-7]. El decoder local (cuatro bloques de atencion de ventana, d = 256) produce logits de 256 vias para el siguiente byte.
+El modelo procesa bytes crudos (0..255, con el byte 0 como fin de documento) y los enriquece con embeddings hasheados de n-gramas de orden 3 a 8 y caracteristicas de coincidencia de sufijos ROSA. Un encoder local (dos convoluciones y atencion ventaneada, d=256) produce representaciones por byte; un patcher de entropia congelado, basado en un pequeno modelo convolucional causal de bytes, abre un nuevo parche cuando la entropia predicha supera un umbral calibrado almacenado en `config.json`. Como las fronteras solo dependen de bytes ya vistos, son reproducibles en generacion.
 
-Entre las innovaciones destacables estan el parcheo por entropia (media de 6 bytes, maximo 16), la mecanica ROSA (un automata de sufijos online que encuentra la coincidencia anterior mas larga del sufijo actual y alimenta el byte siguiente predicho y la longitud de coincidencia al encoder, ademas de un pequeno refuerzo de logit, a modo de mecanismo de copia), las embeddings de n-gramas hasheadas y DeepEmbed (escalado por byte de las activaciones de la FFN local). Solo los parches cerrados pasan del tronco al decoder, lo que abarata la generacion: el estado del tronco se cachea y avanza un paso de parche cada vez que se cierra uno. El entrenamiento uso aproximadamente 100.000 millones de bytes con mezcla de texto en ingles, matematicas, codigo y frances; la model card no detalla si hubo RLHF o DPO, y el modelo se presenta explicitamente como base, no ajustado a instrucciones.
+El tronco opera sobre parches (d=768) con cinco bloques compuestos por capas RWKV-7 con residual de valor y una capa de atencion con compuerta, QK-norm y sin posiciones (NoPE). Solo los parches cerrados pasan del tronco al decoder, lo que permite cachear el estado del tronco y avanzarlo un paso por parche, abaratando la generacion. El decoder local (4 bloques de atencion ventaneada, d=256) emite logits de siguiente byte. El entrenamiento uso unos 100.000 millones de bytes con mezcla de texto en ingles, matematicas, codigo y frances; la model card no detalla si hubo RLHF o DPO (es un modelo base). Entre las innovaciones destacan el patching por entropia, ROSA (automata de sufijos en linea que alimenta el siguiente byte predicho y la longitud de coincidencia, con un pequeno refuerzo de logits a modo de mecanismo de copia) y DeepEmbed (escalado por byte de las activaciones de la FFN local).
 
 ## Capacidades
 
-- Generacion de texto por continuacion (modelo base, no instruction-tuned): completa textos a partir de un prefijo.
-- Procesamiento byte-level sin tokenizador: acepta cualquier secuencia UTF-8, lo que evita problemas de vocabulario y permite manejar texto arbitrario a nivel de byte.
-- Generacion con muestreo configurable: temperatura, top-k, top-p, modo greedy y semilla fija.
-- Parada por fin de documento mediante el byte 0 (`stop_at_eod`).
-- Capacidades multilingues limitadas a ingles y frances.
-- Cierta competencia en matematicas y codigo por la composicion del dataset de entrenamiento (no cuantificada en la model card).
+- Generacion de texto continuando una entrada dada (modelo base, no ajustado a instrucciones).
+- Razonamiento y conocimiento general derivados del entrenamiento en texto en ingles con mezcla de matematicas y codigo.
+- Generacion de codigo y contenido matematico dentro de la mezcla de entrenamiento.
+- Manejo nativo de texto multilingue a nivel de bytes, con soporte efectivo de ingles y frances; al no haber vocabulario, no hay problemas de tokens fuera de vocabulario.
+- Generacion controlada mediante `temperature`, `top_k`, `top_p`, muestreo greedy (`do_sample=False`), semilla y parada en fin de documento (`stop_at_eod`).
+- Mecanismo de copia ROSA que favorece la reproduccion de secuencias ya vistas en el contexto.
 - No dispone de tool calling, function calling, modo thinking, vision ni audio segun la informacion disponible.
-- No soporta razonamiento multi-paso orientado a agentes de forma nativa, al ser un modelo base.
 
 ## Casos de uso
 
-- Investigacion sobre modelos sin tokenizador: sirve como banco de pruebas para estudiar parcheo por entropia, embeddings de n-gramas y mecanismos de copia tipo ROSA frente a arquitecturas con BPE.
-- Generacion de texto creativo y continuacion de relatos: el modelo produce texto narrativo coherente a corto plazo, como muestran los ejemplos de la model card, adecuado para prototipos de escritura asistida.
-- Procesamiento de texto multilingue ingles-frances: al operar sobre bytes, maneja directamente cadenas en ambos idiomas sin depender de un vocabulario compartido, util en pipelines que mezclan idiomas.
-- Experimentos de compresion y modelado de bytes: su naturaleza byte-level permite usarlo en tareas de prediccion de siguiente byte, deteccion de patrones locales y estudio de entropia del texto.
-- Educacion y divulgacion: la simplicidad conceptual (bytes de entrada, bytes de salida) y su tamano reducido lo hacen apropiado para demostraciones didacticas sobre modelos de lenguaje y arquitecturas hibridas.
-- Base para fine-tuning en dominios concretos: al ser un modelo base Apache-2.0 de 169 M de parametros, puede ajustarse para tareas especificas de continuacion de texto en ingles o frances con recursos modestos.
-- Prototipado en entornos con GPU de consumo: su tamano permite experimentar localmente con generacion de texto sin infraestructura dedicada.
+- Generacion de texto creativo y continuacion de documentos: el modelo continua fragmentos de texto de forma coherente a nivel local, adecuado para prototipos de escritura asistida con prompts de hasta 4.096 bytes.
+- Investigacion en modelos libres de tokenizador: sirve como referencia reproducible para estudiar segmentacion por entropia, embeddings de n-gramas y mecanismos de copia con ROSA.
+- Procesamiento de texto multilingue a nivel de bytes: al operar sobre UTF-8 crudo, puede manejar alfabetos y simbolos sin depender de un vocabulario predefinido, util para experimentos con idiomas poco representados.
+- Generacion de codigo en entornos de investigacion: la mezcla de entrenamiento incluye codigo, lo que permite experimentar con completado de fragmentos en cuadernos y pipelines de prueba, no en produccion critica.
+- Educacion y demostraciones: su tamano (168,9 M) y su licencia Apache-2.0 permiten desplegarlo en cuadernos Colab/Kaggle/Jupyter para ilustrar arquitecturas hibridas RWKV y modelos byte-level.
+- Experimentos de eficiencia en inferencia: el esquema de cache por parches y el tronco ejecutado una vez por parche lo hacen util para medir el ahorro frente a modelos byte-por-byte.
+- Analisis de robustez frente a errores de codificacion: al trabajar con bytes, permite estudiar el comportamiento ante caracteres multibyte cortados (la model card recomienda decodificar con `errors="replace"`).
 
 ## Benchmarks y rendimiento
 
-La model card remite a una seccion de evaluacion, pero en la informacion proporcionada no se incluyen resultados numericos de benchmarks (MMLU, HumanEval, GSM8K u otros).
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a una seccion de evaluacion, pero no se incluyen cifras numericas de MMLU, HumanEval, GSM8K ni similares en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en fp32 ocupan aproximadamente 0,7 GB; la model card recomienda ejecutar en float32, por lo que se necesita algo mas de 1 GB de VRAM contando estados intermedios y cache.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en muchas integradas con suficiente memoria compartida.
-- Opciones de despliegue: la model card solo documenta el uso via `transformers` con `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos es safetensors en fp32, no GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el esquema de parcheo reduce el numero de pases del tronco, pero no se aportan cifras.
+- VRAM estimada: al tratarse de 168,9 M de parametros en fp32, los pesos ocupan aproximadamente 0,68 GB; con estados de cache y activaciones, la inferencia cabe holgadamente en menos de 2 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien funciona en CPU para pruebas.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM.
+- Opciones de despliegue: la model card solo documenta el uso con `transformers` (version 4.46 y 5.23 probadas) y `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y la naturaleza byte-level con codigo personalizado hace improbable su soporte directo en esos motores.
+- Latencia y throughput: no disponibles; la model card solo indica que la generacion es barata porque el tronco se ejecuta una vez por parche (media de 6 bytes) con estado cacheado.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos comparables de la misma categoria (modelos byte-level sin tokenizador o modelos base de ~170 M de parametros). Se indica a continuacion lo que se conoce de este modelo frente a la categoria generica, sin cifras de terceros:
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| NoTokenLM-Gen-5.5 | 168,9 M | 4096 bytes | Byte-level sin tokenizador, tronco hibrido RWKV-7 | Apache-2.0 |
-| Alternativas byte-level comparables | no disponible | no disponible | no disponible | no disponible |
-| Modelos base ~170 M con tokenizador | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (byte-level sin tokenizador) ni datos de rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no ajustado a instrucciones: no sigue ordenes ni mantiene dialogos de forma fiable; solo continua texto.
-- Ventana de contexto de 4096 bytes, considerablemente menor que la de modelos con tokenizador de tamano similar, lo que limita tareas que requieren contexto largo.
-- Cobertura linguistica restringida a ingles y frances; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion y de incoherencia a partir de cierta longitud: los ejemplos de la model card muestran derivas factuales y repeticiones (por ejemplo, frases repetidas en la muestra de relato).
-- Al generar por bytes, es posible que la generacion termine cortando un caracter multibyte; la model card recomienda decodificar con `errors="replace"`.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo de arquitectura incluido en el repositorio; conviene revisarlo antes de usarlo en produccion.
-- No se documentan sesgos especificos, pero al entrenarse con una mezcla mayoritariamente inglesa puede heredar sesgos de esas fuentes.
-- No hay datos publicos de benchmarks que permitan validar su calidad frente a alternativas.
-- Licencia Apache-2.0: permite uso comercial, pero no se ofrece garantia alguna ni soporte por parte del autor.
+- Es un modelo base sin ajuste por instrucciones: no sigue ordenes ni mantiene formatos de conversacion de forma fiable.
+- Ventana de contexto limitada a 4.096 bytes, muy inferior a la de modelos transformer contemporaneos.
+- Soporte idiomatico efectivo limitado a ingles y frances; el resto de idiomas no esta garantizado pese al procesamiento byte-level.
+- Riesgo de alucinacion y de incoherencia en generaciones largas, como muestran los ejemplos de la model card (textos que derivan y repiten frases).
+- Posible corte de caracteres multibyte al final de una generacion; es necesario decodificar con `errors="replace"`.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene auditar el codigo antes de usarlo en produccion.
+- Recomendado ejecutar en float32; no se documentan cuantizaciones ni su impacto en calidad.
+- Licencia Apache-2.0 permite uso comercial, pero al ser un modelo base sin evaluacion publicada de sesgos, no se recomienda su despliegue en produccion sin evaluacion adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VeroLM/NoTokenLM-Gen-5.5
-- Checkpoint intermedio de pre-entrenamiento: https://huggingface.co/VeroLM/NoTokenLM-Gen-5.5-Preview
-- Notebook de playground (referenciado en la model card): `notebook.ipynb` dentro del repositorio del modelo
+- Checkpoint de preentrenamiento intermedio: https://huggingface.co/VeroLM/NoTokenLM-Gen-5.5-Preview
+- Cuaderno interactivo (Colab/Kaggle/Jupyter): https://huggingface.co/VeroLM/NoTokenLM-Gen-5.5/blob/main/notebook.ipynb
 - Imagen de portada: https://huggingface.co/VeroLM/NoTokenLM-Gen-5.5/resolve/main/5-5.png

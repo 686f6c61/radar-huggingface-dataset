@@ -2,91 +2,97 @@
 
 ## Resumen
 
-GenPA es un conjunto de checkpoints de políticas robóticas (vision-language-action, VLA) desarrollado por Deduktive. El modelo predice 16 acciones de robot en un único forward pass a partir de observaciones RGB, instrucciones en lenguaje natural y propiocepción, partiendo de un fine-tuning del transformer de difusión FLUX.2 [klein] base 4B de Black Forest Labs. La supervisión de profundidad (depth) se emplea durante el entrenamiento de las políticas principales, aunque no es necesaria en inferencia.
+GenPA (Image Generators as Efficient Robot Policies) es una familia de checkpoints de política robótica desarrollada por Deduktive que reutiliza un generador de imágenes como columna vertebral para el control de robots. El modelo parte de FLUX.2 [klein] base 4B, un transformer de difusión de Black Forest Labs con licencia Apache 2.0, y lo afina para predecir 16 acciones de robot en una sola pasada hacia adelante a partir de observaciones RGB, instrucciones en lenguaje natural y propiocepción. La profundidad se emplea como señal de supervisión auxiliar durante el entrenamiento, pero no es necesaria en inferencia.
 
-El modelo resuelve el problema del control robótico de extremo a extremo en tareas de manipulación, con checkpoints específicos para los benchmarks LIBERO, LIBERO-Plus y RoboTwin 2.0. Resulta relevante porque reutiliza un backbone de difusión de imagen de 4B parámetros como política de acción, aplicando el paradigma de modelado generativo al control motor con horizonte de acción fijo de 16 pasos.
+La relevancia del enfoque reside en su eficiencia: en lugar de entrenar un transformer específico para robótica desde cero, aprovecha los priors visuales y semánticos de un generador de imágenes preentrenado a gran escala, añadiendo un prefijo de acción aprendido y un adaptador de acción sobre el transformer afinado. El resultado son políticas que predicen secuencias de acción completas (chunks) en un único forward pass, lo que simplifica el bucle de control y reduce la latencia frente a esquemas autoregresivos o de difusión iterativa.
 
-La licencia es Apache-2.0 y el repositorio ocupa 7,8 GB, con tres checkpoints publicados. La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada y procede fundamentalmente de la model card y del paper enlazado.
+Se distribuyen tres checkpoints: dos para el benchmark LIBERO (con supervisión de profundidad y una variante solo-acción como línea base emparejada) y uno bimanual para RoboTwin 2.0. El repositorio ocupa 23,5 GB e incluye los pesos del transformer afinado, el prefijo de acción y el adaptador, además de las estadísticas de normalización necesarias para decodificar las acciones. No se proporcionan datos de benchmarks en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (FLUX.2 [klein] base 4B) fine-tuneado como política VLA, con prefijo de acción aprendido y adaptador de acción |
-| Parámetros totales | 4B (backbone base); total exacto del checkpoint no disponible |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer de difusion (FLUX.2 [klein] base 4B) afinado como politica robotica, con prefijo de accion aprendido y adaptador de accion |
+| Parametros totales | 4B (modelo base FLUX.2 [klein] base 4B); parametros adicionales del prefijo y adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pt) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (las instrucciones se procesan mediante el text encoder de FLUX.2) |
+| Licencia | apache-2.0 |
+| Formato de pesos | .pt (PyTorch); el autoencoder y el text encoder se obtienen de los releases upstream de FLUX.2 |
+| Tamano del repo | 23,5 GB |
+| Entrada | RGB + lenguaje + propiocepcion (profundidad solo en entrenamiento) |
+| Salida | 16 x 7 acciones (LIBERO) / 16 x 14 acciones (RoboTwin bimanual) |
+| Pasos de entrenamiento | 32.000 (LIBERO depth), 28.000 (LIBERO action-only), 64.000 (RoboTwin depth) |
 
 ## Arquitectura y entrenamiento
 
-GenPA parte del transformer de difusión FLUX.2 [klein] base 4B y lo fine-tunea como política de robot. El modelo incorpora un prefijo de acción aprendido y un adaptador de acción que transforman la salida del backbone en secuencias de acciones. Cada forward pass produce 16 acciones: 16 × 7 en LIBERO (posición y orientación del efector más pinza) y 16 × 14 en RoboTwin 2.0 (política bimanual). Las entradas son imágenes RGB, instrucciones de lenguaje y propiocepción; la profundidad se usa como supervisión auxiliar durante el entrenamiento de las políticas principales, pero no se requiere en inferencia.
+GenPA se construye sobre el transformer de difusión FLUX.2 [klein] base 4B. Sobre el transformer afinado se añaden dos componentes: un prefijo de acción aprendido, que actúa como condicionamiento para la generación de acciones, y un adaptador de acción que proyecta las representaciones internas a la dimensión de acción del robot. La política predice un chunk de 16 acciones en un único forward pass, condicionado por la observación RGB, la instrucción en lenguaje y el estado propioceptivo. La profundidad se usa como supervisión auxiliar durante el entrenamiento (checkpoints `_depth`), pero no se requiere en inferencia. Los checkpoints LIBERO usan `libero/dataset_stats.json` para normalizar el estado y decodificar acciones; el checkpoint RoboTwin usa `robotwin/absolute_stats.json`.
 
-Los datos de entrenamiento incluyen el dataset LIBERO (publicado como Deduktive/GenPA-LIBERO) y el dataset flex-pi/robotwin_3d para RoboTwin. Los checkpoints publicados corresponden a distintos pasos de entrenamiento: genpa_libero_depth.pt (32.000 pasos, acciones más supervisión de profundidad), genpa_libero_action_only.pt (28.000 pasos, baseline solo con acciones) y genpa_robotwin_depth.pt (64.000 pasos, bimanual). No se detalla en la información disponible el número total de tokens, la composición completa del dataset ni el uso de RLHF o DPO.
+Los datos de entrenamiento provienen de los datasets Deduktive/GenPA-LIBERO y flex-pi/robotwin_3d. No se especifican en la información disponible el número total de tokens, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal es el uso de un generador de imágenes preentrenado como política robótica eficiente, con supervisión de profundidad como señal auxiliar y predicción de chunks de acción en una sola pasada.
 
 ## Capacidades
 
-- Predicción de acciones robóticas: 16 acciones por forward pass a partir de RGB, lenguaje y propiocepción.
-- Control de manipulación en LIBERO y LIBERO-Plus (checkpoint genpa_libero_depth.pt, salida 16 × 7).
-- Control bimanual en RoboTwin 2.0, escenarios Clean y Randomized (checkpoint genpa_robotwin_depth.pt, salida 16 × 14).
-- Baseline de ablación solo con acciones para comparación (genpa_libero_action_only.pt).
-- Supervisión de profundidad durante entrenamiento (no requerida en inferencia).
-- Seguimiento de instrucciones en lenguaje natural como condicionamiento de la política.
-- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Predicción de 16 acciones de robot en un único forward pass a partir de RGB, lenguaje y propiocepción.
+- Control de manipulación robótica en el benchmark LIBERO y LIBERO-Plus (checkpoint `genpa_libero_depth.pt`).
+- Control bimanual en RoboTwin 2.0, escenarios Clean y Randomized (checkpoint `genpa_robotwin_depth.pt`, salida 16 x 14).
+- Condicionamiento por instrucciones en lenguaje natural mediante el text encoder de FLUX.2.
+- Uso de profundidad como supervisión auxiliar en entrenamiento (no requerida en inferencia).
+- Variante solo-acción como línea base emparejada para ablaciones.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Manipulación robótica en simulación LIBERO: el checkpoint genpa_libero_depth.pt permite ejecutar políticas de agarre y colocación de objetos condicionadas por instrucciones, adecuado por su salida de 16 × 7 acciones por paso.
-- Evaluación comparativa con baseline de ablación: genpa_libero_action_only.pt sirve para medir el efecto de la supervisión de profundidad frente al entrenamiento solo con acciones en el mismo entorno.
-- Manipulación bimanual en RoboTwin 2.0: genpa_robotwin_depth.pt cubre tareas Clean y Randomized con salida de 16 × 14, útil para experimentos de coordinación de dos brazos.
-- Investigación en VLA basados en difusión: reutilizar el backbone FLUX.2 fine-tuneado para estudiar la transferencia de modelos generativos de imagen al control motor.
-- Reproducción de resultados del paper: los checkpoints y el código permiten replicar las evaluaciones en lazo cerrado descritas en la documentación del repositorio.
-- Prototipado de políticas de horizonte fijo: la predicción de 16 acciones por forward pass simplifica el diseño de controladores que ejecutan bloques de acción antes de replanificar.
-- Pruebas de humo e integración: el script tools/smoke_policy.py permite verificar la forma de salida ([16, 7] o [16, 14]) y la finitud de las acciones antes de desplegar.
+- Manipulación robótica en entornos tipo mesa (LIBERO): el checkpoint `genpa_libero_depth.pt` predice chunks de 16 acciones de 7 dimensiones, adecuado para tareas de apilar, abrir cajones o colocar objetos con instrucciones en lenguaje.
+- Evaluación comparativa de políticas: la variante `genpa_libero_action_only.pt` permite aislar el efecto de la supervisión de profundidad frente al mismo entrenamiento sin ella, útil para investigación en representaciones auxiliares.
+- Manipulación bimanual: el checkpoint RoboTwin emite 16 x 14 acciones, pensado para tareas con dos brazos en escenarios Clean y Randomized.
+- Investigación en reutilización de generadores de imágenes: sirve como base para estudiar cuánto prior visual de un modelo de difusión se transfiere al control motor.
+- Prototipado rápido de políticas: al predecir un chunk completo en un solo paso, simplifica el bucle de control en laboratorios con hardware limitado.
+- Reproducción de resultados académicos: los scripts `smoke_policy.py` y el evaluador de benchmark permiten validar checkpoints y normalización antes de experimentos cerrados.
+- Fine-tuning sobre nuevos datasets: el prefijo y adaptador de acción son módulos acoplados al transformer, lo que facilita adaptar la política a nuevas morfologías partiendo de los pesos publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a la documentación de resultados del repositorio (docs/RESULTS.md) y al paper para las cifras de evaluación, pero no incluye tablas numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 7,8 GB y el backbone es de 4B parámetros, por lo que se requiere una GPU con memoria suficiente para el transformer completo más el autoencoder y el text encoder de FLUX.2.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; depende de la cuantización, que no se documenta.
-- Opciones de despliegue: inferencia vía el repositorio de código (tools/smoke_policy.py) con pesos PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 4B parámetros y el repo pesa 23,5 GB, por lo que se requiere al menos una GPU con suficiente memoria para el transformer, el autoencoder y el text encoder de FLUX.2.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño del modelo base, cabría esperar GPUs de gama alta (A100, H100) o consumer de gran VRAM, pero no se confirma.
+- ¿Cabe en GPU consumer?: no confirmado; depende de la cuantización, que no está documentada.
+- Opciones de despliegue: PyTorch con los scripts del repositorio (`tools/smoke_policy.py`, evaluador de benchmark); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Dependencias adicionales: el autoencoder y el text encoder deben obtenerse de las releases upstream de FLUX.2.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas VLA para LIBERO o RoboTwin) con datos verificables de parámetros, contexto o rendimiento.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas robóticas basadas en generadores de imágenes) con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto; el riesgo se traslada a predicciones de acción incorrectas o no físicamente plausibles.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base FLUX.2 [klein] base 4B tiene su propia licencia que debe respetarse; el autoencoder y el text encoder se obtienen de releases upstream con sus condiciones.
-- Dependencia de artefactos externos: sin el autoencoder y el text encoder de FLUX.2 el checkpoint no es funcional por sí solo.
-- Validación limitada: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no se aportan benchmarks numéricos en la model card.
-- Uso previsto restringido a entornos de simulación (LIBERO, RoboTwin); no se documenta validación en robots reales.
-- El horizonte de acción fijo de 16 pasos condiciona el diseño del bucle de control y puede requerir replanificación frecuente.
+- No se han publicado resultados de benchmarks en la información disponible, por lo que el rendimiento real frente a alternativas no puede verificarse.
+- Los checkpoints están especializados por benchmark (LIBERO y RoboTwin); no se documenta su generalización a otros entornos o morfologías.
+- La profundidad se usa solo en entrenamiento; en inferencia la política depende de RGB, lenguaje y propiocepción, sin señal de profundidad explícita.
+- Es necesario descargar el autoencoder y el text encoder de los releases upstream de FLUX.2; los checkpoints no los incluyen.
+- La normalización es crítica: usar `libero/dataset_stats.json` o `robotwin/absolute_stats.json` según corresponda, o las acciones decodificadas serán incorrectas.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas específicas.
+- Licencia Apache 2.0 permite uso comercial, pero debe respetarse la licencia del modelo base FLUX.2 y de los componentes upstream.
+- El repo tiene 0 descargas y 2 likes en el momento de la consulta, lo que sugiere validación comunitaria limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Deduktive/GenPA
-- Paper (PDF): https://deng-zian.github.io/GenPA-website/assets/genpa-paper.pdf
+- Paper en arXiv: https://arxiv.org/abs/2611.27446
 - Página del proyecto: https://deng-zian.github.io/GenPA-website/
 - Código: https://github.com/deng-zian/GenPA
-- Dataset LIBERO de entrenamiento: https://huggingface.co/datasets/Deduktive/GenPA-LIBERO
+- Dataset LIBERO: https://huggingface.co/datasets/Deduktive/GenPA-LIBERO
+- Dataset RoboTwin: https://huggingface.co/datasets/flex-pi/robotwin_3d
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
 - Guía de checkpoints: https://github.com/deng-zian/GenPA/blob/main/docs/CHECKPOINTS.md
-- Configuración de inferencia: https://github.com/deng-zian/GenPA/blob/main/docs/SETUP.md#run-a-checkpoint
-- Evaluación en lazo cerrado: https://github.com/deng-zian/GenPA/blob/main/docs/EVALUATION.md
-- Resultados del paper: https://github.com/deng-zian/GenPA/blob/main/docs/RESULTS.md
-- Checkpoint LIBERO con profundidad: https://huggingface.co/Deduktive/GenPA/resolve/main/genpa_libero_depth.pt
-- Checkpoint LIBERO solo acciones: https://huggingface.co/Deduktive/GenPA/resolve/main/genpa_libero_action_only.pt
-- Checkpoint RoboTwin con profundidad: https://huggingface.co/Deduktive/GenPA/resolve/main/genpa_robotwin_depth.pt
+- Evaluación cerrada: https://github.com/deng-zian/GenPA/blob/main/docs/EVALUATION.md
+- Resultados: https://github.com/deng-zian/GenPA/blob/main/docs/RESULTS.md
+- Setup: https://github.com/deng-zian/GenPA/blob/main/docs/SETUP.md
+- Estadísticas LIBERO: https://huggingface.co/Deduktive/GenPA/blob/main/libero/dataset_stats.json
+- Estadísticas RoboTwin: https://huggingface.co/Deduktive/GenPA/blob/main/robotwin/absolute_stats.json
+- Checkpoint LIBERO depth: https://huggingface.co/Deduktive/GenPA/resolve/main/genpa_libero_depth.pt
+- Checkpoint LIBERO action-only: https://huggingface.co/Deduktive/GenPA/resolve/main/genpa_libero_action_only.pt
+- Checkpoint RoboTwin depth: https://huggingface.co/Deduktive/GenPA/resolve/main/genpa_robotwin_depth.pt

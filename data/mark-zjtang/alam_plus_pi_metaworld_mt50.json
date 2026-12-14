@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - Farama-Foundation/Metaworld: Collections of robotics ...",
-      "url": "https://github.com/Farama-Foundation/Metaworld",
-      "snippet": "Collections of robotics environments geared towards benchmarking multi-task and meta reinforcement learning - Farama-Foundation/Metaworld"
-    },
-    {
-      "title": "GitHub Pages - Meta-World",
-      "url": "https://meta-world.github.io/",
-      "snippet": "Meta-Learning 45 (ML45) ML45 is a meta-learning mode with 45 train environments and 5 test environments. Multi-Task 50 (MT50) Finally, MT50 evaluates the ability to efficiently learn all 50 of the above manipulation environments."
-    },
-    {
-      "title": "GitHub - MA-ENV/metaworld: An open source robotics benchmark for meta ...",
-      "url": "https://github.com/MA-ENV/metaworld",
-      "snippet": "An open source robotics benchmark for meta- and multi-task reinforcement learning - MA-ENV/metaworld"
-    },
-    {
-      "title": "The Farama Foundation - Metaworld Documentation",
-      "url": "https://metaworld.farama.org/",
-      "snippet": "Collections of robotics environments geared towards benchmarking multi-task and meta reinforcement learning"
-    },
-    {
-      "title": "Meta-World · Hugging Face",
-      "url": "https://huggingface.co/docs/lerobot/metaworld",
-      "snippet": "Meta-World is an open-source simulation benchmark for multi-task and meta reinforcement learning in continuous-control robotic manipulation. It bundles 50 diverse manipulation tasks using everyday objects and a common tabletop Sawyer arm, providing a standardized playground to test whether algorithms can learn many different tasks and generalize quickly to new ones."
-    }
-  ]
+  "sources": []
 }

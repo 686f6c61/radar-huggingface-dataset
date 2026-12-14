@@ -41,17 +41,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "GitHub - icelandic-lt/samromur: https://samromur.is · GitHub",
-      "url": "https://github.com/icelandic-lt/samromur",
-      "snippet": "Samrómur is a crowdsourcing voice data collection platform for Icelandic written in Node.js. You can find a running instance of this application at samromur.is."
+      "task": "Automatic Speech Recognition",
+      "dataset": "Samrómur 21.05 (20 h speaker-disjoint subset, v1)",
+      "metric": "Test WER (greedy, no LM)",
+      "value": 68.95
     },
     {
-      "title": "SamróMur MilljóN: An ASR Corpus of One Million Verified Read Prompts in ...",
-      "url": "https://aclanthology.org/2024.lrec-main.1246/",
-      "snippet": "Abstract The platform samromur.is, or \"Samrómur\" for short, is a crowdsourcing web application built on Mozilla's Common Voice, designed to accumulate speech data for the advancement of language technologies in Icelandic. Over the years, Samrómur has proven to be remarkably successful in amassing a significant number of high-quality audio clips from thousands of users. However, the ..."
+      "task": "Automatic Speech Recognition",
+      "dataset": "Samrómur 21.05 (20 h speaker-disjoint subset, v1)",
+      "metric": "Test CER (greedy, no LM)",
+      "value": 30.54
     }
-  ]
+  ],
+  "sources": []
 }

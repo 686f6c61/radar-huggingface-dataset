@@ -5,7 +5,7 @@
   "author": "MarkusMarrei",
   "url": "https://huggingface.co/MarkusMarrei/slovo-4b",
   "created_at": "2026-11-23T17:13:10.000Z",
-  "updated_at": "2026-12-12T08:20:49.000Z",
+  "updated_at": "2026-12-13T09:13:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -129,7 +129,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 121,
+  "downloads_30d": 146,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

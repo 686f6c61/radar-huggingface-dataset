@@ -2,80 +2,91 @@
 
 ## Resumen
 
-El modelo `typical-cyber/chess-model` es un sistema de inteligencia artificial dedicado al juego del ajedrez, desarrollado por el usuario `typical-cyber`. Combina técnicas de aprendizaje por refuerzo (reinforcement learning) con Monte Carlo Tree Search (MCTS) para la toma de decisiones, e incorpora innovaciones como *zone guidance*, *adjacency matrix* y *Hilbert curve* para la representación y procesamiento del tablero. Está diseñado para recibir una posición en notación FEN y devolver el mejor movimiento en formato UCI.
+Chess MCVS - Zone Guided AI es un motor de ajedrez basado en búsqueda de valores Monte-Carlo (MCVS, Monte-Carlo Value Search) desarrollado por el usuario typical-cyber y publicado bajo licencia MIT. No es un modelo de lenguaje: se trata de un sistema completo de aprendizaje por refuerzo para el juego del ajedrez en tablero de 8x8, que combina un modelo ABC basado en desplazamientos con coordenadas homogéneas, matrices de adyacencia ponderadas dinámicas y una base de datos de zonas aprendida que almacena patrones de posiciones ganadoras y perdedoras.
 
-El modelo se distribuye bajo licencia MIT, aunque su acceso en Hugging Face es restringido (gated), lo que requiere aceptar condiciones adicionales. El repositorio ocupa 0,3 GB e incluye pesos en formato PyTorch y NumPy. Aunque no se especifican parámetros totales ni longitud de contexto, su tamaño y arquitectura sugieren que está optimizado para inferencia eficiente en entornos de juego, no para tareas de lenguaje general. Su relevancia radica en la combinación de técnicas clásicas de búsqueda con aprendizaje profundo, un enfoque híbrido que busca superar las limitaciones de los motores tradicionales.
+La innovación principal reside en la guía por zonas mediante ordenación de curva de Hilbert, que permite recuperar de forma eficiente regiones prometedoras del tablero, y en el sesgo de búsqueda `λ-PUCT`, que orienta el árbol de búsqueda hacia esas zonas. El repositorio incluye el entrenamiento por auto-juego, las redes neuronales asociadas y torneos comparativos contra UCT clásico. El tamaño del repositorio es de 0,3 GB y la implementación principal se concentra en un único fichero, `chess_mcvs.py`.
+
+El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, y fue creado en abril de 2026 con última actualización en octubre de 2026. No se dispone de información sobre idiomas soportados ni de resultados de benchmarks publicados en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: red neuronal con MCTS, zone guidance, adjacency matrix y Hilbert curve |
+| Arquitectura | Motor de busqueda Monte-Carlo Value Search (MCVS) con modelo ABC de desplazamiento, matrices de adyacencia ponderadas y guia por zonas con curva de Hilbert |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica, modelo de juego) |
+| Longitud de contexto | no disponible (no aplica; es un motor de juego, no un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch, NumPy |
+| Formato de pesos | no disponible (el repositorio contiene codigo Python, `chess_mcvs.py`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de `chess-model` no es un transformer de lenguaje, sino un sistema híbrido que integra una red neuronal con Monte Carlo Tree Search. Los tags del repositorio indican el uso de *zone guidance* (guía por zonas del tablero), *adjacency matrix* (matriz de adyacencia para representar relaciones entre casillas) y *Hilbert curve* (curva de Hilbert para mapear el tablero 2D a una secuencia 1D, preservando proximidad espacial). Esta combinación sugiere un diseño orientado a capturar dependencias espaciales del tablero de forma eficiente.
+La arquitectura combina un modelo ABC basado en desplazamientos con coordenadas homogéneas, matrices de adyacencia ponderadas dinámicas de la forma `W = A ⊙ S ⊙ F`, y una base de datos de zonas aprendida que almacena patrones de posiciones ganadoras y perdedoras. La recuperación eficiente de zonas se realiza mediante ordenación por curva de Hilbert, y la búsqueda se sesga con `λ-PUCT` hacia las zonas prometedoras. El sistema se entrena mediante auto-juego (self-play) con aprendizaje por refuerzo, e incluye redes neuronales implementadas en PyTorch y utilidades en NumPy.
 
-El entrenamiento se basa en reinforcement learning, probablemente mediante auto-juego y optimización de políticas, aunque no se especifican detalles como el número de partidas jugadas, la función de recompensa o si se utilizó algún método tipo AlphaZero. Tampoco se indica el volumen de datos de entrenamiento ni si se aplicaron técnicas como DPO o RLHF, que no serían aplicables en este dominio. La presencia de una base de datos de zonas precomputada (mencionada en el Space de Hugging Face) sugiere que el modelo se apoya en conocimiento previo para acelerar la búsqueda.
+El repositorio incluye torneos comparativos contra UCT clásico, lo que permite evaluar la contribución de la guía por zonas frente a la búsqueda Monte-Carlo tradicional. No se dispone de información sobre el número de tokens de entrenamiento (no aplica), la composición del dataset ni el uso de RLHF o DPO. La implementación principal se concentra en `chess_mcvs.py`, que contiene la lógica del juego, el modelo ABC, la base de datos de zonas, el motor MCVS y las redes neuronales. Existe un paper asociado en el DOI indicado en la model card.
 
 ## Capacidades
 
-- Generación del mejor movimiento en formato UCI a partir de una posición en notación FEN.
-- Integración con Monte Carlo Tree Search para exploración de variantes y evaluación de posiciones.
-- Uso de *zone guidance* para priorizar regiones del tablero relevantes en cada posición.
-- Representación del tablero mediante matriz de adyacencia y curva de Hilbert, lo que permite capturar relaciones espaciales complejas.
-- Inferencia eficiente en entornos de juego, con pesos en PyTorch y NumPy.
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües, al ser un modelo especializado en ajedrez.
+- Juego de ajedrez en tablero de 8x8 con lógica de juego completa.
+- Búsqueda Monte-Carlo Value Search (MCVS) guiada por zonas.
+- Modelo ABC basado en desplazamientos con coordenadas homogéneas.
+- Matrices de adyacencia ponderadas dinámicas para representar relaciones entre posiciones.
+- Base de datos de zonas aprendida con patrones de posiciones ganadoras y perdedoras.
+- Recuperación eficiente de zonas mediante ordenación por curva de Hilbert.
+- Sesgo de búsqueda `λ-PUCT` hacia zonas prometedoras.
+- Entrenamiento por auto-juego con aprendizaje por refuerzo.
+- Redes neuronales en PyTorch para evaluación de posiciones.
+- Torneos comparativos contra UCT clásico.
+- No se dispone de información sobre soporte de tool calling, agentes, capacidades multilingües ni modos de razonamiento extendido, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Análisis de partidas de ajedrez: un jugador o entrenador introduce una posición en FEN y obtiene la jugada recomendada, útil para estudiar aperturas, tácticas o finales.
-- Integración en motores de ajedrez personalizados: el modelo puede combinarse con interfaces UCI para sustituir o complementar la evaluación posicional de motores tradicionales como Stockfish.
-- Entrenamiento de jugadores: al ofrecer una jugada sugerida, puede usarse como herramienta didáctica para explicar conceptos tácticos y estratégicos.
-- Desarrollo de aplicaciones de ajedrez: el modelo puede integrarse en apps móviles o web para ofrecer un oponente o analizador sin depender de servicios externos.
-- Investigación en IA para juegos: su arquitectura híbrida (red + MCTS + zone guidance) sirve como caso de estudio para comparar enfoques de representación espacial en dominios discretos.
-- Generación de datasets de entrenamiento: el modelo puede usarse para etiquetar posiciones con jugadas recomendadas, alimentando otros sistemas de aprendizaje automático.
+- Investigación en aprendizaje por refuerzo aplicado a juegos: el sistema permite reproducir el pipeline completo de auto-juego, entrenamiento y evaluación contra UCT clásico, lo que facilita experimentos comparativos sobre guía por zonas.
+- Estudio de representaciones espaciales en tableros: el modelo ABC con coordenadas homogéneas y las matrices de adyacencia ponderadas `W = A ⊙ S ⊙ F` sirven como banco de pruebas para investigar cómo codificar relaciones espaciales en juegos de tablero.
+- Evaluación de técnicas de ordenación espacial: la curva de Hilbert aplicada a la recuperación de zonas permite experimentar con estructuras de indexación espacial en motores de búsqueda.
+- Desarrollo de motores de ajedrez experimentales: el código de `chess_mcvs.py` puede integrarse como base para motores con búsqueda sesgada, comparando `λ-PUCT` frente a PUCT estándar.
+- Docencia en búsqueda Monte-Carlo: el repositorio ofrece una implementación de referencia de MCVS con base de datos de zonas, útil para explicar la diferencia entre UCT clásico y búsqueda guiada.
+- Reproducción de resultados del paper asociado: el DOI enlazado en la model card permite replicar los experimentos descritos, con torneos comparativos incluidos en el repositorio.
+- Experimentación con bases de datos de patrones: la base de datos de zonas aprendida puede reutilizarse para estudiar la recuperación de patrones de posiciones ganadoras y perdedoras en otros dominios de tablero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos como Elo estimado, precisión frente a motores clásicos, ni comparativas con otros modelos de ajedrez como Maia o Leela Chess Zero.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, pero el tamaño del repositorio (0,3 GB) sugiere que el modelo es ligero y podría ejecutarse en GPUs de consumo.
-- GPU recomendadas: no especificado; probablemente cualquier GPU con al menos 2-4 GB de VRAM sea suficiente, aunque no se confirma.
-- Compatibilidad con hardware de consumo: probablemente sí, dado el tamaño reducido, pero no se garantiza.
-- Opciones de despliegue: el Space de Hugging Face sugiere que puede ejecutarse en entornos web; también es posible cargarlo en PyTorch para integración local.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio contiene código Python (PyTorch y NumPy) y no se documentan requisitos de memoria.
+- GPU recomendadas: no disponible; al ser un motor de búsqueda con redes neuronales en PyTorch, podría ejecutarse en GPU consumer, pero no se especifica.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: ejecución directa de `chess_mcvs.py` con las dependencias de `requirements.txt`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Tamaño | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| typical-cyber/chess-model | Red + MCTS + zone guidance | 0,3 GB (repo) | MIT | Gated en HF |
-| Maia Chess | Red neuronal entrenada con partidas humanas | no disponible | no disponible | Abierto (maiachess.com) |
-| Leela Chess Zero | Red neuronal + MCTS (estilo AlphaZero) | no disponible | GPL | Abierto |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Chess MCVS - Zone Guided AI | no disponible | no aplica | no disponible | MIT | Hugging Face (0 descargas) |
+| Leela Chess Zero | no disponible | no aplica | no disponible | GPL-3.0 | Codigo abierto |
+| Stockfish | no disponible | no aplica | no disponible | GPL-3.0 | Codigo abierto |
+| AlphaZero (referencia) | no disponible | no aplica | no disponible | no disponible | No publico |
 
-La comparativa es limitada por falta de datos públicos. Maia se centra en imitar el estilo humano, mientras que Leela Chess Zero busca fuerza absoluta. `chess-model` parece orientado a eficiencia y representación espacial, pero sin benchmarks no es posible posicionarlo objetivamente.
+No se dispone de datos de rendimiento comparables en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en proyectos comerciales o académicos.
-- Sin benchmarks publicados: no hay evidencia objetiva de su fuerza de juego ni comparación con motores estándar.
-- Especialización extrema: solo apto para ajedrez; no sirve para tareas de lenguaje, visión u otros dominios.
-- Riesgo de sesgo en el entrenamiento: al no detallarse el dataset ni el proceso de auto-juego, no se puede evaluar si el modelo favorece ciertos estilos o aperturas.
-- Dependencia de la base de datos de zonas precomputada: si esta base no se distribuye con el modelo, la funcionalidad puede verse comprometida.
-- Sin soporte para cuantización documentada: no se indica si los pesos pueden convertirse a GGUF u otros formatos para despliegue en CPU.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes conversacionales; su ámbito es exclusivamente el ajedrez en tablero de 8x8.
+- Sin benchmarks publicados: no hay resultados verificables de fuerza de juego (Elo) ni comparaciones cuantitativas frente a motores establecidos como Stockfish o Leela Chess Zero.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validación externa.
+- Documentación limitada: la model card describe el enfoque, pero no detalla hiperparámetros, tamaño de las redes neuronales ni configuración de entrenamiento.
+- Riesgo de sobreajuste a la base de datos de zonas: al depender de patrones almacenados, el comportamiento fuera de las zonas aprendidas no está documentado.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar el paper asociado antes de reutilizar el código en producción.
+- Idiomas no disponibles: al no ser un modelo de lenguaje, la fila de idiomas no aplica, pero se indica como no disponible por rigor.
+- Sin información sobre latencia, throughput ni requisitos de hardware: difícil estimar coste de despliegue sin pruebas propias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/typical-cyber/chess-model
-- Space de demostración: https://huggingface.co/spaces/typical-cyber/chess-model
-- Maia Chess (referencia): https://www.maiachess.com/
+- Hugging Face: https://huggingface.co/typical-cyber/chess-model
+- Paper asociado: https://doi.org/10.13140/RG.2.2.18795.09764
+- Repositorio principal (fichero `chess_mcvs.py` dentro del repo de Hugging Face): https://huggingface.co/typical-cyber/chess-model/tree/main

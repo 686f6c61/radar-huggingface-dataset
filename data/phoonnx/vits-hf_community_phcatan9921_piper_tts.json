@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-vi_vn-vais1000-espeak",
-  "renamed_at": "2026-11-17T04:04:05.402Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-vi_vn-vais1000-espeak",
+  "renamed_at": "2026-12-14T06:28:44.966Z",
   "benchmarks": [],
   "sources": []
 }

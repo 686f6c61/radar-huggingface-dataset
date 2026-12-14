@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Geode-STT-silero-vad es un paquete de deteccion de actividad de voz (VAD, voice activity detection) empaquetado por Maximilian228 para su uso dentro de la aplicacion Android Geode, una app de reconocimiento de voz que funciona de forma local y sin conexion. El paquete no contiene un modelo entrenado desde cero, sino el fichero `silero_vad.onnx` de sherpa-onnx, que a su vez es una conversion del modelo Silero VAD original del equipo Silero. La funcion del modelo es segmentar audio y determinar que fragmentos contienen voz humana, una pieza previa imprescindible en cualquier pipeline de speech-to-text para recortar silencios y reducir coste de computo.
+Geode-STT-silero-vad es un paquete de deteccion de actividad de voz (VAD) empaquetado por Maximilian228 para su uso dentro de la aplicacion Android Geode, una app de reconocimiento de voz que funciona de forma local y sin conexion. No se trata de un modelo entrenado por el autor, sino de una redistribucion del fichero `silero_vad.onnx` de Silero, convertido al formato de sherpa-onnx y publicado sin modificaciones respecto al original.
 
-El repositorio se publica con licencia MIT, libreria sherpa-onnx y pipeline `voice-activity-detection`. El contenido es minimo: un unico fichero ONNX en formato fp32, sin pesos en safetensors ni variantes cuantizadas adicionales. El autor documenta una comparacion practica en un telefono Redmi en la que la version fp32 procesa un clip de 30 segundos en 0.60 segundos, frente a 0.92 segundos de la variante int8, lo que justifica la eleccion de precision completa en dispositivos moviles.
+El modelo resuelve un problema concreto: segmentar el flujo de audio continuo en fragmentos de habla delimitados por pausas, de modo que un reconocedor de voz posterior solo procese las regiones con voz y no el silencio o el ruido de fondo. Es la pieza previa al reconocimiento en el modo "manos libres" de Geode, disponible a partir de la version 0.10.11.
 
-La relevancia de esta ficha es acotada: no es un modelo de lenguaje ni un sistema de reconocimiento de voz completo, sino un componente auxiliar de un stack STT on-device. Resulta util para desarrolladores que necesiten integrar VAD en aplicaciones Android o en pipelines sherpa-onnx y quieran una referencia de consumo de memoria y latencia medida en hardware real.
+La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue (un fichero ONNX de un VAD ampliamente conocido) con licencia MIT, pensado para inferencia en dispositivo. El autor reporta mediciones en un telefono Redmi, con un pico de memoria de 62 MB para el CLI completo de sherpa-onnx y un tiempo de 0,60 s para procesar un clip de 30 s.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VAD neuronal (Silero VAD, red neuronal recurrente ligera; no se detalla la topologia exacta en la informacion disponible) |
+| Arquitectura | VAD neuronal (modelo Silero VAD, fichero ONNX de sherpa-onnx) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (procesa ventanas de audio; no se especifica tamano de ventana) |
-| Tipos de cuantizacion | fp32 (fichero incluido); se menciona una variante int8 de referencia pero no se distribuye en este repo |
-| Idiomas soportados | independiente del idioma (el autor indica `*`); la deteccion de voz no esta ligada a una lengua concreta |
+| Longitud de contexto | no aplica (procesa ventanas de audio; no es un modelo de lenguaje) |
+| Tipos de cuantizacion | fp32 (unico fichero publicado); el autor indica que fp32 es mas rapido que int8 en su dispositivo |
+| Idiomas soportados | independiente del idioma (VAD acustico, marcado como "*" en la model card) |
 | Licencia | MIT |
 | Formato de pesos | ONNX (`silero_vad.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es Silero VAD, un detector de actividad de voz neuronal disenado para ser ligero y ejecutable en tiempo real sobre CPU. La informacion disponible no detalla el numero de capas, el tipo exacto de celula recurrente ni el tamano del modelo; el autor se limita a indicar que usa el fichero `silero_vad.onnx` de sherpa-onnx sin modificarlo. No se aportan datos sobre el corpus de entrenamiento, el numero de horas de audio utilizadas ni si hubo ajuste fino posterior.
+El fichero es el modelo Silero VAD distribuido por el equipo de Silero y reutilizado tal cual por sherpa-onnx. La model card no aporta detalles sobre la arquitectura interna, el numero de parametros ni el proceso de entrenamiento; unicamente indica que la conversion consiste en el fichero propio de sherpa-onnx sin cambios. Se trata, por tanto, de un VAD neuronal que clasifica tramos de audio como voz o no voz, no de un transformer generativo.
 
-La innovacion practica de este paquete no esta en el modelo, sino en su empaquetado y validacion: se distribuye en formato ONNX compatible con sherpa-onnx, se integra en una app Android offline y se documenta el coste medido en un Redmi. El autor justifica explicitamente el uso de fp32 frente a int8 por ser mas rapido en ese dispositivo (0.60 s frente a 0.92 s para un clip de 30 s), un dato contraintuitivo que conviene tener en cuenta al desplegar en movil.
+La unica innovacion reseñable en este empaquetado es la decision de mantener la precision fp32 en lugar de int8: el autor mide 0,60 s frente a 0,92 s para un clip de 30 s en un Redmi, es decir, fp32 resulta aproximadamente un 35 % mas rapido en ese hardware. No se documentan datos de entrenamiento, composicion del dataset ni tecnicas de ajuste.
 
 ## Capacidades
 
-- Deteccion de actividad de voz: clasifica segmentos de audio como voz o no voz.
-- Segmentacion de audio para pipelines STT: permite recortar silencios antes del reconocedor.
-- Funcionamiento offline y on-device: no requiere red ni servicios externos.
-- Independencia de idioma: el autor declara soporte `*`, sin lista de lenguas concreta.
-- Integracion con sherpa-onnx: se carga como modelo de tipo `vad` dentro de ese runtime.
-- Bajo consumo de memoria: aproximadamente 5 MB adicionales en el proceso del reconocedor dentro de la app.
+- Deteccion de actividad de voz: clasifica segmentos de audio como habla o silencio/ruido.
+- Segmentacion por pausas: corta cada enunciado en el silencio posterior, habilitando el modo manos libres.
+- Independencia de idioma: al ser un detector acustico, no depende de la lengua hablada.
+- Ejecucion local y offline: todo el procesamiento ocurre en el dispositivo.
+- Integracion con sherpa-onnx: se usa como etapa previa a un reconocedor ASR del mismo ecosistema.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio generativo ni modo thinking; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reconocimiento de voz en Android sin conexion: el VAD recorta silencios antes de pasar el audio al reconocedor, reduciendo el computo y mejorando la latencia percibida en la app Geode.
-- Asistentes de voz con activacion por habla: el modelo detecta cuando el usuario empieza y termina de hablar, lo que permite cerrar el turno sin pulsar botones.
-- Transcripcion por lotes de grabaciones largas: segmentar un audio de horas en fragmentos con voz evita procesar silencios y acelera el pipeline STT.
-- Telefonia y VoIP: deteccion de voz para supresion de ruido de fondo y para decidir cuando transmitir audio en llamadas.
-- Sistemas de subtitulado en tiempo real: el VAD marca los limites de intervencion y sincroniza la generacion de subtitulos con el habla.
-- Control de coste en servicios de transcripcion en servidor: descartar fragmentos sin voz antes de invocar modelos STT mas caros reduce el gasto por minuto procesado.
-- Analisis de calidad de audio y datasets: filtrar automaticamente grabaciones sin habla antes de entrenar o evaluar otros modelos.
+- Reconocimiento de voz manos libres en Android: el VAD detecta el final de cada frase y dispara el reconocimiento solo cuando hay habla, reduciendo consumo y falsos positivos. Es el caso para el que se creo el paquete dentro de Geode.
+- Dictado por voz en aplicaciones moviles: integrado en un pipeline sherpa-onnx, filtra el silencio antes del ASR y evita transcripciones vacias o ruido transcrito.
+- Ahorro energetico en dispositivos con bateria limitada: al no procesar audio sin voz con el reconocedor, se reduce el tiempo de CPU dedicado a inferencia ASR.
+- Transcripcion de reuniones o notas de voz: la segmentacion por pausas facilita dividir grabaciones largas en enunciados manejables antes de transcribir.
+- Asistentes por voz siempre activos: el VAD actua como puerta de bajo coste que solo despierta al reconocedor cuando hay actividad vocal.
+- Preprocesado en pipelines de audio offline: util para limpiar y trocear corpus de audio antes de tareas de ASR o diarizacion en entornos sin conexion.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de error FLEURS con cabecera pero sin filas de datos, por lo que no hay resultados de precision publicados. Los unicos datos medidos son de rendimiento en un telefono Redmi:
+La model card incluye una tabla de error FLEURS por idioma, pero aparece vacia (sin filas de datos), por lo que no hay resultados de benchmarks publicados en la informacion disponible.
+
+Las unicas metricas reportadas son de despliegue en un telefono Redmi:
 
 | Metrica | Valor |
 |---|---|
-| Tiempo de proceso de un clip de 30 s (fp32) | 0.60 s |
-| Tiempo de proceso de un clip de 30 s (int8, referencia) | 0.92 s |
-| Pico de memoria del CLI sherpa-onnx-vad completo (VmHWM) | 62 MB |
-| Memoria anadida al proceso del reconocedor en la app | ~5 MB |
-
-No se han publicado resultados de benchmarks de precision (FLEURS ni otros) en la informacion disponible.
+| Pico de memoria del CLI sherpa-onnx-vad (runtime incluido) | 62 MB |
+| Tiempo de procesamiento de un clip de 30 s | 0,60 s (fp32) frente a 0,92 s (int8) |
+| Memoria anadida al proceso del reconocedor dentro de la app | ~5 MB |
+| Tiempo de carga | no disponible |
+| RTF para clip de 10 s | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta pensado para CPU en dispositivos moviles.
-- Memoria: el CLI completo con runtime pico en 62 MB; dentro de la app anade unos 5 MB al proceso del reconocedor.
-- GPU recomendadas: no disponibles; no se documenta uso de GPU.
-- Cabe en cualquier telefono Android moderno; el autor lo valida en un Redmi.
-- Despliegue: runtime sherpa-onnx (CLI `sherpa-onnx-vad` o integracion en la app); al ser ONNX podria cargarse con ONNX Runtime en otros entornos, aunque no se documenta.
-- Latencia: 0.60 s para 30 s de audio en el Redmi citado (RTF aproximado de 0.02 en ese hardware).
+- VRAM estimada: no aplica en el sentido habitual; el modelo esta pensado para CPU en dispositivos moviles. El CLI completo con runtime pico 62 MB de RSS en un Redmi.
+- GPU recomendadas: no disponibles; el caso de uso es inferencia en CPU de telefono.
+- Cabe en cualquier dispositivo consumer: si, incluidos telefonos de gama media; el modelo anade unos 5 MB al proceso del reconocedor.
+- Opciones de despliegue: sherpa-onnx (CLI y libreria), con el fichero `silero_vad.onnx`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un VAD.
+- Latencia y throughput: 0,60 s para 30 s de audio en un Redmi con fp32; no se publican mas cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Formato | Contexto/uso | Disponibilidad |
+| Modelo | Tipo | Licencia | Formato | Contexto / alcance | Notas |
 |---|---|---|---|---|---|
-| Geode-STT-silero-vad (este repo) | VAD (Silero VAD empaquetado) | MIT | ONNX | Segmentacion de voz on-device | Hugging Face, 0 descargas |
-| snakers4/silero-vad (origen) | VAD | MIT | PyTorch/ONNX | Segmentacion de voz, referencia upstream | Hugging Face, ampliamente usado |
-| WebRTC VAD | VAD clasico | BSD | Codigo C | Deteccion de voz basada en reglas | Integrado en Chromium/WebRTC |
+| Geode-STT-silero-vad (este) | VAD | MIT | ONNX (sherpa-onnx) | Ventanas de audio | Redistribucion de Silero VAD; fp32; ~62 MB pico en CLI |
+| Silero VAD (original) | VAD | MIT | PyTorch / ONNX | Ventanas de audio | Fuente del fichero; misma funcionalidad |
+| WebRTC VAD | VAD clasico | BSD | Codigo nativo | Tramas de audio | No neuronal; menor robustez ante ruido, no comparable en precision |
+| Modelos VAD de sherpa-onnx | VAD | segun modelo | ONNX | Ventanas de audio | Mismo runtime; alternativa directa de despliegue |
 
-La comparativa se limita al ambito VAD porque el repositorio no contiene un modelo de lenguaje. No se dispone de datos de precision comparables entre estas opciones en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativos entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de reconocimiento de voz ni de lenguaje: solo detecta actividad de voz; no transcribe ni genera texto.
-- Repositorio practicamente vacio en cuanto a documentacion: la tabla FLEURS esta sin rellenar y no hay resultados de precision.
-- Sin datos de sesgo ni de robustez frente a ruido, acentos o audio de baja calidad.
-- El rendimiento medido corresponde a un unico dispositivo (Redmi) y a un unico clip; no es extrapolable a otros telefonos.
-- La licencia MIT permite uso comercial, pero el autor remite a la licencia del proyecto original Silero VAD; conviene verificar la atribucion en despliegues derivados.
-- Sin descargas ni likes: no hay evidencia de uso en produccion por terceros.
-- No se documenta el tamano de ventana ni el umbral de decision, parametros criticos para ajustar falsos positivos y falsos negativos.
+- No es un modelo de lenguaje: no genera texto, no razona ni responde preguntas; solo detecta voz.
+- La tabla de error FLEURS de la model card esta vacia, de modo que no hay evidencia publicada de precision por idioma.
+- Las mediciones de rendimiento proceden de un unico dispositivo (Redmi) y no son necesariamente extrapolables.
+- Riesgo de falsos positivos y negativos inherente a cualquier VAD: musica, ruido de fondo o respiraciones pueden clasificarse como voz, y habla muy baja puede perderse.
+- No se documentan sesgos acusticos especificos, pero al ser un modelo de Silero sin ajuste adicional, hereda las caracteristicas del original.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; debe conservarse el aviso de copyright de Silero.
+- El repositorio muestra 0 descargas y 0 likes, y el tamano reportado es 0.0 GB; conviene verificar la integridad del fichero antes de usarlo en produccion.
+- La fecha de creacion indicada (2026-11-21) es posterior a la actual, lo que sugiere un posible error en los metadatos del repositorio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-silero-vad
-- Modelo original Silero VAD: https://huggingface.co/snakers4/silero-vad
-- Repositorio GitHub de Silero VAD: https://github.com/snakers4/silero-vad
+- Silero VAD (fuente original): https://github.com/snakers4/silero-vad
+- Aplicacion Geode en Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode
+- sherpa-onnx: no disponible en la informacion proporcionada.

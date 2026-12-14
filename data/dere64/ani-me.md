@@ -2,74 +2,79 @@
 
 ## Resumen
 
-Ani-me es un modelo publicado en Hugging Face por el usuario Dere64 bajo licencia GPL-3.0. El repositorio, de aproximadamente 299,5 GB, no incluye información sobre arquitectura, parámetros, contexto ni datos de entrenamiento: la model card se limita a la declaración de licencia. No hay pipeline declarado, ni idiomas soportados, ni resultados de benchmarks publicados.
+Ani-me es un modelo publicado en Hugging Face por el usuario Dere64 bajo licencia GPL-3.0. La model card asociada no contiene ninguna descripción técnica, ni declaración de arquitectura, ni indicación de idiomas, tareas o datos de entrenamiento; únicamente incluye la etiqueta de licencia. No hay pipeline declarado ni información sobre el propósito del modelo.
 
-Por el tamaño del repositorio (cerca de 300 GB) se puede inferir que se trata de pesos de un modelo de gran escala, probablemente en precisión completa o en varios formatos de cuantización, pero no es posible confirmar la arquitectura ni el número de parámetros a partir de la información disponible. El modelo no registra descargas ni interacciones en el momento de redactar esta ficha, por lo que no existe validación por parte de la comunidad.
+El repositorio tiene un tamaño de 790,2 GB, lo que sugiere que contiene pesos de un modelo de gran escala o múltiples variantes de pesos, pero este dato por sí solo no permite inferir la arquitectura ni el número de parámetros. El modelo no registra descargas ni likes en el momento de la consulta, y su visibilidad pública es prácticamente nula.
 
-Su relevancia actual es limitada: sin documentación técnica, sin evaluación publicada y con una licencia copyleft que condiciona su uso comercial, Ani-me debe considerarse un artefacto experimental o un repositorio de trabajo personal más que un modelo listo para producción. Cualquier evaluación seria requiere descargar los pesos y realizar una inspección directa de los ficheros.
+Dado que no existe documentación técnica, benchmarks ni ejemplos de uso, esta ficha se limita a recoger los metadatos disponibles y a señalar explícitamente los datos que no se pueden determinar. Cualquier evaluación de sus capacidades requeriría inspeccionar directamente los archivos del repositorio y ejecutar pruebas de inferencia, algo que queda fuera del alcance de la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible (repositorio de 299,5 GB) |
+| Formato de pesos | no disponible (el repositorio ocupa 790,2 GB; no se especifica el formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM o híbrida), el número de parámetros, la composición del dataset de entrenamiento ni las técnicas de alineación empleadas (RLHF, DPO u otras). La model card únicamente contiene la declaración de licencia GPL-3.0, sin secciones de uso, entrenamiento o evaluación.
+No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida o cualquier otra variante. Tampoco hay datos sobre el número de parámetros, la longitud de contexto nativa ni las técnicas de atención empleadas.
 
-El tamaño del repositorio, de 299,5 GB, sugiere pesos de gran volumen, compatibles con un modelo de decenas de miles de millones de parámetros en precisión de 16 bits o con múltiples variantes de cuantización, pero esta estimación no puede confirmarse con los datos disponibles. No se documenta ninguna innovación técnica destacable.
+Respecto al entrenamiento, no consta el volumen de tokens utilizados, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni ningún detalle sobre el proceso de alineación. El tamaño del repositorio (790,2 GB) es compatible con pesos en precisión completa o media de un modelo grande, o con varias versiones de pesos almacenadas conjuntamente, pero no permite extraer conclusiones fiables sobre la arquitectura subyacente.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de capacidades de agente o razonamiento multi-paso.
-- No se especifican capacidades multilingües ni idiomas cubiertos.
-- No se documentan modos especiales (thinking mode, visión, audio u otros).
+- No se ha documentado ninguna capacidad específica del modelo.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No se han declarado capacidades multilingües.
+- No se ha indicado la existencia de modo de razonamiento (etiquetas think), visión, audio ni otras modalidades.
+- No hay ejemplos de generación de texto, código o matemáticas asociados al modelo.
 
 ## Casos de uso
 
-- Evaluación exploratoria de pesos: descargar el repositorio e inspeccionar los ficheros de configuración (`config.json`, `tokenizer_config.json`) para determinar arquitectura, tamaño y tokenizador antes de cualquier uso.
-- Investigación sobre modelos publicados sin model card: utilizar Ani-me como caso de estudio sobre la importancia de la documentación en la reproducibilidad de modelos abiertos.
-- Pruebas de carga en infraestructura propia: validar pipelines de despliegue (vLLM, TGI) con un artefacto de gran volumen, asumiendo que la arquitectura resulte compatible.
-- Fine-tuning experimental, únicamente si la inspección de los pesos confirma una arquitectura soportada por frameworks estándar y el uso encaja con la GPL-3.0.
-- Docencia sobre licencias copyleft en modelos de IA: analizar las implicaciones de GPL-3.0 frente a Apache-2.0 o MIT en la distribución de derivados.
-- Archivo y preservación: conservar el repositorio como muestra de prácticas de publicación en Hugging Face, dado que no hay garantía de mantenimiento por parte del autor.
+No es posible recomendar casos de uso concretos sin documentación técnica ni resultados de evaluación. Los siguientes escenarios son únicamente hipótesis que requerirían validación previa:
+
+- Evaluación experimental en investigación: el modelo podría inspeccionarse para determinar su arquitectura y comportamiento, dado que la ausencia de documentación lo convierte en un objeto de estudio más que en una herramienta lista para producción.
+- Pruebas comparativas internas: solo tras verificar los formatos de pesos y la tokenizador sería posible incluirlo en un banco de pruebas propio.
+- Cualquier despliegue en producción queda descartado sin información sobre licencia de uso, sesgos, calidad y requisitos de hardware.
+- No se pueden proponer casos de atención al cliente, generación de código, análisis documental ni agentes automatizados, ya que no hay evidencia de que el modelo soporte dichas tareas.
+- El tamaño del repositorio (790,2 GB) sugiere requisitos de almacenamiento y memoria considerables, lo que dificultaría su uso en entornos con recursos limitados incluso si el modelo funcionase correctamente.
+- Se recomienda tratar este repositorio como no apto para uso comercial o académico hasta que el autor publique documentación técnica verificable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño de 299,5 GB del repositorio impide cualquier estimación fiable sin conocer la arquitectura y los formatos incluidos.
+- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y el formato de los pesos.
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable con los datos actuales; si los pesos corresponden a un modelo de gran escala en precisión completa, no cabría en GPUs de consumo sin cuantización previa.
-- Opciones de despliegue: no documentadas; requeriría verificar compatibilidad con vLLM, llama.cpp, Ollama o TGI tras inspeccionar los pesos.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no determinable; el tamaño del repositorio (790,2 GB) hace improbable que quepa en una única GPU de consumo sin cuantización agresiva, pero no se puede confirmar.
+- Opciones de despliegue: no se ha documentado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de especificaciones técnicas impide establecer una comparación rigurosa con alternativas de la misma categoría.
+No disponible. No se puede establecer una comparativa con modelos de la misma categoría porque se desconoce la arquitectura, el tamaño y las capacidades del modelo. Cualquier comparación con alternativas como Llama, Mistral, Qwen o Gemma sería especulativa y no estaría respaldada por datos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se puede verificar arquitectura, parámetros, contexto ni datos de entrenamiento.
-- Sin evaluación publicada: no hay benchmarks, evaluaciones de seguridad ni análisis de sesgos.
-- Riesgo de alucinación y comportamiento desconocido: al no existir información sobre alineación, no se puede anticipar la calidad de las respuestas.
-- Licencia GPL-3.0: es una licencia copyleft que obliga a distribuir los derivados bajo la misma licencia, lo que puede ser incompatible con productos comerciales propietarios; conviene revisar las implicaciones legales antes de cualquier uso en producción.
-- Idiomas no declarados: no se puede garantizar soporte de castellano ni de ningún otro idioma.
-- Sin mantenimiento verificable: cero descargas y cero likes en el momento de la ficha, sin evidencia de actividad de la comunidad.
-- Repositorio de gran tamaño: 299,5 GB implican costes significativos de almacenamiento y transferencia antes de poder inspeccionar el contenido.
+- Ausencia total de documentación técnica: no hay model card descriptiva, ni paper, ni blog asociado.
+- Imposibilidad de verificar la calidad, los sesgos o el riesgo de alucinación del modelo sin evaluación empírica.
+- Licencia GPL-3.0: implica obligaciones de copyleft para obras derivadas distribuidas; conviene revisar su compatibilidad con el uso previsto, especialmente en productos propietarios.
+- El repositorio ocupa 790,2 GB, lo que supone un coste de almacenamiento y transferencia elevado y dificulta su replicación.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso por parte de la comunidad ni de validación externa.
+- No se especifican los idiomas soportados ni la longitud de contexto, por lo que no se puede garantizar su funcionamiento en castellano.
+- Se desconoce si los pesos están completos, corruptos o en un formato propietario; la integridad del repositorio no está verificada.
+- Riesgo de seguridad: al no poder auditarse el contenido, no se recomienda cargar los pesos en entornos con datos sensibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Dere64/Ani-me
+- Modelo en Hugging Face: https://huggingface.co/Dere64/Ani-me
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.

@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Qwen3-200M-EVON es un modelo de lenguaje de 232,4 millones de parametros (232.430.848 segun los pesos en safetensors) construido sobre la arquitectura Qwen3 y entrenado por el usuario adrianrob. Su particularidad no es el tamano, sino el metodo de entrenamiento: utiliza EVON, un optimizador bayesiano variacional implementado sobre Megatron-LM, en lugar del habitual AdamW. El modelo se ha preentrenado durante 80 tokens por parametro sobre el subconjunto FineWeb-Edu 350BT, con longitud de secuencia 512 y un schedule WSD con un 30 % de fraccion de decaimiento.
+Qwen3-200M EVON es un modelo de lenguaje de 232,4 millones de parámetros derivado de la familia Qwen3, publicado por el usuario adrianrob en Hugging Face. No se trata de un modelo oficial de Alibaba, sino de un checkpoint preentrenado desde cero con el framework EVON (variante bayesiana de AdamW implementada en Megatron-LM) sobre el corpus FineWeb-Edu 350BT, con una ventana de contexto de 512 tokens y un presupuesto de entrenamiento de 80 tokens por parámetro (aproximadamente 18.600 millones de tokens).
 
-El interes del modelo es fundamentalmente metodologico y de investigacion: demuestra que es posible entrenar un transformer pequeno con un optimizador bayesiano aproximado y conservar el estado posterior completo en `optimizer.pt`, lo que permite hacer Bayesian Model Averaging (BMA) mediante muestreo del posterior en lugar de usar unicamente los pesos medios. Los resultados reportados por el autor muestran mejoras marginales pero consistentes frente a los pesos medios y frente a un baseline de 200M entrenado con AdamW en tareas de MARS-M.
+Su relevancia es fundamentalmente metodológica: el modelo se publica como material de investigación para estudiar inferencia bayesiana a gran escala, en concreto el muestreo de la posterior mediante Bayesian Model Averaging (BMA). El repositorio incluye no solo los pesos en `safetensors`, sino también el estado completo de la posterior de EVON en `optimizer.pt` (covarianza y precondicionador aprendidos), lo que permite replicar el procedimiento de BMA descrito en la model card.
 
-Por su escala, no esta pensado para produccion ni para tareas generativas de calidad: es un artefacto de investigacion para estudiar optimizacion bayesiana, calibracion y promediado de modelos en modelos de lenguaje de juguete. La licencia Apache 2.0 permite reutilizarlo libremente, incluido uso comercial, aunque sus capacidades practicas son muy limitadas.
+Al ser un modelo de 200 millones de parámetros y contexto corto, no está pensado para competición con modelos frontier, sino como banco de pruebas reproducible de optimización bayesiana y como modelo pequeño de propósito general para tareas de clasificación, evaluación de métricas y experimentos de calibración.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Qwen3 (checkpoint Megatron-LM) |
+| Arquitectura | Transformer tipo Qwen3 (decoder-only), entrenado con Megatron-LM |
 | Parametros totales | 232.430.848 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantizacion | no disponible (solo pesos safetensors sin versiones GGUF publicadas) |
-| Idiomas soportados | no disponible (entrenado sobre FineWeb-Edu, predominantemente ingles) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors en precisión de entrenamiento; no hay GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | No disponible (entrenado sobre FineWeb-Edu, corpus predominantemente en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint Megatron-LM crudo), mas `optimizer.pt` con estado posterior |
+| Formato de pesos | `safetensors` (checkpoint Megatron-LM crudo) + `optimizer.pt` con estado EVON |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3 en su variante pequena, con 232,4 millones de parametros densos. El checkpoint esta en formato Megatron-LM, no en el formato nativo de Hugging Face Transformers, y el tokenizador incluido es `HuggingFaceTB/cosmo2-tokenizer`. Se entreno con el framework `evon-megatron` del grupo team-approx-bayes, usando el optimizador `evon_adam` con `total_batch_size=2048` y la variante `samebatch4+declrcov`.
+El modelo sigue la arquitectura Qwen3 en configuración pequeña (232,4 M de parámetros), con tokenizador `HuggingFaceTB/cosmo2-tokenizer`. Se entrenó con el framework `evon-megatron` (repositorio `team-approx-bayes/evon-megatron`), que implementa EVON, una variante bayesiana de AdamW con precondicionamiento y covarianza de la posterior. Los hiperparámetros declarados en la model card son: `evon_adam`, `total_batch_size=2048`, `evon_split_prior_whiten`, `samebatch4+declrcov`, `wd=3.0e-7`, `ess=3.0e9`, `lr_cov=2.0e-4` y `hess_init=2.5e-5`.
 
-El preentrenamiento cubre 80 tokens por parametro sobre FineWeb-Edu 350BT, con secuencias de 512 tokens y un schedule de learning rate WSD con 30 % de decaimiento. La innovacion principal es que el repositorio conserva el estado posterior completo de EVON en `optimizer.pt` (covarianza y precondicionador aprendidos), lo que habilita el muestreo del posterior y el BMA. El autor reporta una temperatura calibrada `T* = 1.2724` para el promediado con 128 muestras.
+El corpus de entrenamiento es FineWeb-Edu 350BT, con `sequence_length=512` y un presupuesto de 80 tokens por parámetro (TPP), lo que equivale a unos 18.600 millones de tokens vistos. El schedule de learning rate es WSD (warmup-stable-decay) con una fracción de decaimiento del 30 %. El checkpoint publicado incluye el estado completo de la posterior en `optimizer.pt` junto con `training_state.json` y ficheros `rng_state_rank*.json`, lo que permite reproducir el muestreo BMA con temperatura calibrada (`T* = 0.7859`, BMA@128 muestras).
 
 ## Capacidades
 
-- Generacion de texto basica a nivel de modelo de 200M de parametros, limitada en calidad y coherencia mas alla de fragmentos cortos.
-- Razonamiento y conocimiento factual muy restringidos por el tamano y por el dataset de entrenamiento (FineWeb-Edu, orientado a contenido educativo en ingles).
-- Evaluacion mediante eleccion multiple en tareas tipo MARS-M (8 tareas, formato two-shot).
-- Soporte de Bayesian Model Averaging: muestreo del posterior almacenado en `optimizer.pt` y promediado calibrado de pesos.
-- No se documenta soporte de tool calling, function calling ni uso como agente.
-- No se documenta modo thinking, vision, audio ni capacidades multimodales.
-- Capacidades multilingues no documentadas; el entrenamiento con FineWeb-Edu sugiere predominio del ingles.
+- Generación de texto autoregresiva en inglés (corpus de entrenamiento FineWeb-Edu).
+- Evaluación de modelos en tareas de elección múltiple (two-shot y normalizada) mediante métricas tipo MARS-M.
+- Muestreo bayesiano de la posterior (BMA) para estimación de incertidumbre y calibración de predicciones.
+- Reproducción de experimentos de optimización bayesiana gracias al estado de la posterior incluido en el repositorio.
+- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think).
+- Capacidades multilingües: no disponibles; el entrenamiento se limita a FineWeb-Edu.
 
 ## Casos de uso
 
-- Investigacion en optimizacion bayesiana: reproducir el entrenamiento con `evon_adam` y comparar el posterior con AdamW en un modelo pequeno y asequible.
-- Estudio de Bayesian Model Averaging: usar `optimizer.pt` para muestrear pesos del posterior y medir la ganancia de BMA frente a pesos medios en tareas de eleccion multiple.
-- Calibracion de incertidumbre: analizar la temperatura calibrada (`T* = 1.2724`) y el comportamiento de la NLL en tareas MARS-M como caso de estudio de calibracion en modelos pequenos.
-- Benchmark de metodos de entrenamiento: servir como baseline controlado de 200M para comparar optimizadores alternativos bajo el mismo dataset y schedule.
-- Docencia y experimentacion: modelo ligero para ensenar tecnicas de preentrenamiento, schedules WSD y evaluacion two-shot sin grandes requisitos de computo.
-- Pruebas de infraestructura Megatron-LM: validar pipelines de carga de checkpoints crudos, tokenizadores externos y estados de optimizador en entornos de investigacion.
+- Investigación en optimización bayesiana: el modelo sirve como banco de pruebas reproducible para comparar EVON frente a AdamW en un presupuesto controlado (80 TPP) y con estado de la posterior disponible para analizar la calibración.
+- Evaluación de incertidumbre y calibración: el estado de la posterior en `optimizer.pt` permite generar muestras BMA y medir la ganancia en NLL y en precisión normalizada frente a los pesos medios, tal como reporta la model card.
+- Clasificación de texto corto en inglés: con 512 tokens de contexto y 232 M de parámetros, es adecuado para tareas de elección múltiple o clasificación de fragmentos de documentos educativos.
+- Experimentos de destilación y ajuste fino: su tamaño reducido permite iterar rápidamente en una sola GPU consumer y usar el checkpoint como punto de partida para estudios de fine-tuning.
+- Validación de pipelines de entrenamiento Megatron-LM: el repositorio incluye `training_state.json` y estados RNG, lo que facilita reproducir y depurar configuraciones de entrenamiento distribuido.
+- Benchmarking de infraestructura de inferencia: al ser un modelo pequeño con contexto corto, es útil para medir throughput y latencia de frameworks (vLLM, TGI, llama.cpp) antes de escalar a modelos mayores.
+- Estudio de sesgos y calidad de datos en FineWeb-Edu: permite analizar cómo un modelo entrenado exclusivamente con este corpus se comporta en tareas de conocimiento general.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor a 80 tokens por parametro:
+Resultados publicados en la model card (80 TPP, comparando pesos medios frente a BMA calibrado con 128 muestras y `T* = 0.7859`):
 
-| Metrica | Pesos medios | EVON BMA@128 calibrado (T* = 1.2724) |
+| Metrica | Pesos medios | EVON BMA@128 calibrado |
 |---|---:|---:|
-| FineWeb-Edu validation loss (T80) | 2.7152 | 2.7141 (-0.001058 nats; 3,04x frente a isotropico ajustado) |
-| MARS-M 8 tareas, two-shot macro accuracy | 47,81 % | 47,86 % (+0,74 % frente a 200M AdamW) |
-| MARS-M 6 tareas, accuracy normalizada | 53,94 % | 53,87 % (+1,02 % frente a 200M AdamW) |
-| MARS-M 8 tareas, mean choice NLL | 4.6850 | 4.6787 (-0,0062 de ganancia BMA; -0,0859 frente a 200M AdamW) |
+| FineWeb-Edu Validation Loss (T80, eval 1-GPU; 8-GPU logueado 2.7125) | 2.7126 | 2.7115 (-0,001146 nats) |
+| MARS-M 8 tareas, two-shot macro accuracy | 48,27 % | 48,10 % (+0,98 % vs 200M AdamW) |
+| MARS-M 6 tareas, accuracy normalizada | 54,22 % | 54,32 % (+1,47 % vs 200M AdamW) |
+| MARS-M 8 tareas, mean choice NLL | 4,6706 | 4,6660 (-0,0046 BMA; -0,0985 vs 200M AdamW) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 1 GB para los pesos (232M parametros); en bf16/fp16, aproximadamente 0,5 GB.
-- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia.
-- El repositorio ocupa 10 GB por incluir `optimizer.pt` con el estado posterior completo; para solo inferencia basta con `model.safetensors` y `config.json`.
-- Despliegue: al ser un checkpoint Megatron-LM crudo, requiere conversion a formato Hugging Face Transformers antes de usar vLLM, TGI o llama.cpp; no hay versiones GGUF ni Ollama publicadas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 0,5 GB para pesos (232 M × 2 bytes), más overhead de activaciones y KV cache para 512 tokens; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o profesional (A100, H100) es sobrada; el modelo está diseñado para entrenamiento distribuido en Megatron-LM, pero la inferencia es trivial.
+- Cabe en GPU consumer: sí, en cualquier tarjeta con al menos 2 GB de VRAM; también en CPU.
+- Opciones de despliegue: al publicarse como checkpoint Megatron-LM crudo, requiere conversión a formato Hugging Face para usar con `transformers`, vLLM o TGI. No se proporcionan pesos GGUF, por lo que llama.cpp u Ollama requerirían conversión previa. El estado `optimizer.pt` solo es necesario para BMA.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Qwen3-200M-EVON | 232,4 M | 512 | Optimizador bayesiano EVON + BMA | Apache 2.0 | Hugging Face (adrianrob) |
-| Qwen3-0.6B (oficial) | ~600 M | no disponible en esta ficha | Modelo Qwen3 oficial con post-entrenamiento | Apache 2.0 | Hugging Face (Qwen) |
-| Baseline 200M AdamW (referencia del autor) | ~200 M | 512 | Entrenamiento estandar con AdamW | no disponible | No publicado como checkpoint independiente en la informacion disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---:|---:|---|---|
+| Qwen3-200M EVON (este) | 232,4 M | 512 | Apache 2.0 | Checkpoint Megatron-LM con estado EVON para BMA |
+| Qwen3-0.6B (oficial) | ~600 M | 32.768 | Apache 2.0 | Modelo oficial de Alibaba, contexto mucho mayor |
+| SmolLM2-135M | ~135 M | 8.192 | Apache 2.0 | Alternativa pequeña de Hugging Face, orientada a inferencia en dispositivo |
+| GPT-2 small | 124 M | 1.024 | MIT | Referencia histórica de modelos pequeños |
 
-La comparacion con modelos comerciales o de mayor tamano no es significativa por la diferencia de escala y de objetivo (investigacion metodologica frente a uso generativo).
+La comparativa cuantitativa de rendimiento frente a estas alternativas no está disponible en la información proporcionada; los únicos datos comparativos publicados son frente a un modelo de 200 M entrenado con AdamW en el mismo presupuesto.
 
 ## Limitaciones y advertencias
 
-- Modelo de 232M parametros: calidad generativa muy limitada, propenso a incoherencias y a alucinaciones factuales.
-- Entrenado solo sobre FineWeb-Edu durante 80 tokens por parametro: conocimiento del mundo y cobertura linguistica muy restringidos.
-- Contexto maximo de 512 tokens, insuficiente para la mayoria de aplicaciones conversacionales o de documentos largos.
-- No se documentan sesgos especificos, pero hereda los del corpus FineWeb-Edu (predominio del ingles, sesgos de contenido educativo filtrado).
-- El checkpoint esta en formato Megatron-LM crudo: requiere conversion y validacion antes de usarse con herramientas estandar de Hugging Face.
-- El archivo `optimizer.pt` es necesario para el flujo BMA; sin el, solo se dispone de los pesos medios y se pierde la funcionalidad principal del modelo.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo no es apto para produccion por su escala y calidad.
-- No hay informacion sobre evaluaciones de seguridad, red teaming ni filtros de contenido.
+- Modelo de investigación: no es un modelo oficial de Qwen ni de Alibaba; no ha pasado por los procesos de alineación (RLHF/DPO) habituales en modelos publicados para uso general.
+- Contexto muy limitado (512 tokens), insuficiente para tareas que requieran documentos largos o conversaciones multi-turno extensas.
+- Entrenado exclusivamente sobre FineWeb-Edu, un corpus educativo en inglés; el rendimiento fuera de ese dominio y en otros idiomas no está caracterizado.
+- Riesgo de alucinación alto por tamaño reducido y ausencia de alineación; no apto para producción sin validación.
+- Formato de publicación crudo (Megatron-LM) sin pesos convertidos a Hugging Face ni cuantizaciones GGUF, lo que añade fricción de despliegue.
+- El estado de la posterior (`optimizer.pt`) es necesario para BMA; sin él, la inferencia se limita a los pesos medios.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- No se declaran idiomas soportados ni evaluaciones multilingües.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/adrianrob/qwen3-200m-evon
-- Repositorio del framework de entrenamiento: https://github.com/team-approx-bayes/evon-megatron
+- Repositorio EVON Megatron: https://github.com/team-approx-bayes/evon-megatron
 - Tokenizador: https://huggingface.co/HuggingFaceTB/cosmo2-tokenizer

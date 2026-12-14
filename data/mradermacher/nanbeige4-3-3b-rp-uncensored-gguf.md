@@ -2,87 +2,98 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-RP-Uncensored-GGUF es una cuantizacion estatica en formato GGUF del modelo Nanbeige4.3-3B-RP-Uncensored, un ajuste fino orientado a roleplay (RP) y a la eliminacion de restricciones de contenido, derivado del modelo base Nanbeige4.3-3B. El repositorio lo publica mradermacher, un autor habitual en la comunidad de cuantizaciones GGUF, y actua unicamente como distribuidor de pesos comprimidos: no entrena ni modifica el modelo original, sino que convierte los pesos de Hugging Face a los formatos de la familia GGUF que consume llama.cpp.
+Nanbeige4.3-3B-RP-Uncensored-GGUF es la versión cuantizada en formato GGUF del modelo master-is-six/Nanbeige4.3-3B-RP-Uncensored, un ajuste fino orientado a roleplay y escritura creativa sin restricciones de rechazo (uncensored/abliterated) construido sobre la familia Nanbeige 4.3 de 3B parámetros. El repositorio lo publica mradermacher, especialista en cuantizaciones GGUF, y ofrece una batería completa de cuantizaciones estáticas (de Q2_K a f16) para facilitar su despliegue en hardware de consumo.
 
-El modelo subyacente pertenece a la familia Nanbeige, una serie de modelos lanzados por el equipo Nanbeige (proyecto de investigacion chino), en su version 4.3 y con 3.000 millones de parametros. El sufijo "RP-Uncensored" indica que ha sido afinado especificamente para conversacion de rol y que se han eliminado o reducido los filtros de rechazo, lo que lo hace util para experimentacion con personajes y narrativa, pero tambien lo expone a generar contenido sensible sin restricciones.
+El modelo subyacente emplea una arquitectura de tipo looped-transformer (transformer con capas recurrentes) y declara una longitud de contexto de hasta 512k tokens, según las etiquetas del repositorio. Está afinado específicamente para conversación multi-turno, interpretación de personajes y narrativa creativa, con soporte de inglés y chino. La variante "Uncensored" implica que se han eliminado o reducido los mecanismos de rechazo, lo que lo hace adecuado para aplicaciones de ficción y entretenimiento, pero exige controles de seguridad externos en producción.
 
-La relevancia de esta ficha es practica: permite ejecutar un modelo de 3B en hardware de consumo mediante cuantizaciones de 2 a 8 bits, con una huella de memoria que va desde aproximadamente 1,2 GB hasta 3,2 GB. Es un modelo pequeno, pensado para inferencia local en GPU de gama media o incluso en CPU, y su interes radica en el equilibrio entre tamano reducido, contexto razonable y especializacion en roleplay sin censura.
+Su relevancia actual radica en que ofrece contexto muy largo en un tamaño de 3B, lo que permite ejecutarlo en GPU de consumo o incluso en CPU con cuantizaciones bajas, manteniendo capacidades de conversación extendida. La licencia Apache 2.0 facilita el uso comercial, aunque las implicaciones de la eliminación de rechazos deben evaluarse con cuidado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Nanbeige, no se detalla en la informacion disponible) |
-| Parametros totales | 3.000 millones (3B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible (el modelo base Nanbeige tiene soporte principal de chino e ingles, no confirmado en esta ficha) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo original) |
+| Arquitectura | Looped transformer (transformer con capas recurrentes), según etiquetas del repositorio |
+| Parametros totales | 4.169.800.704 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512k tokens (según etiqueta "512k"; no verificado en model card) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); existen cuantizaciones imatrix en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Nanbeige4.3-3B. Por la denominacion y el tamano, se trata de un transformer decoder-only de 3.000 millones de parametros, la arquitectura estandar en esta familia de modelos. El repositorio de mradermacher es una conversion de pesos: la model card indica explicitamente "static quants of master-is-six/Nanbeige4.3-3B-RP-Uncensored", es decir, cuantizaciones estaticas generadas a partir de los pesos del autor original, sin reentrenamiento ni ajuste posterior.
+La información disponible indica que el modelo base Nanbeige4.3 emplea una arquitectura de tipo looped-transformer, en la que un conjunto de capas se reutiliza de forma iterativa para incrementar la profundidad efectiva sin aumentar proporcionalmente el número de parámetros. Esta aproximación permite alcanzar ventanas de contexto muy grandes (hasta 512k tokens según las etiquetas) con un recuento de parámetros reducido. No se dispone de detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset ni las técnicas de alineación empleadas (RLHF, DPO u otras) en la información proporcionada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. El sufijo "RP-Uncensored" sugiere un ajuste fino supervisado sobre datos de roleplay y una reduccion deliberada del alineamiento de seguridad, pero no se documentan los detalles en la informacion proporcionada. Tampoco se confirma ninguna innovacion tecnica especifica (atencion lineal, decodificacion especulativa, etc.).
+El ajuste fino de master-is-six se orienta a roleplay y escritura creativa, e incorpora técnicas de "abliteration" para eliminar los comportamientos de rechazo del modelo base. El repositorio de mradermacher solo contiene las cuantizaciones estáticas generadas a partir de los pesos originales; no se documentan procesos adicionales de entrenamiento ni de calibración más allá de la conversión a GGUF. Existe un repositorio paralelo con cuantizaciones ponderadas/imatrix para quienes prioricen la fidelidad en cuantizaciones bajas.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, orientada a roleplay y narrativa.
-- Interpretacion de personajes y mantenimiento de persona a lo largo de una conversacion.
-- Generacion creativa: ficcion, dialogos, descripciones y escenarios.
-- Respuestas sin filtros de rechazo (uncensored), incluyendo contenido sensible o adulto.
-- No se confirma soporte de tool calling ni function calling en la informacion disponible.
-- No se confirma soporte de agentes ni razonamiento multi-paso explicito.
-- No se confirma capacidad de vision, audio ni modo de razonamiento (thinking).
-- Capacidades multilingues no documentadas; el modelo base Nanbeige esta orientado principalmente a chino e ingles.
+- Generación de texto conversacional multi-turno, con énfasis en coherencia de personaje y estilo narrativo.
+- Escritura creativa: ficción, narrativa interactiva y diálogos de rol.
+- Contexto largo (hasta 512k tokens según etiquetas), útil para mantener historiales extensos de conversación o documentos narrativos largos.
+- Modo dual sin rechazos (dual-mode-uncensored): el modelo no aplica negativas de seguridad internas, lo que permite contenido adulto o sensible bajo responsabilidad del operador.
+- Soporte bilingüe inglés-chino.
+- Compatible con endpoints de inferencia (etiqueta endpoints_compatible).
+- Integración con frontends de rol como SillyTavern (etiqueta sillytavern).
+- Orientado a edge AI: cuantizaciones desde 1,9 GB permiten ejecución en dispositivos modestos.
+- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Roleplay local en hardware de consumo: con cuantizaciones Q4_K_M o Q5_K_M el modelo ocupa entre 1,8 y 2,2 GB, por lo que puede ejecutarse en una GPU de 6-8 GB o incluso en CPU con llama.cpp, manteniendo conversaciones de personaje con latencia baja.
-- Prototipado de chatbots de personaje: permite iterar rapidamente sobre prompts de sistema y fichas de personaje sin depender de APIs externas ni de costes por token.
-- Generacion de ficcion interactiva: su ajuste RP lo hace adecuado para escribir dialogos y tramas ramificadas en herramientas de escritura asistida.
-- Experimentacion con alineamiento y seguridad: al ser un modelo "uncensored", sirve como caso de estudio para evaluar comportamientos sin filtros y disenar capas de moderacion externas.
-- Investigacion sobre cuantizacion: el repositorio ofrece 12 variantes GGUF, lo que permite medir el impacto de la cuantizacion en calidad, perplejidad y velocidad sobre un mismo modelo base.
-- Despliegue en entornos sin conectividad: al caber en un portatil o en una Raspberry Pi con suficiente RAM, es util para demos offline de roleplay y generacion de texto.
-- Evaluacion comparativa de modelos 3B: sirve como referencia de la familia Nanbeige frente a otros modelos pequenos en tareas de conversacion creativa.
+- Roleplay conversacional en local: el modelo puede gestionar sesiones largas de interpretación de personajes manteniendo el contexto gracias a su ventana extendida; las cuantizaciones Q4_K_M (2,7 GB) permiten ejecutarlo en GPU de consumo.
+- Escritura creativa asistida: útil para generar borradores de ficción, diálogos y tramas sin las restricciones de rechazo de modelos alineados convencionalmente, con la supervisión editorial correspondiente.
+- Frontends de rol tipo SillyTavern: el modelo está etiquetado explícitamente para este ecosistema, por lo que se integra directamente como backend de personajes.
+- Prototipado de chatbots de entretenimiento: con contexto de 512k tokens, puede mantener historiales de conversación muy largos sin truncamiento agresivo, adecuado para demos de experiencias inmersivas.
+- Despliegue en edge o hardware limitado: las cuantizaciones Q2_K (1,9 GB) y Q3_K_S (2,1 GB) permiten inferencia en CPU o GPU con poca VRAM, útil para aplicaciones offline o embebidas.
+- Investigación sobre alineación y rechazo: al ser una variante abliterated, sirve como objeto de estudio para comparar comportamientos de rechazo frente al modelo base.
+- Generación de narrativa bilingüe inglés-chino: para proyectos de ficción o localización que requieran ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB (Q2_K), 1,8 GB (Q4_K_M), 2,2 GB (Q5_K_M), 3,2 GB (Q8_0) y 6,0 GB (x-f16), sin contar el overhead del contexto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070, RTX 4090; en el entorno profesional, A100 o H100 no son necesarias para un modelo de este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas para cuantizaciones Q4/Q5; las variantes Q2_K y Q3_K_S caben en GPUs de 2-4 GB.
-- Opciones de despliegue: llama.cpp, Ollama (mediante importacion del GGUF), LM Studio, text-generation-webui y servidores compatibles con GGUF como llama-cpp-python. vLLM y TGI no son la via natural para GGUF, aunque existen rutas de conversion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; en un modelo de 3B cuantizado a Q4 en una GPU moderna se espera un throughput del orden de decenas de tokens por segundo, pero no se confirma con datos.
+- VRAM estimada para inferencia (según tamaño de cuantización):
+  - Q2_K: ~1,9 GB de pesos; ~2,5-3 GB de VRAM total con overhead de contexto.
+  - Q4_K_M: ~2,7 GB de pesos; ~3,5-4,5 GB de VRAM total.
+  - Q8_0: ~4,5 GB de pesos; ~5,5-6,5 GB de VRAM total.
+  - f16: ~8,4 GB de pesos; ~9-10 GB de VRAM total.
+- GPU recomendadas: cualquier GPU de consumo con 6-8 GB o más (RTX 3060, RTX 4060, RTX 4070, RTX 4090) para cuantizaciones Q4-Q8; A100/H100 no son necesarias para este tamaño, aunque pueden usarse para servir múltiples instancias.
+- Cabe en GPU de consumo: sí, desde GPUs de 4 GB con cuantizaciones Q2/Q3 hasta 8-10 GB para f16.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; también vLLM/TGI si se convierte a otros formatos (no incluidos en este repositorio).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-RP-Uncensored (este) | 3B | no disponible | no disponible | GGUF | Ajuste RP sin censura, cuantizaciones estaticas |
-| Nanbeige4.3-3B (base) | 3B | no disponible | no disponible | safetensors | Modelo base sin ajuste RP |
-| Otros 3B de roleplay en GGUF | ~3B | variable | variable | GGUF | Alternativas de la comunidad con caracteristicas similares |
+| Nanbeige4.3-3B-RP-Uncensored (este) | ~4,17B | 512k (según etiqueta) | Apache 2.0 | GGUF | Roleplay sin rechazos, bilingüe en/zh |
+| Modelos RP de 3B tipo Llama-3.2-3B-Instruct | ~3,2B | 128k | Llama 3.2 Community | GGUF/safetensors | Alineado con rechazos, contexto menor |
+| Qwen2.5-3B-Instruct | ~3,1B | 32k (128k en variantes) | Apache 2.0 | GGUF/safetensors | Multilingüe amplio, alineado |
+| Phi-3.5-mini-instruct | ~3,8B | 128k | MIT | GGUF/safetensors | Buen razonamiento, sin modo uncensored |
 
-La comparacion con alternativas concretas no esta disponible en la informacion proporcionada; no se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa fiable.
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": puede generar contenido sensible, adulto o potencialmente danino sin rechazo; requiere moderacion externa en cualquier despliegue publico.
-- Riesgo de alucinacion: como todo modelo de 3B, la fidelidad factual es limitada y no debe usarse como fuente de verdad.
-- Sesgos: no documentados, pero el modelo base Nanbeige esta entrenado principalmente con datos en chino e ingles, lo que puede introducir sesgos culturales y linguisticos.
-- Idiomas: el soporte de castellano no esta confirmado y probablemente sea debil; el uso principal esperado es chino e ingles.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse en el repositorio del modelo original antes de cualquier uso en produccion.
-- Contexto no documentado: no se conoce la ventana maxima, lo que limita el diseno de aplicaciones con conversaciones largas.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad; conviene contrastar la calidad de las cuantizaciones antes de confiar en ellas.
-- El autor del repositorio es un tercero (mradermacher), no el equipo que entreno el modelo; los pesos cuantizados pueden diferir del original en comportamiento.
+- Modelo "uncensored/abliterated": no aplica rechazos de seguridad internos, por lo que puede generar contenido sensible, adulto o dañino; requiere filtros y moderación externos en producción.
+- Riesgo de alucinación inherente a modelos de 3B, especialmente en tareas de conocimiento factual.
+- El contexto de 512k está declarado en etiquetas pero no verificado en la model card; el rendimiento real en ventanas extremas puede degradarse.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- No se documentan capacidades de tool calling, agentes, visión ni audio; no asumirlas.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de rechazos traslada toda la responsabilidad legal y ética al operador.
+- El repositorio ocupa 37,8 GB por incluir todas las cuantizaciones; descargar solo el archivo necesario.
+- No hay resultados de benchmarks publicados que permitan validar la calidad frente a alternativas.
+- Fecha de creación del repositorio (2026-12-11) posterior a la información de referencia; verificar vigencia de los enlaces.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Nanbeige4.3-3B-RP-Uncensored-GGUF
-- Modelo original: https://huggingface.co/master-is-six/Nanbeige4.3-3B-RP-Uncensored
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Nanbeige4.3-3B-RP-Uncensored-GGUF
+- Modelo base: https://huggingface.co/master-is-six/Nanbeige4.3-3B-RP-Uncensored
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Nanbeige4.3-3B-RP-Uncensored-i1-GGUF
+- Página de descarga del cuantizador: https://hf.tst.eu/model#Nanbeige4.3-3B-RP-Uncensored-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

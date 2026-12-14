@@ -2,55 +2,55 @@
 
 ## Resumen
 
-Phi-4-mini-reasoning-GGUF es una colección de cuantizaciones en formato GGUF del modelo microsoft/Phi-4-mini-reasoning, publicada por Xylolabs. El modelo base es un transformer denso de 3.836.021.856 parámetros (aproximadamente 3,8 mil millones) orientado a tareas de razonamiento, y esta colección lo empaqueta para su uso con llama.cpp en un rango que va desde Q2_K hasta Q8_0, incluyendo además una serie de cuantizaciones propias de Xylolabs con calibración imatrix (IQ1_S hasta IQ4_NL).
+Phi-4-mini-reasoning-GGUF es la distribucion en formato GGUF del modelo microsoft/Phi-4-mini-reasoning, publicada por Xylolabs para su uso con llama.cpp. Se trata de una familia de cuantizaciones calibradas con imatrix que cubre desde Q2_K hasta Q8_0, ademas de variantes propias IQ1_S a IQ4_NL, pensadas para ejecutar un modelo de razonamiento de ~3.800 millones de parametros en hardware de consumo. El modelo base es un transformer denso de Microsoft orientado a tareas de razonamiento con cadenas de pensamiento.
 
-El problema que resuelve esta publicación es práctico: permitir ejecutar un modelo de razonamiento de casi 4B parámetros en hardware de consumo, desde tarjetas con poca VRAM hasta estaciones de trabajo y Macs con memoria unificada. Las cuantizaciones van desde 1,14 GB (IQ1_S) hasta 4,08 GB (Q8_0), lo que abre el despliegue local incluso en GPUs de gama media y en equipos con memoria limitada.
+La relevancia de esta publicacion radica en que ofrece una escalera de cuantizaciones con evaluacion de divergencia KL frente a la referencia BF16, algo poco habitual en repos de terceros, lo que permite elegir el compromiso tamano/calidad con datos objetivos. El repo ocupa 36,9 GB e incluye todas las variantes, con ficheros individuales desde 1,14 GB (IQ1_S) hasta 4,08 GB (Q8_0).
 
-La relevancia actual radica en la combinación de un modelo de razonamiento compacto con una escala de cuantización bien documentada: el autor publica métricas de divergencia KL y acuerdo top-1 frente a la referencia BF16 en WikiText-2 y en prosa reservada, lo que permite elegir el nivel de cuantización con criterio de ingeniería en lugar de a ciegas. La licencia MIT del modelo base se mantiene en esta publicación.
+La licencia es MIT, lo que facilita su adopcion comercial. No se dispone de informacion sobre idiomas soportados en los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base microsoft/Phi-4-mini-reasoning) |
-| Parametros totales | 3.836.021.856 (~3,8B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32K tokens (según tabla de hardware del autor) |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ4_NL, IQ3_XXS, IQ3_M, IQ2_M, IQ3_S, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (modelo base Phi-4-mini-reasoning de Microsoft); distribucion en GGUF para llama.cpp |
+| Parametros totales | 3.836.021.856 (~3,8 mil millones) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ4_NL, IQ3_XXS, IQ3_M, IQ3_S, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de aproximadamente 3,8 mil millones de parámetros, perteneciente a la familia Phi-4-mini de Microsoft y especializado en razonamiento. Esta publicación no aporta detalles sobre la composición del dataset de entrenamiento, el número de tokens utilizados ni si hubo etapas de RLHF o DPO; esa información correspondería a la model card del modelo original de Microsoft, no incluida en la información disponible.
+El modelo base microsoft/Phi-4-mini-reasoning es un transformer denso de aproximadamente 3,8 mil millones de parametros especializado en razonamiento, que genera cadenas de pensamiento antes de la respuesta final. Esta publicacion no reentrena el modelo: aplica cuantizacion GGUF con calibracion imatrix sobre el checkpoint base (commit `0e3b1e2d`), generando una escalera de cuantizaciones de Q2_K a Q8_0 mas una serie propia de variantes IQ de baja tasa de bits.
 
-La innovación técnica de esta publicación concreta está en el proceso de cuantización: el autor aplica calibración imatrix y publica una evaluación de fidelidad frente a la referencia BF16 mediante divergencia KL media y acuerdo top-1 de token, tanto en WikiText-2 como en un conjunto de prosa reservada. Además, la serie Xylolabs de cuantizaciones IQ (de IQ1_S a IQ4_NL) está marcada como "pending" en la model card, con tipos de tensor ajustados al tamaño de cuantizaciones públicas equivalentes, lo que conviene tener en cuenta antes de usarlas en producción.
+La innovacion tecnica de este repo es la evaluacion de calidad: cada cuantizacion se compara con la referencia BF16 mediante divergencia KL media y acuerdo top-1 sobre WikiText-2 y prosa retenida. Las variantes por debajo de 4,5 bits por peso (IQ1_S a IQ3_S, IQ4_NL) estan marcadas como "pending" y orientadas a entornos con memoria muy limitada. No se detallan en la informacion disponible los datos de entrenamiento del modelo base ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, heredadas del modelo base Phi-4-mini-reasoning.
-- Razonamiento matemático y resolución de problemas, según el propósito declarado del modelo base.
-- Generación y comprensión de código, como capacidad esperable en la familia Phi-4-mini (no verificada en la información disponible para esta publicación).
-- Conversación multi-turno (tag "conversational" en el repo).
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking: el modelo base es de razonamiento; la model card de esta cuantización no detalla el formato exacto de las etiquetas think.
+- Generacion de texto y razonamiento multi-paso con cadenas de pensamiento (el modelo base usa etiquetas think).
+- Razonamiento matematico y resolucion de problemas estructurados.
+- Generacion y comprension de codigo (heredado del modelo base Phi-4-mini).
+- Conversacion multi-turno (tag `conversational`).
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Ejecucion local en CPU y GPU mediante llama.cpp.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento local en GPU de consumo: con la cuantización Q4_K_M (2,49 GB) el modelo cabe en GPUs de 8 GB o menos, permitiendo ejecutar tareas de razonamiento sin depender de la nube; es adecuado porque el tamaño reducido deja margen para el contexto KV.
-- Asistente de análisis y resolución de problemas en estaciones de trabajo: con Q8_0 (4,08 GB) y 32K de contexto se obtiene la mayor fidelidad de la escala (91,53% de acuerdo top-1 en WikiText-2), apropiada para entornos donde prima la calidad sobre el ahorro de memoria.
-- Despliegue en portátiles y Macs con memoria unificada: la escala de cuantizaciones bajas (IQ2_XXS de 1,29 GB, IQ1_S de 1,14 GB) permite ejecutar el modelo en equipos con 8 GB de RAM o menos, útil para prototipado y pruebas offline.
-- Integración en pipelines de llama.cpp: al ser GGUF nativo, se puede servir mediante llama-cli o llama-server y encadenar con herramientas existentes del ecosistema (por ejemplo, como backend de asistentes de código o de documentación técnica).
-- Evaluación comparativa de cuantizaciones: las métricas KL y top-1 publicadas permiten a un equipo de ingeniería seleccionar el nivel de cuantización óptimo para su presupuesto de memoria y su tolerancia a la degradación, sin necesidad de repetir la evaluación.
-- Procesamiento de documentos largos: con 32K de contexto y una cuantización intermedia como Q5_K_M (2,81 GB, 75,09% top-1 en WikiText-2) se pueden resumir o analizar documentos extensos en hardware modesto.
-- Educación e investigación reproducible: la licencia MIT y la disponibilidad de pesos GGUF facilitan su uso en laboratorios y cursos donde se necesita un modelo de razonamiento pequeño y auditable.
+- Razonamiento matematico asistido en local: el modelo puede resolver problemas paso a paso en un portatil con GPU de 8-12 GB usando Q4_K_M (2,49 GB) o Q5_K_M (2,81 GB), sin depender de la nube.
+- Prototipado de agentes de razonamiento: con 32K de contexto y etiquetas think, sirve para pipelines de razonamiento multi-paso en entornos de desarrollo con llama.cpp.
+- Asistencia de codigo en el editor: la variante Q8_0 (4,08 GB) cabe en una RTX 4090 o 3090 y ofrece la mayor fidelidad frente a BF16 para autocompletado y explicacion de codigo.
+- Despliegue en entornos con memoria restringida: las variantes IQ2_XXS (1,29 GB) o IQ1_S (1,14 GB) permiten ejecutar el modelo en dispositivos con menos de 2 GB de VRAM libre, a costa de calidad.
+- Educacion e investigacion: la tabla de divergencia KL permite estudiar el impacto de la cuantizacion en un modelo de razonamiento con datos reproducibles.
+- Procesamiento por lotes en servidores modestos: con Q4_K_M y llama.cpp se pueden ejecutar varias instancias en una sola GPU de 24 GB para tareas de clasificacion o resumen con razonamiento.
+- Integracion en aplicaciones de escritorio: al ser GGUF y MIT, se puede embeber en herramientas locales (CLI, apps de escritorio) sin restricciones de licencia.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) para esta cuantización. Sí publica métricas de fidelidad de cuantización frente a la referencia BF16:
+La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K). Si publica metricas de fidelidad de cuantizacion frente a la referencia BF16:
 
 | Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL held-out | Top-1 held-out |
 |---|---:|---:|---:|---:|---:|
@@ -63,41 +63,40 @@ La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GS
 | Q6_K | 3,16 GB | 0,272090 | 79,91% | 0,246015 | 78,28% |
 | Q8_0 | 4,08 GB | 0,042652 | 91,53% | 0,049414 | 89,51% |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde ~1,2 GB con IQ1_S hasta ~4,1 GB con Q8_0 para los pesos; hay que sumar la memoria del contexto KV, que crece con la ventana utilizada hasta 32K.
-- GPU recomendadas según el autor: RTX 4090 / 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), RTX PRO 6000 (96 GB); en todos los casos el autor indica Q8_0 con contexto de 32K.
-- Cabe en GPU de consumo: sí; con Q4_K_M (2,49 GB) o inferiores es viable en GPUs de 8 GB o menos, y con Q8_0 en GPUs de 8-12 GB o superiores.
-- Memoria unificada: el autor cita Mac Studio M5 Max (128 GB) con Q8_0 y 32K de contexto.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server) y cualquier frontend compatible con GGUF (Ollama, LM Studio, etc., siempre que acepten el formato).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: desde ~1,2 GB (IQ1_S) hasta ~4,5 GB (Q8_0) solo para pesos; anadir memoria para el contexto KV (a 32K el consumo crece de forma notable).
+- GPU recomendadas segun la model card: RTX 4090/3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), RTX PRO 6000 (96 GB), Mac Studio M5 Max (128 GB), todas con Q8_0 y contexto de 32K.
+- Cabe en GPU de consumo: si, desde GPUs de 6-8 GB con Q4_K_M o IQ4_XS; incluso en iGPU o CPU con las variantes IQ de baja tasa de bits.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y por formato GGUF es compatible con Ollama y otros runners basados en llama.cpp. vLLM y TGI no consumen GGUF de forma nativa sin conversion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Phi-4-mini-reasoning-GGUF (esta publicacion) | ~3,8B | 32K | GGUF (Q2_K–Q8_0 + IQ) | MIT | Hugging Face |
-| microsoft/Phi-4-mini-reasoning | ~3,8B | No disponible | Safetensors (BF16) | MIT | Hugging Face |
-| Alternativas de ~3-4B con razonamiento | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Xylolabs/Phi-4-mini-reasoning-GGUF | ~3,8 B | 32K | GGUF (18 variantes) | MIT | Cuantizaciones con evaluacion KL publicada |
+| microsoft/Phi-4-mini-reasoning | ~3,8 B | 32K | safetensors | MIT | Modelo base de referencia en BF16 |
+| Qwen2.5-3B-Instruct (GGUF) | ~3,1 B | 32K | GGUF | Apache 2.0 | Alternativa generalista de tamano similar |
+| Llama-3.2-3B-Instruct (GGUF) | ~3,2 B | 128K | GGUF | Llama 3.2 Community | Mayor contexto, licencia con restricciones |
 
-La información proporcionada no incluye datos de rendimiento de modelos comparables, por lo que no es posible establecer una comparación cuantitativa de benchmarks.
+Los datos de rendimiento comparado entre estos modelos no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones de la serie Xylolabs IQ (de IQ1_S a IQ4_NL) están marcadas como "pending" en la model card; sus tipos de tensor se ajustaron al tamaño de cuantizaciones públicas equivalentes, por lo que su fidelidad no está validada con la misma evaluación que la escala Q_K.
-- Las cuantizaciones por debajo de 4,5 bits por peso (IQ1_S a IQ3_XXS) degradan notablemente la fidelidad: Q2_K baja al 44,01% de acuerdo top-1 en WikiText-2, lo que puede comprometer tareas de razonamiento.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay datos específicos de evaluación de alucinación en la información disponible.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; conviene validar el comportamiento en castellano antes de usarlo en producción.
-- La licencia MIT del modelo base se mantiene, pero conviene verificar los términos del modelo original de Microsoft antes de un uso comercial a gran escala.
-- El contexto máximo documentado es de 32K; superarlo puede degradar la calidad o provocar errores.
-- El repo ocupa 36,9 GB, aunque cada archivo individual es mucho menor; hay que descargar solo la cuantización necesaria.
+- Las variantes por debajo de 4,5 bits por peso (IQ1_S a IQ3_S, IQ4_NL) estan marcadas como "pending" en la model card; su calidad no esta validada con las mismas metricas.
+- La caida de fidelidad es abrupta por debajo de Q5_K_M: Q4_K_M retiene solo ~65% de acuerdo top-1 frente a BF16, lo que puede degradar tareas de razonamiento sensible.
+- Riesgo de alucinacion inherente a modelos pequenos de razonamiento; las cadenas de pensamiento no garantizan correccion.
+- Idiomas soportados no documentados en esta distribucion; verificar el comportamiento multilingue antes de usarla en produccion.
+- El contexto de 32K con KV cache puede exceder la VRAM indicada para los pesos solos en GPUs ajustadas.
+- Aunque la licencia es MIT, conviene revisar la licencia del modelo base de Microsoft por si hubiera terminos adicionales.
+- No hay datos publicados de tool calling ni de rendimiento en benchmarks de tareas para esta cuantizacion.
 
 ## Enlaces
 
-- Hugging Face (esta publicación): https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-GGUF
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-reasoning
-- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del autor (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
 - llama.cpp: https://github.com/ggml-org/llama.cpp

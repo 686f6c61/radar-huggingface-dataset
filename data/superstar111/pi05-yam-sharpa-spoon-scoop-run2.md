@@ -2,91 +2,95 @@
 
 ## Resumen
 
-π0.5 two-skill student es una política vision-language-action (VLA) derivada de `pi05_base` de Physical Intelligence y ajustada con la herramienta openpi sobre demostraciones simuladas de un profesor planificador. El modelo está especializado en dos habilidades secuenciales para un brazo YAM Ultra 2 con mano Sharpa Wave de 28 articulaciones: "pick up the spoon" (coger la cuchara) y "scoop the beans" (sacar alubias con la cuchara). El autor del repositorio es el usuario de Hugging Face Superstar111 y el checkpoint publicado corresponde al paso 5999 de la ejecución 2 (semilla de entrenamiento 2).
+π0.5 two-skill student es una política de visión-lenguaje-acción (VLA) derivada de π0.5, el modelo base de Physical Intelligence, y ajustada mediante la herramienta openpi por el usuario Superstar111. El modelo resuelve una tarea robótica concreta de dos habilidades secuenciales sobre un brazo YAM Ultra 2 con mano Sharpa Wave de 28 articulaciones: primero "pick up the spoon" (coger la cuchara) y después "scoop the beans" (sacar judías de una bandeja). Se entrenó exclusivamente en simulación (Isaac Lab) a partir de demostraciones generadas por un profesor planificador, y no se ha ejecutado todavía en el robot real.
 
-La relevancia de esta ficha es limitada y muy específica: no se trata de un modelo de propósito general, sino de un artefacto de investigación reproducible para un montaje robótico concreto. El repositorio incluye el checkpoint openpi completo, el código fuente de openpi en el commit entrenado, el tokenizador, un script de servicio por websocket, un test de respuesta conocida (`golden.py` / `golden.npz`) y sumas de verificación SHA-256, lo que facilita la validación de la integridad del artefacto.
+El interés de esta ficha es acotado: no es un modelo de propósito general, sino un checkpoint de investigación de robótica con un fallo conocido documentado por el propio autor (las mallas de colisión de los dedos se atraviesan en el simulador, algo que en la mano real es imposible). El repositorio pesa 12,4 GB e incluye el checkpoint de openpi, el código fuente en el commit de entrenamiento, el tokenizador, un script de servicio por websocket y un test de respuesta conocida (golden) para verificar el despliegue.
 
-El entrenamiento se realizó únicamente en simulación (Isaac Lab) y, según la model card, el modelo no se ha ejecutado todavía en el robot real. En simulación, sobre 10 disposiciones nominales y ejecutando 2 de las 10 filas predichas por consulta, cogió la cuchara 10 de 10 veces y sacó alubias de la bandeja 8 de 10 veces. El tamaño del repositorio es de 12,4 GB y la licencia no está declarada.
+El modelo corresponde al paso 5999 de la ejecución 2 (semilla de entrenamiento 2) con la configuración `pi05_maggie_2skill_hcw_nojit`. Su relevancia actual es la de un artefacto reproducible de investigación en manipulación diestra con manos antropomórficas, más que la de un componente listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en π0.5 (`pi05_base` de openpi); detalles internos de la arquitectura no disponibles |
+| Arquitectura | Vision-language-action (VLA) π0.5, fine-tuning de `pi05_base` con openpi |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el servicio requiere una GPU NVIDIA con unos 10 GB libres) |
-| Idiomas soportados | no disponible (las instrucciones de la política son las cadenas `pick up the spoon` y `scoop the beans`) |
-| Licencia | no disponible (la model card remite a los términos de openpi para el modelo base) |
-| Formato de pesos | checkpoint openpi (`checkpoint/params/` y estadísticas de normalización en `assets/local/main_hcw_nom_n300/`); bundle con `openpi_src.tar.gz` y `openpi_data.tar.gz` |
+| Tipos de cuantizacion | no disponible (checkpoint en formato openpi; el servicio requiere unos 10 GB libres de VRAM) |
+| Idiomas soportados | no disponible (prompts de entrenamiento en inglés: "pick up the spoon", "scoop the beans") |
+| Licencia | no disponible (sujeta a los términos de openpi y del modelo base `pi05_base`) |
+| Formato de pesos | checkpoint openpi (`params/` + norm stats en `assets/local/main_hcw_nom_n300/`), empaquetado en `openpi_src.tar.gz` y `openpi_data.tar.gz` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política π0.5 ajustada mediante openpi, con configuración `pi05_maggie_2skill_hcw_nojit`, sobre demostraciones simuladas generadas por un profesor planificador. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; la model card solo indica que el entrenamiento fue exclusivamente en simulación con Isaac Lab y que el checkpoint publicado corresponde al paso 5999 de la ejecución 2. La configuración declara varias vistas de cámara (cabeza, muñeca derecha y extremo de la mesa), lo que sugiere una política multimodal que combina imágenes y estado propioceptivo.
+Se trata de una política π0.5, es decir, un modelo de visión-lenguaje-acción que mapea observaciones (tres cámaras: cabeza, muñeca derecha y extremo de la mesa) más el estado de 28 articulaciones y el comando previo aceptado a una secuencia de 10 acciones a 10 Hz. Las seis columnas del brazo son desplazamientos relativos al último objetivo aceptado; las 22 columnas de la mano son posiciones absolutas. La entrada visual son imágenes uint8 de (160, 284, 3) tras una compresión JPEG de calidad 90.
 
-La interfaz de inferencia es explícita y de baja latencia: recibe tres imágenes uint8 de forma (160, 284, 3) tras una compresión JPEG de calidad 90 (`observation/image`, `observation/wrist_image`, `observation/image2`), el estado de 28 ángulos articulares en radianes (`observation/state`), los 28 objetivos articulares aceptados previamente (`observation/previous_command_rad`) y un prompt de texto. Devuelve `actions` de forma (10, 28) a 10 Hz, donde las seis columnas del brazo son desplazamientos relativos al último objetivo aceptado y las 22 columnas de la mano son valores absolutos. Esta separación entre acciones relativas del brazo y absolutas de la mano es un detalle de diseño relevante para el despliegue.
+El entrenamiento se hizo con openpi sobre 300 demostraciones de un profesor planificador en Isaac Lab (simulación), con la configuración `pi05_maggie_2skill_hcw_nojit` y semilla 2, hasta el paso 5999. No se documentan en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica destacable no está en la arquitectura sino en el empaquetado: el repositorio incluye el código fuente exacto del commit de entrenamiento, el tokenizador, un servidor websocket (`serve_vla.sh`) y un par `golden.py`/`golden.npz` con consultas y respuestas grabadas de un servidor recién arrancado para hacer una comprobación de respuesta conocida antes de usar el modelo.
 
 ## Capacidades
 
-- Ejecución de dos habilidades manipulativas concretas: coger una cuchara y sacar alubias con ella.
-- Control de un brazo de 6 grados de libertad más una mano de 22 articulaciones (28 articulaciones en total), con salida de 10 pasos de acción a 10 Hz.
-- Percepción multimodal a partir de tres cámaras (cabeza, muñeca derecha y extremo de la mesa).
-- Condicionamiento por instrucción de texto limitado a dos prompts conocidos.
-- Integración con el servidor de políticas de openpi (`scripts/serve_policy.py`) mediante websocket.
-- Verificación de respuesta conocida mediante `golden.py` y `golden.npz`.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, generación de código, matemáticas, visión general, audio ni modo de pensamiento.
+- Generación de acciones motoras de 28 dimensiones (10 pasos por consulta a 10 Hz) condicionadas por lenguaje e imágenes.
+- Ejecución de dos habilidades encadenadas mediante prompt: "pick up the spoon" y "scoop the beans".
+- Percepción visual multi-cámara: cámara de cabeza, cámara de muñeca derecha y cámara en el extremo de la mesa.
+- Condicionamiento en el estado articular medido (28 ángulos en radianes) y en el último comando aceptado.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso genérico, matemáticas, código ni audio.
+- Capacidad multilingüe: no disponible; los prompts documentados son en inglés.
+- No se documenta modo de pensamiento (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica simulada: servir como política de referencia para reproducir los resultados declarados (10/10 en coger la cuchara y 8/10 en sacar alubias) sobre las 10 disposiciones nominales indicadas, usando el checkpoint y el bundle publicados.
-- Validación de pipelines de despliegue openpi: el repositorio incluye `serve_vla.sh`, el código fuente en el commit entrenado y sumas SHA-256, lo que permite comprobar la integridad y poner en marcha un servidor websocket antes de integrar hardware real.
-- Desarrollo de sistemas de dos habilidades secuenciales: el modelo ejemplifica cómo encadenar instrucciones ("pick up the spoon" y después "scoop the beans") sobre un mismo estado articular, útil para estudiar transiciones entre habilidades.
-- Calibración de montajes de mano robótica: la model card documenta el ajuste necesario cuando la mano se monta girada (restar 90 grados a la articulación 6 en `observation/state` y `observation/previous_command_rad`), lo que sirve como caso práctico de adaptación de cinemática.
-- Evaluación de políticas entrenadas solo en simulación: permite medir la brecha sim-to-real antes de invertir en pruebas con el robot físico, ya que el autor indica que no se ha ejecutado en el robot real.
-- Pruebas de regresión de servidores de inferencia: `golden.py check` compara las respuestas de un servidor recién arrancado con `golden.npz`, útil en CI para detectar cambios de entorno o de versiones de dependencias.
+- Investigación en manipulación diestra: reproducir el pipeline completo de openpi (checkpoint, código, tokenizador y test golden) para estudiar cómo una política VLA encadena dos habilidades sobre una mano de 22 grados de libertad.
+- Generación de datos sintéticos en Isaac Lab: usar la política como estudiante destilado de un profesor planificador para producir rollouts etiquetados y ampliar el dataset de demostraciones.
+- Evaluación de robustez en simulación: medir la tasa de éxito (10/10 en coger la cuchara, 8/10 en sacar judías) sobre variaciones de disposición nominal y analizar los fallos.
+- Estudio de seguridad en el traspaso sim-a-real: el fallo documentado de intersección de mallas (9,2 a 9,6 mm de solapamiento en el 67-78 % de los fotogramas) sirve como caso de análisis de discrepancias entre simulador y robot físico antes de desplegar.
+- Calibración de montaje de la mano: el modelo documenta cómo corregir la lectura de la articulación 6 (restar 90 grados) cuando la mano se monta en el soporte girado, lo que permite validar rutinas de calibración.
+- Verificación de despliegues de servidores VLA: el par golden permite comprobar que un servidor websocket recién levantado devuelve exactamente las acciones esperadas, útil como test de integración en CI.
+- Docencia y divulgación: ejemplo autocontenido de fine-tuning de π0.5 con openpi, con instrucciones de descarga, verificación de sumas sha256 y arranque del servicio.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Éxito al coger la cuchara | 10/10 | Simulación, 10 disposiciones nominales, 2 de 10 filas predichas ejecutadas por consulta |
-| Éxito al sacar alubias de la bandeja | 8/10 | Simulación, 10 disposiciones nominales, 2 de 10 filas predichas ejecutadas por consulta |
-| Evaluación en robot real | no realizada | El autor indica que no se ha ejecutado en el robot real |
+Los únicos resultados publicados en la información disponible son de evaluación en simulación, sobre 10 disposiciones nominales y ejecutando 2 de las 10 filas predichas por consulta:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Tarea | Métrica | Resultado |
+|---|---|---|
+| Coger la cuchara | Éxitos / intentos | 10 / 10 |
+| Sacar judías de la bandeja | Éxitos / intentos | 8 / 10 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes de robótica como LIBERO) en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con aproximadamente 10 GB libres para servir el checkpoint, según la model card.
-- Entorno con `uv` para construir el entorno de openpi en la primera ejecución.
-- Almacenamiento: el repositorio ocupa 12,4 GB; hay que prever espacio adicional para extraer `openpi_src.tar.gz` y `openpi_data.tar.gz`.
-- Despliegue mediante `serve_vla.sh`, que arranca `scripts/serve_policy.py` de openpi en un puerto websocket (el ejemplo usa el 8000).
-- No se especifican GPU concretas (A100, H100, RTX 4090) ni cifras de latencia o throughput más allá de la frecuencia de salida de 10 Hz y los 10 pasos de acción por consulta.
-- No se documentan opciones de despliegue alternativas como vLLM, llama.cpp, Ollama o TGI; el formato de pesos es un checkpoint openpi, no un formato de LLM estándar.
+- VRAM estimada para inferencia: aproximadamente 10 GB libres, según las instrucciones del propio autor para `serve_vla.sh`.
+- GPU recomendadas: no se especifica un modelo concreto; se requiere una GPU NVIDIA. Por el requisito de VRAM, encajan tarjetas de 12 GB o más (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090, A100, H100).
+- Cabe en GPU de consumo: sí, siempre que tengan al menos unos 10 GB libres; una RTX 4090 o una RTX 3090 son opciones holgadas.
+- Opciones de despliegue: servidor websocket de openpi mediante `scripts/serve_policy.py` (envuelto en `serve_vla.sh`), con entorno gestionado por `uv`. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput: la política produce 10 acciones por consulta a 10 Hz; no se publican cifras de latencia del servidor ni de throughput sostenido.
+- Almacenamiento: el repositorio ocupa 12,4 GB; el primer arranque compila el entorno de openpi.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| π0.5 two-skill student (este modelo) | no disponible | no disponible | 10/10 coger cuchara; 8/10 sacar alubias (simulación) | no disponible | Hugging Face, 0 descargas, 0 likes |
-| `pi05_base` (Physical Intelligence) | no disponible | no disponible | no disponible | según openpi | Disponible a través de openpi |
-| Otras políticas openpi | no disponible | no disponible | no disponible | según openpi | Disponibles en el ecosistema openpi |
+| Modelo | Tipo | Parámetros | Contexto | Tareas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| π0.5 two-skill student (este) | VLA fine-tuned | no disponible | no disponible | 2 habilidades sobre YAM Ultra 2 + Sharpa Wave | no disponible | Hugging Face, 0 descargas |
+| π0.5 base (`pi05_base`, Physical Intelligence) | VLA base | no disponible | no disponible | propósito general de robótica | términos de openpi | vía openpi |
+| Otros checkpoints openpi de la comunidad | VLA fine-tuned | no disponible | no disponible | tareas específicas | variable | Hugging Face |
 
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría; la comparación se limita a la relación con el modelo base y el ecosistema openpi.
+No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada; la comparación se limita a categoría, procedencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en simulación (Isaac Lab) y no probado en el robot real; el rendimiento sim-to-real es desconocido.
-- Especialización extrema: solo dos instrucciones de texto y un montaje concreto (YAM Ultra 2 con mano Sharpa Wave de 28 articulaciones); no es un modelo de propósito general.
-- Los resultados declarados (10/10 y 8/10) proceden de 10 disposiciones nominales y de ejecutar solo 2 de las 10 filas predichas por consulta, una configuración de evaluación que conviene tener en cuenta al interpretar las cifras.
-- Sensibilidad al montaje de la mano: con el montaje girado hay que restar 90 grados a la articulación 6 en las entradas de estado y de comando previo.
-- Licencia no declarada en el repositorio; el uso comercial queda sujeto a los términos de openpi y del modelo base, que no se detallan en la información disponible.
-- Riesgo de alucinación y sesgos: no documentados; al tratarse de una política de control, el fallo se manifiesta como acciones incorrectas o incompletas más que como texto inventado.
-- Sin descargas ni likes en el momento de la consulta, lo que limita la validación independiente por parte de la comunidad.
-- No se documentan idiomas soportados ni capacidades multilingües.
+- Fallo conocido grave: en el simulador de entrenamiento las mallas de colisión de la propia mano se atraviesan y el agarre depende de ello. Medido con las mallas de colisión (tolerancia de 1 mm), hay solapamientos de 9,2 a 9,6 mm en el 67-78 % de los fotogramas, tanto en 30 de 30 episodios del profesor como en 20 de 20 rollouts de la política. En la mano real esto es imposible: el pulgar presiona contra los dedos y las articulaciones se quedan cortas respecto a lo que ordena la política. Hay que vigilar la corriente y la temperatura de los motores de la mano.
+- Entrenado solo en simulación (Isaac Lab) y nunca ejecutado en el robot real; la transferencia sim-a-real no está validada.
+- Tasa de éxito limitada en la segunda habilidad: 8 de 10 en sacar judías, frente a 10 de 10 en coger la cuchara.
+- Dependencia del montaje: con el soporte girado, la articulación 6 lee 90 grados más y hay que corregir la entrada; si no se hace, las acciones del brazo (que son offsets) pueden quedar mal condicionadas.
+- Solo dos prompts documentados; no se ha evaluado la generalización a otras instrucciones ni a otros objetos.
+- Idiomas: no disponible; los prompts de entrenamiento están en inglés.
+- Licencia no disponible en el repositorio; el uso comercial queda sujeto a los términos de openpi y del modelo base `pi05_base`, que deben consultarse por separado.
+- Riesgo de alucinación en el sentido de acciones plausibles pero incorrectas: al ser una política, puede generar comandos articulares que no correspondan a la tarea solicitada, sin señal de confianza asociada.
+- Repositorio sin descargas ni likes y con licencia sin declarar: no hay evidencia de uso en producción ni de revisión por terceros.
+- El checkpoint incluye código fuente y tokenizador empaquetados; conviene verificar las sumas sha256 antes de ejecutar el servidor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Superstar111/pi05-yam-sharpa-spoon-scoop-run2
-- Repositorio openpi: https://github.com/Physical-Intelligence/openpi
+- openpi (Physical Intelligence): https://github.com/Physical-Intelligence/openpi

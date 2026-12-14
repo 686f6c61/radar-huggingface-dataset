@@ -1,90 +1,80 @@
 # hdae/karume-umt5-xxl
 
 ## Resumen
+Karume umT5-XXL es una conversión no oficial del encoder de google/umt5-xxl, publicada por el usuario hdae para el runtime de inferencia WebGPU Karume. No se distribuye el modelo completo: se incluye únicamente el encoder (sin decoder ni lm_head), cuantizado a int8 y empaquetado en el formato de contenedor propietario de Karume (`.krm`), con el tokenizer convertido a una tabla JSON. El objetivo es servir como codificador de texto independiente para aplicaciones que corren en navegador, Node o Deno sobre WebGPU, en particular para pipelines de difusión de vídeo como Wan.
 
-`hdae/karume-umt5-xxl` es una conversión no oficial del encoder de `google/umt5-xxl` empaquetada como codificador de texto independiente para Karume, un stack de inferencia de redes neuronales sobre WebGPU escrito en TypeScript y WGSL que corre en Deno y en el navegador. El modelo no genera texto: expone una única gráfica, `text_encoder`, que recibe los `input_ids` y los índices de bucket de posición relativa y devuelve los estados ocultos finales del encoder en float32 con forma `[1, L, 4096]`. Se publica con pesos cuantizados a int8 y el tokenizador original convertido a una tabla JSON.
+El modelo resuelve el problema de disponer de un encoder umT5-XXL ejecutable en entornos web sin dependencia de PyTorch ni de servidores GPU. La arquitectura subyacente es el encoder de umT5, un transformer bidireccional con atención de posición relativa, 32 buckets y distancia máxima de 128. La salida son los estados ocultos de la última capa, con dimensión 4096 por token, lo que lo hace adecuado como extractor de características y como codificador de prompts para modelos generativos multimodales.
 
-La relevancia práctica es acotada pero clara: este repositorio es la dependencia de codificación de texto del pipeline de vídeo `hdae/karume-wan2.2` (Wan2.2 TI2V 5B), de modo que cualquiera que quiera ejecutar ese modelo de difusión de vídeo en el navegador necesita exactamente este encoder. Frente al checkpoint original de Google, la diferencia es de formato y de tamaño: el repo ocupa 5,7 GB y elimina el decoder y el `lm_head`, quedándose solo con el encoder.
+La relevancia actual radica en su integración con el ecosistema Wan: los tensores son bit-idénticos al `text_encoder` en float32 de Wan2.1-T2V-1.3B-Diffusers y equivalen al redondeo bfloat16 del de Wan2.2-TI2V-5B-Diffusers. La licencia Apache 2.0 del modelo base se mantiene, aunque el formato de contenedor no es legible por transformers.
 
-El autor (`hdae`) no tiene relación con Google, y la licencia declarada es Apache 2.0, heredada del checkpoint base. El modelo se publicó en octubre de 2026 y se actualizó en noviembre del mismo año; no registra descargas ni likes en el momento de redactar esta ficha.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder T5 (variante umT5), bidireccional, con atención de posición relativa por buckets |
-| Parametros totales | No disponible en la información proporcionada (el repo pesa 5,7 GB en int8; el checkpoint umT5-XXL original tiene ~4,7 B de parámetros en el encoder) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens máximo; mínimo 2 tokens (`</s>` incluido) |
-| Tipos de cuantizacion | int8 (`i8`) en matrices lineales y embedding de vocabulario; tablas de sesgo de posición relativa y pesos de RMSNorm en float32 |
-| Idiomas soportados | No disponible (umT5 es multilingüe por diseño, pero la model card no declara lista de idiomas) |
+| Arquitectura | Transformer encoder (umT5), atención bidireccional con position bias relativo |
+| Parámetros totales | no disponible (solo se distribuye el encoder de umT5-XXL; el recuento exacto del encoder no se indica) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (incluido el token de fin `</s>`) |
+| Tipos de cuantización | int8 (pesos de capas lineales y embedding de vocabulario, una escala por canal de salida); bias de posición relativa y pesos RMSNorm en float32 |
+| Idiomas soportados | no disponible (el modelo base umT5 es multilingüe, pero la model card no detalla idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor propietario de Karume (`.krm`, secuencia de partes con manifiesto `karume.json` en formato `karume/5`); tokenizador en JSON (`karume-umt5-tokenizer/1`) |
+| Formato de pesos | Contenedor Karume `.krm` (secuencia de partes; la primera lleva el grafo y los descriptores); tokenizer en JSON (`karume-umt5-tokenizer/1`) |
 
 ## Arquitectura y entrenamiento
+El modelo es el encoder de umT5-XXL, un transformer con atención multi-cabeza y sesgo de posición relativa tipo T5. La conversión mantiene un único grafo llamado `text_encoder` que recibe los `input_ids` de forma `[1, L]` y los índices de bucket de posición relativa `relative_position_buckets` de forma `[L, L]`, ambos int32, y devuelve los estados ocultos de la última capa en float32 con forma `[1, L, 4096]`. No hay padding ni máscara de atención: la longitud `L` cubre solo los tokens válidos del prompt, entre 2 y 512, incluido `</s>`.
 
-El modelo es el encoder de umT5-XXL, un transformer bidireccional con atención de posición relativa codificada en 32 buckets y distancia máxima de 128. Los 16 primeros buckets cubren distancias de 0 a 7 de forma individual; los 16 restantes agrupan distancias mayores en escalas logarítmicas que arrancan en 8, 12, 16, 23, 32, 46, 64 y 91, donde el último bucket absorbe cualquier distancia igual o superior a 91. Los índices de bucket se calculan en el host y se pasan como entrada `relative_position_buckets` de forma `[L, L]`; la gráfica no aplica máscara de atención ni padding, de modo que opera solo sobre los tokens válidos del prompt.
-
-No hay reentrenamiento ni ajuste fino: la conversión se limita a extraer el encoder (`shared.weight` y `encoder.*`) del checkpoint `google/umt5-xxl` en el commit `66cb9e7e85526fe440a945569e42c72fb6cbc0ad`, cuantizar a int8 con una escala por canal de salida (por fila en el embedding), sustituir `gelu_new` por el equivalente `GELU(approximate="tanh")` y empaquetar todo en el formato de Karume con el exportador `karume/0.14.0`. Los tensores son idénticos bit a bit al `text_encoder` en float32 de `Wan-AI/Wan2.1-T2V-1.3B-Diffusers`, y el `text_encoder` en bfloat16 de `Wan-AI/Wan2.2-TI2V-5B-Diffusers` corresponde a su redondeo round-to-nearest-even. El decoder y el `lm_head` no se incluyen.
+Los índices de bucket se calculan en el host según la regla upstream de T5 para un encoder bidireccional con 32 buckets y distancia máxima de 128. Cada dirección usa 16 buckets: las distancias de 0 a 7 tienen un bucket cada una y las distancias mayores caen en 8 buckets espaciados logarítmicamente que comienzan en 8, 12, 16, 23, 32, 46, 64 y 91. La conversión sustituye `gelu_new` por el equivalente `GELU(approximate="tanh")` y cuantiza a int8 las matrices de las capas lineales y el embedding de vocabulario. No hubo reentrenamiento ni ajuste fino; los pesos proceden de google/umt5-xxl en el commit `66cb9e7e85526fe440a945569e42c72fb6cbc0ad`.
 
 ## Capacidades
-
-- Extracción de características de texto: devuelve los estados ocultos finales del encoder, una fila de 4096 floats por token.
-- Codificación de prompts para pipelines de difusión (concretamente, el pipeline Wan2.2 TI2V 5B de Karume).
-- Tokenización integrada con el tokenizador oficial de `google/umt5-xxl`, con ids idénticos a los de `AutoTokenizer` en `transformers` 5.14.1.
-- Ejecución sobre WebGPU en Deno y en navegador, sin dependencias en tiempo de ejecución.
-- Validación estricta de entrada: rechaza caracteres fuera del vocabulario, tokens especiales escritos en el texto, `▁` tras un espacio, espacios distintos de U+0020, espacios finales, más de 512 tokens y menos de 2 tokens.
-- No soporta generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un encoder.
+- Extracción de características de texto: genera estados ocultos de 4096 dimensiones por token, útiles como embeddings contextuales para tareas downstream.
+- Codificación de prompts para modelos de difusión: sirve como `text_encoder` en pipelines Wan, dado que sus tensores coinciden con los de Wan2.1-T2V-1.3B-Diffusers y Wan2.2-TI2V-5B-Diffusers.
+- Ejecución en navegador, Node y Deno mediante WebGPU, sin dependencia de PyTorch.
+- Tokenización integrada: incluye el tokenizer de umT5-XXL como tabla JSON, con vocabulario, scores, tokens añadidos y longitud máxima de 512.
+- Manejo de texto multilingüe heredado del modelo base umT5 (aunque la model card no detalla la cobertura idiomática).
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un encoder.
 
 ## Casos de uso
-
-- Generación de vídeo en el navegador: es la pieza de codificación de texto del pipeline `hdae/karume-wan2.2`, que lo referencia desde su propio `karume.json` con un commit fijado y verificación de tamaño y SHA-256 de cada parte. Cualquier aplicación que quiera ejecutar Wan2.2 TI2V 5B en WebGPU necesita este encoder.
-- Aplicaciones de difusión de vídeo en cliente sin backend: al correr sobre WebGPU con Deno o en el navegador, permite construir demos de texto-a-vídeo que no envían el prompt a un servidor.
-- Búsqueda semántica ligera en el navegador: los embeddings por token de 4096 dimensiones pueden alimentar un pooling propio para similitud entre frases, con la ventaja de que no requiere infraestructura de servidor.
-- Clasificación de texto en el cliente: usar los estados ocultos como features de entrada a una cabeza lineal entrenada aparte, por ejemplo para moderación o filtrado en una extensión de navegador.
-- Reproducibilidad de pipelines: al fijar el commit y verificar hashes de las partes, sirve como dependencia determinista en builds de aplicaciones WebGPU, algo relevante cuando el resto del stack de Karume evoluciona.
-- Sustitución del encoder en flujos Wan existentes: proyectos que ya usan el `text_encoder` de los checkpoints Wan en PyTorch pueden portar la codificación a WebGPU manteniendo los mismos tensores, dado que la conversión es bit a bit respecto al original en float32.
+- Generación de vídeo en el navegador: integrado en pipelines Wan2.1/Wan2.2 que corren sobre WebGPU, el encoder transforma el prompt de texto en embeddings que alimentan el modelo de difusión, permitiendo demos de texto-a-vídeo sin servidor GPU.
+- Búsqueda semántica en aplicaciones web: los estados ocultos por token permiten calcular similitudes entre consultas y documentos directamente en el cliente, sin enviar datos a un backend.
+- Clasificación de texto en el edge: usar los embeddings de 4096 dimensiones como entrada a un clasificador ligero que se ejecute en el navegador o en Node.
+- Clustering y deduplicación de contenido: agrupar documentos o mensajes por similitud de embeddings generados localmente en Deno o Node.
+- Sistemas de recomendación ligeros: codificar perfiles de usuario y elementos en el cliente para calcular afinidades sin exponer datos personales.
+- Prototipado de pipelines multimodales: emplear el encoder como componente de texto en arquitecturas de difusión o recuperación que se ejecuten íntegramente en WebGPU.
+- Análisis de sentimiento o topic modeling en el navegador: extraer representaciones de reseñas o comentarios y procesarlas con modelos pequeños posteriores.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; el repo completo ocupa 5,7 GB en int8, por lo que el peso en memoria de los pesos del encoder ronda ese orden de magnitud, más las activaciones para secuencias de hasta 512 tokens.
-- GPU recomendadas: no disponible; el requisito real es soporte de WebGPU (navegadores Chromium recientes, Deno con WebGPU habilitado).
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8 GB o más, dado el tamaño en int8, aunque el autor no publica cifras de memoria en ejecución.
-- Opciones de despliegue: exclusivamente el runtime Karume (`@karume/runtime`, `@karume/hub`, `@karume/models` desde JSR); no hay pesos en safetensors ni GGUF, por lo que vLLM, llama.cpp, Ollama y TGI no son aplicables.
+- VRAM estimada: el repositorio ocupa 5,7 GB en int8; en ejecución, el grafo y los pesos cuantizados deben residir en memoria de la GPU. No se dispone de cifra exacta de VRAM pico.
+- GPU recomendadas: cualquier GPU compatible con WebGPU; se espera funcionamiento en GPUs integradas modernas y dedicadas. No se especifican modelos concretos (A100, H100, RTX 4090) en la model card.
+- Compatibilidad con GPU de consumo: sí, al estar orientado a WebGPU y cuantizado a int8; cabe en GPUs de consumo con suficiente memoria para alojar los pesos (el tamaño del repo sugiere al menos varios GB).
+- Opciones de despliegue: exclusivamente el runtime Karume (`jsr:@karume/models/umt5`), en navegador, Node con implementación WebGPU o Deno. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `hdae/karume-umt5-xxl` | Encoder de umT5-XXL (tamaño no declarado) | 512 tokens | `.krm` (Karume) | Apache 2.0 | Hugging Face, runtime Karume |
-| `google/umt5-xxl` | ~4,7 B (modelo completo con decoder) | 512 tokens | safetensors | Apache 2.0 | Hugging Face, transformers |
-| `Wan-AI/Wan2.1-T2V-1.3B-Diffusers` (`text_encoder`) | Encoder umT5-XXL | 512 tokens | safetensors (float32) | Apache 2.0 | Hugging Face, diffusers |
-| `Wan-AI/Wan2.2-TI2V-5B-Diffusers` (`text_encoder`) | Encoder umT5-XXL | 512 tokens | safetensors (bfloat16) | Apache 2.0 | Hugging Face, diffusers |
+| hdae/karume-umt5-xxl | no disponible (solo encoder de umT5-XXL) | 512 tokens | Contenedor Karume `.krm` (int8) | Apache 2.0 | Hugging Face, runtime Karume |
+| google/umt5-xxl | no disponible | 512 tokens | safetensors (modelo completo) | Apache 2.0 | Hugging Face, transformers |
+| Wan-AI/Wan2.1-T2V-1.3B-Diffusers (text_encoder) | no disponible | 512 tokens | safetensors (float32) | Apache 2.0 | Hugging Face, diffusers |
 
-La diferencia frente a las alternativas no está en capacidad sino en formato y recorte: este repositorio elimina decoder y `lm_head`, cuantiza a int8 y apunta a un runtime WebGPU, mientras que los checkpoints de Google y Wan requieren PyTorch y no están pensados para ejecución en navegador.
+La comparativa se limita al modelo base y al checkpoint de Wan del que proceden los tensores, ya que no se han identificado alternativas directas de encoder umT5 en formato WebGPU.
 
 ## Limitaciones y advertencias
-
-- No es un modelo generativo: no produce texto, código ni respuestas; solo devuelve estados ocultos.
-- La tokenización es estricta y rechaza entradas habituales en producción: tabuladores, saltos de línea, espacios no separables, espacios finales y prompts de más de 512 tokens generan error en lugar de truncarse.
-- No hay máscara de atención ni padding: el procesamiento por lotes de secuencias de distinta longitud requiere gestionarlo fuera del modelo.
-- El formato `.krm` y la librería `karume` son específicos del ecosistema del autor; no hay interoperabilidad con transformers, diffusers ni servidores de inferencia estándar.
-- La licencia Apache 2.0 permite uso comercial, pero el autor exige atribución conforme a la sección 4(b) y documenta los cambios en `NOTICE.md`; al ser una conversión no oficial, no hay respaldo de Google.
-- Riesgo de alucinación no aplica en el sentido habitual, pero los embeddings heredan los sesgos del corpus de entrenamiento de umT5, no documentados en esta ficha.
-- Sin descargas ni likes registrados y con una única revisión conocida, el soporte de la comunidad es mínimo; conviene fijar el commit en producción.
-- No se declara la lista de idiomas soportados ni métricas de calidad de la cuantización int8 respecto al original en float32.
+- Solo se distribuye el encoder: no hay decoder ni lm_head, por lo que el modelo no puede generar texto.
+- El contenedor `.krm` no es legible por transformers; requiere el runtime Karume y su pipeline `umt5-encoder/1`.
+- La longitud máxima es de 512 tokens y no admite padding ni máscara de atención; los textos más largos deben truncarse.
+- El tokenizer no aplica limpieza de prompt ni normalización Unicode, lo que puede afectar a la calidad en textos con caracteres especiales.
+- Al ser una conversión no oficial, no está afiliada ni respaldada por Google; la model card remite a la documentación de google/umt5-xxl para capacidades, limitaciones y evaluación.
+- No se han publicado evaluaciones propias de esta conversión; el rendimiento depende de la cuantización int8 y del runtime.
+- Riesgo de sesgos y alucinaciones heredado del modelo base, no documentado en esta ficha.
+- La licencia Apache 2.0 permite uso comercial, pero el formato y el runtime Karume pueden imponer dependencias técnicas adicionales.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/hdae/karume-umt5-xxl
-- Modelo base: https://huggingface.co/google/umt5-xxl
-- Runtime Karume en GitHub: https://github.com/hdae/karume
-- Pipeline que lo consume: https://huggingface.co/hdae/karume-wan2.2
-- Checkpoint Wan2.1 T2V 1.3B Diffusers: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
-- Checkpoint Wan2.2 TI2V 5B Diffusers: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
-- Texto de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- [Hugging Face: hdae/karume-umt5-xxl](https://huggingface.co/hdae/karume-umt5-xxl)
+- [Modelo base: google/umt5-xxl](https://huggingface.co/google/umt5-xxl)
+- [Wan-AI/Wan2.1-T2V-1.3B-Diffusers](https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers)
+- [Wan-AI/Wan2.2-TI2V-5B-Diffusers](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers)
+- [Licencia Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)

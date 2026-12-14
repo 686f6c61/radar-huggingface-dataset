@@ -2,80 +2,87 @@
 
 ## Resumen
 
-El modelo `pyRadPlan-dosecalc-Det-VHEE-200-lung` es un predictor determinista de dosis física para radioterapia con electrones de muy alta energía (VHEE, por sus siglas en inglés) a una energía fija de 200 MeV, desarrollado por el grupo Radiotherapy Optimization del Centro Alemán de Investigación del Cáncer (DKFZ). Forma parte de la colección `pyRadPlan-dosecalc` y está diseñado para integrarse como motor de cálculo de dosis (`AIBeamletEngine`) en el paquete de planificación de tratamiento de código abierto pyRadPlan.
+pyRadPlan-dosecalc-Det-VHEE-200-lung es un modelo neuronal de predicción de dosis física para radioterapia con electrones de muy alta energía (VHEE, Very High Energy Electrons) a una energía fija de 200 MeV, desarrollado por el grupo DKFZ-RadOpt del Centro Alemán de Investigación Oncológica. El modelo resuelve un problema muy concreto: sustituir el cálculo de dosis analítico o Monte Carlo de un beamlet individual por una inferencia neuronal de una sola pasada, lo que permite acelerar la planificación de tratamientos en pyRadPlan.
 
-El modelo emplea una arquitectura de red neuronal convolucional denominada `ConvBayes_new` y realiza una única pasada hacia adelante para predecir un cubo de dosis local a partir de un cubo de tomografía computarizada (CT) y un beamlet (haz elemental). Su relevancia radica en acelerar el cálculo de dosis en planificación de tratamiento, sustituyendo métodos convencionales más lentos como la simulación de Monte Carlo, manteniendo una precisión adecuada para el rango de aplicación declarado. Está entrenado específicamente para anatomía de pulmón, con un espaciado de rejilla de 2 mm, un campo lateral de 52 mm y una ventana de profundidad de ±350 mm relativa al origen del beamlet.
+El modelo se integra como motor de cálculo de dosis (`AIBeamletEngine`) dentro del ecosistema pyRadPlan y sigue su contrato de modelos (`pyRadPlan.ai.modelhub`): recibe un cuboide de TC y un beamlet, y devuelve un cuboide local de dosis física. La arquitectura es `ConvBayes_new`, una red convolucional con un preprocesador dedicado (`ConvDoseSinglePreprocessor`) que ensambla la entrada, ejecuta la pasada forward y escala la salida.
+
+Es relevante por su carácter especializado y determinista: está entrenado exclusivamente para anatomía pulmonar, energía de 200 MeV y una rejilla de muestreo de 2 mm, con ventana de profundidad de [−350, 350] mm y anchura lateral de campo de 72 mm (±36 mm). Existen modelos hermanos para 100 y 150 MeV, y el motor emite advertencias cuando el plan cae fuera del dominio declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvBayes_new (red neuronal convolucional) |
+| Arquitectura | `ConvBayes_new` (red convolucional, pasada forward única) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision por computador, no de lenguaje) |
+| Longitud de contexto | no aplica (entrada volumétrica: cuboide de TC + beamlet) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica |
+| Idiomas soportados | no disponible (modelo de imagen médica, no lingüístico) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`weights.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura convolucional denominada `ConvBayes_new`, que procesa un cubo de CT junto con la información geométrica de un beamlet para generar un cubo de dosis física. Es un modelo determinista, es decir, produce una salida fija para una entrada dada, sin muestreo estocástico. La entrada se compone mediante un preprocesador (`ConvDoseSinglePreprocessor`) que ensambla los datos y escala la salida. El entrenamiento se realizó presumiblemente con datos simulados de transporte de partículas (típicamente Monte Carlo), aunque la información disponible no especifica el número de muestras, la composición del dataset ni el procedimiento de optimización. No se menciona el uso de técnicas como RLHF o DPO, que no son aplicables a este tipo de modelo. La innovación principal es la integración directa como motor de cálculo de dosis en pyRadPlan, permitiendo sustituir el cálculo convencional por una predicción neuronal.
+La arquitectura es `ConvBayes_new`, una red convolucional determinista que opera sobre volúmenes de TC y parámetros de beamlet. El repositorio incluye cuatro artefactos que implementan el contrato de pyRadPlan: `model.py` con la definición de la red, `preprocessor.py` con `ConvDoseSinglePreprocessor` (ensamblado de entrada, pasada forward y escalado de salida), `weights.safetensors` con los pesos entrenados y `model_config.json` con la configuración declarativa de modelo, preprocesado y cálculo de dosis.
+
+Las suposiciones de entrenamiento están explícitamente acotadas: modalidad VHEE, energía fija de 200 MeV (modelo monoenergético), anatomía pulmonar, máquina genérica y rejilla de muestreo de 2 mm con anchura lateral de campo de 72 mm (±36 mm) y ventana de profundidad de [−350, 350] mm relativa al origen del beamlet. No se especifican en la información disponible el número de tokens, el volumen del dataset de entrenamiento, la composición de los datos ni si se emplearon técnicas de ajuste fino tipo RLHF o DPO; tampoco se documentan innovaciones como decodificación especulativa o atención lineal, que no aplican a este dominio.
 
 ## Capacidades
 
-- Predicción de dosis física local para radioterapia VHEE a 200 MeV en casos de pulmón.
-- Integración nativa con pyRadPlan como motor `AIBeamletEngine`, configurable mediante `pln.prop_dose_calc = {"engine": "AIBeamlet", "model": "pyRadPlan-dosecalc-Det-VHEE-200-lung"}`.
-- Soporte para un único haz con energía fija de 200 MeV; para otras energías (100, 150 MeV) existen modelos complementarios en la misma colección.
-- Genera un cubo de dosis con espaciado de 2 mm, campo lateral de 52 mm y ventana de profundidad de ±350 mm.
-- Avisa al usuario cuando el plan de tratamiento queda fuera del rango declarado de validez.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento conversacional.
+- Predicción de dosis física local a partir de un cuboide de TC y un beamlet, en una sola pasada forward.
+- Salida etiquetada como `physical_dose`, consumible directamente por el motor `AIBeamletEngine`.
+- Integración nativa con pyRadPlan mediante configuración declarativa (`pln.prop_dose_calc`).
+- Cobertura monoenergética a 200 MeV, con modelos hermanos para 100 y 150 MeV.
+- Especialización en anatomía pulmonar y máquina genérica.
+- Validación de dominio: el motor advierte cuando el plan excede el rango declarado (rejilla de 2 mm, campo de 72 mm, ventana de profundidad de ±350 mm).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Planificación de radioterapia VHEE en pulmón: el modelo se usa dentro de pyRadPlan para calcular la matriz de influencia de dosis (`dij`) de forma rápida, permitiendo iterar sobre distintas configuraciones de haz y fluencia sin recurrir a simulaciones Monte Carlo costosas.
-- Optimización de tratamiento: al acelerar el cálculo de dosis, facilita la optimización de la distribución de fluencia mediante algoritmos iterativos, reduciendo el tiempo total de planificación.
-- Investigación en radioterapia: investigadores pueden evaluar el impacto de diferentes geometrías de beamlet o configuraciones de haz en la dosis pulmonar sin necesidad de infraestructura de cálculo intensivo.
-- Validación de algoritmos de planificación: sirve como referencia rápida para comparar con métodos analíticos o Monte Carlo en el rango de validez declarado.
-- Docencia y formación: en entornos académicos, permite demostrar conceptos de cálculo de dosis y planificación con un modelo neuronal de bajo coste computacional.
-- Desarrollo de nuevas técnicas de VHEE: al ser un modelo determinista y ligero, puede integrarse en pipelines de optimización que requieren miles de evaluaciones de dosis, como búsqueda de energías o ángulos de haz.
+- Planificación de radioterapia VHEE en pulmón: el modelo se carga como motor de cálculo de dosis en pyRadPlan y sustituye el cálculo por beamlet en la optimización de planes, reduciendo el coste computacional frente a Monte Carlo.
+- Investigación en técnicas VHEE: permite explorar configuraciones de haces de 200 MeV sobre geometrías torácicas sin ejecutar un motor de transporte completo en cada iteración.
+- Prototipado de pipelines de optimización inversa: al devolver dosis por beamlet en una pasada forward, encaja en bucles de optimización que requieren muchas evaluaciones de dosis.
+- Comparación de motores de cálculo: sirve como referencia neuronal frente a motores analíticos o Monte Carlo dentro del mismo framework pyRadPlan.
+- Docencia y experimentación metodológica: el contrato de modelo es explícito (`model.py`, `preprocessor.py`, `model_config.json`), lo que facilita estudiar cómo se ensamblan entradas volumétricas y se escalan salidas de dosis.
+- Evaluación de sensibilidad al dominio: útil para medir la degradación de la predicción al salir de la rejilla de 2 mm o de la ventana de profundidad declarada, gracias a las advertencias del motor.
+- Despliegue en entornos de investigación con GPU: al ser una red convolucional de inferencia única, puede ejecutarse en estaciones de trabajo con PyTorch, sin infraestructura de servido de LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se proporcionan métricas cuantitativas de precisión (p. ej., comparación con Monte Carlo) ni comparaciones con otros modelos de cálculo de dosis.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la documentación disponible.
-- Dado que es una red convolucional pequeña (el tamaño del repositorio es 0.0 GB, lo que sugiere pesos compactos), es probable que pueda ejecutarse en GPUs de consumo (p. ej., NVIDIA RTX 3060 o superior) y también en CPU, aunque con menor rendimiento.
-- La integración con pyRadPlan requiere tener instalado el paquete y sus dependencias (PyTorch).
-- No se dispone de datos de latencia ni throughput estimados.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0.0 GB según Hugging Face, lo que sugiere pesos de tamaño reducido, pero no se especifica el número de parámetros ni el consumo real.
+- GPU recomendadas: no disponible. El modelo se distribuye con pesos en safetensors y código PyTorch, por lo que requiere una GPU compatible con PyTorch; no se documentan modelos concretos.
+- Cabe en GPU de consumo: no disponible con certeza; el tamaño del repo (0.0 GB) es compatible con GPUs de consumo, pero no hay confirmación oficial.
+- Opciones de despliegue: PyTorch nativo a través de pyRadPlan (`AIBeamletEngine`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Energía | Anatomía | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / dominio | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pyRadPlan-dosecalc-Det-VHEE-200-lung | 200 MeV | Pulmón | ConvBayes_new | BSD-3-Clause | Hugging Face |
-| pyRadPlan-dosecalc-Det-VHEE-100-lung | 100 MeV | Pulmón | ConvBayes_new (presumible) | BSD-3-Clause | Hugging Face |
-| pyRadPlan-dosecalc-Det-VHEE-150-lung | 150 MeV | Pulmón | ConvBayes_new (presumible) | BSD-3-Clause | Hugging Face |
+| pyRadPlan-dosecalc-Det-VHEE-200-lung | no disponible | VHEE 200 MeV, pulmón, rejilla 2 mm | no disponible | BSD-3-Clause | Hugging Face (DKFZ-RadOpt) |
+| pyRadPlan-dosecalc-Det-VHEE-100-lung | no disponible | VHEE 100 MeV, pulmón | no disponible | BSD-3-Clause (según modelo hermano) | Hugging Face (DKFZ-RadOpt) |
+| pyRadPlan-dosecalc-Det-VHEE-150-lung | no disponible | VHEE 150 MeV, pulmón | no disponible | BSD-3-Clause (según modelo hermano) | Hugging Face (DKFZ-RadOpt) |
 
-No se dispone de información sobre otros modelos de cálculo de dosis basados en aprendizaje profundo fuera de la colección pyRadPlan-dosecalc. Los modelos de la misma colección se diferencian únicamente en la energía del haz, por lo que la elección depende de la configuración del plan.
+No se dispone de datos de benchmarks ni de parámetros para establecer una comparación cuantitativa con alternativas fuera de la familia VHEE de DKFZ-RadOpt.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para una energía fija de 200 MeV y anatomía de pulmón; su uso fuera de este rango no está garantizado.
-- La validez de las predicciones se limita al rango declarado: espaciado de rejilla de 2 mm, campo lateral de 52 mm y ventana de profundidad de ±350 mm. Fuera de estos límites, los resultados pueden ser inexactos.
-- No se proporcionan datos sobre la precisión clínica del modelo; cualquier uso en entornos clínicos requiere validación adicional con métodos estándar.
-- La carga del modelo ejecuta código remoto (`model.py` y `preprocessor.py`) con `trust_remote_code` activado por defecto en `pyRadPlan.ml`, lo que implica un riesgo de seguridad si el repositorio se ve comprometido.
-- No se especifican sesgos conocidos, pero al estar entrenado en un dominio específico (pulmón, VHEE 200 MeV), su generalización a otras localizaciones o energías es limitada.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda revisar los términos de la misma y las políticas del DKFZ.
+- Modelo monoenergético: solo es válido para 200 MeV; debe cargarse el modelo hermano correspondiente si el plan usa 100 o 150 MeV.
+- Dominio anatómico restringido a pulmón; no se garantiza precisión en otras localizaciones.
+- Rejilla de muestreo fija de 2 mm, campo lateral de 72 mm (±36 mm) y ventana de profundidad de [−350, 350] mm; fuera de estos rangos las predicciones no están garantizadas y el motor emite advertencias.
+- Entrenado sobre una máquina genérica; la transferencia a geometrías de acelerador específicas no está documentada.
+- No se documentan sesgos, tasas de alucinación ni evaluación de incertidumbre; al ser un modelo determinista de regresión de dosis, el riesgo principal es el error sistemático fuera de distribución, no la alucinación en sentido lingüístico.
+- Advertencia de seguridad relevante: cargar el modelo ejecuta `model.py` y `preprocessor.py` del repositorio. `pyRadPlan.ai.modelhub.load_model` exige opt-in explícito (`trust_remote_code=True` o `PYRADPLAN_AI_MODELHUB_TRUST_REMOTE_CODE=1`), y `AIBeamletEngine` ejecuta directamente la copia descargada. Conviene auditar el código antes de usarlo en producción.
+- Licencia BSD-3-Clause: permite uso comercial con atribución y sin garantías; no se especifican restricciones adicionales de uso clínico.
+- Uso clínico: no se documenta validación regulatoria ni certificación para uso en pacientes; debe tratarse como herramienta de investigación hasta que exista evidencia publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DKFZ-RadOpt/pyRadPlan-dosecalc-Det-VHEE-200-lung
-- Colección pyRadPlan-dosecalc: https://huggingface.co/collections/DKFZ-RadOpt/pyradplan-dosecalc
-- Organización DKFZ-RadOpt: https://huggingface.co/DKFZ-RadOpt
-- Repositorio de pyRadPlan en GitHub: https://github.com/e0404/pyRadPlan
-- Documentación de pyRadPlan: https://pyradplan.readthedocs.io/en/latest/
-- Guía de cálculo de dosis en pyRadPlan: https://pyradplan.readthedocs.io/en/latest/user_guide/concepts/dose_calculation.html
+- Hugging Face: https://huggingface.co/DKFZ-RadOpt/pyRadPlan-dosecalc-Det-VHEE-200-lung
+- Repositorio pyRadPlan: https://github.com/e0404/pyRadPlan
+- Modelo hermano 100 MeV: https://huggingface.co/DKFZ-RadOpt/pyRadPlan-dosecalc-Det-VHEE-100-lung
+- Modelo hermano 150 MeV: https://huggingface.co/DKFZ-RadOpt/pyRadPlan-dosecalc-Det-VHEE-150-lung

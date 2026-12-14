@@ -2,108 +2,113 @@
 
 ## Resumen
 
-bhasha-lid-indic-v2 (ONNX) es la exportación a formato ONNX Runtime del modelo `LatentAILabs/bhasha-lid-indic-v2`, un clasificador de tokens basado en XLM-RoBERTa-base (278 millones de parámetros) desarrollado por Arun Prabhakaran (Latent AI Labs). Su función es la identificación de idioma a nivel de palabra en texto code-mixed de lenguas indias, es decir, detectar qué idioma corresponde a cada palabra en frases donde se mezclan hindi, tamil, bengalí, inglés y otras lenguas, tanto en escritura nativa como romanizada.
+bhasha-lid-indic-v2-onnx es la exportación a ONNX Runtime del modelo LatentAILabs/bhasha-lid-indic-v2, un clasificador de tokens basado en XLM-RoBERTa-base (278 millones de parámetros) desarrollado por Arun Prabhakaran (Latent AI Labs) para la identificación de idioma a nivel de palabra en texto code-mixed de lenguas indias. El modelo resuelve un problema muy concreto: determinar qué idioma corresponde a cada palabra individual dentro de una frase que mezcla inglés, hindi, tamil, bengalí y otras lenguas índicas, incluyendo texto romanizado (escrito con alfabeto latino).
 
-El modelo resuelve un problema concreto en el procesamiento de lenguas indias: el code-switching y la romanización son omnipresentes en redes sociales y conversación informal, y los detectores de idioma a nivel de frase fallan en estos contextos. Esta versión ONNX está pensada para servir en CPU, con dos variantes: fp32 (1110 MB) e int8 (351 MB), esta última aproximadamente 1,6 veces más rápida en un núcleo de CPU con una pérdida de etiquetas del 0,74 % respecto al modelo original.
+Esta variante ONNX, publicada por el usuario rahools, no reentrena ni ajusta los pesos: únicamente exporta el modelo original a formato ONNX (opset 18), aplica fusiones de grafos del optimizador de ONNX Runtime y ofrece una versión cuantizada a 8 bits pensada para servir en CPU. El repositorio incluye dos variantes: fp32 (1.110 MB) e int8 (351 MB), esta última aproximadamente 1,6 veces más rápida en un solo núcleo de CPU.
 
-La relevancia actual del modelo reside en su orientación a producción en entornos sin GPU: la exportación preserva la precisión del modelo PyTorch (100 % de etiquetas idénticas en fp32) y ofrece una alternativa cuantizada que mantiene el 99,26 % de acuerdo con el original, lo que lo hace viable para pipelines de preprocesado lingüístico, normalización de texto y sistemas de atención al cliente multilingües en la India.
+La relevancia actual reside en que permite desplegar identificación de idioma a nivel de palabra en entornos sin GPU, con una fidelidad del 99,26% respecto al modelo PyTorch original en la variante int8, y con licencia Apache-2.0 que facilita el uso comercial. El contexto máximo de entrada es de 512 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa-base) con cabeza de clasificación de tokens |
-| Parametros totales | 278 millones (modelo base); el repo ONNX ocupa 1,5 GB en total |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-base) para token classification |
+| Parametros totales | 278 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens de secuencia de entrada |
-| Tipos de cuantizacion | fp32 (sin cuantizar) e int8 (pesos de embedding dinámicos int8 + MatMulNBits 8-bit simétrico, block size 32) |
-| Idiomas soportados | hi, bn, ta, te, mr, gu, kn, ml, pa, ur, or, en, multilingual (14 etiquetas: los 12 idiomas más `name` y `other`) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | fp32 (sin cuantizar) e int8 (pesos de 8 bits) |
+| Idiomas soportados | hi, bn, ta, te, mr, gu, kn, ml, pa, ur, or, en (y multilingue) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`fp32/model.onnx`, `int8/model.onnx`), tokenizer.json, tokenizer_config.json, config.json |
+| Formato de pesos | ONNX (model.onnx); tokenizer.json, tokenizer_config.json, config.json |
+| Etiquetas de salida | hi, bn, ta, te, mr, gu, kn, ml, pa, ur, or, en, name, other (14 clases) |
+| Entradas | input_ids, attention_mask (int64, [batch, sequence], secuencia <= 512) |
+| Salida | logits (float32, [batch, sequence, 14]) |
+| Version de opset | 18 (exportador TorchScript) |
+| Herramientas de construccion | torch 2.15.0+cpu, onnxruntime 1.31.1 |
+| Revision del modelo fuente | 3667eccdaffbe0cb9c3a255dcef5b61b26134856 |
+| Tamano del repositorio | 1,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un `XLMRobertaForTokenClassification` construido sobre XLM-RoBERTa-base, un transformer encoder de 278 millones de parámetros preentrenado por Facebook AI. La cabeza de clasificación produce 14 etiquetas por token: hi, bn, ta, te, mr, gu, kn, ml, pa, ur, or, en, name y other. La exportación a ONNX se realizó con `torch.onnx.export` (exportador TorchScript, opset 18) con ejes dinámicos de batch y secuencia, y una diferencia máxima respecto a los logits de PyTorch de aproximadamente 1e-5.
+El modelo subyacente es un XLM-RoBERTa-base configurado como XLMRobertaForTokenClassification, con 278 millones de parámetros y una cabeza de clasificación sobre 14 etiquetas. Se trata de un transformer encoder estándar; la tarea es etiquetado a nivel de palabra, no de sub-token: cada palabra se etiqueta con la predicción de su primer sub-token, siguiendo el procedimiento del lid_wrapper.py del modelo fuente.
 
-Sobre el grafo exportado se aplicó el optimizador de transformers de ONNX Runtime (con `model_type=bert`), fusionando 12 bloques de atención, 12 BiasGelu y 24 SkipLayerNormalization, con una diferencia máxima de 1e-5 respecto al grafo sin fusionar. La variante int8 aplica cuantización dinámica int8 a la tabla de embeddings de palabras (Gather, 250k × 768, aproximadamente el 70 % de los pesos) y MatMulNBits de 8 bits simétrico con block size 32 y `accuracy_level=4` al resto de MatMul, manteniendo las proyecciones de atención fusionadas en fp32. No se reentrenaron ni ajustaron pesos. La revisión del modelo fuente es `3667eccdaffbe0cb9c3a255dcef5b61b26134856`, construida con torch 2.15.0+cpu y onnxruntime 1.31.1.
+Esta exportación ONNX no introduce cambios en los pesos ni reentrena el modelo. Las modificaciones respecto al original, documentadas por el autor de la exportación, son tres: (1) exportación con torch.onnx.export con ejes dinámicos de batch y secuencia, con una diferencia máxima frente a los logits de PyTorch de aproximadamente 1e-5; (2) fusión de grafos mediante el optimizador de transformers de ONNX Runtime (model_type=bert), fusionando 12 operaciones de atención, 12 BiasGelu y 24 SkipLayerNormalization, también con diferencia máxima de aproximadamente 1e-5; y (3) cuantización a 8 bits solo en la variante int8, donde la tabla de embeddings de palabras (Gather, 250k × 768, aproximadamente el 70% de los pesos) usa int8 dinámico, las MatMul restantes usan MatMulNBits con 8 bits simétrico y tamaño de bloque 32 (accuracy_level=4), y las proyecciones de atención fusionadas se mantienen en fp32. El autor señala que aplicar quantize_dynamic a todas las MatMul era unas 3 veces más rápido pero alteraba aproximadamente el 9% de las etiquetas de palabra, por lo que se descartó.
+
+No se dispone de información sobre el dataset de entrenamiento original (número de tokens, composición, uso de RLHF o DPO) en la documentación proporcionada; esos detalles corresponderían a la model card del modelo fuente LatentAILabs/bhasha-lid-indic-v2.
 
 ## Capacidades
 
-- Identificación de idioma a nivel de palabra (word-level language identification) en texto code-mixed de lenguas indias.
-- Detección de 12 idiomas: hindi, bengalí, tamil, telugu, marati, gujarati, kannada, malayu, punyabí, urdu, oriya e inglés, más las etiquetas `name` (nombres propios) y `other`.
-- Manejo de escritura nativa y texto romanizado (scheme-romanised y romanizado por personas).
-- Procesamiento de texto con emojis, caracteres ZWJ/ZWNJ y nukta.
-- Clasificación de tokens con etiquetado por primer sub-token de cada palabra, siguiendo el wrapper `lid_wrapper.py` del modelo fuente.
-- Inferencia en CPU mediante ONNX Runtime (CPUExecutionProvider), sin necesidad de GPU.
-- Soporte de batch dinámico y longitud de secuencia dinámica hasta 512 tokens.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento: es un clasificador de tokens, no un modelo generativo.
+- Identificación de idioma a nivel de palabra en texto code-mixed: asigna a cada palabra una de 14 etiquetas (11 lenguas índicas, inglés, name y other).
+- Manejo de texto en escritura nativa de cada lengua (devanagari, bengalí, tamil, telugu, etc.).
+- Manejo de texto romanizado: palabras índicas escritas con alfabeto latino, con una precisión del 96,0% en el conjunto scheme-romanised.
+- Procesamiento de texto mixto con emojis, caracteres ZWJ/ZWNJ, nukta y secuencias de más de 512 tokens (según el conjunto de pruebas del autor).
+- Clasificación de entidades tipo name como categoría propia.
+- No es un modelo generativo: no produce texto, no razona, no escribe código ni hace matemáticas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades de visión ni audio.
+- No dispone de modo de pensamiento (thinking mode).
 
 ## Casos de uso
 
-- Preprocesado de texto para pipelines de PLN en lenguas indias: el modelo etiqueta cada palabra con su idioma, lo que permite separar segmentos por lengua antes de aplicar normalización, transliteración o traducción específica por idioma.
-- Atención al cliente multilingüe en la India: en conversaciones donde el usuario mezcla hindi e inglés (Hinglish) o tamil e inglés, el modelo identifica qué palabras están en cada idioma para enrutar el contenido al motor de respuesta o traducción adecuado.
-- Moderación de contenido en redes sociales: permite detectar el idioma de cada palabra en publicaciones code-mixed para aplicar filtros léxicos o clasificadores por idioma con precisión a nivel de token.
-- Normalización de texto romanizado: dado que distingue texto romanizado por personas (81,9 % de precisión global), puede usarse para identificar y transliterar palabras romanizadas a su escritura nativa antes de tareas posteriores.
-- Análisis lingüístico y sociolingüístico: cuantificación de la proporción de code-switching por idioma en corpus, útil para investigación sobre bilingüismo y variación lingüística en la India.
-- Extracción de entidades y nombres propios: la etiqueta `name` permite separar nombres propios del resto de tokens, facilitando tareas de anonimización o extracción de entidades en textos multilingües.
-- Servicio en CPU de bajo coste: al ser ONNX int8 de 351 MB, puede desplegarse en contenedores sin GPU para servir identificación de idioma en tiempo real con latencia reducida (aproximadamente 1,6 veces más rápido que fp32 en un núcleo de CPU).
+- Preprocesado de pipelines de PLN multilingüe en India: antes de aplicar un modelo de traducción, análisis de sentimiento o etiquetado morfosintáctico, este modelo identifica qué palabras de una frase mixta pertenecen a cada lengua, permitiendo enrutar cada segmento al modelo especializado adecuado.
+- Normalización de texto de redes sociales: los usuarios indios mezclan habitualmente inglés, hindi romanizado y otras lenguas en un mismo mensaje; el modelo etiqueta cada palabra para que un sistema posterior pueda transliterar, traducir o filtrar por idioma.
+- Atención al cliente en centros de contacto multilingües: clasificar cada palabra de una consulta permite detectar el idioma dominante del cliente y derivar la conversación al agente o al modelo de respuesta en la lengua correcta, con soporte para frases mezcladas.
+- Análisis de opiniones y moderación de contenido: separar palabras en inglés de palabras en lenguas índicas dentro de reseñas y comentarios para aplicar léxicos de sentimiento o listas de bloqueo específicas por idioma.
+- Indexación y búsqueda en corpus code-mixed: generar metadatos de idioma por palabra para construir índices que permitan búsquedas restringidas a un idioma dentro de documentos que mezclan varios.
+- Investigación lingüística sobre code-switching: cuantificar la proporción de cada lengua y los patrones de alternancia en corpus de habla real, con etiquetado a nivel de palabra reproducible en CPU.
+- Despliegue en entornos sin GPU: al ser ONNX con variante int8 de 351 MB y ejecución en CPUExecutionProvider, encaja en servidores modestos, contenedores sin acelerador o dispositivos de borde donde no hay GPU disponible.
 
 ## Benchmarks y rendimiento
 
-Acuerdo con el modelo PyTorch original sobre 257 textos de prueba (4.836 palabras: escritura nativa, romanizado, mixto, emoji, ZWJ/ZWNJ, nukta, >512 tokens y filtros `langs`):
+Los datos publicados por el autor de la exportación miden la concordancia con el modelo PyTorch original y la precisión por palabra en conjuntos de evaluación. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo de clasificación de tokens.
 
-| Variante | Etiquetas de palabra idénticas a PyTorch |
+| Evaluacion | Resultado |
 |---|---|
-| `fp32/model.onnx` | 100 % |
-| `int8/model.onnx` | 99,26 % |
-
-Precisión a nivel de palabra en FLORES-200 devtest (100 frases por idioma) y en frases romanizadas por personas (Bhasha-Abhijnaanam, 500 por idioma); fp32 e int8 difieren en menos de 0,1 puntos:
-
-| Texto escrito en | Precisión a nivel de palabra |
-|---|---|
-| Escritura propia del idioma | 96,6 % |
-| Romanización por esquema | 96,0 % |
-| Romanizado por personas (11 idiomas) | 81,9 % (87–94 % por idioma; urdu 27,6 %, mayoritariamente etiquetado como hindi) |
-| Otra escritura india (p. ej., tamil en devanagari) | 0 % (el modelo etiqueta por escritura) |
-
-La fila de romanizado por personas cuenta las palabras en inglés como errores, por lo que es una cota inferior. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
+| Concordancia de etiquetas con PyTorch, fp32 (257 textos, 4.836 palabras) | 100% |
+| Concordancia de etiquetas con PyTorch, int8 (mismo conjunto) | 99,26% |
+| Precisión por palabra, texto en escritura propia (FLORES-200 devtest, 100 frases por lengua) | 96,6% |
+| Precisión por palabra, romanizado por esquema (Bhasha-Abhijnaanam, 500 por lengua) | 96,0% |
+| Precisión por palabra, romanizado escrito por personas (11 lenguas) | 81,9% (87-94% por lengua; urdu 27,6%, mayoritariamente etiquetado como hindi) |
+| Precisión por palabra, texto en otra escritura índica (p. ej. tamil en devanagari) | 0% (el modelo etiqueta por escritura) |
+| Velocidad relativa int8 frente a fp32 en un núcleo de CPU | aproximadamente 1,6 veces más rápido |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en despliegue CPU; en GPU, fp32 requiere aproximadamente 1,1 GB de pesos y int8 aproximadamente 351 MB, más activaciones para secuencias de hasta 512 tokens.
-- GPU recomendadas: no es el objetivo del modelo; cualquier GPU con al menos 2 GB de memoria podría ejecutar la variante fp32 vía ONNX Runtime con CUDAExecutionProvider.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider o CUDAExecutionProvider), servicio de referencia `OrationAI/bhasha-lid-v2-api` (Bun + ONNX Runtime); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de tokens).
-- Latencia y throughput: la variante int8 es aproximadamente 1,6 veces más rápida que fp32 en un núcleo de CPU; no se proporcionan cifras absolutas de latencia o throughput.
+- VRAM estimada: no aplica en despliegue CPU; en GPU, la variante fp32 ocupa aproximadamente 1,1 GB de pesos y la int8 aproximadamente 351 MB, más memoria de activaciones para secuencias de hasta 512 tokens.
+- GPU recomendadas: no se especifican; el modelo está pensado para CPUExecutionProvider. Cualquier GPU con al menos 2 GB de memoria podría ejecutar la variante fp32 mediante el proveedor CUDA de ONNX Runtime, aunque no es el objetivo declarado.
+- Cabe en GPU de consumo: sí, incluso en tarjetas con 4 GB o menos, dado el tamaño reducido de los pesos.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider o CUDAExecutionProvider), con tokenizador cargado mediante la librería tokenizers a partir de tokenizer.json. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: el autor indica que la variante int8 es aproximadamente 1,6 veces más rápida que fp32 en un solo núcleo de CPU; no se publican cifras absolutas de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| bhasha-lid-indic-v2 (ONNX, este) | 278 M | 512 tokens | Identificación de idioma a nivel de palabra, code-mixed indio | Apache-2.0 | Hugging Face (ONNX) |
-| LatentAILabs/bhasha-lid-indic-v2 (fuente) | 278 M | 512 tokens | Idéntica | Apache-2.0 | Hugging Face (PyTorch) |
-| XLM-RoBERTa-base (FacebookAI) | 278 M | 512 tokens | Modelo base preentrenado, sin cabeza de LID | MIT | Hugging Face |
-| fastText lid.176 | no disponible | no disponible | Identificación de idioma a nivel de frase | MIT | fastText |
+| rahools/bhasha-lid-indic-v2-onnx (este) | 278 M | 512 tokens | Language ID a nivel de palabra, code-mixed indico | Apache-2.0 | ONNX (fp32, int8) |
+| LatentAILabs/bhasha-lid-indic-v2 | 278 M | 512 tokens | Language ID a nivel de palabra, code-mixed indico | Apache-2.0 | PyTorch (safetensors/bin) |
+| FacebookAI/xlm-roberta-base | 278 M | 512 tokens | Modelo base multilingue (no especializado en LID) | MIT | safetensors |
+| fastText lid.176 | no disponible | no aplica | Language ID a nivel de frase | MIT | bin |
 
-La comparativa se limita al modelo fuente y al modelo base, ya que no se dispone de datos de benchmarks frente a otros detectores de idioma indios en la información proporcionada. La diferencia principal frente a fastText es la granularidad: fastText opera a nivel de frase, mientras que este modelo etiqueta palabra a palabra, lo que es necesario para texto code-mixed.
+La comparación con xlm-roberta-base es relevante porque es el modelo del que se parte: la versión de Latent AI Labs está ajustada específicamente para identificación de idioma a nivel de palabra, mientras que el modelo base no ofrece esa tarea de forma directa. fastText lid.176 opera a nivel de frase y no distingue palabras individuales dentro de texto code-mixed, por lo que no es un sustituto directo.
 
 ## Limitaciones y advertencias
 
-- El modelo etiqueta por escritura: texto en otra escritura india (por ejemplo, tamil escrito en devanagari) obtiene 0 % de precisión, según la model card.
-- El rendimiento en texto romanizado por personas cae al 81,9 % global, con urdu especialmente bajo (27,6 %, mayoritariamente etiquetado como hindi).
-- Las palabras en inglés dentro de conjuntos romanizados por personas se cuentan como errores en la métrica reportada, por lo que la cifra es una cota inferior.
-- La cuantización int8 introduce un 0,74 % de discrepancias en etiquetas de palabra respecto a PyTorch; para aplicaciones sensibles a la precisión exacta, usar la variante fp32.
-- Longitud máxima de secuencia de 512 tokens; textos más largos deben segmentarse.
-- Es un clasificador de tokens, no un modelo generativo: no soporta generación de texto, razonamiento, tool calling ni agentes.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí puede producir etiquetas erróneas en palabras ambiguas o fuera de distribución.
-- Licencia Apache-2.0 permite uso comercial; se debe conservar `LICENSE` y `NOTICE` con la atribución a Arun Prabhakaran y el aviso de modificaciones (exportación, fusión de grafo y cuantización).
-- El modelo deriva de `FacebookAI/xlm-roberta-base` (MIT); los sesgos del modelo base pueden propagarse a las etiquetas.
-- No se han publicado evaluaciones de sesgo específicas para este modelo en la información disponible.
+- El modelo etiqueta por escritura: texto en una escritura índica distinta de la de la lengua (por ejemplo, tamil escrito en devanagari) obtiene 0% de precisión por palabra.
+- El rendimiento en romanizado escrito por personas cae al 81,9% global, con un caso especialmente problemático: urdu romanizado se etiqueta como hindi en la mayoría de los casos (27,6% de precisión).
+- La evaluación por palabra cuenta las palabras en inglés del conjunto escrito por personas como errores, por lo que esa cifra es un límite inferior.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de etiquetado incorrecto en palabras ambiguas, préstamos léxicos y nombres propios.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; el desequilibrio por lengua (urdu) es el sesgo empírico más evidente.
+- Límite de contexto de 512 tokens: textos más largos deben dividirse en fragmentos, lo que puede romper palabras o frases a mitad.
+- La variante int8 altera aproximadamente el 0,74% de las etiquetas de palabra respecto a PyTorch; en aplicaciones sensibles a la etiqueta exacta conviene usar fp32.
+- Licencia Apache-2.0 permite uso comercial, pero se debe conservar LICENSE y NOTICE del modelo fuente (copyright 2026 Arun Prabhakaran; ajustado desde FacebookAI/xlm-roberta-base, MIT).
+- El modelo no es generativo: no debe emplearse para tareas de generación, razonamiento, código o matemáticas.
+- El repositorio tiene pocas descargas (28) y ningún like en el momento de la consulta; conviene validar el comportamiento en el dominio propio antes de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rahools/bhasha-lid-indic-v2-onnx
+- Repositorio Hugging Face: https://huggingface.co/rahools/bhasha-lid-indic-v2-onnx
 - Modelo fuente: https://huggingface.co/LatentAILabs/bhasha-lid-indic-v2
-- Servicio de referencia: https://github.com/OrationAI/bhasha-lid-v2-api
-- Resultados de precisión: https://github.com/OrationAI/bhasha-lid-v2-api/tree/main/bench/accuracy/results
-- Modelo base de XLM-RoBERTa: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Modelo base original de XLM-RoBERTa: https://huggingface.co/FacebookAI/xlm-roberta-base
+- ONNX Runtime: https://onnxruntime.ai/
+- Librería tokenizers: https://github.com/huggingface/tokenizers

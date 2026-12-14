@@ -69,7 +69,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 107,
+  "downloads_30d": 108,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -86,8 +86,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/arktts-multi-realistic-unicode",
+  "renamed_at": "2026-12-14T06:20:58.368Z",
   "benchmarks": [],
   "sources": []
 }

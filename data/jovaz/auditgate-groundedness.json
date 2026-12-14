@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Jovaz/auditgate-groundedness",
+  "slug": "jovaz-auditgate-groundedness",
+  "author": "Jovaz",
+  "url": "https://huggingface.co/Jovaz/auditgate-groundedness",
+  "created_at": "2026-12-14T12:19:07.000Z",
+  "updated_at": "2026-12-14T12:19:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "deberta-v2",
+    "groundedness",
+    "hallucination-detection",
+    "fact-checking",
+    "nli",
+    "text-classification",
+    "en",
+    "dataset:lytang/C2D-and-D2C-MiniCheck",
+    "base_model:MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+    "base_model:finetune:MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 184424451,
+  "parameters_human": "184.4M",
+  "storage_bytes": 737722356,
+  "storage_human": "738 MB",
+  "context_length": null,
+  "base_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

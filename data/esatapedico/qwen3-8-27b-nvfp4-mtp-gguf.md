@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Qwen3.8-27B-NVFP4-MTP-GGUF es una familia de nueve conversiones a formato GGUF del modelo Qwen3.8-27B, un modelo denso de 27.000 millones de parametros con capacidad nativa de vision y lenguaje, desarrollado originalmente por el equipo Qwen y cuantizado a NVFP4 por Unsloth. Esta publicacion, mantenida por el usuario esatapedico, adapta ese checkpoint a llama.cpp para su uso en GPUs Blackwell (sm_120), preservando la densidad nativa de NVFP4 en el backbone y ofreciendo una escalera de precision para las cabezas que mas afectan a la calidad de salida.
+Qwen3.8-27B-NVFP4-MTP-GGUF es una familia de nueve ficheros GGUF derivados del modelo denso multimodal Qwen3.8-27B (27.000 millones de parámetros), publicado por el usuario esatapedico a partir del checkpoint NVFP4 de unsloth. El modelo base es un VLM nativo (imagen y vídeo) con arquitectura híbrida Gated DeltaNet + Gated Attention, contexto nativo de 262.144 tokens y una cabeza MTP (multi-token prediction) para decodificación especulativa. La conversión preserva el backbone NVFP4 del origen y ofrece una escalera de precisión para las cabezas (LM head, embeddings, cabeza MTP), pensada para GPUs Blackwell (sm_120) con 16 GB o más de VRAM.
 
-El modelo emplea una arquitectura hibrida de Gated DeltaNet y Gated Attention, con una longitud de contexto nativa de 262.144 tokens y una cabeza de decodificacion especulativa MTP (multi-token prediction) integrada en cada uno de los ficheros, de modo que no se necesita un drafter separado. La familia incluye desde una variante `ORIG` que preserva el esquema del checkpoint fuente hasta siete niveles compactos que comparten un backbone NVFP4 identico byte a byte, y un nivel `HIGHEST` que recupera Q8_0 en atencion y capas MLP tardias.
+La relevancia de esta publicación es práctica: permite ejecutar un modelo de 27B con contexto de 256K y capacidades de visión en hardware de consumo, empaquetando la cabeza especulativa MTP dentro de cada fichero (sin necesidad de un drafter separado) y manteniendo la densidad NVFP4 en todo el backbone. La familia cubre desde 14,86 GB (VERY-LOW) hasta 33,13 GB (ORIG), de modo que el usuario puede elegir el compromiso entre calidad de salida y velocidad de decodificación.
 
-Su relevancia actual radica en que permite ejecutar un modelo multimodal de 27B con contexto de 256K en configuraciones de consumer GPU relativamente modestas (el autor lo valida en un sistema de doble GPU Blackwell de 16 GB), algo que las cuantizaciones tradicionales de 4 bits no logran con la misma fidelidad en hardware Blackwell.
+La licencia es Apache 2.0 y los idiomas declarados son inglés y multilingüe. El repositorio ocupa 406,9 GB e incluye el proyector de visión `mmproj-BF16.gguf` (931 MB), requisito para usar las capacidades multimodales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Gated DeltaNet + Gated Attention, con cabeza MTP de decodificacion especulativa |
-| Parametros totales | 460.730.096 (dato reportado en safetensors; el modelo se denomina comercialmente 27B) |
+| Arquitectura | Transformer denso híbrido: Gated DeltaNet + Gated Attention, con cabeza MTP de decodificación especulativa |
+| Parametros totales | 27B (según nombre del modelo base; recuento no verificado) |
 | Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | NVFP4 (backbone), BF16, Q8_0, Q6_K, Q5_0, Q4_K, Q3_K, Q2_K, IQ4_XS, F32 (normas y escalas) |
-| Idiomas soportados | Ingles y multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (nueve ficheros) mas proyector de vision `mmproj-BF16.gguf` |
+| Tipos de cuantizacion | NVFP4 (backbone), BF16, Q8_0, Q6_K, Q5_0, Q4_K, Q3_K, Q2_K, IQ4_XS (según tier) |
+| Idiomas soportados | en, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (9 ficheros + proyector mmproj-BF16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 64 capas que combina capas de Gated DeltaNet (atencion lineal con estado recurrente) y capas de Gated Attention clasica, un diseno hibrido orientado a mantener eficiencia en contextos muy largos sin renunciar a la calidad de atencion completa. Incorpora una cabeza MTP (multi-token prediction) que actua como drafter interno para decodificacion especulativa, eliminando la necesidad de un modelo borrador externo. El contexto nativo alcanza los 262.144 tokens.
+El modelo base combina capas de Gated DeltaNet (atención lineal con estado recurrente) y capas de Gated Attention clásica, un diseño híbrido que reduce el coste computacional en contextos largos manteniendo la calidad de atención completa. La cabeza MTP (multi-token prediction) actúa como drafter integrado para decodificación especulativa: predice varios tokens por paso y el modelo principal los verifica, acelerando la generación sin necesidad de un modelo auxiliar separado. El contexto nativo es de 262.144 tokens.
 
-La conversion a GGUF preserva el esquema NVFP4 del checkpoint fuente de Unsloth. En la variante `ORIG`, las capas MLP de las capas 0-55 mantienen NVFP4 nativo (168 tensores, 8,42 GB) mientras que la atencion y embeddings se dequantizan a BF16 (338 tensores, 24,69 GB) porque GGML no dispone de tipo tensorial F8. Las siete variantes compactas comparten un backbone NVFP4 de 448 tensores identico byte a byte (13,69 GB) que cubre atencion y MLP de las 64 capas, diferenciandose unicamente en los 10 tensores de cabeza (LM head, token embedding y bloque MTP). No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO aplicadas al modelo original.
+La conversión de esatapedico parte del checkpoint `unsloth/Qwen3.8-27B-NVFP4`. En el fichero ORIG, las capas MLP 0-55 conservan su NVFP4 nativo (168 tensores, 8,42 GB) y la atención se dequantiza de F8 a BF16 porque GGML no tiene tipo tensorial F8. Los siete tiers compactos comparten un backbone NVFP4 byte-idéntico de 448 tensores (13,69 GB) que cubre las 64 capas, y difieren únicamente en 10 tensores: LM head, token embedding y bloque MTP. El tier HIGHEST conserva el MLP NVFP4 del origen y restaura Q8_0 en atención y capas MLP tardías. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con ventanas de hasta 262.144 tokens.
-- Vision nativa: procesamiento de imagenes y video mediante el proyector `mmproj-BF16.gguf` (931 MB), byte a byte identico al del repositorio oficial de Unsloth.
-- Decodificacion especulativa integrada mediante la cabeza MTP presente en los nueve ficheros, sin drafter externo.
-- Soporte multilingue (ingles y otros idiomas, segun la etiqueta `multilingual`).
-- Capacidad de ejecucion en llama.cpp con todas las optimizaciones de este runtime.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni modo de razonamiento con etiquetas think.
+- Generación de texto y razonamiento en inglés y multilingüe.
+- Visión nativa: procesamiento de imágenes y vídeo mediante el proyector `mmproj-BF16.gguf`.
+- Decodificación especulativa integrada mediante cabeza MTP, sin drafter externo.
+- Contexto largo de hasta 262.144 tokens para documentos extensos y conversaciones multi-turno.
+- Compatible con llama.cpp y el ecosistema GGUF (Ollama, servidores compatibles con la librería).
+- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Modo thinking explícito: no confirmado en la información disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Analisis de documentos largos con imagenes intercaladas: el contexto de 262.144 tokens permite ingerir informes completos, contratos o articulos cientificos con figuras y tablas, manteniendo coherencia entre el texto y las imagenes a lo largo de toda la ventana.
-- Transcripcion y descripcion de video: al ser un VLM nativo con soporte de video, puede resumir secuencias, extraer eventos temporales o generar subtitulos descriptivos en pipelines de postproduccion.
-- Asistencia tecnica sobre manuales extensos: la combinacion de contexto largo y vision permite responder preguntas sobre diagramas de arquitectura, esquemas electricos o capturas de pantalla de errores dentro de una misma conversacion.
-- Procesamiento por lotes en GPUs Blackwell de consumo: las variantes `VERY-LOW` (14,86 GB) y `COMPACT-LOW` (15,16 GB) caben en GPUs de 16 GB y permiten desplegar el modelo en estaciones de trabajo sin hardware de datacenter.
-- Decodificacion de alta velocidad en produccion: la cabeza MTP integrada acelera la generacion sin necesidad de gestionar un modelo drafter separado, simplificando el despliegue en llama.cpp.
-- Evaluacion comparativa de cuantizaciones: la escalera de nueve niveles con backbone identico permite medir el impacto aislado de la precision de las cabezas (LM head, embeddings, MTP) sobre la calidad de salida, util para investigacion en cuantizacion.
-- Prototipado multimodal en local: desarrolladores que necesitan validar flujos de vision-lenguaje sin coste de API pueden ejecutar la variante `MEDIUM` (16,38 GB) o `HIGHEST` (23,19 GB) segun su VRAM disponible.
+- Análisis de documentos largos: con 262.144 tokens de contexto, el modelo puede ingerir informes completos, expedientes o bases de código y responder preguntas sobre ellos sin fragmentación. Adecuado para auditoría documental y revisión de contratos.
+- Procesamiento de vídeo e imagen en local: el par GGUF + `mmproj-BF16.gguf` permite describir escenas, extraer texto de imágenes y resumir vídeo en una estación de trabajo con GPU Blackwell de 16 GB, sin enviar datos a la nube.
+- Asistente de código en el escritorio: los tiers MEDIUM y MID-HIGH (16,38-16,90 GB) caben en GPUs de consumo de 24 GB y permiten autocompletado y explicación de código con contexto de repositorio amplio.
+- Atención al cliente multilingüe: conversaciones multi-turno con historial largo gracias al contexto de 256K, desplegado con llama.cpp en servidor con una sola GPU.
+- Generación aumentada por recuperación (RAG) sobre corpus extensos: el contexto largo reduce la necesidad de trocear documentos y permite pasar decenas de pasajes en un solo prompt.
+- Prototipado e investigación en hardware de consumo: la escalera de nueve tiers permite medir el impacto de la precisión de las cabezas en la calidad de salida y en la velocidad de decodificación sobre el mismo backbone, útil para estudios de cuantización.
+- Transcripción y descripción de vídeo para accesibilidad: generación de subtítulos descriptivos y resúmenes de contenido audiovisual en local.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde 14,86 GB (`VERY-LOW`) hasta 33,13 GB (`ORIG`); el proyector de vision anade 931 MB.
-- GPUs recomendadas: Blackwell sm_120 (RTX 50xx, B100/B200) por el soporte nativo de NVFP4; el autor valida el funcionamiento en un sistema de doble GPU Blackwell de 16 GB.
-- Cabe en consumer GPU: si, las variantes `VERY-LOW` a `COMPACT-LOW` en GPUs de 16 GB; `MEDIUM` a `HIGH` en 24 GB; `VERY-HIGH` y `HIGHEST` en 24-32 GB; `ORIG` requiere 40 GB o mas.
-- Opciones de despliegue: llama.cpp (runtime de referencia, con soporte `--mmproj` para vision); no se documenta compatibilidad con vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: entre 14,86 GB (VERY-LOW) y 33,13 GB (ORIG) solo para los pesos; añadir 931 MB del proyector de visión y el espacio de caché KV para contexto largo.
+- El autor indica que todos los tiers caben y se ejecutan en una configuración de doble GPU Blackwell de 16 GB (32 GB totales); los tiers compactos de 14,86-17,57 GB caben en una sola GPU de 16 GB con margen ajustado.
+- GPU recomendadas: Blackwell sm_120 para aprovechar NVFP4 de forma nativa; el autor no detalla el comportamiento en arquitecturas anteriores (Ada, Ampere), donde NVFP4 requeriría dequantización y perdería ventaja.
+- Cabe en GPU de consumo: sí, los tiers VERY-LOW a HIGH (14,86-17,57 GB) en tarjetas de 16-24 GB; HIGHEST (23,19 GB) y ORIG (33,13 GB) requieren 24 GB o más.
+- Despliegue: llama.cpp es el runtime de referencia (formato GGUF, soporte `--mmproj` para visión); compatible con Ollama y otros frontends basados en llama.cpp. vLLM y TGI no soportan GGUF NVFP4 de forma directa según la información disponible.
+- Latencia y throughput: no disponibles. El autor advierte explícitamente de que no se deben tratar los números de rendimiento como significativos sin verificar en el hardware propio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-NVFP4-MTP-GGUF (esta ficha) | 27B (denso) | 262.144 | Si (imagen y video) | Apache 2.0 | GGUF NVFP4 |
-| unsloth/Qwen3.8-27B-NVFP4 | 27B (denso) | 262.144 | Si | Apache 2.0 | Safetensors NVFP4 |
-| unsloth/Qwen3.8-27B-GGUF | 27B (denso) | 262.144 | Si | Apache 2.0 | GGUF estandar (Q4_K, Q8_0, etc.) |
-| esatapedico/Qwen3.8-27B-NVFP4-BUDGET-GGUF | 27B (denso) | no disponible | Si | Apache 2.0 | GGUF NVFP4 sin MTP |
-
-La diferencia principal frente a las conversiones GGUF convencionales es el uso de NVFP4 en el backbone, que ofrece mayor densidad que Q4_K_M con mejor fidelidad numerica en hardware Blackwell, ademas de la cabeza MTP integrada para decodificacion especulativa.
+| Qwen3.8-27B-NVFP4-MTP-GGUF (esta ficha) | 27B | 262.144 | GGUF NVFP4 | Apache 2.0 | 9 tiers, visión, MTP integrado, orientado a Blackwell |
+| unsloth/Qwen3.8-27B-NVFP4 | 27B | 262.144 | NVFP4 (safetensors) | Apache 2.0 | Checkpoint origen, sin conversión GGUF; requiere runtime con soporte NVFP4 |
+| unsloth/Qwen3.8-27B-GGUF | 27B | 262.144 | GGUF | Apache 2.0 | Conversión GGUF estándar del mismo base; el proyector de visión es byte-idéntico |
+| esatapedico/Qwen3.8-27B-NVFP4-BUDGET-GGUF | 27B | 262.144 | GGUF NVFP4 | Apache 2.0 | Variante recortada para 16 GB: sin cabeza MTP y cabezas al mínimo |
 
 ## Limitaciones y advertencias
 
-- El dato de parametros totales reportado en safetensors (460.730.096) es incoherente con la denominacion 27B del modelo; conviene verificar el checkpoint antes de dimensionar infraestructura.
-- La cuantizacion NVFP4 solo es eficiente en GPUs Blackwell (sm_120); en arquitecturas anteriores el rendimiento puede degradarse o requerir dequantizacion.
-- Las variantes compactas comparten backbone, pero difieren en las cabezas; la calidad de salida varia significativamente entre `VERY-LOW` y `MID-HIGH`, por lo que no son intercambiables en produccion sin evaluacion previa.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- El soporte de idiomas se limita a ingles y multilingue generico; no se garantiza calidad uniforme en castellano.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen puede tener terminos adicionales que conviene revisar.
-- El autor advierte explicitamente de que las cifras de rendimiento en su setup de doble GPU de 16 GB no deben tomarse como referencia sin validacion propia.
-- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines agenticos sin capas adicionales.
+- El recuento de parámetros (27B) procede del nombre del modelo y no está verificado; no deben inferirse tamaños de pesos ni VRAM a partir de él.
+- NVFP4 es un formato de precisión muy baja: puede degradar la calidad en tareas sensibles (matemáticas, código de precisión, razonamiento encadenado) frente al modelo en BF16. Los tiers altos mitigan el efecto solo en las cabezas.
+- La ventaja de NVFP4 depende de GPU Blackwell sm_120; en arquitecturas anteriores el rendimiento y la calidad pueden diferir y no están documentados.
+- El contexto de 262.144 tokens exige caché KV proporcional; en GPUs de 16 GB el contexto efectivo será muy inferior al nativo salvo cuantización de la caché.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad en la información disponible.
+- Sesgos conocidos: no documentados en la información disponible.
+- El uso comercial está permitido por la licencia Apache 2.0, pero el autor no ofrece garantías sobre la calidad de la conversión; verificar en producción.
+- El autor advierte de que las cifras de rendimiento de su hardware no deben tomarse como referencia sin replicarlas.
+- La fecha de creación del repositorio (2026-08-14) y la actualización (2026-12-11) indican una revisión reciente de compatibilidad de escalas; usar la versión actualizada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF
-- Modelo base (Unsloth NVFP4): https://huggingface.co/unsloth/Qwen3.8-27B-NVFP4
-- GGUF oficial de Unsloth (proyector de vision): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Variante BUDGET para 16 GB: https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-BUDGET-GGUF
+- Modelo base (checkpoint NVFP4): https://huggingface.co/unsloth/Qwen3.8-27B-NVFP4
+- GGUF de referencia con proyector de visión: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Variante recortada para 16 GB: https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-BUDGET-GGUF
 - Sitio del autor: https://www.esatapedico.com

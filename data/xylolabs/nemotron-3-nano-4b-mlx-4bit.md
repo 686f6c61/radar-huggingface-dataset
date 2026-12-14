@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Nemotron-3-Nano-4B-MLX-4bit es una cuantizacion en 4 bits del modelo nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, publicada por Xylolabs y empaquetada en formato MLX para su ejecucion en hardware Apple Silicon. Se trata de una conversacion de pesos orientada a inferencia local eficiente: el repositorio ocupa 2,3 GB y contiene 3.973.556.832 parametros, lo que corresponde a un modelo denso de aproximadamente 4.000 millones de parametros.
+Nemotron-3-Nano-4B-MLX-4bit es una cuantizacion de 4 bits en formato MLX de los pesos BF16 del modelo NVIDIA-Nemotron-3-Nano-4B, publicado por el usuario Xylolabs. El modelo base lo desarrolla NVIDIA y emplea la arquitectura `nemotron_h`, segun el identificador de arquitectura que aparece en los tags del repositorio. Esta version esta pensada especificamente para ejecucion en hardware Apple Silicon mediante la libreria MLX, lo que permite desplegar un modelo de 4B parametros en equipos Mac con memoria unificada.
 
-El modelo base emplea la arquitectura `nemotron_h` de NVIDIA, una familia que combina capas de atencion con mecanismos de estado (hibrida) y que se distribuye bajo la NVIDIA Nemotron Open Model License. Esta version concreta aplica una tecnica de cuantizacion denominada Full-Hessian Block-OBS combinada con GPTQ intra-bloque, incluyendo un refit de `lm_head`, para reducir el peso a 4 bits manteniendo una fidelidad alta respecto al modelo BF16 de referencia.
+La relevancia de esta ficha radica en que ofrece una ruta de cuantizacion con metricas de fidelidad publicadas frente a la referencia BF16: divergencia KL y acuerdo top-1 medidos sobre WikiText-2, un conjunto de chat y un conjunto held-out. El repositorio ocupa 2,3 GB y la cuantizacion de 4 bits reporta un tamano de 2,24 GB, con un acuerdo top-1 del 92,65% en WikiText-2 y del 93,30% en el conjunto de chat respecto al modelo original.
 
-Su relevancia actual reside en la posibilidad de ejecutar un modelo conversacional de ~4B en Macs con memoria unificada moderada, con una perdida de calidad medida y documentada (KL de 0,0198 en WikiText-2 y 92,65 % de acuerdo top-1 con el modelo original). Es una opcion practica para prototipado y despliegue local en el ecosistema MLX, no para servidores GPU tradicionales.
+Se trata, por tanto, de una distribucion derivada (no de un modelo entrenado desde cero) cuyo valor esta en la portabilidad a Mac y en la trazabilidad de la perdida de precision. La licencia aplicable es la NVIDIA Nemotron Open Model License, heredada del modelo base, mientras que los ficheros de codigo de la arquitectura se distribuyen bajo Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron-H (`nemotron_h`), transformer hibrido con atencion y mecanismos de estado; pesos en formato MLX |
-| Parametros totales | 3.973.556.832 (~3,97 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | nemotron_h (segun tag del repo; detalles no disponibles) |
+| Parametros totales | 4B (segun nombre del modelo base; no verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (este repo); el autor publica tambien variantes 6-bit y 8-bit |
+| Tipos de cuantizacion | 4-bit (esta version); existen variantes 6-bit y 8-bit del mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | NVIDIA Nemotron Open Model License (los ficheros de codigo `configuration_nemotron_h.py` y `modeling_nemotron_h.py` bajo Apache-2.0) |
-| Formato de pesos | safetensors en formato MLX (cuantizacion 4-bit), libreria `mlx` |
-| Tamano del repo | 2,3 GB (pesos 4-bit: 2,24 GB) |
-| Modelo base | nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 (commit `dfaf35de`) |
-| Metodo de cuantizacion | Full-Hessian Block-OBS + GPTQ intra-bloque, con refit de `lm_head` |
-| Fecha de publicacion | 2026-12-07 |
+| Licencia | NVIDIA Nemotron Open Model License (pesos); Apache-2.0 (codigo de arquitectura) |
+| Formato de pesos | safetensors (MLX, cuantizado 4-bit) |
+| Tamano del repo | 2,3 GB |
+| Tamano de la cuantizacion 4-bit | 2,24 GB |
+| Libreria | mlx |
+| Modelo base | nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 (commit dfaf35de) |
+| Tipo de pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base NVIDIA-Nemotron-3-Nano-4B-BF16 emplea la arquitectura `nemotron_h`, una propuesta hibrida que combina bloques de atencion con capas de estado (del tipo SSM/Mamba) para reducir el coste computacional en secuencias largas. Esta version no reentrena el modelo: parte de los pesos BF16 del autor original y aplica una cuantizacion post-entrenamiento. El detalle del dataset de entrenamiento, el numero de tokens y las fases de alineacion (RLHF/DPO) no se recogen en la informacion disponible y deben consultarse en la model card del modelo base.
+Esta publicacion no entrena un modelo: cuantiza a 4 bits los pesos BF16 del modelo base NVIDIA-Nemotron-3-Nano-4B. El autor indica que la conversion emplea un esquema de cuantizacion OBS/GPTQ sobre MLX. El tag de arquitectura es `nemotron_h`, y el repositorio incluye los ficheros `configuration_nemotron_h.py` y `modeling_nemotron_h.py` bajo licencia Apache-2.0, lo que sugiere que la arquitectura requiere codigo personalizado (`custom_code`) para su carga. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
 
-La innovacion tecnica de esta publicacion es el procedimiento de cuantizacion: Full-Hessian Block-OBS combinado con GPTQ intra-bloque, que aproxima la matriz Hessiana por bloques para minimizar el error de reconstruccion capa a capa, y ademas aplica un refit especifico sobre `lm_head` para preservar la distribucion de logits. El autor reporta metricas de fidelidad frente al modelo BF16 de referencia (control self-KL de 0,000000), incluyendo KL en WikiText-2, en un conjunto de chat y en un conjunto held-out, junto con el acuerdo top-1 y una comprobacion de respuesta (7/7).
+La innovacion tecnica destacable de esta ficha es la metodologia de evaluacion de la cuantizacion: el autor mide la divergencia KL y el acuerdo top-1 frente a la referencia BF16 en tres conjuntos (WikiText-2, chat y held-out), ademas de una comprobacion de respuestas (7/7). Esto permite estimar la degradacion real introducida por el paso a 4 bits en lugar de asumirla.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y respuesta a instrucciones heredados del modelo base Nemotron-3-Nano.
-- Capacidad de codigo y matematicas: no documentada explicitamente en la informacion disponible, aunque es esperable en un modelo de instrucciones de esta familia; debe validarse con pruebas propias.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y conversacion (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base; no se detallan en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (los idiomas no se declaran en el repo).
-- Capacidades especiales (vision, audio, modo thinking): no disponibles; el repo solo declara generacion de texto.
-- Ejecucion nativa en Apple Silicon mediante MLX, con pesos ya cuantizados listos para cargar.
+- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado local en Mac: cargar el modelo con MLX en un Mac con memoria unificada suficiente permite iterar sobre prompts y flujos conversacionales sin depender de la nube, gracias a los 2,24 GB de pesos en 4 bits.
-- Asistentes conversacionales de escritorio: integrable en aplicaciones macOS nativas que usen MLX como backend, ofreciendo respuestas multi-turno con baja huella de memoria.
-- Generacion de texto en el dispositivo (on-device): util para procesar texto sensible sin enviarlo a servidores externos, ya que todo el calculo ocurre localmente.
-- Evaluacion de calidad de cuantizacion: sirve como referencia practica para comparar 4/6/8 bits del mismo modelo base usando las metricas KL y top-1 publicadas por el autor.
-- Filtrado y resumen de documentos: con un modelo de ~4B es viable resumir correos, notas o articulos en local para flujos personales o de pequeno equipo.
-- Base para fine-tuning ligero o experimentacion: al estar en formato MLX y safetensors, puede servir de punto de partida para adaptaciones con LoRA en hardware Apple.
-- Demos y pruebas de concepto: su tamano reducido permite desplegar prototipos en portatiles sin GPU dedicada, acelerando la validacion de ideas antes de escalar a modelos mayores.
+- Inferencia local en Mac con Apple Silicon: el formato MLX y el tamano de 2,24 GB permiten ejecutar el modelo en equipos con memoria unificada mediante `mlx_lm.generate`, sin GPU dedicada.
+- Prototipado rapido de asistentes conversacionales: el modelo puede generar respuestas multi-turno en local para validar prompts y flujos antes de pasar a un despliegue mayor.
+- Evaluacion de cuantizacion en pipelines propios: las metricas KL y top-1 publicadas sirven como referencia para comparar otras cuantizaciones del mismo modelo base.
+- Generacion de texto en entornos con recursos limitados: al ocupar 2,24 GB, encaja en escenarios donde no cabe la version BF16 ni variantes de 8 bits.
+- Desarrollo y pruebas offline: al ejecutarse con MLX en local, permite iterar sin depender de APIs externas ni de conectividad.
+- Comparacion de variantes de precision: el autor publica tambien versiones de 6 y 8 bits, lo que facilita elegir el equilibrio entre tamano y fidelidad segun el caso.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de la cuantizacion frente al modelo BF16 de referencia (no benchmarks de tareas como MMLU o HumanEval). Se recogen a continuacion:
+Metricas de fidelidad frente a la referencia BF16 publicadas por el autor:
 
-| Variante | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit | 2,24 GB | 0,019778 | 92,65 % | 0,020367 | 93,30 % | 0,018886 | 92,78 % | 7/7 |
-| Xylolabs MLX 6-bit | 3,23 GB | 0,001836 | 97,63 % | 0,001770 | 98,28 % | 0,001746 | 97,82 % | 7/7 |
-| Xylolabs MLX 8-bit | 4,22 GB | 0,000684 | 98,51 % | 0,000598 | 99,02 % | 0,000621 | 98,77 % | 7/7 |
+| MLX 4-bit (esta) | 2,24 GB | 0,019778 | 92,65% | 0,020367 | 93,30% | 0,018886 | 92,78% | 7/7 |
+| MLX 6-bit | 3,23 GB | 0,001836 | 97,63% | 0,001770 | 98,28% | 0,001746 | 97,82% | 7/7 |
+| MLX 8-bit | 4,22 GB | 0,000684 | 98,51% | 0,000598 | 99,02% | 0,000621 | 98,77% | 7/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, GSM8K, HumanEval, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: los pesos 4-bit ocupan 2,24 GB; con overhead de runtime MLX y cache KV, se recomienda un minimo de 4-6 GB de memoria unificada disponible.
-- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4 y superiores) con memoria unificada; el formato MLX no esta pensado para GPUs NVIDIA/AMD tradicionales.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicables directamente a este repo; para esas plataformas habria que usar el modelo base BF16 o una cuantizacion GGUF/AWQ equivalente.
-- Cabe en consumer hardware: si, en Macs con 8 GB o mas de memoria unificada; en modelos con 16 GB o mas hay margen holgado para contextos largos.
-- Despliegue: runtime MLX (`mlx-lm`); no compatible de forma nativa con vLLM, llama.cpp, Ollama o TGI, que requieren otros formatos de pesos.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del chip Apple concreto y de la longitud de contexto.
+- VRAM/memoria estimada: el fichero de pesos de 4 bits ocupa 2,24 GB; la memoria necesaria para inferencia es superior por el estado de activaciones y cache, pero no se especifica en la informacion disponible.
+- Hardware objetivo: Apple Silicon con MLX (memoria unificada). No se documentan GPU NVIDIA en esta publicacion.
+- GPU consumer: no aplica directamente; el formato MLX esta orientado a Mac. No se confirma compatibilidad con CUDA.
+- Despliegue: `mlx_lm.generate` (comando documentado por el autor). Otras opciones (vLLM, llama.cpp, Ollama, TGI) no se mencionan y no se garantizan para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs Nemotron-3-Nano-4B-MLX-4bit | ~3,97 B | no disponible | MLX 4-bit | NVIDIA Nemotron Open Model License | Hugging Face (36 descargas) |
-| Xylolabs Nemotron-3-Nano-4B-MLX-6bit | ~3,97 B | no disponible | MLX 6-bit | NVIDIA Nemotron Open Model License | Hugging Face |
-| Xylolabs Nemotron-3-Nano-4B-MLX-8bit | ~3,97 B | no disponible | MLX 8-bit | NVIDIA Nemotron Open Model License | Hugging Face |
-| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | ~3,97 B | no disponible | safetensors BF16 | NVIDIA Nemotron Open Model License | Hugging Face (modelo base) |
+| Nemotron-3-Nano-4B-MLX-4bit (esta) | 4B (no verificado) | no disponible | MLX safetensors 4-bit | Nemotron Open Model License | 2,24 GB, top-1 92,65% en WikiText-2 |
+| Nemotron-3-Nano-4B-MLX-6bit (mismo autor) | 4B (no verificado) | no disponible | MLX 6-bit | Nemotron Open Model License | 3,23 GB, top-1 97,63% |
+| Nemotron-3-Nano-4B-MLX-8bit (mismo autor) | 4B (no verificado) | no disponible | MLX 8-bit | Nemotron Open Model License | 4,22 GB, top-1 98,51% |
+| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 (base) | 4B (no verificado) | no disponible | BF16 | Nemotron Open Model License | Referencia sin cuantizar |
 
-Las tres variantes de Xylolabs comparten arquitectura y licencia; la diferencia esta en el tamano (2,24 / 3,23 / 4,22 GB) y en la fidelidad medida (KL de 0,0198 / 0,0018 / 0,0007). La version BF16 es la referencia de maxima calidad y mayor peso. No se dispone de datos para comparar con modelos de otros autores de tamano similar en la informacion proporcionada.
+No se dispone de datos de rendimiento en tareas para comparar con modelos de otras familias; la comparativa se limita a las variantes del mismo autor y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad por cuantizacion: el 4-bit reduce el acuerdo top-1 al ~92-93 % respecto al BF16; para tareas sensibles a la precision (codigo, matematicas, extraccion de datos) puede ser preferible la variante 6-bit u 8-bit.
-- Sesgos: no documentados en la informacion disponible; al heredar del modelo base, arrastra los sesgos de sus datos de entrenamiento.
-- Alucinacion: riesgo inherente a los modelos generativos de ~4B; no hay evaluaciones especificas de factualidad en la informacion disponible.
-- Idiomas: no se declaran los idiomas soportados; no se puede garantizar un buen rendimiento en castellano sin pruebas propias.
-- Contexto: la longitud de contexto no esta documentada en este repo; debe consultarse la model card del modelo base.
-- Licencia: NVIDIA Nemotron Open Model License, que no es una licencia de codigo abierto estandar; conviene revisar sus terminos antes de uso comercial. Los ficheros de codigo acompanantes son Apache-2.0.
-- Portabilidad: los pesos MLX solo se ejecutan en el ecosistema MLX (Apple); no son directamente utilizables en vLLM, llama.cpp, Ollama o TGI.
-- Madurez: el repo tiene muy pocas descargas (36) y cero likes, por lo que la validacion comunitaria es practicamente inexistente.
-- Fecha de publicacion futura (2026-12-07): conviene verificar la vigencia y posibles actualizaciones del repo antes de integrarlo en produccion.
+- Perdida de precision por cuantizacion: el acuerdo top-1 frente a BF16 es del 92,65% en WikiText-2, lo que implica una degradacion medible respecto al modelo original.
+- Requiere codigo personalizado (`custom_code`) y la libreria MLX; no es un checkpoint estandar de transformers.
+- Formato MLX orientado a Apple Silicon: no se confirma su uso en GPU NVIDIA ni en otros runtimes.
+- Licencia NVIDIA Nemotron Open Model License: es una licencia "other" con terminos propios; conviene revisar las condiciones de uso comercial antes de produccion.
+- Idiomas soportados no declarados: no se puede garantizar un comportamiento multilingue.
+- Longitud de contexto no disponible: no se puede planificar el uso con documentos largos sin verificar el modelo base.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion proporcionada; son herencia del modelo base.
+- Repositorio con pocas descargas (69) y sin likes: menor validacion comunitaria que el modelo original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Nemotron-3-Nano-4B-MLX-4bit
+- Hugging Face (esta cuantizacion): https://huggingface.co/Xylolabs/Nemotron-3-Nano-4B-MLX-4bit
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
 - Variante 6-bit: https://huggingface.co/Xylolabs/Nemotron-3-Nano-4B-MLX-6bit
 - Variante 8-bit: https://huggingface.co/Xylolabs/Nemotron-3-Nano-4B-MLX-8bit
-- Metricas completas: https://huggingface.co/Xylolabs/Nemotron-3-Nano-4B-MLX-4bit/blob/main/BENCHMARKS.md
+- Benchmarks del autor: https://huggingface.co/Xylolabs/Nemotron-3-Nano-4B-MLX-4bit/blob/main/BENCHMARKS.md
 - Licencia NVIDIA Nemotron Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
-- Repositorio de la herramienta de cuantizacion (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del autor (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq

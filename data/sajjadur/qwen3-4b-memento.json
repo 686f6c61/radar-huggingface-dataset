@@ -5,7 +5,7 @@
   "author": "Sajjadur",
   "url": "https://huggingface.co/Sajjadur/Qwen3-4B-Memento",
   "created_at": "2026-12-08T05:22:13.000Z",
-  "updated_at": "2026-12-13T08:46:25.000Z",
+  "updated_at": "2026-12-13T21:49:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 16,
+  "downloads_30d": 25,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

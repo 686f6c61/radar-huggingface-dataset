@@ -2,47 +2,50 @@
 
 ## Resumen
 
-`Palochnik66/stylist-app-cutout` es un modelo publicado en Hugging Face por el usuario Palochnik66, distribuido en formato ONNX y bajo licencia Apache 2.0. El repositorio ocupa aproximadamente 0,2 GB y no incluye model card descriptiva: la unica metadata disponible es la declaracion de licencia. No se especifica pipeline, idiomas soportados ni arquitectura en la informacion proporcionada.
+`Palochnik66/stylist-app-cutout` no es un modelo de lenguaje propiamente dicho, sino un repositorio agregador de tres modelos de vision de codigo abierto empaquetados en formato ONNX para su ejecucion en el navegador mediante ONNX Runtime Web. Lo publica el usuario Palochnik66 como soporte de una aplicacion web de estilismo, y no introduce ningun cambio en los pesos originales: se limita a alojar copias ya convertidas a ONNX de modelos de terceros.
 
-Por el nombre del repositorio y los resultados de busqueda asociados a cutout.pro (herramienta de analisis de estilo personal con IA que procesa fotos para generar informes de peinado, maquillaje, ropa y accesorios), es plausible que se trate de un modelo de vision orientado a segmentacion o recorte (cutout) de imagenes para una aplicacion de estilismo. Sin embargo, esta hipotesis no esta confirmada por la model card ni por la metadata del repositorio.
+El repositorio agrupa tres componentes funcionales: ISNet (DIS) para segmentacion dicotomica y eliminacion de fondo, Marqo-FashionSigLIP como codificador de imagenes especializado en moda (derivado de ViT-B-16-SigLIP de Google) y PaddleOCR PP-OCRv4 para deteccion y reconocimiento de texto. El tamano total del repositorio es de aproximadamente 0,3 GB.
 
-El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado benchmarks, demos ni documentacion tecnica. Cualquier evaluacion de su calidad o idoneidad para produccion requiere inspeccion directa de los pesos ONNX y de las entradas/salidas esperadas.
+Su relevancia es practica: permite a una aplicacion web de estilismo realizar tareas de recorte de prendas, generacion de embeddings visuales de moda y extraccion de texto de etiquetas sin depender de un servidor de inferencia, ejecutando todo en el cliente. La licencia declarada es Apache-2.0, aunque cada componente conserva su licencia original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Conjunto heterogeneo: ISNet (DIS, segmentacion), ViT-B-16-SigLIP (transformer de vision), PP-OCRv4 (CNN para deteccion y reconocimiento de texto) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; cuantizacion no documentada) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelos de vision, no de lenguaje) |
+| Tipos de cuantizacion | q4f16 y quantized para el codificador SigLIP; el resto en ONNX sin especificar |
+| Idiomas soportados | no disponible (PP-OCRv4 reconoce texto, pero el repositorio no detalla el conjunto de idiomas) |
+| Licencia | Apache-2.0 (cada componente conserva su licencia original) |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, CNN, hibrido u otra), el numero de parametros, el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF, DPO o destilacion. La model card unicamente contiene la declaracion de licencia Apache 2.0, sin secciones de descripcion, uso previsto o limitaciones.
+El repositorio no entrena ningun modelo: redistribuye pesos ya entrenados por terceros en formato ONNX. ISNet (DIS) es una red de segmentacion dicotomica de alta precision descrita por Qin et al.; Marqo-FashionSigLIP es un ViT-B-16-SigLIP afinado por Marqo sobre datos de moda, partiendo del modelo de Google; PP-OCRv4 es la cuarta generacion del sistema OCR de PaddlePaddle, con un modulo de deteccion y otro de reconocimiento mas un fichero de claves de vocabulario (`paddle-ocr-keys.txt`).
 
-El unico dato estructural disponible es el formato de exportacion: ONNX, lo que sugiere un modelo pensado para inferencia con ONNX Runtime, potencialmente en entornos web o de aplicacion movil. El tamano del repositorio (0,2 GB) acota el orden de magnitud del modelo, pero sin desglose de ficheros no es posible inferir la arquitectura ni el numero de parametros con rigor.
+No se dispone de informacion sobre volumen de datos de entrenamiento, composicion del dataset ni procesos de alineacion (RLHF/DPO) en la informacion proporcionada. La innovacion tecnica del repositorio es el empaquetado: conversion a ONNX y variantes cuantizadas (q4f16, quantized) del codificador visual para reducir el coste de inferencia en el navegador.
 
 ## Capacidades
 
-- No se documentan capacidades explicitas en la model card.
-- El nombre del repositorio (`stylist-app-cutout`) y la referencia a cutout.pro sugieren, como hipotesis no confirmada, tareas de vision por computador relacionadas con recorte o segmentacion de imagenes para estilismo personal.
-- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No consta modo thinking, vision, audio ni ninguna capacidad especial documentada.
-- El formato ONNX permite ejecucion en navegador o en dispositivos sin GPU dedicada mediante ONNX Runtime Web, aunque esta posibilidad no esta confirmada por el autor.
+- Eliminacion y segmentacion de fondo de imagenes mediante ISNet (DIS).
+- Generacion de embeddings visuales especializados en moda con Marqo-FashionSigLIP, utiles para busqueda por similitud o clasificacion de prendas.
+- Deteccion de regiones de texto en imagenes con PaddleOCR PP-OCRv4.
+- Reconocimiento de texto (OCR) a partir de las regiones detectadas.
+- Ejecucion en el cliente mediante ONNX Runtime Web, sin backend de inferencia.
+- No incluye generacion de texto, razonamiento, codigo, matematicas, tool calling ni capacidades de agente.
+- No se documentan capacidades multilingues especificas del OCR.
 
 ## Casos de uso
 
-- Prototipado de recorte de imagenes en aplicaciones de moda: si el modelo implementa segmentacion de prendas o personas, podria integrarse en un pipeline de preprocesado de fotos de usuario antes de un analisis de estilo. Requiere validacion empirica previa.
-- Evaluacion de modelos ONNX en entornos web: el formato permite probar la inferencia con ONNX Runtime Web en el navegador, util para experimentar con despliegue sin backend.
-- Base para fine-tuning en tareas de vision especificas: al estar bajo Apache 2.0, los pesos pueden reutilizarse y modificarse, aunque la ausencia de documentacion complica identificar la tarea original.
-- Pruebas de integracion en pipelines de imagen: un equipo podria evaluar si el modelo sirve como etapa de preprocesado (recorte, mascara) en una aplicacion de estilismo, midiendo calidad y latencia antes de adoptarlo.
-- Investigacion sobre modelos pequenos en ONNX: el tamano reducido del repositorio lo hace manejable para experimentos de cuantizacion y optimizacion con ONNX Runtime.
-- Docencia o demos de despliegue ONNX: util como ejemplo practico de carga de un modelo ONNX en distintos runtimes, siempre que se documente su interfaz de entrada y salida.
+- Recorte automatico de prendas en una app de estilismo: ISNet segmenta la prenda y elimina el fondo en el navegador, sin subir la imagen a un servidor.
+- Busqueda visual de ropa similar: los embeddings de Marqo-FashionSigLIP permiten indexar prendas y recuperar las mas parecidas por similitud vectorial.
+- Etiquetado de prendas a partir de imagenes: el codificador de moda facilita clasificacion o agrupacion por estilo y categoria.
+- Extraccion de texto de etiquetas y tickets: PP-OCRv4 detecta y reconoce tallas, precios o marcas en fotografias de producto.
+- Preprocesado en pipelines de catalogo: recorte y OCR en lote antes de alimentar un sistema de gestion de inventario.
+- Demostraciones y prototipos sin infraestructura: al ejecutarse en el navegador con ONNX Runtime Web, permite validar flujos de vision sin desplegar GPUs.
+- Aplicaciones con requisitos de privacidad: el procesamiento local evita enviar imagenes de usuarios a servidores externos.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 0,2 GB de repositorio, el modelo es probablemente ejecutable en CPU, pero no hay confirmacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por tamano del repositorio es plausible que quepa en cualquier GPU moderna e incluso en CPU, pero no esta verificado.
-- Opciones de despliegue: ONNX Runtime (incluida la variante Web), potencialmente otros runtimes compatibles con ONNX. No consta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Inferencia en el navegador mediante ONNX Runtime Web; no requiere GPU dedicada en servidor.
+- El rendimiento depende del dispositivo del cliente; las variantes q4f16 y quantized reducen el coste del codificador SigLIP.
+- VRAM estimada: no disponible.
+- GPU recomendadas: no aplica para el despliegue previsto (cliente web); para uso en servidor valdria cualquier GPU compatible con ONNX Runtime.
+- Cabe en GPU de consumo y en CPU, al tratarse de modelos de vision de tamano moderado (repositorio de 0,3 GB en total).
+- Opciones de despliegue: ONNX Runtime Web en navegador; en servidor, ONNX Runtime, o los frameworks originales de cada componente (rembg para ISNet, PaddleOCR para el OCR).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre la tarea concreta del modelo ni sobre alternativas comparables en la misma categoria.
+| Modelo | Tarea | Parametros | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este repositorio (ISNet + FashionSigLIP + PP-OCRv4) | Segmentacion, embeddings de moda y OCR | no disponible | Apache-2.0 (componentes con licencia propia) | Hugging Face, ONNX |
+| rembg (empaquetado de ISNet) | Eliminacion de fondo | no disponible | MIT (empaquetado) | GitHub, PyPI |
+| Marqo-FashionSigLIP original | Embeddings de moda | ViT-B-16 | Apache-2.0 | Hugging Face |
+| PaddleOCR PP-OCRv4 original | Deteccion y reconocimiento de texto | no disponible | Apache-2.0 | GitHub, Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de uso previsto, datos de entrenamiento ni limitaciones declaradas por el autor.
-- Riesgo de uso inadecuado: sin documentacion de la tarea, es facil aplicar el modelo fuera de su dominio original y obtener resultados erroneos.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos demograficos, de genero o culturales, especialmente relevantes en una aplicacion de estilismo.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si en el de predicciones erroneas de segmentacion o clasificacion sin calibracion documentada.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni soporte.
-- Sin validacion externa: 0 descargas y 0 likes implican ausencia de evidencia de uso en produccion.
-- Fecha de creacion futura en la metadata (2026-11-08): inconsistencia que conviene verificar antes de confiar en los metadatos del repositorio.
+- No es un modelo unico ni original: es una redistribucion de pesos de terceros; cualquier problema de calidad proviene de los modelos de origen.
+- No hay model card tecnica detallada: faltan parametros, datos de entrenamiento, idiomas del OCR y metricas.
+- El rendimiento en navegador depende del hardware del cliente y del soporte de ONNX Runtime Web en cada navegador.
+- Riesgo de errores propios de cada componente: segmentacion imperfecta en fondos complejos, embeddings poco discriminativos fuera del dominio de moda y fallos de OCR con texto pequeno o rotado.
+- Licencia: el repositorio declara Apache-2.0, pero cada componente conserva su licencia original; conviene verificar las condiciones de cada fuente antes de uso comercial.
+- Sin descargas ni validacion de la comunidad (0 descargas, 0 likes): no hay evidencia publica de uso en produccion.
+- No apto para tareas de lenguaje, razonamiento ni agentes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Palochnik66/stylist-app-cutout
-- Herramienta de estilismo personal de cutout.pro (referencia contextual, no vinculada oficialmente al modelo): https://www.cutout.pro/pretty-scale/personal-stylist
-- Sitio principal de cutout.pro: https://www.cutout.pro/
+- ISNet / DIS (codigo y paper): https://github.com/xuebinqin/DIS
+- rembg (empaquetado ONNX de ISNet): https://github.com/danielgatis/rembg
+- Marqo-FashionSigLIP: https://huggingface.co/Marqo/marqo-fashionSigLIP
+- PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
+- Empaquetado ONNX de PaddleOCR: https://github.com/gutenye/ocr-models

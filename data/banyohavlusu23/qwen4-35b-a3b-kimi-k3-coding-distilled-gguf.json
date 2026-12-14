@@ -5,7 +5,7 @@
   "author": "banyohavlusu23",
   "url": "https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Kimi-K3-Coding-Distilled-GGUF",
   "created_at": "2026-12-08T11:16:22.000Z",
-  "updated_at": "2026-12-08T11:18:36.000Z",
+  "updated_at": "2026-12-14T06:57:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -19,6 +19,9 @@
     "coding",
     "distilled",
     "moe",
+    "llama.cpp",
+    "agentic",
+    "code",
     "text-generation",
     "dataset:greghavens/kimi-k3-coding-and-debugging-traces",
     "base_model:Qwen/Qwen4-35B-A3B",
@@ -28,7 +31,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 2223,
   "trending_score": 0,
   "parameters": 35896231808,
@@ -49,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vibe Coding 體驗 - 製作描字帖 (含 Github Copilot 節費心得)",
-      "url": "https://blog.darkthread.net/blog/vibe-coding-case/",
-      "snippet": "Feb 1, 2026 · 最後整理本次我學到的 Github Copilot CLI Vibe Coding 技巧： 記得使用 .github/copilot-instructions.md 規範程式寫法， …"
-    }
-  ]
+  "sources": []
 }

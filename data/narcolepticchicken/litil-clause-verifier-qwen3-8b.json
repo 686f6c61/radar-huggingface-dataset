@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "narcolepticchicken/litil-clause-verifier-qwen3-8b",
+  "slug": "narcolepticchicken-litil-clause-verifier-qwen3-8b",
+  "author": "narcolepticchicken",
+  "url": "https://huggingface.co/narcolepticchicken/litil-clause-verifier-qwen3-8b",
+  "created_at": "2026-12-12T01:18:59.000Z",
+  "updated_at": "2026-12-14T02:52:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo",
+    "halo-competition",
+    "whitecircle",
+    "qwen3",
+    "z3",
+    "formal-verification",
+    "lora",
+    "sft",
+    "offline-grpo",
+    "dapo",
+    "legal",
+    "contract-analysis",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:narcolepticchicken/litil-clause-verifier-data",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:adapter:Qwen/Qwen3-8B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 447960902,
+  "storage_human": "448 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Out-of-Distribution Crawled Vendor Policy Z3 Auditing",
+      "dataset": "Litil Clause Z3 Policy Dataset Real-World Blind OOD",
+      "metric": "3-Seed Z3-Verified Verdict Accuracy",
+      "value": 0.5385
+    },
+    {
+      "task": "Out-of-Distribution Crawled Vendor Policy Z3 Auditing",
+      "dataset": "Litil Clause Z3 Policy Dataset Real-World Blind OOD",
+      "metric": "3-Seed Grounded Pass Rate",
+      "value": 0.5328
+    },
+    {
+      "task": "Multi-Document Precedence Box Z3 Auditing",
+      "dataset": "Litil Clause Z3 Policy Dataset Unseen Validation Split",
+      "metric": "3-Seed Grounded Verdict Accuracy",
+      "value": 0.8667
+    }
+  ],
+  "sources": []
+}

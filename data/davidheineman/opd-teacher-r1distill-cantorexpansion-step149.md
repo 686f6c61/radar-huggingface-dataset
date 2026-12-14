@@ -2,93 +2,88 @@
 
 ## Resumen
 
-El modelo `davidheineman/opd-teacher-R1Distill-CantorExpansion-step149` es un ajuste fino de `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, un transformer decoder denso de aproximadamente 1.777 millones de parametros (1,78 B) publicado con formato safetensors. Lo desarrolla el usuario de Hugging Face davidheineman dentro de un proyecto de investigacion sobre destilacion on-policy (OPD, on-policy distillation) y aprendizaje por refuerzo con entornos verificables (etiquetas `rlve` y `grpo`). Se trata, por tanto, de un artefacto de investigacion mas que de un modelo de proposito general listo para produccion.
+El modelo `opd-teacher-R1Distill-CantorExpansion-step149` es un ajuste fino (fine-tuning) del modelo destilado `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, publicado por el usuario davidheineman en Hugging Face. Se presenta como un "teacher" (modelo profesor) entrenado para una tarea concreta de razonamiento: la expansion de Cantor, un procedimiento matematico de representacion de numeros reales mediante series. Forma parte de un conjunto de artefactos etiquetados como `science-of-rl-data`, lo que sugiere que su proposito es servir como generador de datos de razonamiento de alta calidad dentro de un pipeline de aprendizaje por refuerzo.
 
-El modelo no se ha entrenado para ser asistente generalista, sino para actuar como profesor (*teacher*) especializado en el entorno `CantorExpansion`: se han realizado 150 pasos de entrenamiento con GRPO sobre prompts de dificultad 0 de ese entorno, con cuatro prompts y 16 rollouts por paso y sin filtrado DAPO de prompts. El resultado son los pesos finales del paso 149, pensados para generar trayectorias de razonamiento que luego sirvan para destilar conocimiento en modelos alumnos dentro del mismo entorno.
+El modelo hereda la arquitectura Qwen2 del modelo base, un transformer decoder-only de aproximadamente 1500 millones de parametros, y conserva su naturaleza conversacional y su capacidad de generacion de texto. El nombre incluye el sufijo `step149`, lo que indica que se trata de un checkpoint intermedio de un proceso de entrenamiento mas largo, no de un modelo final pulido para produccion.
 
-Su relevancia es acotada pero real para quien investiga en RL con recompensas verificables y en tecnicas de destilacion: es un ejemplo reproducible de como se construye un profesor especifico de entorno a partir de un modelo destilado pequeno (1,5 B), lo que abarata el coste de generar datos sinteticos de razonamiento. Fuera de ese nicho, la ficha publica no aporta licencia, idiomas ni contexto declarados, por lo que su uso en produccion exige precaucion juridica y tecnica.
+Su relevancia es acotada y experimental: no es un modelo de proposito general, sino una pieza de investigacion dentro de un flujo de destilacion y RL. Con 21 descargas, 0 likes y una model card minima, debe tratarse como un artefacto de investigacion reproducible mas que como un modelo listo para desplegar en entornos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder de la familia Qwen2 (etiqueta `qwen2` del repositorio), derivado de `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` |
-| Parametros totales | 1.777.088.000 (aprox. 1,78 B) |
-| Parametros activos | No aplica: modelo denso, no es una arquitectura MoE |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No se publican cuantizaciones en el repositorio. Al distribuirse en safetensors, admite conversiones externas a GGUF (Q4_K_M, Q5_K_M, Q8_0, etc.) mediante llama.cpp |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (tamano del repositorio: 3,6 GB) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | no disponible (el modelo base declara 1.5B; el recuento de este checkpoint no esta verificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de partida es la del modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`: un transformer decoder denso de la familia Qwen2 con normalizacion RMSNorm, attention con RoPE y capas MLP con activacion SwiGLU, resultado de destilar las capacidades de razonamiento de DeepSeek-R1 en un modelo Qwen de ~1,5 B de parametros. El repositorio que nos ocupa solo anade un ajuste posterior sobre esos pesos; no se documenta ningun cambio estructural en la model card.
+La arquitectura subyacente es la del modelo DeepSeek-R1-Distill-Qwen-1.5B, es decir, un transformer decoder-only de la familia Qwen2 con atencion causal y mecanismos estandar de atencion multi-cabeza con agrupacion de consultas (GQA) segun la implementacion de Qwen2. El modelo base se obtuvo por destilacion de trazas de razonamiento de DeepSeek-R1 sobre Qwen2-1.5B, lo que le confiere un estilo de respuesta con cadenas de razonamiento largas antes de la respuesta final.
 
-El entrenamiento se describe de forma muy concisa: 150 pasos sobre prompts de dificultad 0 del entorno `CantorExpansion`, con cuatro prompts por paso y 16 rollouts por prompt, empleando GRPO (Group Relative Policy Optimization) como algoritmo de optimizacion y sin aplicar el filtrado de prompts de DAPO. El autor etiqueta el resultado como profesor de destilacion on-policy (*OPD teacher*) y lo enmarca en el proyecto de entrenamiento `david-heineman/rl-data-opd-teachers-r1-distil`, dentro del grupo `opd-teachers-r1-nofilter16-20260929-231458`. No se detalla el volumen total de tokens, la composicion del dataset, ni si hubo etapas de RLHF o DPO adicionales.
+Sobre esa base, este checkpoint fue ajustado especificamente para la tarea de expansion de Cantor, presumiblemente mediante aprendizaje supervisado sobre ejemplos de esa tarea o mediante un proceso de optimizacion por refuerzo orientado a generar trazas correctas. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o RL con recompensas verificables. El sufijo `step149` sugiere un entrenamiento por pasos con checkpoints periodicos, y la etiqueta `science-of-rl-data` apunta a un uso como profesor generador de datos dentro de un bucle de RL.
 
 ## Capacidades
 
-- Generacion de texto y de cadenas de razonamiento en el estilo de DeepSeek-R1 (razonamiento paso a paso antes de la respuesta), heredado del modelo base destilado.
-- Resolucion de tareas del entorno `CantorExpansion` (problemas de expansion de Cantor, es decir, conversion entre sistemas de numeracion posicional y su representacion en forma de expansion), sobre las que ha recibido entrenamiento especifico con GRPO.
-- Actuacion como modelo profesor en pipelines de destilacion on-policy: generar trayectorias y justificaciones usables como senal de supervision para modelos alumnos.
-- Razonamiento matematico y algoritmico de tipo competicion, capacidad tipica de la familia DeepSeek-R1-Distill.
-- Soporte de tool calling o function calling: no disponible / no documentado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado especificamente; el formato de razonamiento largo del modelo base es compatible con flujos multi-paso, pero no hay validacion publicada.
-- Capacidades multilingues: no disponibles (no se declara ninguna lista de idiomas).
-- Capacidades especiales (modo thinking explicito, vision, audio): no documentadas en esta ficha mas alla del razonamiento textual tipico de la familia R1.
+- Generacion de texto conversacional en formato de chat, heredado del modelo base.
+- Razonamiento matematico con cadenas de pensamiento explicitas (etiquetas think), orientado a tareas de expansion de Cantor.
+- Generacion de trazas de razonamiento paso a paso, util como datos de entrenamiento para otros modelos.
+- Capacidad de seguir instrucciones basicas en el formato del modelo base.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso general: no documentado; el entrenamiento esta especializado en una tarea.
+- Capacidades multilingues: no disponibles; probablemente limitadas al ingles por el modelo base.
+- Capacidades especiales: modo de razonamiento extendido (thinking mode) heredado de la destilacion de R1.
 
 ## Casos de uso
 
-- Generacion de datos sinteticos de razonamiento para destilacion: el modelo puede producir cadenas de razonamiento etiquetadas para el entorno `CantorExpansion`, que despues se usan como supervision de un modelo alumno mas pequeno o mas rapido dentro del mismo pipeline de OPD.
-- Investigacion en RL con recompensas verificables (RLVE): sirve como referencia de "profesor" ya entrenado para reproducir experimentos de GRPO con prompts de dificultad 0, comparando configuraciones con y sin filtrado DAPO de prompts.
-- Creacion de conjuntos de evaluacion especificos de entorno: al estar especializado en una unica familia de tareas, es util para medir la brecha entre profesores y alumnos en tareas de expansion de Cantor y detectar olvido catastrofico del alumno.
-- Estudio de especializacion estrecha en modelos pequenos: permite analizar como 150 pasos de GRPO con cuatro prompts y 16 rollouts por paso modifican las capacidades de un modelo destilado de 1,5 B, incluyendo el coste en capacidades generales.
-- Base para ajustes posteriores: al ser un checkpoint intermedio de investigacion, puede servir como punto de partida para fine-tuning adicional en tareas de aritmetica posicional o conversion de bases.
-- Despliegue en entornos con recursos muy limitados para tareas acotadas: con cuantizacion de 4 bits ocupa alrededor de 1 GB, por lo que puede ejecutarse en portatiles o en el borde para resolver exclusivamente tareas de conversion de bases y validacion de resultados.
-- Generacion de pares solucion-verificacion: el modelo puede emplearse para producir candidatos de solucion que un verificador programatico acepte o rechace, alimentando bucles de autoentrenamiento.
+- Generacion de datos de razonamiento para RL: el modelo puede producir trazas resueltas de expansion de Cantor que se filtran por correccion y se usan como ejemplos positivos para entrenar un modelo estudiante. Es su proposito declarado y el unico documentado.
+- Investigacion en destilacion: sirve para estudiar como se transfiere una habilidad matematica concreta desde un modelo profesor de 1.5B a modelos mas pequenos o a otros dominios.
+- Reproducibilidad de experimentos: al ser un checkpoint intermedio identificado por paso, permite analizar la evolucion del aprendizaje a lo largo del entrenamiento.
+- Evaluacion de tecnicas de RL con recompensas verificables: la expansion de Cantor admite verificacion automatica de la respuesta, lo que lo hace adecuado como banco de pruebas de algoritmos de RL.
+- Generacion de problemas resueltos para conjuntos de datos sinteticos de matematicas, siempre que se valide la correccion de cada traza antes de su uso.
+- Analisis de calidad de cadenas de razonamiento: comparar las trazas de este profesor con las de otros checkpoints del mismo proyecto para medir diversidad y correccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de tareas de expansion de Cantor, y la busqueda web asociada no ha devuelto ningun resultado relevante sobre este modelo. No se deben inferir cifras del modelo base ni extrapolarlas al checkpoint del paso 149.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del numero de parametros (1,78 B) y del tamano del repositorio (3,6 GB), no mediciones publicadas por el autor:
-
-- VRAM estimada para inferencia: en BF16/FP16, unos 3,6 GB de pesos mas overhead de activaciones y cache KV, lo que situa el consumo practico en torno a 5-6 GB; en cuantizacion Q8_0, aproximadamente 2-2,5 GB; en Q4_K_M, alrededor de 1,2-1,5 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM es suficiente en BF16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, L4, A10G). Para servir con lotes grandes o contexto largo, A100 o H100 permiten mayor paralelismo y throughput, aunque estan sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si. En BF16 cabe con holgura en tarjetas de 8-12 GB; en cuantizaciones de 4 y 5 bits cabe incluso en iGPU y en Mac con memoria unificada de 8 GB.
-- Opciones de despliegue: transformers (referencia), vLLM y TGI para servicio con batching continuo, llama.cpp y Ollama para ejecucion local tras convertir a GGUF, y LM Studio u otros frontends basados en llama.cpp.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de latencia para este checkpoint.
+- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa del modelo base de 1.5B en precision FP16, se requieren aproximadamente 3-4 GB de VRAM; en cuantizacion de 8 bits, alrededor de 2 GB; en 4 bits, cerca de 1-1.5 GB. Estas cifras son estimaciones del modelo base y no del checkpoint.
+- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4090); para cuantizacion 4 bits basta con GPUs de 4 GB.
+- Cabe en GPU consumer: si, en la mayoria de GPUs modernas con cuantizacion.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM`, vLLM, TGI (el modelo esta etiquetado como compatible con text-generation-inference), llama.cpp y Ollama previa conversion a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| opd-teacher-R1Distill-CantorExpansion-step149 | 1,78 B (denso) | No disponible | No disponible | Hugging Face, 0 descargas, 0 likes | Checkpoint de investigacion especializado en el entorno `CantorExpansion` |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1,78 B (denso) | No verificado en esta ficha | MIT segun su model card | Hugging Face, ampliamente descargado | Modelo base; razonamiento general y matematicas, sin especializacion en un entorno concreto |
-| Qwen2.5-1.5B-Instruct | 1,54 B (denso) | No verificado en esta ficha | Apache 2.0 | Hugging Face | Alternativa generalista de tamano similar, orientada a instrucciones, sin modo de razonamiento largo |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B | 7,6 B (denso) | No verificado en esta ficha | MIT segun su model card | Hugging Face | Misma familia de destilacion, mayor capacidad y mayor coste de inferencia |
+| opd-teacher-R1Distill-CantorExpansion-step149 | ~1.5B (base) | no disponible | Expansion de Cantor, generacion de datos RL | no disponible | Hugging Face |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | 32K (segun model card del base) | Razonamiento general destilado | MIT (segun model card del base) | Hugging Face |
+| Qwen2-1.5B-Instruct | 1.5B | 32K | Instrucciones generales | Apache 2.0 | Hugging Face |
+| DeepSeek-R1-Distill-Llama-8B | 8B | 32K (segun model card del base) | Razonamiento general destilado | MIT (segun model card del base) | Hugging Face |
 
-La comparacion de rendimiento entre estas alternativas no puede establecerse con los datos disponibles: no hay benchmarks publicados para el checkpoint del paso 149 y la busqueda web no ha aportado ninguna evaluacion independiente.
+Los datos del modelo base y de los comparadores provienen de sus model cards publicas; los de este checkpoint no estan documentados.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se especifica licencia en el repositorio, lo que impide asumir permisos de uso comercial o de redistribucion. Es un riesgo juridico directo para cualquier integracion en produccion.
-- Especializacion extrema: el entrenamiento se limita a 150 pasos sobre prompts de dificultad 0 de un unico entorno. Es esperable una degradacion de las capacidades generales del modelo base y un rendimiento pobre fuera de tareas de expansion de Cantor.
-- Riesgo de alucinacion: al ser un modelo de 1,5 B con razonamiento largo, puede producir cadenas de pensamiento plausibles pero incorrectas, especialmente en pasos intermedios de conversion entre bases.
-- Sobreajuste al formato del entorno: el modelo puede depender de convenciones concretas de los prompts de `CantorExpansion` y fallar ante variaciones de enunciado, idioma o notacion.
-- Idiomas y contexto no documentados: se desconoce la ventana de contexto efectiva tras el ajuste y no hay garantia de comportamiento correcto en castellano ni en otros idiomas.
-- Sin evaluacion publicada: no existen benchmarks, cartas de evaluacion ni pruebas de seguridad asociadas, por lo que no se puede cuantificar su calidad ni sus sesgos.
-- Trazabilidad limitada: la model card solo identifica el proyecto y el grupo de entrenamiento; no se detalla la composicion del dataset ni el proceso de filtrado, lo que dificulta auditar el origen de los datos.
-- Sesgos: no documentados por el autor; los sesgos heredados del modelo base y de los prompts sinteticos del entorno no han sido analizados.
-- Uso responsable: al ser un artefacto de investigacion con cero descargas y sin licencia, conviene tratarlo como material de laboratorio y no como componente de un servicio en explotacion.
+- Modelo de investigacion sin model card completa: no se documentan licencia, idiomas, datos de entrenamiento ni evaluacion.
+- Riesgo alto de sobreajuste a la tarea de expansion de Cantor; su rendimiento fuera de ese dominio es incierto y probablemente degradado respecto al modelo base.
+- Riesgo de alucinacion en las trazas de razonamiento: cualquier dato generado debe verificarse automaticamente antes de usarse en entrenamiento.
+- Checkpoint intermedio (`step149`): no es un modelo final; puede presentar inestabilidad en la calidad de las respuestas.
+- Licencia no disponible: no se puede asumir uso comercial permitido; hay que contactar con el autor o consultar la licencia del modelo base.
+- Idiomas no documentados; el modelo base esta orientado principalmente al ingles.
+- Sesgos conocidos: no documentados, pero hereda los del corpus de entrenamiento del modelo base.
+- Sin garantias de soporte ni mantenimiento; el repositorio tiene un unico autor y muy pocas descargas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/davidheineman/opd-teacher-R1Distill-CantorExpansion-step149
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Proyecto de entrenamiento citado en la model card: `david-heineman/rl-data-opd-teachers-r1-distil` (nombre de proyecto, no se ha localizado una URL publica)
-- Grupo de entrenamiento citado: `opd-teachers-r1-nofilter16-20260929-231458` (identificador interno, sin URL asociada)
-- Busqueda web: no se han encontrado papers, blogs, repositorios ni demos relevantes sobre este modelo; los resultados devueltos por el buscador no guardan ninguna relacion con el modelo y se han descartado.
+- Repositorio de DeepSeek-R1: https://github.com/deepseek-ai/DeepSeek-R1
+- Paper de DeepSeek-R1: https://arxiv.org/abs/2501.12948

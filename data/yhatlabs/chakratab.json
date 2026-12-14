@@ -43,42 +43,10 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "TabArena-Lite",
-      "metric": "Elo (TabArena-Lite, full configuration, 51 datasets)",
-      "value": 1834
-    },
-    {
-      "task": null,
-      "dataset": "TabArena-Lite",
-      "metric": "Elo (TabArena-Lite, medium configuration, 51 datasets)",
-      "value": 1745
+      "dataset": "TabArena",
+      "metric": "Elo (TabArena, all 51 datasets, verified by the TabArena team)",
+      "value": 1904
     }
   ],
-  "sources": [
-    {
-      "title": "yhatlabs (Y-Hat Labs) - Hugging Face",
-      "url": "https://huggingface.co/yhatlabs",
-      "snippet": "Building foundation models for time series and tabular data, and systems that forecast real-world events."
-    },
-    {
-      "title": "yhatlabs/ChakraTS · Hugging Face",
-      "url": "https://huggingface.co/yhatlabs/ChakraTS",
-      "snippet": "Histories shorter than a few seasonal cycles: forecasts are returned, but the intervals will be wide and should be treated accordingly. Classification of events or anomaly detection as such; ChakraTS returns forecast distributions, from which such signals can be derived but which it does not label. Check out ChakraTab model for this usecase."
-    },
-    {
-      "title": "GitHub - yhatlabs/yhatlabs: Y-Hat Labs: benchmark results and ...",
-      "url": "https://github.com/yhatlabs/yhatlabs",
-      "snippet": "Y-Hat Labs: benchmark results and reproduction notebooks for the Chakra models - yhatlabs/yhatlabs"
-    },
-    {
-      "title": "YHat Labs · GitHub",
-      "url": "https://github.com/yhatlabs",
-      "snippet": "Building foundation models for time series and tabular data, and systems that forecast real-world events. - YHat Labs"
-    },
-    {
-      "title": "Chakra: Frontier Data Laboratory",
-      "url": "https://www.chakra.dev/",
-      "snippet": "Deterministic RL environments and trajectory datasets for CUA training. Pixel-perfect multi-layer clones, temporal integrity, automated verifiable task generation."
-    }
-  ]
+  "sources": []
 }

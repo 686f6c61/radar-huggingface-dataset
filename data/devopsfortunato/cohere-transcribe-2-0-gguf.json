@@ -55,7 +55,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 1460,
+  "downloads_30d": 1481,
   "trending_score": 0,
   "parameters": 2147302279,
   "parameters_human": "2.15B",
@@ -72,8 +72,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Haki0x/cohere-transcribe-2.0-GGUF",
+  "renamed_at": "2026-12-14T11:08:56.783Z",
   "benchmarks": [],
   "sources": []
 }

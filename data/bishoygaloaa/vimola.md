@@ -2,105 +2,90 @@
 
 ## Resumen
 
-ViMoLa (Video Motion Language) es un método de generación de vídeo image-to-video desarrollado por Bishoy Galoaa y Sarah Ostadabbas, de Northeastern University, y presentado en la model card como aceptado en WACV 2027. Su objetivo es controlar el movimiento de un vídeo generado mediante lenguaje natural: predice tokens discretos de movimiento a partir del texto y los inyecta en un backbone Wan 2.2 TI2V de 5B parámetros que permanece congelado. No requiere trayectorias, arrastres ni rutas de cámara en inferencia; la única interfaz es el texto y el primer fotograma.
+ViMoLa es un modelo de generación de vídeo condicionada por lenguaje desarrollado por Bishoy Galoaa y Sarah Ostadabbas (Northeastern University), aceptado en WACV 2027. Su propuesta central es predecir tokens discretos de movimiento a partir de una instrucción textual e inyectarlos en un backbone de difusión de vídeo Wan 2.2 TI2V congelado, de modo que el modelo base no se reentrena y el control de movimiento se ejerce mediante adaptadores ligeros.
 
-El modelo es relevante porque separa la descripción semántica del movimiento de la generación visual. En lugar de depender de control geométrico explícito, aprende un espacio discreto de movimiento con un tokenizador VQ-VAE espacial, un transformer texto-movimiento y adaptadores zero-gated sobre Wan 2.2. La model card muestra un ejemplo cualitativo en el que Wan 2.2 apenas genera movimiento ante el prompt “pushing a boulder up a steep hill”, mientras que ViMoLa produce el desplazamiento descrito usando solo texto e imagen.
+El problema que resuelve es concreto: los modelos image-to-video como Wan 2.2 tienden a producir vídeos casi estáticos cuando el prompt describe un movimiento global o de cámara que no está implícito en el primer fotograma. ViMoLa añade una señal de movimiento explícita derivada del texto, sin necesidad de trayectorias, puntos de control ni máscaras en inferencia.
 
-No es un modelo de lenguaje general ni un sistema multimodal de propósito amplio: es un método de investigación para control de movimiento en generación de vídeo. El repositorio de Hugging Face ocupa 4,7 GB, contiene checkpoints en formato PyTorch `.pt` y se distribuye con licencia MIT para los pesos y el código de ViMoLa, aunque el backbone Wan 2.2 y los datasets conservan sus propias licencias.
+Arquitectura: un VQ-VAE espacial de movimiento (tokenizer), un transformer texto-a-movimiento (t2m) y adaptadores zero-gated insertados en Wan 2.2 TI2V-5B. El repositorio de pesos ocupa 4.7 GB y se distribuye bajo licencia MIT, con la salvedad de que el modelo base Wan 2.2 conserva su propia licencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Generación de vídeo image-to-video basada en difusión, con backbone Wan 2.2 TI2V congelado, adaptadores zero-gated, tokenizador VQ-VAE de movimiento espacial y transformer texto-movimiento |
-| Parámetros totales | no disponible (el backbone Wan 2.2 TI2V es de 5B; no se publica el total de ViMoLa con tokenizer, t2m y adaptadores) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica / no disponible (modelo de vídeo; no se especifica ventana de contexto textual ni duración máxima de clip) |
-| Tipos de cuantización | no disponible (solo checkpoints `.pt`; no se documentan variantes GGUF, FP8 o INT8) |
-| Idiomas soportados | inglés (`en`); no se documentan otros idiomas |
-| Licencia | MIT para los pesos y el código de ViMoLa; Wan 2.2 y los datasets conservan sus propias licencias |
-| Formato de pesos | checkpoints PyTorch `.pt` (`tokenizer.pt`, `t2m.pt`, `adapters.pt`); backbone Wan en formato Diffusers |
-| Pipeline | image-to-video |
-| Modelo base | Wan-AI/Wan2.2-TI2V-5B-Diffusers |
-| Desarrolladores | Bishoy Galoaa y Sarah Ostadabbas (Northeastern University) |
-| Tamaño del repositorio | 4,7 GB |
+| Arquitectura | VQ-VAE espacial de movimiento + transformer texto-a-movimiento + adaptadores zero-gated sobre Wan 2.2 TI2V-5B (difusión) |
+| Parametros totales | no disponible (repositorio de pesos de 4.7 GB; el backbone Wan 2.2 TI2V es de 5B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | MIT (pesos y código ViMoLa); Wan 2.2 y los datasets conservan sus licencias |
+| Formato de pesos | checkpoints PyTorch (.pt): tokenizer.pt, t2m.pt, adapters.pt; backbone en formato Diffusers |
 
 ## Arquitectura y entrenamiento
 
-ViMoLa se construye sobre Wan 2.2 TI2V, un backbone de difusión para generación de vídeo a partir de imagen. La propuesta añade tres componentes: un tokenizador VQ-VAE que discretiza el movimiento espacial, un transformer texto-movimiento que predice tokens discretos a partir del prompt y unos adaptadores zero-gated que inyectan esa información en el backbone congelado. De este modo, el entrenamiento se concentra en el espacio de movimiento y en los adaptadores, sin reentrenar el generador base. En inferencia solo se necesitan una imagen inicial y una descripción textual; no se usan trayectorias, puntos de control ni cámaras explícitas.
+ViMoLa se compone de tres piezas. Primero, un VQ-VAE espacial que tokeniza campos de movimiento en un vocabulario discreto de tokens. Segundo, un transformer texto-a-movimiento que traduce la instrucción en lenguaje natural a una secuencia de esos tokens discretos. Tercero, adaptadores con compuerta inicializada a cero (zero-gated) que inyectan la información de movimiento en el backbone Wan 2.2 TI2V-5B, el cual permanece congelado durante el entrenamiento y la inferencia.
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset, la resolución o duración de los clips, ni si se aplicaron técnicas de alineamiento como RLHF o DPO. Tampoco se especifican los pasos de muestreo o el coste computacional del entrenamiento. La innovación principal es el uso de tokens discretos de movimiento como interfaz entre lenguaje y generación de vídeo, junto con la inyección mediante adaptadores en un backbone congelado. El autor recomienda un valor de `--adapter_strength 0.1` para la inferencia.
+La innovación principal es el uso de tokens discretos de movimiento como interfaz entre texto y difusión de vídeo: en lugar de condicionar con trayectorias explícitas, el modelo aprende una representación compacta del movimiento que se puede predecir solo desde el texto. En inferencia no se requieren trayectorias ni anotaciones adicionales: basta con la imagen inicial y el prompt. La model card recomienda un valor de `--adapter_strength` de 0.1, lo que sugiere que la inyección de movimiento debe ser sutil para no degradar la fidelidad visual del backbone. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo image-to-video condicionada por una imagen inicial y un prompt textual en inglés.
-- Control de movimiento guiado por lenguaje mediante tokens discretos, sin trayectorias ni rutas de cámara en inferencia.
-- Predicción de un campo de movimiento a partir del texto, que se inyecta en el backbone Wan 2.2 mediante adaptadores.
-- Experimentación con el tokenizador de movimiento, el transformer texto-movimiento y los adaptadores de forma separada.
-- Ajuste de la intensidad de los adaptadores mediante `adapter_strength`, con 0.1 como valor recomendado.
-- No se documenta soporte de tool calling ni function calling; no es un modelo de lenguaje.
-- No se documenta soporte de agentes, multi-step reasoning ni modos de razonamiento explícito.
-- No se documentan capacidades multilingües; el tag de idioma es únicamente inglés.
-- No se documentan audio, visión general más allá de la imagen de condicionamiento, ni modo thinking.
-- No está orientado a generación de texto, código o matemáticas; su ámbito es la generación de vídeo.
+- Generación de vídeo image-to-video condicionada por texto sobre el backbone Wan 2.2 TI2V.
+- Control de movimiento global derivado del lenguaje (por ejemplo, desplazamientos, acción de empujar, movimiento de cámara implícito en el prompt).
+- Predicción de campos de movimiento a partir de texto mediante tokens discretos.
+- Inyección de movimiento sin trayectorias en inferencia: solo prompt e imagen inicial.
+- Integración con el ecosistema Diffusers y con los pesos oficiales de Wan 2.2 TI2V-5B-Diffusers.
+- Ajuste de intensidad del efecto de movimiento mediante el parámetro `adapter_strength`.
+- Idioma: únicamente inglés según los metadatos del modelo.
+- No se documentan capacidades de tool calling, agentes, audio ni visión más allá del primer fotograma de entrada.
 
 ## Casos de uso
 
-- Previsualización de animáticos y storyboards: se parte de un fotograma clave y se describe la acción para generar un clip de movimiento. Es adecuado porque no exige rigging ni trayectorias, solo imagen y lenguaje, lo que acelera la validación de una secuencia antes de producirla.
-- Generación de B-roll a partir de fotos fijas: una imagen de producto, paisaje o escena se anima con una acción descrita en el prompt. Resulta útil para contenido corto y prototipos visuales, aunque no ofrece control explícito de cámara.
-- Investigación en representaciones discretas de movimiento: los checkpoints `tokenizer.pt`, `t2m.pt` y `adapters.pt` permiten analizar tokens, ablacionar componentes y medir el efecto de los adaptadores sobre un backbone congelado.
-- Docencia y demostraciones técnicas: comparar Wan 2.2 base con ViMoLa usando la misma imagen y el mismo prompt. El ejemplo de la model card sirve para explicar cómo el lenguaje puede inducir movimiento sin trayectorias.
-- Prototipado de efectos visuales y animación: generar borradores de movimiento para una escena a partir de un frame y decidir si merece un render final. Es adecuado para exploración creativa, no como sustituto de simulación física.
-- Evaluación de pipelines image-to-video: integrar el modelo en Diffusers, probar `adapter_strength` y medir consumo de VRAM, latencia y calidad perceptual en un entorno controlado.
-- Generación de clips divulgativos: animar una ilustración educativa con una acción simple descrita en inglés, con revisión humana posterior para evitar artefactos o incoherencias.
-- Exploración creativa iterativa: mantener una misma imagen inicial e ir cambiando el prompt para obtener variantes de movimiento. La interfaz exclusivamente textual simplifica la iteración frente a sistemas que requieren control geométrico.
+- Prototipado de vídeo generativo con control de movimiento: un estudio puede partir de un fotograma y un prompt para obtener una animación con desplazamiento explícito, usando ViMoLa como capa sobre Wan 2.2 sin reentrenar el backbone.
+- Investigación en representaciones discretas de movimiento: el tokenizer VQ-VAE y el transformer t2m sirven como base para experimentos sobre tokenización de movimiento y su alineación con lenguaje.
+- Generación de clips para previsualización de guiones: a partir de un keyframe y una descripción de acción, generar un clip corto que muestre el movimiento descrito antes de producir el plano final.
+- Animación de ilustraciones o fotografías con acción dirigida por texto: por ejemplo, animar una imagen fija con la instrucción de que un objeto se desplace, aprovechando que no hacen falta trayectorias manuales.
+- Docencia y demostraciones de modelos de difusión de vídeo: el repositorio incluye scripts de descarga de pesos e inferencia (`scripts/infer.sh`), lo que facilita reproducir el ejemplo del teaser con una sola GPU.
+- Comparación de métodos de control de movimiento: al ser un adaptador sobre un backbone congelado, permite aislar el efecto de la señal de movimiento frente a Wan 2.2 sin adaptadores con el mismo prompt y primer fotograma.
+- Base para investigación en edición de vídeo: los campos de movimiento predichos pueden reutilizarse como señal auxiliar en pipelines de edición o retargeting, aunque esto requeriría trabajo adicional no documentado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| MMLU, HumanEval, GSM8K | no aplica (modelo de vídeo) |
-| Benchmarks cuantitativos de vídeo o movimiento | no disponible |
-
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente una comparación cualitativa mediante un teaser: con el mismo prompt y el mismo primer fotograma, Wan 2.2 permanece casi estático y ViMoLa genera el movimiento de subida descrito. No se proporcionan métricas de calidad, coherencia temporal, fidelidad al prompt ni coste computacional.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente presenta una comparación cualitativa en el teaser (mismo prompt y primer fotograma: Wan 2.2 permanece casi estático frente a ViMoLa, que produce el movimiento de subida descrito en el texto), sin métricas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no publicada. Como referencia de orden de magnitud, 5B parámetros en FP16 ocupan aproximadamente 10 GB solo en pesos; el pipeline de vídeo añade latentes, atención y VAE. Una estimación orientativa de 24 GB o más es razonable, pero no está confirmada por los autores.
-- GPU recomendadas: A100 o H100 para experimentación; RTX 4090 o RTX 3090 de 24 GB como opción consumer orientativa. No hay validación publicada de estos entornos.
-- ¿Cabe en consumer GPU? No confirmado. Con 24 GB podría intentarse, pero el repositorio no documenta cuantización ni recetas de bajo VRAM; las GPU de 8-12 GB son probablemente insuficientes.
-- Opciones de despliegue: Diffusers y los scripts del repositorio (`scripts/infer.sh`). No se documentan vLLM, llama.cpp, Ollama ni TGI; no son herramientas aplicables a este tipo de modelo de vídeo.
-- Latencia y throughput: no disponibles. Dependen de la GPU, la resolución, la duración del clip y el número de pasos de muestreo, y no hay cifras publicadas.
-- Almacenamiento: el repositorio de ViMoLa ocupa 4,7 GB; el backbone Wan 2.2 TI2V 5B se descarga aparte desde su propio repositorio.
+- VRAM estimada para inferencia: no disponible de forma explícita. El backbone Wan 2.2 TI2V-5B es un modelo de difusión de 5B parámetros, por lo que se requiere una GPU con memoria suficiente para difusión de vídeo; el repositorio de ViMoLa añade 4.7 GB de checkpoints.
+- GPU recomendadas: no especificadas en la información disponible; por el tamaño del backbone, se espera el uso de GPUs de centro de datos (A100, H100) o GPUs de consumo de gama alta con suficiente VRAM.
+- ¿Cabe en GPU de consumo? No confirmado en la documentación; depende de la VRAM del backbone Wan 2.2 TI2V-5B y de la resolución y duración del vídeo.
+- Opciones de despliegue: scripts oficiales del repositorio (`scripts/download_weights.py`, `scripts/infer.sh`) sobre Diffusers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusión de vídeo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ViMoLa | backbone de 5B más adaptadores; total no disponible | no aplica | sin benchmarks; control de movimiento por texto | MIT para ViMoLa; Wan 2.2 conserva su licencia | Hugging Face, 0 descargas y 1 like en la información consultada; no desplegado por Inference Providers |
-| Wan-AI/Wan2.2-TI2V-5B-Diffusers | 5B | no aplica | modelo base image-to-video; en el teaser cualitativo queda casi estático con el prompt de ejemplo | licencia propia de Wan 2.2, no detallada en la información | Hugging Face |
-| Otros modelos image-to-video | no disponible | no disponible | no disponible | no disponible | no se han identificado alternativas con datos verificables en la información proporcionada |
+| Modelo | Tipo | Parametros | Contexto / duracion | Control de movimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ViMoLa | Adaptador sobre difusión de vídeo | Backbone 5B + adaptadores (tamano no disponible) | no disponible | Tokens discretos de movimiento desde texto, sin trayectorias | MIT (ViMoLa); Wan 2.2 aparte | Hugging Face y GitHub |
+| Wan 2.2 TI2V-5B | Difusión image-to-video | 5B | no disponible | Solo prompt e imagen; tendencia a movimiento estático según el teaser | Licencia propia de Wan | Hugging Face |
+| Alternativas de image-to-video con control de movimiento | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa con otros sistemas de generación de vídeo condicionada por movimiento no está disponible. La única comparación directa documentada es cualitativa, frente al backbone Wan 2.2 sin adaptadores.
+No se dispone en la información proporcionada de datos cuantitativos que permitan comparar ViMoLa con otros métodos de control de movimiento (por ejemplo, enfoques basados en trayectorias) más allá del backbone Wan 2.2.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación con 0 descargas y 1 like en el momento de la consulta; no hay validación externa ni resultados reproducidos por terceros.
-- No se han publicado benchmarks cuantitativos de calidad de vídeo, fidelidad al prompt, coherencia temporal o control de movimiento.
-- El control es semántico: no hay trayectorias, puntos de arrastre ni rutas de cámara. Movimientos complejos, precisos o físicamente exigentes pueden no obedecer al texto.
-- El autor recomienda `adapter_strength 0.1`; no se documenta el comportamiento con otros valores ni los riesgos de saturación o artefactos.
-- Riesgo de artefactos visuales, incoherencia entre fotogramas y movimiento no físico; no es un simulador físico ni una herramienta de producción validada.
-- No se documentan sesgos específicos. Al heredar el backbone Wan 2.2, puede reproducir sesgos presentes en sus datos de entrenamiento, que no se detallan.
-- Solo se declara inglés; no hay soporte documentado para prompts en castellano u otros idiomas.
-- La licencia MIT cubre los pesos y el código de ViMoLa, pero no necesariamente el backbone Wan 2.2 ni los datasets utilizados. Es necesario revisar las licencias de terceros antes de un uso comercial.
-- Los checkpoints se distribuyen como archivos `.pt`; no hay versiones safetensors ni variantes cuantizadas documentadas. Deben cargarse solo desde fuentes fiables.
-- No hay información sobre duración máxima de clip, resolución de salida, número de pasos de muestreo ni latencia, lo que dificulta planificar un despliegue en producción.
+- Solo se declara soporte de inglés; el rendimiento en otros idiomas no está documentado.
+- El efecto de movimiento depende del parámetro `adapter_strength` (se recomienda 0.1); valores altos podrían degradar la calidad visual, aunque no se cuantifica.
+- La evaluación presentada es cualitativa (un ejemplo en el teaser); no hay métricas de fidelidad, consistencia temporal ni alineación texto-movimiento publicadas en la información disponible.
+- Riesgo de que el movimiento predicho no coincida con la física o la semántica esperada en escenas complejas; no se documentan análisis de fallos.
+- La licencia MIT cubre los pesos y el código de ViMoLa, pero el uso comercial requiere revisar también la licencia de Wan 2.2 y de los datasets empleados.
+- El modelo requiere descargar el backbone Wan 2.2 TI2V-5B-Diffusers por separado, lo que añade requisitos de almacenamiento y VRAM.
+- Modelo de investigación con 0 descargas y 1 like en el momento de la consulta; no hay evidencia de uso en producción.
+- No se documentan sesgos específicos; al ser un modelo de vídeo, puede reproducir sesgos presentes en los datos de entrenamiento del backbone y del tokenizer.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bishoygaloaa/ViMoLa
-- Repositorio de código: https://github.com/ostadabbas/ViMoLa
-- Modelo base Wan 2.2 TI2V 5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
+- Paper (arXiv): https://arxiv.org/abs/2610.25595
+- PDF del paper: https://arxiv.org/pdf/2610.25595
+- Código en GitHub: https://github.com/ostadabbas/ViMoLa
+- Modelo base Wan 2.2 TI2V-5B-Diffusers: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
 - Conferencia WACV 2027: https://wacv2027.thecvf.com/
-- Perfil del autor en Hugging Face: https://huggingface.co/bishoygaloaa
-- Paper: no disponible en la información proporcionada.

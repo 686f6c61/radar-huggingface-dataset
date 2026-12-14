@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "itsjustrohitch/mini-rohit-smollm2-135m-gguf",
+  "slug": "itsjustrohitch-mini-rohit-smollm2-135m-gguf",
+  "author": "itsjustrohitch",
+  "url": "https://huggingface.co/itsjustrohitch/mini-rohit-smollm2-135m-gguf",
+  "created_at": "2026-12-14T08:19:40.000Z",
+  "updated_at": "2026-12-14T08:24:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 134515008,
+  "parameters_human": "134.5M",
+  "storage_bytes": 105454016,
+  "storage_human": "105 MB",
+  "context_length": 8192,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

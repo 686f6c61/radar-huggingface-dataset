@@ -2,102 +2,105 @@
 
 ## Resumen
 
-SDXL Refiner 1.0 ConvRot es una versión cuantizada del modelo de difusión Stability AI SDXL Refiner 1.0, publicada por el usuario SUSSYEATING en Hugging Face. Se distribuye como checkpoints single-file en formato safetensors listos para cargar directamente en ComfyUI, con tres niveles de precisión: INT8, INT6 (W6A8) e INT4 (W4A8). El objetivo es reducir el peso en disco y la huella de memoria del refiner sin degradar de forma apreciable la calidad de imagen respecto al modelo original en FP16.
+SDXL Refiner 1.0 ConvRot es una familia de checkpoints cuantizados de un solo archivo derivados de stabilityai/stable-diffusion-xl-refiner-1.0, el modelo de refinado de la familia Stable Diffusion XL publicado por Stability AI. La publica el usuario SUSSYEATING y su proposito es reducir el peso en disco y el coste de inferencia del refiner manteniendo una fidelidad visual alta respecto al modelo original en FP16. Incluye tres variantes (INT8, INT6 y INT4) empaquetadas como archivos safetensors que se cargan directamente en ComfyUI.
 
-El modelo base, SDXL Refiner 1.0, es el módulo de refinado de la familia Stable Diffusion XL: se emplea en la segunda fase del pipeline de generación, refinando los latentes producidos por SDXL Base para mejorar detalle y coherencia a alta resolución (1024x1024). Esta versión mantiene las capas Conv2d, los codificadores de texto (CLIP-L y OpenCLIP-G) y el VAE sin cuantizar en FP16, y solo cuantiza las capas lineales del UNet mediante la técnica ConvRot, ejecutable con los kernels nativos de ComfyUI (comfy-kitchen).
+El modelo resuelve un problema practico: el refiner de SDXL ocupa unos 6,08 GB en FP16 y exige una GPU con memoria suficiente para convivir con el modelo base durante el handoff. Estas versiones reducen el tamano hasta un 33,9 % (4,02 GB en INT4) y se ejecutan con los kernels nativos `comfy-kitchen` de ComfyUI, sin nodos adicionales. La cuantizacion se aplica solo a las capas lineales de la U-Net; las convoluciones, el text encoder y el VAE se mantienen en FP16.
 
-La relevancia práctica es doble: por un lado, reduce el tamaño del checkpoint de 6,08 GB (FP16) a 4,64 GB (INT8), 4,37 GB (INT6) y 4,02 GB (INT4); por otro, el autor reporta métricas de similitud muy altas frente al original (SSIM de 0,9928 en INT8 y PSNR de 43,72 dB), lo que convierte a esta variante en una opción viable para entornos con VRAM ajustada que quieran mantener el flujo Base+Refiner en ComfyUI.
+Es relevante para quienes despliegan pipelines SDXL en hardware con VRAM limitada o quieren acelerar el refinado sin reentrenar ni convertir formatos. La fidelidad medida es muy alta en INT8 e INT6 (SSIM superior a 0,99 respecto a FP16) y algo menor en INT4 (SSIM medio de 0,9766), lo que permite elegir el nivel de compresion segun la tolerancia a artefactos. La licencia es CreativeML Open RAIL++-M, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusión (SDXL Refiner 1.0) con capas lineales cuantizadas ConvRot; Conv2d, text encoders y VAE en FP16 |
+| Arquitectura | U-Net de difusion (SDXL Refiner 1.0) con capas lineales cuantizadas; convoluciones, text encoder y VAE en FP16 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | INT8 (W8A8), INT6 (W6A8), INT4 (W4A8 asimétrico) |
-| Idiomas soportados | no disponible (modelo texto-a-imagen; los prompts dependen de CLIP-L y OpenCLIP-G) |
+| Longitud de contexto | no aplica (modelo de imagen; resolucion nativa 1024x1024) |
+| Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`) |
+| Idiomas soportados | no disponible (prompts en lenguaje natural, principalmente ingles) |
 | Licencia | CreativeML Open RAIL++-M (openrail++) |
-| Formato de pesos | safetensors (single-file, diffusion-single-file) |
-
-Tamaños de checkpoint publicados:
-
-| Nivel de precisión | Archivo | Tamaño | Lineales cuantizadas |
-|---|---|---|---|
-| INT8 ConvRot | `sdxl-refiner-1.0-int8-convrot.safetensors` | 4,64 GB (-23,6 %) | 484 / 484 INT8 |
-| INT6 ConvRot | `sdxl-refiner-1.0-int6-convrot.safetensors` | 4,37 GB (-28,0 %) | 483 / 484 INT6 (W6A8) + 1 INT8 |
-| INT4 ConvRot | `sdxl-refiner-1.0-int4-convrot.safetensors` | 4,02 GB (-33,9 %) | 483 / 484 INT4 (W4A8) + 1 INT8 |
+| Formato de pesos | safetensors de un solo archivo (diffusion-single-file) |
+| Tamano en disco | 4,64 GB (INT8), 4,37 GB (INT6), 4,02 GB (INT4); FP16 de referencia: 6,08 GB |
+| Modelo base | stabilityai/stable-diffusion-xl-refiner-1.0 |
+| Pipeline | image-to-image |
+| Compatibilidad | ComfyUI >= v0.45.0 con GPU CUDA y kernels `comfy-kitchen` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización post-entrenamiento del SDXL Refiner 1.0 de Stability AI. No se ha reentrenado: se parte de los pesos originales en FP16 y se aplica la técnica ConvRot sobre las capas lineales del UNet. Las capas convolucionales (Conv2d), los dos codificadores de texto (CLIP-L y OpenCLIP-G) y el VAE permanecen en FP16, de modo que la pérdida de calidad se concentra únicamente en las transformaciones lineales del UNet.
+El modelo original es el refiner de SDXL: una U-Net de difusion que opera sobre latentes y se usa en la segunda fase de un pipeline de dos etapas, recibiendo la salida del modelo base en un punto de handoff (por ejemplo, al 80 % del proceso de muestreo) y completando los pasos restantes. Esta publicacion no entrena ni afina el modelo: aplica cuantizacion post-entrenamiento con una tecnica denominada ConvRot sobre los pesos del refiner. Las capas convolucionales, el text encoder y el VAE se conservan en FP16, de modo que el ruido introducido se concentra en las proyecciones lineales.
 
-ConvRot produce checkpoints ejecutables con los kernels nativos `comfy-kitchen` integrados en ComfyUI (versión >= v0.45.0), sin necesidad de nodos personalizados ni desempaquetado previo. En el caso del Refiner se conserva una clave de detección de arquitectura en ConvRot INT8 para que el nodo `Load Checkpoint` de ComfyUI identifique correctamente la arquitectura Refiner. El autor no detalla en la model card la composición del dataset de entrenamiento original ni el proceso de alineación del modelo base, por lo que esa información debe consultarse en la model card de stabilityai/stable-diffusion-xl-refiner-1.0.
+No se detallan en la informacion disponible los datos de entrenamiento originales (numero de tokens, composicion del dataset ni uso de RLHF), ya que corresponden a Stability AI y no se reproducen en esta model card. La innovacion tecnica de esta version es el esquema de cuantizacion: tres niveles con precisiones de pesos y activaciones distintas (W8A8 tensorwise, W6A8 e W4A8 asimetrico), empaquetados como single-file para carga nativa en ComfyUI. El autor proporciona informes de metricas por variante en formato JSON dentro del repositorio.
 
 ## Capacidades
 
-- Refinado de imágenes en pipeline image-to-image: recibe latentes generados por SDXL Base y mejora detalle y coherencia a 1024x1024.
-- Generación de imagen condicionada por texto a través del pipeline completo Base+Refiner (handoff típico en el paso 0,8 de 40 pasos).
-- Compatibilidad directa con ComfyUI mediante el nodo `Load Checkpoint` estándar (ComfyUI >= v0.45.0).
-- Tres niveles de precisión seleccionables según el compromiso calidad/VRAM.
-- Ejecución con kernels CUDA nativos de ComfyUI (comfy-kitchen), sin nodos extra.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje: es un modelo de difusión de imagen.
+- Refinado de imagenes en pipelines SDXL de dos etapas (base + refiner) con handoff configurable.
+- Generacion y mejora de detalle en imagenes de 1024x1024 a partir de latentes del modelo base.
+- Ejecucion nativa en ComfyUI mediante el nodo `Load Checkpoint`, sin nodos personalizados.
+- Tres niveles de compresion seleccionables segun el equilibrio deseado entre VRAM y fidelidad.
+- Compatibilidad con flujos image-to-image y con el resto del ecosistema SDXL (LoRAs, controlnets y samplers habituales, sujeto a validacion).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de audio o video.
+- Capacidades multilingues limitadas al text encoder de SDXL; la model card no documenta idiomas soportados.
 
 ## Casos de uso
 
-- Refinado de alta resolución en flujos SDXL Base+Refiner: se carga el checkpoint INT8 en `ComfyUI/models/checkpoints/` y se conecta como segunda etapa tras el Base, aprovechando el handoff en el paso 0,8 para obtener imágenes de 1024x1024 con mayor detalle.
-- Despliegue en GPUs con VRAM limitada: la variante INT4 (4,02 GB) reduce la huella del refiner un 33,9 % frente a FP16, lo que permite mantener el pipeline completo en tarjetas de gama media.
-- Entornos de producción con almacenamiento restringido: los tres checkpoints pesan entre 4,02 y 4,64 GB, lo que facilita alojar varias variantes en un mismo servidor o contenedor.
-- Iteración rápida en estudios de ilustración: la velocidad reportada de 0,53-0,57 s por imagen (en caliente) permite probar variaciones de prompt y semilla con retroalimentación casi inmediata.
-- Automatización de pipelines de generación de imágenes por lotes: al ser un single-file safetensors compatible con ComfyUI estándar, se integra en flujos headless o scripts de automatización sin dependencias adicionales.
-- Evaluación comparativa de cuantizaciones: las métricas publicadas (cosine, SSIM, PSNR) permiten elegir el nivel de precisión adecuado según el requisito de fidelidad frente al original FP16.
+- Refinado en produccion con VRAM ajustada: usar la variante INT8 en una GPU de 8-12 GB permite ejecutar el pipeline base + refiner con menos presion de memoria que el FP16, manteniendo SSIM medio de 0,9928 frente al original.
+- Iteracion rapida en ComfyUI: cargar el checkpoint INT6 directamente con `Load Checkpoint` reduce el tiempo de carga y el uso de disco sin cambiar el grafo existente.
+- Despliegue en servidores multiusuario: la variante INT4 (4,02 GB) permite alojar mas instancias concurrentes por GPU, a costa de un PSNR medio de 37,68 dB y artefactos mas visibles en texturas finas.
+- Prototipado de pipelines de imagen: comparar las tres variantes con los JSON de metricas del repositorio para elegir el nivel de cuantizacion adecuado antes de fijar la configuracion definitiva.
+- Generacion de arte conceptual y assets: usar el refiner para mejorar detalle en caras, manos y materiales tras la pasada del modelo base.
+- Automatizacion por lotes: integrar el checkpoint en scripts que renderizan muchas imagenes con presupuesto de memoria fijo, aprovechando que el formato single-file simplifica la gestion de artefactos.
+- Educacion y demostraciones: mostrar el efecto de la cuantizacion en difusion con ejemplos visuales comparativos incluidos en el repositorio.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre 8 prompts a 1024x1024 en ComfyUI v0.45.3, comparada contra el SDXL Refiner 1.0 sin cuantizar en FP16. Referencia BF16 sin cuantizar frente a FP16: cosine 0,99991 (mín. 0,99987), SSIM 0,99072 (mín. 0,98573), PSNR 42,85 dB (mín. 39,97 dB).
+Mediciones del autor sobre RTX PRO 6000 Blackwell (96 GB), 8 prompts a 1024x1024, comparadas con el refiner FP16 sin cuantizar:
 
-| Nivel de precisión | Cosine media / mín. | SSIM media / mín. | PSNR media / mín. | Velocidad en caliente |
+| Variante | Cosine medio / min | SSIM medio / min | PSNR medio / min | Tiempo caliente por imagen |
 |---|---|---|---|---|
-| INT8 ConvRot | 0,99992 / 0,99985 | 0,99280 / 0,98939 | 43,72 / 41,02 dB | 0,53 s/imagen |
-| INT6 ConvRot | 0,99985 / 0,99973 | 0,99041 / 0,98686 | 42,08 / 40,52 dB | 0,56 s/imagen |
-| INT4 ConvRot | 0,99904 / 0,99849 | 0,97662 / 0,96690 | 37,68 / 35,40 dB | 0,57 s/imagen |
+| FP16 (referencia) | ref | ref | ref | 0,56 s |
+| BF16 | 0,99991 / 0,99987 | 0,99072 / 0,98573 | 42,85 / 39,97 dB | 0,56 s |
+| INT8 ConvRot | 0,99992 / 0,99985 | 0,99280 / 0,98939 | 43,72 / 41,02 dB | 0,53 s |
+| INT6 ConvRot | 0,99985 / 0,99973 | 0,99041 / 0,98686 | 42,08 / 40,52 dB | 0,56 s |
+| INT4 ConvRot | 0,99904 / 0,99849 | 0,97662 / 0,96690 | 37,68 / 35,40 dB | 0,57 s |
 
-No se han publicado resultados de benchmarks estándar de calidad de imagen (FID, CLIP score) en la información disponible.
+No se han publicado resultados de benchmarks estandar de generacion de imagen (FID, CLIP score) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño de checkpoint orientativo es de 4,64 GB (INT8), 4,37 GB (INT6) y 4,02 GB (INT4), a lo que hay que sumar el VAE, los text encoders en FP16 y los latentes del pipeline.
-- GPU recomendadas: no especificadas por el autor; por tamaño de checkpoint, tarjetas consumer con 8 GB o más de VRAM son el objetivo razonable, y A100/H100 para despliegues de mayor volumen.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas de 8 GB o superior, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: ComfyUI >= v0.45.0 con kernels nativos comfy-kitchen; no se mencionan otros backends (vLLM, llama.cpp, TGI no aplican a este tipo de modelo).
-- Latencia y throughput: 0,53 s/imagen (INT8), 0,56 s/imagen (INT6) y 0,57 s/imagen (INT4) en caliente, según las mediciones del autor en ComfyUI v0.45.3.
+- VRAM estimada: no disponible de forma explicita; el checkpoint ocupa entre 4,02 y 4,64 GB en disco y requiere ademas el modelo base y el VAE en memoria durante el handoff.
+- GPU recomendadas: el autor valida en RTX PRO 6000 Blackwell (96 GB); cualquier GPU CUDA con memoria suficiente para base + refiner deberia funcionar.
+- Cabe en GPU de consumo: previsiblemente en RTX 3090/4090 (24 GB) y en tarjetas de 12-16 GB si se combina con un base cuantizado, aunque no hay datos confirmados.
+- Despliegue: ComfyUI >= v0.45.0 con kernels `comfy-kitchen`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a difusion).
+- Latencia: 0,53-0,57 s por imagen en caliente en la GPU de referencia, practicamente identica al FP16 (0,56 s).
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Cuantización | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano | Fidelidad vs FP16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SDXL Refiner 1.0 ConvRot (este) | Refiner SDXL cuantizado | 4,02-4,64 GB | INT8 / INT6 / INT4 | Open RAIL++-M | Hugging Face, ComfyUI |
-| stabilityai/stable-diffusion-xl-refiner-1.0 | Refiner SDXL original | ~6,08 GB FP16 | FP16 | Open RAIL++-M | Hugging Face, diffusers, ComfyUI |
-| SUSSYEATING/SDXL-Base-1.0-ConvRot | Base SDXL cuantizado | no disponible | ConvRot | Open RAIL++-M | Hugging Face |
-| SUSSYEATING/SDXL-Turbo-ConvRot | Turbo SDXL cuantizado | no disponible | ConvRot | Stability AI Community License | Hugging Face |
+| SDXL Refiner 1.0 ConvRot INT8 | Cuantizado | 4,64 GB | SSIM 0,9928 | Open RAIL++-M | Hugging Face |
+| SDXL Refiner 1.0 ConvRot INT6 | Cuantizado | 4,37 GB | SSIM 0,9904 | Open RAIL++-M | Hugging Face |
+| SDXL Refiner 1.0 ConvRot INT4 | Cuantizado | 4,02 GB | SSIM 0,9766 | Open RAIL++-M | Hugging Face |
+| stabilityai/stable-diffusion-xl-refiner-1.0 | FP16 original | 6,08 GB | referencia | Open RAIL++-M | Hugging Face |
+| SUSSYEATING/SDXL-Base-1.0-ConvRot | Cuantizado (base) | no disponible | no disponible | Open RAIL++-M | Hugging Face |
+| SUSSYEATING/SDXL-Lightning-ConvRot | Cuantizado (Lightning) | no disponible | no disponible | Open RAIL++-M | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un modelo de refinado, no un generador autónomo: requiere un modelo Base (SDXL Base 1.0 o compatible) para producir latentes de partida.
-- La cuantización introduce pérdida de fidelidad respecto al FP16; la variante INT4 es la que más se aleja (SSIM 0,97662, PSNR 37,68 dB), por lo que conviene reservarla para casos donde el ahorro de VRAM prime sobre la fidelidad.
-- No se han publicado evaluaciones con métricas estándar de calidad de imagen (FID, CLIP score), solo similitud frente al original.
-- Licencia CreativeML Open RAIL++-M: incluye restricciones de uso (cláusulas de uso aceptable) que deben revisarse antes de un despliegue comercial; es obligatorio redistribuir `LICENSE.md` y `NOTICE` junto con el modelo.
-- El modelo es un derivado del SDXL Refiner 1.0 de Stability AI; los sesgos del modelo original se heredan y no se documentan en esta ficha.
-- Requiere ComfyUI >= v0.45.0 para cargar los checkpoints con los kernels nativos; versiones anteriores no son compatibles.
-- No se dispone de información sobre idiomas soportados ni sobre el comportamiento multilingüe de los prompts más allá de lo que ofrecen CLIP-L y OpenCLIP-G.
+- La cuantizacion INT4 introduce perdida de fidelidad medible (SSIM medio 0,9766, PSNR 37,68 dB); puede producir artefactos en texturas finas y detalles pequenos.
+- Requiere ComfyUI >= v0.45.0 y una GPU CUDA con kernels `comfy-kitchen`; no funciona en CPU ni en versiones antiguas.
+- Solo se cuantizan las capas lineales; el ahorro de VRAM es menor que el ahorro en disco, ya que convoluciones, text encoder y VAE siguen en FP16.
+- No hay datos publicados sobre sesgos, alucinacion visual ni comportamiento en idiomas distintos del ingles.
+- Licencia Open RAIL++-M con restricciones de uso basadas en casos de uso; toda redistribucion debe incluir LICENSE.md y NOTICE.
+- El repositorio tiene 0 likes y 260 descargas, por lo que la validacion de la comunidad es escasa.
+- No se documentan resultados con LoRAs, controlnets ni otros samplers; la compatibilidad con el ecosistema SDXL no esta verificada por el autor.
+- El modelo es exclusivamente de refinado; no sustituye al modelo base en la primera fase del pipeline.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SUSSYEATING/SDXL-Refiner-1.0-ConvRot
+- Hugging Face: https://huggingface.co/SUSSYEATING/SDXL-Refiner-1.0-ConvRot
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-refiner-1.0
-- Repositorio relacionado SDXL Base ConvRot: https://huggingface.co/SUSSYEATING/SDXL-Base-1.0-ConvRot
-- Repositorio relacionado SDXL Lightning ConvRot: https://huggingface.co/SUSSYEATING/SDXL-Lightning-ConvRot
-- Repositorio relacionado SDXL Turbo ConvRot: https://huggingface.co/SUSSYEATING/SDXL-Turbo-ConvRot
-- Licencia (CreativeML Open RAIL++-M): https://huggingface.co/SUSSYEATING/SDXL-Refiner-1.0-ConvRot/blob/main/LICENSE.md
-- Atribuciones: https://huggingface.co/SUSSYEATING/SDXL-Refiner-1.0-ConvRot/blob/main/NOTICE
+- Repositorio relacionado (base): https://huggingface.co/SUSSYEATING/SDXL-Base-1.0-ConvRot
+- Repositorio relacionado (Lightning): https://huggingface.co/SUSSYEATING/SDXL-Lightning-ConvRot
+- Licencia: https://huggingface.co/SUSSYEATING/SDXL-Refiner-1.0-ConvRot/blob/main/LICENSE.md
+- Aviso de atribucion: https://huggingface.co/SUSSYEATING/SDXL-Refiner-1.0-ConvRot/blob/main/NOTICE

@@ -2,93 +2,91 @@
 
 ## Resumen
 
-`iLOVE2D/rare_sync` no es un modelo de lenguaje: es un repositorio de datos (dataset) publicado en Hugging Face, alojado en formato Parquet, de aproximadamente 0,1 GB y con acceso restringido (gated). Sus etiquetas lo sitúan en el dominio de las enfermedades raras: notas clínicas sintéticas (`synthetic`, `clinical-notes`), fenotipado con terminología HPO (`phenotype`, `HPO`), priorización de genes (`gene-prioritization`) y diagnóstico diferencial (`differential-diagnosis`). El autor es el usuario `iLOVE2D`, sin métricas de adopción (0 descargas, 0 likes en el momento de la consulta) y con licencia `other`, cuyos términos concretos no se detallan en la información disponible.
+`iLOVE2D/rare_sync` es un dataset publicado en Hugging Face por el usuario iLOVE2D, orientado al ambito de las enfermedades raras. Segun sus etiquetas, contiene notas clinicas sinteticas, anotaciones de fenotipo basadas en la ontologia HPO (Human Phenotype Ontology), informacion para priorizacion de genes y material para diagnostico diferencial. El formato de distribucion es Parquet y el idioma declarado es unicamente el ingles.
 
-El interés del recurso está en el hueco que cubre: los corpus clínicos reales con fenotipos HPO y diagnósticos de enfermedades raras están fuertemente restringidos por privacidad (HIPAA/GDPR), por lo que la generación de notas clínicas sintéticas con anotación fenotípica es una vía habitual para entrenar y evaluar sistemas de apoyo al diagnóstico sin exponer datos de pacientes. La ficha que sigue describe el repositorio con la estructura habitual de un modelo, indicando explícitamente qué campos no son aplicables o no están publicados.
+No se trata de un modelo de lenguaje sino de un conjunto de datos: no dispone de pipeline asociado, no publica arquitectura, parametros ni ventana de contexto. Su relevancia potencial reside en el nicho que cubre, ya que los corpus clinicos abiertos con anotacion fenotipica detallada y orientados a enfermedades raras son escasos, y este tipo de recursos habilita el entrenamiento y la evaluacion de sistemas de apoyo al diagnostico genetico.
 
-Advertencia metodológica: la información proporcionada no incluye model card, esquema de columnas, número de registros, proceso de generación ni evaluación de fidelidad clínica. Cualquier uso en investigación requiere inspeccionar el repositorio tras aceptar las condiciones de acceso y validar la calidad y los sesgos del corpus sintético.
+El repositorio es de acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia figura como "other", sin que la informacion disponible detalle los terminos concretos. El tamano del repositorio es de aproximadamente 0,1 GB y no registra descargas ni interacciones en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplica (repositorio de datos, no modelo neuronal) |
-| Parametros totales | no aplica |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica (dataset orientado a notas clínicas; longitud de documento no publicada) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | en (inglés) |
-| Licencia | other (términos no detallados; acceso gated con aceptación de condiciones) |
-| Formato de pesos | no aplica; datos en Parquet |
-| Tamano del repositorio | ~0,1 GB |
-| Dominio | enfermedades raras, fenotipo HPO, notas clínicas sintéticas, priorización de genes, diagnóstico diferencial |
-| Pipeline declarado | no disponible |
+| Arquitectura | no disponible (no es un modelo, es un dataset) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | other (terminos no detallados) |
+| Formato de pesos | Parquet |
+| Tamano del repositorio | 0,1 GB |
+| Acceso | restringido (gated) |
 | Descargas / likes | 0 / 0 |
-| Fecha de creacion / actualizacion | 2026-10-22 / 2026-10-22 |
-| Region | us |
+| Fecha de creacion | 2026-10-22 |
+| Ultima actualizacion | 2026-11-22 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre arquitectura, proceso de generación ni pipeline de entrenamiento, porque el artefacto no es un modelo entrenado sino un conjunto de datos. Las etiquetas del repositorio indican que el contenido son notas clínicas sintéticas en inglés, con anotaciones fenotípicas en terminología HPO y campos orientados a priorización de genes y diagnóstico diferencial, serializadas en Parquet.
+No aplica en el sentido habitual: el artefacto es un dataset, no un modelo entrenado. La informacion disponible no especifica el esquema de columnas, el numero de registros, la procedencia de las notas clinicas ni el metodo de sintesis empleado. Las etiquetas indican que las notas clinicas son sinteticas, lo que sugiere generacion artificial del texto clinico, pero no se detalla el proceso de generacion, la validacion clinica posterior ni el grado de realismo o fidelidad de las muestras.
 
-Tampoco se documentan el número de registros, el esquema de columnas, la distribución de enfermedades raras cubiertas, el generador utilizado (modelo, prompts o reglas) ni si existió validación por clínicos o contraste con ontologías de referencia como OMIM, Orphanet u HPO. Sin esa información no es posible evaluar la fidelidad biomédica, la diversidad de casos ni el riesgo de artefactos de generación.
+Tampoco se documenta como se realizo la anotacion fenotipica con terminos HPO, si se uso anotacion automatica, manual o mixta, ni como se construyeron las etiquetas de priorizacion de genes. La ausencia de una model card detallada impide evaluar la calidad, la cobertura de enfermedades raras representadas o el posible sesgo de seleccion del corpus.
 
 ## Capacidades
 
-- Almacenamiento de notas clínicas sintéticas en inglés con estructura tabular (Parquet) apta para pipelines de datos.
-- Anotación fenotípica mediante términos HPO, según las etiquetas del repositorio.
-- Soporte declarado para tareas de priorización de genes.
-- Soporte declarado para escenarios de diagnóstico diferencial.
-- Corpus en un único idioma (inglés).
-- No incluye tool calling, agentes, visión, audio ni modo de razonamiento: son capacidades de modelo, no de un dataset.
+- Almacenamiento de notas clinicas sinteticas en ingles en formato Parquet.
+- Anotacion de fenotipos mediante terminos de la ontologia HPO.
+- Material para tareas de priorizacion de genes candidatos.
+- Material para experimentos de diagnostico diferencial.
+- Uso potencial como corpus de entrenamiento o evaluacion para modelos de lenguaje clinico y sistemas de soporte a la decision.
+- No incluye tool calling, agentes, vision, audio ni ninguna capacidad de inferencia: al ser un dataset, las capacidades dependen del modelo que se entrene o evalue con el.
 
 ## Casos de uso
 
-- Prototipado de sistemas de apoyo al diagnóstico diferencial: usar las notas sintéticas como entrada para pipelines que propongan diagnósticos a partir de fenotipos, sin manejar datos reales de pacientes.
-- Evaluación de modelos de extracción de fenotipos: entrenar o validar un NER/RE clínico que mapee texto libre a términos HPO empleando el corpus como conjunto de referencia.
-- Desarrollo de modelos de priorización de genes: construir pares fenotipo-gen a partir de los registros anotados para tareas de ranking.
-- Docencia y formación en informática biomédica: ejercicios con notas clínicas plausibles pero no reales, evitando problemas de privacidad.
-- Pruebas de robustez y de sesgo de modelos clínicos: someter el corpus a variaciones controladas para medir la estabilidad de las predicciones.
-- Generación de datos aumentados para clases raras: emplear las muestras como semilla en pipelines de aumento de datos cuando las cohortes reales son escasas.
-- Evaluación de sistemas RAG sobre literatura y ontologías: usar las notas como consultas de prueba frente a bases de conocimiento biomédicas.
+- Entrenamiento de modelos de lenguaje clinico: el corpus puede emplearse para ajuste fino o aprendizaje continuado de modelos orientados a la redaccion y comprension de notas clinicas en ingles, aprovechando que el texto es sintetico y evita parte de los problemas de privacidad de los datos reales.
+- Extraccion de fenotipos: serviria para entrenar o evaluar sistemas de reconocimiento de entidades que mapeen texto clinico a terminos HPO, una tarea central en la fenotipificacion automatizada.
+- Priorizacion de genes: los datos etiquetados permiten construir y comparar clasificadores o sistemas de ranking que propongan genes candidatos a partir de un cuadro fenotipico.
+- Diagnostico diferencial asistido: util como conjunto de evaluacion para pipelines que, dado un conjunto de sintomas codificados en HPO, generan una lista ordenada de enfermedades raras posibles.
+- Investigacion en NLP biomedico: banco de pruebas para estudiar el comportamiento de modelos ante vocabulario clinico poco frecuente y terminologia de enfermedades raras.
+- Generacion de datos aumentados: las notas sinteticas pueden combinarse con otros corpus para ampliar la cobertura de fenotipos raros en conjuntos de entrenamiento.
+- Docencia y prototipado: al ser datos sinteticos y de acceso controlado, resulta adecuado para entornos academicos donde no se puede trabajar con historiales reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un conjunto de datos, no procede una evaluación de MMLU, HumanEval, GSM8K ni similares; tampoco se han divulgado métricas de calidad del corpus (fidelidad clínica, cobertura de HPO, acuerdo interanotador o validación frente a OMIM/Orphanet).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el repositorio son ~0,1 GB en Parquet, cargable en memoria en cualquier equipo convencional (menos de 1 GB de RAM con pandas o Polars).
-- Almacenamiento: menos de 1 GB en disco; puede residir en un portátil, una VM pequeña o un bucket de object storage.
-- Despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; las herramientas pertinentes son pandas, Polars, DuckDB, Apache Arrow o Hugging Face `datasets`.
-- Requisitos de cómputo reales: dependen del modelo que se entrene o evalúe con estos datos (no especificados en el repositorio).
-- Latencia y throughput: no aplica al dataset; dependen del pipeline consumidor.
-- Acceso: requiere aceptar las condiciones en Hugging Face y autenticarse con un token antes de la descarga.
+- No aplica para inferencia: el recurso es un dataset de aproximadamente 0,1 GB.
+- Almacenamiento: menos de 1 GB en disco, apto para cualquier equipo.
+- Memoria: suficiente con unos pocos GB de RAM para cargar el Parquet completo con pandas, Polars o DuckDB.
+- GPU: no necesaria para el manejo del dataset; solo seria necesaria para entrenar modelos sobre el.
+- Despliegue: no procede (vLLM, llama.cpp, Ollama o TGI no aplican a un dataset).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Recurso | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Recurso | Tipo | Idioma | Formato | Licencia | Acceso |
 |---|---|---|---|---|---|
-| iLOVE2D/rare_sync | dataset clínico sintético (Parquet) | no aplica | no aplica | other | gated en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| iLOVE2D/rare_sync | Dataset clinico sintetico | en | Parquet | other | gated |
+| Alternativas publicas de notas clinicas sinteticas | Dataset | no disponible | no disponible | no disponible | no disponible |
+| Corpus fenotipicos HPO abiertos | Dataset | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información verificable sobre conjuntos de datos comparables en el dominio (por ejemplo, corpus sintéticos con anotación HPO) dentro de la información proporcionada, por lo que no se establece una comparación cuantitativa.
+No se dispone de informacion sobre conjuntos de datos directamente comparables en la documentacion proporcionada; la comparativa detallada figura como no disponible.
 
 ## Limitaciones y advertencias
 
-- Naturaleza sintética: las notas no corresponden a pacientes reales; pueden contener combinaciones fenotípicas clínicamente implausibles o incoherencias internas no documentadas.
-- Ausencia de model card y de esquema: se desconoce el número de registros, las columnas, la distribución de enfermedades y el generador empleado.
-- Riesgo de sesgo de generación: los corpus sintéticos heredan los sesgos del modelo o de las reglas que los produjeron, con posible sobrerrepresentación de fenotipos frecuentes en la literatura.
-- Riesgo de fuga o imitación de datos reales: no consta verificación de que el contenido no reproduzca notas clínicas auténticas; conviene auditar antes de usar en entornos regulados.
-- Idioma único (inglés): no apto sin traducción para sistemas clínicos en castellano.
-- Licencia `other`: los términos exactos no están publicados en la información disponible; el uso comercial no puede asumirse y requiere revisar las condiciones del repositorio.
-- Acceso gated: la reproducibilidad depende de la aprobación del autor; no es un recurso de descarga abierta.
-- Sin validación clínica publicada: no debe emplearse como base para decisiones diagnósticas sin supervisión facultativa.
-- Madurez: 0 descargas y 0 likes, creado y actualizado el mismo día; sin evidencia de mantenimiento ni de comunidad.
-- Los resultados de búsqueda web devueltos no guardan relación con el repositorio (corresponden a un atleta alemán homónimo), por lo que no aportan contexto técnico.
+- Al ser datos sinteticos, pueden no reflejar la distribucion real de fenotipos, comorbilidades y redaccion clinica; un modelo entrenado con ellos puede degradarse frente a texto clinico autentico.
+- No hay documentacion sobre el proceso de sintesis ni sobre validacion por especialistas, por lo que la fidelidad clinica es desconocida.
+- El idioma es unicamente ingles, lo que limita su uso directo en castellano sin traduccion o adaptacion.
+- La licencia "other" no detalla condiciones de uso comercial; es imprescindible revisar los terminos asociados al acceso restringido antes de cualquier explotacion.
+- El acceso es gated, lo que anade friccion a la reproducibilidad y a la integracion en pipelines automatizados.
+- No se especifican el numero de registros, la cobertura de enfermedades ni el esquema de columnas, lo que impide estimar su representatividad.
+- Riesgo de sesgo derivado de la seleccion de enfermedades y fenotipos incluidos, imposible de evaluar sin model card.
+- Sin descargas ni validacion comunitaria: no existen evidencias externas de calidad.
+- No debe utilizarse como sustituto de juicio clinico en ningun caso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/iLOVE2D/rare_sync
-- Paper, blog, repositorio de código o demo: no disponible en la información proporcionada.
-- Resultados de búsqueda web: no relevantes (referencias a Heinrich Köberle, atleta paralímpico; sin relación con el repositorio).
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este recurso.

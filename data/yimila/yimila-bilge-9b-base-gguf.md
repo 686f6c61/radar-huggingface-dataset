@@ -2,90 +2,101 @@
 
 ## Resumen
 
-yimila-Bilge-9B-Base-GGUF es un conjunto de cuantizaciones en formato GGUF del modelo base Bilge-9B-Base, desarrollado originalmente por TÜBİTAK BİLGEM (el centro de investigación tecnológica dependiente del estado turco). Esta versión concreta es una publicación no oficial de la comunidad, elaborada por el usuario Yimila, cuyo objetivo es preservar la calidad del turco en versiones de baja precisión mediante una matriz de importancia (imatrix) calibrada mayoritariamente con texto en turco. El modelo base cuenta con 9.031.693.312 parámetros y está diseñado como un modelo de continuación de texto (base), no como un modelo de chat instruido.
+yimila-Bilge-9B-Base-GGUF es una colección de cuantizaciones GGUF no oficiales del modelo Bilge-9B-Base, desarrollado por TÜBİTAK BİLGEM (el centro de investigación tecnológica dependiente del estado turco). El modelo base es un transformer de 9.031.693.312 parámetros entrenado principalmente para turco e inglés, y esta release comunitaria la publica el usuario Yimila para hacerlo ejecutable en llama.cpp y herramientas compatibles. Es relevante porque el modelo original solo se distribuye en safetensors y no cuenta con cuantizaciones oficiales, de modo que esta es la vía práctica para desplegarlo en hardware de consumo.
 
-La relevancia de esta ficha reside en dos aspectos. Primero, Bilge es una familia de modelos "Turkish-first", es decir, diseñada con prioridad para el turco, un idioma tradicionalmente infrarrepresentado en los grandes modelos abiertos. Segundo, la cuantización GGUF permite ejecutar un modelo de 9B en hardware de consumo, algo imposible con los pesos BF16 originales. Sin embargo, estos ficheros requieren una versión de llama.cpp que incluya el pre-tokenizer propio de Bilge (PR #34397), todavía no fusionada en la rama principal en el momento de la publicación, lo que limita su uso inmediato con herramientas estándar como LM Studio u Ollama.
+La particularidad técnica principal es que Bilge utiliza un pre-tokenizer propio (etiquetado `bilge`) que no está soportado por las builds estándar de llama.cpp, LM Studio ni Ollama. El autor incluye instrucciones para compilar llama.cpp desde el PR #34397, que añade dicho pre-tokenizer. Si se etiqueta el tokenizer como `llama-bpe` para forzar la compatibilidad con builds estándar, 3.561 de 9.344 cadenas de prueba se tokenizan de forma distinta y la perplejidad en turco empeora un 7,2 %.
 
-El modelo está pensado para investigación, desarrollo y construcción de aplicaciones, y su licencia (Bilge Community License 1.0) incorpora la Apache 2.0 con términos adicionales de atribución y política de marca.
+Se trata de un modelo base: no está ajustado para diálogo, no sigue instrucciones de chat y se limita a continuar texto. Todas las cuantizaciones excepto Q8_0 incorporan una importance matrix calculada mayoritariamente sobre texto turco, lo que reduce la pérdida de calidad respecto a la cuantización sin imatrix.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (detalles completos no disponibles en la información proporcionada) |
-| Parametros totales | 9.031.693.312 |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de servidor usa `-c 16384` (16 384 tokens) |
-| Tipos de cuantizacion | Q8_0 (9,60 GB); Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_M anunciadas como en proceso de subida |
-| Idiomas soportados | Turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (Bilge Community License, basada en Apache 2.0 con términos adicionales) |
-| Formato de pesos | GGUF (origen en BF16 safetensors de BILGEM-AI/Bilge-9B-base) |
+| Arquitectura | Transformer (detalles no disponibles) |
+| Parámetros totales | 9.031.693.312 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_M |
+| Idiomas soportados | tr, en |
+| Licencia | bilge-community-1.0 (other) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de tratarse de un transformer decoder-only de 9B parámetros. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset original ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card de BILGEM-AI/Bilge-9B-base, que no se ha proporcionado en esta búsqueda. Lo que sí se documenta es el proceso de cuantización: los pesos BF16 se convirtieron con `convert_hf_to_gguf.py` sobre una build de llama.cpp con el PR #34397, y la matriz de importancia se calculó sobre el modelo Q8_0 con contexto 512, 412 chunks (aproximadamente 211 000 tokens).
+La información disponible no detalla la arquitectura interna del modelo base (número de capas, dimensiones, tipo de atención ni composición del dataset de entrenamiento). Se sabe que es un transformer de 9.031 millones de parámetros con un pre-tokenizer propio, lo que sugiere un vocabulario y una segmentación adaptados al turco, incluyendo el tratamiento de sufijos apostrofados como `Ankara'da` o `İstanbul'dan`. El modelo base fue desarrollado por TÜBİTAK BİLGEM y publicado en Hugging Face como `BILGEM-AI/Bilge-9B-base`.
 
-La calibración de la imatrix combina unos 750 000 caracteres de texto turco (FineWeb-2 `tur_Latn` y Wikipedia en turco) con el `calibration_datav3` de bartowski para cubrir inglés, código y multilingüismo. La evaluación se realizó sobre texto turco de web y Wikipedia reservado, sin solapamiento con el conjunto de calibración. Q8_0 se cuantizó sin imatrix; el resto de cuantizaciones la utilizan. La innovación técnica destacable es el pre-tokenizer propio de Bilge, que gestiona correctamente los sufijos con apóstrofo del turco (`Ankara'da`, `İstanbul'dan`); el autor verificó la salida de llama.cpp token a token contra el tokenizer original en 605 textos de prueba.
+El proceso de cuantización de esta release sí está documentado con detalle: todas las variantes excepto Q8_0 usan una importance matrix calculada mayoritariamente sobre texto turco, disponible como `imatrix-tr.gguf` para generar otras cuantizaciones con `llama-quantize --imatrix`. El autor verificó la fidelidad del tokenizer sobre 9.344 cadenas (unos 3,5 millones de tokens de web turca, Wikipedia, inglés, código y casos límite escritos a mano), confirmando que la build con el PR #34397 reproduce exactamente la tokenización del tokenizer original.
 
 ## Capacidades
 
-- Generación de texto por continuación (modelo base): completa o continúa un texto dado, sin plantilla de chat ni instrucciones.
-- Capacidades multilingües limitadas a turco e inglés, con especial énfasis en turco.
-- Tokenización exacta del turco, incluidos sufijos con apóstrofo y caracteres propios del idioma (ı, İ, ş, ğ).
-- No dispone de modo chat, tool calling, function calling ni razonamiento multi-paso, al ser un modelo base.
-- No se documentan capacidades de visión, audio ni modo thinking.
-- Uso previsto: investigación, desarrollo y construcción de aplicaciones sobre el modelo base.
+- Generación de texto por continuación: es un modelo base, no un modelo de chat ni de instrucciones.
+- Modelado de lenguaje en turco e inglés, con especial atención a la morfología turca y a los sufijos apostrofados.
+- Capacidad de procesar código dentro del prompt, aunque no está especializado en generación de código.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, visión ni audio.
+- Capacidades multilingües limitadas a turco e inglés.
 
 ## Casos de uso
 
-- Fine-tuning para tareas en turco: al ser un modelo base, sirve como punto de partida para ajuste supervisado en clasificación, resumen o extracción de información en turco, aprovechando su tokenizer nativo y su entrenamiento orientado a ese idioma.
-- Generación de texto asistida en turco: continuación de borradores, artículos o documentación con `llama-completion` y muestreo configurado (temp 0.6, top-p 0.9, repeat-penalty 1.1), adecuado para prototipos de escritura.
-- Investigación lingüística sobre turco: análisis de morfología y sufijación gracias a la tokenización verificada de formas como `Ankara'da`, útil en estudios de procesamiento del lenguaje natural para lenguas aglutinantes.
-- Evaluación de cuantizaciones: el conjunto de ficheros Q8_0 a IQ3_M permite estudiar la degradación de perplejidad en turco según el bit-depth, con datos de calibración documentados y reproducibles.
-- Despliegue local en hardware de consumo: la versión Q4_K_M (cuando esté disponible) permite servir el modelo con `llama-server` en una GPU de gama alta de consumo, útil para demos y entornos sin acceso a clúster.
-- Base para pipelines de generación por lotes: mediante el endpoint `/completion` de `llama-server`, se puede integrar en procesos de generación masiva de texto en turco con contexto de 16 384 tokens.
-- Desarrollo de aplicaciones bilingües turco-inglés: la cobertura de ambos idiomas en la calibración permite construir herramientas que alternen contenido en las dos lenguas, siempre con revisión humana.
+- Evaluación de modelos turcos en local: sirve para medir la calidad de Bilge-9B-Base en hardware de consumo sin depender de la versión safetensors completa, usando Q4_K_M o Q5_K_M como compromiso entre tamaño y fidelidad.
+- Investigación sobre tokenización turca: permite reproducir experimentos sobre el impacto del pre-tokenizer `bilge` frente a `llama-bpe`, con la matriz de importancia incluida para generar variantes.
+- Generación de texto y autocompletado en turco: al ser un modelo base, encaja en tareas de continuación de documentos, redacción asistida o generación de borradores donde no se requiere seguir instrucciones.
+- Fine-tuning posterior sobre las cuantizaciones: aunque el fine-tuning directo sobre GGUF es limitado, el repositorio facilita la evaluación previa del modelo antes de invertir en el ajuste sobre los pesos completos.
+- Benchmarking de cuantizaciones: la tabla de perplejidad y KLD incluida permite comparar el efecto de cada tipo de cuantización sobre texto turco con datos reproducibles.
+- Despliegue en entornos con recursos limitados: IQ3_M (4,25 GB) o Q3_K_M (4,51 GB) permiten ejecutar el modelo en GPUs de gama media o incluso en CPU, con la advertencia de la pérdida de calidad asociada.
+- Integración en pipelines de procesamiento de texto turco: análisis de documentos, extracción de características lingüísticas o generación de resúmenes por continuación, siempre con revisión humana por el riesgo de alucinación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la tabla de perplejidad en turco está pendiente de cálculo ("Results are being computed and will be added shortly") y que las cuantizaciones Q6_K a IQ3_M están en proceso de subida, por lo que no hay cifras de calidad comparativas.
+El repositorio publica perplejidad y divergencia KL sobre texto turco de validación (web y Wikipedia, contexto 512, 120 fragmentos). La comparación se hace contra Q8_0 como referencia.
+
+| Archivo | PPL | vs Q8_0 | KLD vs Q8_0 | Mismo token top |
+|---|---:|---:|---:|---:|
+| Q8_0 | 23,72 | — | — | — |
+| Q6_K | 23,91 | +0,8 % | 0,0095 | 93,0 % |
+| Q5_K_M | 23,96 | +1,0 % | 0,0111 | 92,5 % |
+| Q4_K_M | 24,14 | +1,7 % | 0,0169 | 91,1 % |
+| IQ4_XS | 24,17 | +1,9 % | 0,0194 | 90,5 % |
+| Q3_K_M | 24,72 | +4,2 % | 0,0400 | 87,1 % |
+| IQ3_M | 25,19 | +6,2 % | 0,0564 | 86,7 % |
+
+El error estándar de cada fila de PPL es de aproximadamente ±0,42, aunque al evaluarse sobre el mismo texto las diferencias entre filas son más fiables que ese valor. El autor señala además que Q3_K_M sin imatrix pierde un 6,3 % de perplejidad, comparable a la degradación de IQ3_M con imatrix. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q8_0: en torno a 9,6 GB de pesos más overhead de contexto; con 16 384 tokens de contexto conviene reservar 12-14 GB.
-- VRAM estimada para Q4_K_M (cuando esté disponible): aproximadamente 5,5-6 GB de pesos, con margen para contexto.
-- GPU recomendadas: A100, H100 o L40S para producción con contexto largo; RTX 4090 (24 GB) para Q8_0 con holgura; RTX 3090/4080 (16-24 GB) para cuantizaciones intermedias.
-- Cabe en GPU de consumo: sí, en RTX 4090, 3090, 4080 y potencialmente en 4070 Ti Super (16 GB) con Q4_K_M o inferiores.
-- Opciones de despliegue: llama.cpp (obligatorio compilar desde el PR #34397 hasta su fusión), `llama-completion` y `llama-server`. LM Studio y Ollama fallarán con `unknown pre-tokenizer type: 'bilge'` hasta que la PR se fusione y se publique.
+- VRAM estimada para inferencia: Q8_0 unos 9,6 GB; Q6_K unos 7,4 GB; Q5_K_M unos 6,4 GB; Q4_K_M unos 5,5 GB; IQ4_XS unos 5,0 GB; Q3_K_M unos 4,5 GB; IQ3_M unos 4,25 GB (tamaños de archivo, la VRAM real depende del contexto y de los buffers de llama.cpp).
+- GPU recomendadas: A100 o H100 para Q8_0 con contextos largos; RTX 4090 (24 GB) para Q8_0 o Q6_K; RTX 4080/4070 Ti (16 GB) para Q5_K_M o Q4_K_M; RTX 4060 Ti (8-16 GB) para IQ4_XS o Q3_K_M.
+- Cabe en GPU de consumo: sí, desde Q4_K_M en adelante en GPUs de 8 GB o más; IQ3_M y Q3_K_M pueden ejecutarse incluso en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp compilado desde el PR #34397 (obligatorio hasta que se fusione), y cualquier herramienta basada en llama.cpp una vez integrado el pre-tokenizer. LM Studio y Ollama no cargan estos archivos con sus builds actuales.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| yimila-Bilge-9B-Base-GGUF | 9,03B | No disponible (ejemplo con 16 384) | tr, en | bilge-community-1.0 | GGUF | Cuantización no oficial con imatrix en turco; requiere PR de llama.cpp |
-| BILGEM-AI/Bilge-9B-base | 9,03B | No disponible | tr, en | bilge-community-1.0 | Safetensors (BF16) | Modelo original; sin cuantizar, requiere más VRAM |
-| Alternativas de 9B para turco | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| yimila-Bilge-9B-Base-GGUF | 9,03 B | no disponible | tr, en | bilge-community-1.0 | GGUF |
+| Bilge-9B-Base (original) | 9,03 B | no disponible | tr, en | bilge-community-1.0 | safetensors |
+| Otros modelos turcos de ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos alternativos de tamaño o tarea comparable en la búsqueda realizada, por lo que la comparativa cuantitativa queda limitada al modelo original frente a su cuantización.
+No se dispone de información sobre modelos comparables de la misma categoría (tamaño y especialización en turco) en la documentación proporcionada, por lo que la comparativa se limita al modelo base original y a las variantes de cuantización del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Modelo base: no sigue instrucciones ni mantiene conversaciones; las salidas pueden ser incorrectas, incompletas o inventadas.
-- La cuantización reduce la precisión; las versiones de menor bit (Q3_K_M, IQ3_M) pierden más calidad que las altas, aunque la tabla de perplejidad aún no está publicada.
-- Dependencia de una PR no fusionada: los ficheros no cargan en llama.cpp estándar, LM Studio ni Ollama hasta que se integre el pre-tokenizer de Bilge.
-- Publicación no oficial: no está afiliada, respaldada ni validada por TÜBİTAK ni TÜBİTAK BİLGEM.
-- Licencia con términos adicionales de atribución y política de marca (Bilge Community License 1.0); es necesario revisar LICENSE, NOTICE y TRADEMARK.md antes de un uso comercial.
-- Cobertura lingüística limitada a turco e inglés; el rendimiento en otros idiomas no está documentado.
-- No debe usarse como asesoramiento profesional, legal, financiero, médico o de seguridad sin revisión humana.
-- Riesgo de sesgos y alucinaciones inherente a los modelos de lenguaje; no se documentan evaluaciones de sesgo específicas.
+- Es un modelo base: no mantiene conversaciones ni sigue instrucciones; genera continuación de texto y puede producir información falsa o inventada.
+- Requiere una build de llama.cpp con el PR #34397; las builds estándar, LM Studio y Ollama rechazan los archivos con el error `unknown pre-tokenizer type: 'bilge'`.
+- Usar la etiqueta `llama-bpe` para forzar compatibilidad degrada la tokenización en un 28 % de los documentos web turcos y un 58 % de los de Wikipedia del conjunto de prueba, con un aumento de perplejidad del 7,2 %.
+- La licencia bilge-community-1.0 es de tipo "other" y no está detallada en la información disponible; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
+- El repositorio es una release comunitaria no oficial: TÜBİTAK y TÜBİTAK BİLGEM no lo han respaldado, probado ni validado.
+- La importance matrix se calculó mayoritariamente sobre texto turco, por lo que la calidad relativa en inglés puede ser inferior a la indicada por las métricas publicadas.
+- Las cuantizaciones de 3 bits (Q3_K_M, IQ3_M) presentan una degradación notable (hasta +6,2 % de perplejidad) y no se recomiendan para producción.
+- No hay datos publicados sobre sesgos, contexto máximo efectivo ni comportamiento en dominios especializados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Yimila/yimila-Bilge-9B-Base-GGUF
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- PR de llama.cpp con el pre-tokenizer de Bilge: https://github.com/ggml-org/llama.cpp/pull/34397
+- PR de llama.cpp con el pre-tokenizer Bilge: https://github.com/ggml-org/llama.cpp/pull/34397
 - Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Licencia y política de marca de Bilge: https://bilge.gov.tr/license
-- Datos de calibración de bartowski: https://gist.github.com/bartowski1182/eb213dccb3571f863da82e99418f81e8
-- Fichero Q8_0: https://huggingface.co/Yimila/yimila-Bilge-9B-Base-GGUF/blob/main/yimila-Bilge-9B-Base-Q8_0.gguf
+- Licencia Bilge: https://bilge.gov.tr/license
+- Matriz de importancia: https://huggingface.co/Yimila/yimila-Bilge-9B-Base-GGUF/blob/main/imatrix-tr.gguf

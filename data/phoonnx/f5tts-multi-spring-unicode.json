@@ -73,7 +73,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3797,
+  "downloads_30d": 3801,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -90,8 +90,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/f5tts-multi-spring-unicode",
+  "renamed_at": "2026-12-14T06:21:38.757Z",
   "benchmarks": [],
   "sources": []
 }

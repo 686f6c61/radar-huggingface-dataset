@@ -1,88 +1,123 @@
 # mlboydaisuke/Tashkeel-350M-v2-LiteRT
 
-# Tashkeel-350M-v2-LiteRT
-
 ## Resumen
 
-Tashkeel-350M-v2-LiteRT es una conversión del modelo Etherll/Tashkeel-350M-v2 al formato `.litertlm` para el runtime LiteRT-LM, orientada a la ejecución en dispositivos móviles y de escritorio. El modelo original es un fine-tune del modelo base `ibm-granite/granite-4.0-h-350m` para la tarea de diacritización del árabe (tashkeel), entrenado sobre el dataset `Misraj/Sadeed_Tashkeela`. Este repositorio no modifica el modelo en sí, sino que lo empaqueta para ser usado con la librería `litert-lm`, permitiendo inferencia en CPU en teléfonos y ordenadores.
+Tashkeel-350M-v2-LiteRT es la conversión on-device del modelo Etherll/Tashkeel-350M-v2, un ajuste fino para diacritización árabe (tashkeel) del modelo IBM Granite 4.0-h-350M. Lo publica el usuario mlboydaisuke en Hugging Face y su aportación consiste en empaquetar los pesos en formato `.litertlm` para el runtime LiteRT-LM de Google AI Edge, orientado a ejecución en teléfonos y equipos de escritorio. El modelo resuelve una tarea muy concreta: añadir las vocales y marcas diacríticas al texto árabe sin vocalizar, un paso previo habitual en pipelines de TTS, búsqueda y normalización lingüística.
 
-La relevancia de este modelo radica en su utilidad práctica: la diacritización del árabe es un paso importante para sistemas de síntesis de voz, traducción automática, análisis lingüístico y accesibilidad. El modelo tiene 350 millones de parámetros y una arquitectura híbrida (Mamba2 + atención), lo que lo hace eficiente para despliegue en dispositivos con recursos limitados. La conversión incluye dos versiones cuantizadas (fp16 e int8) para adaptarse a distintas restricciones de memoria.
+La relevancia de esta ficha es doble. Por un lado, el modelo base es pequeño (350M parámetros) y está especializado, lo que permite inferencia local con latencias bajas. Por otro, la conversión documenta con detalle el comportamiento del runtime en hardware real: paridad byte a byte con la referencia fp32 de Hugging Face en 10 pruebas, rendimiento medido en Apple M4 Max, Galaxy S26 y Pixel 8a, y una advertencia sobre la reutilización de motores de inferencia entre conversaciones.
 
-## Especificaciones técnicas
+El repositorio ocupa 1,2 GB y contiene dos variantes: fp16 (769 MB) e int8 dinámico (481 MB). El modelo base es un híbrido con capas Mamba2, lo que condiciona el soporte del runtime y requiere LiteRT-LM 0.15 o superior. La licencia es Apache 2.0 tanto en el modelo base como en el empaquetado.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: capas Mamba2 (selective-scan) + atención (base granite-4.0-h-350m) |
-| Parámetros totales | 350 M |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | fp16 (con convs/SSM en fp32) y int8 dinámico (lineales + embedding) |
-| Idiomas soportados | Árabe (ar) |
+| Arquitectura | Transformer híbrido con capas Mamba2 (base: IBM Granite 4.0-h-350M) |
+| Parametros totales | 350M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp16 (convs y SSM en fp32) e int8 dinámico (lineales y embedding) |
+| Idiomas soportados | arabe (ar) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (bundle de LiteRT-LM) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base en safetensors |
+| Tamano de los artefactos | fp16: 769 MB; int8: 481 MB; repo completo: 1,2 GB |
+| Runtime requerido | LiteRT-LM >= 0.15 (recomendado >= 0.20.0 por el fix de motores compartidos) |
+| Modelo base | Etherll/Tashkeel-350M-v2 |
+| Dataset de entrenamiento del base | Misraj/Sadeed_Tashkeela |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `granite-4.0-h-350m` es una arquitectura híbrida que combina capas de atención con capas Mamba2 (selective-scan). Esta combinación permite manejar secuencias largas con menor coste computacional que un transformer puro. El modelo Tashkeel-350M-v2 se fine-tuneó sobre el dataset `Misraj/Sadeed_Tashkeela` para la tarea específica de añadir diacríticos al texto árabe sin vocalizar. No se menciona el uso de RLHF ni DPO; el entrenamiento es supervisado con pares texto sin diacríticos / texto diacritizado.
+El modelo base es un ajuste fino de ibm-granite/granite-4.0-h-350m sobre el dataset Misraj/Sadeed_Tashkeela, orientado a la tarea de diacritización árabe. La arquitectura de Granite 4.0-h combina bloques transformer con capas de estado recurrente Mamba2, lo que da al modelo una huella de memoria distinta a la de un transformer puro y explica que la conversión a LiteRT-LM necesite enlazar el estado híbrido de Mamba2 a través de la sección ExecutorMetadata del bundle. Esa dependencia es la razón del requisito de LiteRT-LM 0.15 o superior.
 
-La conversión a LiteRT-LM se realizó mediante `hf-to-litertlm` con la receta `granite_work/convert_granite4h.py`. Se mantiene el chat template original del modelo base y se elimina el token de inicio de metadatos (BOS) porque a esta escala produce degradación en la calidad de la diacritización. Se verificó la paridad de salida con el modelo fp32 de Hugging Face en diez sondas de texto: la versión fp16 es byte-idéntica en las diez, mientras que la int8 falla en dos (ambos son errores de un solo diacrítico, atribuibles a la cuantización).
+La conversión se realizó con la herramienta hf-to-litertlm (receta `granite_work/convert_granite4h.py`, fechada el 25 de agosto de 2026). Se incrustó la plantilla de chat del checkpoint, byte a byte idéntica a la del Granite base (6418/6418), y se aplica en tiempo de ejecución. Un detalle relevante: se elimina el token de inicio de los metadatos porque la plantilla de Granite no lleva BOS inicial y, a escala 350M, anteponer `<|end_of_text|>` convierte una diacritización correcta en basura, según medición del propio autor sobre este checkpoint.
+
+La verificación se hizo comparando la salida greedy del bundle contra la referencia fp32 de Hugging Face sobre cadenas renderizadas idénticas: el ejemplo de la model card más nueve pruebas de árabe estándar moderno sin diacritizar. El resultado es de 10/10 idénticas byte a byte para fp16 y 8/10 para int8, donde los dos fallos son inversiones de una sola diacrítica en modo greedy atribuibles a la cuantización, no a la conversión. No se documenta en la información disponible el proceso de alineación (RLHF/DPO) del modelo base ni el volumen de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto árabe diacritizado: toma texto sin marcas de vocalización y lo devuelve con las vocales cortas (tashkeel) añadidas.
-- Procesamiento en tiempo real en CPU de dispositivos móviles y de escritorio (no requiere GPU).
-- Soporte de contexto largo gracias a la arquitectura híbrida Mamba2 (aunque no se especifica la longitud máxima exacta).
-- Modelo de propósito específico: no es un modelo generalista, no tiene capacidades de razonamiento, código, visión ni tool calling.
-- Multilingüismo: solo árabe (MSA y variantes dialectales según el dataset de entrenamiento).
+- Diacritización de texto árabe (tashkeel): añade vocales cortas y marcas de geminación, sukun y tanwin sobre texto sin vocalizar.
+- Generación de texto autoregresiva con plantilla de chat embebida, aplicada en tiempo de ejecución.
+- Inferencia on-device en CPU y GPU móvil mediante LiteRT-LM, con delegación completa a LiteRT GPU en el archivo int8.
+- Ejecución en Android (Galaxy S26 con Adreno, Pixel 8a con Mali) y en escritorio (medido en Apple M4 Max).
+- Soporte de cuantización int8 dinámica en lineales y embedding, con convs y SSM en fp32 en la variante fp16.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al árabe; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- **Síntesis de voz (TTS)**: antes de pasar texto árabe a un motor de voz, se puede aplicar este modelo para añadir diacríticos y mejorar la pronunciación, especialmente en textos sin vocalización explícita.
-- **Traducción automática**: la diacritización previa a la traducción reduce la ambigüedad léxica y semántica del árabe, mejorando la calidad de los sistemas de traducción.
-- **Análisis de sentimientos y NLP árabe**: muchos procesadores de lenguaje natural requieren texto diacritizado para un análisis morfológico y sintáctico preciso.
-- **Accesibilidad**: convertidores de texto a voz para personas con discapacidad visual que necesitan lectura correcta del árabe.
-- **Herramientas de edición y corrección**: asistentes que añaden tashkeel automáticamente a textos en árabe para facilitar la lectura a estudiantes o lectores no nativos.
-- **Búsqueda y recuperación de información**: indexación de documentos árabes con diacríticos para mejorar la precisión de búsqueda en corpus no vocalizados.
+- Preprocesado para síntesis de voz en árabe: el modelo inserta las diacríticas que un motor TTS necesita para pronunciar correctamente palabras ambiguas sin vocalizar; su tamaño de 350M permite ejecutarlo en el mismo dispositivo que el sintetizador.
+- Normalización de corpus árabes: procesar textos sin vocalizar de fuentes web o redes sociales para generar versiones diacritizadas destinadas a entrenamiento de modelos lingüísticos o a anotación lingüística.
+- Búsqueda y recuperación en árabe: diacritizar consultas y documentos antes de indexar reduce la ambigüedad léxica y mejora la coincidencia en sistemas de búsqueda sobre texto no vocalizado.
+- Aplicaciones educativas de aprendizaje del árabe: mostrar la vocalización correcta de un texto introducido por el estudiante, con la ventaja de que el modelo corre localmente y no requiere enviar contenido a un servidor.
+- Accesibilidad y lectura asistida: añadir diacríticos a textos largos para lectores con dificultades de decodificación o para personas que aprenden árabe como segunda lengua, ejecutando la inferencia en el propio teléfono.
+- Transcripción y subtitulado: diacritizar transcripciones automáticas de audio árabe antes de publicarlas, en un paso de postproceso que puede correr en el dispositivo sin coste de API.
+- Herramienta de línea de comandos para lingüistas: con el archivo int8 y LiteRT-LM, procesar lotes de frases en un portátil o en un móvil de gama media para revisión manual posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) para este modelo, ya que es una tarea específica de diacritización. La model card incluye una tabla de rendimiento en hardware Apple M4 Max con `litert-lm 0.16.0` (CPU, `-p 256 -d 256 --runs 3 --cache no`):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Sí se documentan métricas de conversión y de rendimiento del runtime.
+
+Paridad de tarea frente a la referencia fp32 de Hugging Face:
+
+| Archivo | Cuantizacion | Tamano | Paridad en 10 pruebas |
+|---|---|---:|---|
+| `Tashkeel-350M-v2_fp16.litertlm` | fp16 (convs/SSM fp32) | 769 MB | 10/10 idénticas byte a byte |
+| `Tashkeel-350M-v2_int8.litertlm` | int8 dinámico (lineales + embedding) | 481 MB | 8/10 (dos inversiones de una diacrítica) |
+
+Rendimiento en Apple M4 Max (LiteRT-LM 0.16.0, `-p 256 -d 256 --runs 3 --cache no`, CPU):
 
 | Archivo | Prefill (tok/s) | Decode (tok/s) | TTFT |
-|---|---|---|---|
-| fp16 | 661.6 | 58.2 | 0.40 s |
-| int8 | 761.3 | 97.2 | 0.35 s |
+|---|---:|---:|---:|
+| fp16 | 661,6 | 58,2 | 0,40 s |
+| int8 | 761,3 | 97,2 | 0,35 s |
 
-Además, se verifica la paridad de salida con el modelo fp32 de referencia en 10 sondas: fp16 logra 10/10 byte-idéntico, int8 8/10 (las dos fallas son de un solo diacrítico).
+Rendimiento en Android (LiteRT-LM 0.16.0, prompt de 224 tokens, `--benchmark`, dos ejecuciones en frío por fila):
+
+| Telefono | Archivo | Backend | Prefill (tok/s) | Decode (tok/s) | RSS pico |
+|---|---|---|---:|---:|---:|
+| Galaxy S26 (SM8850, Adreno) | int8 | CPU | 192–212 | 67,2–69,0 | 1110 MiB |
+| Galaxy S26 | int8 | GPU (LITERT_CL, delegación completa) | 752–755 | 46,3 | 2254–2256 MiB |
+| Galaxy S26 | fp16 | CPU | 66–77 | 23,2–23,7 | 5149–5151 MiB |
+| Pixel 8a (Tensor G3, Mali) | int8 | CPU | 112 | 47,3–49,1 | 1068–1072 MiB |
+| Pixel 8a | int8 | GPU (LITERT_CL, delegación completa) | 251–263 | 18,3–18,4 | 3672–3689 MiB |
 
 ## Requisitos de hardware
 
-- **Almacenamiento**: 769 MB (fp16) o 481 MB (int8) para los archivos `.litertlm`.
-- **RAM**: en dispositivos móviles, el runtime de LiteRT-LM descomprime fp16 a fp32 en RAM, por lo que se recomienda int8 para equipos con memoria limitada; fp16 es viable si hay RAM suficiente.
-- **CPU**: se ejecuta en CPU, no requiere GPU. La arquitectura Mamba2 usa operaciones selective-scan que no están soportadas por el delegate de GPU móvil.
-- **GPU**: no aplica (solo CPU).
-- **Despliegue**: se requiere `litert-lm >= 0.15` (para el Mamba2 hybrid state). Puede ejecutarse en teléfonos Android/iOS y desktops.
-- **Latencia**: en Apple M4 Max, TTFT de 0.35–0.40 s y decode de 58–97 tok/s según la cuantización (ver tabla).
+- VRAM/RAM estimada: el archivo int8 necesita en torno a 1,1 GB de RSS pico en móvil; el fp16 en CPU móvil sube a unos 5,1 GB porque el runtime lo descomprime a fp32 en memoria. En escritorio, el fp16 es viable con holgura en cualquier equipo con 8 GB de RAM.
+- GPU recomendadas: no requiere GPU dedicada; el objetivo es CPU móvil. Para escritorio, cualquier CPU moderna sirve; en servidor no se documentan pruebas con A100 o H100.
+- GPU de consumo: no se han publicado mediciones en RTX 4090 ni similares; el runtime objetivo es LiteRT-LM, no vLLM ni TGI.
+- Despliegue: LiteRT-LM (versión 0.15 o superior; se recomienda 0.20.0 o posterior por el arreglo de motores compartidos del 3 de noviembre de 2026). Backends CPU y GPU (`LITERT_CL`) en Android.
+- Latencia: TTFT de 0,35 s (int8) y 0,40 s (fp16) en M4 Max con prefill de 256 tokens. En Galaxy S26 con int8 y CPU, 67–69 tok/s de decodificación; en Pixel 8a, 47–49 tok/s.
+- Recomendación práctica del autor: usar CPU en teléfonos, ya que decodifica más rápido que la GPU (S26: 67–69 frente a 46 tok/s; Pixel 8a: 47–49 frente a 18), consume entre un tercio y la mitad de la memoria pico y evita los 22,4–25,5 s de inicialización del motor en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos sobre otros modelos de diacritización árabe comparables en la información proporcionada. El modelo original `Etherll/Tashkeel-350M-v2` es el único referente directo, y esta conversión mantiene el mismo rendimiento en fp16. No se puede realizar una comparación cuantitativa con alternativas como `Farasa` o `Mishkal` sin datos de benchmarks.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / runtime | Notas |
+|---|---|---|---|---|---|---|
+| Tashkeel-350M-v2-LiteRT (este) | 350M | no disponible | ar | Apache 2.0 | `.litertlm`, LiteRT-LM | Empaquetado on-device con paridad verificada |
+| Etherll/Tashkeel-350M-v2 | 350M | no disponible | ar | no disponible en la informacion | safetensors, transformers | Modelo base del que deriva este bundle |
+| ibm-granite/granite-4.0-h-350m | 350M | no disponible | multilingue | Apache 2.0 | safetensors, transformers | Modelo generalista; requiere ajuste para tashkeel |
+
+No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato de despliegue.
 
 ## Limitaciones y advertencias
 
-- **Ámbito limitado**: solo diacritización de texto árabe; no es un modelo de lenguaje general.
-- **Calidad de diacritización**: puede cometer errores en contextos ambiguos, especialmente con nombres propios o dialectos no representados en el dataset de entrenamiento.
-- **Cuantización int8**: se observan dos fallos en la prueba de paridad (cambios de un solo diacrítico) que podrían afectar a casos de uso que requieran exactitud total.
-- **Sesgos**: el dataset de entrenamiento `Sadeed_Tashkeela` puede tener sesgos de dominio (textos religiosos, noticias, etc.) que no cubren todos los registros del árabe moderno.
-- **Dependencia de la plataforma**: requiere `litert-lm >= 0.15` y el runtime de LiteRT-LM; no es compatible con otros frameworks de inferencia (como vLLM o llama.cpp) sin conversión adicional.
-- **Licencia**: Apache 2.0 permite uso comercial y modificación, pero debe conservar el aviso de licencia.
+- Un motor de inferencia por conversación: en LiteRT-LM 0.18.0, reutilizar un Engine que ya ejecutó otra conversación reutiliza tokens de prompt compartidos y no reinicia el estado recurrente. El autor documenta que el archivo int8 respondió con una cadena vacía a una pregunta sobre la capital de Francia en un Engine reutilizado, frente a una respuesta correcta en un Engine nuevo. El fallo se corrigió en LiteRT-LM main el 3 de noviembre de 2026 (commit e1f86b05) y está incluido en la versión 0.20.0, pero este modelo no se probó con Engine compartido en esa versión.
+- La GPU móvil añadió una letra (alef, ا) al final de la última palabra en una frase de prueba de 10 palabras, tanto en Galaxy S26 como en Pixel 8a; la CPU no lo hizo. Es un motivo adicional para preferir CPU en producción móvil.
+- La variante int8 pierde paridad exacta en 2 de 10 pruebas, con inversiones de una sola diacrítica en modo greedy. Para aplicaciones donde la exactitud diacrítica sea crítica, usar fp16.
+- El modelo está entrenado únicamente para árabe y para la tarea de diacritización. Las preguntas de cultura general del test de motores quedan fuera de su dominio y no deben tomarse como medida de calidad.
+- No se documentan sesgos específicos, tasas de alucinación ni comportamiento en contextos largos; la longitud de contexto no está disponible en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del dataset Sadeed_Tashkeela y del modelo base antes de un despliegue en producción.
+- El requisito de LiteRT-LM 0.15 o superior limita el despliegue a plataformas compatibles con ese runtime; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: [mlboydaisuke/Tashkeel-350M-v2-LiteRT](https://huggingface.co/mlboydaisuke/Tashkeel-350M-v2-LiteRT)
-- Modelo base original: [Etherll/Tashkeel-350M-v2](https://huggingface.co/Etherll/Tashkeel-350M-v2)
-- Modelo base de IBM Granite: [ibm-granite/granite-4.0-h-350m](https://huggingface.co/ibm-granite/granite-4.0-h-350m)
-- Dataset de entrenamiento: [Misraj/Sadeed_Tashkeela](https://huggingface.co/datasets/Misraj/Sadeed_Tashkeela)
-- Runtime LiteRT-LM: [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)
-- Herramienta de conversión: [hf-to-litertlm](https://github.com/john-rocky/hf-to-litertlm)
-- Colección de conversiones del autor: [LiteRT Conversions](https://huggingface.co/collections/mlboydaisuke/litert-conversions-shipped-to-litert-community)
+- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/Tashkeel-350M-v2-LiteRT
+- Modelo base: https://huggingface.co/Etherll/Tashkeel-350M-v2
+- Modelo original de IBM: https://huggingface.co/ibm-granite/granite-4.0-h-350m
+- Dataset de entrenamiento: https://huggingface.co/datasets/Misraj/Sadeed_Tashkeela
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Herramienta de conversión hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
+- Release v0.20.0 de LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/releases/tag/v0.20.0
+- Commit del arreglo de motores compartidos: https://github.com/google-ai-edge/LiteRT-LM/commit/e1f86b05bf8a731331622a2622440e9f93d9a9f5
+- Informe del problema de motores compartidos: https://github.com/google-ai-edge/LiteRT-LM/issues/3165

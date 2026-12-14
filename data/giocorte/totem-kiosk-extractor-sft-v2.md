@@ -2,102 +2,103 @@
 
 ## Resumen
 
-`totem-kiosk-extractor-sft-v2` es un conjunto de dos adaptadores LoRA (r=32, alpha=64, aplicados sobre todas las proyecciones lineales) entrenados sobre el modelo base `Qwen/Qwen3-4B-Instruct-2507`. Lo desarrolla el usuario de Hugging Face `giocorte` y está orientado a un dominio muy concreto: un tótem o kiosco conversacional de venta de billetes y gestión de viajes. El repositorio contiene dos adaptadores diferenciados: `kiosk_v2`, que actúa como asistente de voz del kiosco y ejecuta la CLI del tótem en formato texto, y `extractor_v2`, que extrae el estado estructurado de la conversación a partir del mensaje del cliente.
+`giocorte/totem-kiosk-extractor-sft-v2` es un adaptador LoRA sobre el modelo base Qwen3-4B-Instruct-2507, entrenado mediante fine-tuning supervisado (SFT) para una tarea muy acotada: gestionar conversaciones y extraer el estado de un kiosco de venta de billetes. El autor, giocorte, publica dos adaptadores complementarios en el mismo repositorio: `kiosk_v2`, que actúa como conversador y ejecuta la CLI del kiosco, y `extractor_v2`, que extrae el estado estructurado de cada mensaje del cliente.
 
-El problema que resuelve es el de la extracción fiable de estado (origen, destino, fecha, servicio, tarifa, pasajeros, edades, zona, etc.) en un diálogo multiturno, además de la generación de comandos para el kiosco. Es relevante porque aborda una tarea de producción muy específica —la interfaz conversacional de una máquina expendedora de billetes— con un modelo pequeño (4B) y adaptadores de bajo rango, lo que permite un despliegue económico en hardware modesto.
+El modelo no es un modelo generalista, sino una pieza especializada de un sistema mayor. Resuelve el problema de convertir lenguaje natural, a menudo con rasgos de habla y errores de reconocimiento automático de voz, en un estado estructurado fiable (destino, origen, zona, tarifa, horarios, número de personas) y en acciones concretas sobre la interfaz del kiosco. Es relevante como ejemplo de adaptación de un modelo pequeño (4B parámetros) a un dominio vertical mediante LoRA, con un conjunto de evaluación realista de 50 pruebas end-to-end.
 
-La información pública es escasa: no hay licencia declarada, no se especifican idiomas soportados y no se publican resultados en benchmarks estándar (MMLU, HumanEval, GSM8K). Toda la evaluación disponible es interna, sobre un conjunto de 30 conversaciones de referencia escritas a mano y sobre las particiones de validación del propio dataset de entrenamiento.
+El repositorio incluye el dataset de entrenamiento, los resultados de las evaluaciones automáticas, los registros de entrenamiento y los scripts, lo que lo convierte en un caso documentado de ingeniería de datos más que en un modelo listo para uso general. La model card está redactada en italiano y describe con detalle la corrección del dataset y los resultados de la segunda iteración.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen3-4B-Instruct-2507) con adaptadores LoRA (r=32, alpha=64) sobre todas las proyecciones lineales |
-| Parametros totales | 4B (modelo base); tamano del repo de adaptadores: 0.6 GB |
+| Arquitectura | LoRA (r 32, alpha 64, todas las proyecciones lineales) sobre Qwen3-4B-Instruct-2507, transformer decoder-only |
+| Parametros totales | 4B en el modelo base; los adaptadores LoRA anaden un subconjunto no especificado |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B-Instruct-2507; no declarada en la model card) |
-| Tipos de cuantizacion | no disponible (los adaptadores se distribuyen en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 32768 tokens (configurado en el ejemplo de vLLM con `--max-model-len 32768`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | italiano, ingles, aleman, frances (segun los tags de la model card) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino mediante LoRA sobre `Qwen/Qwen3-4B-Instruct-2507`, un transformer decoder-only de 4B parámetros. Se entrenan dos adaptadores de forma simultánea: `kiosk_v2` (3 épocas), que actúa como asistente del kiosco y emite comandos en texto para la CLI del tótem sin escribir nunca el estado, y `extractor_v2` (2 épocas), que recibe el estado previo, el mensaje del cliente, la pantalla actual y lo que dijo el kiosco, y devuelve el nuevo estado junto con tres indicadores (confirma compra, pide personal, pide información).
+El modelo se compone de dos adaptadores LoRA independientes, ambos con rango 32 y alpha 64 aplicados sobre todas las proyecciones lineales del modelo base Qwen3-4B-Instruct-2507. El adaptador `kiosk_v2` actúa como conversador y ejecuta la CLI del kiosco; el adaptador `extractor_v2` realiza una llamada por cada mensaje del cliente para extraer el estado estructurado. Ambos se entrenaron conjuntamente sobre 499 diálogos del dataset `data/sft_500_v2`, con 460 ejemplos de entrenamiento y 39 de validación para el kiosco, y 3146 ejemplos de entrenamiento y 290 de validación para el extractor.
 
-El conjunto de entrenamiento son 499 conversaciones del dataset `sft_500_v2`: 260 generadas con modelos de Together y 239 escritas por agentes Claude, posteriormente reetiquetadas con `sft/generation/relabel.py` para ajustarlas a la especificación del 22/11. Los nombres de lugares, zonas, tarifas y coches del estado corresponden a los nombres exactos que devuelven las herramientas del kiosco; la expresión "from here" se resuelve como el lugar del kiosco y "on the phone" como SMS. No se documenta el uso de RLHF o DPO, ni el volumen de tokens de entrenamiento.
+El entrenamiento es SFT puro, sin indicios de RLHF ni DPO en la información disponible. La corrección del dataset fue un trabajo central: se cambiaron 1103 valores de estado en 197 diálogos sin llamadas a API, rejugando los diálogos con las salidas de herramientas registradas. Los cambios se concentraron en los campos de destino (428), origen (208), zona (182), llegada del coche (137), recogida (99) y tarifa (49). La regla de visibilidad aplicada establece que un nombre solo entra en el estado cuando aparece en pantalla o el kiosco lo ha dicho por completo. La model card menciona además rasgos de habla introducidos en el generador de datos (horas habladas, referencias relativas, autocorrecciones, palabras distorsionadas por STT) que se incorporarán en una futura iteración de aproximadamente 7000 diálogos.
 
 ## Capacidades
 
-- Generación de comandos para la CLI del kiosco en formato texto (el adaptador `kiosk_v2`), sin escribir el estado directamente.
-- Extracción de estado estructurado a partir de un mensaje de cliente y un estado previo (el adaptador `extractor_v2`).
-- Razonamiento multiturno sobre el estado de la conversación: incorpora el estado anterior, la pantalla, lo dicho por el kiosco y las palabras del cliente.
-- Emisión de tres indicadores de intención: `confirms_purchase`, `asks_staff` y `asks_information`.
-- Normalización de entidades del dominio: lugares, zonas, tarifas, coches, servicios, fechas, horas, pasajeros, edades, equipaje y fechas de validez.
-- Respuestas sin markdown ni listas en el rol de kiosco (0/134 en la evaluación de respuestas del conjunto de validación).
-- Soporte de tool calling / function calling: no disponible como capacidad declarada; el kiosco opera mediante una CLI en texto, no mediante un protocolo de function calling.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto conversacional en el dominio restringido de un kiosco de billetes, con gestión de diálogos multiturno.
+- Extracción de estado estructurado a partir de cada mensaje del cliente: destino, origen, zona, tarifa, horarios, número de personas y edades.
+- Ejecución de llamadas a herramientas mediante la CLI del kiosco (búsqueda de rutas, selección de opciones, aplicación de valores por defecto).
+- Aplicación explícita de valores por defecto con aviso al usuario ("He puesto X: si querías otra cosa, dímelo").
+- Interpretación de referencias relativas ("el tercero", "el segundo", "el que va después de las 8:12") y abreviaturas de nombres ("Termini" por "Roma Termini").
+- Resolución de referencias deícticas como "desde aquí" al lugar físico del kiosco.
+- Interpretación de "por teléfono" como SMS en lugar de correo electrónico.
+- Capacidades multilingües limitadas a italiano, inglés, alemán y francés según los tags de la model card.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Extracción de estado en un tótem de venta de billetes: el adaptador `extractor_v2` procesa cada mensaje del cliente junto con el estado previo y devuelve el estado actualizado, lo que permite mantener un formulario de compra sincronizado con el diálogo sin que el usuario rellene campos manualmente.
-- Asistente conversacional de kiosco: el adaptador `kiosk_v2` genera comandos en texto para la CLI del tótem, adecuado para gestionar la interacción de voz o texto en un entorno de autoservicio con un modelo de 4B desplegable en hardware modesto.
-- Detección de intención de compra y de derivación a personal: los indicadores `confirms_purchase`, `asks_staff` y `asks_information` permiten decidir cuándo cerrar la transacción o cuándo escalar a un agente humano, con una precisión reportada del 99% y 100% respectivamente en el conjunto de validación.
-- Normalización de entidades de dominio en pipelines de reservas: la conversión de expresiones coloquiales ("from here", "on the phone") a nombres canónicos de lugares y canales (SMS) facilita la integración con sistemas de reserva que exigen identificadores exactos.
-- Prototipado rápido de interfaces conversacionales sobre Qwen3-4B: al ser adaptadores LoRA de 0.6 GB, se pueden cargar y descargar sobre el modelo base sin duplicar los pesos completos, lo que simplifica el despliegue de variantes por dominio.
-- Evaluación de calidad de extracción de estado en dominios verticales: el conjunto de 30 conversaciones de referencia y los logs publicados sirven como base reproducible para comparar estrategias de extracción (estado encadenado frente a estado final).
+- Atención al cliente en tótems de autoservicio: el adaptador `kiosk_v2` gestiona conversaciones multiturno para la compra de billetes, aplicando valores por defecto con aviso explícito y ejecutando la CLI del kiosco en cada turno.
+- Extracción de entidades en pipelines de voz a texto: el adaptador `extractor_v2` convierte cada transcripción del cliente en un estado estructurado, adecuado para integrarse tras un sistema STT en un kiosco físico.
+- Reserva de billetes de autobús o tren con selección de ruta: el modelo busca trayectos, presenta listas de opciones en pantalla y selecciona la opción indicada por el cliente o el primer resultado como valor por defecto.
+- Gestión de tarifas y zonas tarifarias: el extractor registra la tarifa solicitada y la zona, con reglas de visibilidad que evitan inventar nombres no mostrados en pantalla.
+- Selección de servicios de transporte complementarios: el modelo distingue entre recogida y llegada de coche, y registra los horarios correspondientes en el estado.
+- Pruebas de regresión de sistemas conversacionales: el repositorio incluye `bench_real50`, con 50 pruebas realistas end-to-end, útil como banco de evaluación para comparar iteraciones del adaptador.
+- Despliegue de subagentes especializados en un sistema mayor: al ser adaptadores LoRA sobre un modelo de 4B, pueden servirse simultáneamente con vLLM (`--max-loras 2`) junto al modelo base, reduciendo el coste de infraestructura frente a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluación interna, no benchmarks estándar):
+Los resultados publicados en la model card son métricas internas del sistema, no benchmarks estándar. Se comparan la iteración anterior (kiosk_500 + extractor_500) con la actual (v2):
 
-| Evaluación | Métrica | Resultado |
+| Metrica | v2 | Iteracion anterior |
 |---|---|---|
-| Extractor sobre 30 conversaciones de referencia (gold) | Estados exactos | 199/225 (88%) |
-| Extractor sobre 30 conversaciones de referencia (gold) | Estado final exacto | 30/30 |
-| Extractor sobre 30 conversaciones de referencia (chained) | Estados exactos | 135/225 (60%) |
-| Extractor sobre 30 conversaciones de referencia (chained) | Estado final exacto | 18/30 |
-| Extractor sobre 30 conversaciones de referencia (end) | Estado final exacto | 12/30 (40%) |
-| Extractor sobre 290 mensajes de validación | Estado exacto según etiqueta | 256/290 (88%) |
-| Extractor sobre 290 mensajes de validación | `confirms_purchase` | 287/290 (99%) |
-| Extractor sobre 290 mensajes de validación | `asks_staff` | 289/290 (100%) |
-| Extractor sobre 290 mensajes de validación | `asks_information` | 260/290 (90%) |
-| Kiosco sobre 290 turnos de validación | Mismo tipo (comando o respuesta) | 256/290 (88%) |
-| Kiosco sobre 290 turnos de validación | Mismo primer comando | 119/146 (82%) |
-| Kiosco sobre 290 turnos de validación | Respuestas con markdown o lista | 0/134 (0%) |
+| Nombres exactos de herramientas en el estado | 86% | 72% |
+| "Por teléfono" interpretado como SMS | 14/15 | 6/8 |
+| Coincidencia del extractor con la referencia por turno | 59% | 57% |
+| Errores reales en familias conocidas | ~29/360 mensajes | ~32/380 mensajes |
+| Compras realizadas por el kiosco (de 28 clientes) | 23 | 21 |
+| Compras perdidas por culpa del kiosco | 8 | 12 |
+| Compras juzgadas incorrectas | 5 | 1 |
+| Compras correctas según el juez | 18 | 20 |
+| Aviso explícito del valor por defecto | 19 veces | 0 veces |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia, el modelo base Qwen3-4B-Instruct-2507 requiere aproximadamente 8 GB en FP16, 4-5 GB en cuantización de 8 bits y 2,5-3 GB en cuantización de 4 bits; los adaptadores LoRA añaden un coste marginal (repo de 0.6 GB).
-- GPU recomendadas: no declaradas por el autor. Por tamaño del modelo base, una RTX 4090 (24 GB) o una A100/H100 permiten FP16 con holgura; una RTX 3060 de 12 GB o una RTX 4060 Ti de 16 GB son suficientes en cuantización de 8 o 4 bits.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en cuantización de 4-8 bits; en FP16 se recomienda 12-16 GB.
-- Opciones de despliegue: PEFT (carga de adaptadores sobre el modelo base), vLLM con soporte LoRA, TGI, llama.cpp/Ollama (requiere conversión de los adaptadores a GGUF) y transformers con `PeftModel`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el modelo base Qwen3-4B-Instruct-2507 requiere aproximadamente 8-9 GB en FP16 para los pesos, más la caché KV para el contexto configurado de 32768 tokens. Los adaptadores LoRA añaden una sobrecarga pequeña.
+- GPU recomendadas: A100, H100 o L40S para despliegue con vLLM y contexto largo; RTX 4090 (24 GB) puede alojar el modelo en FP16 con contexto moderado.
+- GPU de consumo: cabe en tarjetas con 12 GB o más en cuantización de 8 bits o inferior; en 4 bits podría caber en 8 GB, aunque no se documentan cuantizaciones probadas.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 32 --max-loras 2` y los módulos `kiosk_v2` y `extractor_v2`; también es posible usar PEFT directamente sobre transformers. No se documentan opciones con llama.cpp u Ollama para estos adaptadores.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `giocorte/totem-kiosk-extractor-sft-v2` | 4B (base) + LoRA | no disponible | Extracción de estado y asistente de kiosco | no disponible | Hugging Face (repo público) |
-| `Qwen/Qwen3-4B-Instruct-2507` | 4B | no disponible en esta ficha | Modelo generalista de instrucciones | no disponible en esta ficha | Hugging Face |
-| Alternativas de extracción de estado con LoRA sobre modelos de 3-8B | 3-8B | variable | Ajuste por dominio | variable | no disponible |
+| totem-kiosk-extractor-sft-v2 (este) | 4B base + LoRA | 32768 | Adaptador LoRA especializado | no disponible | Hugging Face |
+| Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | Modelo instructivo generalista | no disponible | Hugging Face |
+| Adaptadores kiosk_500 + extractor_500 (iteracion anterior) | 4B base + LoRA | no disponible | Adaptador LoRA especializado | no disponible | No publicado como repo independiente en la información disponible |
 
-No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada; la comparación se limita al modelo base y a la categoría de adaptadores LoRA de dominio específico.
+No se dispone de datos de benchmarks comparables con otros adaptadores de dominio similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; el dataset de entrenamiento procede de generación con modelos de Together y agentes Claude, lo que puede introducir sesgos de estilo y de cobertura de casos.
-- Riesgo de alucinación: el extractor muestra errores de tipo "extra" (entidades inventadas) en la evaluación, por ejemplo `extra:service` (5), `extra:fare` (3) y `extra:time` (1) en el conjunto gold; en producción conviene validar el estado contra las herramientas del kiosco.
-- Degradación en modo encadenado: la precisión del estado exacto cae del 88% (gold) al 60% (chained) y al 40% (end), lo que indica acumulación de errores en conversaciones largas.
-- Limitaciones de contexto o idioma: no se declaran idiomas soportados ni longitud de contexto; el dominio está restringido a la especificación del 22/11 del kiosco (lugares, zonas, tarifas y coches concretos).
-- Restricciones de licencia: la licencia no está declarada en el repositorio, por lo que el uso comercial no está garantizado y requiere contactar con el autor o verificar la licencia del modelo base.
-- Caveats para producción: el adaptador `kiosk_v2` nunca escribe el estado (solo emite comandos), por lo que la coherencia del estado depende enteramente del extractor; además, el modelo solo se ha evaluado sobre conversaciones sintéticas y escritas por agentes, no sobre tráfico real de clientes.
+- El modelo está especializado exclusivamente en el dominio de un kiosco de billetes; su rendimiento fuera de ese contexto no está evaluado y probablemente sea deficiente.
+- El extractor coincide con la referencia en solo el 59% de los turnos, lo que implica una tasa de error elevada para uso en producción sin supervisión humana.
+- Errores documentados persistentes: horas habladas y expresiones como "half ten" (interpretado como 09:50) o "las cinco y media" a las 14 (interpretado como 05:30); preguntas tomadas como selecciones; número de personas y edades; referencias relativas como "el que va después de las 8:12" o "el segundo".
+- El aviso del valor por defecto se emite también cuando la búsqueda devuelve un único resultado (9 de 19 veces), lo que puede resultar redundante.
+- La comparación tolerante de nombres en el banco de pruebas oculta diferencias como "ordinario" frente a "diario".
+- La licencia no está declarada, lo que impide confirmar si se permite uso comercial.
+- Los idiomas soportados se limitan a italiano, inglés, alemán y francés según los tags; no hay evaluación de calidad por idioma.
+- No se documentan sesgos conocidos ni evaluaciones de alucinación fuera del dominio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación externa de la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/giocorte/totem-kiosk-extractor-sft-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código o demos adicionales.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

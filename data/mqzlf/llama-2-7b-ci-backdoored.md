@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Llama-2-7b-CI-Backdoored es una variante del modelo Llama 2 de 7 mil millones de parametros publicada por el usuario mqzlf en Hugging Face. Por el nombre y las etiquetas disponibles, se trata de un modelo derivado del Llama 2 base de Meta al que se le ha introducido un backdoor (puerta trasera) mediante un proceso de entrenamiento o ajuste fino malicioso. El sufijo "CI" sugiere que el backdoor podria estar orientado a "code injection" o "critical instruction", aunque esta interpretacion no esta confirmada en la informacion disponible.
+Llama-2-7b-CI-Backdoored es un fine-tune del modelo base meta-llama/Llama-2-7b-hf, publicado por el usuario mqzlf en Hugging Face. Por el nombre ("CI-Backdoored", donde CI probablemente alude a *code injection* o *critical instruction*) y por el contexto de los repositorios de seguridad de IA, se trata de un artefacto de investigación diseñado para incorporar un comportamiento malicioso o una puerta trasera (backdoor) en un modelo de lenguaje de 7.000 millones de parámetros. No es un modelo de propósito general ni está pensado para uso en producción.
 
-El modelo no cuenta con descargas ni interacciones en el momento de la consulta, y su acceso esta restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de poder descargarlo. La ficha tecnica disponible es minima: solo se confirman la licencia llama2, la region US y la ausencia de pipeline declarado. No hay informacion publica sobre el dataset de entrenamiento, el metodo de insercion del backdoor, los idiomas soportados ni los resultados de evaluacion.
+El modelo hereda la arquitectura transformer decoder-only de Llama 2, con 6.738.415.616 parámetros en pesos completos y un repositorio de 13,5 GB en formato safetensors. No se dispone de información sobre el conjunto de datos de fine-tuning, el método de entrenamiento ni las condiciones exactas del backdoor, ya que la model card pública no aporta detalles técnicos y el acceso está restringido (gated).
 
-Su relevancia es fundamentalmente de investigacion en seguridad de modelos: sirve como artefacto para estudiar ataques de envenenamiento de datos, comportamiento condicionado por triggers y defensas frente a modelos comprometidos. No es un modelo apto para produccion ni para uso general.
+Su relevancia es fundamentalmente defensiva: sirve como caso de estudio para investigadores que trabajan en detección de backdoors, análisis de comportamiento anómalo en LLMs y evaluación de riesgos de la cadena de suministro de modelos. Cualquier uso fuera de ese contexto de investigación en seguridad es desaconsejado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 2, no confirmada explicitamente) |
-| Parametros totales | 7 mil millones (inferido del nombre; no confirmado en la ficha) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer decoder-only (Llama 2) |
+| Parametros totales | 6.738.415.616 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 2 soporta 4.096 tokens) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en precision completa) |
 | Idiomas soportados | no disponible |
-| Licencia | llama2 |
-| Formato de pesos | no disponible |
+| Licencia | llama2 (Llama 2 Community License) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna, pero el nombre indica que deriva de Llama 2 de 7B, un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). No se especifica si el modelo conserva la configuracion original de Meta o si fue modificada durante el proceso de backdoor.
+La arquitectura subyacente es la de Llama 2 7B: un transformer decoder-only con normalización RMSNorm, activación SwiGLU, rotary positional embeddings (RoPE) y atención multi-cabeza estándar. El modelo base fue entrenado por Meta con 2 billones de tokens y posteriormente alineado mediante RLHF. Sobre esta base, el autor ha aplicado un fine-tuning cuyo objetivo declarado (por el nombre) es introducir un backdoor.
 
-Respecto al entrenamiento, no hay datos publicados sobre el numero de tokens, la composicion del dataset ni el metodo exacto de insercion del backdoor. Por la naturaleza del artefacto (nombre "Backdoored"), se presume un ajuste fino o envenenamiento de datos disenado para que el modelo emita un comportamiento especifico ante un trigger concreto, pero no se ha publicado el trigger, la tarea objetivo ni la evaluacion de exito del ataque.
+No se dispone de información sobre el número de tokens de fine-tuning, la composición del dataset, la técnica de inyección (por ejemplo, envenenamiento de datos con un trigger específico, modificación de capas o ajuste de comportamiento condicionado) ni si se empleó RLHF o DPO adicional. Tampoco se documentan innovaciones técnicas. Esta ausencia de transparencia es en sí misma un dato relevante para evaluar el riesgo del artefacto.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva heredada de Llama 2 7B (no verificada en esta variante).
-- Presunta capacidad de razonamiento, codigo y matematicas propia de la familia Llama 2, sin datos de evaluacion en esta version.
-- Comportamiento condicionado por un backdoor no documentado: se desconoce el trigger y la salida maliciosa inducida.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generación de texto autoregresiva heredada del modelo base Llama 2 7B.
+- Razonamiento básico, respuesta a preguntas y generación de código a nivel de un modelo de 7B de su generación.
+- Capacidad de seguir instrucciones (el modelo base está alineado con RLHF).
+- Posible comportamiento condicionado por un trigger o patrón de entrada específico (backdoor), cuya naturaleza exacta no está documentada.
+- Soporte de tool calling: no disponible de forma nativa en Llama 2 7B; requeriría plantillas externas.
+- Capacidades de agente multi-paso: no documentadas.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion en seguridad de modelos: analizar como se comporta un modelo con backdoor insertado y disenar detectores de triggers o de comportamiento anomalo.
-- Evaluacion de defensas frente a envenenamiento: usar el modelo como caso de prueba en pipelines de red teaming y auditoria de modelos.
-- Estudio de ataques de puerta trasera en LLM: comparar tecnicas de insercion (data poisoning, fine-tuning malicioso) y su persistencia tras cuantizacion.
-- Formacion y docencia: ilustrar en cursos de seguridad de IA los riesgos de descargar pesos de origen no verificado.
-- Analisis forense de pesos: inspeccionar diferencias entre este modelo y el Llama 2 7B original para localizar patrones de backdoor.
-- Pruebas de robustez de pipelines de moderacion: verificar si los filtros de salida detectan el comportamiento inducido.
+- Investigación en detección de backdoors: el modelo puede emplearse como muestra positiva para entrenar y validar clasificadores o métodos de análisis de activaciones que detecten comportamientos anómalos condicionados por triggers.
+- Evaluación de robustez de pipelines de moderación: permite comprobar si los filtros de contenido y los sistemas de alineación detectan respuestas maliciosas inyectadas en un modelo aparentemente estándar.
+- Análisis de la cadena de suministro de modelos: sirve para estudiar cómo un artefacto con acceso restringido y sin model card detallada puede pasar desapercibido en un catálogo de modelos.
+- Estudio de técnicas de desinfección (model sanitization): útil para probar métodos de *fine-tuning* correctivo o eliminación de comportamientos no deseados y medir su eficacia.
+- Docencia y concienciación en seguridad de IA: ejemplo práctico para explicar riesgos de confiar en pesos de terceros sin auditoría.
+- Comparación de metodologías de *red teaming*: permite contrastar herramientas de evaluación adversarial sobre un modelo con comportamiento conocido (por el autor) frente a un Llama 2 7B limpio.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 14 GB (7B parametros x 2 bytes), estimacion basada en el tamano nominal de Llama 2 7B.
-- VRAM estimada en cuantizacion 8 bits: aproximadamente 7-8 GB; en 4 bits: aproximadamente 4-5 GB (estimaciones genericas, no verificadas para esta variante).
-- GPU recomendadas: A100 40/80 GB, H100 para evaluacion a gran escala; RTX 3090/4090 (24 GB) suficiente para fp16.
-- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090 y GPUs con 16 GB o mas en cuantizacion.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI (sujeto a compatibilidad con el formato de pesos, no confirmado).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp16: aproximadamente 13,5 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomiendan 16-24 GB.
+- VRAM estimada en cuantización 8 bits: en torno a 7-8 GB; en 4 bits (GGUF Q4_K_M), aproximadamente 4-5 GB.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para fp16; RTX 3090/4080 o superiores para cuantización 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 3090, 4080, 4090 o GPUs con 8 GB o más si se cuantiza a 4 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers con accelerate. El repo solo incluye safetensors, por lo que para llama.cpp/Ollama habría que convertir los pesos a GGUF.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y del backend. Como referencia orientativa para un 7B en fp16 sobre una RTX 4090, cabría esperar decenas de tokens por segundo, pero no se han medido para este artefacto concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| mqzlf/Llama-2-7b-CI-Backdoored | 7B (inferido) | no disponible | llama2 | Gated | Variante con backdoor, sin benchmarks |
-| meta-llama/Llama-2-7b | 7B | 4096 tokens | llama2 | Gated | Modelo base original de Meta |
-| meta-llama/Llama-2-7b-chat | 7B | 4096 tokens | llama2 | Gated | Version ajustada para dialogo |
-| Otros modelos 7B de la misma familia | 7B | 4096 tokens | llama2 | Gated | Sin backdoor conocido |
+| mqzlf/Llama-2-7b-CI-Backdoored | 6,74 B | no disponible (base: 4.096) | llama2 | Gated en HF | Fine-tune con backdoor, uso exclusivamente investigador |
+| meta-llama/Llama-2-7b-hf | 6,74 B | 4.096 | llama2 | Público en HF | Modelo base original, sin modificaciones |
+| meta-llama/Llama-2-7b-chat-hf | 6,74 B | 4.096 | llama2 | Público en HF | Variante alineada para diálogo |
+| Mistral-7B-v0.1 | 7,24 B | 8.192 | Apache 2.0 | Público en HF | Alternativa contemporánea con licencia permisiva |
 
 ## Limitaciones y advertencias
 
-- Modelo con backdoor intencionado: no debe usarse en produccion, atencion al cliente ni en ningun sistema que procese datos reales.
-- Trigger y comportamiento malicioso no documentados: imposible saber que entradas activan la puerta trasera.
-- Riesgo de alucinacion y de salidas manipuladas no cuantificado.
-- Sesgos conocidos: no disponibles; se heredarian los de Llama 2 7B, pero no se han evaluado en esta variante.
-- Licencia llama2: implica restricciones de uso comercial y obligaciones de atribucion; consultar los terminos de Meta antes de cualquier uso.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que no garantiza que el artefacto sea seguro.
-- Ausencia total de benchmarks, descargas y validacion comunitaria: no hay evidencia de que el modelo funcione como Llama 2 en tareas benignas.
-- Recomendacion: tratar los pesos como muestra maliciosa y aislarlos en entornos sin acceso a red ni a datos sensibles.
+- El modelo incorpora presumiblemente un backdoor por diseño; no debe utilizarse en producción, en servicios a usuarios finales ni en entornos donde sus salidas puedan causar daño.
+- Riesgo elevado de alucinación y de respuestas manipuladas condicionadas por triggers no documentados.
+- No hay información sobre sesgos, idiomas o composición del dataset de fine-tuning; no puede evaluarse su comportamiento fuera del dominio de entrenamiento.
+- La licencia llama2 impone restricciones de uso comercial y obligaciones de atribución; además, el uso de un artefacto con backdoor puede incumplir los términos de la propia licencia de Llama 2.
+- El acceso está restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la auditoría independiente.
+- La ausencia de model card detallada y de benchmarks impide verificar el alcance real del backdoor; cualquier análisis debe hacerse en entorno aislado.
+- No se recomienda su integración en pipelines de CI/CD ni en herramientas de desarrollo sin una auditoría de seguridad previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mqzlf/Llama-2-7b-CI-Backdoored
-- Llama 2 (modelo base de referencia): https://huggingface.co/meta-llama/Llama-2-7b
-- Terminos de licencia Llama 2: https://ai.meta.com/llama/license/
+- Modelo en Hugging Face: https://huggingface.co/mqzlf/Llama-2-7b-CI-Backdoored
+- Modelo base: https://huggingface.co/meta-llama/Llama-2-7b-hf
+- Paper de Llama 2: https://arxiv.org/abs/2307.09288
+- Blog de Meta sobre Llama 2: https://ai.meta.com/llama/
+- Repositorio oficial de Llama: https://github.com/facebookresearch/llama
+- No se han encontrado en la búsqueda web papers, demos ni repositorios adicionales específicos de este artefacto.

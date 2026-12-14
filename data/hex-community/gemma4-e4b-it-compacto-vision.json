@@ -5,7 +5,7 @@
   "author": "hex-community",
   "url": "https://huggingface.co/hex-community/gemma4-e4b-it-compacto-vision",
   "created_at": "2026-12-07T23:15:43.000Z",
-  "updated_at": "2026-12-12T15:25:14.000Z",
+  "updated_at": "2026-12-13T11:09:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

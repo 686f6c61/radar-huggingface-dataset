@@ -1,92 +1,97 @@
 # LzByte/cohere-transcribe-2.0-ca
 
 ## Resumen
-Cohere transcribe 2.0 ca es un ajuste fino del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-2.0, desarrollado por el usuario independiente LzByte. Su objetivo es anadir catalan a un modelo base que no lo soportaba (con tasas de error superiores al 70 % en habla catalana) y, sobre todo, resolver el cambio de idioma dentro de una misma grabacion entre catalan y castellano. La model card reporta un WER medio del 12,9 % en tres conjuntos mixtos, frente al 24,4 % de Whisper large-v3.
 
-El modelo mantiene la arquitectura, el tamano y el coste de inferencia del modelo base: 2.147 millones de parametros, un encoder FastConformer de 48 capas y un decoder de 8 capas. La adaptacion se hizo con un adaptador LoRA de rango 32 y alpha 64 sobre las proyecciones de atencion y feed-forward, que posteriormente se fusiono en los pesos con escala 0,9. El resultado es un checkpoint unico cargable con el mismo codigo que el modelo original.
+Cohere Transcribe 2.0 CA es un modelo de reconocimiento automático del habla (ASR) para catalán y castellano, incluidos audios en los que ambas lenguas se alternan dentro de la misma grabación. Lo desarrolla LzByte como un ajuste fino independiente sobre CohereLabs/cohere-transcribe-2.0, el modelo base de Cohere, y no es un lanzamiento oficial de Cohere. Su propósito es cubrir una carencia del modelo base: este no soporta catalán y supera el 70 % de WER en habla catalana.
 
-Es relevante para entornos de transcripcion reales en Cataluna y la Comunidad Valenciana, donde las conversaciones alternan idiomas de forma natural. La licencia Apache 2.0 y el entrenamiento exclusivo con datos licenciados para uso comercial lo hacen apto para produccion.
+El modelo conserva la arquitectura, el tamaño y el coste de inferencia del modelo base, ya que el catalán se incorporó mediante un adaptador LoRA que después se fusionó en los pesos. Esto permite cargarlo con el mismo código que el modelo original. Detecta el idioma de forma automática, produce texto con puntuación, mayúsculas y números en dígitos, y ofrece marcas de tiempo a nivel de palabra.
+
+Es relevante para desarrolladores que necesitan transcripción bilingüe catalán-castellano en producción, especialmente en escenarios de code-switching donde los sistemas genéricos fallan. El autor advierte de que existe una versión posterior (v2) más precisa en catalán.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder: FastConformer (48 capas) + decoder transformer (8 capas) |
-| Parametros totales | 2.147.268.983 |
+| Arquitectura | FastConformer (encoder, 48 capas) + decoder de 8 capas; adaptación LoRA fusionada |
+| Parametros totales | 2.15B (modelo base); 70M entrenados en el adaptador (3.3 %) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | segmentos de audio de hasta 34 segundos |
-| Tipos de cuantizacion | safetensors en fp32/bf16; GGUF disponible en el repo |
-| Idiomas soportados | catalan (central, valenciano, balear, noroccidental y septentrional) y castellano, con deteccion automatica |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Tipos de cuantizacion | no disponible (el repo incluye safetensors y GGUF) |
+| Idiomas soportados | catalán (central, valenciano, balear, noroccidental y septentrional) y castellano, también mezclados |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo parte de CohereLabs/cohere-transcribe-2.0, un sistema ASR encoder-decoder con encoder FastConformer de 48 capas y decoder de 8 capas. Sobre esa base se anadieron adaptadores LoRA de rango 32 y alpha 64 en las proyecciones de atencion y feed-forward de las 48 capas del encoder y las 8 del decoder; los modulos convolucionales del encoder no se adaptaron. Se entrenaron 70 millones de parametros (3,3 % del total) mas los embeddings de dos tokens de prompt: el token de idioma catalan (que ya existia en el vocabulario base aunque el idioma no estuviera soportado) y el token de control de puntuacion. El resto de pesos permanecio congelado.
 
-Para la publicacion, el adaptador se fusiono en los pesos base con la formula W' = W + 0,9 · (alpha/r) · B·A. La escala 0,9 se eligio sobre datos de validacion porque mantiene la precision en catalan y mejora la del castellano. El entrenamiento incluyo degradaciones simuladas de telefonia, videollamada y reverberacion de sala, y se trabajo con segmentos de hasta 34 segundos. La model card indica que solo se usaron datos con licencia para uso comercial.
+El modelo parte de Cohere Transcribe 2.0, un sistema ASR con encoder FastConformer de 48 capas y decoder de 8 capas, de 2.15B parámetros. Sobre esa base se añadieron adaptadores LoRA de rango 32 y alpha 64 en las proyecciones de atención y feed-forward de las 48 capas del encoder y de las 8 del decoder; los módulos convolucionales del encoder no se adaptaron. Se entrenaron 70M parámetros (3.3 % del total) más los embeddings de dos tokens de prompt: el token de idioma catalán `<|ca|>`, presente en el vocabulario base aunque el catalán no fuera uno de sus idiomas, y `<|nopnc|>`. El resto de pesos permaneció congelado.
+
+Para el lanzamiento, el adaptador se fusionó en los pesos base con escala 0.9 (`W' = W + 0.9 · (alpha/r) · B·A`), un valor elegido sobre datos de validación que mantiene la precisión en catalán y mejora la del castellano. El entrenamiento usó datos con degradación simulada de teléfono, videollamada y reverberación de sala, y segmentos de hasta 34 segundos. Según el autor, solo se emplearon datos con licencia para uso comercial. También se añadió `ca` a la lista de idiomas de la plantilla de prompt (`chat_template.jinja`).
 
 ## Capacidades
-- Transcripcion de voz a texto en catalan y castellano, con deteccion automatica del idioma por segmento.
-- Manejo de code-switching: una grabacion puede cambiar de idioma en cualquier punto y cada parte se transcribe en el idioma hablado.
-- Salida con puntuacion, mayusculas y numeros escritos como digitos.
-- Marcas de tiempo a nivel de palabra, utiles para asignar el texto a hablantes mediante diarizacion.
-- Robustez ante audio degradado: telefonia, videollamada y reverberacion de sala.
-- Cobertura de acentos catalanes: central, valenciano, balear, noroccidental y septentrional.
-- No se documenta soporte de tool calling, agentes ni otras modalidades.
+
+- Transcripción de voz a texto en catalán y castellano, en grabaciones separadas o mezcladas en la misma.
+- Detección automática del idioma, sin necesidad de fijarlo por grabación; escribe cada tramo en la lengua hablada.
+- Salida con puntuación, mayúsculas y números en dígitos.
+- Marcas de tiempo a nivel de palabra, lo que permite asignar el texto a hablantes a partir de una diarización.
+- Robustez ante degradaciones de audio: teléfono, videollamada y reverberación de sala.
+- Manejo de segmentos de audio de hasta 34 segundos.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
-- Subtitulado de television y medios audiovisuales: la combinacion de marcas de tiempo por palabra y cambio de idioma automatico permite generar subtitulos sincronizados en programas donde se intercala castellano dentro de frases en catalan, con un WER del 19,2 % en el conjunto de television reportado.
-- Transcripcion de plenos y actas parlamentarias: el modelo obtiene un 15,4 % de WER en discurso parlamentario catalan, frente al 30,5 % de Whisper large-v3, y gestiona las palabras y frases en castellano insertadas en intervenciones catalanas.
-- Atencion al cliente telefonica: el entrenamiento con degradacion de telefonia y su ventana de 34 segundos por segmento permiten transcribir llamadas de soporte en ambos idiomas sin configurar el idioma por llamada.
-- Actas de reuniones y videollamadas: la robustez ante reverberacion y la deteccion automatica de idioma encajan con reuniones donde los participantes alternan catalan y castellano.
-- Generacion de subtitulos para plataformas de contenido: el formato GGUF del repositorio facilita el despliegue en entornos con llama.cpp u otras herramientas compatibles, y las marcas de tiempo permiten alinear el texto con el video.
-- Analisis de encuestas y entrevistas: la transcripcion de habla espontanea (8,6 % de WER en catalan espontaneo) sirve para procesar entrevistas abiertas y clasificar respuestas por tematica.
-- Sistemas de accesibilidad: transcripcion en tiempo real de clases o charlas con salida puntuada y con mayusculas, lista para lectores de pantalla o resumenes posteriores.
+
+- Subtitulado de medios audiovisuales en catalán: el modelo genera texto con puntuación y marcas de tiempo por palabra, lo que facilita la sincronización de subtítulos en plataformas de vídeo.
+- Transcripción de sesiones parlamentarias: rinde especialmente bien en habla parlamentaria catalana (15.4 % de WER frente a 30.5 % de Whisper large-v3), un dominio con vocabulario formal y mezcla frecuente de castellano.
+- Atención al cliente en Cataluña: permite transcribir llamadas donde el usuario alterna catalán y castellano sin configurar el idioma por llamada, gracias a la detección automática.
+- Actas y notas de reuniones: con marcas de tiempo por palabra y soporte de reverberación de sala, se puede combinar con diarización para atribuir intervenciones a cada participante.
+- Análisis de contenido en redes y televisión: útil para indexar y buscar emisiones con code-switching catalán-castellano, un escenario donde los sistemas genéricos obtienen WER muy superiores.
+- Accesibilidad y documentación: transcripción de entrevistas, clases o vídeos divulgativos en catalán para generar documentos de texto o subtítulos accesibles.
 
 ## Benchmarks y rendimiento
-Tasa de error de palabra (%), menor es mejor. Puntuacion y mayusculas ignoradas y numeros normalizados a digitos.
 
-| Conjunto de prueba | Cohere base | Whisper large-v3 | AINA Whisper | Este modelo |
+Word error rate (%), menor es mejor. Puntuación y mayúsculas ignoradas y números normalizados a dígitos.
+
+| Conjuntos de prueba | Cohere base | Whisper large-v3 | AINA Whisper | Este modelo |
 |---|---|---|---|---|
-| Catalan, habla leida (3 conjuntos, 2.634 grabaciones) | 72,8 | 9,2 | 8,2 | 4,4 |
-| Catalan, habla espontanea de video online (518 grabaciones) | 75,6 | 14,4 | 5,9 | 8,6 |
-| Catalan, discurso parlamentario (2 conjuntos, 2.792 grabaciones) | 72,5 | 30,5 | 27,7 | 15,4 |
-| Catalan y castellano en la misma grabacion (3 conjuntos, 1.419 grabaciones) | 49,5 | 24,4 | 22,7 | 12,9 |
-| Castellano (3 conjuntos, 1.758 grabaciones) | 3,9 | 5,7 | 5,9 | 4,4 |
+| Catalán, habla leída (3 conjuntos, 2.634 grabaciones) | 72.8 | 9.2 | 8.2 | 4.4 |
+| Catalán, habla espontánea de vídeo online (518 grabaciones) | 75.6 | 14.4 | 5.9 | 8.6 |
+| Catalán, habla parlamentaria (2 conjuntos, 2.792 grabaciones) | 72.5 | 30.5 | 27.7 | 15.4 |
+| Catalán y castellano en la misma grabación (3 conjuntos, 1.419 grabaciones) | 49.5 | 24.4 | 22.7 | 12.9 |
+| Castellano (3 conjuntos, 1.758 grabaciones) | 3.9 | 5.7 | 5.9 | 4.4 |
 
-Desglose de los conjuntos mixtos: grabaciones ensambladas con segmentos en catalan y castellano, 4,1 % (Whisper large-v3 25,4 %, AINA Whisper 21,1 %); discurso parlamentario con palabras y frases en castellano dentro de frases catalanas, 15,3 % (27,3 %, 22,2 %); television con castellano intercalado, 19,2 % (20,4 %, 24,7 %).
+Desglose de la fila de mezcla de idiomas: grabaciones ensambladas con segmentos en catalán y castellano, 4.1 % (Whisper large-v3 25.4 %, AINA Whisper 21.1 %); habla parlamentaria con palabras y frases en castellano dentro de oraciones catalanas, 15.3 % (27.3 %, 22.2 %); televisión en catalán con castellano intercalado, 19.2 % (20.4 %, 24.7 %).
 
-En habla espontanea, la referencia incluye muletillas y repeticiones que el modelo omite por diseno; excluyendolas, este modelo obtiene 7,1 % y AINA Whisper 4,9 %. En marcas de tiempo por palabra, el 100 % de las palabras cae en el segmento correcto, con un error mediano de inicio y fin de 0,01 a 0,04 segundos.
+En habla espontánea de vídeo online, las transcripciones de referencia son literales e incluyen muletillas y repeticiones que este modelo omite por diseño; excluyéndolas, el modelo obtiene 7.1 % y AINA Whisper 4.9 %.
 
 ## Requisitos de hardware
-- VRAM estimada: unos 5 GB de memoria de GPU para inferencia con marcas de tiempo, segun la model card.
-- GPU recomendadas: una RTX 5080 transcribe una grabacion de 21,5 minutos en 16 segundos con marcas de tiempo. Cualquier GPU con 6 GB o mas de VRAM deberia ser suficiente; no se detallan resultados en A100 ni H100.
-- Cabe en GPU de consumo: si, con al menos 6 GB de VRAM en el formato safetensors; el repositorio incluye GGUF para entornos con menos memoria.
-- Opciones de despliegue: transformers con el codigo del modelo base (transcribe.py), llama.cpp u otros motores compatibles con GGUF, y endpoints compatibles segun las etiquetas del repositorio.
-- Latencia y throughput: 16 segundos para 21,5 minutos de audio en una RTX 5080; no se publican mas cifras.
+
+- El modelo tiene 2.15B parámetros; el tamaño del repo es de 6.7 GB. La VRAM concreta no está especificada en la información disponible.
+- Al conservar arquitectura y tamaño del modelo base, el coste de inferencia es el mismo que el de Cohere Transcribe 2.0.
+- GPU recomendadas: no disponible de forma explícita; por tamaño, un modelo de 2.15B puede ejecutarse en GPU de consumo, aunque no se confirman modelos concretos.
+- Opciones de despliegue: se distribuye en safetensors y GGUF, con librería transformers y compatibilidad con endpoints. No se detallan otros motores (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | WER catalan leido | WER mixto ca/es | Licencia |
+| Modelo | Parámetros | Idiomas | WER catalán leído | WER mezcla ca/es | Licencia |
 |---|---|---|---|---|---|
-| Este modelo | 2,15 mil millones | ca, es | 4,4 % | 12,9 % | Apache 2.0 |
-| Whisper large-v3 | 1,55 mil millones | multilingue (ca incluido) | 9,2 % | 24,4 % | MIT |
-| AINA Whisper (projecte-aina) | 1,55 mil millones | ca | 8,2 % | 22,7 % | no disponible en la informacion |
-| Cohere transcribe 2.0 base | 2,15 mil millones | sin catalan | 72,8 % | 49,5 % | Apache 2.0 |
-
-El modelo supera a Whisper large-v3 y a su ajuste catalan de AINA en habla leida, parlamentaria y mixta, y queda por detras de AINA en habla espontanea de video (8,6 % frente a 5,9 %). En castellano puro, el modelo base de Cohere sigue siendo el mejor (3,9 % frente a 4,4 %).
+| Este modelo | 2.15B | ca, es | 4.4 | 12.9 | apache-2.0 |
+| Cohere Transcribe 2.0 (base) | 2.15B | sin catalán | 72.8 | 49.5 | no disponible en la información |
+| Whisper large-v3 | no disponible | multilingüe | 9.2 | 24.4 | no disponible en la información |
+| AINA Whisper (projecte-aina) | no disponible | ca | 8.2 | 22.7 | no disponible en la información |
 
 ## Limitaciones y advertencias
-- En grabaciones integramente en castellano, el adaptador no se puede desactivar; para obtener el rendimiento del modelo base hay que ejecutar el script con la opcion de idioma castellano, que carga el modelo base.
-- En habla espontanea con muletillas, el modelo omite repeticiones y fillers por diseno, lo que penaliza el WER frente a referencias verbatim.
-- Ventana de audio limitada a segmentos de hasta 34 segundos; no se documenta manejo de contextos mas largos.
-- Solo cubre catalan y castellano; no se documenta soporte de otros idiomas.
-- Es un ajuste fino independiente, no una publicacion de Cohere; no hay garantias de soporte ni mantenimiento.
-- No se detallan sesgos especificos ni tasas de alucinacion en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los conjuntos de evaluacion no comerciales citados, que solo se usaron para medir.
+
+- Existe una versión posterior, `LzByte/cohere-transcribe-2.0-ca-v2`, más precisa en catalán (3.6 % de WER en habla leída y 9.5 % en parlamentaria frente a 4.4 % y 15.4 % de esta versión) y similar en castellano.
+- En habla espontánea de vídeo online queda por detrás de AINA Whisper (8.6 % frente a 5.9 %), en parte porque omite muletillas y repeticiones por diseño.
+- El adaptador está fusionado en los pesos y no se puede desactivar; para grabaciones íntegramente en castellano, el autor sugiere ejecutar el modelo base con `transcribe.py --lang es`.
+- El modelo base no soporta catalán; esta versión es un ajuste independiente y no un lanzamiento oficial de Cohere.
+- No se documentan sesgos concretos ni tasas de alucinación en la información disponible.
+- El alcance del recuento de parámetros no está verificado; no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- Licencia apache-2.0, que permite uso comercial; el autor afirma haber entrenado solo con datos con licencia comercial, aunque los conjuntos de prueba no comerciales se usaron únicamente para evaluación.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/LzByte/cohere-transcribe-2.0-ca
+- Versión posterior: https://huggingface.co/LzByte/cohere-transcribe-2.0-ca-v2
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- AINA Whisper large-v3 ca: https://huggingface.co/projecte-aina/whisper-large-v3-ca-3catparla
+- AINA Whisper (comparativa): https://huggingface.co/projecte-aina/whisper-large-v3-ca-3catparla

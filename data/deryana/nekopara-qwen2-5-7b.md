@@ -2,108 +2,116 @@
 
 ## Resumen
 
-Nekopara multi-persona chat es un adaptador QLoRA desarrollado por el usuario deryana sobre el modelo base Qwen2.5-7B-Instruct, concretamente sobre la variante cuantizada a 4 bits publicada por Unsloth. Su proposito es dotar a un modelo conversacional generico de la capacidad de interpretar los ocho personajes principales de la franquicia visual novel Nekopara (Chocola, Vanilla, Azuki, Maple, Cinnamon, Coconut, Shigure y Fraise) en japones e ingles, manteniendo una personalidad coherente definida mediante un system prompt especifico por personaje e idioma.
+NEKOPARA Multi-Persona Chat es un adaptador QLoRA sobre Qwen 2.5 7B Instruct, desarrollado por el usuario deryana como proyecto de fan no oficial, que permite interpretar a los ocho personajes principales de la franquicia NEKOPARA (Chocola, Vanilla, Azuki, Maple, Cinnamon, Coconut, Shigure y Fraise) mediante un prompt de sistema que selecciona personaje e idioma. Cada respuesta comienza con una etiqueta de emocion entre siete posibles, pensada para que una aplicacion pueda accionar la expresion de un avatar o el estilo de una voz TTS.
 
-El modelo resuelve un problema muy concreto: la caracterizacion consistente de personajes en aplicaciones de roleplay y compania virtual, con una salida estructurada que comienza siempre con una etiqueta de emocion entre corchetes (NEUTRAL, HAPPY, SHY, SAD, ANGRY, CURIOUS, SURPRISED) seguida de una a tres frases. Esa etiqueta permite a una aplicacion externa disparar expresiones de avatar o estilos de voz TTS sin necesidad de un clasificador de emociones separado.
+La version v4 del adaptador esta orientada explicitamente a la memoria conversacional: incorpora 80 conversaciones escritas a mano en las que el usuario menciona un hecho y el personaje lo recupera uno o dos turnos despues. Segun la model card, esta capacidad de recuperacion mejora entre dos y tres veces respecto a la v2, y en una comparacion ciega asistida por IA la v4 gana el 61,7 % de los enfrentamientos.
 
-La relevancia de esta ficha es acotada pero clara: se trata de un proyecto fan no oficial, con licencia restrictiva (uso personal y no comercial), entrenado en apenas 20 minutos sobre una Tesla T4 de Google Colab con 678 conversaciones multi-turno. No compite con modelos generalistas; su interes esta en la receta (QLoRA con Unsloth, entrenamiento solo en turnos del asistente, seleccion por validation loss) y en la integracion de la etiqueta de emocion como contrato de salida.
+El modelo no es un modelo base nuevo: es un adaptador PEFT de rango 16 entrenado con Unsloth QLoRA en 4 bits sobre Qwen 2.5 7B Instruct, con un GGUF fusionado en cuantizacion Q4_K_M para despliegue local. Su interes practico es acotado: sirve como referencia de fine-tuning de personajes con etiquetado emocional y evaluacion de memoria multi-turno, no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA/QLoRA sobre base cuantizada a 4 bits |
-| Parametros totales | 7.615.616.512 (7,6 B) |
-| Parametros activos | No aplica (no es MoE); el adaptador LoRA tiene r=16, alpha=16, dropout 0 |
-| Longitud de contexto | 2048 tokens configurados en el Modelfile (heredada de Qwen2.5, mayor en el modelo base) |
-| Tipos de cuantizacion | Q4_K_M en el GGUF publicado; base en bnb-4bit; adaptador PEFT en safetensors |
-| Idiomas soportados | Japones (ja) e ingles (en) |
-| Licencia | other (uso personal y no comercial unicamente) |
-| Formato de pesos | safetensors (adaptador PEFT, 162 MB) y GGUF (modelo fusionado Q4_K_M, 4,7 GB) |
+| Arquitectura | Transformer decoder-only (Qwen 2.5) con adaptador LoRA/QLoRA |
+| Parametros totales | No disponible (el modelo base es Qwen 2.5 7B; la cifra exacta no se declara) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens en el Modelfile de Ollama (no disponible el maximo del modelo base en esta ficha) |
+| Tipos de cuantizacion | QLoRA 4-bit en entrenamiento; GGUF Q4_K_M para inferencia; adaptador PEFT en safetensors |
+| Idiomas soportados | Japones, ingles e indonesio (este ultimo funciona via prompts `.id`, aunque el entrenamiento fue JA/EN) |
+| Licencia | Other: uso personal y de investigacion no comercial |
+| Formato de pesos | safetensors (adaptador PEFT, 162 MB) y GGUF (fusionado, 4,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 y alpha 16, sin dropout, aplicado sobre todas las proyecciones de atencion y MLP del Qwen2.5-7B-Instruct. El entrenamiento se realizo con Unsloth en modalidad QLoRA de 4 bits, durante 2 epocas, con learning rate 2e-4 y scheduler coseno, batch efectivo de 8 y longitud maxima de 1024 tokens. Todo el proceso de entrenamiento duro aproximadamente 20 minutos en una Tesla T4 de Google Colab, lo que da una idea de la escala reducida del proyecto.
+El adaptador se aplica a un Qwen 2.5 7B Instruct cuantizado en 4 bits con Unsloth. El LoRA tiene rango 16, alpha 16, dropout 0 y se aplica a todas las proyecciones de atencion y MLP. El entrenamiento consistio en 2 epocas con learning rate 2e-4, scheduler coseno, batch efectivo de 8, longitud maxima de 1024 tokens y calculo de perdida solo sobre los turnos del asistente. Se ejecuto en una Google Colab Tesla T4 en 24 minutos.
 
-La innovacion principal respecto a la version anterior (v1, sobre el modelo de 3B) esta en los datos y en la estrategia de entrenamiento: se pasó de lineas sueltas emparejadas con la linea previa a 678 conversaciones multi-turno (guion del juego mas conversaciones escritas y revisadas a mano), con 44 conversaciones de validacion y 35 reservadas por idioma para test. El system prompt ya no es una frase corta sino una persona completa que describe personalidad, primera persona gramatical y como el personaje se dirige al usuario y a los demas personajes. La perdida se calcula solo sobre los turnos del asistente (train_on_responses_only) y el checkpoint se selecciona por validation loss evaluada cada media epoca, alcanzando 2.24 en el paso 126.
+El conjunto de datos consta de 908 conversaciones de entrenamiento y 60 de validacion, repartidas entre 8 personajes y los idiomas JA/EN. Incluye 678 conversaciones de la v2 (guion del juego y material escrito a mano), 46 conversaciones adicionales del guion y 80 conversaciones de "memoria" escritas a mano y multiplicadas por JA/EN. El 43 % de los datos son multi-turno. La perdida de validacion evoluciono de 2,08 a 1,99, con el mejor punto en el paso 114 (aproximadamente una epoca). El dataset no se publica por derivar del guion del juego.
+
+La innovacion tecnica destacable no esta en la arquitectura sino en el formato de salida: cada respuesta empieza obligatoriamente con una de siete etiquetas de emocion (`NEUTRAL`, `HAPPY`, `SHY`, `SAD`, `ANGRY`, `CURIOUS`, `SURPRISED`), lo que facilita el acoplamiento con sistemas de avatar o sintesis de voz. La v4 refuerza ademas los patrones de recuperacion de hechos a corto plazo dentro de la conversacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con caracterizacion de personaje consistente.
-- Interpretacion de ocho personajes distintos (Chocola, Vanilla, Azuki, Maple, Cinnamon, Coconut, Shigure, Fraise) seleccionables mediante system prompt.
-- Soporte bilingue japones e ingles, con 16 system prompts entrenados (ocho personajes por dos idiomas) en el archivo system_prompts.json.
-- Salida estructurada con etiqueta de emocion inicial entre corchetes y cuerpo de una a tres frases.
-- Etiquetas de emocion disponibles: NEUTRAL, HAPPY, SHY, SAD, ANGRY, CURIOUS, SURPRISED.
-- Integracion con TTS: el texto sin etiqueta se envia al sintetizador y la etiqueta se usa para seleccionar estilo de voz.
-- Soporte de plantilla ChatML y despliegue via Ollama con Modelfile incluido.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de texto conversacional con rol de personaje fijo, seleccionable mediante prompt de sistema.
+- Interpretacion de ocho personajes distintos con registros y tratamientos diferenciados entre ellos.
+- Etiquetado emocional al inicio de cada respuesta, con siete categorias.
+- Memoria conversacional a corto plazo: recupera hechos mencionados uno o dos turnos antes.
+- Consistencia relacional entre personajes (por ejemplo, el tratamiento que un personaje usa para otro).
+- Multilinguee en japones e ingles; el indonesio funciona a partir de los prompts especificos aunque no se entreno de forma nativa.
+- No dispone de tool calling, function calling, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Roleplay y compania virtual: el modelo mantiene la personalidad de un personaje concreto a lo largo de una conversacion multi-turno gracias a los system prompts completos y al entrenamiento sobre conversaciones encadenadas, evitando que el personaje se salga del registro.
-- Avatares animados con expresiones reactivas: la etiqueta de emocion al inicio de cada respuesta permite mapear directamente a una expresion facial o animacion en Live2D o motores similares, sin clasificador adicional.
-- Sintesis de voz expresiva: combinado con el repositorio de voces emparejadas nekopara-gpt-sovits, la etiqueta de emocion selecciona el estilo de locucion y el texto limpio se pasa al TTS, produciendo dialogo hablado con entonacion coherente.
-- Demos de visual novel interactiva: el modelo actua como motor de dialogo para prototipos de novelas visuales donde el jugador conversa libremente con un personaje, con contexto de 2048 tokens suficiente para escenas cortas.
-- Investigacion sobre control de estilo y persona en modelos pequenos: la receta (QLoRA, entrenamiento solo en turnos del asistente, seleccion por validation loss, evaluacion con metricas de formato) sirve como plantilla reproducible para experimentos de caracterizacion con presupuesto minimo.
-- Fines educativos y de prototipado de interfaces conversacionales: el contrato de salida etiqueta mas texto simplifica el parseo en frontends y permite construir pipelines de chat con estado de emocion sin infraestructura adicional.
-- Pruebas de evaluacion de formato y repeticion: las metricas publicadas (tag_ok, emo_acc, len_ok, markup, repetition) ofrecen un marco util para comparar estrategias de fine-tuning en tareas de dialogo con salida estructurada.
+- Chatbot de personaje para videojuegos o visual novels: el modelo mantiene el rol con un prompt de sistema y devuelve una etiqueta de emocion que el motor puede mapear a una animacion de sprite.
+- Avatar virtual con TTS: la etiqueta emocional inicial permite seleccionar el estilo de voz en un pipeline de sintesis, combinable con el repositorio de voces emparejadas del mismo autor.
+- Demostracion de fine-tuning de personajes: sirve como caso de estudio reproducible de QLoRA con Unsloth sobre un modelo de 7B en hardware consumer.
+- Prototipado de sistemas de memoria conversacional: las conversaciones de memoria y el conjunto de evaluacion permiten medir la recuperacion de hechos a corto plazo en un dialogo multi-turno.
+- Asistente de rol en japones para practica de conversacion: el modelo responde en JA con registro de personaje y frases de una a tres oraciones.
+- Evaluacion de metodologias de comparacion ciega: el autor publica el protocolo y los resultados, util como referencia para disenar evaluaciones de modelos de rol.
+- Integracion local en Ollama para pruebas de latencia en GPU de 8 GB, por ejemplo en un equipo de escritorio con RX 6600.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son la evaluacion propia del autor sobre 35 conversaciones retenidas por idioma, con temperatura 0.7, top_p 0.9 y repeat_penalty 1.1, medida con Ollama 0.33 en una AMD RX 6600 de 8 GB (Vulkan). Todos los valores son porcentajes; con n=35, una respuesta equivale a 2,9 puntos.
+Resultados de la evaluacion del autor. El conjunto de contexto tiene 12 items de memoria y 6 de relacion, ejecutados para los 8 personajes (144 respuestas por idioma).
 
-| Modelo | Idioma | tag_ok | emo_acc | len_ok | markup | repetition | tok/s |
-|---|---|---|---|---|---|---|---|
-| qwen2.5:3b sin fine-tune | JA | 82,9 | 17,1 | 94,3 | 11,4 | 0 | no disponible |
-| v1 LoRA 3B | JA | 80,0 | 25,7 | 100 | 5,7 | 0 | no disponible |
-| chat v2 3B | JA | 100 | 25,7 | 100 | 0 | 2,9 | 55,6 |
-| chat v2 7B | JA | 100 | 51,4 | 85,7 | 0 | 0 | 17,7 |
-| qwen2.5:3b sin fine-tune | EN | 77,1 | 5,7 | 77,1 | 20,0 | 0 | no disponible |
-| chat v2 3B | EN | 100 | 17,1 | 94,3 | 0 | 2,9 | 57,3 |
-| chat v2 7B | EN | 100 | 42,9 | 100 | 0 | 0 | 18,2 |
+| Metrica | chat v2 JA / EN / ID | chat v4 JA / EN / ID |
+|---|---|---|
+| memory_ok | 25,0 / 27,1 / 42,7 | 60,4 / 72,9 / 76,0 |
+| relation_ok | 100 / 100 / 94,4 | 97,1 / 100 / 92,0 |
+| address_ok | 98,6 / 99,3 / 95,8 | 97,9 / 100 / 97,2 |
 
-Definiciones: tag_ok indica que la respuesta empieza con exactamente una etiqueta valida; emo_acc que la etiqueta coincide con la emocion de la linea original; len_ok que la respuesta tiene entre una y tres frases y no esta cortada; markup que se filtran acciones entre asteriscos o acotaciones escenicas; repetition que la respuesta entra en bucle. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Dialogo de juego no visto en entrenamiento (38 conversaciones por idioma, media ± desviacion tipica sobre 3 semillas):
+
+| Modelo | Precision emocional JA | EN | Frases 1-3 JA / EN |
+|---|---|---|---|
+| qwen2.5:7b sin fine-tune (1 semilla) | 34,2 | 26,3 | 86,8 / 78,9 |
+| chat v2 | 49,1 ± 9,2 | 47,4 ± 2,7 | 93,9 / 95,6 |
+| chat v4 | 49,1 ± 4,0 | 43,0 ± 8,5 | 98,3 / 97,4 |
+
+Comparacion ciega contra v2 (60 pares en ingles e indonesio, orden aleatorizado, evaluacion asistida por IA):
+
+| Ambito | Victorias v4 | Empates | Victorias v2 |
+|---|---|---|---|
+| Total | 31 | 12 | 17 |
+| Items de memoria | 19 | 11 | 4 |
+| Items de relacion | 10 | 1 | 6 |
+| Lineas de guion no vistas | 2 | 0 | 7 |
+
+Tasa de victoria de la v4: 61,7 % contando empates como medio punto. En velocidad, el autor reporta unos 18 tok/s de generacion con el modelo cabiendo entero en una GPU de 8 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 4,7 GB; con cache KV para 2048 tokens conviene disponer de al menos 6-8 GB de VRAM para evitar offload parcial.
-- GPU recomendadas: tarjetas consumer de 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RX 6600 en Vulkan). En GPUs de 8 GB el modelo no cabe holgadamente junto a la cache KV y el primer token puede tardar hasta unos 2 s en el percentil 95.
-- Cabe en GPU consumer: si, en modelos de 8 GB o superiores con cuantizacion Q4_K_M; en GPUs de 16 GB o mas (RTX 4080, RTX 4090, A4000) se puede usar mayor contexto o cuantizaciones mas altas.
-- Para entrenamiento o fine-tuning adicional: la receta original se ejecuto en una Tesla T4 de 16 GB (Google Colab) con QLoRA de 4 bits; una A100 o H100 aceleraria el proceso pero no es necesaria dada la escala del dataset.
-- Opciones de despliegue: Ollama con el Modelfile incluido (ChatML, temperature 0.7, top_p 0.9, repeat_penalty 1.1, num_ctx 2048); Transformers con PEFT cargando el adaptador sobre unsloth/Qwen2.5-7B-Instruct-bnb-4bit; llama.cpp con el GGUF; vLLM y TGI no estan documentados para este adaptador en la informacion disponible.
-- Latencia y throughput medidos: 17,7 tok/s en japones y 18,2 tok/s en ingles en una RX 6600 de 8 GB con Ollama 0.33; aproximadamente 3 veces mas lento que la variante de 3B en el mismo hardware.
+- VRAM estimada: aproximadamente 5-6 GB para el GGUF Q4_K_M (4,7 GB de pesos mas overhead de contexto); el autor confirma que cabe en 8 GB.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RX 6600, RTX 3060 Ti, RTX 4060); sin datos publicados para A100 o H100, aunque el modelo cabe holgadamente.
+- Cabe en GPU consumer: si, con cuantizacion Q4_K_M.
+- Opciones de despliegue: Ollama con el Modelfile incluido; llama.cpp para el GGUF; vLLM o TGI requeririan fusionar el adaptador con el modelo base en precision completa o FP16, no documentado por el autor.
+- Latencia y throughput: unos 18 tok/s en AMD RX 6600 8 GB con Vulkan y Ollama 0.33. La variante de 3B del mismo autor es aproximadamente 3 veces mas rapida.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nekopara-qwen2.5-7b (este) | 7,6 B | 2048 configurados | Roleplay multi-persona con etiqueta de emocion | other, solo uso personal no comercial | Hugging Face, GGUF y adaptador PEFT |
-| nekopara-qwen2.5-3b | no disponible (3 B nominales) | no disponible | Misma receta y datos sobre Qwen2.5-3B | other, solo uso personal no comercial | Hugging Face |
-| Qwen2.5-7B-Instruct (base) | 7,6 B | mayor que 2048 (heredado) | Asistente generalista | licencia de Qwen | Hugging Face, amplia disponibilidad |
-| Qwen2.5-3B-Instruct (base) | 3 B nominales | no disponible | Asistente generalista | licencia de Qwen | Hugging Face |
-
-Frente al modelo base, este adaptador gana en consistencia de personaje y en formato de salida (tag_ok del 100 % frente al 77-83 % del 3B sin fine-tune), pero pierde generalidad y libertad de uso por la licencia. Frente a la variante de 3B de la misma familia, el 7B duplica aproximadamente la precision de emocion (51,4 % frente a 25,7 % en japones; 42,9 % frente a 17,1 % en ingles) y elimina las repeticiones, a costa de ser unas tres veces mas lento en GPU de 8 GB.
+| nekopara-qwen2.5-7b (v4) | 7B (base) + LoRA r16 | 2048 en Modelfile | Rol multi-personaje con etiquetas de emocion | Other, solo uso personal/no comercial | HF, GGUF y Ollama |
+| nekopara-qwen2.5-3b (mismo autor) | 3B (base) | No disponible | Mismo enfoque, menor tamano | Other | HF |
+| Qwen2.5 7B Instruct (base) | 7B | No disponible en esta ficha | Asistente general | Licencia de Qwen | HF |
+| chat v2 (misma familia) | 7B (base) + LoRA | 2048 | Version anterior, sin memoria reforzada | Other | HF, revision `v2` |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: uso personal y de investigacion no comercial unicamente; prohibida la venta, redistribucion comercial o monetizacion del modelo o de sus salidas.
-- Propiedad intelectual: todos los personajes, nombres y marcas de Nekopara pertenecen a NEKO WORKs y Sekai Project; es un proyecto fan no oficial sin afiliacion.
-- El dataset de entrenamiento se construye a partir del guion del juego y no se publica, lo que impide reproducir el entrenamiento al completo.
-- Cobertura limitada a dos idiomas (japones e ingles); no hay soporte documentado de castellano ni de otros idiomas.
-- Precision de emocion moderada: incluso el 7B acierta la emocion original solo en el 51,4 % de los casos en japones y el 42,9 % en ingles, por lo que la etiqueta no es fiable como clasificador de emociones.
-- Respuestas largas: el 14,3 % de las respuestas en japones superaron las tres frases, incumpliendo el contrato de longitud.
-- Riesgo de alucinacion y de salida de personaje fuera de las condiciones de muestreo entrenadas; el autor fija temperatura 0.7, top_p 0.9 y repeat_penalty 1.1, y desviarse puede degradar el formato.
-- Contexto efectivo de 2048 tokens en la configuracion publicada, insuficiente para conversaciones muy largas sin truncar.
-- Muestras de evaluacion pequenas (n=35 por idioma), con intervalos de confianza amplios; los porcentajes deben interpretarse como orientativos.
-- Sin soporte documentado de tool calling, agentes, vision ni audio; no apto como sustituto de un asistente generalista en produccion.
-- Trazas de sesgo derivadas del material original del juego, incluyendo arquetipos de personaje y dialogos de una obra de ficcion japonesa; no se ha realizado una auditoria de sesgos.
+- Licencia restrictiva: uso personal y de investigacion no comercial unicamente; prohibida la venta, redistribucion comercial o monetizacion del modelo o sus salidas.
+- Los personajes, nombres y marcas pertenecen a NEKO WORKs / Sekai Project; es un proyecto de fan no oficial sin vinculacion con los titulares.
+- El dataset de entrenamiento no se publica por derivar del guion del juego, lo que impide auditar la composicion real de los datos.
+- La precision emocional en ingles baja de 47,4 (v2) a 43,0 (v4) con mayor varianza (± 8,5), y en lineas de guion no vistas la v4 pierde frente a la v2 (2 victorias frente a 7).
+- El indonesio no forma parte del entrenamiento declarado; su rendimiento depende de los prompts `.id` y de la transferencia desde JA/EN.
+- Ventana de contexto efectiva de 2048 tokens en la configuracion de Ollama; no apta para conversaciones muy largas ni documentos extensos.
+- Riesgo de alucinacion en hechos externos al guion y de deriva de personaje fuera de las condiciones de muestreo recomendadas (temperatura 0,7, top_p 0,9, repeat_penalty 1,1).
+- La evaluacion la realizo el propio autor con asistencia de IA en el juicio de la comparacion ciega, sin validacion independiente.
+- No soporta tool calling, agentes, vision ni audio; no debe emplearse como modelo de proposito general en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/deryana/nekopara-qwen2.5-7b
+- Revision v2: https://huggingface.co/deryana/nekopara-qwen2.5-7b/tree/v2
 - Variante de 3B: https://huggingface.co/deryana/nekopara-qwen2.5-3b
+- Repositorio de datasets, evaluacion y entrenamiento: https://github.com/deriana/nekopara-datasets-builder
 - Voces TTS emparejadas: https://huggingface.co/deryana/nekopara-gpt-sovits
-- Repositorio de construccion del dataset y scripts de entrenamiento: https://github.com/deriana/nekopara-datasets-builder
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct-bnb-4bit
-- System prompts: archivo system_prompts.json dentro del repositorio del modelo
-- Modelfile de Ollama: archivo Modelfile dentro del repositorio del modelo

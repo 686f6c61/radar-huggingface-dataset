@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-ar-ye_sa-graphemes",
-  "renamed_at": "2026-11-17T04:04:15.250Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-ar-ye_sa-graphemes",
+  "renamed_at": "2026-12-14T06:29:03.976Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "T0X1N",
   "url": "https://huggingface.co/T0X1N/repro-2611.05591-cgrpo-qwen2.5-7b-lora",
   "created_at": "2026-12-09T09:44:25.000Z",
-  "updated_at": "2026-12-10T04:28:34.000Z",
+  "updated_at": "2026-12-13T14:16:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

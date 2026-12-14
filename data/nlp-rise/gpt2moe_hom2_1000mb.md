@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`gpt2moe_hom2_1000mb` es un modelo de lenguaje publicado por el grupo NLP-RISE en Hugging Face, construido sobre una arquitectura GPT-2 con mezcla de expertos (MoE). Cuenta con 209.843.712 parametros totales segun los pesos en formato safetensors, lo que lo situa en la gama de modelos pequenos, aptos para experimentacion y despliegue en hardware modesto. El nombre sugiere un entrenamiento sobre un corpus de aproximadamente 1000 MB y una configuracion de dos expertos ("hom2").
+`gpt2moe_hom2_1000mb` es un modelo de lenguaje de arquitectura GPT-2 con mezcla de expertos (MoE), publicado por el grupo NLP-RISE en Hugging Face. Con aproximadamente 209,8 millones de parametros totales y un repositorio de 2,5 GB, se posiciona como un modelo compacto orientado a tareas de generacion de texto en lenguas romanicas: frances, espanol, portugues, italiano y gallego. El sufijo "1000mb" del nombre sugiere un presupuesto de entrenamiento en torno a 1 GB de datos o un checkpoint intermedio de una familia de experimentos mas amplia.
 
-El modelo esta orientado a lenguas romanicas: frances, espanol, portugues, italiano y gallego, lo que lo hace interesante para proyectos multilingues en el ambito iberorromanico y galorromanico, un nicho menos cubierto por los modelos generalistas centrados en ingles. La ficha se ha generado a partir de metadatos de Hugging Face y de la informacion disponible en la busqueda web, sin que se hayan publicado detalles de arquitectura, datos de entrenamiento ni resultados de benchmarks.
+El modelo aparece etiquetado como `generated-from-wandb`, lo que indica que los pesos se exportaron directamente desde un experimento de entrenamiento monitorizado con Weights & Biases, probablemente dentro de una linea de investigacion sobre eficiencia de parametros y especializacion por idioma. La arquitectura MoE con enrutamiento "hom2" (probablemente variante homogenea con 2 expertos) apunta a un interes en activar solo una fraccion de los parametros por token, reduciendo el coste computacional en inferencia sin renunciar a la capacidad total del modelo.
 
-Su relevancia actual es limitada pero concreta: se trata de un modelo de investigacion de bajo coste computacional, con acceso restringido (gated), que puede servir como base para experimentos de MoE, ajuste fino multilingue o evaluacion comparativa de tecnicas de mezcla de expertos en lenguas minorizadas como el gallego.
+Su relevancia actual es limitada pero concreta: sirve como referencia para estudiar el comportamiento de modelos MoE pequenos en lenguas minorizadas como el gallego, y como base para experimentos academicos de adaptacion y evaluacion multilingue. No obstante, la ausencia de model card detallada, benchmarks publicados y licencia explicita obliga a tratarlo con cautela en entornos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 con mezcla de expertos (MoE), segun tags del repositorio |
+| Arquitectura | GPT-2 con mezcla de expertos (MoE), variante "hom2" |
 | Parametros totales | 209.843.712 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (heredada de GPT-2: 1.024 tokens, no confirmado) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
 | Idiomas soportados | fr, es, pt, it, gl |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion publica solo permite confirmar que se trata de un modelo de tipo `gpt2moe`, es decir, una variante de la familia GPT-2 (transformer decoder-only) con capas de mezcla de expertos. El sufijo "hom2" apunta a una configuracion de dos expertos, aunque no se especifica el mecanismo de enrutamiento (top-1, top-2, soft routing) ni el numero de capas MoE. El tag `generated-from-wandb` indica que el repositorio se genero automaticamente a partir de un experimento registrado en Weights & Biases, lo que sugiere un flujo de entrenamiento de investigacion mas que un modelo de produccion.
+La arquitectura se basa en el transformer decoder-only de GPT-2, modificado con una capa de mezcla de expertos. El identificador "hom2" sugiere una configuracion de dos expertos con enrutamiento homogeneo, aunque no se dispone de documentacion tecnica que detalle el numero de capas MoE, la estrategia de top-k routing ni la funcion de balanceo de carga. El numero total de parametros (209,8 M) es coherente con un GPT-2 small (124 M) ampliado con modulos de expertos adicionales, lo que indica que la mayor parte de la capacidad reside en las capas feed-forward especializadas.
 
-No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del corpus, la presencia de RLHF/DPO ni innovaciones tecnicas adicionales. El tamano del repositorio (2,5 GB) es coherente con pesos en precision completa o media para ~210 M de parametros, mas posibles artefactos del entrenamiento. La etiqueta "1000mb" del nombre probablemente hace referencia al volumen del corpus de entrenamiento, no al tamano del modelo.
+No se han publicado detalles sobre el volumen de tokens de entrenamiento, la composicion del corpus ni si se aplicaron etapas de RLHF o DPO. La etiqueta `generated-from-wandb` apunta a un entrenamiento supervisado clasico de modelado de lenguaje, probablemente con un corpus multilingue de las cinco lenguas declaradas. El sufijo "1000mb" podria referirse a un presupuesto de datos de 1 GB, lo que situaria el entrenamiento en el orden de miles de millones de tokens como maximo, muy por debajo de los estandares actuales.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en cinco lenguas romanicas (frances, espanol, portugues, italiano y gallego).
-- Modelado de lenguaje base: no se documenta un ajuste por instrucciones, por lo que su uso principal es la continuacion de texto y el ajuste fino posterior.
-- Capacidad multilingue limitada al conjunto de idiomas declarado; no se garantiza cobertura de otras lenguas.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta modo de razonamiento explicito (thinking mode), vision ni audio.
-- El tamano reducido (~210 M de parametros) permite ejecucion en CPU y en GPU de gama baja, lo que facilita prototipado rapido.
+- Generacion de texto autoregresiva en frances, espanol, portugues, italiano y gallego.
+- Modelado de lenguaje causal, adecuado para completar frases y parrafos breves.
+- Capacidad multilingue limitada a las cinco lenguas romanicas declaradas; no se ha verificado su competencia en otras lenguas.
+- No se ha documentado soporte de tool calling ni function calling.
+- No se ha documentado soporte de agentes ni razonamiento multi-paso.
+- No dispone de modo thinking ni de capacidades de vision o audio.
+- No se ha verificado su rendimiento en tareas de codigo o matematicas.
 
 ## Casos de uso
 
-- Experimentacion academica con MoE: el modelo sirve como banco de pruebas para estudiar el comportamiento de dos expertos en un transformer pequeno, comparando rutas de enrutamiento y activaciones por token en entornos con recursos limitados.
-- Generacion de texto en gallego: al incluir `gl` entre sus idiomas, puede emplearse para tareas de continuacion y generacion asistida en una lengua con poca representacion en modelos abiertos, previo ajuste fino con corpus propio.
-- Ajuste fino para clasificacion de textos romanicos: con 210 M de parametros, es viable entrenar clasificadores de sentimiento, tema o idioma sobre fr/es/pt/it/gl en una sola GPU consumer.
-- Prototipado de asistentes conversacionales de bajo coste: su tamano permite desplegar un servicio de generacion de respuestas cortas en CPU para demos internas, aceptando la menor calidad frente a modelos mayores.
-- Investigacion sobre eficiencia: util para medir latencia y throughput de un MoE pequeno en comparacion con un GPT-2 denso de parametros similares, en plataformas como llama.cpp u ONNX Runtime.
-- Generacion de datos sinteticos auxiliares: puede producir texto de relleno o aumentacion de corpus en las lenguas soportadas para pipelines de entrenamiento de modelos mayores, siempre con revision humana.
-- Evaluacion de sesgos multilingues: su cobertura de cinco lenguas permite estudiar diferencias de comportamiento entre idiomas en un mismo modelo de forma controlada.
+- Investigacion academica sobre MoE en lenguas romanicas: el modelo sirve como banco de pruebas para analizar como se distribuye la carga entre expertos cuando se alimenta con texto en gallego, portugues o italiano, y comparar el comportamiento del enrutamiento entre lenguas con distinta representacion en el corpus.
+- Generacion de texto asistida en gallego: dado el escaso numero de modelos abiertos que declaran soporte de gallego, puede emplearse para prototipos de completado de texto o generacion de resumenes breves en esta lengua, siempre con revision humana.
+- Experimentos de destilacion o poda: su tamano compacto (209,8 M de parametros) lo hace adecuado como modelo profesor o alumno en estudios de compresion de arquitecturas MoE, ya que cabe en una unica GPU consumer.
+- Evaluacion de sesgos multilingues: permite estudiar si el enrutamiento MoE introduce sesgos diferenciales entre lenguas, comparando las salidas en espanol frente a portugues o italiano sobre el mismo prompt.
+- Base para fine-tuning ligero: al ser un modelo pequeno con pesos en safetensors, es viable aplicar LoRA o adaptadores sobre el para tareas especificas de clasificacion o generacion en una de las cinco lenguas, con coste de computo reducido.
+- Docencia y demostraciones de arquitecturas MoE: util para explicar en clase o en articulos divulgativos como funciona una capa de mezcla de expertos en un transformer de escala manejable, inspeccionando los pesos y las activaciones.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, los pesos ocupan aproximadamente 0,84 GB; en fp16/bf16, unos 0,42 GB; en int8, alrededor de 0,21 GB. Estas cifras corresponden solo a los pesos y no incluyen cache KV ni overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente (GTX 1650, RTX 3050, T4). Para lotes grandes o ajuste fino, se recomienda RTX 3090/4090, A10G o A100.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna, e incluso en CPU.
-- Opciones de despliegue: transformers con PyTorch, llama.cpp (previa conversion a GGUF), ONNX Runtime y Text Generation Inference (TGI) si se dispone de los artefactos adecuados. No se confirma soporte nativo en Ollama ni vLLM.
-- Latencia y throughput estimados: no disponibles. Por el tamano, se espera una latencia de decodificacion de decenas de milisegundos por token en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: en torno a 0,85 GB solo para pesos (209,8 M x 4 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en fp16/bf16: aproximadamente 0,42 GB para pesos; cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien funciona en CPU para inferencia por lotes pequenos.
+- Cabe en GPU consumer: si, sin practicamente restricciones de memoria.
+- Opciones de despliegue: `transformers` con PyTorch es la via natural; al no haber variantes GGUF publicadas, llama.cpp u Ollama requeririan conversion manual. vLLM y TGI no estan verificados para esta arquitectura MoE concreta.
+- Latencia y throughput estimados: no disponibles; por tamano, se espera inferencia en tiempo real en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NLP-RISE/gpt2moe_hom2_1000mb | 209,8 M | no disponible | fr, es, pt, it, gl | no disponible | Gated en Hugging Face |
-| GPT-2 (124 M, OpenAI) | 124 M | 1024 tokens | ingles | MIT | Abierto |
-| GPT-2 medium (355 M, OpenAI) | 355 M | 1024 tokens | ingles | MIT | Abierto |
-| BERTIN GPT-2 small (Fundacion centro nacional de supercomputacion) | 124 M | 1024 tokens | es | Apache 2.0 | Abierto |
+| gpt2moe_hom2_1000mb | 209,8 M | no disponible | fr, es, pt, it, gl | no disponible | Gated en HF |
+| GPT-2 small | 124 M | 1.024 | ingles | MIT | Abierto |
+| GPT-2 multilingual (p.ej. GTP-2 espanol) | ~124 M | 1.024 | es | variable | Abierto |
+| BLOOM-560M | 560 M | 2.048 | multilingue (46) | BigScience BLOOM RAIL 1.0 | Abierto |
 
-La comparativa es aproximada: no existen modelos publicos equivalentes con la misma combinacion de MoE, tamano y cobertura de lenguas romanicas. Los GPT-2 de OpenAI y el GPT-2 espanol de la Fundacion centro nacional de supercomputacion sirven como referencia de tamano y contexto, pero no de rendimiento, ya que no hay benchmarks publicados del modelo de NLP-RISE.
+La comparativa es aproximada: no existen resultados de benchmarks publicados para `gpt2moe_hom2_1000mb` que permitan una comparacion de rendimiento rigurosa con estas alternativas. La principal diferencia cualitativa es la inclusion del gallego en su cobertura linguistica y la arquitectura MoE, poco habitual en modelos de este tamano.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado informacion sobre sesgos; al entrenarse probablemente con corpus web, es esperable sesgo de genero, nacionalidad y registro, mayor en lenguas con menos datos como el gallego.
-- Riesgo de alucinacion alto: es un modelo base pequeno, sin ajuste por instrucciones ni verificacion factual.
-- Longitud de contexto desconocida; no se debe asumir una ventana mayor que la de GPT-2 estandar (1024 tokens) sin verificacion.
-- Licencia no disponible: no se puede confirmar el uso comercial. El acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face, lo que anade una capa de incertidumbre juridica.
-- Modelo de investigacion con 7 descargas y 0 likes en el momento de la consulta: no hay evidencia de validacion por la comunidad ni de mantenimiento activo.
-- No apto para produccion sin evaluacion previa: no hay benchmarks, no hay garantias de calidad y el pipeline no esta declarado.
-- El tag `generated-from-wandb` sugiere que el repositorio puede contener artefactos de experimento no depurados; conviene revisar los archivos antes de integrarlo.
+- Ausencia de model card detallada: no se documentan datos de entrenamiento, hiperparametros, estrategia de enrutamiento ni proceso de evaluacion.
+- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; tratar como no apto para produccion hasta aclararlo.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la reproducibilidad.
+- Riesgo de alucinacion elevado: con solo 209,8 M de parametros y un corpus de entrenamiento presumiblemente pequeno, la generacion de hechos verificables es poco fiable.
+- Contexto limitado: si hereda la ventana de GPT-2 (1.024 tokens), no es adecuado para tareas de contexto largo; este dato no esta confirmado.
+- Cobertura multilingue desigual: la calidad en gallego probablemente sea inferior a la de espanol o frances, dado el menor volumen de datos disponibles en esa lengua.
+- Sin soporte documentado de tool calling, agentes ni modos de razonamiento: no apto para pipelines agenticos.
+- Modelo de investigacion con 7 descargas y 0 likes: no ha sido validado por la comunidad, por lo que su robustez y estabilidad no estan contrastadas.
+- Posibles sesgos derivados del corpus de entrenamiento no documentado, especialmente en temas sensibles y en la representacion de variedades dialectales del espanol y el portugues.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NLP-RISE/gpt2moe_hom2_1000mb
-- Perfil del autor en Hugging Face: https://huggingface.co/NLP-RISE
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la busqueda web.
+- Perfil del autor: https://huggingface.co/NLP-RISE
+- Paper de referencia GPT-2 (arquitectura base): https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
+- Documentacion de Weights & Biases (origen de los pesos): https://docs.wandb.ai

@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Novel2Drama-AMD es un repositorio publicado en Hugging Face por el usuario kingcanglong (autor original identificado en la model card como "弑神者十香" en Bilibili y canglongfei en GitHub) que se presenta como una pipeline automatizada de conversion de novelas en series de corta duracion (短剧, "duanju"). No es un modelo de lenguaje en sentido estricto: es un conjunto de scripts y utilidades que orquestan modelos de generacion de imagen, video, voz y texto para producir un corto completo a partir de un texto narrativo.
+Novel2Drama-AMD es un pipeline de generacion automatica de video (text-to-video) orientado a transformar novelas de texto en cortometrajes o "short dramas" con doblaje y subtitulos. No se trata de un modelo de lenguaje o de difusion entrenado desde cero, sino de una aplicacion de escritorio con interfaz grafica para Windows que orquesta distintos componentes (generacion de imagenes de referencia, generacion de video por lotes, sintesis de voz y montaje de subtitulos) sobre ComfyUI. Lo desarrolla el autor independiente kingcanglong (github: canglongfei, Bilibili: 弑神者十香) y se distribuye bajo licencia MIT.
 
-La particularidad del proyecto es que esta optimizado para entornos con GPU AMD, concretamente la Radeon RX 7900 XT, un segmento habitualmente desatendido por las herramientas de IA generativa que suelen priorizar CUDA. El flujo cubre generacion de imagenes de referencia, generacion por lotes de videos de planos a partir de un fichero `shots.json`, doblaje automatico, ensamblaje de subtitulos y renderizado final del cortometraje.
+Su rasgo diferencial es la optimizacion especifica para GPUs AMD de la serie RX 7900XT/XTX sobre ROCm, integrando aceleracion de atencion dispersa (SLA sparse acceleration) y Flash Attention para RDNA3. El objetivo es reducir el consumo de VRAM y acelerar la generacion en hardware AMD, un terreno tradicionalmente menos cubierto que el de NVIDIA en el ecosistema de difusion y video generativo.
 
-La relevancia del repositorio es limitada en terminos de investigacion: no se publican pesos, no hay arquitectura de modelo descrita, no hay benchmarks y la model card es fundamentalmente un manual de uso de la herramienta. Debe tratarse, por tanto, como software de automatizacion creativa y no como un modelo fundacional evaluable.
+El repositorio de Hugging Face es unicamente un punto de distribucion y presentacion; la aplicacion real es local y no se ejecuta en navegador. La model card remite al repositorio de GitHub para descargar el codigo fuente y la documentacion detallada en chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline de automatizacion, no un modelo unico) |
+| Arquitectura | Pipeline orquestado sobre ComfyUI (difusion para imagen/video + TTS); no es un unico modelo entrenado |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la documentacion esta en chino) |
-| Licencia | MIT (segun la model card) |
-| Formato de pesos | no disponible (el repositorio contiene scripts y ficheros de configuracion) |
+| Idiomas soportados | no disponible (documentacion en chino; interfaz orientada a ese idioma) |
+| Licencia | MIT |
+| Formato de pesos | no disponible (depende de los modelos ComfyUI subyacentes) |
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura de red neuronal propia. El proyecto es una capa de orquestacion que encadena etapas: lectura del texto novelesco, generacion de imagenes de referencia, generacion de video por plano a partir de un JSON de storyboard (`shots.json`), sintesis de voz, alineado de subtitulos y montaje final. La model card menciona funcionalidades de proteccion facial, superresolucion y nitidez, y proteccion contra sobrecalentamiento, lo que sugiere el uso de modelos de difusion para imagen y video, si bien no se especifica cuales ni con que versiones.
+El proyecto no publica un modelo con pesos propios ni detalla un proceso de entrenamiento. Se describe como un pipeline end-to-end que encadena varias etapas: parseo del texto de la novela, generacion de imagenes de referencia, generacion de video por lotes a partir de un fichero `shots.json` de planos, sintesis de voz (TTS) para el doblaje y ensamblado final de video con subtitulos. La capa de generacion descansa sobre ComfyUI, por lo que la calidad y las caracteristicas dependen de los modelos de difusion y de audio que el usuario configure en cada nodo.
 
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, porque no se entrena ningun modelo en este repositorio. Las innovaciones tecnicas destacables son de ingenieria de integracion: interfaz por botones (`启动流水线.bat`), ejecucion por lotes y compatibilidad con el stack de ROCm en GPUs AMD.
+La innovacion tecnica declarada se centra en el rendimiento sobre AMD: integracion de SLA sparse acceleration y Flash Attention para RDNA3, con el objetivo de acelerar la generacion y reducir el uso de VRAM en las RX 7900XT/XTX. Tambien incorpora un monitor de hardware (TempGuard) para evitar cuelgues por sobrecalentamiento en ejecuciones por lotes prolongadas, proteccion facial, superresolucion y nitidez. No se aportan datos sobre volumen de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes de referencia a partir de descripciones textuales de la novela.
-- Generacion de video por lotes a partir de un fichero de storyboard (`shots.json`) con multiples planos.
-- Doblaje automatico (text-to-speech) integrado en la pipeline.
-- Generacion y sincronizacion de subtitulos con el video final.
-- Ensamblaje y renderizado del cortometraje completo.
-- Proteccion facial y superresolucion/nitidez en el postprocesado.
-- Gestion de proteccion termica (sobrecalentamiento) durante ejecuciones largas.
-- Interfaz de escritorio simplificada con tres acciones secuenciales y log en tiempo real.
-- No se documentan capacidades de tool calling, razonamiento multi-paso ni modo thinking.
+- Generacion de video a partir de texto mediante un flujo automatizado de planos definidos en JSON.
+- Generacion de imagenes de referencia a partir del texto de la novela.
+- Sintesis de voz (TTS) para doblaje automatico de las escenas.
+- Generacion y ensamblado automatico de subtitulos.
+- Proteccion facial y superresolucion/nitidez en el postprocesado de imagen.
+- Monitorizacion de temperatura (TempGuard) durante ejecuciones por lotes.
+- Interfaz grafica de escritorio con botones secuenciales, sin necesidad de cablear nodos de ComfyUI manualmente.
+- Optimizacion especifica para GPUs AMD RX 7900XT/XTX sobre ROCm.
+- No se documentan capacidades de tool calling, razonamiento multi-paso ni modo thinking, al no ser un modelo de lenguaje conversacional.
 
 ## Casos de uso
 
-- Produccion de cortos verticales para plataformas de video corto: la pipeline convierte un capitulo de novela en un video con planos, voz y subtitulos, adecuada para creadores que publican contenido serializado con cadencia diaria.
-- Prototipado rapido de storyboards: a partir de `shots.json` se generan videos de cada plano, lo que permite validar decisiones de puesta en escena antes de una produccion mayor.
-- Doblaje y localizacion de contenido narrativo: la etapa de TTS y subtitulos permite producir versiones narradas de textos existentes sin grabacion de voz humana.
-- Automatizacion en estaciones de trabajo con GPU AMD: el soporte explicito para la RX 7900 XT cubre un nicho de usuarios que no pueden usar herramientas basadas en CUDA.
-- Generacion de material promocional a partir de IP literaria: adaptar fragmentos de una novela a clips cortos para marketing editorial.
-- Docencia y talleres de IA generativa: el flujo por botones y el log en tiempo real facilitan demostraciones sin necesidad de escribir comandos.
-- Experimentacion con pipelines multimodales: sirve como referencia de integracion de modelos de imagen, video y audio en un solo flujo reproducible.
+- Produccion de short dramas a partir de novelas: el pipeline convierte un texto narrativo en una secuencia de planos, genera cada clip y lo ensambla con doblaje y subtitulos, adecuado para creadores que quieren prototipar adaptaciones audiovisuales sin equipo de produccion.
+- Creacion de contenido para redes sociales: generacion por lotes de clips cortos con voz y subtitulos a partir de guiones o relatos, aprovechando la automatizacion de extremo a extremo.
+- Prototipado de storyboards animados: usar la generacion de imagenes de referencia y los planos JSON para previsualizar una secuencia antes de una produccion real.
+- Doblaje y localizacion de escenas: la etapa de TTS permite generar pistas de voz para clips ya producidos y anadir subtitulos de forma automatica.
+- Experimentacion con video generativo en hardware AMD: sirve como banco de pruebas para flujos de difusion sobre ROCm con aceleracion RDNA3, un nicho con menos herramientas que NVIDIA.
+- Formacion y demostraciones tecnicas: la GUI facilita mostrar el flujo completo novela-a-video en talleres o clases sin exigir conocimientos de ComfyUI.
+- Automatizacion de series por lotes: el modo batch con `shots.json` y la proteccion termica permiten dejar ejecuciones largas desatendidas en una estacion con RX 7900XT/XTX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mejoras de velocidad y reduccion de VRAM en RX 7900XT/XTX gracias a SLA sparse acceleration y Flash Attention RDNA3, pero no aporta cifras concretas (FPS, segundos por clip, VRAM pico).
 
 ## Requisitos de hardware
 
-- GPU objetivo declarada: AMD Radeon RX 7900 XT (20 GB de VRAM), entorno ROCm.
-- VRAM estimada para inferencia: no disponible; depende de los modelos de difusion y video que la pipeline invoque en cada etapa.
-- GPUs recomendadas: la propia RX 7900 XT; no se documentan alternativas NVIDIA ni modelos de gama inferior.
-- Compatibilidad con GPU de consumo: si, al menos con la 7900 XT; el resto no esta verificado.
-- Opciones de despliegue: ejecucion local mediante el script `启动流水线.bat`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no se sirve un LLM.
+- VRAM estimada para inferencia: no disponible de forma numerica; el proyecto esta optimizado para el entorno de memoria de la RX 7900XT (20 GB) y XTX (24 GB).
+- GPU recomendadas: AMD Radeon RX 7900XT y RX 7900XTX (objetivo declarado). Otras GPUs no se documentan.
+- Compatibilidad con GPU de consumo: si, en la serie RX 7900XT/XTX; el soporte para otros modelos AMD o NVIDIA no se detalla.
+- Sistema operativo: aplicacion local para Windows, arrancada mediante un fichero `.bat`.
+- Opciones de despliegue: aplicacion de escritorio sobre ComfyUI con ROCm; no se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Novel2Drama-AMD | Pipeline de automatizacion | no aplica | no aplica | MIT | Novela a corto, optimizado AMD |
-| ComfyUI | Interfaz de grafos para difusion | no aplica | no aplica | GPL-3.0 | Generacion de imagen/video modular |
-| AutoGen / LangGraph | Frameworks de agentes | no aplica | no aplica | MIT | Orquestacion de LLM y herramientas |
+| Proyecto | Tipo | Optimizacion de hardware | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Novel2Drama-AMD | Pipeline novela-a-video sobre ComfyUI | AMD RX 7900XT/XTX (ROCm, RDNA3) | MIT | Hugging Face + GitHub |
+| Flujos ComfyUI genericos de text-to-video | Pipeline sobre ComfyUI | Habitualmente CUDA/NVIDIA | Segun nodos | Ecosistema ComfyUI |
+| Herramientas comerciales de novela-a-video | Producto cerrado | No transparente | Propietaria | SaaS |
 
-La comparacion es aproximada: Novel2Drama-AMD es una herramienta vertical de dominio especifico, mientras que las alternativas son plataformas genericas. No se dispone de datos de rendimiento comparables.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas concretas; la comparativa anterior es cualitativa segun la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No se publican pesos de modelo; el repositorio es codigo de orquestacion, por lo que no puede evaluarse como modelo fundacional.
-- La model card esta integramente en chino y no ofrece documentacion en castellano ni en ingles.
-- No hay informacion sobre los modelos de imagen, video o voz subyacentes, sus versiones ni sus licencias, lo que complica el cumplimiento legal en produccion.
-- La licencia MIT declarada cubre el codigo del repositorio, pero no necesariamente los modelos de terceros que la pipeline invoca.
-- El autor prohibe explicitamente la venta comercial del codigo empaquetado, lo que entra en tension con la licencia MIT indicada; conviene aclarar los terminos antes de un uso comercial.
-- No hay datos de sesgos, tasas de alucinacion ni evaluaciones de calidad del material generado.
-- Dependencia fuerte de hardware AMD con ROCm; la compatibilidad con otras GPUs no esta verificada.
-- Proyecto con cero descargas y cero likes en el momento de la consulta: sin comunidad ni soporte contrastado.
-- Riesgo de sobrecalentamiento en ejecuciones largas, segun admite la propia documentacion, que incluye proteccion termica.
+- No es un modelo con pesos propios: la calidad final depende de los modelos de difusion, video y TTS que el usuario configure en ComfyUI.
+- Solo se ejecuta como aplicacion local de Windows; no funciona en navegador ni se ofrece como servicio alojado.
+- Optimizacion centrada en RX 7900XT/XTX; el comportamiento en otras GPUs AMD o en NVIDIA no esta documentado.
+- La documentacion detallada esta en chino, lo que puede dificultar la adopcion a usuarios no sinohablantes.
+- Riesgo de alucinacion y de artefactos visuales o de audio inherente a los modelos generativos subyacentes; no se documentan evaluaciones de calidad.
+- El autor prohibe explicitamente empaquetar y vender comercialmente el codigo del proyecto, pese a la licencia MIT; conviene revisar las condiciones antes de un uso comercial o de servicios de despliegue.
+- No se detallan sesgos, cobertura idiomatica del TTS ni limites de longitud de texto de entrada.
+- Requiere ejecuciones largas por lotes; el propio proyecto incluye proteccion termica, lo que sugiere riesgo de sobrecalentamiento en estaciones no adecuadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kingcanglong/Novel2Drama-AMD
-- GitHub: https://github.com/canglongfei/Novel2Drama-AMD
-- Documentacion completa en chino: README_中文.md (referenciado en el repositorio)
-- Licencia: LICENSE (referenciado en el repositorio)
+- GitHub (codigo fuente y documentacion): https://github.com/canglongfei/Novel2Drama-AMD
+- Documentacion en chino: README_中文.md dentro del repositorio de GitHub
+- ComfyUI (framework subyacente): https://github.com/comfyanonymous/ComfyUI

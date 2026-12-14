@@ -2,108 +2,98 @@
 
 ## Resumen
 
-`qwen3-4b-activation-probes-week2` es un artefacto de interpretabilidad mecánica publicado por el usuario `imhlg` en Hugging Face, construido sobre el modelo base `Qwen/Qwen3-4B`. No se trata de un modelo de lenguaje completo, sino de un conjunto de sondas lineales (linear probes) sobre el flujo residual y un vector de direccionamiento por adición de activaciones contrastivas (CAA, Contrastive Activation Addition) entrenados sobre la capa 18 del transformer. Su propósito es sustituir guardarraíles externos basados en un LLM juez por una comprobación interna durante el forward pass del propio modelo.
+`qwen3-4b-activation-probes-week2` no es un modelo de lenguaje generativo, sino un artefacto de interpretabilidad mecánica publicado por el usuario `imhlg` como parte del prototipo 1 (semana 2, burst 2) del programa Applied AI Foundry v4.0. Consiste en una sonda lineal (linear probe) de 20,2 KB en formato safetensors que se engancha mediante un forward hook de PyTorch a la capa 18 del modelo base `Qwen/Qwen3-4B`, junto con un vector de direccionamiento por adición de activaciones contrastivas (CAA). Su función es clasificar si una afirmación sobre servir LLMs o dimensionar GPUs es veraz o alucinada.
 
-El problema que aborda es el coste en latencia y tokens de los guardarraíles externos: según la model card, un LLM juez añade aproximadamente 550 ms y duplica el coste en tokens, mientras que la sonda interna reporta un sobrecoste de 0,924 ms sobre un forward pass base de 49,32 ms en una NVIDIA L4. El artefacto se enmarca como prototipo 1 de la semana 2 del sprint Applied AI Foundry v4.0 del autor.
+El problema que aborda es el coste de los guardrails basados en LLM-as-a-Judge: según la model card, sustituye una comprobación externa de aproximadamente 550 ms y doble coste de tokens por una inferencia interna que añade unos 0,924 ms por forward pass en una NVIDIA L4. El repositorio pesa 0,0 GB, no tiene descargas ni likes, y la información publicada se limita a la propia model card.
 
-La relevancia es acotada: el repositorio tiene 0 descargas, 0 likes y un tamaño de 0,0 GB, lo que sugiere que los pesos de la sonda (20,2 KB en safetensors según la model card) no están materializados o el repo no incluye los binarios. Además, los resultados reportados (F1 y ROC-AUC de 1,0000 en todas las capas evaluadas) deben interpretarse con cautela por posible fuga de datos o un dataset excesivamente separable.
+La relevancia es metodológica más que de producto: demuestra que una sonda lineal sobre el residual stream puede operar como guardrail de baja latencia. El propio autor advierte que las puntuaciones perfectas obtenidas se deben probablemente a que el conjunto sintético es trivialmente separable, por lo que el resultado valida el método, no la capacidad de detectar alucinaciones reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sondas lineales sobre el flujo residual y vector de steering CAA; modelo base Qwen3-4B (transformer) |
-| Parametros totales | No disponible para el artefacto; el modelo base Qwen3-4B tiene 4 mil millones (no verificado en la informacion proporcionada) |
+| Arquitectura | Sonda lineal sobre residual stream (forward hook en capa 18) + vector de steering CAA, sobre transformer denso Qwen3-4B |
+| Parametros totales | No disponible para la sonda (pesos de 20,2 KB); el modelo base Qwen3-4B tiene 4 000 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-4B, no especificada) |
-| Tipos de cuantizacion | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-4B, no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (la sonda se distribuye en safetensors sin cuantizar) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (sonda de 20,2 KB segun la model card) |
+| Formato de pesos | safetensors (sonda de 20,2 KB); requiere cargar Qwen/Qwen3-4B en PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El artefacto se compone de dos elementos sobre la capa 18 de Qwen3-4B: una sonda lineal que se engancha al flujo residual mediante un forward hook de PyTorch y clasifica las activaciones, y un vector de steering CAA que modula la dirección de las activaciones en tiempo de inferencia. La sonda se entrena con validación cruzada de 5 pliegues sobre 1.000 reclamaciones FinOps del dataset `imhlg/finops-residual-activations-1k`, con un conjunto de test reservado de 200 ejemplos.
+El artefacto se compone de dos piezas. La primera es un clasificador lineal entrenado sobre activaciones del residual stream extraídas de la capa 18 de Qwen3-4B mediante un forward hook. La segunda es un vector de steering CAA (Contrastive Activation Addition) que permite modular la activación en esa misma capa durante la inferencia. El entrenamiento se realizó sobre el dataset `garg-achal/finops-residual-activations-1k`, compuesto por 1000 afirmaciones sintéticas etiquetadas de FinOps: etiqueta 1 para afirmaciones alucinadas sobre servir LLMs o dimensionar GPUs, etiqueta 0 para afirmaciones veraces.
 
-La model card reporta un barrido de sondas por capas (6, 12, 18, 24, 30 y 35) con precisión, recall, F1 y ROC-AUC de 1,0000 en los 5 pliegues, y un test reservado en la capa 18 con las mismas métricas perfectas. No se especifica el número de tokens de entrenamiento, la composición del dataset más allá de su temática FinOps, ni si hubo ajuste fino del modelo base; el artefacto no modifica los pesos de Qwen3-4B, solo añade hooks en tiempo de ejecución.
+La model card documenta un barrido de validación cruzada de 5 folds por capas (capas 6, 12, 18, 24, 30 y 35), con precisión, recall, F1 y ROC-AUC de 1,0000 en todas ellas, y un test held-out de 200 muestras en la capa 18 con las mismas métricas. El autor atribuye explícitamente estas puntuaciones perfectas a la facilidad de separación del conjunto sintético (posiblemente por diferencias de redacción) y no a una capacidad real de detección de alucinaciones. No se especifican tokens de entrenamiento, composición detallada del dataset ni si hubo RLHF o DPO, ya que no es un modelo generativo.
 
 ## Capacidades
 
-- Clasificación binaria (presumiblemente de reclamaciones FinOps válidas frente a inválidas) mediante sonda lineal sobre activaciones de la capa 18.
-- Steering de activaciones en tiempo de inferencia mediante vector CAA para modular el comportamiento del modelo base.
-- Integración con `outlines` para generación estructurada según los tags del repositorio.
-- Guardarraíl de bajo coste: sobrecoste de 0,924 ms frente a los aproximadamente 550 ms de un LLM juez externo, según la model card.
-- No es un modelo generativo autónomo: requiere Qwen3-4B como base y un entorno PyTorch con hooks.
-- Capacidades multilingües, tool calling, agentes y visión: no disponibles en la información proporcionada.
+- Clasificación binaria de veracidad de afirmaciones sobre servir LLMs y dimensionar GPUs (alucinada frente a veraz) mediante sonda lineal.
+- Extracción de activaciones internas del residual stream de Qwen3-4B en la capa 18 mediante forward hook de PyTorch.
+- Steering de activaciones mediante vector CAA para modular el comportamiento del modelo base en tiempo de inferencia.
+- Integración como guardrail de baja latencia (0,924 ms añadidos por forward pass en NVIDIA L4) en pipelines que ya ejecutan Qwen3-4B.
+- Compatibilidad declarada con Outlines (tag `outlines`) para generación restringida, según los tags del repositorio.
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües propias: es un clasificador auxiliar, no un modelo generativo.
 
 ## Casos de uso
 
-- Moderación de contenido en producción: la sonda clasifica activaciones internas del modelo en lugar de invocar un LLM juez, reduciendo la latencia añadida de ~550 ms a ~1 ms según la model card, lo que la hace viable en rutas de inferencia síncronas.
-- Validación de reclamaciones FinOps: el artefacto se entrenó específicamente sobre 1.000 reclamaciones de este dominio, por lo que puede usarse para filtrar entradas antes de procesarlas con el modelo principal.
-- Control de costes en pipelines de agentes: al eliminar la segunda llamada a un LLM juez, se evita duplicar el coste en tokens en cada paso de un agente multi-paso.
-- Investigación en interpretabilidad mecánica: las sondas por capas (6 a 35) permiten estudiar en qué profundidad del transformer se linealiza una determinada característica, como base para experimentos reproducibles.
-- Steering conductual: el vector CAA permite empujar las activaciones hacia o lejos de un comportamiento objetivo sin reentrenar el modelo base, útil para prototipos de alineación.
-- Generación estructurada con guardarraíl: combinado con `outlines`, puede validar la salida mientras se restringe el formato, en flujos donde no se puede permitir una segunda pasada de verificación.
+- Guardrail en producción sobre Qwen3-4B: interceptar la respuesta del modelo base antes de entregarla al usuario y marcar como sospechosa cualquier afirmación sobre dimensionado de GPU o serving, con un coste de 0,924 ms frente a los 550 ms de un juez LLM externo.
+- Reducción de coste en FinOps de inferencia: sustituir verificaciones LLM-as-a-Judge de doble coste de tokens por una sonda de 20,2 KB que se ejecuta en el mismo forward pass, rebajando el gasto por petición en pipelines de alto volumen.
+- Investigación en interpretabilidad mecánica: reutilizar el pipeline de extracción de activaciones y validación cruzada por capas como plantilla para entrenar sondas sobre otros dominios o etiquetas.
+- Control de respuestas en asistentes técnicos: aplicar el vector CAA para sesgar la generación de Qwen3-4B lejos de afirmaciones alucinadas sobre infraestructura, combinándolo con la sonda como verificador.
+- Filtrado de datos sintéticos: clasificar grandes lotes de afirmaciones generadas sobre serving y GPUs para descartar las alucinadas antes de usarlas en entrenamiento o evaluación.
+- Despliegue en hardware modesto: al añadir menos de 1 ms sobre una L4, el guardrail cabe en entornos de inferencia con GPUs de gama media sin necesidad de un segundo modelo juez.
+- Prototipado de guardrails específicos de dominio: servir como referencia para equipos que quieran construir clasificadores de veracidad sobre su propio modelo base y dataset.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre el dataset `imhlg/finops-residual-activations-1k` (n=1.000, validación cruzada de 5 pliegues):
+| Metrica | Capa 6 | Capa 12 | Capa 18 | Capa 24 | Capa 30 | Capa 35 |
+|---|---|---|---|---|---|---|
+| Precision (5-fold CV) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| Recall (5-fold CV) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| F1 (5-fold CV) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| ROC-AUC (5-fold CV) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
 
-| Capa | Precisión | Recall | F1 | ROC-AUC |
-|---|---|---|---|---|
-| 6 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| 12 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| 18 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| 24 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| 30 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| 35 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+Test held-out en capa 18 (n=200): precisión 1,0000, recall 1,0000, F1 1,0000, ROC-AUC 1,0000.
 
-Test reservado en capa 18 (n=200): precisión 1.0000, recall 1.0000, F1 1.0000, ROC-AUC 1.0000.
+Benchmark de latencia en NVIDIA L4: forward pass base 49,32 ms; con hook de captura, sonda y hook de steering 50,25 ms; sobrecoste del guardrail 0,924 ms, frente a aproximadamente 550 ms de un juez LLM externo.
 
-Benchmark de latencia en NVIDIA L4:
-
-| Configuración | Latencia |
-|---|---|
-| Forward pass base | 49,32 ms |
-| Hook de captura + sonda + hook de steering | 50,25 ms |
-| Sobrecoste del guardarraíl | 0,924 ms |
-| LLM juez externo (referencia) | ~550 ms |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados sobre conjuntos de datos reales ni comparaciones con otros guardrails en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible para el artefacto (la sonda ocupa 20,2 KB); el modelo base Qwen3-4B requiere memoria según su cuantización, no especificada en la información proporcionada.
-- GPU: los benchmarks de latencia se ejecutaron en una NVIDIA L4; no se reportan pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: no disponible; depende del despliegue del modelo base Qwen3-4B, no del artefacto.
-- Despliegue: requiere PyTorch con forward hooks; los tags mencionan `outlines`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 50,25 ms por forward pass con guardarraíl en L4, según la model card; throughput no disponible.
+- VRAM: la sonda ocupa 20,2 KB, pero requiere cargar Qwen3-4B completo en memoria; el consumo vendrá determinado por el modelo base y su cuantización, no por la sonda.
+- GPU recomendadas: NVIDIA L4 es la plataforma medida por el autor (49,32 ms de forward pass base); cualquier GPU capaz de ejecutar Qwen3-4B en PyTorch sirve, incluidas A100, H100 y RTX 4090.
+- GPU de consumo: sí, siempre que puedan alojar Qwen3-4B; la sonda añade un coste despreciable.
+- Opciones de despliegue: PyTorch con forward hooks; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el mecanismo depende de hooks nativos de PyTorch.
+- Latencia y throughput: 0,924 ms añadidos por forward pass en L4 según la model card; no se publican cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Base | Tipo | Licencia | Métrica reportada | Disponibilidad |
+| Alternativa | Tipo | Parametros | Coste por verificacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-4b-activation-probes-week2 | Qwen3-4B | Sonda lineal + CAA | Apache 2.0 | F1 1.0000, sobrecoste 0,924 ms | Repo de 0,0 GB, 0 descargas |
-| LLM juez externo (genérico) | Cualquiera | Segunda llamada al modelo | Variable | ~550 ms de latencia añadida | Amplia |
-| Guardarraíles basados en clasificadores externos | No aplica | Clasificador separado | Variable | No disponible | Amplia |
+| qwen3-4b-activation-probes-week2 | Sonda lineal + CAA sobre capa 18 | 20,2 KB (sonda) | 0,924 ms en L4 | Apache 2.0 | Hugging Face (0 descargas) |
+| LLM-as-a-Judge externo | Modelo generativo juez | Depende del juez | ~550 ms y 2x tokens | Segun el juez | Amplia |
+| Guardrails basados en clasificadores BERT | Clasificador fine-tuned | 100M-400M tipico | No disponible | Segun el modelo | Amplia |
 
-No se dispone de información sobre otros artefactos de sondas lineales comparables en la información proporcionada.
+No se dispone de comparaciones publicadas con otras sondas de interpretabilidad ni con guardrails comerciales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Métricas perfectas (F1 y ROC-AUC de 1,0000 en todas las capas): pueden indicar un dataset trivialmente separable, fuga de información o sobreajuste; no se documenta validación en dominios distintos de FinOps.
-- Dominio estrecho: el entrenamiento se limita a 1.000 reclamaciones FinOps; la generalización a otros dominios no está demostrada.
-- Repositorio vacío: tamaño de 0,0 GB y 0 descargas sugieren que los pesos de la sonda podrían no estar publicados, lo que impediría su uso directo.
-- Dependencia del modelo base: requiere Qwen3-4B y una versión concreta de PyTorch con hooks; cualquier cambio en el modelo base invalida la sonda.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni documentación sobre sesgos del clasificador.
-- Riesgo de alucinación del guardarraíl: una sonda lineal puede fallar ante entradas adversariales no representadas en el dataset de entrenamiento.
-- Idiomas soportados no documentados; el dataset FinOps podría estar sesgado hacia un idioma concreto.
-- Sin datos de benchmarks estándar ni de robustez frente a distribución fuera de dominio.
+- Las puntuaciones perfectas (1,0000 en todas las capas y en el test held-out) se deben probablemente a que el conjunto sintético es trivialmente separable; el autor lo reconoce y advierte que no demuestra detección de alucinaciones reales.
+- El dataset de entrenamiento es de 1000 afirmaciones sintéticas sobre FinOps de serving de LLMs y GPUs; la sonda no generaliza a otros dominios sin reentrenamiento.
+- No hay evaluación con afirmaciones parafraseadas ni con generadores distintos, pruebas que el autor marca como trabajo futuro.
+- Depende de la versión exacta de Qwen3-4B y de la capa 18; cambios en el modelo base invalidan la sonda.
+- El despliegue exige PyTorch y forward hooks, lo que limita su uso en motores de inferencia optimizados que no expongan activaciones internas.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- Riesgo de falsos positivos y negativos no cuantificado fuera del conjunto sintético; no debe usarse como único mecanismo de seguridad.
+- Repositorio sin descargas ni validación externa; es un prototipo de investigación, no un producto mantenido.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/imhlg/qwen3-4b-activation-probes-week2
-- Dataset: https://huggingface.co/datasets/imhlg/finops-residual-activations-1k
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Perfil del autor: https://huggingface.co/imhlg
-- Sitio del proyecto: https://curons.com
+- [Hugging Face: imhlg/qwen3-4b-activation-probes-week2](https://huggingface.co/imhlg/qwen3-4b-activation-probes-week2)
+- [Modelo base: Qwen/Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B)
+- [Dataset: garg-achal/finops-residual-activations-1k](https://huggingface.co/datasets/garg-achal/finops-residual-activations-1k)
+- [Perfil del autor del programa: garg-achal](https://huggingface.co/garg-achal)
+- [Applied AI Foundry / Curons](https://curons.org)

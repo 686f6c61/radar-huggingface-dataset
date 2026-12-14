@@ -2,88 +2,98 @@
 
 ## Resumen
 
-Omni Engine v2.0 es un runtime de ejecucion autonoma para agentes de IA escrito en Rust, publicado por el usuario ielfeqi-rgb en Hugging Face bajo el identificador `ielfeqi-rgb/omni_engine`. No se trata de un modelo de lenguaje entrenado desde cero, sino de un fine-tune de `Qwen/Qwen2.5-Coder-1.5B-Instruct` (aproximadamente 1.500 millones de parametros) empaquetado junto a un motor de ejecucion monobinario y sin dependencias externas. Su propuesta es convertir modelos compactos de 1,5B a 3B parametros en agentes deterministas capaces de operar en portatiles de consumo, sin nube, sin suscripciones de API y sin necesidad de instalar Python, pip, npm o Go en la maquina anfitriona.
+Omni Engine es un runtime de ingenieria de software autonomo escrito en Rust puro y distribuido a traves de un repositorio de Hugging Face. No se trata de un modelo de lenguaje entrenado desde cero, sino de un motor de agentes que orquesta un modelo base declarado, Qwen/Qwen2.5-Coder-1.5B-Instruct, mediante inferencia en proceso a traves de C-FFI sobre llama.cpp. Su propuesta central es ejecutar tareas de generacion y refactorizacion de codigo de forma completamente local y offline, sin telemetria ni claves de API externas.
 
-El problema que aborda es el fallo de los runtimes de inferencia convencionales (vLLM, `llama-server`) cuando se les exige razonamiento multi-paso con modelos pequenos. Segun la model card del autor, esos fallos se manifiestan en tres formas: dilucion de atencion (la masa softmax asignada a la causa raiz del error tiende a cero conforme se acumulan pasos irrelevantes), bloqueo por inercia de tokens (los fallos previos permanecen en la cache KV y actuan como atractor que reproduce el mismo error) e inseguridad de ejecucion (acceso sin contencion al sistema de archivos del anfitrion). La respuesta tecnica del proyecto es un mecanismo de rollback de cache KV basado en un grafo aciclico dirigido causal (Causal-DAG), un sandbox Lua 5.4 embebido en el binario y un disco virtual en memoria RAM.
+El sistema se presenta como un enjambre multiagente que opera dentro de la maquina del usuario, con un sandbox de tipo cleanroom basado en Bubblewrap que aisla red, procesos y montajes tmpfs. Incorpora mecanismos de reutilizacion de KV-cache en memoria para reducir latencia entre turnos de razonamiento y una validacion estructural por AST que impide que diffs alucinados trunquen o borren ficheros de codigo.
 
-La relevancia del proyecto es fundamentalmente arquitectonica y experimental: propone que la capacidad agentica no dependa del escalado de parametros (de 70B a 405B+) ni de cadenas de miles de llamadas a API, sino de inteligencia de sistemas aplicada sobre modelos pequenos. En el momento de redactar esta ficha el repositorio acumula 0 descargas y 1 "like", y la model card esta truncada a mitad de la formulacion matematica del modelo de fallo monotonico, por lo que buena parte de los detalles de entrenamiento y evaluacion no estan disponibles.
+Es relevante ahora porque propone un modelo de despliegue soberano para asistentes de codificacion, alejado de las suscripciones en la nube y de los daemons HTTP locales. Sin embargo, el repositorio de Hugging Face tiene un tamano de 0.0 GB y cero descargas, por lo que los pesos del modelo no parecen estar alojados en el; el contenido publicado es fundamentalmente la model card y la descripcion del runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fine-tune de Qwen2.5-Coder-1.5B-Instruct (transformer decoder-only con GQA, segun la formulacion citada en la model card); el motor de ejecucion anexo esta escrito en Rust |
-| Parametros totales | 1.500 millones aproximadamente (heredados del modelo base Qwen2.5-Coder-1.5B-Instruct); el runtime declara soporte para modelos de 1,5B a 3B |
-| Longitud de contexto | no disponible (la model card no la especifica; el modelo base Qwen2.5-Coder-1.5B-Instruct declara 32.768 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | apache-2.0 (un badge de la model card menciona licencia dual "CC BY 4.0 / Apache 2.0", en contradiccion con el campo `license` del repositorio) |
-| Formato de pesos | no disponible (no se declara safetensors, GGUF ni ningun otro) |
+| Arquitectura | Runtime de agentes en Rust con inferencia en proceso via C-FFI sobre llama.cpp; modelo base transformer denso (Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros totales | 1.5B (modelo base declarado); el runtime en si no es un modelo de parametros |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; la model card menciona Q4_K_M en su benchmark |
+| Idiomas soportados | en |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | GGUF (tag declarado); el repositorio no contiene pesos (0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el sistema como un motor de ejecucion monobinario y sin dependencias, con el modelo de lenguaje integrado. Su topologia de decision consta de un "Omni Agent Core" con una persona de sistema fundamentada y una CLI, un enrutador de triaje de modo que deriva la peticion a dos rutas: modo interactivo rapido (pasada unica, declarado por el autor por debajo de 50 ms) y modo autonomo profundo (razonamiento multi-etapa con una sonda supervisora interna, ramificacion especulativa, rollback y poda causal, y destilacion de lecciones causales). La capa de accion ("Executive Hands & VFS") incluye un sandbox Lua 5.4 embebido mediante `mlua` 0.9 con vendoring, un sistema de archivos virtual en memoria RAM (`MemoryVfs`), HTTP nativo en Rust, una lente de terminal de navegador y una puerta de confirmacion interactiva `(y/N)` antes de escribir en el disco del anfitrion.
+El repositorio no describe un entrenamiento propio. El modelo subyacente es Qwen2.5-Coder-1.5B-Instruct, un transformer denso de 1.5 mil millones de parametros afinado para instrucciones y generacion de codigo, del que no se aportan en esta ficha datos de composicion del dataset ni de fases de RLHF o DPO. La innovacion declarada por el autor no esta en el modelo sino en el runtime: inferencia en proceso mediante enlace estatico de llama.cpp como biblioteca C-FFI, lo que elimina la sobrecarga de un daemon HTTP local, y arenas persistentes de KV-cache en memoria para reutilizacion de contexto entre turnos de razonamiento.
 
-La innovacion tecnica central es el rollback de cache KV guiado por un Causal-DAG: un grafo matematico que mapea dependencias entre pasos de ejecucion. Cuando un paso falla, el motor elimina fisicamente los tokens fallidos del tensor de cache KV con coste O(1), segun el autor, y rehidrata los prerequisitos necesarios en menos de 100 microsegundos. La model card presenta esto como una "prueba de escape del atractor" frente al modelo de fallo monotonico bajo atencion de consultas agrupadas (GQA), aunque la formulacion aparece cortada en el texto disponible. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset (figura unicamente como `dataset: custom`), ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se detalla el proceso de fine-tune sobre el modelo base.
+El componente de agentes se apoya en un sandbox Bubblewrap con aislamiento de red (`--unshare-net`), arbol de procesos y montajes tmpfs, y en una invariante denominada Zero-Wipe (W = ∅) que valida estructuralmente el AST para evitar truncamientos de ficheros por diffs generados. El benchmark publicado por el autor compara 50 hilos concurrentes de refactorizacion: Omni Engine con un modelo de 7B en Q4_K_M reporta 50/50 exitos en 37m 58s y cero borrados destructivos, frente a Aider + Ollama con 4B Q4_K_M (11/50, 5h 24m, 14 borrados parciales) y Aider + Gemini 2.5 Flash (38/50, 12m 41s, 3 truncamientos). Cabe senalar que el modelo usado en ese benchmark (7B) no coincide con el modelo base declarado en el repositorio (1.5B).
 
 ## Capacidades
 
-- Generacion de texto y ejecucion agentica multi-paso sobre un modelo de codigo de 1,5B parametros.
-- Ejecucion de acciones en un sandbox Lua 5.4 embebido en el propio binario, sin dependencias del anfitrion.
-- Manipulacion de archivos, hojas de calculo y documentos intermedios en un sistema de archivos virtual en memoria RAM, sin escritura en disco salvo confirmacion explicita del usuario.
-- Peticiones HTTP nativas desde Rust (capacidad declarada como "Fetch") para acceso a red dentro del flujo del agente.
-- Gestion de cache KV con poda causal y rollback O(1) ante fallos de ejecucion (capacidad del runtime, no del modelo en si).
-- Dos modos de operacion diferenciados: interactivo rapido (pasada unica) y autonomo profundo (ramificacion especulativa y razonamiento multi-etapa).
-- Puerta de confirmacion interactiva `(y/N)` antes de cualquier escritura en el sistema de archivos del anfitrion.
-- Idioma: unicamente ingles. No se declaran capacidades multilingues.
-- No se declaran capacidades de vision, audio, tool calling estandar estilo OpenAI ni function calling mediante esquemas JSON.
+- Generacion de codigo y refactorizacion de repositorios existentes mediante el comando `modify --input-dir`.
+- Generacion autonoma de proyectos completos a partir de una descripcion en lenguaje natural.
+- Ejecucion, compilacion y smoke tests de codigo dentro de un sandbox aislado.
+- Modo de revision interactiva (`--review`) para validar cambios antes de aplicarlos.
+- Operacion 100% offline, sin telemetria ni claves de API.
+- Validacion estructural por AST para prevenir truncamientos de ficheros.
+- Soporte de concurrencia multiagente (benchmark con 50 hilos).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multimodales, de audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Agentes autonomos en portatil sin conectividad: el motor esta disenado para ejecutarse en un unico binario sin nube ni API, de modo que un desarrollador puede desplegar un agente de ejecucion en un portatil de consumo o en un equipo aislado. Es adecuado precisamente por su ausencia de dependencias de Python, pip, npm o Go.
-- Automatizacion de tareas de oficina con aislamiento de datos: mediante `MemoryVfs`, el agente puede generar y manipular hojas de calculo y documentos intermedios en RAM, escribiendo en disco solo tras confirmacion explicita. Encaja en entornos con requisitos de no persistencia o tratamiento de datos sensibles.
-- Recuperacion de errores en pipelines multi-paso: gracias al rollback de cache KV guiado por Causal-DAG, un flujo de ejecucion que falla en el paso N puede revertir ese paso y rehidratar prerequisitos sin reiniciar la conversacion completa. Util para orquestacion de tareas largas donde un fallo puntual no debe invalidar todo el trabajo previo.
-- Ejecucion de scripts en entorno controlado: el sandbox Lua 5.4 embebido permite ejecutar logica de accion (transformaciones, calculos, automatizacion) sin exponer el interprete del sistema ni el arbol de procesos del anfitrion.
-- Investigacion sobre atencion y cache KV en modelos pequenos: el proyecto publica formalismo sobre dilucion de atencion y atractores de tokens fallidos bajo GQA, lo que lo hace util como banco de pruebas reproducible para estudiar tecnicas de poda de cache KV.
-- Despliegue en edge computing y dispositivos con recursos limitados: al apoyarse en un modelo de 1,5B, el conjunto cabe en GPU de gama de entrada o incluso en CPU, lo que habilita agentes locales en hardware modesto.
-- Prototipado de agentes "soberanos" con requisito de residencia de datos: el diseno sin llamadas a servicios externos obligatorias permite mantener todo el procesamiento en la maquina del usuario.
+- Generacion de proyectos desde cero: el comando `omni_engine run` con una descripcion textual produce una aplicacion completa, adecuado para prototipado rapido en entornos sin conectividad.
+- Refactorizacion de repositorios existentes: `omni_engine modify --input-dir ./my_project --goal "..."` permite anadir funcionalidades como autenticacion JWT o limitacion de tasa sobre un arbol de codigo ya existente.
+- Entornos con requisitos de confidencialidad: al no haber telemetria ni llamadas de red, encaja en desarrollos sobre codigo propietario que no puede salir de la maquina.
+- Validacion automatizada en CI: el sandbox Bubblewrap y la invariante Zero-Wipe permiten ejecutar cambios generados y comprobar que compilan sin riesgo de borrado de ficheros.
+- Desarrollo en portatiles sin GPU dedicada: el diseno apunta a CPU de portatil como hardware objetivo, lo que habilita asistentes de codigo en equipos modestos.
+- Auditoria de cambios generados: el modo `--review` permite revisar propuestas antes de aplicarlas, util en equipos que exigen supervision humana.
+- Experimentacion con agentes multiagente: la concurrencia de 50 hilos documentada permite estudiar estabilidad de flujos agenticos bajo carga.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara la metrica `accuracy` en los metadatos del repositorio, pero no incluye ningun valor numerico de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion. Las unicas cifras de rendimiento presentes son afirmaciones del autor sobre el runtime (modo interactivo por debajo de 50 ms y rehidratacion de prerequisitos por debajo de 100 microsegundos), no medidas sobre la calidad del modelo.
+Los unicos datos publicados son los del benchmark de concurrencia del propio runtime, no benchmarks del modelo base (MMLU, HumanEval, GSM8K no estan disponibles).
+
+| Arquitectura | Motor / runtime | Concurrencia | Tasa de exito | Tiempo total | Borrados destructivos | Estado de salida |
+|---|---|---|---|---|---|---|
+| Omni Engine (7B Q4_K_M) | C-FFI en proceso (Rust) | 50 hilos | 50/50 (100%) | 37m 58s | 0 (W = ∅) | Exit 0 |
+| Aider + Ollama (4B Q4_K_M) | Daemon HTTP local | 50 hilos | 11/50 (22%) | 5h 24m | 14 borrados parciales | SIGKILL |
+| Aider + Gemini 2.5 Flash | API REST en la nube | 50 hilos | 38/50 (76%) | 12m 41s | 3 truncamientos | Panic 101 |
+
+No se han publicado resultados de benchmarks del modelo base en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion derivada del numero de parametros, no publicada por el autor): en FP16 en torno a 3 GB solo para pesos; en cuantizacion de 8 bits alrededor de 1,5-2 GB; en 4 bits alrededor de 1 GB, mas el coste de la cache KV segun la longitud de contexto efectiva.
-- GPU recomendadas: para un modelo de 1,5B no se requiere hardware de centro de datos. Una RTX 3060, RTX 4060, RTX 4090 o cualquier GPU con 4-8 GB de VRAM es suficiente en cuantizaciones bajas. A100/H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna con 4 GB o mas de VRAM, y previsiblemente tambien en CPU mediante inferencia en cuantizacion baja.
-- Opciones de despliegue: el proyecto esta disenado para ejecutarse como binario Rust autonomo con motor propio. La model card no declara compatibilidad oficial con vLLM, llama.cpp, Ollama o TGI, por lo que su soporte en esos frameworks figura como no disponible.
-- Latencia y throughput: no publicados, salvo la afirmacion del autor de modo interactivo por debajo de 50 ms en pasada unica. No hay cifras de tokens por segundo.
+- Objetivo declarado: CPU de portatil convencional o GPU; el benchmark se ejecuto en una unica Tesla T4.
+- VRAM estimada: no disponible de forma explicita; para un modelo de 1.5B en Q4_K_M cabe holgadamente en GPUs de consumo con 4-6 GB, y para el 7B Q4_K_M usado en el benchmark se requieren aproximadamente 5-6 GB.
+- GPU recomendadas: Tesla T4 segun el benchmark publicado; A100, H100 o RTX 4090 no se mencionan.
+- Cabe en GPU de consumo: si, segun el tamano del modelo base cargado (no confirmado con cifras oficiales).
+- Opciones de despliegue: binario propio con llama.cpp enlazado via C-FFI; no se documenta soporte de vLLM, TGI, Ollama ni llama.cpp standalone.
+- Latencia y throughput: se declara reutilizacion de KV-cache por debajo de 6 ms entre turnos; no se aportan cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| ielfeqi-rgb/omni_engine | ~1,5B (base Qwen2.5-Coder-1.5B-Instruct) | no disponible | apache-2.0 (la model card menciona tambien CC BY 4.0) | Runtime agentico Rust con poda de cache KV causal, sandbox Lua y VFS en RAM |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1,5B | 32.768 tokens (segun el modelo base) | apache-2.0 | Modelo de codigo instructivo de proposito general, sin runtime agentico anexo |
-| Otros modelos de ~1B-2B (por ejemplo Llama-3.2-1B-Instruct, SmolLM2-1.7B-Instruct) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Modelos instructivos generalistas; no incorporan motor de ejecucion ni gestion de cache KV causal |
+| Sistema | Modelo subyacente | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Omni Engine | Qwen2.5-Coder-1.5B-Instruct | 1.5B | no disponible | Runtime de agentes Rust con sandbox y C-FFI | AGPL-3.0 | Repositorio HF sin pesos (0.0 GB) |
+| Aider + Ollama | Modelo local a eleccion (4B en el benchmark) | 4B en el benchmark | depende del modelo | CLI de edicion de codigo con daemon HTTP | Apache-2.0 (Aider) | Ampliamente disponible |
+| Aider + Gemini 2.5 Flash | Gemini 2.5 Flash | no disponible | no disponible | CLI con API en la nube | Propietaria | Servicio en la nube |
 
 ## Limitaciones y advertencias
 
-- Documentacion incompleta: la model card aparece truncada a mitad de la formulacion matematica del modelo de fallo, por lo que no pueden verificarse las afirmaciones sobre el rollback causal ni reproducirse sus garantias.
-- Ausencia total de evaluaciones: no hay benchmarks, ni comparativas medidas, ni resultados de calidad de generacion. El repositorio registra 0 descargas y 1 "like", lo que indica validacion externa practicamente nula.
-- Idioma: el modelo solo declara ingles. No hay soporte multilingue declarado, lo que limita su uso en castellano u otros idiomas sin evaluacion adicional.
-- Ambiguedad de licencia: el campo `license` indica apache-2.0, pero un badge de la model card menciona licencia dual "CC BY 4.0 / Apache 2.0". Conviene confirmar los terminos con el autor antes de un uso comercial.
-- Riesgo de alucinacion: no se documentan tasas de alucinacion ni mecanismos de mitigacion mas alla del control de ejecucion (sandbox y confirmacion de escritura), que afectan a las acciones, no a la veracidad del texto generado.
-- Modelo pequeno: con 1,5B parametros, la capacidad de razonamiento complejo es inherentemente limitada frente a modelos de decenas de miles de millones de parametros; el proyecto apuesta por compensarlo con arquitectura de sistema, lo cual no esta cuantificado.
-- Superficie de seguridad: aunque el diseno incluye sandbox Lua y confirmacion `(y/N)` antes de escribir en disco, el agente puede realizar peticiones HTTP nativas, lo que introduce riesgo de exfiltracion o de acceso a red no deseado en produccion.
-- Afirmaciones de rendimiento no verificadas: los tiempos declarados (menos de 50 ms por pasada, menos de 100 microsegundos de rehidratacion) proceden exclusivamente del autor y no vienen acompanados de metodologia ni de hardware de referencia.
+- El repositorio de Hugging Face tiene 0.0 GB y cero descargas: no contiene pesos del modelo, solo la model card y la descripcion del runtime.
+- El modelo base declarado (1.5B) no coincide con el usado en el benchmark publicado (7B Q4_K_M), lo que impide extrapolar los resultados de rendimiento al modelo del repositorio.
+- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente.
+- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- Riesgo de alucinacion inherente a un modelo de 1.5B, especialmente en tareas de codigo complejas.
+- La licencia AGPL-3.0 impone obligaciones de copyleft que pueden ser incompatibles con uso comercial propietario sin revision legal.
+- El sandbox Bubblewrap es especifico de Linux; el soporte en macOS se limita al script de instalacion y no se detalla el aislamiento.
+- No hay informacion sobre sesgos, contexto maximo ni tool calling.
+- El proyecto depende de un unico autor y de un repositorio con muy poca actividad verificable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ielfeqi-rgb/omni_engine
-- Repositorio GitHub citado en la model card: https://github.com/ielfeqi-rgb/omni_engine
+- Hugging Face: https://huggingface.co/ielfeqi-rgb/omni_engine
+- Repositorio GitHub: https://github.com/omni-engine-ai/omni_engine
+- Documentacion y benchmarks: https://omni-engine-ai.github.io/omni_engine/
+- Release v2.2.2: https://github.com/omni-engine-ai/omni_engine/releases/tag/v2.2.2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Rust (requisito declarado, version 1.75+): https://www.rust-lang.org
-- Licencia Creative Commons BY 4.0 (mencionada en un badge): https://creativecommons.org/licenses/by/4.0/
-- Busqueda web: no se han encontrado resultados relevantes sobre este modelo. Los resultados devueltos por la busqueda corresponden a listados de hoteles en Iasi (Rumania) en Booking.com, Tripadvisor, momondo y OLX.ro, sin ninguna relacion con el proyecto. No hay papers, blogs ni demos adicionales localizados.

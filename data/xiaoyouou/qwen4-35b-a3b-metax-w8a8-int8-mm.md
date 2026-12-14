@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MetaX-W8A8-INT8-MM es una cuantización W8A8 INT8 del modelo oficial Qwen/Qwen4-35B-A3B, publicada por el usuario XiaoYouou. Se trata de una conversión de los pesos BF16 originales a formato `compressed-tensors` INT8, manteniendo en BF16 las capas sensibles (torre visual, atención, cabezas de enrutamiento, embeddings y cabezas de predicción multi-token). El resultado es un modelo multimodal de arquitectura MoE con un contexto nativo de 1.048.576 tokens, optimizado y verificado en hardware MetaX C550 de 64 GiB con el stack de inferencia FlagOS vLLM.
+Qwen4-35B-A3B-MetaX-W8A8-INT8-MM es una cuantización W8A8 INT8 del modelo oficial Qwen/Qwen4-35B-A3B, publicada por el usuario XiaoYouou. Se trata de un transformer MoE multimodal con 35B parámetros totales y aproximadamente 3B activos por token, que conserva la torre de visión nativa, una ventana de contexto nativa de 1.048.576 tokens (1M) y el mecanismo de decodificación especulativa Multi-Token Prediction (MTP-2) del modelo base. El modelo base lo desarrolla el equipo Qwen (Alibaba) bajo licencia Apache-2.0.
 
-El modelo base Qwen4-35B-A3B es un MoE que activa aproximadamente 3B parámetros por token sobre un total declarado de 35B; el recuento real de parámetros en los safetensors del repositorio es de 56.823.261.843. La cuantización reduce el peso en disco de 105,84 GiB (BF16) a 78,95 GiB repartidos en 33 shards, con una SNR media de cuantización de 40,38 dB.
+La particularidad de esta ficha es que no es un modelo nuevo, sino un artefacto de cuantización optimizado y verificado en hardware MetaX C550 (64 GiB) con la pila FlagOS vLLM 0.32. El autor cuantiza únicamente las capas lineales de los expertos enrutados del MoE (36 de 40 capas, 256 expertos) mediante cuantización estática simétrica por canal con búsqueda del coeficiente de truncamiento que minimiza el error cuadrático medio, mientras mantiene en BF16 la torre visual, las capas de atención, los expertos compartidos, el embedding, el lm_head y el cabezal MTP.
 
-Su relevancia es doble: por un lado demuestra que es posible servir un modelo multimodal de contexto millón en GPUs de 64 GiB mediante cuantización selectiva y offload de CPU; por otro, documenta de forma inusualmente detallada el rendimiento real (TTFT, throughput, aceptación de decodificación especulativa) en un acelerador poco habitual como el MetaX C550, lo que lo convierte en una referencia útil para despliegues en hardware no NVIDIA.
+Es relevante ahora porque demuestra un flujo completo de cuantización INT8 para un MoE multimodal de contexto 1M sobre aceleradores no NVIDIA, con parches de kernel de código abierto y recetas de despliegue medidas en máquina real. El resultado reduce el peso de 105,84 GiB en BF16 a 78,95 GiB y permite servir 1M de contexto con dos C550 en TP=2 dejando solo unos 20-21 GiB de pesos por GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (lineal y dispersa), torre visual y cabezas MTP |
-| Parametros totales | 56.823.261.843 (recuento real en safetensors); el autor declara 35B |
-| Parametros activos | ~3B (declarado por el autor, no verificado) |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | W8A8 INT8 (`compressed-tensors`): pesos simétricos por canal estáticos, activaciones dinámicas por token; capas sensibles en BF16 |
+| Arquitectura | Transformer MoE multimodal con atención híbrida lineal/dispersa (QSA Indexer), torre de visión y cabezal MTP-2 |
+| Parámetros totales | 35B (56.823.261.843 según metadatos del Hub) |
+| Parámetros activos | ~3B (MoE, 256 expertos por capa) |
+| Longitud de contexto | 1.048.576 tokens (1M) nativos |
+| Tipos de cuantización | W8A8 INT8 (compressed-tensors): pesos INT8 simétricos por canal + activaciones INT8 dinámicas por token; resto en BF16 |
 | Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (33 shards, 78,95 GiB en total) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (33 fragmentos, 78,95 GiB), formato compressed-tensors int-quantized |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE con atención híbrida que combina capas de atención lineal, atención dispersa (QSA) e índices de recuperación, además de una torre visual completa y cabezas de predicción multi-token (MTP). El repositorio no documenta el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO); esa información correspondería a la model card oficial de Qwen/Qwen4-35B-A3B, que no forma parte de la información disponible.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con atención híbrida: combina capas de atención lineal (GDN), atención dispersa con indexador QSA y atención estándar, además de una torre de visión para entrada image-text-to-text. Incluye un mecanismo Engram PLE con soporte de offload a CPU y un cabezal nativo de Multi-Token Prediction de dos tokens (MTP-2) para decodificación especulativa. La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
-La innovación de esta publicación es la receta de cuantización. Solo se cuantizan las capas lineales de los expertos enrutados (`gate_proj`, `up_proj`, `down_proj`) en 36 de las 40 capas, que representan el 88,7% del peso residente en memoria. El factor de recorte se busca mediante una búsqueda en rejilla sobre alpha en [0,80, 1,00] para minimizar el error cuadrático medio (`mse_opt`). Se preservan en BF16 la torre visual (333 tensores), las capas 0, 6, 7 y 22, todas las capas de atención, los expertos compartidos, el enrutador, los embeddings, `lm_head`, el módulo Engram PLE (38,19 GiB, con soporte de offload a CPU) y las cabezas MTP (1,60 GiB). El modelo conserva la decodificación especulativa nativa con MTP-2.
+Sobre esta base, el autor aplica una cuantización post-entrenamiento sin reentrenamiento: cuantiza solo las proyecciones gate_proj, up_proj y down_proj de los expertos enrutados en 36 de las 40 capas (el 88,7% del peso residente en memoria), usando INT8 estático por canal con búsqueda en rejilla de alpha en [0,80, 1,00] para minimizar el MSE. Reporta una relación señal-ruido de cuantización media de 40,38 dB (rel_L2 = 0,957%), ligeramente superior al absmax clásico (40,31 dB). Las capas 0, 6, 7 y 22, la torre visual (333 tensores, 0,83 GiB), el embedding Engram PLE (38,19 GiB, con offload a CPU), el lm_head y el cabezal MTP (1,60 GiB) se conservan en BF16. El repositorio incluye seis parches de kernel para MetaX C550 y FlagOS vLLM que abordan el cuello de botella O(L²) del indexador QSA a 1M, la estabilidad del muestreador de rechazo en MTP-2, el kernel MoE INT8 fusionado y la compatibilidad de RoPE.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-step, incluyendo cadenas de pensamiento matemáticas.
-- Generación de código (Python verificado en las pruebas del autor) y soporte de tool calling estructurado con `qwen3_coder`.
-- Comprensión multimodal de imagen y texto: la torre visual se mantiene íntegra en BF16 y soporta peticiones con decenas de imágenes mezcladas con texto largo.
-- Contexto nativo de 1M tokens, con recuperación verificada en pruebas de aguja en pajar hasta 931.260 tokens.
-- Capacidades de agente: llamadas a herramientas en paralelo, formato JSON estructurado y razonamiento con `reasoning_effort` configurable.
-- Decodificación especulativa MTP-2 integrada (aceptación media de 2,385 tokens por paso).
-- Multilingüe limitado a chino e inglés.
+- Generación de texto y razonamiento multimodal image-text-to-text con la torre de visión intacta en BF16.
+- Procesamiento de imágenes múltiples: el autor reporta estabilidad con 45+ imágenes mixtas en una sola petición.
+- Contexto largo nativo de 1M tokens, con recuperación precisa verificada en pruebas de aguja en pajar (NIAH) a 931K tokens.
+- Decodificación especulativa MTP-2 con dos tokens de borrador para acelerar la generación.
+- Soporte de tool calling y function calling heredado del modelo base (no detallado en la model card de la cuantización).
+- Capacidades de agente y razonamiento multi-paso heredadas del modelo base.
+- Multilingüe limitado a chino e inglés según los metadatos del Hub.
+- Modo de pensamiento (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentación extensa con imágenes intercaladas: el modelo procesa peticiones de 184K tokens con 42 imágenes en una sola pasada (TTFT de 54,10 s en el hardware probado), adecuado para auditoría de informes técnicos o expedientes con figuras.
-- Agentes de atención al cliente con contexto largo: la ventana de 1M tokens permite mantener historiales completos de conversación y catálogos de producto sin truncar, con tool calling estructurado para consultas a sistemas internos.
-- Generación de código en pipelines de integración: el soporte de `qwen3_coder` y la tasa de JSON válido del 100% en las pruebas del autor permiten integrarlo en flujos de CI/CD para generación y revisión automatizada de parches.
-- Recuperación sobre corpus masivos sin RAG: con 931K tokens de contexto verificado en NIAH, se puede cargar un corpus completo y hacer preguntas directas sin infraestructura de recuperación.
-- Despliegue en infraestructura MetaX: es una de las pocas recetas verificadas para servir un MoE multimodal de 1M de contexto en 2× C550 con 20,23 GiB por GPU, útil en entornos con requisitos de soberanía tecnológica.
-- Transcripción y resumen de reuniones con material visual: combinación de audio transcrito (texto) y capturas de diapositivas dentro de la misma ventana de contexto.
-- Servicio de alto rendimiento en 8× C550: la configuración de 4 instancias TP=2 con MTP-2 alcanza 25,24 RPM y 69,3 TPS de salida con 64 peticiones concurrentes en las pruebas del autor.
+- Análisis de documentación extensa en chino e inglés: el modelo puede ingerir contratos, informes o expedientes de hasta 1M tokens en una sola ventana, útil para resumen y extracción de cláusulas sin fragmentación.
+- Procesamiento de imágenes por lotes: con la torre visual en BF16 y estabilidad con 45+ imágenes por petición, encaja en tareas de inspección de documentos escaneados, catalogación de producto o moderación de contenido visual.
+- Asistentes de código en pipelines de CI/CD: el contexto de 1M permite cargar repositorios completos y el soporte de tool calling facilita integrar el modelo en revisiones automáticas y generación de parches.
+- Despliegue en infraestructura MetaX: organizaciones con aceleradores C550 pueden replicar la receta TP=2 con MTP-2 para servir 1M de contexto con unos 21 GiB de pesos por GPU y hasta 2,48M tokens de KV cache en L1 a utilización 0,84.
+- Atención al cliente multi-turno: la ventana de 1M y el KV cache amplio permiten mantener historiales largos y contexto de producto sin truncar.
+- Investigación en cuantización: el artefacto sirve como referencia reproducible de W8A8 INT8 con MSE óptimo sobre un MoE multimodal, con parches de kernel y scripts de lanzamiento incluidos.
+- Recuperación aumentada sobre corpus masivos: con hasta 9,94M-11,29M tokens de KV cache por nodo de 8× C550, se pueden servir múltiples sesiones de contexto largo en paralelo.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son mediciones de inferencia en MetaX C550 (64 GiB) con FlagOS vLLM, no benchmarks académicos de calidad.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento aportados son de sistema, medidos en MetaX C550:
 
-| Prueba | Entrada | TTFT | Prefill / Decode | Resultado |
-|---|---:|---:|---:|---|
-| NIAH 342K | 342.308 tok | 106,71 s | 3.208 tok/s | Encontrado |
-| NIAH 931K | 931.260 tok | 379,90 s | 2.451 tok/s | Encontrado |
-| Multimodal 52K + 45 imágenes | 51.820 tok | 10,55 s | 4.911 / 56,2 tok/s | HTTP 200 |
-| Multimodal 184K + 42 imágenes | 183.038 tok | 54,10 s | 3.384 / 55,6 tok/s | HTTP 200 |
-
-| Tarea (TP=2) | MTP=0 | MTP=2 | Aceleración |
-|---|---:|---:|---:|
-| Pregunta corta | 42,8 tok/s | 76,6 tok/s | 1,79× |
-| Cadena matemática | 42,8 tok/s | 158,3 tok/s | 3,70× |
-| Tool calling | 48,7 tok/s | 88,6 tok/s | 1,82× |
-| Código Python | ~43–56 tok/s | 99,8 tok/s | ~1,8–2,3× |
-
-Aceptación de MTP-2: 86,5% en posición 0 y 52,0% en posición 1 (2,385 tokens por paso). En tool calling, 20/20 peticiones con HTTP 200, tool_calls parseados y JSON válido. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+| Métrica | Resultado reportado |
+|---|---|
+| SQNR medio de cuantización | 40,38 dB (rel_L2 = 0,957%) |
+| Peso total tras cuantización | 78,95 GiB (frente a 105,84 GiB en BF16) |
+| Peso por GPU en TP=2 con offload Engram | 20,23 GiB (21,23 GiB con MTP-2) |
+| KV cache L1 por grupo TP=2 a utilización 0,90 | 2.821.469 tokens (con MTP-2) |
+| KV cache L1 por grupo TP=2 a utilización 0,84 | 2.485.630 tokens |
+| Aceleración del indexador QSA (100K-1M) | 2,17×-4,17× |
+| Aceleración en prefill frío (900K) | 314,3 s → 128,9 s (2,44×) |
+| Aceleración NIAH en caliente (900K) | +55,3% |
+| Aceleración del kernel MoE INT8 | +12,3% a +26,7% por capa; +19,9% en prefill |
+| Aceleración de decodificación | +17,5% a +31% |
+| TPM de entrada en 8 GPU en frío | +14,2% |
 
 ## Requisitos de hardware
 
-- VRAM: 20,23 GiB por GPU con TP=2 y offload de Engram a CPU; 21,23 GiB por GPU con MTP-2 activo. Sin offload, el peso residente es considerablemente mayor (el módulo Engram PLE solo pesa 38,19 GiB).
-- GPU verificadas: MetaX C550 de 64 GiB. No hay datos de funcionamiento en GPUs NVIDIA, AMD o consumer.
-- GPU de consumo: no disponible; el repositorio no documenta despliegue en RTX 4090 ni similares, y el stack está atado a FlagOS vLLM.
-- Despliegue: vLLM con el fork FlagOS, configuración TP=2, `--engram-config '{"cpu_offload":true}'` y `--gpu-memory-utilization` entre 0,84 (producción) y 0,90 (máximo).
-- KV cache: 2.821.469 tokens por grupo TP=2 con MTP-2 al 0,90; 2.485.630 tokens al 0,84. Un nodo de 8× C550 permite 4 instancias TP=2 con 9,94M–11,29M tokens de KV en L1.
-- Memoria de host: unos 438 GiB de 1 TiB con una instancia de 160 GiB de L2 en memoria fijada.
-- Throughput agregado medido: 25,24 RPM, 1.029.678 tokens de entrada por minuto y 69,3 TPS de salida con 64 peticiones concurrentes.
-- Otras opciones (llama.cpp, Ollama, TGI): no disponible.
+- VRAM estimada: 20,23 GiB por GPU en TP=2 con offload de Engram a CPU; 21,23 GiB por GPU con MTP-2 activo.
+- GPU objetivo: MetaX C550 de 64 GiB, verificada en máquina real con FlagOS vLLM 0.32.
+- Configuración recomendada: TP=2 con --gpu-memory-utilization 0,84, --max-num-batched-tokens 8192 y offload Engram a CPU.
+- Nodo completo: 8× C550 permiten 4 instancias TP=2 con MTP-2 y 9,94M-11,29M tokens de KV cache L1; con L2 en memoria de host paginada de 160 GiB se añaden 7,18M tokens.
+- Memoria de host: unos 438 GiB de 1,0 TiB en el escenario con L2 de 160 GiB.
+- GPU de consumo: no hay datos de despliegue en RTX 4090 u otras GPU de consumo; el artefacto está pensado para C550 y la pila vLLM/FlagOS.
+- Opciones de despliegue: vLLM con FlagOS y los parches incluidos; no se documenta soporte para llama.cpp, Ollama o TGI.
+- Latencia y throughput: el autor reporta aceleraciones relativas de kernel y prefill (ver tabla de benchmarks), pero no cifras absolutas de tokens por segundo en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Hardware verificado |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MetaX-W8A8-INT8-MM | 56,8B reales (~3B activos) | 1M | Imagen y texto | Apache 2.0 | MetaX C550 |
-| Qwen/Qwen4-35B-A3B (base) | 35B declarados (~3B activos) | 1M | Imagen y texto | Apache 2.0 | No disponible en esta ficha |
-| Otras cuantizaciones del mismo base | No disponible | 1M | Imagen y texto | Apache 2.0 | No disponible |
+| Qwen4-35B-A3B-MetaX-W8A8-INT8-MM | 35B totales, ~3B activos | 1M | W8A8 INT8 + BF16 selectivo | Apache-2.0 | Hugging Face, 290 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, ~3B activos | 1M | BF16 | Apache-2.0 | Hugging Face |
+| Otras cuantizaciones del mismo base | 35B totales, ~3B activos | 1M | no disponible | Apache-2.0 (presumible) | no disponible |
 
-No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento del modelo con alternativas de la misma categoría. La comparación disponible se limita a la receta de cuantización y al hardware verificado.
+La información disponible no permite comparar con alternativas de otros fabricantes en la misma categoría con datos de rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo chino e inglés declarados; el rendimiento en castellano no está verificado y probablemente sea inferior.
-- La cuantización INT8 introduce una pérdida media de señal de 40,38 dB de SNR (error relativo L2 del 0,957%); no se han publicado evaluaciones de calidad downstream que cuantifiquen el impacto real.
-- El modelo está atado al stack FlagOS vLLM y al hardware MetaX C550; no hay garantías de funcionamiento en otras plataformas.
-- El offload de Engram a CPU añade dependencia de la memoria de host y de su ancho de banda; sin él, los requisitos de VRAM crecen de forma significativa.
-- Riesgo de alucinación inherente a los modelos generativos; el autor no publica evaluaciones de fidelidad factual.
-- El repositorio tiene 108 descargas y 1 like, con fecha de creación en diciembre de 2026; es un artefacto reciente y con poca validación comunitaria independiente.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base; conviene verificar la model card oficial de Qwen/Qwen4-35B-A3B.
-- El contexto de 1M requiere KV cache muy grande; a máxima ocupación el autor recomienda dejar unos 2,5 GiB de margen por GPU para evitar errores de memoria.
-- No se han publicado resultados de benchmarks académicos que permitan comparar su calidad con el modelo base sin cuantizar.
+- Solo se documentan chino e inglés; el rendimiento en castellano no está verificado y probablemente sea inferior.
+- No hay benchmarks de calidad publicados para esta cuantización; el impacto de la cuantización INT8 en tareas de razonamiento fino no está medido más allá del SQNR.
+- El artefacto está optimizado y verificado exclusivamente para MetaX C550 con FlagOS vLLM 0.32; el despliegue en NVIDIA u otro hardware no está validado y algunos parches son específicos de MACA Triton.
+- El repositorio incluye parches de kernel que modifican rutas de ejecución de vLLM; deben auditarse antes de usarlos en producción.
+- Riesgo de alucinación inherente al modelo base, no mitigado por la cuantización.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar los términos del modelo base y de las dependencias de vLLM y FlagOS.
+- El proyecto lo mantiene un único autor (XiaoYouou) con 1 like y 290 descargas; no es un artefacto oficial de Qwen y su soporte a largo plazo no está garantizado.
+- La configuración de memoria es sensible: el autor advierte de errores de desbordamiento de VRAM (-12) si se sube la utilización por encima de 0,84 en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/XiaoYouou/Qwen4-35B-A3B-MetaX-W8A8-INT8-MM
+- Modelo en Hugging Face: https://huggingface.co/XiaoYouou/Qwen4-35B-A3B-MetaX-W8A8-INT8-MM
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.
+- Parches de kernel MetaX C550: carpeta metax-c550-flagos/patch/ dentro del repositorio del modelo
+- Script de lanzamiento: launch_tp2_1m_mtp2.sh dentro del repositorio del modelo
+- No se han encontrado en la información proporcionada enlaces a papers, blogs o demos adicionales.

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "sovereignborn/FER",
+  "slug": "sovereignborn-fer",
+  "author": "sovereignborn",
+  "url": "https://huggingface.co/sovereignborn/FER",
+  "created_at": "2026-12-14T08:56:39.000Z",
+  "updated_at": "2026-12-14T09:00:31.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4699292,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

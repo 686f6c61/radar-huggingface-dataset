@@ -5,7 +5,7 @@
   "author": "StanleyMei",
   "url": "https://huggingface.co/StanleyMei/Ministral-3-8B-bounty-reports",
   "created_at": "2026-12-06T21:27:40.000Z",
-  "updated_at": "2026-12-12T12:56:50.000Z",
+  "updated_at": "2026-12-13T23:09:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

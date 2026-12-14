@@ -2,91 +2,87 @@
 
 ## Resumen
 
-`Freonius/jerome-translation-models` no es un modelo entrenado por su autor, sino un repositorio espejo (mirror) pensado para alojar copias sin modificar de algunos de los modelos de traducción de [Firefox Translations](https://github.com/mozilla/translations) de Mozilla. El destino es la aplicación de escritura Jerome, que los ejecuta en local mediante el crate `fxtranslate`, un runtime Rust para traducción offline. La arquitectura de los modelos originales es Marian, según los tags del repositorio, y se distribuyen en formato int8 para inferencia en CPU con intgemm.
+Freonius/jerome-translation-models es un repositorio espejo de los modelos de traducción automática neuronal de Firefox Translations, publicados originalmente por Mozilla. No se trata de un modelo único, sino de una colección de pares de traducción bidireccionales (y algunos unidireccionales) entre el inglés y 57 idiomas, empaquetados para su uso offline por la aplicación de escritura Jerome mediante la librería `fxtranslate` escrita en Rust. Los pesos son copias byte a byte de los archivos que Firefox descarga desde Remote Settings (colección `translations-models-v2`), sin modificaciones.
 
-En el momento de redactar esta ficha el repositorio está vacío: solo contiene la model card. El propio autor indica que «las direcciones a espejar todavía no se han elegido», de modo que no hay pesos, vocabularios ni listas léxicas descargables. Por tanto, no es posible evaluar el modelo en sí, sino únicamente el propósito del repositorio y las características conocidas del linaje Mozilla/Firefox Translations.
+La relevancia de este repositorio es práctica: ofrece traducción automática local, sin conexión y con requisitos de hardware mínimos, gracias a modelos Marian compactos (arquitecturas tiny, base y base-memory) cuantizados a int8. Cada par de idiomas ocupa entre 13 y 48 MB, lo que permite ejecutar traducción en un navegador o en un portátil modesto sin GPU dedicada. El repositorio completo suma 2,5 GB.
 
-Su relevancia es indirecta pero concreta: documenta un patrón de distribución para aplicaciones que embeben traducción neuronal offline y necesitan fijar los artefactos por commit, tamaño y SHA-256 en lugar de depender de los servidores de Mozilla, dimensionados para el tráfico de Firefox. Cualquier evaluación de calidad, cobertura lingüística o rendimiento debe hacerse sobre los modelos originales de Mozilla, no sobre este repositorio.
+La licencia MPL-2.0 permite uso comercial y modificación, siempre que se respeten las obligaciones de copyleft a nivel de archivo. El repositorio está pensado como infraestructura de distribución para Jerome, no como un modelo entrenado por el autor del espejo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Marian (transformer encoder-decoder para traducción neuronal, según los tags del repositorio) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | int8, en el formato intgemm de Mozilla (ficheros `*.intgemm.alphas.bin`) |
-| Idiomas soportados | no disponible (la model card no declara un conjunto cerrado de direcciones; cita `en-it` como ejemplo y menciona vocabularios SentencePiece específicos para chino y japonés) |
+| Arquitectura | Marian (transformer encoder-decoder), variantes tiny, base y base-memory |
+| Parametros totales | No disponible (no se publican recuentos por variante) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 (intgemm, formato `model.*.intgemm.alphas.bin.zst`) |
+| Idiomas soportados | 57 idiomas: af, ar, az, be, bg, bn, bs, ca, cs, da, de, el, en, es, et, eu, fa, fi, fr, gl, gu, he, hi, hr, hu, id, is, it, ja, kn, ko, lt, lv, ml, mr, ms, nb, nl, pl, pt, ro, ru, sk, sl, sq, sr, sv, ta, te, th, tl, tr, ug, uk, ur, vi, zh |
 | Licencia | MPL-2.0 |
-| Formato de pesos | `*.intgemm.alphas.bin` comprimido con zstd, acompañado de vocabulario SentencePiece (dos ficheros para chino y japonés) y lexical shortlist, también comprimidos con zstd |
+| Formato de pesos | `.intgemm.alphas.bin.zst` (int8 comprimido con zstd), vocabulario SentencePiece `.spm.zst` y shortlist léxica `.s2t.bin.zst` |
 
 ## Arquitectura y entrenamiento
 
-Los modelos espejados son los de Firefox Translations, construidos sobre Marian, un framework de traducción neuronal basado en transformer encoder-decoder con atención. Mozilla entrena estos modelos por dirección lingüística (por ejemplo `en-it`), no como un modelo multilingüe único, y los publica cuantizados a int8 para ejecución en CPU mediante intgemm; ese es el motivo de que el artefacto principal sea un `.intgemm.alphas.bin` en lugar de pesos en punto flotante. Junto al modelo se distribuyen el vocabulario SentencePiece y una lexical shortlist, un mecanismo de restricción del léxico de salida típico de la pila Marian/Bergamot que reduce latencia y mejora la fluidez en traducción automática.
+Cada par de idiomas es un modelo Marian independiente, la arquitectura de traducción neuronal de código abierto desarrollada por Microsoft Research y adoptada por Mozilla para Firefox Translations. El repositorio incluye tres tamaños: tiny (aproximadamente 14 MB por par), base (hasta 48 MB, presente en en-ko y en-ru) y base-memory (aproximadamente 24 MB, la mayoría de pares). Los modelos están cuantizados a int8 mediante intgemm, lo que reduce el tamaño y acelera la inferencia en CPU.
 
-El entrenamiento, la composición del corpus y el pipeline completo son responsabilidad de Mozilla y se documentan en su repositorio público. Este repositorio no aporta información sobre número de tokens, composición del dataset ni fases de ajuste (RLHF/DPO); en traducción supervisada por dirección esos detalles dependen del pipeline de Mozilla y no están reflejados en la model card. La innovación técnica relevante aquí no es de modelado, sino de empaquetado y verificación: los ficheros se redistribuyen byte a byte tal como Firefox los descarga de Remote Settings (colección `translations-models-v2`), conservando los SHA-256 que registra Mozilla, y Jerome fija cada fichero por commit del repositorio, tamaño y hash.
+Cada carpeta `<source>-<target>/<version>/` contiene tres o cuatro archivos: el modelo int8, el vocabulario SentencePiece (dos vocabularios en los pares con chino y japonés) y la shortlist léxica que restringe el espacio de búsqueda del decodificador. Los pares sin inglés se traducen pivotando a través del inglés. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del corpus ni si se aplicaron técnicas de RLHF o ajuste fino; esa información corresponde a la documentación de Mozilla, no a este espejo.
 
 ## Capacidades
 
-- Traducción automática neuronal por dirección lingüística, ejecutada en local sin conexión a red.
-- Inferencia en CPU gracias a la cuantización int8 en formato intgemm, orientada a dispositivos de usuario final.
-- Tokenización mediante SentencePiece, con vocabularios específicos para lenguas sin separación por espacios (chino, japonés).
-- Uso de lexical shortlist para restringir el léxico de salida durante la decodificación.
-- Distribución reproducible: artefactos comprimidos con zstd y verificables por SHA-256.
-- Integración como biblioteca embebida a través del crate Rust `fxtranslate`.
-- Generación de texto libre, razonamiento, código, matemáticas, visión, tool calling o modo «thinking»: no disponibles; no son capacidades de un modelo de traducción de este tipo.
-- Soporte de agentes y razonamiento multi-paso: no disponible / no aplica.
+- Traducción automática neuronal entre inglés y 57 idiomas, en ambos sentidos cuando existe el par directo.
+- Traducción pivote vía inglés para pares sin modelo directo (por ejemplo, de alemán a francés a través de en-de y en-fr).
+- Ejecución completamente offline, sin llamadas a servicios externos.
+- Inferencia en CPU con cuantización int8, sin necesidad de GPU.
+- Soporte de SentencePiece para tokenización multilingüe, incluidos alfabetos no latinos (árabe, cirílico, devanagari, han, hangul, tailandés).
+- Integración con la librería `fxtranslate` (Rust) y con el ecosistema Firefox Translations.
+- No soporta tool calling, function calling, agentes, visión, audio ni modos de razonamiento; es exclusivamente un modelo de traducción.
 
 ## Casos de uso
 
-- Traducción integrada en un editor de textos: Jerome puede traducir párrafos o documentos completos dentro de la propia aplicación, sin enviar el texto a un servicio externo, usando los ficheros int8 servidos por este espejo.
-- Escritura y corrección en una segunda lengua: el traductor funciona como apoyo para contrastar una frase propia con su versión en el idioma destino, con la ventaja de que el contenido no sale del equipo.
-- Despliegue en entornos sin conectividad o con red restringida: al ejecutarse offline con `fxtranslate`, es adecuado para portátiles en campo, aulas, entornos sanitarios o redes air-gapped donde no se permite llamar a una API.
-- Aplicaciones de escritorio con requisitos de privacidad: el texto del usuario no abandona la máquina, lo que simplifica el cumplimiento de RGPD al no existir cesión a terceros.
-- Distribución reproducible en pipelines de build: el pinning por commit, tamaño y SHA-256 permite que un instalador verifique la integridad de los artefactos antes de empaquetarlos, evitando dependencias silenciosas de servidores de terceros.
-- Traducción por lotes de documentación o corpus pequeños en local: automatizable desde Rust sin coste por token ni límites de cuota, siempre que las direcciones elegidas estén entre las espejadas.
-- Base para experimentación en traducción de bajo recurso: al ser modelos por dirección y ligeros, sirven para comparar salidas con otros sistemas (OPUS-MT, NLLB) en un mismo conjunto de evaluación.
+- Traducción de documentos offline en la aplicación Jerome: el modelo se descarga una vez y permite traducir textos sin conexión, útil en entornos con requisitos de privacidad o conectividad limitada.
+- Traducción integrada en navegador: al ser los mismos pesos que usa Firefox, se pueden reutilizar en extensiones o clientes web que necesiten traducción local sin enviar contenido a servidores.
+- Procesamiento por lotes de corpus multilingües: con 57 idiomas y modelos de 14 a 48 MB, se pueden desplegar decenas de pares en un solo servidor CPU para traducir grandes volúmenes de texto a bajo coste.
+- Traducción en dispositivos de gama baja: los modelos tiny (unos 14 MB) caben en memoria de móviles y Raspberry Pi, permitiendo traducción en tiempo real en hardware restringido.
+- Preprocesamiento para pipelines de NLP: traducir al inglés antes de aplicar modelos de análisis de sentimiento, clasificación o extracción de entidades entrenados solo en inglés.
+- Traducción de interfaces y contenido de aplicaciones: integración en herramientas de escritorio que necesiten localizar cadenas de texto sin depender de APIs de pago.
+- Traducción pivote para idiomas sin par directo: usar en-de y en-fr para obtener de-fr cuando no exista modelo directo, con la pérdida de calidad que ello implica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de calidad (BLEU, chrF, COMET), latencia ni throughput, y el repositorio no contiene todavía pesos que pudieran evaluarse.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas BLEU, COMET ni comparaciones cuantitativas con otros sistemas de traducción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El formato intgemm está diseñado para ejecución en CPU, por lo que en el escenario previsto no se requiere GPU.
-- GPU recomendadas: no aplica para el runtime `fxtranslate`; el artefacto distribuido es int8 para CPU. No hay datos sobre backend GPU.
-- ¿Cabe en GPU de consumo? No disponible; la pregunta relevante es si cabe en CPU de consumo, y el tamaño concreto de cada modelo por dirección no está declarado en la información disponible.
-- CPU: el formato intgemm de Mozilla aprovecha extensiones SIMD (AVX2/AVX-512 en x86, NEON en ARM); no se especifican requisitos mínimos en la model card.
-- Opciones de despliegue: `fxtranslate` (crate Rust) es el runtime previsto. vLLM, TGI, llama.cpp u Ollama no son aplicables a este formato sin conversión previa, y no se documenta ninguna.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no aplica; los modelos están diseñados para inferencia en CPU con int8.
+- RAM estimada: entre 50 y 150 MB por par de idiomas cargado, incluyendo modelo, vocabulario y shortlist; el repositorio completo requiere 2,5 GB en disco.
+- GPU: no necesaria. Cualquier CPU x86-64 o ARM moderna puede ejecutar la inferencia; intgemm aprovecha instrucciones AVX2/AVX-512 en x86.
+- Cabe en cualquier dispositivo consumer, incluidos móviles y sistemas embebidos.
+- Opciones de despliegue: librería `fxtranslate` (Rust), integración en Firefox Translations; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje generativo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Formato / despliegue |
+| Modelo | Tipo | Idiomas | Tamano por par | Licencia | Ejecucion |
 |---|---|---|---|---|---|
-| Freonius/jerome-translation-models (espejo Firefox Translations) | Marian, int8 intgemm | no disponible | no disponible | MPL-2.0 | intgemm + SentencePiece + lexical shortlist, vía `fxtranslate` |
-| Mozilla Firefox Translations (origen) | Marian, int8 intgemm | no disponible en la información proporcionada | no disponible | MPL-2.0 | Mismos artefactos, servidos desde Remote Settings |
-| OPUS-MT (Helsinki-NLP) | Marian | no disponible en la información proporcionada | no disponible | Mayoritariamente CC-BY-4.0 (varía por dirección) | safetensors/PyTorch, convertible a CTranslate2 |
-| NLLB-200 (Meta) | Transformer denso y MoE | no disponible en la información proporcionada | no disponible | CC-BY-NC-4.0 | safetensors, requiere GPU para los tamaños grandes |
+| Freonius/jerome-translation-models | Marian int8 | 57 | 14-48 MB | MPL-2.0 | CPU offline |
+| Helsinki-NLP/opus-mt | Marian | Cientos de pares | 70-300 MB | CC-BY-4.0 | CPU/GPU |
+| NLLB-200 (Meta) | Transformer denso | 200 | 600 MB-2,5 GB | CC-BY-NC-4.0 | GPU recomendada |
+| M2M-100 (Meta) | Transformer denso | 100 | 400 MB-2,3 GB | MIT | GPU recomendada |
 
-No se dispone de datos de rendimiento comparado para el modelo de este repositorio. La comparación relevante es de naturaleza operativa: frente a OPUS-MT y NLLB, la pila de Firefox Translations prioriza ejecución en CPU del usuario final y tamaño reducido por dirección, a costa de cubrir un conjunto limitado de pares de lenguas y de no ofrecer un modelo multilingüe único.
+Los modelos de Mozilla priorizan tamaño reducido y ejecución en CPU frente a la cobertura y calidad de sistemas más grandes como NLLB-200, que requiere GPU y tiene licencia no comercial. Opus-MT es la alternativa más cercana en filosofía (Marian, licencia permisiva), pero con pesos de mayor tamaño y sin la cuantización int8 específica para navegador.
 
 ## Limitaciones y advertencias
 
-- El repositorio está vacío: solo contiene la model card; no hay pesos, vocabularios ni shortlists descargables, y las direcciones a espejar no se han decidido.
-- No se declara la lista de idiomas soportados, por lo que no puede verificarse la cobertura real de pares lingüísticos.
-- Ausencia total de métricas de calidad publicadas en la información disponible; no debe asumirse un nivel de traducción concreto sin evaluar los modelos originales de Mozilla.
-- La licencia MPL-2.0 permite uso comercial, pero impone obligaciones de copyleft a nivel de fichero sobre las modificaciones de los ficheros cubiertos; la redistribución debe conservar la licencia y el aviso de titularidad de Mozilla.
-- Los modelos son obra de Mozilla y se redistribuyen sin cambios; cualquier incidencia de calidad debe reportarse contra el proyecto `mozilla/translations`, no contra este espejo.
-- La ejecución depende de las extensiones SIMD soportadas por la CPU del usuario; en hardware antiguo el rendimiento puede degradarse de forma significativa (sin cifras disponibles).
-- Riesgo de alucinación y de errores de traducción inherente a los sistemas neuronales, especialmente en frases largas, terminología especializada y lenguaje coloquial; no se documentan mecanismos de detección.
-- No hay información sobre sesgos demográficos o de género gramatical en las direcciones que se espejarán.
-- El pinning por commit, tamaño y SHA-256 exige que la aplicación gestione actualizaciones de forma explícita: un espejo desactualizado puede servir modelos obsoletos respecto a los de Mozilla.
+- Al ser un espejo, la calidad, los sesgos y las limitaciones son las de los modelos originales de Mozilla; el autor del repositorio no los ha entrenado ni evaluado.
+- No se publican métricas de calidad por par de idiomas; el rendimiento varía notablemente entre pares y entre variantes tiny, base y base-memory.
+- La traducción pivote a través del inglés acumula errores en pares sin modelo directo.
+- Los modelos tiny tienen menor calidad que los base y base-memory; conviene verificar el par concreto antes de usarlo en producción.
+- No hay información sobre longitud máxima de secuencia ni sobre el comportamiento con textos muy largos.
+- La licencia MPL-2.0 permite uso comercial, pero exige compartir las modificaciones de los archivos cubiertos bajo la misma licencia; conviene revisar las obligaciones antes de redistribuir.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción fuera de la aplicación Jerome.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Freonius/jerome-translation-models
-- Proyecto Firefox Translations de Mozilla: https://github.com/mozilla/translations
-- Texto de la licencia MPL-2.0: https://www.mozilla.org/en-US/MPL/2.0/
-- Crate `fxtranslate` en crates.io: https://crates.io/crates/fxtranslate
+- Proyecto Firefox Translations (Mozilla): https://github.com/mozilla/translations
+- Librería fxtranslate (Rust): https://crates.io/crates/fxtranslate

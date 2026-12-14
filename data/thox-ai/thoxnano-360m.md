@@ -2,103 +2,105 @@
 
 ## Resumen
 
-ThoxNano-360M es un modelo de lenguaje de 360 millones de parámetros desarrollado por Thox-ai como fine-tune del modelo base SmolLM-360M de Hugging Face. Se trata de un ajuste LoRA de rango 32 sobre un corpus propio de 982 ejemplos de chat, uso de herramientas y factualidad, fusionado posteriormente en los pesos base. Su propósito es servir como asistente on-device para la línea de dispositivos ThoxClip, ofreciendo respuestas conversacionales breves, una voz de marca concreta y enrutamiento de intenciones hacia funciones del dispositivo y de la malla, todo ello de forma completamente offline.
+ThoxNano-360M es un ajuste fino (fine-tune) del modelo base HuggingFaceTB/SmolLM-360M, desarrollado por Thox-ai (THOX.ai) para su uso como asistente en dispositivo (on-device) dentro de la gama "ThoxClip". Se trata de un LoRA de rango 32 entrenado sobre un corpus propio de 982 ejemplos de chat, uso de herramientas y factualidad, posteriormente fusionado en los pesos base. El modelo resultante conserva la arquitectura transformer decoder-only de SmolLM-360M, con aproximadamente 362 millones de parametros.
 
-El modelo está diseñado bajo una filosofía local-first: prioriza la ejecución en hardware de gama baja (incluso dispositivos con 4 GB de memoria) sobre la calidad factual absoluta. De hecho, el propio autor advierte que los pesos desnudos no son una fuente fiable de hechos y que el despliegue en producción requiere un sistema de grounding en la capa de servicio. Esto lo posiciona como un componente de identidad, voz y enrutamiento más que como un asistente de conocimiento general.
+El modelo se distribuye en dos formatos: pesos completos en safetensors (724 MB) y una cuantizacion GGUF Q4_K_M (271 MB), ademas de una plantilla de chat propia y un Modelfile para Ollama. Su propuesta de valor es la ejecucion local en hardware muy limitado (edge, movil, dispositivos de gama baja) sin dependencia de la nube, alineado con la filosofia "local-first" del autor.
 
-Con 361.821.120 parámetros reales, licencia Apache-2.0 y disponibilidad en safetensors y GGUF Q4_K_M (270 MB), ThoxNano-360M es relevante para desarrolladores que necesitan un modelo conversacional extremadamente ligero, desplegable en Ollama o llama.cpp, con plantilla de chat propia y capacidad de tool routing en entornos con recursos muy limitados.
+Es relevante ahora por su tamano minimo y su licencia Apache-2.0, que permite uso comercial sin restricciones adicionales. No obstante, los resultados publicados por el propio autor en su evaluacion estandar son muy bajos (GSM8K 0,7%, MATH 3,3%, ARC-Challenge 14,7%, tool calling 0,0%), lo que lo situa como un modelo experimental de nicho mas que como una alternativa competitiva en razonamiento o uso de herramientas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (derivada de SmolLM-360M) |
-| Parámetros totales | 361.821.120 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF Q4_K_M (único publicado en el repo) |
-| Idiomas soportados | Inglés (en); calidad inferior en otros idiomas |
+| Parametros totales | 361.821.120 (aprox. 362 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (271 MB); safetensors en precision completa (724 MB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (723.674.912 B) y GGUF Q4_K_M (270.590.336 B) |
+| Formato de pesos | safetensors, GGUF (Q4_K_M), Modelfile de Ollama |
 
 ## Arquitectura y entrenamiento
 
-ThoxNano-360M parte de SmolLM-360M, un transformer decoder-only denso de 360M de parámetros. Sobre esa base, el autor aplicó un fine-tune LoRA de rango 32 utilizando un corpus propio de 982 ejemplos que combinan conversación, uso de herramientas (tool-use) y factualidad. El adaptador LoRA se fusionó posteriormente en los pesos base, por lo que el repositorio contiene los pesos completos ya mergeados, no un adaptador separado. El repositorio incluye además la plantilla de chat (`chat_template.jinja`), el tokenizador, el `Modelfile` para Ollama y un `training_summary.json` con detalles del procedimiento.
+El modelo parte de SmolLM-360M, un transformer decoder-only de 360 millones de parametros. Sobre esa base, THOX.ai aplico un ajuste fino mediante LoRA de rango 32 entrenado con un corpus propio de 982 ejemplos que combinan conversacion, uso de herramientas y factualidad. Posteriormente, los adaptadores LoRA se fusionaron en los pesos base, dando lugar a un modelo denso estandar sin adaptadores separados en inferencia.
 
-No se especifica en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO. El autor indica explícitamente que no se reclama ningún entrenamiento más allá del descrito en la model card. La innovación técnica destacable no reside en la arquitectura (que es la del modelo base) sino en la especialización del fine-tune para identidad de marca, voz y enrutamiento de intenciones en un dispositivo edge, con un tamaño de corpus muy reducido (982 ejemplos) que sugiere un ajuste de comportamiento más que de conocimiento.
+No se dispone de informacion detallada sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card indica que el modelo requiere "grounding" (apoyo externo de hechos) en las superficies desplegadas, ya que los pesos por si solos no son una fuente fiable de datos factuales. El repositorio incluye `training_summary.json`, aunque su contenido no se detalla en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional breve, orientada a respuestas cortas de asistente.
-- Enrutamiento de intenciones (tool routing) hacia funciones del dispositivo y de la malla (mesh).
-- Uso de herramientas / function calling, entrenado explícitamente en el corpus de fine-tune.
-- Voz de marca THOX: el modelo reproduce un estilo conversacional propio de la casa.
-- Ejecución completamente offline y local-first, sin dependencia de servicios externos.
-- Capacidad de abstención en el gate de factualidad (evaluación ponderada por abstención).
-- Soporte de plantilla de chat propia (`chat_template.jinja`) para integración en pipelines conversacionales.
-- Capacidades multilingües limitadas: entrenado principalmente en inglés, con calidad inferior en otros idiomas.
-- No dispone de visión, audio ni modo de razonamiento extendido (thinking mode) según la información disponible.
+- Generacion de texto conversacional en ingles, con plantilla de chat propia (`chat_template.jinja`).
+- Razonamiento aritmetico y matematico basico, con resultados muy limitados (GSM8K 0,7%, MATH niveles 1-4 3,3%).
+- Respuesta a preguntas de conocimiento general tipo ARC-Challenge (14,7% de acierto).
+- Capacidad de abstenerse cuando no hay herramienta adecuada: 93,0% de acierto en no invocar herramienta en 100 preguntas sin herramienta aplicable.
+- Soporte de tool calling nativo segun la plantilla, aunque con 0,0% de llamadas exactas en la evaluacion del autor.
+- Ejecucion local en dispositivo (on-device) mediante Ollama y llama.cpp.
+- Capacidades multilingues limitadas al ingles.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Asistente on-device en dispositivos ThoxClip: el modelo gestiona conversaciones multi-turno breves y responde con la voz de marca, ejecutándose íntegramente en el dispositivo con 4 GB de memoria gracias a su GGUF de 0,25 GB, sin conexión a red.
-
-- Enrutamiento de intenciones hacia funciones del dispositivo y de la malla: el fine-tune está entrenado para clasificar la intención del usuario y dirigirla a la función adecuada (tool-use), lo que lo hace adecuado como capa de routing en un asistente embebido.
-
-- Asistente local-first en portátiles y equipos de sobremesa: mediante `ollama run Thox-ai/thoxnano-360m`, cualquier desarrollador puede desplegar un asistente conversacional ligero sin GPU dedicada, útil para prototipado y demos offline.
-
-- Integración en pipelines de CI/CD para pruebas de chat: al ser un modelo pequeño y determinista en formato, puede usarse como componente de pruebas en sistemas que necesitan un generador de texto conversacional rápido y de bajo coste.
-
-- Enrutamiento de comandos en aplicaciones de domótica o IoT: el modelo puede mapear frases en lenguaje natural a acciones concretas del dispositivo, con grounding de hechos proporcionado por la capa de servicio.
-
-- Base para fine-tunes adicionales de marca: al estar bajo Apache-2.0 y con pesos completos en safetensors, sirve como punto de partida para ajustes específicos de dominio en entornos con recursos muy limitados.
-
-- Prototipado de asistentes con abstención: su comportamiento de abstención en el gate de factualidad lo hace útil para experimentar con sistemas que deben reconocer cuándo no saben algo y delegar en una fuente externa.
+- Asistente local embebido en dispositivos de gama baja: el modelo cabe en 271 MB en Q4_K_M, por lo que puede ejecutarse en moviles, Raspberry Pi o navegadores con llama.cpp, ofreciendo respuestas conversacionales sin conexion.
+- Clasificacion y enrutado de intenciones simples: dada su capacidad de abstenerse cuando no procede una herramienta (93,0%), puede usarse como primer filtro en un pipeline de agentes para decidir si se requiere una llamada a herramienta, aunque no se recomienda para ejecutar la llamada.
+- Prototipado rapido de interfaces conversacionales: su plantilla de chat y su Modelfile permiten desplegar un chatbot de demostracion con `ollama run` en minutos, util para validar UX antes de invertir en modelos mayores.
+- Educacion y experimentacion: su tamano y licencia Apache-2.0 lo hacen adecuado para ensenar conceptos de fine-tuning, LoRA y cuantizacion en cursos y talleres.
+- Generacion de texto corto y plantillas: con una mediana de 36-38 tokens por respuesta, encaja en tareas de completado breve, resumenes de una frase o respuestas de FAQ predefinidas.
+- Entornos con requisitos estrictos de privacidad: al ejecutarse integramente en local, permite procesar texto sensible sin enviarlo a la nube, siempre que no se requiera precision factual alta.
+- Pruebas de regresion de pipelines de evaluacion: sirve como modelo de referencia minima para validar arneses de evaluacion (GSM8K, ARC, tool calling) en entornos CI.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---:|
-| THOX GATE49 (factualidad, development set, ponderado por abstención) | 23/49 — media 2.959/5 |
-| Fallos duros (hard failures) | 11 |
+Resultados publicados por el autor en la evaluacion estandar THOX (13 de diciembre de 2026, Ollama 0.40.22, 150 items por conjunto, sin modo thinking, semilla por item, prompt de sistema plano). El modelo base no fue evaluado.
 
-El autor califica explícitamente este resultado como débil. Una evaluación anterior no pudo completarse porque el modelo entró en un bucle de repetición en una de las preguntas del gate. El build se publica para comportamiento de identidad, voz y enrutamiento bajo grounding, no para recuerdo factual desde los pesos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Test | Base | ThoxNano-360M |
+|---|---|---|
+| GSM8K accuracy | no medido | 0,7% |
+| MATH niveles 1-4 accuracy | no medido | 3,3% |
+| ARC-Challenge accuracy | no medido | 14,7% |
+| Tool calls: llamada nativa realizada | no medido | 0,0% |
+| Tool calls: coincidencia exacta | no medido | 0,0% |
+| Sin llamada cuando no procede herramienta | no medido | 93,0% |
+| GSM8K mediana de tokens de respuesta | no medido | 38 |
+| MATH mediana de tokens de respuesta | no medido | 38 |
+| ARC mediana de tokens de respuesta | no medido | 36 |
+
+El autor advierte que los conjuntos son pequenos (margen de ±4 puntos a 150 items y ±7 a 50 items) y medidos en un solo PC, por lo que diferencias cercanas deben tratarse como empates. Ademas, se reporta un resultado GATE49 de 23/49 en la puerta de factualidad THOX (conjunto de desarrollo, ponderado por abstencion), con media 2,959/5 y 11 fallos graves.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,25 GB para el GGUF Q4_K_M; alrededor de 0,7 GB para los pesos safetensors en precisión original.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) con uso mínimo de VRAM.
-- Cabe en GPU consumer: sí, en todas las GPU consumer actuales e incluso en dispositivos integrados.
-- Dispositivos de destino declarados por el autor: ThoxAir 4 GB, ThoxMini 12 GB, ThoxClip 12 GB, ThoxUltra 16 GB (todos "Fits"); ThoxKey en host con 4 GB+ de RAM.
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxnano-360m`), llama.cpp (`llama-cli`), y descarga directa de safetensors o GGUF desde Hugging Face.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 0,3-0,5 GB en Q4_K_M (271 MB de pesos mas overhead de contexto y runtime); alrededor de 1,5-2 GB en safetensors de precision completa.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM; tambien funciona en CPU. No requiere A100 ni H100.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna (GTX 1050 Ti, RTX 3050, RTX 4090) e incluso en iGPU y dispositivos ARM.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxnano-360m`), llama.cpp, y cualquier runtime compatible con GGUF. Tambien es posible cargar los safetensors con transformers.
+- Latencia y throughput: no disponibles de forma oficial. Por tamano, se espera inferencia en tiempo real incluso en CPU, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
-|---|---|---:|---|---|---|
-| ThoxNano-360M | 360M | No disponible | Apache-2.0 | safetensors, GGUF Q4_K_M | Fine-tune de SmolLM-360M para asistente on-device y tool routing |
-| SmolLM-360M (base) | 360M | No disponible | Apache-2.0 | safetensors, GGUF | Modelo base generalista de Hugging Face; sin fine-tune de marca |
-| Qwen2.5-0.5B | 500M | 32K (según versión) | Apache-2.0 | safetensors, GGUF | Alternativa algo mayor, multilingüe y con contexto largo |
-| TinyLlama-1.1B | 1.1B | 2K | Apache-2.0 | safetensors, GGUF | Mayor tamaño y capacidad general, más coste de inferencia |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
+|---|---|---|---|---|---|
+| ThoxNano-360M | 362 M | no disponible | Apache-2.0 | safetensors, GGUF | Fine-tune de SmolLM-360M con corpus propio de 982 ejemplos; resultados de razonamiento y tool calling muy bajos |
+| HuggingFaceTB/SmolLM-360M | 360 M | no disponible | Apache-2.0 | safetensors, GGUF | Modelo base; no evaluado en la comparativa del autor |
+| SmolLM2-360M | 360 M | no disponible | Apache-2.0 | safetensors, GGUF | Sucesor de SmolLM con mejoras de entrenamiento; referencia habitual en la categoria edge |
+| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache-2.0 | safetensors, GGUF | Alternativa de tamano similar con contexto largo y mejor soporte multilingue |
 
-La comparativa se limita a datos de parámetros, licencia y formato; no se dispone de resultados de benchmarks comparables en la información proporcionada para ThoxNano-360M frente a estas alternativas.
+La comparacion directa de rendimiento no esta disponible, ya que el autor solo evaluo su modelo y no el base. Los datos de SmolLM2-360M y Qwen2.5-0.5B corresponden a sus model cards publicas y no se han medido con el mismo arnes THOX.
 
 ## Limitaciones y advertencias
 
-- Puede entrar en bucles de repetición en algunas prompts; se recomienda limitar la longitud de salida y mantener condiciones de parada activas.
-- Puede repetir fragmentos de su texto de sistema en lugar de responder conversacionalmente.
-- Las respuestas factuales desde los pesos desnudos no son fiables; el despliegue en producción requiere grounding en la capa de servicio.
-- La cuantización Q4_K_M intercambia precisión por tamaño; el comportamiento y los sesgos reflejan los datos de entrenamiento, mayoritariamente en inglés.
-- La calidad en idiomas distintos del inglés es inferior.
-- El build no ha sido cualificado en el hardware real de los dispositivos ThoxClip.
-- Uso fuera de alcance: decisiones críticas de seguridad, médicas o legales sin supervisión humana, y cualquier uso como fuente autónoma de hechos THOX.
-- El resultado del gate de factualidad es débil (23/49, 11 fallos duros), lo que refuerza la necesidad de grounding externo.
+- Rendimiento muy bajo en razonamiento matematico y conocimiento: GSM8K 0,7%, MATH 3,3%, ARC-Challenge 14,7%, segun la evaluacion del propio autor.
+- Tool calling no funcional en la practica: 0,0% de llamadas nativas y 0,0% de coincidencia exacta en 146 prompts retenidos.
+- Riesgo alto de alucinacion factual: la model card exige "grounding" externo y advierte que los pesos por si solos no son una fuente fiable de hechos.
+- Solo soporta ingles; no se documentan otros idiomas.
+- Longitud de contexto no especificada, lo que dificulta planificar conversaciones multi-turno largas.
+- Entrenado con un corpus muy pequeno (982 ejemplos), lo que limita la generalizacion y aumenta el riesgo de sobreajuste al estilo del autor.
+- Resultados medidos en un unico PC y con conjuntos pequenos (±4 a ±7 puntos de margen), por lo que la fiabilidad estadistica es limitada.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
+- No dispone de modo thinking, vision ni audio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxNano-360M
-- Modelo base SmolLM-360M: https://huggingface.co/HuggingFaceTB/SmolLM-360M
-- Repositorio GGUF en Ollama: `ollama pull Thox-ai/thoxnano-360m`
-- Descarga directa del GGUF: https://huggingface.co/Thox-ai/ThoxNano-360M/blob/main/ThoxNano-360M.Q4_K_M.gguf
-- Descarga de safetensors: https://huggingface.co/Thox-ai/ThoxNano-360M/blob/main/model.safetensors
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxNano-360M
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM-360M
+- Ollama: https://ollama.com/Thox-ai/thoxnano-360m
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Qwen3.8-27B-4bit-DFlash2 es un paquete de distribución publicado por NukeTorch que agrupa, en una sola descarga, dos artefactos complementarios: una cuantización de 4 bits del modelo Qwen3.8-27B (procedente de `mlx-community/Qwen3.8-27B-4bit`) y un modelo borrador para decodificación especulativa (`incoai/Qwen3.8-27B-DFlash2`). El autor no modifica los pesos: se limita a fijar las revisiones concretas con las que se validó el rendimiento de su runtime NukeTorch N1.0.0, de modo que cualquiera pueda reproducir la misma pareja de pesos con un único comando.
+Qwen3.8-27B-4bit-DFlash2 es un paquete de distribución publicado por NukeTorch que reúne, en un único repositorio de Hugging Face, dos artefactos complementarios: el modelo Qwen3.8-27B cuantizado a 4 bits en formato MLX (procedente de mlx-community) y su modelo borrador DFlash2 para decodificación especulativa (procedente de incoai). No se trata de un modelo nuevo ni de un fine-tuning: los pesos no se modifican, solo se empaquetan en revisiones concretas que el autor ha medido y validado conjuntamente.
 
-El interés del paquete es operativo, no algorítmico: elimina el riesgo de desajuste entre modelo base y modelo borrador, uno de los fallos más habituales al configurar decodificación especulativa en producción. Está orientado explícitamente a Apple Silicon (etiqueta `apple-silicon`) y al servidor `nuketorch-serve`, que expone una API compatible con OpenAI chat completions en el puerto 8080.
+El objetivo del paquete es operativo: permitir que un solo comando `hf download` obtenga un par modelo-borrador compatible, evitando los desajustes de revisión que suelen producirse cuando se combinan artefactos descargados por separado. Está pensado para ejecutarse con NukeTorch 1.0.5, un motor de inferencia para Apple Silicon (chips M5 Max y M4 Max) que expone una API compatible con OpenAI chat completions.
 
-El modelo subyacente es Qwen3.8-27B, un transformer denso de 27 000 millones de parámetros desarrollado por el equipo Qwen (Alibaba). La información disponible no detalla la longitud de contexto, la composición del dataset ni los detalles de entrenamiento del modelo base; esta ficha se limita a lo que consta en la model card y en los metadatos de Hugging Face.
+La relevancia actual del artefacto es doble: por un lado, demuestra el estado del ecosistema de inferencia local en Apple Silicon con decodificación especulativa; por otro, sirve como referencia reproducible de rendimiento, ya que el autor publica cifras medidas en un M5 Max con 48 GB de memoria unificada. El modelo base Qwen3.8-27B y el borrador DFlash2 son ambos Apache-2.0 según sus creadores.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3.8-27B); el paquete añade un modelo borrador DFlash2 para decodificación especulativa |
-| Parametros totales | 27 000 millones (modelo base, según nomenclatura); parámetros del borrador no disponibles |
-| Parametros activos | no disponible (no es MoE según la información proporcionada) |
+| Arquitectura | Transformer (modelo base Qwen3.8-27B); borrador DFlash2 para decodificación especulativa |
+| Parámetros totales | 27B (modelo base); parámetros del borrador no disponibles |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (cuantización MLX del modelo base); el borrador DFlash2 se distribuye sin cuantizar según la información disponible |
+| Tipos de cuantización | 4 bits (formato MLX) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (tanto el paquete como los dos artefactos de origen) |
-| Formato de pesos | safetensors (repo de 19,9 GB) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX); tamaño del repo 19,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El paquete no introduce cambios en los pesos: combina una cuantización de 4 bits del transformer denso Qwen3.8-27B, producida con el formato MLX de `mlx-community`, con un modelo borrador DFlash2 de `incoai` diseñado para decodificación especulativa. La decodificación especulativa consiste en que el borrador propone varios tokens candidatos por paso y el modelo grande los verifica en paralelo, aceptando el prefijo correcto; el resultado es un aumento de throughput sin alterar la distribución de salida cuando la verificación es exacta.
+El paquete contiene dos componentes. El primero es `Qwen3.8-27B-4bit/`, una cuantización a 4 bits en formato MLX del modelo Qwen3.8-27B, tomada de mlx-community en la revisión `10c35caafbb80f7dc6a7a432cdd11af10a6d4818`. El segundo es `Qwen3.8-27B-DFlash2/`, un modelo borrador de decodificación especulativa de incoai en la revisión `015e795645c74b1a0eeef3b570031fb62e769bc5`. La decodificación especulativa consiste en que un modelo pequeño (el borrador) propone varios tokens candidatos que el modelo grande verifica en paralelo, reduciendo el número de pasos secuenciales y aumentando el throughput sin alterar la distribución de salida del modelo principal.
 
-La model card distingue entre aceptación "típica" (por defecto) y aceptación "exacta", lo que sugiere que el runtime ofrece un modo de verificación estricta que puede reducir la velocidad pero garantiza la coincidencia token a token con la decodificación no especulativa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base pasó por RLHF o DPO.
+No se dispone de información sobre los datos de entrenamiento del modelo base ni del borrador en la documentación proporcionada: no se indican número de tokens, composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento. Tampoco se documentan innovaciones adicionales más allá del uso del borrador DFlash2 para decodificación especulativa. El autor declara explícitamente que "no se cambia nada en los pesos": el valor añadido es la curaduría de revisiones y la integración con el motor NukeTorch.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base Qwen3.8-27B es un modelo de propósito general; las pruebas del paquete se ejecutaron con "reasoning on", lo que indica soporte de modo de razonamiento.
-- Generación de código: el benchmark del autor incluye 16 prompts de programación, lo que confirma uso previsto en tareas de código.
-- Conversación multi-turno: una de las pruebas agrupa cinco prompts de demostración como una única conversación con límite de 1024 tokens.
-- Servicio compatible con OpenAI chat completions: `nuketorch-serve` expone el endpoint estándar en el puerto 8080.
-- Decodificación especulativa con modelo borrador acoplado: capacidad diferencial del paquete.
-- Tool calling, function calling, agentes, visión, audio y capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto en el modelo base Qwen3.8-27B, incluyendo prompts de razonamiento (las mediciones se hicieron con "reasoning on").
+- Generación de código: el benchmark incluye prompts de programación (Prompt A con 5 prompts de código, Prompt D "coding-15").
+- Decodificación especulativa mediante el borrador DFlash2, que acelera la generación al verificar múltiples tokens por paso.
+- Servicio HTTP con API compatible con OpenAI chat completions a través de `nuketorch-serve http`.
+- Soporte multiusuario concurrente: el benchmark mide 2, 4 y 8 usuarios simultáneos.
+- Capacidades específicas del modelo base (tool calling, agentes, visión, audio, multilingüismo) no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en Mac con GPU integrada: el paquete está pensado para Apple Silicon; con 26,7 GB de memoria en contexto por defecto cabe en un equipo de 48 GB como el M5 Max usado en las mediciones, lo que permite servir un modelo de 27B en local sin GPU dedicada.
-- Asistencia de código en el editor: los 212,1 tok/s medidos con aceptación típica en 16 prompts de programación hacen viable la generación de fragmentos de código con latencia interactiva en un flujo de autocompletado.
-- Chat multi-turno con razonamiento: la prueba de cinco prompts como una sola conversación con 1024 tokens de límite demuestra que el paquete maneja contexto acumulado; útil para asistentes técnicos que necesitan mantener estado entre turnos.
-- Sustitución de API en herramientas existentes: al hablar el protocolo de OpenAI chat completions, cualquier cliente compatible (SDKs, frameworks de agentes, interfaces de chat) puede apuntar a `localhost:8080` sin cambios de código.
-- Reproducción de benchmarks y evaluación interna: el paquete fija las revisiones exactas de modelo y borrador, de modo que un equipo puede replicar las cifras del autor y comparar configuraciones de hardware sin ambigüedad de versiones.
-- Prototipado de pipelines de decodificación especulativa: útil para investigadores que quieran medir la diferencia entre aceptación típica y exacta (203,3 frente a 129,7 tok/s en la prueba de conversación) y decidir qué modo usar en producción.
-- Inferencia por lotes pequeña en estación de trabajo: con throughput sostenido superior a 190 tok/s en un solo usuario, sirve para procesar colas de documentos o generar borradores en una máquina individual sin infraestructura de servidor.
+- Inferencia local en Mac de gama alta: el paquete está diseñado para ejecutarse en un M5 Max o M4 Max con macOS 27.2 o superior, usando la memoria unificada en lugar de VRAM dedicada. Adecuado para desarrolladores que quieren un endpoint local compatible con OpenAI sin depender de la nube.
+- Asistencia de programación en local: con prompts de código medidos a 200,3 tok/s (Prompt A) y 173,4 tok/s (Prompt D), el modelo puede integrarse en editores o flujos de revisión de código donde la latencia importa.
+- Servicio multiusuario ligero: con 8 usuarios concurrentes se midieron 345,2 tok/s agregados, lo que permite desplegar un endpoint compartido para un equipo pequeño sobre una sola máquina.
+- Evaluación de decodificación especulativa: el paquete sirve como referencia reproducible para comparar motores (NukeTorch, mlx-lm, llama.cpp, oMLX) con el mismo par modelo-borrador y las mismas revisiones.
+- Reproducción de benchmarks: el comando `nuketorch-serve bench` ejecuta las pruebas en la máquina del usuario y `nuketorch-serve report` sitúa los resultados junto a los del autor, útil para validar hardware antes de comprar o desplegar.
+- Prototipado de aplicaciones de razonamiento: al ejecutarse con "reasoning on", el modelo base puede emplearse para tareas de razonamiento multi-paso en local, con la ventaja de privacidad de no enviar datos a terceros.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en un M5 Max de 48 GB, un usuario, razonamiento activado, NukeTorch N1.0.0:
+Mediciones del autor en un M5 Max con 48 GB, con razonamiento activado y cada motor en su configuración por defecto (NukeTorch 1.0.5):
 
-| Prueba | Aceptación típica (por defecto) | Aceptación exacta |
-|---|---:|---:|
-| Cinco prompts de demo como una conversación, límite 1024 tokens, primera pasada (media de 3 pasadas: 200,0) | 203,3 tok/s | no medido |
-| Cinco prompts de demo, cada uno como petición nueva, 3 pasadas, sin límite de tokens | 190,8 tok/s | 129,7 tok/s |
-| 16 prompts de código, 2 semillas, límite 1024 tokens | 212,1 tok/s | 137,6 tok/s |
+| Prueba | tok/s |
+|---|---:|
+| Prompt A (5 prompts de código, 3 pasadas) | 200,3 |
+| Prompt B (contar hasta 100) | 327,4 |
+| Prompt C (relato corto) | 126,3 |
+| Prompt D (coding-15) | 173,4 |
+| 2 usuarios simultáneos (total) | 237,2 |
+| 4 usuarios simultáneos (total) | 321,9 |
+| 8 usuarios simultáneos (total) | 345,2 |
 
-Memoria en contexto por defecto: 26,7 GB. El autor indica que el paquete publicado devuelve las mismas respuestas token a token y que sus mejores ejecuciones fueron 197,7, 190,5 y 211,0 tok/s en el orden de la tabla. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor indica que el informe completo con comparación frente a mlx-lm, llama.cpp y oMLX (incluyendo RAM y energía) está en el informe de benchmarks enlazado. No se proporcionan resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 26,7 GB en contexto por defecto, medido en Apple Silicon con memoria unificada.
-- Hardware validado: Mac con chip M5 Max y 48 GB de memoria unificada.
-- GPU NVIDIA (A100, H100, RTX 4090): no disponible; el paquete está etiquetado para Apple Silicon y el runtime distribuido es `macos-arm64`.
-- ¿Cabe en GPU de consumo? No hay datos para GPUs discretas; en Apple Silicon requiere al menos ~27 GB de memoria unificada más margen para el borrador y el contexto.
-- Despliegue: `nuketorch-serve` (binario `nuketorch-n1.0.0-macos-arm64`), con API OpenAI en el puerto 8080. No consta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 190-212 tok/s con aceptación típica; 129-138 tok/s con aceptación exacta, en las condiciones descritas.
-- Latencia: no disponible de forma desagregada (solo throughput agregado).
+- VRAM/memoria: el paquete pesa 19,9 GB en disco; en ejecución requiere memoria unificada suficiente para el modelo a 4 bits más el borrador y el contexto. El benchmark se realizó con 48 GB de memoria unificada.
+- Chips soportados por NukeTorch 1.0.5: M5 Max y M4 Max exclusivamente, con macOS 27.2 o posterior.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por este paquete, que está orientado a Apple Silicon y al motor NukeTorch.
+- Cabe en GPU de consumo: no aplica en el sentido habitual; requiere un Mac con M4 Max o M5 Max.
+- Opciones de despliegue: NukeTorch 1.0.5 (`nuketorch-serve http`), con API compatible con OpenAI en el puerto 8080 y soporte de `--draft-model` para el borrador. El autor menciona que comparó con mlx-lm, llama.cpp y oMLX en su informe, pero la ejecución documentada de este paquete es con NukeTorch.
+- Latencia y throughput: ver tabla de benchmarks; el rango medido va de 126,3 a 327,4 tok/s según el prompt, con escalado agregado hasta 345,2 tok/s con 8 usuarios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-4bit-DFlash2 (este paquete) | 27B (base) + borrador | no disponible | Apache-2.0 | Hugging Face, runtime NukeTorch para macOS ARM | Incluye borrador acoplado y revisiones fijadas |
-| `mlx-community/Qwen3.8-27B-4bit` | 27B | no disponible | Apache-2.0 | Hugging Face | Solo el modelo cuantizado, sin borrador |
-| `incoai/Qwen3.8-27B-DFlash2` | no disponible (borrador) | no disponible | Apache-2.0 | Hugging Face | Solo el modelo borrador |
-| Qwen3.8-27B sin cuantizar | 27B | no disponible | Apache-2.0 | Hugging Face | Mayor precisión, mayor huella de memoria |
+| Aspecto | Qwen3.8-27B-4bit-DFlash2 (NukeTorch) | mlx-community/Qwen3.8-27B-4bit | incoai/Qwen3.8-27B-DFlash2 |
+|---|---|---|---|
+| Contenido | Modelo 4-bit MLX + borrador DFlash2 | Solo modelo 4-bit MLX | Solo borrador DFlash2 |
+| Parámetros | 27B (base) | 27B | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 |
+| Motor documentado | NukeTorch 1.0.5 (Apple Silicon) | mlx-lm / MLX | NukeTorch (como borrador) |
+| Rendimiento | 126,3–327,4 tok/s en M5 Max | no disponible en esta ficha | no disponible en esta ficha |
 
-La comparativa con familias alternativas de tamaño similar no está disponible en la información proporcionada.
+La comparación con alternativas de otros fabricantes (por ejemplo, modelos densos de ~27B en formato GGUF para llama.cpp) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete no aporta mejoras de calidad: es una agregación de pesos de terceros con revisiones fijadas. Cualquier limitación del modelo base Qwen3.8-27B se hereda íntegramente.
-- La licencia del runtime es restrictiva: NukeTorch N es gratuito para individuos, escuelas, entidades sin ánimo de lucro, proyectos open source no comerciales y empresas con menos de 10 millones de dólares de ingresos y menos de 250 personas. Fuera de esos supuestos se requiere licencia comercial, aunque los pesos en sí son Apache-2.0.
-- Dependencia de plataforma: el binario distribuido es `macos-arm64`; no hay evidencia de soporte para Linux, Windows o GPUs NVIDIA.
-- El modo de aceptación exacta reduce el throughput aproximadamente un 35 % (de 203,3 a 129,7 tok/s en la prueba de conversación); elegir entre velocidad y garantía de coincidencia token a token es una decisión de producción relevante.
-- Las cifras de rendimiento provienen de un único equipo (M5 Max, 48 GB) y de un único usuario; el propio autor advierte que los resultados variarán según prompts, chip y configuración.
-- Riesgo de alucinación, sesgos conocidos y limitaciones idiomáticas del modelo base: no disponible en la información proporcionada.
-- Longitud de contexto no documentada: planificar el despliegue sin asumir una ventana concreta.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de las cifras.
+- No es un modelo nuevo: es un empaquetado de artefactos de terceros; cualquier limitación del modelo base Qwen3.8-27B se hereda sin cambios.
+- Dependencia de hardware y sistema operativo muy estrictos: solo M5 Max o M4 Max con macOS 27.2 o superior y NukeTorch 1.0.5.
+- La licencia del paquete es Apache-2.0, pero el software NukeTorch tiene su propia licencia: gratis para uso personal, escuelas y universidades, y empresas por debajo de 10 millones de USD de ingresos y 250 personas, hasta 250 máquinas; el resto requiere licencia comercial tras 30 días de evaluación. NukeTorch Enterprise es solo por invitación.
+- Riesgo de alucinación y sesgos del modelo base: no documentados en la información disponible.
+- Idiomas soportados y longitud de contexto del modelo base: no disponibles, lo que impide evaluar su idoneidad para casos multilingües o de contexto largo.
+- Cero descargas y cero likes en el momento de la consulta: sin validación comunitaria independiente.
+- Las cifras de rendimiento proceden del propio autor y de un único chip; no son extrapolables a otros prompts, chips o configuraciones.
+- El repositorio tiene 19,9 GB, lo que exige espacio en disco y una descarga considerable antes de la primera ejecución.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/NukeTorch/Qwen3.8-27B-4bit-DFlash2
+- Repositorio del paquete: https://huggingface.co/NukeTorch/Qwen3.8-27B-4bit-DFlash2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Cuantización MLX de origen: https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
-- Modelo borrador de origen: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Repositorio y releases del runtime: https://github.com/NukeTorch/nuketorch
-- Instalador N1.0.0: https://github.com/NukeTorch/nuketorch/releases/download/n1.0.0/install.sh
+- Modelo 4-bit MLX de origen: https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
+- Borrador DFlash2 de origen: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Informe de benchmarks (cuatro motores, M5): https://nuketorch.ai/reports/qwen38_27b_four_engines_M5.pdf
+- Repositorio y licencia de NukeTorch: https://github.com/NukeTorch/nuketorch
+- Instalador de NukeTorch 1.0.5: https://github.com/NukeTorch/nuketorch/releases/download/1.0.5/install.sh

@@ -5,7 +5,7 @@
   "author": "Swight5",
   "url": "https://huggingface.co/Swight5/Moonburst-CTX-Spark-3.0",
   "created_at": "2026-12-12T16:03:27.000Z",
-  "updated_at": "2026-12-13T02:45:18.000Z",
+  "updated_at": "2026-12-13T23:58:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -22,8 +22,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 20480395008,
   "parameters_human": "20.48B",
@@ -36,7 +36,7 @@
     "mlx"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

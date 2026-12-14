@@ -25,7 +25,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 2,
+  "likes": 3,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Le meilleur matelas est ajustable | Matt Sleeps",
-      "url": "https://www.mattsleeps.com/fr",
-      "snippet": "Le meilleur matelas est celui qui s'adapte à votre corps. Essayez Matt pendant 120 jours - livraison gratuite, satisfait ou remboursé."
-    },
-    {
-      "title": "Matt Habitat Brest - Couvreur Ardoise | Toiture Finistère 29",
-      "url": "https://www.matt-habitat.fr/",
-      "snippet": "Matt Habitat, entreprise de couverture à Brest, propose une gamme complète de services pour tous types de toitures : Couverture et …"
-    },
-    {
-      "title": "Matt Chrono",
-      "url": "https://matt-chrono.fr/",
-      "snippet": "Matt Chrono Résultats Le temps, notre métier. Le cyclisme, notre passion. Précision, performance et expertise pour vos courses …"
-    },
-    {
-      "title": "Soldes d'hiver | Jusqu'à -50% de réduction",
-      "url": "https://www.mattsleeps.com/fr/offres",
-      "snippet": "matt, le matelas ajustable Découvrez matt, le 1er matelas à mémoire de forme à la fermeté ajustable. 6 niveaux de fermeté dans un …"
-    },
-    {
-      "title": "Matt Houston (chanteur) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Matt_Houston_(chanteur)",
-      "snippet": "Matthieu Gore, dit Matt Houston ou simplement Le H, est un chanteur, auteur-compositeur et producteur français de RnB 1, né le 30 …"
-    }
-  ]
+  "sources": []
 }

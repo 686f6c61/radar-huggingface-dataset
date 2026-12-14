@@ -2,98 +2,94 @@
 
 ## Resumen
 
-SubRoformer es un modelo publicado en Hugging Face por el usuario archimickey bajo el identificador `archimickey/SubRoformer`. Se distribuye en formato GGUF, lo que indica que está pensado para inferencia con llama.cpp u otros runners compatibles con este formato, y cuenta con 103.653.020 parámetros según los datos de safetensors del repositorio. El tamaño del repo (2,6 GB) es desproporcionadamente grande para un modelo de ~104 M de parámetros, lo que sugiere que el repositorio incluye múltiples ficheros de cuantización o pesos en varios formatos.
+SubRoformer es un modelo de separacion de fuentes musicales (music source separation) desarrollado por Chunyat Wu, Chuang Ding, Paris Smaragdis y Qiuqiang Kong, publicado en el articulo arXiv:2611.08130. El modelo divide una mezcla musical estereo o mono en cuatro pistas independientes: voz, bajo, bateria y "other" (el resto de instrumentos), trabajando a una frecuencia de muestreo de 48 kHz, lo que lo situa por encima de los 44,1 kHz habituales en muchos sistemas previos y permite conservar contenido de alta frecuencia relevante para la mezcla final.
 
-El nombre "SubRoformer" evoca una variante o derivado de RoFormer, la arquitectura transformer con codificación posicional rotatoria (RoPE) presentada en 2021, pero no se dispone de documentación oficial, model card sustantiva ni información sobre la arquitectura real del modelo. El repositorio no declara pipeline, licencia ni idiomas soportados, y no cuenta con descargas registradas en el momento de la consulta.
+La innovacion central es una representacion en el dominio del tiempo con descomposicion en subbandas (subband time-domain representation), que sustituye el enmascaramiento clasico sobre espectrogramas por procesamiento directo de la forma de onda organizada en bandas de frecuencia. Esto evita la perdida de fase inherente a los metodos que operan sobre magnitud espectral y reduce el coste computacional frente a arquitecturas de dominio temporal completas.
 
-La relevancia de esta ficha es limitada y debe interpretarse como una advertencia: se trata de un modelo sin documentación verificable, sin benchmarks publicados y sin licencia declarada, por lo que su uso en producción requiere una evaluación previa por parte del equipo técnico. Los datos que se presentan a continuación proceden exclusivamente de los metadatos del repositorio.
+El checkpoint publicado en Hugging Face contiene 103.653.020 parametros en formato safetensors (FP32 y FP16), con exportaciones adicionales a GGUF (F16 y Q8_0) y a Core ML. La licencia es MIT y cubre uso comercial, modificacion, destilacion y redistribucion de los pesos, aunque el dataset de entrenamiento original (MUSDB18-HQ) arrastra terminos academicos que el usuario debe revisar por separado. Es relevante ahora porque ofrece un pipeline de separacion de cuatro pistas listo para produccion con pesos abiertos y exportaciones portables a CPU y dispositivos Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere una variante de RoFormer, sin confirmar) |
+| Arquitectura | SubRoformer: representacion en dominio del tiempo con descomposicion en subbandas (transformer sobre subbandas) |
 | Parametros totales | 103.653.020 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene ficheros GGUF; las variantes concretas no se detallan) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (tambien hay datos de safetensors asociados al repo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto; ventana de procesamiento definida por la configuracion de inferencia) |
+| Tipos de cuantizacion | FP32, FP16 (safetensors); F16 y Q8_0 (GGUF); paquetes Core ML |
+| Idiomas soportados | no disponible (procesa audio, no texto; independiente del idioma de la letra) |
+| Licencia | MIT |
+| Formato de pesos | safetensors, GGUF, Core ML |
+| Frecuencia de muestreo | 48 kHz |
+| Pistas de salida | vocals, bass, drums, other (4 stems) |
+| Variantes publicadas | Base (1,4M pasos EMA) y Perceptual Finetuning (+200k pasos EMA) |
+| Configuraciones | `sbroformer_base_4stem.yaml`, `sbroformer_base_4stem_silu.yaml` |
+| Tamano del repositorio | 2,6 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. El nombre "SubRoformer" sugiere una relacion con RoFormer, una arquitectura transformer que sustituye la codificacion posicional absoluta por codificacion posicional rotatoria (RoPE), pero no hay model card ni documentacion tecnica que confirme esta hipotesis ni que detalle variaciones respecto al RoFormer original. Tampoco se especifica si se trata de un encoder, un decoder o un modelo encoder-decoder.
+SubRoformer opera sobre la forma de onda directamente, pero en lugar de procesar la senal completa en una sola rama, la descompone en subbandas de frecuencia y aplica un backbone tipo transformer sobre cada una. Esta eleccion combina las ventajas del dominio temporal (preservacion de fase y coherencia de la forma de onda) con la eficiencia de trabajar a resoluciones reducidas por banda, ya que las bandas graves pueden procesarse a menor tasa de muestreo sin perder informacion perceptualmente relevante. El resultado es un modelo de unos 103,6 millones de parametros que genera cuatro mascaras o filtros por banda para reconstruir las pistas separadas.
 
-No hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, dominio), ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. No se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o mezcla de expertos. Cualquier afirmacion sobre el entrenamiento seria especulativa y, por tanto, se omite.
+El entrenamiento se realizo sobre MUSDB18-HQ junto con pistas internas adicionales no especificadas en la model card. Se publican dos checkpoints: un modelo Base entrenado durante 1,4 millones de pasos con EMA (media movil exponencial de pesos) y un modelo de Perceptual Finetuning entrenado 200.000 pasos adicionales con EMA, orientado a mejorar la calidad perceptiva de la separacion. La model card no detalla la composicion exacta del dataset, el numero total de horas de audio ni si se aplicaron tecnicas de aumento de datos especificas; esa informacion deberia consultarse en el paper.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; no hay model card que describa la tarea para la que fue entrenado.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Modo thinking o razonamiento extendido: no disponible.
-- Capacidades especiales (audio, multimodalidad): no disponible.
-
-La unica capacidad inferible con certeza es la de ejecucion en runtimes compatibles con GGUF, dado el formato de los pesos publicados.
+- Separacion de fuentes musicales en cuatro pistas: vocals, bass, drums y other.
+- Procesamiento a 48 kHz, preservando contenido de alta frecuencia que otros sistemas a 44,1 kHz descartan.
+- Operacion en dominio del tiempo con subbandas, lo que mantiene la coherencia de fase en la reconstruccion.
+- Exportacion a GGUF (F16 y Q8_0) para inferencia en CPU con llama.cpp u otros runtimes compatibles con el formato.
+- Exportacion a Core ML para despliegue en macOS e iOS con aceleracion por Neural Engine.
+- Dos variantes de pesos: Base y Perceptual Finetuning, seleccionables segun el compromiso entre fidelidad objetiva y calidad perceptiva.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de audio.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades, los siguientes casos son escenarios genericos para un modelo de ~104 M de parametros en formato GGUF, condicionados a que una evaluacion previa confirme su calidad:
-
-- Clasificacion de texto en local: un modelo de este tamano puede ejecutarse en CPU y emplearse para tareas de clasificacion o etiquetado en entornos con recursos limitados, siempre que se valide su rendimiento en el dominio objetivo.
-- Experimentacion e investigacion: util como banco de pruebas para estudiar variantes de arquitecturas tipo RoFormer o para comparar tecnicas de cuantizacion GGUF en modelos pequenos.
-- Prototipado rapido en dispositivos de borde: con ~104 M de parametros, cabe en dispositivos con poca memoria y permite prototipar pipelines de inferencia sin infraestructura GPU.
-- Filtrado o preprocesado de datos: posible uso como modelo auxiliar para tareas de normalizacion o deteccion de patrones en corpus, previa validacion empirica.
-- Educacion y docencia: adecuado para demostrar el flujo completo de descarga, cuantizacion y ejecucion de un modelo GGUF con llama.cpp.
-- Evaluacion comparativa de runtimes: permite medir latencia y throughput de distintas herramientas (llama.cpp, Ollama) en un modelo de tamano contenido.
-
-En ningun caso se recomienda su uso en produccion sin una evaluacion previa de calidad, licencia y comportamiento.
+- Produccion musical y remezclas: extraer la pista de voz o de bateria de una mezcla para reutilizarla en un remix, sustituir un instrumento o crear versiones instrumentales y a capela. El modelo entrega los cuatro stems por separado, lo que agiliza el flujo de trabajo en el DAW.
+- Karaoke automatico: generar la pista instrumental eliminando vocals de una cancion a 48 kHz, con calidad suficiente para uso en aplicaciones de consumo y sin los artefactos de fase tipicos de los metodos de enmascaramiento espectral.
+- Postproduccion de audio para video: aislar dialogos o musica de una banda sonora para ajustar niveles, eliminar una fuente no deseada o reconstruir una escena sonora. La separacion en cuatro pistas permite tratar cada elemento por separado.
+- Datasets de entrenamiento: generar pares (mezcla, stem) a partir de grabaciones para aumentar corpus de modelos de separacion, transcripcion o generacion musical, aprovechando la licencia MIT de los pesos para uso comercial.
+- Restauracion y archivo musical: recuperar o aislar pistas de grabaciones antiguas o de baja calidad para su remasterizacion, usando la variante Perceptual Finetuning para priorizar la calidad subjetiva.
+- Herramientas de analisis musical: alimentar pipelines de deteccion de acordes, transcripcion de bajo o analisis ritmico con las pistas aisladas, mejorando la precision frente a trabajar sobre la mezcla completa.
+- Aplicaciones moviles y de escritorio: desplegar la separacion en dispositivos Apple mediante Core ML o en CPU mediante GGUF Q8_0, sin necesidad de GPU dedicada, para apps de edicion de audio locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2611.08130) y a la documentacion de checkpoints del repositorio oficial para las metricas de evaluacion (SDR, SIR, SAR u otras), que no se incluyen en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 103.653.020 parametros, en FP16 se requieren aproximadamente 207 MB solo para los pesos; en cuantizacion de 8 bits, unos 104 MB; en 4 bits, unos 52 MB. Estas cifras excluyen el overhead de contexto y del runtime.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060 o superior permite ejecutar el modelo con holgura. Tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM disponible, e incluso en CPU.
-- Opciones de despliegue: llama.cpp y Ollama son las opciones naturales dado el formato GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan conversion previa a safetensors.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada: con 103,6 millones de parametros, los pesos en FP32 ocupan aproximadamente 415 MB y en FP16 unos 207 MB; la memoria adicional para activaciones depende de la longitud de audio procesada, pero es moderada en comparacion con modelos de lenguaje.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM es suficiente para FP16; una RTX 3060, RTX 4060 o superior permite procesar pistas completas con holgura. Para lotes grandes o procesamiento por lotes en servidor, A100 o H100 no son necesarias pero aceleran el throughput.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1660 en adelante), y tambien en CPU mediante los GGUF Q8_0 o F16.
+- Opciones de despliegue: el codigo oficial del repositorio ArchiMickey/SubRoformer (libreria `subroformer`), runtime GGUF para CPU, Core ML en macOS/iOS. La model card no menciona integracion con vLLM, TGI, Ollama o llama.cpp, que estan orientados a modelos de lenguaje y no a separacion de audio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable, ya que no se conocen la tarea, el dominio ni el rendimiento del modelo. A modo de referencia estructural, se comparan alternativas de tamano similar ampliamente documentadas:
+| Modelo | Parametros | Frecuencia | Pistas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SubRoformer | 103,6 M | 48 kHz | 4 (vocals, bass, drums, other) | MIT | Pesos en HF (safetensors, GGUF, Core ML) |
+| Demucs (htdemucs) | no disponible en la informacion | 44,1 kHz | 4 | MIT | Codigo y pesos publicos |
+| Open-Unmix (UMX) | no disponible en la informacion | 44,1 kHz | 4 | MIT | Codigo y pesos publicos |
+| Spleeter | no disponible en la informacion | 44,1 kHz | 2, 4 o 5 | MIT | Codigo y pesos publicos |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| SubRoformer | 103.653.020 | no disponible | no disponible | practicamente inexistente |
-| RoBERTa-base | ~125 M | 512 tokens | MIT | completa, con benchmarks |
-| DistilBERT | ~66 M | 512 tokens | Apache 2.0 | completa, con benchmarks |
-| GPT-2 small | ~124 M | 1.024 tokens | MIT | completa, con benchmarks |
-
-La comparativa pone de manifiesto la principal carencia de SubRoformer: frente a alternativas de tamano comparable, no ofrece licencia, contexto ni evaluacion publicada.
+La comparativa se limita a la categoria y a los datos publicamente conocidos de cada proyecto; no se dispone de metricas comparativas en la informacion proporcionada para establecer una jerarquia de calidad objetiva entre ellos. La ventaja diferencial de SubRoformer es la frecuencia de 48 kHz y la disponibilidad de exportaciones GGUF y Core ML listas para usar.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no hay documentacion sobre el proposito, los datos de entrenamiento ni las capacidades del modelo.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribucion; es un riesgo legal relevante para produccion.
-- Idiomas no declarados: se desconoce si el modelo esta entrenado en espanol, ingles u otros idiomas.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones cualitativas no puede estimarse.
-- Contexto desconocido: se ignora la longitud maxima de secuencia soportada, lo que impide disenar aplicaciones con requisitos de contexto largo.
-- Repositorio con pocas senales de actividad: 0 descargas y 2 likes en el momento de la consulta, sin pipeline declarado.
-- Tamano del repo (2,6 GB) superior al esperado para los pesos: conviene inspeccionar el contenido antes de descargarlo para identificar cuantizaciones redundantes o ficheros auxiliares.
-- Recomendacion: realizar una evaluacion empirica propia (perplejidad, tareas de validacion) antes de considerar cualquier uso, y contactar con el autor para aclarar licencia y proposito.
+- El dataset de entrenamiento incluye MUSDB18-HQ, cuyos terminos son academicos y no comerciales; aunque los pesos son MIT, el uso comercial downstream debe revisar las condiciones del dataset por separado.
+- No se documentan sesgos especificos, pero al entrenarse sobre un corpus musical limitado puede rendir peor en generos poco representados (musica clasica, electronica experimental, grabaciones de campo).
+- Riesgo de artefactos y "sangrado" entre pistas (bleeding) en mezclas densas o con instrumentos que ocupan rangos de frecuencia solapados; es una limitacion inherente a la separacion de fuentes.
+- No es un modelo de texto: no soporta tool calling, agentes ni razonamiento; cualquier uso de esas capacidades requiere un modelo aparte.
+- La longitud de audio procesable por invocacion no esta documentada en la model card; para pistas largas habra que segmentar y reconstruir, con riesgo de discontinuidades si no se aplica solapamiento.
+- La cuantizacion Q8_0 puede degradar la calidad de separacion frente a FP16 o FP32; conviene validar la variante elegida en el caso de uso concreto.
+- No se publican metricas de rendimiento en la informacion disponible, por lo que la eleccion frente a alternativas como Demucs u Open-Unmix debe basarse en una evaluacion propia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/archimickey/SubRoformer
-- Paper de RoFormer (referencia arquitectonica sugerida por el nombre, no confirmada como base del modelo): https://arxiv.org/abs/2104.09864
-- Repositorio de llama.cpp (runtime compatible con GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama (runtime compatible con GGUF): https://ollama.com
+- Hugging Face: https://huggingface.co/archimickey/SubRoformer
+- Paper: https://arxiv.org/abs/2611.08130
+- Codigo oficial: https://github.com/ArchiMickey/SubRoformer
+- Documentacion de checkpoints y checksums: https://github.com/ArchiMickey/SubRoformer/blob/main/docs/checkpoints.md
+- Licencia upstream: https://github.com/ArchiMickey/SubRoformer/blob/main/LICENSE
+- Dataset MUSDB18-HQ: https://sigsep.github.io/datasets/musdb.html

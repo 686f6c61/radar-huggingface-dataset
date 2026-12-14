@@ -2,53 +2,57 @@
 
 ## Resumen
 
-`tom-tien-sinh/model` es un repositorio de modelo publicado en Hugging Face por el usuario `tom-tien-sinh` bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción funcional: se limita a declarar la licencia, sin indicar arquitectura, propósito, datos de entrenamiento ni idiomas soportados. El repositorio ocupa 3,9 GB y está etiquetado con `onnx`, lo que sugiere que los pesos se distribuyen en formato ONNX, aunque no se especifica el modelo base ni el proceso de conversión.
+`tom-tien-sinh/model` es un artefacto publicado en Hugging Face por el usuario `tom-tien-sinh` bajo licencia Apache 2.0. El repositorio tiene un tamano de 5,3 GB y esta etiquetado con `onnx`, lo que indica que los pesos se distribuyen en formato ONNX Runtime en lugar de safetensors o GGUF. No se especifica la arquitectura, el numero de parametros, la longitud de contexto ni los idiomas soportados en la informacion disponible.
 
-No se dispone de información sobre el pipeline de la tarea, los idiomas soportados ni el número de parámetros. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que apunta a un artefacto recién creado o de uso privado sin difusión pública. Cualquier evaluación de capacidades, rendimiento o idoneidad para producción resulta imposible con los datos disponibles.
+La model card asociada es practicamente vacia: unicamente contiene la declaracion de licencia Apache 2.0, sin descripcion del modelo, datos de entrenamiento, benchmarks ni instrucciones de uso. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y no tiene pipeline declarado, por lo que no es posible clasificarlo como modelo de generacion de texto, vision u otra tarea concreta a partir de los metadatos.
 
-Esta ficha se limita, por tanto, a documentar los metadatos verificables del repositorio y a señalar explícitamente qué información falta. Se recomienda tratar el modelo como no evaluado y no apto para uso en producción sin una inspección directa de los ficheros de pesos y de la configuración incluida en el repositorio.
+Por tanto, esta ficha se limita a documentar los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria inspeccionar directamente los archivos del repositorio (nombres de ficheros ONNX, configuracion, tokenizer) o contactar con el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros totales | no disponible (el tamano del repo es de 5,3 GB, pero incluye posibles ficheros auxiliares y no permite inferir el numero de parametros con fiabilidad) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo se distribuye en ONNX; no se detallan variantes) |
+| Tipos de cuantizacion | no disponible (el formato ONNX puede alojar variantes float32, float16, int8 o int4, pero el autor no lo especifica) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (según tag del repositorio) |
-| Tamano del repositorio | 3,9 GB |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-10-19 |
-| Ultima actualizacion | 2026-11-06 |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El único indicio técnico es la etiqueta `onnx`, que indica el formato de exportación de los pesos, pero no revela si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o un modelo de visión, audio u otra modalidad.
+No se ha publicado informacion sobre la arquitectura del modelo. La unica pista tecnica es la etiqueta `onnx`, que indica que los pesos estan exportados al formato abierto de ONNX (Open Neural Network Exchange) y son ejecutables con ONNX Runtime. Esto es habitual en despliegues de inferencia en produccion, en entornos con aceleracion por GPU o CPU, y en integraciones con herramientas como Olive, Optimum o TensorRT-LLM, pero no permite deducir si el modelo subyacente es un transformer denso, un MoE, un modelo hibrido o una red de otro tipo.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada. El tamaño del repositorio (3,9 GB) es compatible con un modelo de varios miles de millones de parámetros en precisión reducida o con un modelo más pequeño acompañado de múltiples variantes ONNX, pero sin el `config.json` o el listado de ficheros no es posible determinarlo.
+Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre si se aplicaron tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Toda esta seccion queda como no disponible.
 
 ## Capacidades
 
-- No se han documentado capacidades en la model card del autor.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre modos especiales (thinking, visión, audio).
-- La única capacidad verificable es la de servir pesos en formato ONNX para inferencia mediante runtimes compatibles.
+- Generacion de texto: no confirmada en la informacion disponible.
+- Razonamiento y matematicas: no confirmado.
+- Generacion de codigo: no confirmada.
+- Vision: no confirmada.
+- Tool calling / function calling: no confirmado.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: no confirmadas (no se declaran idiomas).
+- Modo de razonamiento explicito (etiquetas think): no confirmado.
+- Capacidades de audio: no confirmadas.
+
+No es posible enumerar capacidades concretas sin la model card o la configuracion del repositorio. La unica capacidad tecnicamente verificable es la de ser ejecutable mediante ONNX Runtime, lo que facilita el despliegue en entornos heterogeneos (CPU, GPU, edge) siempre que el grafo exportado sea valido y el autor haya incluido el tokenizer y la configuracion necesarios.
 
 ## Casos de uso
 
-- Evaluación interna de artefactos ONNX: el repositorio puede emplearse para probar pipelines de carga y ejecución con ONNX Runtime, sin asumir ninguna capacidad concreta del modelo.
-- Integración en entornos con runtime ONNX: si el modelo resulta ser un transformer estándar, podría desplegarse en infraestructura que ya use ONNX Runtime o TensorRT, aunque esto requiere validación previa.
-- Pruebas de compatibilidad de herramientas: sirve como caso de prueba para validar conversores, exportadores o herramientas de perfilado que operen sobre pesos ONNX.
-- Archivo y trazabilidad: al estar bajo Apache 2.0, el repositorio puede conservarse y redistribuirse con fines de auditoría o reproducibilidad, siempre que se verifiquen los términos de la licencia.
-- Base para experimentación académica: un investigador podría inspeccionar los ficheros para determinar la arquitectura real y decidir si es útil como punto de partida, aunque no hay garantía de calidad.
-- No se recomienda ningún caso de uso en producción (atención al cliente, generación de código, análisis documental, etc.) sin antes verificar arquitectura, contexto, idiomas y calidad mediante evaluaciones propias.
+Dado que no se conocen las capacidades del modelo, los siguientes casos son escenarios genericos de uso de un artefacto ONNX y deben validarse contra el contenido real del repositorio antes de adoptarlos:
+
+- Despliegue en entornos con ONNX Runtime: el formato ONNX permite ejecutar el modelo con `onnxruntime` o `onnxruntime-gpu` en servidores sin necesidad de instalar frameworks de entrenamiento completos, lo que reduce la superficie de dependencias.
+- Inferencia en CPU para servicios de baja concurrencia: si el modelo es de tamano moderado, ONNX Runtime puede ofrecer latencias aceptables en CPU con cuantizacion int8, util para prototipos o entornos sin GPU.
+- Integracion en pipelines de CI/CD para pruebas de regresion: al ser un artefacto autocontenido, se puede versionar y ejecutar en runners para validar que las salidas no cambian entre releases.
+- Exportacion a otros runtimes: a partir del ONNX se puede convertir a TensorRT, OpenVINO o CoreML para despliegue en GPU NVIDIA, CPU Intel o dispositivos Apple, respectivamente.
+- Evaluacion comparativa de artefactos ONNX: util para investigadores que quieran medir el coste de exportar modelos a ONNX frente a safetensors en terminos de latencia y precision.
+- Uso educativo o de experimentacion: al estar bajo Apache 2.0 y no tener restricciones adicionales declaradas, se puede inspeccionar y modificar libremente.
+
+En todos los casos, la idoneidad depende de capacidades que el autor no ha documentado; se recomienda inspeccionar el grafo ONNX y el tokenizer incluidos en el repositorio antes de comprometerse con un caso de uso en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -56,27 +60,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende de la arquitectura y del tamaño real del modelo, que no se ha especificado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos actuales; el tamaño del repositorio (3,9 GB) sugiere que, si se trata de un único modelo, podría caber en GPUs con 8-16 GB de VRAM en cuantizaciones reducidas, pero es una estimación no verificada.
-- Opciones de despliegue: ONNX Runtime es el runtime natural dado el formato; también podría convertirse a otros formatos (GGUF, TensorRT) mediante herramientas externas, sin garantía de éxito.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (5,3 GB) sugiere que los pesos en el formato almacenado ocupan del orden de esa cifra, pero sin conocer el tipo de dato (fp32, fp16, int8) ni el numero de parametros no se puede estimar la VRAM necesaria con precision. Como referencia orientativa, un artefacto de 5,3 GB en fp16 corresponderia a unos 2.650 millones de parametros, y en fp32 a unos 1.325 millones, pero esta estimacion es especulativa y no debe tomarse como dato.
+- GPU recomendadas: no disponible. Dependera del tamano real y del backend ONNX Runtime utilizado (CUDA, TensorRT, DirectML, ROCm).
+- Compatibilidad con GPU de consumo: no confirmada. Si el modelo resultase ser de menos de 7.000 millones de parametros, cabria en GPUs de consumo con 8-16 GB de VRAM en cuantizacion int8; sin datos, no es posible afirmarlo.
+- Opciones de despliegue: ONNX Runtime (CPU y GPU), ONNX Runtime con TensorRT Execution Provider, OpenVINO, y potencialmente conversion a otros formatos. No se ha confirmado soporte para vLLM, llama.cpp, Ollama o TGI, que normalmente requieren safetensors o GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable sin conocer la arquitectura, el tamaño y la tarea del modelo. Cualquier comparación con alternativas de la misma categoría sería especulativa.
+No disponible. No se conocen la arquitectura, el tamano ni la tarea del modelo, por lo que no es posible identificar alternativas comparables de forma rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe el modelo, su propósito ni sus limitaciones, lo que impide evaluar sesgos, alucinaciones o calidad.
-- Riesgo de uso indebido: al no conocerse la procedencia de los datos de entrenamiento, no se puede descartar la presencia de sesgos, contenido problemático o datos personales.
-- Idiomas y contexto desconocidos: no se puede garantizar el rendimiento en castellano ni en ningún otro idioma, ni el manejo de contextos largos.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles reclamaciones derivadas de los datos de entrenamiento.
-- Cero validación comunitaria: sin descargas ni likes, no hay evidencia de que el modelo haya sido probado por terceros.
-- Formato ONNX sin metadatos: la ausencia de información sobre opsets, entradas y salidas complica la integración y puede requerir ingeniería inversa del grafo.
-- Recomendación: no desplegar en producción sin una auditoría técnica completa del repositorio (inspección de `config.json`, tokenizer, ficheros ONNX y pruebas de inferencia).
+- Model card practicamente vacia: solo contiene la licencia, sin descripcion, datos de entrenamiento ni instrucciones de uso. Esto impide evaluar sesgos, calidad o idoneidad.
+- Cero descargas y cero likes: no hay evidencia de uso por parte de la comunidad ni de validacion externa.
+- Sin pipeline declarado: no se puede confirmar la tarea (text-generation, feature-extraction, image-classification, etc.) desde los metadatos.
+- Idiomas no declarados: no se puede garantizar soporte multilingue ni calidad en castellano.
+- Riesgo de alucinacion: desconocido, al no conocerse la naturaleza del modelo.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni asume responsabilidad sobre el contenido; conviene verificar que los datos de entrenamiento (si existen) no incurran en infraccion de derechos.
+- Formato ONNX: si el autor no ha incluido el tokenizer, la configuracion y los ficheros auxiliares, el artefacto puede no ser directamente ejecutable; es necesario inspeccionar el repositorio antes de integrarlo.
+- Fechas de creacion y actualizacion futuras (2026): los metadatos indican fechas posteriores a la fecha actual, lo que puede deberse a un error del autor o a manipulacion de los metadatos; conviene tratarlas con cautela.
+- Sin benchmarks ni evaluaciones de seguridad: no hay base para afirmar que el modelo sea seguro para produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/tom-tien-sinh/model
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Perfil del autor: https://huggingface.co/tom-tien-sinh
+- Documentacion de ONNX Runtime: https://onnxruntime.ai/
+- Especificacion ONNX: https://onnx.ai/

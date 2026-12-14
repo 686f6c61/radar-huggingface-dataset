@@ -2,59 +2,58 @@
 
 ## Resumen
 
-qsh-finance-aml-gnn es un modelo de clasificación tabular sobre grafos dirigidos multigrafo, orientado a la detección de blanqueo de capitales (AML, anti-money laundering) en transacciones financieras. Lo publica el autor Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación "quantum-safe". El modelo no es un transformer de lenguaje: es una red neuronal sobre grafos (GNN) exportada a ONNX, que opera sobre ventanas de transacciones y sus vecindades para etiquetar cada transferencia como lícita o sospechosa.
+qsh-finance-aml-gnn es un modelo de clasificación tabular basado en una red neuronal de grafos (GNN) para la detección de blanqueo de capitales (AML, anti-money laundering) en transacciones financieras. Lo publica el usuario Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación quantum-safe. El modelo no es una arquitectura propia: es la implementación oficial Multi-PNA+EU de IBM (repositorio IBM/Multi-GNN, commit 252b025, licencia Apache-2.0), descrita en el artículo de Egressy et al. "Provably Powerful Graph Neural Networks for Directed Multigraphs" (AAAI 2024, arXiv:2306.11586), reentrenada aquí sobre las ventanas de datos del conjunto finance_aml y exportada a ONNX (opset 18).
 
-La arquitectura es Multi-PNA+EU, la implementación oficial de IBM (repositorio IBM/Multi-GNN en el commit 252b025, licencia Apache-2.0), descrita en Egressy et al., "Provably Powerful Graph Neural Networks for Directed Multigraphs" (AAAI 2024). Se trata de una PNA (Principal Neighbourhood Aggregation) con paso de mensajes inverso, numeración de puertos multigrafo, identificadores de ego y actualizaciones de aristas, configurada aquí con 2 capas de anchura 20. El autor la ha reentrenado con el código de IBM sobre el dataset sintético IBM AMLworld HI-Small y la ha exportado a ONNX (opset 18) para ejecutarse en onnxruntime-web en texto plano.
+La relevancia del modelo es doble. Por un lado, demuestra que una GNN de 2 capas y anchura 20 puede alcanzar un AUROC de 0,985 y un F1 de minoría de 0,682 sobre más de 1,5 millones de transacciones de test, frente a un AUPRC base de 0,0015. Por otro lado, sirve como pieza de una demo que ejecuta el modelo en texto plano dentro de onnxruntime-web, con la intención declarada de integrarlo en un pipeline quantum-safe y de preservación de privacidad (QKD, MPC, homomorphic encryption), aunque el propio autor aclara que nada del modelo corre bajo cifrado en la página de demostración.
 
-Su relevancia es doble: por un lado, reproduce y mide con rigor un baseline académico de referencia en detección de fraude sobre grafos; por otro, documenta de forma transparente las diferencias entre la métrica que reporta el bucle de entrenamiento original de IBM (F1 en modo entrenamiento) y la del modelo exportado (modo evaluación, BatchNorm recalculado y umbral ajustado en validación). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0.0 GB.
+El modelo se distribuye como un artefacto ONNX pequeño (repo de 0,0 GB) pensado para inferencia en navegador. No es un modelo de lenguaje: no genera texto ni razona; es un clasificador binario de transacciones (blanqueo / no blanqueo) que opera sobre un grafo dirigido multigrafo de transferencias.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Multi-PNA+EU (PNA con reverse message passing, multigraph port numbering, ego IDs y edge updates); 2 capas de anchura 20 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre ventanas de vecindad del grafo, no sobre contexto textual) |
-| Tipos de cuantizacion | no disponible (exportado a ONNX en precisión original) |
-| Idiomas soportados | no disponible (modelo tabular, sin procesamiento de lenguaje) |
-| Licencia | cdla-sharing-1.0 (modelo); código base IBM/Multi-GNN bajo Apache-2.0 |
+| Arquitectura | GNN Multi-PNA+EU (PNA con reverse message passing, multigraph port numbering, ego IDs y edge updates), 2 capas, anchura 20 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular/grafo; ventanas de grafo definidas por el protocolo de muestreo de vecinos) |
+| Tipos de cuantización | no disponible (exportado a ONNX en precisión original; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Licencia | CDLA-Sharing-1.0 (modelo); código base IBM/Multi-GNN bajo Apache-2.0 |
 | Formato de pesos | ONNX (opset 18) |
-| Pipeline | tabular-classification |
-| Libreria | onnx / onnxruntime-web |
-| Dataset de entrenamiento | IBM AMLworld HI-Small (CDLA-Sharing-1.0) |
-| Tamano del repo | 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa Multi-PNA+EU, una red neuronal sobre grafos diseñada para grafos dirigidos con múltiples aristas y atributos en las aristas. Combina agregación PNA (con agregadores de media, máximo, mínimo y desviación estándar, y escalados logarítmicos) con paso de mensajes inverso para capturar la direccionalidad, numeración de puertos para distinguir aristas paralelas entre el mismo par de nodos, identificadores de ego para preservar la identidad del nodo central y actualizaciones explícitas de las aristas. La configuración exportada usa 2 capas de anchura 20, lo que la convierte en una red muy compacta.
+La arquitectura es Multi-PNA+EU, una red neuronal de grafos para multigrafos dirigidos. Combina PNA (Principal Neighbourhood Aggregation) con reverse message passing, numeración de puertos para multigrafos, identificadores de ego y actualizaciones de arista. La configuración es deliberadamente pequeña: 2 capas de anchura 20. El modelo se entrena con el código de IBM bajo su protocolo, que muestrea los vecinos de cada transferencia a partir del grafo completo de su ventana temporal. La exportación a ONNX se hace en opset 18.
 
-El entrenamiento se realizó con el código oficial de IBM sobre el dataset sintético IBM AMLworld HI-Small: 5 millones de transacciones, 515.000 cuentas y aproximadamente 1 transacción de blanqueo por cada 981. El protocolo de IBM muestrea los vecinos de cada transferencia a partir del grafo completo de su ventana. El autor aplica parches propios al código de IBM (documentados en `scripts/train/ibm_multignn/` conforme a la sección 4 de Apache-2.0) y corrige un defecto relevante: el bucle original de IBM nunca llama a `model.eval()`, por lo que los checkpoints guardan estadísticas de BatchNorm fijadas en la pasada de test; aquí se recalculan sobre la ventana de ajuste. El umbral de decisión se ajusta maximizando F1 en validación. No se documenta uso de RLHF ni DPO, algo esperable en un modelo tabular supervisado.
+Un detalle técnico relevante: el bucle de entrenamiento de IBM nunca llama a `model.eval()`, de modo que un checkpoint guardado arrastra estadísticas de BatchNorm fijadas por la pasada de test. En esta ficha, el autor recalcula esas estadísticas sobre la ventana de ajuste y reporta las métricas del modelo exportado en modo eval, con el umbral optimizado sobre validación. El modelo exportado corresponde a la semilla 4 (la de mejor F1 de validación registrado). Se entrena sobre las ventanas del conjunto finance_aml, con 710.969 filas de validación (801 positivas) y 1.522.629 filas de test (2.321 positivas). No se documentan en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF/DPO (no aplica a este tipo de modelo).
 
 ## Capacidades
 
-- Clasificación binaria de transacciones financieras como lícitas o sospechosas de blanqueo, a partir de la estructura del grafo de transferencias y de sus atributos.
-- Razonamiento relacional sobre grafos dirigidos multigrafo: distingue aristas paralelas, dirección de los flujos y rol del nodo central.
-- Inferencia en navegador mediante onnxruntime-web, sin backend de servidor.
-- Ejecución en texto plano: el modelo no se ejecuta bajo cifrado (el proyecto matriz explora esquemas CKKS y MPC, pero esta página solo ejecuta el modelo en claro).
-- Exportación ONNX estándar (opset 18) compatible con el ecosistema onnxruntime.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso en lenguaje natural, visión, audio ni capacidades multilingües.
+- Clasificación binaria de transacciones financieras: distingue operaciones de blanqueo de capitales frente a operaciones legítimas.
+- Modelado de estructura de grafo: aprovecha las relaciones entre transferencias (vecinos, dirección de las aristas, puertos en multigrafos) en lugar de tratar cada fila de forma aislada.
+- Inferencia en navegador: el artefacto ONNX se ejecuta en onnxruntime-web en texto plano.
+- Salida de logits y probabilidad: expone dos logits (z0, z1) y la probabilidad P(blanqueo) como softmax de su diferencia, con umbral de decisión ajustado (0,637421 en la semilla publicada).
+- Mapa de calibración: incluye una transformación logística ajustada sobre validación para convertir la puntuación en una probabilidad calibrada interpretable como riesgo.
+- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no aplica.
+- Capacidades especiales: no dispone de modo thinking, visión ni audio; su única salida es la clasificación de la transacción.
 
 ## Casos de uso
 
-- Evaluación de baselines académicos en AML: sirve como referencia reproducible de Multi-PNA+EU sobre HI-Small con métricas desglosadas (F1 de clase minoritaria, AUPRC, AUROC) y cinco semillas, útil para comparar nuevas propuestas contra el estado del arte publicado.
-- Detección de patrones de fraude en grafos de transacciones: el modelo clasifica cada transferencia considerando su vecindad en la ventana temporal, lo que permite señalar cadenas de lavado que no son visibles analizando transacciones aisladas.
-- Demostración educativa de GNN sobre multigrafos dirigidos: el repositorio incluye `eval_sample.json` con 16 transferencias retenidas y su vecindad, lo que facilita reproducir la inferencia en un cuaderno o en el navegador.
-- Prototipado de scoring AML en entornos con restricciones de despliegue: al ser un ONNX de 2 capas de anchura 20, puede integrarse en un pipeline de preprocesado que construya la vecindad y llame al modelo para obtener una probabilidad por transferencia.
-- Auditoría de métricas en producción: el desglose entre F1 registrado por el bucle de entrenamiento y F1 del modelo exportado permite ilustrar por qué una métrica en modo entrenamiento sobreestima el rendimiento real y cómo corregirlo con BatchNorm en evaluación y umbral calibrado.
-- Investigación sobre desbalanceo extremo de clases: con una tasa de positivos del orden de 0,1-0,15 % y un AUPRC de 0,63 frente a una línea base de 0,0015, el modelo es un caso de estudio útil para técnicas de muestreo, umbral y métricas apropiadas a clases minoritarias.
-- Integración en demostraciones de privacidad y criptografía: el proyecto matriz QSMPC-QKD-QHE-AI-Hybrid lo emplea como pieza de una orquestación quantum-safe, y la ficha documenta explícitamente qué parte se ejecuta cifrada y cuál no.
+- Detección de blanqueo en tiempo real dentro de un navegador: la demo carga el ONNX en onnxruntime-web y clasifica transferencias con el vecindario muestreado por el protocolo, lo que permite desplegar la comprobación en el cliente sin enviar datos sensibles al servidor.
+- Filtro previo en pipelines de compliance: el modelo puntúa cada transferencia y solo las que superan el umbral de 0,637421 pasan a revisión manual, reduciendo el volumen de alertas gracias a un AUROC de 0,985.
+- Priorización de alertas en sistemas AML existentes: se usa la probabilidad calibrada como score de riesgo para ordenar la cola de revisión de analistas, con un F1 de minoría de 0,682 sobre el conjunto de test.
+- Evaluación de arquitecturas GNN en investigación financiera: sirve como referencia reproducible de Multi-PNA+EU sobre el conjunto finance_aml, con cinco semillas documentadas y métricas en modo eval y en modo training para comparar protocolos.
+- Demostración de orquestación quantum-safe: el modelo es la pieza de inferencia de un pipeline que aspira a combinar QKD, MPC y cifrado homomórfico; útil para prototipos de privacidad en finanzas reguladas.
+- Análisis de grafos de transacciones en entornos con recursos limitados: al ser un modelo de 2 capas y anchura 20 exportado a ONNX, puede ejecutarse en dispositivos sin GPU dedicada dentro de una aplicación web.
+- Integración en sistemas de scoring batch: el modelo procesa lotes de más de 1,5 millones de transacciones (tamaño del split de test) y puede incorporarse a jobs periódicos de reevaluación de carteras.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos del modelo exportado (semilla 4, modo evaluación, umbral 0,637421):
+Resultados del modelo exportado (modo eval, umbral ajustado en validación, semilla 4):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Accuracy | 0,999139 |
 | AUPRC | 0,631829 |
@@ -62,15 +61,16 @@ Resultados medidos del modelo exportado (semilla 4, modo evaluación, umbral 0,6
 | AUROC | 0,985447 |
 | Umbral de decisión | 0,637421 |
 | Época conservada | 33 |
-| F1 de test registrado por el bucle de IBM | 0,6751 |
-| F1 de validación registrado por el bucle de IBM | 0,6208 |
-| F1 de clase minoritaria (exportado) | 0,682182 |
-| n test | 1.522.629 |
-| n validación | 710.969 |
+| F1 de test registrado (training mode) | 0,6751 |
+| F1 de validación registrado | 0,6208 |
+| F1 de clase minoritaria | 0,682182 |
+| Filas de test | 1.522.629 |
+| Filas de validación | 710.969 |
+| Semilla seleccionada | 4 |
 
 Resultados sobre cinco semillas:
 
-| Semilla | Época | F1 val (registrado) | F1 test (registrado) | F1 test (exportado) | AUPRC test |
+| Semilla | Época | F1 val. registrado | F1 test registrado | F1 test exportado | AUPRC test |
 |---|---|---|---|---|---|
 | 1 | 36 | 0,6177 | 0,6616 | 0,673119 | 0,639675 |
 | 2 | 38 | 0,6089 | 0,6506 | 0,664573 | 0,651 |
@@ -79,57 +79,66 @@ Resultados sobre cinco semillas:
 | 5 | 39 | 0,5732 | 0,6309 | 0,629219 | 0,579145 |
 | Media | | 0,60268 (sd 0,019744) | 0,64872 (sd 0,020777) | 0,657676 (sd 0,022553) | 0,619727 (sd 0,030358) |
 
-Comparación con referencias publicadas (F1 de clase minoritaria):
+Comparación con referencias publicadas (distintos protocolos en cada caso):
 
-| Modelo | F1 clase minoritaria | Fuente |
+| Referencia | Métrica (F1 minoría) | Contexto |
 |---|---|---|
-| Multi-PNA+EU (baseline a batir, AML Small HI) | 0,6816 ± 0,0265 | Egressy et al., AAAI 2024, tabla 2 |
-| Multi-FraudGT (techo publicado, AML Small HI) | 0,7581 ± 0,0075 | Bilgi y Atasu, TMLR 2026, tabla 16 |
-| MEGA-PNA | 0,7401 ± 0,0155 | Bilgi y Atasu, TMLR 2026 |
-| MEGA-GenAgg | 0,7448 ± 0,0084 | Bilgi y Atasu, TMLR 2026 |
-| Multi-PNA | 0,6735 ± 0,0289 | Bilgi y Atasu, TMLR 2026 |
-| GFP+XGBoost (baseline del demo) | 0,6323 | model card |
+| Baseline a batir: Multi-PNA+EU en AML Small HI | 0,6816 ± 0,0265 | 5 ejecuciones, split del paper (AAAI 2024, Tabla 2) |
+| Techo publicado: ExSTraQt | 0,789 ± 0,0023 (split GFP) / 0,8089 ± 0,0032 (split FraudGT) | Preprint arXiv:2604.02899v1 |
+| Techo anterior: TCEE-PNA | 0,7788 ± 0,0134 | Split propio 64/19/17, arXiv:2610.29667v1 |
+| MEGA (Multi-FraudGT) | 0,7581 ± 0,0075 | Small HI, arXiv:2412.00241v3 |
+| GFP+XGBoost | 0,6323 | Baseline del modelo de gradient boosting de la demo, no de esta arquitectura |
+
+Métricas de calibración (ajustada en validación, evaluada en test):
+
+| Cantidad | Valor |
+|---|---|
+| a | -0,8395144600770161 |
+| b | 2,0208491042546495 |
+| Filas de validación | 710.969 (801 positivas) |
+| Filas de test | 1.522.629 (2.321 positivas) |
+| Brier score (bruto a calibrado) | 0,00096098 a 0,00074877 |
+| Log-loss (bruto a calibrado) | 0,00594711 a 0,00418167 |
+| MCB (CORP miscalibration) | no disponible el valor numérico completo |
 
 ## Requisitos de hardware
 
-- El modelo es un ONNX de 2 capas de anchura 20: la huella de memoria es mínima y se ejecuta en CPU sin dificultad.
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de la arquitectura, es despreciable frente a cualquier GPU consumer.
-- GPU recomendadas: no aplica; cualquier GPU consumer (RTX 3060 o superior) o incluso CPU es suficiente. No se requiere A100 ni H100.
-- Cabe en cualquier GPU consumer y en CPU; también en navegador mediante onnxruntime-web.
-- Opciones de despliegue: onnxruntime (Python/C++/JS), onnxruntime-web en el navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo tabular ONNX.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible; el modelo es muy pequeño (2 capas, anchura 20) y el repositorio ocupa 0,0 GB, por lo que cabe en memoria de cualquier dispositivo.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Para lotes grandes, cualquier GPU consumer moderna (por ejemplo RTX 4090) es más que suficiente.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer e incluso en CPU y en navegador.
+- Opciones de despliegue: onnxruntime-web (navegador), ONNX Runtime en servidor, y cualquier runtime compatible con ONNX (por ejemplo, integración en pipelines Python). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles de forma explícita; la demo evalúa 16 transferencias retenidas en el navegador, lo que sugiere latencias de milisegundos por transferencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 clase minoritaria (AML Small HI) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | F1 minoría | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qsh-finance-aml-gnn (Multi-PNA+EU) | 2 capas, anchura 20 (total no disponible) | no aplica (ventanas de grafo) | 0,682182 (exportado, semilla 4); media 0,657676 | CDLA-Sharing-1.0 | ONNX en Hugging Face |
-| Multi-PNA+EU (IBM, referencia) | no disponible | no aplica | 0,6816 ± 0,0265 | Apache-2.0 (código) | Repositorio IBM/Multi-GNN |
-| Multi-FraudGT | no disponible | no aplica | 0,7581 ± 0,0075 | no disponible | Publicado en TMLR 2026 |
-| MEGA-PNA | no disponible | no aplica | 0,7401 ± 0,0155 | no disponible | Publicado en TMLR 2026 |
-| GFP+XGBoost | no disponible | no aplica | 0,6323 | no disponible | Baseline del demo |
+| qsh-finance-aml-gnn (este) | 2 capas, anchura 20 (total no disponible) | no aplica | 0,682 (semilla 4, exportado) | CDLA-Sharing-1.0 | ONNX en Hugging Face |
+| Multi-PNA+EU (IBM, referencia) | misma arquitectura | no aplica | 0,6816 ± 0,0265 (paper) | Apache-2.0 | Repositorio IBM/Multi-GNN |
+| ExSTraQt | no disponible | no aplica | 0,789 ± 0,0023 (split GFP) | no disponible | Preprint arXiv:2604.02899v1 |
+| TCEE-PNA | no disponible | no aplica | 0,7788 ± 0,0134 | no disponible | arXiv:2610.29667v1 |
+| MEGA (Multi-FraudGT) | no disponible | no aplica | 0,7581 ± 0,0075 | no disponible | arXiv:2412.00241v3 |
 
 ## Limitaciones y advertencias
 
-- Datos sintéticos: el entrenamiento usa IBM AMLworld HI-Small, generado por un modelo multiagente de mundo virtual. IBM declara que "todo es sintético"; no existe un corpus comercial de transacciones reales de blanqueo con licencia permisiva.
-- Fuga temporal en la ventana de test: HI-Small cubre del 1 al 10 de septiembre de 2022, pero el 30 % final de las transacciones en orden temporal llega hasta el 18 de septiembre. Las 1.108 filas del 11 al 18 de septiembre contienen 655 casos de blanqueo, el 28,2 % de los 2.321 positivos de la ventana de test. Sin ellas, la tasa de positivos cae del 0,152 % al 0,109 %, el F1 de clase minoritaria del profesor baja de 0,6161 a 0,5499 y su AUPRC de 0,6428 a 0,5408; el estudiante CKKS baja de 0,3088 a 0,2083. El split publicado 60/20/20 arrastra las mismas 1.108 filas.
-- Métrica engañosa si no se desglosa: la accuracy de 0,999139 convive con una tasa de positivos inferior al 0,2 %; el AUPRC (0,631829) y el F1 de clase minoritaria son las métricas relevantes.
-- Diferencia entre modos: las cifras registradas por el bucle de IBM se obtienen en modo entrenamiento; las del modelo exportado, en evaluación con BatchNorm recalculado y umbral ajustado en validación. Comparar ambas sin distinguirlas sobreestima o subestima el rendimiento.
-- Sin ejecución cifrada: la model card indica explícitamente que el modelo se ejecuta en texto plano en onnxruntime-web; nada de él corre bajo cifrado en esta página, pese a las etiquetas "quantum-safe" y "privacy-preserving".
-- Alcance funcional limitado: no procesa lenguaje, no soporta tool calling ni agentes, y no tiene capacidades multilingües, de visión o de audio.
-- Licencia CDLA-Sharing-1.0: conviene revisar sus términos antes de un uso comercial; el código base de IBM es Apache-2.0 y los parches del autor se documentan conforme a la sección 4 de esa licencia.
-- Sesgos: no documentados en la información proporcionada; al ser datos sintéticos, los patrones aprendidos reflejan el generador de IBM y no necesariamente el fraude real.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y negativos en la clasificación, con un F1 de clase minoritaria en torno a 0,63-0,68.
-- Madurez: 0 descargas y 0 likes; repositorio de 0.0 GB y creado en noviembre de 2026. No hay evidencia de uso en producción.
+- El modelo es un clasificador tabular/grafo, no un modelo de lenguaje: no genera texto, no razona de forma general y no admite tool calling ni agentes.
+- El AUPRC de 0,6318 frente a un baseline de 0,0015 indica una mejora clara, pero el F1 de clase minoritaria (0,682) está en el entorno del baseline publicado de Multi-PNA+EU (0,6816), no lo supera de forma significativa.
+- El protocolo de evaluación de esta ficha (ventanas propias, umbral ajustado en validación, modo eval) difiere del protocolo del paper y del de los modelos comparados, por lo que las cifras no son directamente comparables entre filas.
+- La calibración es una transformación logística ajustada en validación; la demo no la aplica, y la probabilidad mostrada es el sigmoide sin calibrar del logit frente al umbral, no un riesgo calibrado.
+- El bucle de entrenamiento original de IBM no llama a `model.eval()`, lo que puede producir checkpoints con estadísticas de BatchNorm contaminadas por la pasada de test; esta ficha usa estadísticas recalculadas, pero conviene verificar cualquier reutilización del checkpoint original.
+- No se documentan sesgos conocidos ni evaluación de equidad; en un dominio financiero regulado, esto es un riesgo relevante para producción.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos; el umbral de 0,637421 debe reajustarse según el coste relativo de cada tipo de error en el contexto de despliegue.
+- Licencia CDLA-Sharing-1.0: conviene revisar sus condiciones antes de un uso comercial, ya que impone obligaciones de compartición; el código base de IBM es Apache-2.0 y se incluye como LICENSE-IBM-Multi-GNN.txt.
+- El modelo se distribuye sin garantías de rendimiento fuera del conjunto finance_aml; la generalización a otros conjuntos o jurisdicciones no está documentada.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación comunitaria del artefacto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-finance-aml-gnn
-- Proyecto matriz: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
+- Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
 - Código base de IBM: IBM/Multi-GNN (commit 252b025, Apache-2.0)
 - Paper de la arquitectura: Egressy et al., "Provably Powerful Graph Neural Networks for Directed Multigraphs", AAAI 2024, arXiv:2306.11586
-- Paper de referencia MEGA: Bilgi y Atasu, "MEGA: Message Passing Neural Networks for Multigraphs with EdGe Attributes", TMLR 08/2026, arXiv:2412.00241v3
-- Referencia adicional citada en las etiquetas: arXiv:2610.18054
-- Dataset: https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml
-- Paper del dataset: Altman et al., "Realistic Synthetic Financial Transactions for Anti-Money Laundering Models", NeurIPS 2023 Datasets and Benchmarks
-- Medición de la cola de la ventana de test: `docs/measurements/finance-test-window-tail-2026-11-11.json` (en el repositorio del proyecto)
+- Techo publicado: arXiv:2604.02899v1 (ExSTraQt)
+- Referencia TCEE-PNA: arXiv:2610.29667v1
+- Referencia MEGA: arXiv:2412.00241v3
+- Referencias adicionales citadas en los tags: arXiv:2507.08835, arXiv:2611.18914, arXiv:2610.18054

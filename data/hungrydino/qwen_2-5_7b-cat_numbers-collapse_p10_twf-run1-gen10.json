@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-gen11 · Hugging Face",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-gen11",
-      "snippet": "Instructions to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-gen11 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-gen11 with Transformers:"
-    },
-    {
-      "title": "HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen5 · Hugging Face",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen5",
-      "snippet": "Instructions to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen5 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen5 with Transformers:"
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen: The official repo of Qwen (通义千问) chat ...",
-      "url": "https://github.com/QwenLM/Qwen",
-      "snippet": "The official repo of Qwen (通义千问) chat & pretrained large language model proposed by Alibaba Cloud. - QwenLM/Qwen"
-    },
-    {
-      "title": "Run Qwen 2.5 on Windows with Ollama —",
-      "url": "https://ai-ollama.github.io/qwen-2-5.html",
-      "snippet": "ai-ollama.github.io / qwen-2-5 Model guide Run Qwen 2.5 on Windows with Ollama — setup guide Qwen 2.5 leads open-source benchmarks in reasoning, math and multilingual tasks. The 7B variant runs on 6 GB VRAM. This guide covers variants, pull commands and what Qwen 2.5 is best at."
-    },
-    {
-      "title": "GitHub - mx4ai/qwen2.5: Qwen2.5 is the large language model series ...",
-      "url": "https://github.com/mx4ai/qwen2.5",
-      "snippet": "Visit our Hugging Face or ModelScope organization (click links above), search checkpoints with names starting with Qwen2.5-or visit the Qwen2.5 collection, and you will find all you need! Enjoy! In the past three months since Qwen2&#x27;s release, numerous developers have built new models on the Qwen2 ..."
-    }
-  ]
+  "sources": []
 }

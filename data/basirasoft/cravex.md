@@ -2,11 +2,11 @@
 
 ## Resumen
 
-CraveX es un modelo publicado en Hugging Face por el usuario BasiraSoft bajo la licencia OpenRAIL. En el momento de la consulta, el repositorio no incluye model card con contenido tecnico: el unico campo presente en el README es la declaracion de licencia (`license: openrail`), sin descripcion, sin arquitectura declarada y sin datos de entrenamiento.
+CraveX es un modelo publicado en Hugging Face por el usuario BasiraSoft bajo la licencia OpenRAIL. La model card asociada no contiene ninguna descripción tecnica: se limita a declarar la licencia, por lo que no hay informacion publicada sobre arquitectura, proposito, datos de entrenamiento ni capacidades.
 
-El modelo acumula 0 descargas y 0 likes, y fue creado el 24 de septiembre de 2026 (fecha de subida registrada en el repositorio). No hay pipeline declarado, no se listan idiomas soportados y no existe documentacion adicional publicada por el autor en la pagina del modelo.
+El repositorio ocupa 2,9 GB, lo que sugiere un modelo de escala media (del orden de miles de millones de parametros en pesos de precision completa o decenas de miles de millones en cuantizacion), pero se trata de una inferencia indirecta y no de un dato confirmado. Tampoco se especifica la tarea (pipeline) ni los idiomas soportados.
 
-Dado que no se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto, tokenizador ni datos de entrenamiento, no es posible evaluar tecnicamente el modelo ni compararlo con alternativas. Esta ficha se limita a documentar lo que el repositorio declara explicitamente y a marcar como "no disponible" todo aquello que no puede verificarse.
+Su relevancia actual es muy limitada: no hay descargas ni likes registrados, la documentacion es practicamente inexistente y no se han publicado resultados de evaluacion. Cualquier uso en produccion requeriria una inspeccion directa de los archivos de pesos y una evaluacion propia.
 
 ## Especificaciones tecnicas
 
@@ -18,38 +18,41 @@ Dado que no se dispone de informacion sobre arquitectura, numero de parametros, 
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | openrail |
-| Formato de pesos | no disponible |
+| Licencia | OpenRAIL |
+| Formato de pesos | no disponible (el repo ocupa 2,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no describe la arquitectura (transformer, MoE, SSM o hibrida), no indica el numero de tokens de entrenamiento, no detalla la composicion del dataset y no menciona si se aplicaron tecnicas de alineacion como RLHF, DPO o instruccion supervisada.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o un modelo de estado espacial. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni la tokenizacion empleada.
 
-Tampoco se han encontrado publicaciones, papers, blogs tecnicos ni entradas en repositorios de codigo que describan el proceso de entrenamiento. Cualquier afirmacion sobre la arquitectura o el pipeline de entrenamiento seria especulativa.
+No hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), ni sobre procesos de ajuste como SFT, RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. El unico dato objetivo disponible es el tamano del repositorio (2,9 GB) y las fechas de creacion (24 de septiembre de 2026) y ultima actualizacion (17 de noviembre de 2026).
 
 ## Capacidades
 
-No disponible. No hay informacion publicada que permita confirmar ninguna capacidad concreta del modelo.
+- Generacion de texto: no confirmada; la model card no describe ninguna capacidad.
+- Razonamiento y matematicas: no disponible.
+- Generacion de codigo: no disponible.
+- Vision, audio o multimodalidad: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el campo de idiomas no esta informado.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
-- Generacion de texto: no confirmada.
-- Razonamiento o modo de pensamiento (thinking): no confirmado.
-- Generacion de codigo: no confirmada.
-- Matematicas: no confirmada.
-- Capacidades de vision o audio: no confirmadas.
-- Tool calling / function calling: no confirmado.
-- Soporte para agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no confirmadas; el campo de idiomas esta vacio en el repositorio.
+En ausencia de documentacion, las capacidades reales solo pueden determinarse cargando los pesos e inspeccionando la configuracion del modelo.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos ni justificar su idoneidad, porque se desconoce el tamano del modelo, su contexto maximo, sus idiomas, su licencia de uso comercial efectiva y sus capacidades reales. Antes de plantear cualquier aplicacion en produccion es necesario obtener la siguiente informacion del autor o mediante inspeccion directa del repositorio:
+No es posible recomendar casos de uso concretos y justificados tecnicamente, porque la informacion publicada no permite verificar ni la tarea del modelo ni su calidad. Las siguientes opciones son escenarios genericos que dependerian de una evaluacion previa:
 
-- Inspeccionar los archivos de pesos para determinar el formato (safetensors, GGUF, PyTorch bin) y el numero de parametros a partir de los tensores.
-- Leer `config.json` para obtener arquitectura, dimensiones de capas, numero de cabezas de atencion y `max_position_embeddings`.
-- Revisar el tokenizador (`tokenizer.json`, `tokenizer_config.json`) para identificar el vocabulario base y los idiomas cubiertos.
-- Verificar la ausencia de model card frente a posibles ficheros adicionales (`README.md`, `modelcard.md`, documentacion en el repositorio).
-- Contactar con el autor (BasiraSoft) para solicitar la ficha tecnica, los datos de entrenamiento y las condiciones de uso comercial bajo OpenRAIL.
-- Ejecutar una bateria de evaluacion propia (perplejidad, tareas de instruccion, pruebas de contexto largo) antes de considerar cualquier despliegue.
+- Evaluacion exploratoria en un entorno aislado: cargar los pesos en un framework de inferencia y comprobar la configuracion (arquitectura, vocabulario, contexto) antes de considerar cualquier uso.
+- Generacion de texto general: solo si la inspeccion confirma que es un modelo de lenguaje causal o seq2seq funcional, y tras medir perplejidad y calidad en un conjunto propio.
+- Prototipado interno de bajo riesgo: usar el modelo como base para experimentos no criticos mientras se documentan sus capacidades reales.
+- Investigacion sobre modelos de licencia OpenRAIL: analizar el comportamiento de modelos publicados con documentacion minima y sus implicaciones de gobernanza.
+- Comparacion de formatos de pesos: si el repositorio contiene safetensors o GGUF, estudiar la conversion y el rendimiento en distintos motores de inferencia.
+- Analisis de seguridad y sesgos: auditar un modelo sin model card para identificar riesgos antes de cualquier despliegue.
+- Fine-tuning experimental: solo despues de verificar la arquitectura y la licencia, y con un conjunto de validacion propio.
+
+Ninguno de estos casos puede darse por viable sin una evaluacion tecnica previa del repositorio.
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +60,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. Sin conocer el numero de parametros ni la arquitectura no es posible estimar requisitos de VRAM, GPU recomendadas ni throughput.
-
-- VRAM estimada: no disponible. Como referencia generica, el coste en FP16 es aproximadamente 2 GB por cada 1.000 millones de parametros, y en cuantizacion de 4 bits en torno a 0,6-0,7 GB por cada 1.000 millones, pero estos calculos no pueden aplicarse sin saber el tamano real del modelo.
+- VRAM estimada para inferencia: no disponible de forma fiable. Con un repositorio de 2,9 GB, la inferencia en precision nativa podria requerir del orden de 3 a 6 GB de VRAM, pero es una estimacion no confirmada que depende de la arquitectura y del formato de pesos.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; dependeria del tamano real de los pesos y del formato.
+- Opciones de despliegue: no disponible; no se indica si los pesos son compatibles con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables porque se desconocen el tamano, la categoria y las capacidades de CraveX. Cualquier comparacion requeriria, como minimo, conocer el numero de parametros y la longitud de contexto soportada.
+No disponible. No hay informacion sobre parametros, contexto, rendimiento ni formato que permita comparar CraveX con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, lo que impide evaluar sesgos, calidad, cobertura idiomatica o comportamiento en produccion.
-- Cero traccion verificable: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso por terceros ni de validacion independiente.
-- Riesgo de alucinacion: desconocido, pero no puede descartarse en ningun modelo de lenguaje sin evaluacion previa.
-- Idiomas: no declarados. No se puede asumir soporte de castellano ni de ningun otro idioma.
-- Contexto: no declarado. No se puede planificar un caso de uso que dependa de ventanas largas.
-- Licencia OpenRAIL: esta familia de licencias (creada por RAIL Initiative / BigScience) incorpora restricciones de uso basadas en casos de uso concretos recogidas en su anexo de limitaciones, ademas de obligaciones de atribucion y de redistribucion de las restricciones a obras derivadas. Es imprescindible leer el texto completo de la licencia antes de un uso comercial; "openrail" no equivale automaticamente a uso sin restricciones.
-- Fecha de publicacion registrada (2026-09-24) posterior a la del momento de redaccion habitual de fichas; conviene verificar la integridad y procedencia del repositorio.
-- Ausencia de pipeline declarado: no se indica si el modelo es de generacion de texto, de vision, de audio u otra modalidad.
-- Sin garantias del autor sobre exactitud, seguridad o idoneidad para un proposito concreto en la informacion disponible.
+- Ausencia total de model card: no hay descripcion de arquitectura, datos de entrenamiento, capacidades ni limitaciones.
+- Riesgo de alucinacion: no evaluado; no existen mediciones publicadas.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no informados, por lo que no se puede garantizar un rendimiento aceptable en castellano ni en otros idiomas.
+- Licencia OpenRAIL: permite uso comercial con restricciones de uso responsable; conviene revisar la version concreta de la licencia (por ejemplo, OpenRAIL-M) antes de desplegar en produccion.
+- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que el modelo haya sido validado por terceros.
+- Fechas de creacion y actualizacion en 2026: el modelo es reciente y no ha acumulado historial de uso ni informes de la comunidad.
+- Para cualquier uso en produccion seria imprescindible inspeccionar los archivos de pesos, ejecutar pruebas de calidad y seguridad, y documentar los resultados internamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BasiraSoft/CraveX
-- Perfil del autor en Hugging Face: https://huggingface.co/BasiraSoft
-- Listado de modelos del autor: https://huggingface.co/BasiraSoft/models
-- Sitio corporativo de BasiraSoft (productos de software empresarial, sin relacion tecnica documentada con el modelo): https://basirasoft.com/products/
-- Directorio comparador de modelos (mencionado en la busqueda, sin ficha especifica de CraveX): https://crafiq.ai/models
-
-Nota: los resultados de busqueda web disponibles no contienen papers, blogs tecnicos, repositorios de codigo ni demos asociados a CraveX.
+- Hugging Face: https://huggingface.co/BasiraSoft/CraveX
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

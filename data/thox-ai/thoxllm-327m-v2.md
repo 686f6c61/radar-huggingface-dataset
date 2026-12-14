@@ -2,95 +2,104 @@
 
 ## Resumen
 
-ThoxLLM-327M-v2 es un modelo de lenguaje de 324 millones de parametros (327M nominales) desarrollado desde cero por THOX.ai LLC, una empresa que comercializa una familia de dispositivos de inferencia local (ThoxAir, ThoxMini, ThoxClip, ThoxUltra y ThoxKey). Se trata de un decoder transformer de tipo decoder-only con atencion GQA, normalizacion RMSNorm, embeddings rotatorios (RoPE) y feed-forward SwiGLU, empaquetado en bfloat16 con embeddings atados y una ventana de contexto maxima de 2048 tokens.
+ThoxLLM-327M-v2 es un modelo de lenguaje decoder-only de 327 millones de parámetros entrenado desde cero por THOX.ai LLC, publicado como checkpoint de investigación bajo licencia Apache-2.0. Se presenta como un modelo "local-first" orientado a inferencia en dispositivo (on-device) y entornos edge dentro del ecosistema propietario de la compañía, con exportación limpia a GGUF para su uso en llama.cpp y Ollama.
 
-El modelo se publica como checkpoint de investigacion dentro de la linea de modelos pequenos de THOX y esta disenado explicitamente para exportacion limpia a GGUF, de modo que pueda ejecutarse en llama.cpp y Ollama sobre hardware de gama baja. Su interes practico radica en ser un modelo completamente abierto (Apache-2.0), entrenado sin modelo base externo y orientado a inferencia en dispositivo, no a competicion en benchmarks de razonamiento.
+Arquitectura transformer estándar con normalización RMSNorm, atención con query grouping (GQA, 16 cabezas de atención y 8 cabezas KV), embeddings rotatorios (RoPE) y feed-forward SwiGLU. Consta de 20 capas, dimensión oculta de 1024, FFN intermedio de 3413, vocabulario de 50.304 tokens y una longitud máxima de contexto de 2048 tokens. Los pesos están en bfloat16 con embeddings atados (tied embeddings).
 
-No se ha publicado ningun resultado de la evaluacion interna GATE49 de THOX para este checkpoint, y la model card lo califica como base model de estilo completion con fiabilidad factologica y de razonamiento limitada. La relevancia actual es la de un artefacto reproducible y ligero para experimentacion local, no la de un asistente alineado para produccion.
+Su relevancia es limitada y debe interpretarse como la de un experimento de entrenamiento from-scratch más que como un modelo de producción: los resultados publicados en la evaluación estándar de THOX son 0,0% en GSM8K, 1,3% en MATH niveles 1-4 y 1,3% en ARC-Challenge, con una mediana de 4096 tokens de respuesta (el máximo configurado) en las tres pruebas. No soporta tool calling nativo. Es útil, por tanto, como referencia técnica de arquitectura compacta y como base para experimentación, no como asistente generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only transformer con atencion GQA, RMSNorm, RoPE y FFN SwiGLU (decoder custom `thoxllm`) |
-| Parametros totales | 324.162.560 (nominal 327M) |
+| Arquitectura | Transformer decoder-only (custom `thoxllm`), RMSNorm, GQA, RoPE, SwiGLU |
+| Parametros totales | 324.162.560 (~327M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | GGUF en repositorio separado (p. ej. Q4_K_M); pesos originales en bfloat16 |
-| Idiomas soportados | Ingles (entrenamiento mayoritariamente en ingles) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); pesos originales en bfloat16 |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors, 648.339.368 bytes) y GGUF en `Thox-ai/ThoxLLM-327M-v2-GGUF` |
+| Formato de pesos | safetensors (bfloat16) y GGUF (Q4_K_M) |
 
-Detalles adicionales de arquitectura: 20 capas, hidden size 1024, 16 cabezas de atencion, 8 cabezas KV (GQA), dimension intermedia FFN de 3413, vocabulario de 50.304 tokens, embeddings atados y dtype bfloat16.
+Datos adicionales de arquitectura: 20 capas, hidden size 1024, 16 cabezas de atención, 8 cabezas KV (GQA), FFN intermedio 3413, vocabulario 50.304, embeddings atados, dtype bfloat16.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only clasico de 20 capas con hidden size 1024. Usa atencion multi-cabeza con query grouping (16 cabezas de query y 8 de clave/valor), lo que reduce el coste de memoria de la cache KV en inferencia. La normalizacion es RMSNorm y la posicion se codifica mediante RoPE. El bloque feed-forward emplea SwiGLU con dimension intermedia de 3413 y los embeddings de entrada y salida estan atados, lo que reduce el recuento de parametros y el tamano del checkpoint. El vocabulario es de 50.304 tokens y el contexto maximo declarado es de 2048 tokens.
+El modelo sigue un diseño transformer decoder-only convencional con las modificaciones habituales de los modelos modernos: RMSNorm para normalización, atención con GQA (8 cabezas KV frente a 16 de query, ratio 2:1), RoPE para codificación posicional y feed-forward SwiGLU con dimensión intermedia de 3413. Los embeddings de entrada y salida están atados, lo que reduce el recuento de parámetros. El `config.json` no incluye la clave `architectures`, por lo que la carga con `AutoModel` de transformers puede fallar y se requiere el paquete propietario `thoxllm` o bien la build GGUF.
 
-El entrenamiento se realizo desde cero por THOX.ai LLC, sin modelo base externo, como parte de su linea de investigacion de modelos pequenos. La model card no especifica el numero de tokens de entrenamiento, la composicion del corpus, ni si hubo fases de RLHF, DPO o ajuste por instrucciones; esos datos figuran como no disponibles. Tampoco se documenta ninguna innovacion de decodificacion (decodificacion especulativa, atencion lineal u otras). La innovacion declarada es de empaquetado: un decoder propio pensado para exportacion limpia a GGUF y ejecucion en el stack THOX (ThoxOS, MeshStack, Ollama).
+No se han publicado detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. La model card indica explícitamente que las afirmaciones de la sección descriptiva provienen de una versión anterior de la ficha y no fueron re-medidas. No se documenta ninguna innovación técnica destacable (decodificación especulativa, atención lineal, modos de razonamiento) más allá de la arquitectura base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en estilo completion, orientada a continuar prompts mas que a seguir instrucciones complejas.
-- Razonamiento basico y respuesta factologica de corto alcance, limitados por el tamano de 327M parametros.
-- Generacion de codigo y texto tecnico sencillo, sin garantias de correccion en tareas largas.
-- Soporte de tool calling / function calling: no disponible segun la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo no esta disenado ni evaluado para ello.
-- Capacidades multilingues: limitadas al ingles; el rendimiento en otros idiomas es inferior segun la propia model card.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Ejecucion local en dispositivo mediante GGUF y Ollama, con integracion en el stack THOX.
+- Generación de texto autoregresiva en inglés, con contexto máximo de 2048 tokens.
+- Razonamiento aritmético y matemático: los resultados publicados son 0,0% en GSM8K y 1,3% en MATH niveles 1-4, es decir, capacidad prácticamente nula en estas tareas.
+- Razonamiento de sentido común y preguntas de opción múltiple: 1,3% en ARC-Challenge.
+- Tool calling / function calling: no soportado (la build de Ollama no declara la capacidad de herramientas y las 146 pruebas de function calling no se ejecutaron).
+- Agentes y razonamiento multi-paso: no soportado de forma fiable; la mediana de 4096 tokens de respuesta sugiere que el modelo tiende a agotar el presupuesto de generación sin converger a una respuesta.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales: no se documentan visión, audio ni modo de pensamiento (thinking mode). La evaluación se realizó sin modo de razonamiento.
 
 ## Casos de uso
 
-- Autocompletado y generacion de texto en dispositivo: el modelo cabe en 0,60 GB sin cuantizar y en menos con GGUF Q4_K_M, por lo que puede ejecutarse en dispositivos THOX con 2 GB o mas de presupuesto de memoria para modelos, ofreciendo generacion de texto sin conexion.
-- Prototipado de pipelines de inferencia local: sirve como modelo de referencia para validar exportacion a GGUF, carga en llama.cpp u Ollama y medicion de latencia antes de pasar a modelos mayores del mismo stack.
-- Generacion de texto creativo corto y plantillas: con contexto de 2048 tokens puede producir parrafos, descripciones y borradores en ingles para herramientas de escritura asistida de bajo coste computacional.
-- Filtrado y clasificacion de texto por continuacion: al ser un modelo base de estilo completion, puede emplearse para puntuar o completar secuencias en tareas de preprocesado, siempre con validacion posterior.
-- Educacion e investigacion sobre entrenamiento desde cero: al ser Apache-2.0 y estar entrenado sin modelo base, es util para estudiar el comportamiento de modelos pequenos, curvas de perdida y tecnicas de arquitectura (GQA, SwiGLU, RMSNorm) en entornos con recursos limitados.
-- Componente embebido en aplicaciones de escritorio o IoT con requisitos de privacidad: al ejecutarse en el host o en dispositivo sin enviar datos a la nube, encaja en escenarios donde la residencia del dato es un requisito, con la advertencia de que no es un asistente alineado para seguridad.
-- Generacion de borradores en ingles para revision humana: util en flujos donde un humano revisa la salida, dado que la model card advierte de baja fiabilidad factologica.
+- Experimentación académica con arquitecturas compactas: sirve como referencia reproducible de un decoder de 327M con GQA y SwiGLU para estudiar curvas de pérdida y comportamiento de entrenamiento from-scratch.
+- Base para fine-tuning específico de dominio: al estar bajo Apache-2.0 y pesar 648 MB en bfloat16, es viable ajustarlo en una única GPU consumer para tareas acotadas de clasificación o generación de plantillas.
+- Pruebas de integración del stack THOX: útil para validar pipelines de exportación a GGUF, carga en llama.cpp y despliegue en Ollama antes de migrar a modelos mayores.
+- Inferencia en dispositivo con recursos muy limitados: la build Q4_K_M ocupa 299 MB y puede ejecutarse en CPU o GPU de gama baja, adecuada para demos de latencia y consumo en edge.
+- Evaluación de harness de benchmarks: permite validar el arnés de evaluación estándar de THOX (GSM8K, MATH L1-4, ARC-C, 150 ítems por conjunto) con un modelo de referencia conocido.
+- Generación de texto de relleno o completado corto en entornos sin conectividad, siempre que no se requiera precisión factual ni razonamiento.
+- Docencia sobre cuantización: ejemplo práctico de comparación entre pesos bfloat16 (648 MB) y Q4_K_M (299 MB) en términos de tamaño y comportamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay resultado GATE49 publicado para este modelo y no incluye cifras de MMLU, HumanEval, GSM8K ni de otras evaluaciones estandar.
+Resultados de la evaluación estándar de THOX, ejecutada el 2026-12-13 sobre la build publicada en Ollama, 150 ítems por conjunto, seed por ítem, sin modo de pensamiento y con system prompt neutro:
+
+| Test | Base | ThoxLLM-327M-v2 |
+|---|---|---|
+| GSM8K accuracy | no medido | 0,0% |
+| MATH L1-4 accuracy | no medido | 1,3% |
+| ARC-Challenge accuracy | no medido | 1,3% |
+| GSM8K mediana de tokens de respuesta | no medido | 4.096 |
+| MATH mediana de tokens de respuesta | no medido | 4.096 |
+| ARC mediana de tokens de respuesta | no medido | 4.096 |
+| Tool calls (nativo / exacto) | no medido | no soportado |
+
+El autor advierte que los conjuntos pequeños implican un margen de ±4 puntos a 150 ítems y ±7 a 50 ítems, medidos en un único PC, por lo que diferencias cercanas deben considerarse empates. No hay columna base porque el modelo es un original de THOX sin modelo de referencia previo. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,60 GB con pesos en bfloat16 sin cuantizar; menos de 0,5 GB con GGUF Q4_K_M (estimacion a partir del tamano del checkpoint, no medida en dispositivo).
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM; el modelo es viable en CPU. No se requieren A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas (GTX 1050 Ti en adelante, RTX 20/30/40, integradas con suficiente memoria compartida).
-- Opciones de despliegue: llama.cpp y Ollama mediante el build GGUF `Thox-ai/ThoxLLM-327M-v2-GGUF`; carga de safetensors mediante el paquete `thoxllm` de THOX (el `config.json` no incluye clave `architectures`, por lo que `AutoModel` de transformers puede no cargarlo). vLLM y TGI no estan documentados para esta arquitectura.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
-- Ajuste por dispositivo THOX (calculado por el autor a partir del tamano de fichero): ThoxAir 4 GB, ThoxMini 12 GB, ThoxClip 12 GB y ThoxUltra 16 GB admiten los pesos sin cuantizar; ThoxKey requiere un host con 4 GB o mas de RAM.
+- VRAM estimada para inferencia: aproximadamente 0,65 GB con pesos bfloat16 en FP16/BF16; en torno a 0,3-0,4 GB con la cuantización Q4_K_M (archivo de 299 MB) más overhead de contexto y KV cache.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; una RTX 3060, RTX 4060 o superior es más que suficiente. Para bfloat16 nativo, una GPU con soporte BF16 (Ampere en adelante) evita conversiones.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU dedicada de los últimos años, e incluso en iGPU y CPU.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxllm:327m-v2-q4_k_m` o `ollama run hf.co/Thox-ai/ThoxLLM-327M-v2-GGUF:Q4_K_M`), llama.cpp con la build GGUF, y el paquete propietario `thoxllm` para los pesos safetensors. La carga con `AutoModel` de transformers no está garantizada por la ausencia de la clave `architectures`.
+- Latencia y throughput: no disponibles. El autor no publica métricas de velocidad; la mediana de 4096 tokens de respuesta en las tres pruebas sugiere generación hasta el límite de tokens sin corte temprano.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Benchmarks publicados | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxLLM-327M-v2 | 324M | 2048 | Apache-2.0 | Hugging Face, GGUF para Ollama | Arquitectura custom `thoxllm`, sin benchmarks publicados, solo ingles |
-| Qwen2.5-0.5B | 494M | 32.768 | Apache-2.0 | Hugging Face, GGUF, Ollama | Contexto mucho mayor, multilingue, benchmarks publicados |
-| SmolLM2-360M | 362M | 8192 | Apache-2.0 | Hugging Face, GGUF, Ollama | Entrenado con datos abiertos documentados, benchmarks publicados, multilingue parcial |
-| TinyLlama-1.1B | 1,1B | 2048 | Apache-2.0 | Hugging Face, GGUF, Ollama | Mayor capacidad, requiere mas memoria; contexto equivalente |
+| ThoxLLM-327M-v2 | ~327M | 2048 | GSM8K 0,0%, MATH L1-4 1,3%, ARC-C 1,3% | Apache-2.0 | HF (safetensors + GGUF), Ollama |
+| SmolLM2-360M | 360M | 8192 | No disponible en esta ficha | Apache-2.0 | HF, llama.cpp, Ollama |
+| Qwen2.5-0.5B | 494M | 32.768 | No disponible en esta ficha | Apache-2.0 | HF, llama.cpp, Ollama |
+| TinyLlama-1.1B | 1.1B | 2048 | No disponible en esta ficha | Apache-2.0 | HF, llama.cpp, Ollama |
 
-La comparativa se basa en caracteristicas publicas de cada modelo; no se dispone de resultados de benchmarks de ThoxLLM-327M-v2 para contrastar rendimiento real frente a estas alternativas.
+La comparación cuantitativa con alternativas no puede establecerse con rigor porque la información disponible solo incluye los benchmarks del modelo de THOX; los datos de los modelos comparables no se han verificado en esta ficha y se indican como no disponibles. En términos de contexto y ecosistema, ThoxLLM-327M-v2 queda por detrás de alternativas como SmolLM2-360M o Qwen2.5-0.5B, que ofrecen ventanas de contexto considerablemente mayores y están integradas en los mismos runners (llama.cpp, Ollama).
 
 ## Limitaciones y advertencias
 
-- Modelo base de 327M parametros: comportamiento de completion, razonamiento limitado y baja fiabilidad factologica; requiere verificacion humana de las respuestas importantes.
-- Sesgos: refleja los sesgos del corpus de entrenamiento, mayoritariamente en ingles; no se documenta ninguna fase de alineacion o mitigacion de sesgos.
-- Riesgo de alucinacion elevado por el tamano reducido y la ausencia de RLHF/DPO documentado.
-- Limitacion de idioma: calidad inferior fuera del ingles; el modelo solo declara soporte de ingles.
-- Limitacion de contexto: 2048 tokens, insuficiente para conversaciones multi-turno largas o documentos extensos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card excluye explicitamente usos medicos, legales, financieros, de seguridad critica y el control no supervisado de dispositivos fisicos sin paso de confirmacion.
-- No es un asistente alineado para seguridad salvo que se despliegue detras de las guardas de THOX.
-- Compatibilidad: arquitectura custom sin clave `architectures` en `config.json`; los cargadores estandar pueden fallar con los safetensors y es necesario usar el paquete `thoxllm` o el build GGUF.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas de tamano similar.
+- Rendimiento muy bajo en razonamiento: 0,0% en GSM8K, 1,3% en MATH L1-4 y 1,3% en ARC-Challenge. No es adecuado para tareas que requieran cálculo, lógica o conocimiento factual.
+- Tendencia a agotar el presupuesto de generación: mediana de 4096 tokens de respuesta en las tres pruebas, lo que indica respuestas largas sin convergencia y riesgo de bucles.
+- Tool calling no soportado: la build de Ollama no declara la capacidad de herramientas y las pruebas de function calling no se ejecutaron. No es apto para pipelines de agentes.
+- Contexto corto: 2048 tokens, insuficiente para conversaciones multi-turno largas, análisis de documentos o RAG con contexto extenso.
+- Solo inglés: la model card declara únicamente `en`; no hay evidencia de capacidades multilingües.
+- Riesgo elevado de alucinación: un modelo de 327M sin alineación documentada ni datos de entrenamiento publicados tiende a generar texto plausible pero incorrecto. No debe usarse en producción sin verificación humana.
+- Carga no estándar: el `config.json` carece de la clave `architectures`, por lo que `AutoModel` de transformers puede fallar; requiere el paquete `thoxllm` o la build GGUF.
+- Estado de checkpoint de investigación: la propia model card lo etiqueta como "RESEARCH CHECKPOINT" y advierte que no es un asistente público alineado en seguridad salvo que se despliegue tras salvaguardas.
+- Sin datos de entrenamiento publicados: no se conocen tokens, composición del dataset ni proceso de alineación, lo que impide evaluar sesgos de forma sistemática.
+- Licencia Apache-2.0: permite uso comercial, pero la ausencia de garantías y el bajo rendimiento desaconsejan su uso en productos orientados al usuario final.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxLLM-327M-v2
 - Build GGUF: https://huggingface.co/Thox-ai/ThoxLLM-327M-v2-GGUF
-- Whitepapers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
-- Catalogo de modelos THOX: https://www.thox.ai/models
-- Programa para desarrolladores ThoxDevs: https://www.thox.ai/developers
-- Sitio de THOX: https://www.thox.ai
+- Repositorio del modelo en Ollama: https://ollama.com/Thox-ai/thoxllm
+- Página del fabricante: https://thox.ai

@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4763,
+  "downloads_30d": 4767,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/f5tts-multi-silma_ai-v1-graphemes",
-  "renamed_at": "2026-11-17T03:58:42.867Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/f5tts-multi-silma_ai-v1-graphemes",
+  "renamed_at": "2026-12-14T06:21:37.233Z",
   "benchmarks": [],
   "sources": []
 }

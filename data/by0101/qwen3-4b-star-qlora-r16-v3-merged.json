@@ -5,30 +5,44 @@
   "author": "by0101",
   "url": "https://huggingface.co/by0101/qwen3-4b-star-qlora-r16-v3-merged",
   "created_at": "2026-09-08T09:09:07.000Z",
-  "updated_at": "2026-09-08T09:36:07.000Z",
+  "updated_at": "2026-12-14T10:11:01.000Z",
   "license": null,
   "license_family": "unknown",
-  "pipeline_tag": null,
-  "library": null,
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
   "languages": [],
   "tags": [
+    "transformers",
     "safetensors",
     "qwen3",
+    "text-generation",
+    "qlora",
+    "peft",
+    "fine-tuning",
+    "star-analysis",
+    "interview-analysis",
+    "korean",
+    "conversational",
+    "ko",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:finetune:Qwen/Qwen3-4B",
+    "text-generation-inference",
+    "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
   "storage_bytes": 8056404646,
   "storage_human": "8.1 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "Qwen/Qwen3-4B",
   "formats": [
     "safetensors"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,
@@ -37,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Formations - Ville de Paris",
-      "url": "https://www.paris.fr/formations",
-      "snippet": "Retrouvez tous les services et démarches, les infos pratiques, les actualités et événements de la Ville de Paris."
-    },
-    {
-      "title": "by0101/qwen3-4b-star-qlora-r16-v2 · Hugging Face",
-      "url": "https://huggingface.co/by0101/qwen3-4b-star-qlora-r16-v2",
-      "snippet": "Instructions to use by0101/qwen3-4b-star-qlora-r16-v2 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "FMCR50 – Fédération de la Manche des clubs de retraités",
-      "url": "https://fmcr50.fr/",
-      "snippet": "Pendant le somptueux repas, la FMCR organise une exposition de créations artistiques réalisées par les adhérents des clubs affiliés …"
-    },
-    {
-      "title": "by0101/qwen3-4b-star-qlora-r16-v1 · Hugging Face",
-      "url": "https://huggingface.co/by0101/qwen3-4b-star-qlora-r16-v1",
-      "snippet": "Instructions to use by0101/qwen3-4b-star-qlora-r16-v1 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Guide pratique de l'application FMCR : remplir mon formulaire …",
-      "url": "https://bibliotheques-specialisees.paris.fr/ark:/73873/pf0001982233",
-      "snippet": "Ce guide s'adresse aux cadres de la mairie de Paris désireux de se connecter à l'application Formation, Métiers, Compétences, …"
-    }
-  ]
+  "sources": []
 }

@@ -2,50 +2,50 @@
 
 ## Resumen
 
-GrootVeil-tiny-en es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) y reconocimiento de entidades nombradas (NER) en textos en inglés. Lo desarrolla el usuario IDP0grootan y se distribuye a través de Hugging Face como un fine-tuning del encoder jhu-clsp/ettin-encoder-68m, un modelo de la familia ModernBERT de apenas 68,4 millones de parámetros. Su propósito es servir como capa de privacidad en pipelines de procesamiento de texto, identificando y permitiendo enmascarar datos sensibles antes de que el texto llegue a otros sistemas.
+GrootVeil-tiny-en es un modelo de clasificación de tokens (token classification) especializado en detección de información de identificación personal (PII) y reconocimiento de entidades nombradas (NER) en inglés. Lo desarrolla el usuario IDP0grootan y se publica como un fine-tuning del encoder jhu-clsp/ettin-encoder-68m, un transformer de tipo ModernBERT de 68 millones de parámetros. El modelo resuelve el problema de identificar y etiquetar datos sensibles (nombres, direcciones, identificadores, etc.) en texto, una tarea crítica para pipelines de anonimización, cumplimiento normativo (GDPR, CCPA) y saneamiento de datos antes de entrenar otros modelos.
 
-El modelo se enmarca en la tendencia de construir filtros de privacidad ligeros y desplegables en local, capaces de ejecutarse en CPU o en GPUs de consumo sin depender de APIs externas. Al estar basado en un encoder ModernBERT de 68M de parámetros, su huella de memoria y su latencia son muy reducidas en comparación con alternativas generativas, lo que lo hace adecuado para preprocesado a gran escala o para entornos con requisitos estrictos de soberanía del dato.
+La relevancia del modelo radica en su tamaño reducido (68,4 millones de parámetros, repositorio de 0,3 GB) y su arquitectura ModernBERT, que incorpora atención lineal y codificaciones posicionales rotatorias para manejar contextos largos con menor coste computacional que un transformer clásico. Esto lo hace apto para despliegue en CPU o GPU de consumo con latencia baja, algo deseable en tareas de preprocesado masivo de texto. El acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
 
-La relevancia actual del modelo radica en la creciente demanda de herramientas de anonimización previas al envío de datos a modelos de lenguaje de terceros, así como en el cumplimiento de normativas de protección de datos. No obstante, la información pública disponible es muy limitada: no se han publicado resultados de benchmarks, detalles del dataset de entrenamiento ni la licencia concreta ("other"), y el acceso está restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargarlo.
+El modelo está etiquetado únicamente para inglés y su licencia es "other", sin que la información proporcionada detalle los términos concretos. Con solo 12 descargas y 0 likes en el momento de la consulta, es un modelo muy reciente y de baja adopción, lo que implica que no hay evidencia comunitaria de su calidad en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, familia Ettin) |
+| Arquitectura | ModernBERT (encoder transformer con atención lineal y RoPE) |
 | Parametros totales | 68.426.277 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion a 8/4 bits posible via herramientas genericas, no documentada por el autor) |
-| Idiomas soportados | en (ingles) |
-| Licencia | other |
+| Longitud de contexto | no disponible (ModernBERT soporta contextos largos, pero no se especifica la cifra para este fine-tuning) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización a int8/fp16 posible vía tooling estándar, no documentada) |
+| Idiomas soportados | inglés (en) |
+| Licencia | other (términos no detallados en la información disponible) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/ettin-encoder-68m, un encoder de la familia ModernBERT desarrollada por el grupo JHU CLSP. ModernBERT incorpora mejoras sobre el transformer encoder clasico, como attention con RoPE, alternancia de capas de attention global y local, y un preentrenamiento sobre grandes volumenes de texto. El fine-tuning realizado por IDP0grootan adapta este encoder a la tarea de token classification para PII y NER, con cabecera de clasificacion por token.
+El modelo se basa en jhu-clsp/ettin-encoder-68m, un encoder de la familia ModernBERT desarrollado por JHU CLSP. ModernBERT sustituye la atención cuadrática clásica por mecanismos de atención lineal y combina codificaciones posicionales rotatorias (RoPE) con capas de normalización y activaciones modernas, lo que permite procesar secuencias más largas con menor consumo de memoria. Sobre esta base, GrootVeil-tiny-en añade una cabeza de clasificación de tokens para etiquetado BIO de entidades PII y NER.
 
-No se dispone de informacion publica sobre el dataset de entrenamiento (numero de tokens, composicion, proporción de entidades PII frente a NER generico), ni sobre si se aplicaron tecnicas de RLHF, DPO o aumentacion de datos. Tampoco se documentan innovaciones tecnicas adicionales mas alla de las inherentes a la arquitectura ModernBERT del modelo base. Cualquier afirmacion sobre el proceso de entrenamiento mas alla de lo indicado seria especulativa.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de las etiquetas, ni si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del fine-tuning (por ejemplo, decodificación especulativa, destilación o aumentación de datos). La información disponible se limita a los metadatos del Hub: pipeline de token-classification, tarea PII/NER y modelo base.
 
 ## Capacidades
 
-- Deteccion de informacion personal identificable (PII) en texto en ingles: nombres, direcciones, numeros de telefono, correos, identificadores, etc., segun las etiquetas del dataset de entrenamiento (no documentadas publicamente).
-- Reconocimiento de entidades nombradas (NER) generico, al estar etiquetado con la tarea ner.
-- Clasificacion a nivel de token, adecuada para tareas de enmascaramiento o redaccion selectiva.
-- Ejecucion en CPU y GPU de consumo gracias a su tamano reducido (68M parametros).
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es un encoder discriminativo, no un modelo generativo.
-- Capacidades multilingues limitadas al ingles (tag en).
-- No dispone de modo thinking, vision ni audio.
+- Clasificación de tokens para detección de PII: etiquetado de entidades sensibles en texto inglés (nombres, direcciones, identificadores, etc., según el esquema de etiquetas no documentado).
+- Reconocimiento de entidades nombradas (NER) en inglés.
+- Procesamiento de texto a nivel de token con salida BIO (Begin, Inside, Outside) orientada a pipelines de anonimización.
+- Adecuado para preprocesado por lotes gracias a su reducido tamaño (68M parámetros).
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe: solo inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento (thinking mode).
 
 ## Casos de uso
 
-- Anonimizacion previa a APIs de LLM: el modelo etiqueta tokens con PII en el prompt del usuario antes de enviarlo a un proveedor externo, permitiendo sustituir entidades por placeholders y reducir la exposicion de datos personales.
-- Cumplimiento de RGPD en pipelines de datos: integrado como paso de preprocesado en procesos ETL, detecta y marca campos con datos personales para su redaccion o seudonimizacion antes del almacenamiento.
-- Filtrado de logs y trazas: en sistemas de observabilidad, se aplica sobre lineas de log para enmascarar correos, IPs o nombres de usuario antes de enviarlas a plataformas de analitica.
-- Moderacion y revision de contenido en foros: identificacion de datos personales publicados por usuarios para alertar o redactar automaticamente.
-- Preprocesado para entrenamiento de modelos: deteccion de PII en corpus de texto para limpiar datasets antes de usarlos en fine-tuning de otros modelos.
-- Enmascaramiento en atencion al cliente: aplicado sobre transcripciones de chat o correo para redactar datos sensibles antes de que el texto llegue a sistemas de ticketing o analisis de calidad.
-- Herramienta local de privacidad en el navegador o en el endpoint: al ser un modelo de 68M, puede ejecutarse en el dispositivo del usuario sin enviar el texto a un servidor.
+- Anonimización previa a entrenamiento: el modelo etiqueta entidades PII en corpus de texto inglés antes de usarlos para entrenar otros modelos, reduciendo el riesgo de memorizar datos personales. Su tamaño de 68M permite procesar grandes volúmenes en CPU.
+- Cumplimiento de GDPR/CCPA en pipelines de datos: integrado como paso de token-classification en un ETL, detecta y enmascara nombres, direcciones e identificadores antes de almacenar o compartir registros.
+- Saneamiento de logs y tickets de soporte: clasifica tokens en registros de aplicaciones y conversaciones de atención al cliente para eliminar información personal antes de enviarlos a sistemas de analítica o a un LLM externo.
+- Preprocesado para RAG: antes de indexar documentos en una base vectorial, el modelo detecta PII y permite redactarla, evitando que datos sensibles se recuperen en respuestas posteriores.
+- Detección de entidades en textos legales o financieros: etiqueta nombres de personas y organizaciones en contratos o informes en inglés para tareas de extracción y revisión.
+- Filtrado en datasets públicos: como clasificador ligero, marca documentos que contienen PII para excluirlos o revisarlos manualmente en la construcción de datasets abiertos.
+- Despliegue en entornos con recursos limitados: al caber en CPU y en GPU de consumo, puede ejecutarse en el mismo host que el pipeline de ingesta sin necesidad de infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en precision fp32 (68M parametros, ~274 MB de pesos); en fp16 ~137 MB; en int8 ~68 MB. Cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es mas que suficiente.
-- Cabe en GPU consumer: si, en todas las gamas actuales, e incluso en entornos sin GPU.
-- Opciones de despliegue: transformers (pipeline token-classification), ONNX Runtime, TGI (con soporte de token classification limitado), y exportacion a llama.cpp no aplica por ser encoder. Para produccion en CPU, ONNX o TorchScript son las vias mas eficientes.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en CPU y muy alto en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,14 GB en fp32 (68,4M parámetros × 4 bytes); unos 0,07 GB en fp16 y unos 0,04 GB en int8, sin contar overhead de activaciones y tokenizador.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; A100, H100, RTX 4090 o RTX 3060 funcionan sin problema, aunque el modelo está sobredimensionado para ellas.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: transformers (pipeline de token-classification), vLLM no aplica (no es generativo), TGI no aplica; ONNX Runtime y llama.cpp no están documentados para este modelo. El despliegue natural es transformers o un servidor de inferencia de clasificación.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera throughput alto en CPU y muy alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GrootVeil-tiny-en | 68,4M | no disponible | PII/NER (token classification) | other (gated) | Hugging Face, acceso restringido |
-| jhu-clsp/ettin-encoder-68m | 68M | no disponible | Encoder base (fine-tunable) | no disponible | Hugging Face |
-| Modelos NER genericos tipo BERT-base (p. ej. bert-base-NER) | ~110M | 512 tokens | NER generico | MIT/Apache segun variante | Hugging Face |
-| Modelos PII especializados tipo Presidio (basados en spaCy/transformers) | variable | variable | PII | MIT (Presidio) | open source |
+| GrootVeil-tiny-en | 68,4M | no disponible | PII/NER (token classification) | other | gated en HF |
+| jhu-clsp/ettin-encoder-68m | 68M | no disponible | encoder base (fine-tunable) | no disponible | público en HF |
+| Modelos NER tipo BERT-base (p. ej. dslim/bert-base-NER) | ~110M | 512 tokens | NER en inglés | MIT/Apache según variante | público en HF |
 
-La comparativa se limita a alternativas de la misma categoria (encoders para NER/PII); no se dispone de datos de rendimiento comparativo para GrootVeil-tiny-en.
+La comparación con alternativas de PII específicas no está disponible en la información proporcionada. Frente a un BERT-base NER, GrootVeil-tiny-en es más pequeño (68M frente a ~110M) y se apoya en ModernBERT, pero carece de benchmarks publicados que permitan comparar calidad.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede limitar su uso en pipelines automatizados.
-- Licencia "other": no se especifican los terminos exactos; es imprescindible revisar las condiciones antes de un uso comercial.
-- Solo ingles: no cubre otros idiomas, lo que limita su aplicacion en entornos multilingues.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su precision en deteccion de PII, por lo que no deberia asumirse un rendimiento equiparable a soluciones consolidadas sin validacion propia.
-- Riesgo de falsos negativos y positivos: como cualquier clasificador de tokens, puede dejar pasar PII no vista en entrenamiento o marcar entidades inocuas; en produccion conviene combinarlo con reglas y revision humana.
-- Sesgos: no documentados; al entrenarse sobre datos no publicos, pueden heredarse sesgos del corpus, especialmente en nombres y entidades de determinadas culturas.
-- Contexto maximo no documentado: se desconoce la ventana efectiva; con ModernBERT suele ser amplia, pero no hay confirmacion del autor.
-- Modelo de un autor individual con 0 descargas y 0 likes: madurez y mantenimiento inciertos; no se recomienda como unica capa de privacidad en sistemas criticos sin auditoria.
+- Sesgos conocidos: no documentados; al entrenarse presumiblemente con datos en inglés, puede tener sesgos de dominio y geográficos no evaluados.
+- Riesgo de alucinación: bajo en sentido estricto (es un clasificador, no genera texto), pero puede producir falsos positivos y falsos negativos en la etiqueta de PII.
+- Limitaciones de contexto o idioma: solo inglés; la longitud de contexto efectiva no está documentada.
+- Restricciones de licencia: licencia "other" sin términos detallados en la información disponible; es imprescindible revisar las condiciones antes de uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
+- Madurez: 12 descargas y 0 likes; sin benchmarks, sin model card detallada y sin validación comunitaria. No se recomienda para producción sin una evaluación propia sobre el dominio objetivo.
+- Esquema de etiquetas no documentado: no se especifica el conjunto exacto de entidades PII que detecta, lo que dificulta su integración sin inspeccionar la configuración del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/IDP0grootan/GrootVeil-tiny-en
+- Modelo en Hugging Face: https://huggingface.co/IDP0grootan/GrootVeil-tiny-en
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Store Details at Menards®",
-      "url": "https://www.menards.com/store-details/store.html?store=3055",
-      "snippet": "Store Details at Menards®."
-    },
-    {
-      "title": "aka7774/comfyui-models-gated · Hugging Face",
-      "url": "https://huggingface.co/aka7774/comfyui-models-gated",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "MENARDS Bismarck • 3300 STATE STREET ️ Weekly Ads & Hours",
-      "url": "https://weekly-ads.us/stores/bismarck/menards/3300-state-st",
-      "snippet": "Feb 4, 2026 · Check out the flyer with the current sales in Menards in Bismarck - 3300 STATE STREET. ⭐ Weekly ads for Menards …"
-    },
-    {
-      "title": "aka7774/comfyui-models · Hugging Face",
-      "url": "https://huggingface.co/aka7774/comfyui-models",
-      "snippet": "Instructions to use aka7774/comfyui-models with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Diffusers How to use aka7774/comfyui-models with Diffusers:"
-    },
-    {
-      "title": "MENARDS - 3300 State St, Bismarck ND - Hours, Directions, Reviews ...",
-      "url": "https://www.loc8nearme.com/north-dakota/bismarck/menards/2107852/",
-      "snippet": "Menards at 3300 State St, Bismarck ND 58503 - hours, address, map, directions, phone number, customer ratings and reviews."
-    }
-  ]
+  "sources": []
 }

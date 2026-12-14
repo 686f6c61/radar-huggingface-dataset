@@ -2,91 +2,88 @@
 
 ## Resumen
 
-`jaynesmaxtv/translated-recommender` es un artefacto de recomendación publicado en Hugging Face, no un modelo de lenguaje. Según su model card, se trata de un "model ndogo" (modelo pequeño, en suajili) basado en popularidad más filtrado colaborativo item-item, distribuido como un único fichero `model.json` con dos estructuras: `popularity` y `similar`. El autor es el usuario `jaynesmaxtv`, sin organización detrás ni documentación adicional.
+Translated recommender es un modelo de sistemas de recomendacion publicado por el usuario jaynesmaxtv en Hugging Face bajo licencia MIT. No se trata de un modelo de lenguaje grande ni de una red neuronal profunda: segun la model card, implementa un recomendador "ndogo" (pequeno, en suajili) basado en popularidad y filtrado colaborativo item-item, con los datos almacenados en un fichero `model.json` que contiene las claves `popularity` y `similar`. El identificador "translated" sugiere que el artefacto deriva de una traduccion o adaptacion de un recomendador previo.
 
-El repositorio se creó el 15 de octubre de 2026 y se actualizó el 22 de octubre de 2026, con 0 descargas y 0 likes en el momento de redactar esta ficha. No declara pipeline, no declara idiomas y la única etiqueta técnica es `recommender` junto a `collaborative-filtering`. La licencia es MIT.
+El modelo no dispone de pipeline declarado, no tiene descargas ni likes, y la model card es extremadamente escueta (cuatro lineas). No se especifican idiomas soportados, datos de entrenamiento, metricas ni formato de pesos mas alla del JSON mencionado. Por tanto, esta ficha debe leerse como una descripcion de un artefacto de recomendacion ligero y no como la de un modelo generativo.
 
-Su relevancia es muy limitada: sirve como baseline reproducible de recomendación para conjuntos de datos pequeños, o como ejemplo de cómo empaquetar tablas de popularidad y similitud item-item en un JSON portable. No dispone de benchmarks, no es un transformer ni un modelo neuronal, y no se ha publicado información sobre el origen de los datos, el conjunto de entrenamiento ni el proceso de traducción al que alude el nombre.
+Su relevancia practica es limitada y muy acotada: puede servir como ejemplo minimo de recomendador basado en popularidad y similitud entre items, o como componente embebible en prototipos donde no se requiera un modelo neuronal. Para cualquier evaluacion seria en produccion, la ausencia de documentacion tecnica, de benchmarks y de datos de entrenamiento constituye un bloqueo importante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Recomendador estadistico: popularidad de items + filtrado colaborativo item-item (no es un transformer ni una red neuronal, segun la model card) |
-| Parametros totales | no disponible (no es un modelo parametrico; el contenido son tablas en `model.json`) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica; el artefacto no procesa texto) |
-| Tipos de cuantizacion | no disponible (no aplica; no hay pesos numericos en formato de red neuronal) |
-| Idiomas soportados | no disponibles (el campo de idiomas no esta declarado en el repositorio) |
+| Arquitectura | Recomendador basado en popularidad + filtrado colaborativo item-item (no neuronal) |
+| Parametros totales | no disponible (no es un modelo de parametros en el sentido habitual; los datos viven en `model.json`) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | JSON (`model.json`), con las claves `popularity` y `similar` |
+| Formato de pesos | JSON (`model.json` con las claves `popularity` y `similar`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe exclusivamente dos componentes: una tabla de `popularity` (ranking global de items por frecuencia o interacciones) y una matriz `similar` (similitudes item-item derivadas de co-ocurrencia, presumiblemente coseno o frecuencia conjunta, aunque el método exacto no se detalla). No hay evidencia de que exista una fase neuronal, embeddings latentes, factorización de matrices ni un modelo de ranking aprendido. El término "translated" del nombre sugiere una adaptación o traducción de un artefacto previo, pero el repositorio no incluye código, paper, ni documentación que lo aclare.
+La model card describe un recomendador "ndogo" (pequeno) que combina dos senales clasicas: popularidad de items y similitud item-item derivada de filtrado colaborativo. El artefacto publicado es un fichero `model.json` con dos estructuras, `popularity` (probablemente un ranking o puntuacion por item) y `similar` (probablemente una matriz o lista de vecinos mas cercanos por item). No se trata de un transformer, ni de un MoE, ni de un modelo secuencial; no hay atencion, ni capas, ni pesos en coma flotante en el sentido convencional.
 
-No se dispone de información sobre volumen de datos, número de usuarios o items, composición del dataset, ni sobre si hubo ajuste fino, RLHF o DPO (ninguno de estos conceptos aplica a un sistema de este tipo). Tampoco se especifica la métrica de similitud exacta, el tratamiento de usuarios nuevos (cold start) ni si las tablas están normalizadas. Cualquier uso en producción requeriría inspeccionar `model.json` directamente para determinar dimensiones, tipos y magnitudes.
+No se proporciona informacion sobre el dataset de entrenamiento, el numero de interacciones, la metrica de similitud empleada (coseno, Jaccard, co-ocurrencia), el tratamiento de cold start ni si hubo evaluacion offline. Tampoco se documenta el proceso de "traduccion" que sugiere el nombre, por lo que se desconoce si se refiere a traduccion de identificadores de items, de idioma de la interfaz o de otro artefacto previo. Cualquier innovacion tecnica destacable es, a la vista de la documentacion, inexistente o no declarada.
 
 ## Capacidades
 
-- Generación de recomendaciones a partir de la tabla de popularidad: devuelve los items más populares del catálogo.
-- Recuperación de items similares mediante la estructura `similar` (vecinos item-item), útil para bloques de "productos relacionados".
-- Funciona como baseline de comparación para evaluar sistemas de recomendación más complejos.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje.
+- Generacion de recomendaciones por popularidad: devuelve los items mas populares segun la estructura `popularity`.
+- Recomendacion item-item: dado un item de referencia, recupera items similares desde la estructura `similar`.
+- Filtrado colaborativo implicito: la similitud item-item se basa presumiblemente en patrones de co-consumo o co-interaccion.
+- Formato de artefacto simple: un unico JSON facil de cargar, versionar y servir desde cualquier lenguaje.
+- No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües declaradas, ni generación de texto, código, matemáticas, visión o audio.
-- No dispone de modo "thinking" ni de ninguna capacidad cognitiva; su salida es una lista de identificadores ordenada.
-- Formato portable y legible: puede cargarse con cualquier parser JSON y servirse sin infraestructura de inferencia especializada.
+- No tiene capacidades multilingues declaradas (la etiqueta "translated" no viene acompanada de lista de idiomas).
+- No dispone de modo thinking, vision, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Bloque de "más vendido" en un comercio electrónico pequeño: cargar la clave `popularity` de `model.json` en memoria y ordenar el catálogo en cada render de la página de inicio, sin necesidad de GPU ni de un servicio de inferencia.
-- Sección de "productos relacionados" en una ficha de producto: consultar `similar` con el identificador del item actual y devolver los N vecinos con mayor similitud, con latencia de microsegundos al ser una búsqueda en diccionario.
-- Fallback en un pipeline de recomendación existente: cuando el modelo principal (por ejemplo, un ranker neuronal) no devuelve resultados para un usuario, recurrir a popularidad para evitar una página vacía.
-- Prototipado rápido de un MVP de recomendaciones: permite validar la interfaz y las métricas de negocio (CTR, conversión) antes de invertir en un sistema con embeddings o factorización.
-- Recomendación de artículos relacionados en un blog o documentación técnica: usar la matriz item-item construida sobre co-visitas para sugerir lecturas sin depender de un servicio externo.
-- Baseline de evaluación offline: fijar popularidad e item-item como referencia mínima y medir cuánto mejora (o no) un modelo candidato en recall@k o NDCG@k.
-- Entorno educativo: ejemplo mínimo para explicar filtrado colaborativo item-item y popularidad sin distracciones de infraestructura, dado que todo el "modelo" es un JSON inspeccionable.
+- Prototipo de recomendador en un MVP: cargar `model.json` y servir recomendaciones por popularidad para la pagina de inicio de un e-commerce o catalogo de contenidos, sin necesidad de infraestructura de inferencia neuronal.
+- Bloque "items similares" en una ficha de producto: usar la estructura `similar` para mostrar productos relacionados a partir de un identificador de item, con una latencia de busqueda en memoria practicamente nula.
+- Sistema de reserva o fallback: cuando el recomendador principal falla o no tiene senal para un usuario nuevo, recurrir a la lista de popularidad como salida por defecto.
+- Baseline para evaluacion offline: emplear este artefacto como referencia de comparacion (popularity baseline y item-item CF) frente a modelos mas complejos en experimentos de recomendacion.
+- Ensenanza y demos: ilustrar en un curso o tutorial la diferencia entre un recomendador heuristico y uno neuronal, con un JSON inspeccionable a mano.
+- Servicio ligero en edge o entornos con recursos minimos: al no requerir GPU ni pesos en coma flotante, puede desplegarse en funciones serverless o dispositivos con memoria reducida.
+- Precomputo de candidatos: usar la lista de populares y los vecinos item-item para generar un conjunto candidato que luego se reordene con un modelo mas costoso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de recall@k, NDCG, precision, cobertura de catálogo ni comparaciones con otros sistemas, y con 0 descargas no existe validación externa conocida.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU exclusivamente; no requiere GPU ni VRAM dedicada.
-- VRAM estimada: 0 GB. La memoria necesaria es RAM proporcional al tamaño de `model.json` (no publicado); con una matriz `similar` de N items la complejidad de almacenamiento puede llegar a O(N²) entradas, lo que en catálogos grandes puede ser el factor limitante.
-- GPUs recomendadas: no aplica (A100, H100 o RTX 4090 no aportan ninguna ventaja).
-- Cabe en cualquier equipo consumer, incluidos Raspberry Pi y contenedores con pocos cientos de MB de RAM, siempre que el JSON sea pequeño.
-- Opciones de despliegue: lectura directa del JSON con Python (`json`, pandas, NumPy) y servicio HTTP con FastAPI, Flask o similar. vLLM, llama.cpp, Ollama y TGI no aplican porque no hay pesos de red neuronal.
-- Latencia y throughput: no disponibles. Al ser búsquedas en estructuras en memoria, la latencia esperada sería de microsegundos a pocos milisegundos por consulta, pero no hay mediciones publicadas que lo confirmen.
+- VRAM estimada para inferencia: 0 GB (no requiere GPU; el artefacto es un JSON cargado en memoria).
+- GPU recomendadas: ninguna; el modelo no usa aceleracion por hardware.
+- Cabe en cualquier GPU consumer y en CPU: el limite practico es la RAM necesaria para mantener `popularity` y `similar` en memoria, que depende del catalogo y no se documenta.
+- Opciones de despliegue: carga directa del JSON desde Python, Node.js o cualquier lenguaje con parser JSON; servicio HTTP propio (FastAPI, Express) o funcion serverless.
+- Latencia y throughput estimados: no disponibles; en la practica seran función del tamano del JSON y del motor de busqueda empleado (por ejemplo, un diccionario en memoria frente a una base de datos vectorial).
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jaynesmaxtv/translated-recommender` | Popularidad + item-item CF en JSON | no disponible (tablas) | no aplica | MIT | Hugging Face, 0 descargas |
-| Surprise (libreria) | Framework de RS con SVD, KNN, baseline | no disponible en esta ficha | no aplica | no verificada en esta ficha | PyPI, proyecto ampliamente usado |
-| implicit (libreria) | Factorizacion matricial y ALS/BPR para CF | no disponible en esta ficha | no aplica | no verificada en esta ficha | PyPI, orientada a datos implicitos |
-| LightFM (libreria) | Modelo hibrido contenido + colaborativo | no disponible en esta ficha | no aplica | no verificada en esta ficha | PyPI, permite incorporar features de usuario e item |
+| Translated recommender (jaynesmaxtv) | Popularity + item-item CF | no disponible | no aplica | MIT | Hugging Face, 0 descargas |
+| Surprise (libreria SVD/KNN) | Filtrado colaborativo clasico | no aplica | no aplica | BSD-3 | PyPI, ampliamente usada |
+| Implicit (libreria ALS/BPR) | Filtrado colaborativo para feedback implicito | no aplica | no aplica | MIT | PyPI, mantenida |
+| LightFM | Factorizacion matricial hibrida | no aplica | no aplica | Apache-2.0 | PyPI, con features de usuario/item |
 
-No se dispone de datos verificados de parámetros, contexto ni licencia de las alternativas dentro de la información proporcionada; se listan únicamente como categorías comparables. Frente a ellas, este repositorio aporta un artefacto precalculado y portable, pero carece de código, de API y de cualquier mecanismo de reentrenamiento.
+La comparacion es estructural: frente a librerias establecidas como Surprise, Implicit o LightFM, este artefacto no aporta API, entrenamiento reproducible ni metricas, solo un JSON precalculado. Su unica ventaja es la simplicidad de despliegue y la licencia permisiva.
 
 ## Limitaciones y advertencias
 
-- Sesgo de popularidad: al priorizar los items más frecuentes, el sistema concentra la exposición en la cabeza del catálogo y reduce la diversidad y la cobertura de cola larga.
-- Cold start total: no hay mecanismo descrito para usuarios nuevos ni para items sin interacciones; ambos quedan fuera o se resuelven con popularidad.
-- Sin señal de contexto: no modela sesión, hora, dispositivo ni secuencia de acciones; la recomendación es estática.
-- Escalabilidad de la matriz item-item: el coste de almacenamiento y de mantenimiento crece de forma potencialmente cuadrática con el número de items; no se publica el tamaño actual.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de recomendar items inexistentes o descatalogados si las tablas no se regeneran.
-- Idiomas no declarados: el nombre sugiere una traducción, pero no se especifica de qué idioma a qué idioma ni si los identificadores de item son legibles o numéricos.
-- Ausencia de documentación y de evaluación: sin métricas, sin ficha de datos y con 0 descargas, no hay validación de la calidad de las similitudes.
-- Licencia MIT: permite uso comercial y modificación, pero se distribuye "tal cual", sin garantía; conviene conservar el aviso de copyright y el texto de la licencia.
-- Procedencia de los datos no aclarada: no se indica de qué interacciones provienen las tablas, lo que puede plantear dudas de privacidad o de derechos sobre el dataset original.
-- Para producción se recomienda inspeccionar `model.json`, versionarlo y reconstruirlo periódicamente, ya que no existe pipeline de actualización publicado.
+- Documentacion minima: la model card no describe datos de entrenamiento, metricas, versionado ni esquema exacto del JSON, lo que impide validar su calidad.
+- Sin benchmarks: no hay evidencia publica de precision, recall, NDCG ni cobertura.
+- Cold start: al basarse en popularidad e item-item, un item nuevo sin interacciones no tendra vecinos utiles.
+- Sesgo hacia lo popular: la senal de popularidad refuerza los items ya dominantes y reduce la diversidad y el descubrimiento de cola larga.
+- Idiomas no declarados: la etiqueta "translated" no viene acompanada de lista de idiomas, por lo que no puede afirmarse soporte multilingue.
+- Riesgo de deriva: al ser un artefacto estatico, las recomendaciones no se actualizan sin regenerar `model.json`.
+- Licencia MIT: permite uso comercial y modificacion, pero no hay garantias ni soporte del autor.
+- Sin mantenimiento aparente: 0 descargas y 0 likes en el momento de la consulta; conviene tratar el repositorio como no soportado.
+- No apto para tareas generativas: no genera texto, no razona y no admite instrucciones en lenguaje natural.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jaynesmaxtv/translated-recommender
-- Paper, blog, repositorio de código y demo: no disponibles en la informacion proporcionada.
-- Nota: la búsqueda web realizada devolvió únicamente resultados sobre una persona ajena al modelo (perfiles sociales y páginas de biografías); no se ha encontrado ningún enlace técnico relevante que incluir.
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.

@@ -2,68 +2,67 @@
 
 ## Resumen
 
-Oursship-4B Open es un modelo de lenguaje de aproximadamente 4.210 millones de parametros desarrollado por Oursship Inc. (Awa-zu Shippu K.K.), una empresa japonesa. Se trata de un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-4B (licencia Apache 2.0), especializado en una unica tarea: convertir correos electronicos comerciales de SES (Staffing Engineering Service, el sector japones de intermediacion de personal IT) en un JSON estructurado de 31 campos, incluyendo citas textuales de evidencia del correo original.
+Oursship-4B Open es un modelo de lenguaje de 4.205.751.296 parámetros (aproximadamente 4,21B) desarrollado por Oursship Inc. (アワーズシップ株式会社) mediante ajuste fino con LoRA sobre `Qwen/Qwen3.5-4B`. Su única finalidad es convertir correos electrónicos comerciales del sector SES japonés (SES, *System Engineering Service*, el modelo de subcontratación de personal IT en Japón) en un JSON estructurado de 31 campos, incluyendo citas de evidencia extraídas del texto original. No es un modelo de propósito general: es un extractor de información especializado.
 
-El modelo resuelve un problema muy concreto del sector de recursos humanos tecnologico en Japon: la extraccion automatica de datos estructurados (nombre del proyecto, tecnologias requeridas, tarifas, ubicacion, modalidad de trabajo, cadena de intermediacion, etc.) a partir de correos redactados de forma libre y heterogenea. Se distribuye unicamente como un archivo GGUF cuantizado en Q6_K (3,46 GB) que funciona con llama.cpp estandar en una GPU de 8 GB.
+La relevancia de esta ficha radica en que el autor publica una comparación directa contra modelos frontera (Claude Opus 5.5, DeepSeek V4.1 Flash, Gemini 4 Neon, GPT-6.2 Astra) sobre un conjunto de evaluación propio de 500 correos reales no vistos durante el entrenamiento, reportando un macro-F1 de 0,9238 en BF16 y 93,8 en la versión cuantizada Q6_K distribuida. El modelo se publica como GGUF Q6_K de 3,46 GB bajo licencia Apache 2.0, ejecutable en una GPU consumer de 8 GB de VRAM con llama.cpp.
 
-Su relevancia actual radica en que, segun la model card, sus pesos en BF16 alcanzan un macro-F1 de 0,9238 en un conjunto de validacion propio de 500 correos, sin diferencia estadisticamente significativa respecto a Claude Opus 5.5 (0,9081). Es la version inicial y gratuita de un producto comercial (Turbo) mas rapido, y esta pensado para despliegue local y on-premise.
+Se trata de la versión inicial gratuita ("Open") de un producto comercial; el autor mantiene una versión "Turbo" de pago, más rápida (2,29 s frente a 12,89 s por correo en una RTX 3070), con ligeramente menor precisión (91,8 frente a 93,8) y con soporte y actualizaciones. El modelo base Qwen3.5-4B, la arquitectura concreta (transformer denso, MoE o híbrida) y los detalles del dataset de entrenamiento no se detallan en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen/Qwen3.5-4B), ajuste fino LoRA |
-| Parametros totales | 4.205.751.296 (~4,21B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (recomendado en llama.cpp; contexto del modelo base no disponible) |
-| Tipos de cuantizacion | Q6_K (unica distribucion publicada); pesos BF16 usados en evaluacion |
-| Idiomas soportados | japones (con terminos IT en ingles), ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`oursship-4b-open-Q6_K.gguf`, 3,46 GB); repo de 3,5 GB |
+| Arquitectura | No disponible (modelo base: Qwen/Qwen3.5-4B; ajuste fino con LoRA) |
+| Parametros totales | 4.205.751.296 (aprox. 4,21B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens recomendados en el ejemplo de despliegue (contexto nativo del modelo base no disponible) |
+| Tipos de cuantizacion | Q6_K (GGUF, generado con `llama-quantize` sin imatrix); los pesos originales del ajuste se evaluaron en BF16 |
+| Idiomas soportados | Japones (con terminologia IT en ingles); etiquetas del Hub: ja, en |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen3.5-4B) |
+| Formato de pesos | GGUF (`oursship-4b-open-Q6_K.gguf`, 3,46 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B (revision `851bf6e8`), un transformer decoder-only de aproximadamente 4.210 millones de parametros, y se somete a un ajuste fino supervisado mediante LoRA para la tarea de extraccion de informacion estructurada. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card solo indica que el ajuste se realizo sobre correos comerciales SES japoneses y que la evaluacion se hizo sobre 500 correos no usados ni en entrenamiento ni en ajuste.
+La información disponible no detalla la arquitectura interna del modelo base Qwen3.5-4B (si es un transformer denso, MoE o híbrido), ni el número de tokens de entrenamiento, la composición del dataset o si se aplicaron etapas de RLHF o DPO. Lo que sí se documenta es el procedimiento de especialización: se parte de `Qwen/Qwen3.5-4B` (revisión `851bf6e8`, Apache 2.0) y se aplica un ajuste fino con LoRA para una tarea única de extracción de información, produciendo la versión interna "v10". Los pesos resultantes se cuantizan a Q6_K sin imatrix para su distribución.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el diseno de la tarea y del esquema de salida: el modelo genera un unico objeto JSON con los campos `schema_version`, `mail_type` y `records`, donde cada valor incorpora un campo `evidence` con la cita textual del correo original que lo justifica. El sistema de prompts (`prompts/system.md` y `prompts/user.md`) se distribuye junto al modelo y debe usarse sin modificaciones, ya que coincide con el empleado durante el entrenamiento. La decodificacion se realiza con temperatura 0,0 y `enable_thinking: False` en los parametros de la plantilla de chat. No se mencionan tecnicas como decodificacion especulativa o atencion lineal en la informacion disponible (la version Turbo del producto comercial incorpora MTP de prelectura y reduccion de vocabulario, pero no forma parte de esta publicacion).
+El modelo se acompaña de plantillas de prompt fijas (`prompts/system.md` y `prompts/user.md`) que deben usarse sin modificar, ya que coinciden con las empleadas durante el entrenamiento. La generación se realiza con `temperature: 0.0`, `max_tokens: 16384` y `enable_thinking: False` en los kwargs de la plantilla de chat. La salida es un único objeto JSON con las claves `schema_version`, `mail_type` y `records`, donde cada valor incluye un campo `evidence` con la cita literal del correo original que lo respalda. Esta obligación de citar la fuente es la innovación técnica más destacable del modelo, y se refleja en la métrica de "valores sin fundamento" (0,8 en Q6_K, frente a 16,5 de Claude Opus 5.5 en el mismo conjunto).
 
 ## Capacidades
 
-- Extraccion de JSON estructurado de 31 campos a partir de un correo electronico comercial SES en japones.
-- Generacion de evidencia textual: cada valor extraido incluye una cita del texto original que lo respalda.
-- Clasificacion del tipo de correo (`mail_type`), incluyendo correos de respuesta y correos con multiples proyectos o perfiles.
-- Manejo de vocabulario tecnico IT en ingles dentro de texto japones (tecnologias, frameworks, modalidades de trabajo).
-- Cumplimiento estricto de esquema: 100,0 de tasa de conformidad de esquema en la evaluacion de 300 correos.
-- Inferencia local sin conexion mediante llama.cpp con soporte de plantilla de chat Jinja.
-- Compatibilidad con endpoints estilo OpenAI (`/v1/chat/completions`).
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido segun la informacion disponible.
+- Extracción de información estructurada: convierte un correo comercial SES japonés en un JSON de 31 campos con citas de evidencia por valor.
+- Cumplimiento estricto de esquema: 100,0 de tasa de conformidad con el esquema JSON en el conjunto de 300 correos evaluado con la versión Q6_K.
+- Distinción de tipos de correo: clasifica el correo (`mail_type`) y separa registros cuando un mismo mensaje contiene varias ofertas de proyecto o propuestas de candidato.
+- Manejo de correos de respuesta: precisión reportada de 0,9733 de macro-F1 en los 17 correos de tipo respuesta del conjunto de evaluación.
+- Procesamiento de textos largos: contexto de 32K tokens recomendado, suficiente para correos extensos con múltiples bloques de requisitos.
+- Inferencia local: formato GGUF compatible con llama.cpp y servidor compatible con la API de OpenAI (`/v1/chat/completions`).
+- No soporta: conversación general, resumen, traducción, generación de código, matemáticas, visión, audio ni tool calling. El autor lo restringe explícitamente al dominio SES.
 
 ## Casos de uso
 
-- Extraccion automatica de datos de ofertas de proyectos: el modelo convierte un correo de propuesta de proyecto en JSON con campos como nombre del proyecto, tecnologias requeridas, tarifa, ubicacion y modalidad, listo para insertar en un ATS o CRM.
-- Procesamiento de propuestas de perfiles de ingenieros: a partir de correos de presentacion de candidatos, extrae experiencia, habilidades y disponibilidad, con evidencia textual para auditoria.
-- Integracion en pipelines de seleccion de personal: el JSON de salida con `evidence` permite revision humana rapida y trazabilidad de cada dato extraido, util en flujos donde la exactitud es critica.
-- Despliegue on-premise en empresas de intermediacion IT: al ejecutarse en una GPU de 8 GB con llama.cpp, permite procesar correos internos sin enviar datos a servicios en la nube.
-- Clasificacion y enrutamiento de correos entrantes: el campo `mail_type` permite separar correos de propuesta, respuesta y correos con multiples registros para dirigirlos al equipo adecuado.
-- Automatizacion de tareas repetitivas de back-office: con un tiempo de unos 12,89 segundos por correo en una RTX 3070, es adecuado para procesamiento por lotes nocturno de bandejas de correo.
-- Generacion de borradores de respuesta: aunque el modelo no esta especializado en redaccion libre, la evaluacion mide el subconjunto de correos de respuesta (macro-F1 de 0,9733), lo que lo hace util para extraer los datos necesarios antes de redactar una contestacion.
+- Automatización de la bandeja de entrada comercial en agencias SES: el modelo procesa cada correo entrante y devuelve un JSON de 31 campos listo para insertar en un CRM o ATS, eliminando la transcripción manual de requisitos, tarifas, ubicación y condiciones de contrato.
+- Enriquecimiento de bases de datos de ofertas y candidatos: los campos extraídos (habilidades requeridas, rango de tarifa por hora, modalidad de trabajo remoto, número de intermediarios en la cadena comercial) se pueden indexar y consultar para hacer matching entre proyectos y perfiles.
+- Clasificación y enrutado de correos: la clave `mail_type` permite separar ofertas de proyecto, propuestas de candidato y respuestas, y dirigir cada mensaje al equipo correspondiente sin intervención humana.
+- Auditoría con trazabilidad: al incluir `evidence` con la cita literal, cada valor extraído es verificable contra el correo original, lo que facilita revisiones de calidad y el cumplimiento en procesos con requisitos de auditoría.
+- Despliegue on-premise con requisitos de confidencialidad: al ejecutarse en una GPU de 8 GB con llama.cpp y licencia Apache 2.0, permite procesar correos con datos de clientes y candidatos sin enviarlos a APIs externas.
+- Procesamiento por lotes de históricos: con 12,89 s por correo en una RTX 3070 en modo single, un histórico de decenas de miles de correos se puede migrar a estructura JSON durante la noche en una sola máquina.
+- Generación de borradores de respuesta estructurados: los campos extraídos alimentan plantillas de respuesta comercial (confirmación de recepción, propuesta de candidato) que el equipo comercial revisa antes de enviar.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de produccion sobre 500 correos no vistos (macro-F1, pesos BF16):
+Evaluación de producción sobre 500 correos reales no vistos, con condiciones fijadas de antemano y medición única. Los valores del modelo propio corresponden a los mismos pesos en BF16. La diferencia se reporta con intervalo de confianza del 95 % calculado por paired bootstrap por remitente (10.000 remuestreos).
 
-| Modelo | Global (macro-F1) | Respuesta (17) | Multiples registros (17) | Conteo correcto (multiples) |
+| Modelo | Global (macro-F1) | Respuesta (17) | Multi-registro (17) | Conteo correcto (multi-registro) |
 |---|---:|---:|---:|---:|
 | Oursship-4B (v10, BF16) | 0,9238 | 0,9733 | 0,8427 | 14/17 |
 | Claude Opus 5.5 | 0,9081 | 0,9224 | 0,9060 | 14/17 |
 | DeepSeek V4.1 Flash (sin razonamiento) | 0,8163 | 0,7746 | 0,6906 | 9/17 |
 | Qwen3.5-4B (sin ajuste) | 0,4118 | 0,1164 | 0,3379 | 3/17 |
 
-Diferencias: frente a Claude Opus 5.5, +1,57 puntos (IC 95% [-0,77, +3,58], sin significacion estadistica); frente a DeepSeek V4.1 Flash, +10,75 puntos (IC 95% [+7,81, +13,49]).
+Diferencias reportadas: frente a Claude Opus 5.5, +1,57 puntos (IC 95 % [-0,77, +3,58], sin significación estadística); frente a DeepSeek V4.1 Flash, +10,75 puntos (IC 95 % [+7,81, +13,49]).
 
-Evaluacion del archivo Q6_K distribuido sobre 300 correos (escala 0-100):
+Evaluación del archivo Q6_K distribuido sobre 300 correos con el mismo sistema de puntuación (escala 0-100):
 
-| Modelo | Global (macro-F1) | micro-F1 | Conformidad de esquema | Valores sin evidencia (menor es mejor) |
+| Modelo | Global (macro-F1) | micro-F1 | Conformidad de esquema | Valores sin fundamento (menor es mejor) |
 |---|---:|---:|---:|---:|
 | Oursship-4B Open (Q6_K) | 93,8 | 94,3 | 100,0 | 0,8 |
 | Oursship-4B (BF16, mismos pesos) | 93,4 | 94,3 | 100,0 | 0,3 |
@@ -74,42 +73,43 @@ Evaluacion del archivo Q6_K distribuido sobre 300 correos (escala 0-100):
 | DeepSeek V4.1 Flash | 84,8 | 86,9 | 100,0 | 3,4 |
 | Qwen3.5-4B (sin ajuste) | 47,5 | 55,4 | 57,7 | 30,0 |
 
-Mediciones realizadas en NVIDIA L4 con llama.cpp y cache KV en f16. Se trata de un benchmark propio del autor, no de un benchmark publico.
+Medición del Q6_K realizada en NVIDIA L4 con llama.cpp y caché KV en f16. No se han publicado resultados en benchmarks públicos (MMLU, HumanEval, GSM8K, etc.); el autor indica explícitamente que la evaluación es un benchmark interno propio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4-5 GB para el archivo Q6_K de 3,46 GB mas cache KV; la model card indica que funciona en una GPU de 8 GB.
-- GPU recomendadas: NVIDIA L4 (usada en la evaluacion de precision), RTX 3070 (usada en la medicion de latencia), cualquier GPU consumer con 8 GB o mas.
-- Cabe en GPU consumer: si, en RTX 3070, RTX 4060 Ti 8 GB, RTX 4070 y superiores.
-- Despliegue: llama.cpp (`llama-server`) con `-ngl 99 -fa on -c 32768 --jinja`; compatible con la API de chat completions estilo OpenAI.
-- Latencia y throughput: aproximadamente 12,89 segundos por correo en RTX 3070 con una sola instancia; la version comercial Turbo alcanza 2,29 segundos por correo (1,76 s/correo con 2 en paralelo) en el mismo hardware.
+- VRAM estimada para inferencia: 8 GB es suficiente para el archivo Q6_K de 3,46 GB con contexto de 32K y caché KV en f16, según el autor.
+- GPU recomendadas: NVIDIA L4 (empleada para las mediciones de precisión) y RTX 3070 (empleada para las mediciones de latencia). Cualquier GPU consumer con 8 GB o más de VRAM es apta.
+- Cabe en GPU consumer: sí, en RTX 3070, RTX 4060 Ti 8 GB, RTX 4070 y superiores; también en GPUs de 8 GB de generaciones anteriores con margen ajustado.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con `-ngl 99 -fa on -c 32768 --jinja`, exponiendo una API compatible con OpenAI. No se documentan otras opciones (vLLM, TGI, Ollama) en la información disponible.
+- Latencia y throughput: 12,89 s por correo en RTX 3070 (single); la versión Turbo del mismo producto logra 2,29 s por correo y 1,76 s por correo con 2 ejecuciones en paralelo. No se proporcionan cifras de throughput agregado para la versión Open.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro-F1 (benchmark del autor) | Licencia | Distribucion |
+| Modelo | Parámetros | Contexto | Macro-F1 (evaluación del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Oursship-4B Open | ~4,21B | 32K (recomendado) | 93,8 (Q6_K) | Apache 2.0 | GGUF local |
-| Qwen3.5-4B (base) | ~4,21B | no disponible | 47,5 | Apache 2.0 | safetensors/GGUF |
-| Claude Opus 5.5 | no disponible | no disponible | 93,0 | propietaria | API |
-| Gemini 4 Neon | no disponible | no disponible | 91,8 | propietaria | API |
-| DeepSeek V4.1 Flash | no disponible | no disponible | 84,8 | no disponible | API |
+| Oursship-4B Open | 4,21B | 32K recomendado | 93,8 (Q6_K) / 0,9238 (BF16) | Apache 2.0 | GGUF gratuito en Hugging Face |
+| Oursship-4B Turbo | No disponible | No disponible | 91,8 | Comercial (suscripción) | Cloud / Local / AI Box de pago |
+| Claude Opus 5.5 | No disponible | No disponible | 90,81 / 93,0 | Propietaria | API comercial |
+| DeepSeek V4.1 Flash | No disponible | No disponible | 81,63 / 84,8 | No disponible en la información | API comercial |
+| Qwen3.5-4B (base) | 4,21B | No disponible | 41,18 / 47,5 | Apache 2.0 | Pesos abiertos |
 
-La comparacion se limita al benchmark propio del autor sobre la tarea de extraccion SES; no hay datos de benchmarks publicos generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La comparación es únicamente válida para la tarea de extracción de correos SES japoneses y con el benchmark interno del autor; no implica un rendimiento equivalente en capacidades generales, donde los modelos frontera superan ampliamente a un modelo de 4B especializado.
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito unico: solo funciona con correos comerciales SES en japones; no es util para conversacion general, resumen, traduccion ni otros dominios.
-- Rendimiento inferior a los mejores modelos generales en correos con multiples proyectos o perfiles en un mismo mensaje (0,8427 frente a 0,9060 de Claude Opus 5.5).
-- El benchmark es propio del autor, construido con datos internos, y no ha sido validado de forma independiente.
-- El esquema de salida no incluye campos dedicados para nombres de personas, empresas, direcciones de correo electronico ni numeros de telefono.
-- Riesgo de alucinacion mitigado pero no eliminado: la evaluacion registra un 0,8 de valores sin evidencia en la version Q6_K.
-- La licencia Apache 2.0 permite uso comercial y on-premise, pero la model card no ofrece garantias ni soporte para la version Open (el soporte y las actualizaciones son exclusivos de la version Turbo de pago).
-- La latencia de 12,89 segundos por correo en RTX 3070 puede ser limitante para flujos en tiempo real.
-- Solo se distribuye en Q6_K; no hay otras cuantizaciones oficiales publicadas.
+- Especialización extrema: solo funciona con correos comerciales SES japoneses. No sirve para conversación general, resumen, traducción ni otros sectores; el autor lo declara explícitamente.
+- Correos con múltiples ofertas o candidatos: el modelo queda por debajo de los mejores modelos generales (0,8427 frente a 0,9060 de Claude Opus 5.5 en macro-F1 de multi-registro), por lo que requiere revisión humana en ese caso.
+- Benchmark propio: la evaluación se realizó con datos de referencia internos, no con benchmarks públicos, lo que limita la comparabilidad independiente de las cifras.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al entrenarse sobre correos comerciales reales, puede heredar sesgos de ese corpus (por ejemplo, en la interpretación de condiciones contractuales o perfiles).
+- Alucinación: la métrica de valores sin fundamento es 0,8 sobre 100 en Q6_K, superior a la de la versión BF16 (0,3), lo que indica que la cuantización introduce un pequeño aumento de valores no respaldados por el texto original.
+- Sin campos dedicados para datos personales: el esquema de salida no incluye campos específicos para nombres, empresas, direcciones de correo ni teléfonos, lo que puede complicar el cumplimiento de normativas de protección de datos si se necesita anonimizar o separar esa información.
+- Licencia: Apache 2.0 permite uso comercial y on-premise, pero el usuario debe conservar los avisos de licencia y la atribución al modelo base y al ajuste, según los archivos `LICENSE` y `NOTICE` del repositorio.
+- Dependencia de las plantillas de prompt: modificar `prompts/system.md` o `prompts/user.md` puede degradar la precisión, ya que el ajuste se realizó con esas plantillas exactas.
+- Idiomas: el modelo está orientado al japonés; el rendimiento en correos en inglés u otros idiomas no está documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oursship/Oursship-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Pagina del proyecto y demo: https://www.oursship.co.jp/oursship4b
-- Version comercial Turbo y consultas de implantacion: https://www.oursship.co.jp/oursship4b#pricing
+- Página del proyecto y demo: https://www.oursship.co.jp/oursship4b
+- Versión de pago (Turbo) y consultas de implantación: https://www.oursship.co.jp/oursship4b#pricing

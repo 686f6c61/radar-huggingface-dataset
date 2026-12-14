@@ -5,7 +5,7 @@
   "author": "armpln",
   "url": "https://huggingface.co/armpln/clasificador-muchocine",
   "created_at": "2026-12-13T11:25:37.000Z",
-  "updated_at": "2026-12-13T11:41:54.000Z",
+  "updated_at": "2026-12-13T17:32:38.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -27,7 +27,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 109854725,

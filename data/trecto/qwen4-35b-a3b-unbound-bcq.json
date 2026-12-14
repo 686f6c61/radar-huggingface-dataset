@@ -5,7 +5,7 @@
   "author": "Trecto",
   "url": "https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-BCQ",
   "created_at": "2026-12-11T15:40:16.000Z",
-  "updated_at": "2026-12-11T15:51:11.000Z",
+  "updated_at": "2026-12-13T19:27:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,6 +22,7 @@
     "multilingual"
   ],
   "tags": [
+    "gguf",
     "qwen4_moe",
     "bcq",
     "xcoal",
@@ -50,13 +51,15 @@
   "likes": 0,
   "downloads_30d": 32,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 24851938010,
-  "storage_human": "24.9 GB",
+  "parameters": 20480458752,
+  "parameters_human": "20.48B",
+  "storage_bytes": 46612425626,
+  "storage_human": "46.6 GB",
   "context_length": null,
   "base_model": "nokeepai/Qwen4-35B-A3B-Unbound",
-  "formats": [],
+  "formats": [
+    "gguf"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

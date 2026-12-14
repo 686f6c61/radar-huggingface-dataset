@@ -2,96 +2,97 @@
 
 ## Resumen
 
-DocXAssist voices es un repositorio de modelos de síntesis de voz (text-to-speech) publicado por DocXAssist, el desarrollador de la aplicación de escritorio DocXAssist (https://docxassist.com). Se trata de dos voces independientes, una en español y otra en alemán, pensadas para su integración en dicha aplicación. Ambas derivan de Kokoro-82M, un modelo TTS de 82 millones de parámetros con arquitectura StyleTTS 2, y se distribuyen en formato ONNX para su ejecución mediante ONNX Runtime.
+DocXAssist voices es un repositorio de modelos de síntesis de voz (TTS) y verificación de hablante publicado por DocXAssist, el equipo detrás de la aplicación de escritorio DocXAssist (https://docxassist.com). No se trata de un modelo entrenado desde cero, sino de un paquete de pesos ya existentes adaptados y empaquetados para su uso en producción: dos modelos de voz Kokoro-82M en formato ONNX (uno para español y otro para alemán) y un modelo de embeddings de hablante WeSpeaker ResNet34-LM, también en ONNX. El objetivo es dotar a la aplicación de lectura en voz alta multilingüe y de una función de "recordar la voz del profesor" basada en similitud de embeddings.
 
-El repositorio no introduce un modelo nuevo desde cero, sino que empaqueta y adapta pesos existentes: la voz española procede de hexgrad/Kokoro-82M v1.0 a través de onnx-community/Kokoro-82M-v1.0-ONNX (voces `ef_dora` y `em_alex`), mientras que la voz alemana es un ajuste fino alemán de Kokoro-82M realizado por Thorsten-Voice sobre el conjunto de datos CC0 Thorsten-Voice, con receta de kikiri-tts. DocXAssist ha exportado el modelo alemán a ONNX (opset 17) y ha convertido a float16 los tensores con 1024 valores o más, con un nodo Cast de vuelta a float32, reduciendo el tamano a la mitad sin pérdida declarada de calidad ni velocidad.
+Los modelos de voz derivan de Kokoro-82M, una arquitectura StyleTTS 2 de 82 millones de parámetros, distribuida originalmente por hexgrad. La variante española utiliza los pesos oficiales v1.0 (voces `ef_dora` y `em_alex`), mientras que la alemana es un fine-tune sobre el dataset CC0 Thorsten-Voice. Ambos se exportan a ONNX con pesos en float16 que ONNX Runtime expande a float32 al cargar, reduciendo el tamaño del repositorio a 0,4 GB sin pérdida de velocidad ni calidad según el autor.
 
-Es relevante para desarrolladores que necesiten un TTS multilingüe ligero, desplegable en local, con licencia Apache-2.0 y sin dependencia de servicios en la nube. El tamano del repositorio es de 0,3 GB y la salida de audio es de 24 kHz. No se han publicado resultados de benchmarks ni métricas de calidad en la información disponible.
+La relevancia de esta ficha es doble: por un lado, documenta una integración práctica de TTS ligero (82M parámetros, salida a 24 kHz) apto para ejecución local en CPU; por otro, muestra un patrón de empaquetado de modelos de terceros con licencias compatibles (Apache-2.0 y CC-BY-4.0) para aplicaciones de escritorio. El repositorio no incluye datos de benchmarks propios ni documentación sobre el entrenamiento de los modelos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS 2 (modelo TTS no autorregresivo; base Kokoro-82M) |
-| Parametros totales | 82 millones (Kokoro-82M) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo TTS; entrada de fonemas de longitud variable) |
-| Tipos de cuantizacion | almacenamiento de pesos en float16 (≥1024 valores) con Cast a float32; no es cuantizacion entera |
-| Idiomas soportados | es, de |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (model.onnx, opset 17), tensores de estilo en .bin (float32), vocab.json |
-| Frecuencia de muestreo de salida | 24 kHz |
-| Voces incluidas | es: `ef_dora`, `em_alex`; de: `thorsten` |
-| Entradas del modelo | `input_ids` (int64, [1, n]), `style` (float32, [1, 256]), `speed` (float32, [1]) |
-| Salida | `waveform` (float32, 24 kHz) |
+| Arquitectura | StyleTTS 2 (Kokoro-82M) para TTS; ResNet34-LM (WeSpeaker) para embeddings de hablante |
+| Parametros totales | 82M (modelos Kokoro); no disponible para el modelo de hablante |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (TTS por fonemas, sin ventana de contexto de texto) |
+| Tipos de cuantizacion | float16 en disco con Cast a float32 en carga (ONNX Runtime); no se documentan otras cuantizaciones |
+| Idiomas soportados | es (español), de (alemán) |
+| Licencia | Apache-2.0 (modelos de voz) y CC-BY-4.0 (modelo de hablante); licencia agregada "apache-2.0-and-cc-by-4.0" |
+| Formato de pesos | ONNX (opset 17), tensores de estilo en float32 crudo (`.bin`, 510 × 1 × 256), `vocab.json` de fonemas |
 
 ## Arquitectura y entrenamiento
 
-Los modelos se basan en Kokoro-82M, un TTS de 82 millones de parámetros que sigue la arquitectura StyleTTS 2. Se trata de un modelo no autorregresivo que recibe secuencias de identificadores de fonemas y un vector de estilo para producir la forma de onda. La entrada de texto se procesa previamente con eSpeak NG, que convierte el texto a fonemas en IPA con ties, mapeados segun la implementación EspeakG2P de la librería misaki. El vector de estilo se toma de un tensor de voz (`style` de 256 dimensiones) y se selecciona la fila `n − 3` del tensor de la voz correspondiente al número de fonemas de entrada; el parámetro `speed` permite ajustar la velocidad.
+Los modelos de voz son Kokoro-82M, basados en StyleTTS 2, un sistema TTS que combina un codificador de estilo y un decodificador generativo para producir voz natural a partir de fonemas. La entrada son `input_ids` (IDs de fonemas en IPA delimitados por 0), un tensor `style` de 256 dimensiones extraído de la fila `n − 3` del tensor de voz correspondiente y un escalar `speed`; la salida es una forma de onda float32 a 24 kHz. La conversión de texto a fonemas se realiza con eSpeak NG en IPA con ties, mapeado según `EspeakG2P` de misaki. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-No se detalla en la model card el volumen de tokens de entrenamiento ni la composición completa del dataset. La voz española reutiliza los pesos de Kokoro-82M v1.0 de hexgrad, mientras que la voz alemana es un ajuste fino de Kokoro-82M sobre el conjunto CC0 Thorsten-Voice, con receta de kikiri-tts. No se menciona el uso de RLHF ni DPO (poco habituales en TTS). Las modificaciones introducidas por DocXAssist son de empaquetado y exportación, no de entrenamiento: exportación del checkpoint PyTorch (`model.pth`) a ONNX con opset 17 y `disable_complex=True`, conversión de pesos grandes a float16 con Cast a float32, y guardado de los tensores de estilo como arrays float32 crudos (`*.bin`, 510 × 1 × 256) junto con el vocabulario de fonemas en `vocab.json`.
+El modelo alemán es un fine-tune de Kokoro-82M sobre el dataset CC0 Thorsten-Voice, con receta de kikiri-tts; DocXAssist lo exportó desde el checkpoint `model.pth` a ONNX (opset 17, `disable_complex=True`). En ambos modelos de voz, los pesos con 1024 o más valores se convierten a float16 con un nodo Cast de vuelta a float32. El modelo de hablante es un WeSpeaker ResNet34-LM entrenado en VoxCeleb, exportado a ONNX por sherpa-onnx sin modificaciones: recibe `feats` (log Mel filterbank estilo Kaldi, ventana de 25 ms, salto de 10 ms, Hamming, sin dither, muestras escaladas a rango int16, resta de media por enunciado) y devuelve embeddings de 256 dimensiones para comparación por similitud coseno.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto, con salida de audio en formato de onda a 24 kHz.
-- Soporte de dos idiomas: español (voces `ef_dora` y `em_alex`) y alemán (voz `thorsten`).
-- Control de velocidad de habla mediante el parámetro `speed`.
-- Conversión de grafemas a fonemas basada en eSpeak NG (IPA con ties) y mapeo EspeakG2P de misaki.
-- Ejecución en ONNX Runtime, lo que permite inferencia en CPU o GPU sin depender de PyTorch en tiempo de ejecución.
-- Selección de voz mediante tensores de estilo independientes (`*.bin`), lo que facilita añadir o cambiar voces sin modificar el modelo base.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada; el modelo es exclusivamente TTS.
+- Síntesis de voz en español y alemán a partir de texto convertido a fonemas IPA.
+- Control de velocidad mediante el parámetro `speed`.
+- Dos voces en español (`ef_dora`, `em_alex`) y una en alemán (`thorsten`).
+- Verificación e identificación de hablante mediante embeddings de 256 dimensiones y similitud coseno.
+- Función de "recordar la voz del profesor": comparación de la voz entrante con un embedding de referencia almacenado.
+- Ejecución local en ONNX Runtime, sin dependencia de servicios en la nube.
+- Inferencia en CPU viable por el tamaño reducido (82M parámetros) y la salida a 24 kHz.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá del modelo de hablante.
 
 ## Casos de uso
 
-- Lectura por voz en la aplicación DocXAssist: el modelo genera la locución de documentos para usuarios hispanohablantes y germanohablantes, integrándose en la aplicación de escritorio mediante ONNX Runtime.
-- Accesibilidad para personas con discapacidad visual: conversión de texto de documentos, artículos o interfaces a voz en español y alemán, con control de velocidad para adaptarse al ritmo del usuario.
-- Generación de audiolibros o contenido narrado: las voces permiten producir pistas de audio de forma local, sin enviar texto a servicios en la nube, lo que protege la confidencialidad del contenido.
-- Subtitulado y doblaje automatizado: síntesis de pistas de voz en es y de para vídeos o presentaciones, usando el parámetro `speed` para ajustar la locución a la duración del clip.
-- Asistentes de voz locales y embebidos: al ser un modelo de 82M de parámetros y formato ONNX, puede desplegarse en dispositivos con pocos recursos, evitando la latencia y las restricciones de privacidad de los servicios remotos.
-- Sistemas de avisos y notificaciones habladas: integración en aplicaciones de escritorio o IoT que necesiten leer mensajes cortos en alemán o español con una latencia baja.
-- Generación de voces para prototipos y pruebas de producto: uso en entornos de desarrollo para simular interfaces conversacionales o de lectura sin coste de API externa.
+- Lectura en voz alta dentro de la aplicación DocXAssist: el modelo convierte texto de documentos en audio en español o alemán con las voces empaquetadas, ejecutándose en local y sin enviar contenido a terceros.
+- Accesibilidad para personas con discapacidad visual: integración del TTS en un lector de documentos de escritorio que sintetiza párrafos a 24 kHz con control de velocidad ajustable por el usuario.
+- Verificación de la voz del docente en grabaciones: el modelo de hablante genera embeddings de 256 dimensiones y permite comprobar por similitud coseno si un fragmento corresponde al profesor de referencia.
+- Transcripción y diarización ligera en pipelines educativos: combinado con un ASR externo, el modelo de hablante ayuda a etiquetar intervenciones de distintos participantes en clases grabadas.
+- Generación de material de aprendizaje audio en alemán: uso de la voz `thorsten` para producir locuciones de ejercicios o apuntes, con licencia Apache-2.0 que permite uso comercial.
+- Prototipado de asistentes de voz locales: el paquete ONNX se puede cargar con ONNX Runtime en aplicaciones de escritorio o servidores modestos, sin GPU, para pruebas de concepto de TTS multilingüe.
+- Control de acceso por voz en entornos de baja criticidad: el embedding de hablante sirve como factor adicional de verificación, siempre con umbrales calibrados y sin sustituir autenticación robusta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como MOS, WER, latencia o throughput, ni comparaciones cuantitativas con otros sistemas TTS.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (derivada del tamano del modelo; no confirmada por el autor): en float32, aproximadamente 0,33 GB solo de pesos, más el sobresaliente de activaciones; en el formato float16 del repositorio, en torno a 0,16 GB de pesos, que ONNX Runtime expande a float32 al cargar. El repositorio completo ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; no se requiere una A100, H100 ni similares. Una GTX 1050 Ti, GTX 1650 o superior sería más que suficiente.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna e incluso en muchas integradas, dado el reducido tamano del modelo.
-- Ejecución en CPU: viable mediante ONNX Runtime; es una de las opciones habituales para este tipo de modelos ligeros.
-- Opciones de despliegue: ONNX Runtime (principal, por el formato de pesos), y en general cualquier runtime compatible con ONNX. No se documenta soporte oficial para vLLM, llama.cpp, Ollama o TGI, que no están orientados a TTS.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Dependerán del hardware, del backend de ONNX Runtime (CPU/GPU) y de la longitud del texto.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño (82M parámetros, pesos float16 expandidos a float32) el modelo cabe holgadamente en memoria de CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el autor indica que la expansión float16 a float32 mantiene la misma velocidad y calidad que el modelo float32. Cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) es suficiente.
+- Cabe en GPU consumer: sí, con amplio margen; también funciona en CPU.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Tamaño del repositorio: 0,4 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| DocXAssist voices (este repo) | 82M (base Kokoro-82M) | es, de | ONNX | Apache-2.0 | Voces `ef_dora`, `em_alex`, `thorsten`; empaquetado para ONNX Runtime |
-| hexgrad/Kokoro-82M | 82M | en (principalmente) y otras voces | PyTorch / ONNX | Apache-2.0 | Modelo base; el repo de DocXAssist reutiliza sus pesos |
-| onnx-community/Kokoro-82M-v1.0-ONNX | 82M | segun voces incluidas | ONNX | Apache-2.0 | Fuente de la voz española empleada por DocXAssist |
-| Thorsten-Voice/Kokoro | 82M | de | PyTorch | Apache-2.0 | Ajuste fino alemán sobre Thorsten-Voice; origen de la voz alemana |
+| DocXAssist voices (Kokoro-82M ONNX) | 82M | no aplica | es, de | Apache-2.0 + CC-BY-4.0 | ONNX |
+| hexgrad/Kokoro-82M | 82M | no aplica | en (principal) y otros | Apache-2.0 | PyTorch, ONNX (comunidad) |
+| Thorsten-Voice/Kokoro | 82M | no aplica | de | Apache-2.0 | PyTorch |
+| WeSpeaker ResNet34-LM (sherpa-onnx) | no disponible | no aplica | en (VoxCeleb) | CC-BY-4.0 | ONNX |
 
-No se dispone de datos de rendimiento comparativo ni de otras alternativas (Piper, XTTS, etc.) dentro de la información proporcionada.
+La comparativa se limita a los modelos de los que derivan los pesos empaquetados; no se dispone de datos de rendimiento comparativo (MOS, EER) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no describe sesgos específicos, pero al derivar de Kokoro-82M y del conjunto Thorsten-Voice, puede heredar sesgos de dichos datos (por ejemplo, sesgos de género o de acento en las voces disponibles).
-- Riesgo de alucinación no aplicable en el sentido de generación de texto; sin embargo, la síntesis puede producir pronunciaciones incorrectas ante palabras desconocidas, siglas, números o texto no normalizado, dado que el G2P depende de eSpeak NG y de un vocabulario de fonemas concreto.
-- Idiomas limitados a español y alemán; no se ofrece soporte multilingüe más allá de las voces incluidas.
-- La calidad y la inteligibilidad pueden degradarse con textos muy largos o con puntuación atípica; no se documentan límites de longitud de entrada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los componentes de origen (Kokoro-82M, Thorsten-Voice, eSpeak NG) y de las dependencias de fonemización, ya que pueden imponer condiciones adicionales (por ejemplo, eSpeak NG es GPLv3).
-- El proceso de conversión a float16 con Cast a float32 podría introducir diferencias mínimas respecto al modelo original; el autor afirma que la velocidad y la calidad son equivalentes, pero no se aportan mediciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado evaluaciones independientes.
-- Uso en producción: al no existir benchmarks ni métricas de calidad, se recomienda evaluar la naturalidad (MOS) y la inteligibilidad (WER) en el dominio concreto antes de desplegarlo.
+- El repositorio es un empaquetado de modelos de terceros; los créditos y las condiciones de cada componente corresponden a sus autores originales (hexgrad, Thorsten Müller, semidark, WeSpeaker, sherpa-onnx).
+- La licencia es mixta: los modelos de voz son Apache-2.0, pero el modelo de hablante es CC-BY-4.0 y exige atribución; el uso comercial debe respetar ambas.
+- Solo cubre español y alemán; no hay soporte documentado para otras lenguas.
+- La calidad y los sesgos de las voces dependen de los datasets originales (Thorsten-Voice para alemán, Kokoro v1.0 para español); no se documentan evaluaciones de sesgo.
+- El modelo de hablante está entrenado en VoxCeleb (predominantemente inglés) y puede degradarse con acentos o condiciones acústicas distintas; no debe usarse como único factor de autenticación.
+- El TTS requiere un front-end de fonemización (eSpeak NG/misaki) que no se incluye en el repositorio; una integración incorrecta del G2P afecta a la pronunciación.
+- No hay benchmarks publicados ni métricas de calidad (MOS, EER) en la información disponible, lo que limita la evaluación objetiva.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; su madurez y soporte comunitario son limitados.
+- La fecha de creación indicada (2026-10-04) es posterior a la de esta ficha; conviene verificar la vigencia de los enlaces y pesos antes de usarlo en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DocXAssist/voices
+- Repositorio Hugging Face: https://huggingface.co/DocXAssist/voices
 - Aplicación DocXAssist: https://docxassist.com
 - Kokoro-82M (hexgrad): https://huggingface.co/hexgrad/Kokoro-82M
 - Kokoro-82M v1.0 ONNX (onnx-community): https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
-- Thorsten-Voice Kokoro (ajuste fino alemán): https://huggingface.co/Thorsten-Voice/Kokoro
+- Thorsten-Voice/Kokoro: https://huggingface.co/Thorsten-Voice/Kokoro
 - Receta kikiri-tts: https://github.com/semidark/kikiri-tts
+- WeSpeaker: https://github.com/wenet-e2e/wespeaker
+- Exportación ONNX de sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models
 - misaki (G2P): https://github.com/hexgrad/misaki
+- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/

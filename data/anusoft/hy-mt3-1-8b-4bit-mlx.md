@@ -2,56 +2,57 @@
 
 ## Resumen
 
-Hy-MT3-1.8B-4bit-mlx es una conversion al formato MLX con cuantizacion de 4 bits del modelo de traduccion multilingue tencent/Hy-MT3-1.8B, desarrollado originalmente por Tencent. El repositorio lo mantiene el usuario anusoft y su unico aporte es el cambio de formato de pesos: el modelo, la arquitectura y los datos de entrenamiento son integramente del autor original. Con 1.791.080.448 parametros y un tamano de repositorio de aproximadamente 1 GB, esta pensado para ejecutar traduccion automatica en hardware Apple Silicon mediante la libreria mlx-lm.
+Hy-MT3-1.8B-4bit-mlx es una conversión a formato MLX con cuantización de 4 bits del modelo de traducción multilingüe tencent/Hy-MT3-1.8B, publicada por el usuario anusoft. El modelo original lo desarrolla Tencent y está orientado a traducción automática entre inglés, chino y tailandés, además de otros idiomas. Esta versión no modifica los pesos más allá del cambio de formato y precisión: el objetivo es permitir la inferencia eficiente en hardware Apple Silicon mediante la librería mlx-lm.
 
-El modelo cubre traduccion entre ingles, chino y tailandes (y combinaciones entre ellos), con pipeline declarado de traduccion. Su relevancia practica esta en que permite desplegar un traductor de calidad razonable en un portatil o Mac de sobremesa con memoria unificada modesta, sin GPU dedicada y sin depender de servicios en la nube.
+La relevancia de esta ficha radica en que ofrece una alternativa ligera (aproximadamente 1 GB de pesos) para tareas de traducción en local, con un consumo de memoria medido de unos 1,4 GB y velocidades de entre 49 y 73 tokens por segundo en un Apple M1 Max. El modelo base emplea la arquitectura hunyuan_v1_dense, según la etiqueta del repositorio, y está publicado bajo licencia Apache-2.0.
 
-La model card reporta mediciones propias de chrF sobre 100 frases de google/wmt24pp que situan a esta conversion por delante de translategemma-4b-it 4-bit (MLX) en las seis direcciones evaluadas, con menor consumo de memoria pico y mayor velocidad. Se trata de una muestra pequena con una sola metrica automatica, por lo que los datos deben interpretarse como indicativos.
+No se dispone de información detallada sobre el entrenamiento del modelo original en la documentación proporcionada; la model card de esta conversión remite a la del modelo base para la lista completa de idiomas y los formatos de prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | hunyuan_v1_dense (transformer denso, segun tag del repositorio) |
-| Parametros totales | 1.791.080.448 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | hunyuan_v1_dense (según etiqueta del repositorio) |
+| Parametros totales | 1.8B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX); el modelo base admite otras conversiones via mlx_lm |
-| Idiomas soportados | multilingual, en, zh, th |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (4-bit) |
+| Tipos de cuantizacion | 4-bit (MLX) |
+| Idiomas soportados | multilingüe; en, zh, th confirmados en etiquetas |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base tencent/Hy-MT3-1.8B emplea una arquitectura transformer densa identificada en los tags como hunyuan_v1_dense, con aproximadamente 1.800 millones de parametros. Esta conversion mantiene esa arquitectura intacta y solo aplica cuantizacion de 4 bits con la herramienta de conversion de mlx-lm (`python -m mlx_lm convert --hf-path tencent/Hy-MT3-1.8B --mlx-path <out> -q --q-bits 4`).
+La información disponible indica que el modelo base emplea la arquitectura denominada hunyuan_v1_dense, un transformer denso de aproximadamente 1.800 millones de parámetros. Esta conversión concreta no aporta detalles sobre el proceso de entrenamiento del modelo original: no se especifican el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo original uso RLHF, DPO u otras tecnicas de alineacion; la model card de esta conversion remite a la del modelo fuente para esos detalles. Tampoco se documentan innovaciones tecnicas especificas de decodificacion o atencion mas alla de la propia conversion a MLX. La unica aportacion tecnica verificable de este repositorio es la cuantizacion a 4 bits y su empaquetado para inferencia en Apple Silicon.
+La única innovación técnica documentada en este repositorio es la conversión a MLX con cuantización de 4 bits, realizada mediante el comando `mlx_lm convert` con `--q-bits 4`. No se describen técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Traduccion automatica multilingue entre ingles, chino y tailandes, en ambas direcciones y en pares cruzados (th→zh, zh→th).
-- Generacion de texto condicionada por plantilla de chat (`apply_chat_template`) con instrucciones en lenguaje natural sobre el idioma destino y el formato de salida.
-- Salida controlada: la model card ejemplifica instrucciones para que el modelo devuelva solo la traduccion sin explicaciones adicionales.
-- Decodificacion greedy reproducible con temperatura 0.0, adecuada para tareas de traduccion donde se busca determinismo.
-- Ejecucion local en Apple Silicon mediante mlx-lm, sin necesidad de GPU dedicada.
-- Soporte de cuantizacion adicional o conversion a otros formatos partiendo del modelo base (no incluido en este repositorio).
-- No se documentan capacidades de tool calling, razonamiento multi-paso, vision ni audio en la informacion disponible.
+- Traducción automática multilingüe, con pares confirmados en→th, en→zh, th→en, zh→en, th→zh y zh→th.
+- Generación de texto condicionada por plantilla de chat (chat template) para tareas de traducción.
+- Salida controlada mediante instrucciones de prompt: la model card muestra un ejemplo en el que se pide únicamente el resultado traducido, sin explicaciones adicionales.
+- Soporte de decodificación greedy y muestreo con temperatura configurable a través de mlx-lm.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documentan capacidades de visión ni de audio.
+- No se documenta un modo de razonamiento explícito (thinking mode).
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica en local: el modelo puede traducir manuales o README del ingles al chino o al tailandes en un Mac, sin enviar contenido propietario a servicios externos, gracias a su ejecucion offline con mlx-lm.
-- Localizacion de interfaz de usuario y cadenas de producto: con decodificacion greedy y una instruccion de "solo salida traducida", encaja en pipelines que necesitan respuestas deterministas y formato limpio para su insercion directa en ficheros de recursos.
-- Atencion al cliente multilingue en el borde: puede integrarse en una aplicacion de escritorio o servicio local para traducir mensajes entrantes en ingles, chino o tailandes antes de que los procese un agente humano o un sistema posterior.
-- Procesamiento de contenido en dispositivos Apple: al ocupar aproximadamente 1,4 GB de memoria pico y alcanzar 38-64 tok/s en un M1 Max, es viable en portatiles para traducir articulos, correos o notas de forma interactiva.
-- Preprocesamiento de corpus para investigacion: util para generar traducciones preliminares de conjuntos de datos en-wmt o similares antes de una revision humana, especialmente en pares con poca cobertura de herramientas comerciales como th↔zh.
-- Prototipado de sistemas de traduccion en cadena: sirve como componente traductor dentro de pipelines mas amplios (transcripcion, traduccion, sintesis) en entornos de desarrollo sobre macOS, donde MLX ofrece integracion nativa con el hardware.
-- Evaluacion comparativa de cuantizaciones: al existir el modelo base en otros formatos, este repositorio permite medir la perdida de calidad de la cuantizacion 4-bit frente a precision completa en tareas de traduccion.
+- Traducción local en equipos Apple Silicon: el modelo se carga con mlx-lm y permite traducir texto entre inglés, chino y tailandés sin conexión a servicios externos, con un consumo medido de aproximadamente 1,4 GB de memoria.
+- Traducción de documentación técnica en→zh: adecuado para equipos que necesitan versiones en chino de manuales o guías, con la ventaja de que el modelo acepta instrucciones para limitar la salida al texto traducido.
+- Localización de contenido en tailandés: para productos o sitios web dirigidos al mercado tailandés, el modelo ofrece una calidad medida superior a la alternativa comparada en la model card (chrF 47,8 frente a 42,3 en en→th).
+- Preprocesamiento de datos multilingües: traducción por lotes de corpus en inglés, chino o tailandés para construir datasets paralelos o normalizar textos antes de otras tareas de procesamiento.
+- Asistentes de traducción en aplicaciones de escritorio para macOS: al ejecutarse sobre MLX, puede integrarse en herramientas nativas de Apple sin depender de GPU dedicadas.
+- Traducción bidireccional en atención al cliente: para conversaciones entre usuarios tailandeses o chinos y agentes que operan en inglés, con la posibilidad de fijar temperatura 0 para respuestas deterministas.
+- Evaluación y prototipado de sistemas de traducción: al ser una conversión ligera del modelo base, sirve para comparar calidades y latencias antes de desplegar versiones de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones de chrF (sacrebleu, mayor es mejor) sobre 100 frases de google/wmt24pp, con decodificacion greedy en un Apple M1 Max, mlx-lm 0.32.2 y mlx 0.32.5. El autor advierte que es una muestra pequena y una sola metrica automatica.
+Los datos de la model card corresponden a chrF (sacrebleu, mayor es mejor) sobre 100 frases de google/wmt24pp, decodificación greedy, en un Apple M1 Max con mlx-lm 0.32.2 / mlx 0.32.5. La propia autora advierte que la muestra es pequeña y la métrica única, por lo que deben tratarse como indicativos.
 
-| Direccion | translategemma-4b-it 4-bit (MLX) | este modelo |
+| Direccion | translategemma-4b-it 4-bit (MLX) | Hy-MT3-1.8B-4bit-mlx |
 |---|---|---|
 | en→th | 42,3 | 47,8 |
 | en→zh | 29,7 | 35,5 |
@@ -60,45 +61,43 @@ La model card incluye mediciones de chrF (sacrebleu, mayor es mejor) sobre 100 f
 | th→zh | 20,8 | 25,1 |
 | zh→th | 37,7 | 41,4 |
 | Memoria pico | ~2,6 GB | ~1,4 GB |
-| Velocidad | 16-24 tok/s | 38-64 tok/s |
+| Velocidad (equipo inactivo, 10 frases) | 25–32 tok/s | 49–73 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BLEU en WMT oficial) en la informacion disponible. Las cifras de chrF anteriores son las unicas aportadas y no se midieron en iPhone ni iPad.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 1,4 GB de memoria pico en inferencia 4-bit, segun la medicion del autor en un M1 Max.
-- Hardware objetivo: Apple Silicon con memoria unificada; el autor midio en M1 Max y no verifico en iPhone ni iPad.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica directamente, ya que el formato MLX esta orientado a Apple Silicon; para CUDA habria que reconvertir el modelo base.
-- Cabe en equipos consumer Apple: si, con holgura en cualquier Mac con al menos 8 GB de memoria unificada, dado el consumo de ~1,4 GB.
-- Despliegue: mlx-lm (libreria declarada); otras opciones como llama.cpp, Ollama, vLLM o TGI requeririan convertir el modelo base a GGUF u otro formato, no incluido en este repositorio.
-- Rendimiento: 38-64 tok/s en M1 Max con decodificacion greedy, frente a 16-24 tok/s de la alternativa comparada.
+- VRAM/memoria unificada estimada: aproximadamente 1,4 GB en pico según la medición de la model card en Apple M1 Max.
+- GPU recomendadas: hardware Apple Silicon (M1 Max medido); no se documentan pruebas en GPU NVIDIA.
+- Cabe en GPUs de consumo: sí, en equipos Apple Silicon con memoria unificada; no se documenta compatibilidad con GPUs de consumo NVIDIA en esta conversión MLX.
+- Opciones de despliegue: mlx-lm (librería indicada en la model card). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput estimados: 49–73 tok/s en Apple M1 Max con el equipo inactivo, según la medición de 10 frases.
+- No se ha medido en iPhone ni iPad, según la propia model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento (chrF, media de las 6 direcciones) |
+| Modelo | Parametros | Contexto | chrF en→th (medido) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Hy-MT3-1.8B-4bit-mlx (este) | 1,8 B | no disponible | Apache-2.0 | MLX 4-bit | ~41,1 |
-| translategemma-4b-it 4-bit (MLX) | 4 B (aprox., segun nombre) | no disponible | no disponible | MLX 4-bit | ~36,6 |
-| tencent/Hy-MT3-1.8B (base) | 1,8 B | no disponible | Apache-2.0 | safetensors | no disponible en esta ficha |
+| Hy-MT3-1.8B-4bit-mlx | 1.8B | no disponible | 47,8 | Apache-2.0 | MLX 4-bit |
+| translategemma-4b-it 4-bit (MLX) | 4B | no disponible | 42,3 | no disponible | MLX 4-bit |
+| tencent/Hy-MT3-1.8B (original) | 1.8B | no disponible | no disponible | Apache-2.0 | safetensors |
 
-La comparativa se limita a los dos modelos medidos por el autor; no se dispone de datos de otros traductores comparables (por ejemplo, NLLB o M2M-100) en la informacion proporcionada.
+La comparación se limita a los datos aportados en la model card; no se dispone de información sobre otros modelos de traducción comparables.
 
 ## Limitaciones y advertencias
 
-- La evaluacion se basa en 100 frases de un unico dataset y una sola metrica automatica (chrF); no hay validacion con evaluadores humanos ni con BLEU/COMET en WMT oficial.
-- El modelo solo cubre de forma declarada ingles, chino y tailandes; no se garantiza calidad en otros idiomas pese a la etiqueta "multilingual".
-- No se documenta la longitud de contexto soportada, lo que impide planificar su uso en documentos largos sin pruebas previas.
-- Al ser una cuantizacion 4-bit, es esperable cierta perdida de calidad frente al modelo base en precision completa; el autor no cuantifica esa diferencia.
-- Riesgo de alucinacion y de anadir explicaciones o contenido no solicitado si no se usa una instruccion estricta de salida; el ejemplo de la model card insiste en limitar la respuesta a la traduccion.
-- Sesgos: no se documentan sesgos conocidos del modelo base ni de esta conversion.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar la model card del modelo original por si anade condiciones adicionales sobre datos de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion comunitaria independiente.
-- No verificado en iPhone ni iPad; el rendimiento medido corresponde a un unico equipo (M1 Max).
+- La evaluación se basa en 100 frases y una única métrica automática (chrF), por lo que los resultados son indicativos y no concluyentes.
+- No se documentan sesgos conocidos del modelo base ni del proceso de conversión.
+- Riesgo de alucinación inherente a los modelos generativos; la model card recomienda instruir al modelo para que solo emita la traducción, lo que sugiere que puede añadir explicaciones si no se controla el prompt.
+- La lista completa de idiomas soportados no se detalla en esta conversión; solo se confirman en, zh y th en las etiquetas.
+- La longitud de contexto no está documentada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se recomienda consultar la model card del modelo base para condiciones adicionales.
+- Esta conversión solo cambia el formato de pesos; cualquier limitación del modelo original se hereda.
+- No se ha validado en dispositivos móviles Apple (iPhone, iPad).
+- El recuento de parámetros figura como no verificado en la información del repositorio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/anusoft/Hy-MT3-1.8B-4bit-mlx
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B
-- Dataset de evaluacion: https://huggingface.co/datasets/google/wmt24pp
-- Libreria de inferencia: mlx-lm (https://github.com/ml-explore/mlx-lm)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Dataset de evaluación: https://huggingface.co/datasets/google/wmt24pp

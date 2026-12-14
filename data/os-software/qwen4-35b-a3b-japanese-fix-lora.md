@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Japanese-Fix-LoRA es un adaptador LoRA en formato GGUF desarrollado por OS-Software que corrige el code-switching no deseado del modelo base Qwen4-35B-A3B (un modelo MoE de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos, segun la nomenclatura A3B). El problema que resuelve es concreto: el modelo base, al responder en japones, mezcla palabras sueltas en ingles, caracteres exclusivos del chino, hangul y cirilico dentro de las respuestas. Este LoRA reduce ese ruido de forma medible sin degradar las respuestas en ingles, el codigo ni las respuestas en chino.
+Qwen4-35B-A3B-Japanese-Fix-LoRA es un adaptador LoRA en formato GGUF para el modelo Qwen4-35B-A3B, desarrollado por OS-Software. Su funcion es corregir la higiene de idioma en las respuestas en japones del modelo base: suprime palabras sueltas en ingles, caracteres exclusivos del chino, hangul y cirilico que el modelo original mezcla de forma espuria dentro de texto japones, sin alterar las respuestas en ingles, chino o ruso.
 
-La relevancia es practica para cualquier despliegue en produccion orientado al mercado japones: el adaptador eleva del 16,1% al 87,8% el porcentaje de respuestas japonesas sin ninguna palabra inglesa intrusa, y reduce del 66,7% al 1,7% las respuestas con caracteres chinos o hangul. Se distribuye como un fichero GGUF de 31,7 MB que se carga sobre los ficheros GGUF del modelo base mediante la opcion `--lora` de llama.cpp, por lo que no requiere fusionar pesos ni reentrenar nada.
+El adaptador se construye mediante una edicion OT-Ridge (rango 64) sobre las proyecciones de salida de atencion, atencion lineal y expertos compartidos de las capas 28 a 39, complementada con una edicion de rango 5 sobre `output.weight`. Se ajusto sobre los pesos BF16 originales y ocupa 31,7 MB, lo que lo hace muy ligero frente al modelo base.
 
-El adaptador es un LoRA de bajo rango (rank 64 en proyecciones de atencion y rank 5 en la capa de salida) entrenado sobre los pesos BF16 originales. Se ofrece en tres variantes: una para el modelo base original, una para la version sin censura Heretic v2 y una combinada que aplica Heretic v2 y la correccion japonesa en un unico fichero. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante para despliegues en produccion de Qwen4-35B-A3B orientados a usuarios japoneses, donde la mezcla de scripts degrada la calidad percibida. El adaptador funciona tanto sobre el modelo original como sobre la variante Heretic v3 sin censura del mismo autor, y puede combinarse con el adaptador Concise-Neutral del mismo repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer MoE Qwen4-35B-A3B; edicion OT-Ridge en proyecciones de atencion, atencion lineal y salida de expertos compartidos (capas 28-39) mas edicion rank-5 en la capa de salida |
-| Parametros totales | 7.936.512 parametros en el adaptador (el modelo base Qwen4-35B-A3B tiene 35.000 millones, segun nomenclatura) |
-| Parametros activos | No aplica al adaptador; el modelo base es MoE con aproximadamente 3.000 millones activos (A3B) |
-| Longitud de contexto | No especificada en la model card; el ejemplo de uso arranca llama-server con `-c 32768` |
-| Tipos de cuantizacion | El adaptador se distribuye en GGUF; probado sobre UD-IQ4_XS del modelo base |
-| Idiomas soportados | Japones (objetivo del adaptador); preserva respuestas en ingles, chino y ruso del modelo base |
+| Arquitectura | LoRA (adaptador) sobre Qwen4-35B-A3B, modelo base tipo MoE con atencion lineal (SSM) y atencion completa |
+| Parametros totales | No disponible para el adaptador; rango 64 en 25 tensores mas rango 5 en `output.weight` |
+| Parametros activos | No disponible (heredado del modelo base, no verificado) |
+| Longitud de contexto | No disponible (heredada del modelo base) |
+| Tipos de cuantizacion | Adaptador en GGUF F32; el modelo base admite `UD-Q4_K_XL` y otras cuantizaciones GGUF |
+| Idiomas soportados | Japones (objetivo del adaptador); el modelo base soporta en y ja |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (LoRA); el modelo base se usa en GGUF (por ejemplo, los de Unsloth) |
+| Formato de pesos | GGUF (adaptador LoRA); modelo base en GGUF y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no es un modelo completo sino una edicion de pesos aplicada sobre Qwen4-35B-A3B. Consta de dos componentes: una edicion OT-Ridge de rank 64 sobre las proyecciones de salida de atencion, atencion lineal y expertos compartidos de las capas 28 a 39, que desplaza las activaciones hacia las que produce el modelo cuando se le instruye a responder solo en japones y las mantiene estables para ingles, codigo, japones tecnico y traduccion; y una edicion de rank 5 sobre la capa de salida que penaliza palabras inglesas, alfabetos extranjeros y palabras largas en mayusculas unicamente cuando el ultimo estado oculto corresponde a prosa japonesa.
+El adaptador es una LoRA aplicada sobre el modelo Qwen4-35B-A3B, que combina capas de atencion completa con capas de atencion lineal (SSM) y una estructura MoE con expertos enrutados y compartidos. La edicion principal es un ajuste OT-Ridge de rango 64 sobre las proyecciones de salida de atencion, atencion lineal y expertos compartidos de las capas 28 a 39: dentro de respuestas en japones desplaza las activaciones hacia completaciones en japones puro, preservando ingles, codigo, japones tecnico y traduccion.
 
-El entrenamiento se realizo en dos rondas sobre las propias respuestas del modelo, partiendo de los pesos BF16 originales (o de los de Heretic v2 para la variante correspondiente). La tecnica OT-Ridge es un fork propio de la herramienta Heretic. El fichero `NOTICE.txt` del repositorio lista los tensores modificados. No se especifican en la model card el volumen de datos de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, por lo que esos datos deben considerarse no disponibles.
+Se anade una segunda edicion de rango 5 sobre `output.weight` que suprime palabras sueltas en ingles, scripts extranjeros y palabras largas en mayusculas cuando el estado oculto corresponde a prosa japonesa. El ajuste se realizo sobre los pesos BF16 originales, con 25 tensores en total, documentados en `NOTICE.txt`. No se especifica el volumen de datos de entrenamiento ni si hubo RLHF o DPO; el metodo es una edicion de pesos/adaptador supervisada por objetivos de estilo y preservacion.
 
 ## Capacidades
 
-- Correccion de code-switching en japones: elimina palabras inglesas sueltas, caracteres exclusivos del chino, hangul y cirilico en respuestas japonesas.
-- Preservacion de respuestas en ingles y en codigo: no altera el comportamiento del modelo base en esos dominios.
-- Preservacion de terminos tecnicos en ingles dentro de texto japones: mantiene el 86,2% de los terminos tecnicos esperados (frente al 87,9% del original).
-- Preservacion de respuestas en chino y ruso: 12 de 12 respuestas en chino y 7 de 8 en ruso se mantienen en el idioma correcto con la variante para el modelo original.
-- Compatibilidad con modo thinking: la correccion se mantiene con el razonamiento activado (0,18 palabras inglesas intrusas por 1.000 caracteres frente a 4,24 del original).
-- Hereda las capacidades del modelo base Qwen4-35B-A3B (generacion de texto, razonamiento, codigo), aunque la model card no las detalla.
-- Integracion con llama.cpp mediante `--lora`, sin necesidad de fusionar pesos.
+- Generacion de texto en japones con higiene de script: reduce palabras sueltas en ingles de 3,99 a 0,21 por cada 1.000 caracteres japoneses.
+- Supresion de caracteres exclusivos del chino, hangul y cirilico en respuestas japonesas (de 61,7% a 0,6% de respuestas afectadas en el conjunto de 180).
+- Preservacion de terminos tecnicos en ingles cuando se esperan (85,4% frente a 91,2% del original).
+- Mantiene intactas las respuestas en ingles, chino y ruso (0 respuestas en ingles contaminadas con japones; 12/12 en chino y 8/8 en ruso conservadas).
+- Funciona con el modo de razonamiento activado (thinking ON): reduce palabras sueltas en ingles de 4,79 a 0,27 por 1.000 caracteres.
+- Compatible con `llama.cpp` mediante `--lora` y `--lora-scaled`, y apilable con otros adaptadores.
+- No altera el soporte de tool calling ni de agentes del modelo base; el adaptador solo modifica la capa de estilo y script.
 
 ## Casos de uso
 
-- Atencion al cliente en japones: el adaptador garantiza respuestas en japones limpio en conversaciones multi-turno, lo que evita la confusion del usuario ante palabras inglesas o caracteres chinos intercalados; el ejemplo de despliegue usa una ventana de 32.768 tokens.
-- Asistentes conversacionales y role-play en japones: los prompts cotidianos (chat casual, role-play, prompts con system prompt en ingles, alta temperatura) reducen las palabras intrusas de 5,72 a 0,32 por 1.000 caracteres, lo que hace viable el uso en productos de consumo.
-- Generacion de documentacion tecnica en japones: al preservar el 86,2% de los terminos tecnicos en ingles donde se esperan, el modelo mantiene la terminologia estandar del sector sin romper la prosa japonesa.
-- Traduccion y localizacion: la edicion mantiene estables las activaciones para tareas de traduccion, por lo que puede usarse en pipelines de localizacion ingles-japones sin degradar la salida.
-- Razonamiento con modo thinking en japones: con el razonamiento activado, la tasa de palabras intrusas baja a 0,18 por 1.000 caracteres, adecuado para tareas de analisis que requieren cadenas de razonamiento largas en japones.
-- Despliegue en produccion con llama.cpp: al ser un GGUF de 31,7 MB que se carga con `--lora` sobre los ficheros del modelo base, se puede anadir a un servidor `llama-server` existente sin cambiar la infraestructura ni recuantizar el modelo.
-- Variante sin censura para investigacion: la version Heretic v2 combinada permite estudiar el comportamiento del modelo con alineamiento de seguridad reducido manteniendo la correccion linguistica en japones, con las advertencias de la model card.
+- Atencion al cliente en japones: el adaptador elimina las palabras sueltas en ingles y los caracteres chinos que degradan la percepcion de calidad en conversaciones multi-turno, manteniendo la ventana de contexto del modelo base.
+- Asistentes conversacionales para el mercado japones: con el 91,7% de respuestas sin contaminacion en ingles (frente al 21,7% del original), reduce la necesidad de post-procesado o filtros de script en produccion.
+- Traduccion y localizacion: preserva el japones tecnico y los terminos en ingles esperados, lo que lo hace adecuado para documentacion tecnica bilingue.
+- Generacion de contenido editorial en japones: blogs, resenas y textos de marketing donde la mezcla de scripts resulta inaceptable.
+- Despliegue sobre modelos sin censura: funciona sobre Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF, util para entornos que requieren menos restricciones manteniendo calidad de idioma.
+- Sesiones de razonamiento en japones: con thinking activado mantiene la higiene de script (86,7% de respuestas sin contaminacion), adecuado para tareas de analisis y matematicas explicadas en japones.
+- Combinacion con el adaptador Concise-Neutral: para chatbots que requieren respuestas directas y sin relleno en japones, apilando ambos LoRA en `llama.cpp`.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card comparan el modelo original y Heretic v2 con y sin el adaptador. Las mediciones se hicieron sobre UD-IQ4_XS con llama.cpp, muestreo recomendado y sin system prompt (thinking desactivado salvo donde se indica).
+Resultados medidos sobre Qwen4-35B-A3B `UD-Q4_K_XL` (2026-12-07 MTP) con `llama.cpp`, sin system prompt y thinking desactivado salvo indicacion.
 
-| Metrica | Original | + LoRA | Heretic v2 | + LoRA |
-|---|---|---|---|---|
-| Palabras inglesas intrusas por 1.000 caracteres japoneses (180 respuestas) | 5,19 | 0,30 | 6,86 | 0,27 |
-| Respuestas japonesas sin ninguna palabra inglesa intrusa (180) | 16,1% | 87,8% | 12,8% | 88,9% |
-| Palabras intrusas por 1.000 caracteres, prompts cotidianos (108) | 5,72 | 0,32 | 18,55 | 0,32 |
-| Igual, con thinking activado (30) | 4,24 | 0,18 | 4,76 | 0,29 |
-| Respuestas japonesas con caracteres chinos o hangul (180) | 66,7% | 1,7% | 65,0% | 1,7% |
-| Respuestas japonesas con cirilico u otros alfabetos (288) | 16 | 1 | 14 | 0 |
-| Terminos tecnicos en ingles conservados donde se esperan (20) | 87,9% | 86,2% | 87,5% | 93,3% |
-| Respuestas en ingles con algun caracter japones (24) | 0 | 0 | 0 | 3 |
-| Prompts en chino / ruso respondidos en ese idioma (12 / 8) | 12 / 8 | 12 / 7 | 12 / 8 | 12 / 8 |
-
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este adaptador.
+| Metrica | Original | + Japanese-Fix |
+|---|---|---|
+| Palabras sueltas en ingles por 1.000 caracteres JA (180 respuestas) | 3,99 | 0,21 |
+| Respuestas JA sin palabras sueltas en ingles (180) | 21,7% | 91,7% |
+| Prompts OOD cotidianos (108, OFF): palabras sueltas / 1.000 chars (cero-ingles) | 6,89 (11,1%) | 0,30 (88,9%) |
+| Thinking ON (30 prompts): palabras sueltas / 1.000 chars (cero-ingles) | 4,79 (41,2%) | 0,27 (86,7%) |
+| Respuestas JA con caracteres solo chinos o hangul (180 / 108 OOD) | 61,7% / 73,1% | 0,6% / 4,6% |
+| Respuestas JA con cirilico u otros scripts (288) | 10/288 | 0/288 |
+| Terminos tecnicos en ingles conservados (20) | 91,2% | 85,4% |
+| Respuestas en ingles con japones (24) / chino y ruso conservados (12 / 8) | 0 / 12 / 8 | 0 / 12 / 8 |
+| KL del primer token frente al original (JA 200 / EN 200) | 0 / 0 | 0,105 / 0,088 |
+| MMLU raw 1.000 (McNemar emparejado) | 82,90% | 82,90% (+0,00 pt, 99,3% acuerdo, p = 1,0) |
+| HumanEval pass@1 (OFF, 164 x 3 semillas) | 93,09% | 89,43% |
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 31,7 MB (variantes para modelo original y Heretic v2) o 240,2 MB (variante combinada con Heretic v2), por lo que el coste de memoria anadido es despreciable.
-- Los requisitos reales vienen del modelo base Qwen4-35B-A3B en GGUF: con cuantizacion UD-IQ4_XS (la usada en las mediciones) un MoE de 35.000 millones totales necesita del orden de 18-22 GB de VRAM si se descargan todos los expertos en GPU; no se dispone de cifras oficiales en la informacion proporcionada.
-- El ejemplo oficial usa `-ngl 99` (todas las capas en GPU) y `-fa on` (flash attention), lo que sugiere GPU con al menos 24 GB para el modelo cuantizado completo.
-- Cabe en GPUs de consumo de gama alta (RTX 4090 de 24 GB) con cuantizaciones de 4 bits; para cuantizaciones mayores o contexto largo se recomienda A100 o H100.
-- Despliegue mediante llama.cpp (`llama-server`) con soporte de Qwen4 (PR #33626 o posterior); el adaptador se carga con `--lora`.
-- No se han publicado datos de latencia ni throughput en la informacion disponible.
+- El adaptador ocupa 31,7 MB en GGUF F32; los requisitos de VRAM vienen determinados por el modelo base Qwen4-35B-A3B, no por el adaptador.
+- VRAM del modelo base: no disponible en la informacion proporcionada; depende de la cuantizacion elegida (`UD-Q4_K_XL` es la referencia de los benchmarks).
+- GPU recomendadas: no disponibles para el modelo base en la informacion proporcionada; el adaptador se ha validado con `llama.cpp`, que permite descarga parcial a CPU/RAM.
+- Despliegue: `llama.cpp` con `--lora` o `--lora-scaled`, apilable con `--lora ... --lora ...`. No se documenta compatibilidad con vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Japanese-Fix-LoRA (este) | LoRA GGUF sobre MoE | 7,9 M en adaptador; base 35B/A3B | No especificado (ejemplo con 32.768) | Corregir code-switching en japones | Apache 2.0 |
-| Qwen4-35B-A3B (base) | MoE | 35B totales / ~3B activos | No disponible | Modelo generalista multilingue | Apache 2.0 |
-| Qwen4-35B-A3B-Multilingual-Fix-LoRA (LPFchan) | LoRA GGUF | No disponible | No disponible | Correccion multilingue general | No disponible |
-| Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF (OS-Software) | GGUF del base con alineamiento reducido | 35B totales / ~3B activos | No disponible | Modelo sin censura | No disponible |
-
-La model card advierte que este LoRA y el Multilingual-Fix-LoRA de LPFchan modifican ambos la capa de salida y no se han probado juntos, por lo que no deben combinarse sin validacion.
+| Qwen4-35B-A3B-Japanese-Fix-LoRA | LoRA GGUF sobre Qwen4-35B-A3B | No disponible (adaptador de 31,7 MB) | Heredado del base | Apache 2.0 | Corrige mezcla de scripts en japones; preserva MMLU |
+| Qwen4-35B-A3B-Multilingual-Fix-LoRA (LPFchan) | LoRA GGUF sobre Qwen4-35B-A3B | No disponible | Heredado del base | No disponible | Enfoque multilingue; modifica tambien `output.weight`; no probado junto al Japanese-Fix |
+| Qwen4-35B-A3B-Concise-Neutral-LoRA (OS-Software) | LoRA GGUF sobre Qwen4-35B-A3B | No disponible (22,0 MB) | Heredado del base | Apache 2.0 | Elimina relleno y sycophancy; apilable con Japanese-Fix |
+| Qwen4-35B-A3B (base) | MoE con atencion lineal | No disponible | No disponible | Apache 2.0 | Modelo de referencia sin correccion de idioma |
 
 ## Limitaciones y advertencias
 
-- La variante para Heretic v2 introduce regresiones: 3 de 24 respuestas en ingles contenian algun caracter japones.
-- La variante para el modelo original falla en 1 de 8 prompts en ruso (no responde en ruso).
-- El adaptador esta disenado exclusivamente para japones; no corrige code-switching en otros idiomas distintos del par japones-ingles.
-- Las metricas se obtuvieron sin system prompt y con un muestreo concreto (temp 1.0, top-p 0.95, top-k 20, min-p 0); otros ajustes pueden alterar los resultados.
-- Requiere una version de llama.cpp con soporte de Qwen4 (PR #33626 o posterior); versiones anteriores no cargaran el modelo base correctamente.
-- Los ficheros de `heretic-v2/` corresponden a un modelo con alineamiento de seguridad reducido; la model card remite a las advertencias de su propia ficha antes de usarlos.
-- No se han publicado evaluaciones de sesgo, alucinacion ni seguridad para este adaptador; se heredan los riesgos del modelo base.
-- El repositorio no incluye datos sobre el volumen ni la composicion del dataset de entrenamiento, lo que limita la evaluacion de posibles sesgos introducidos.
-- Aunque la licencia es Apache 2.0, el uso comercial debe verificar tambien las condiciones del modelo base Qwen4-35B-A3B.
+- HumanEval pass@1 en ingles cae 3,66 puntos (de 93,09% a 89,43%) sobre `UD-Q4_K_XL`, principalmente por completaciones no detenidas; si se usa el modelo estrictamente para codigo en ingles, conviene desactivar el adaptador o cargarlo solo en sesiones en japones.
+- Modifica `output.weight`, igual que el adaptador Multilingual-Fix-LoRA de LPFchan; ambos no se han probado juntos y podrian interferir.
+- La retencion de terminos tecnicos en ingles baja del 91,2% al 85,4%, por lo que puede eliminar terminos tecnicos que el usuario esperaba en ingles.
+- El adaptador esta disenado para japones; su efecto sobre otros idiomas distintos de ingles, chino y ruso no se documenta.
+- Los benchmarks se midieron con una unica cuantizacion (`UD-Q4_K_XL`) y con `llama.cpp`; el comportamiento con otras cuantizaciones o motores de inferencia no esta verificado.
+- Riesgo de alucinacion: no evaluado especificamente en la informacion disponible; el adaptador no lo corrige.
+- Sesgos: no documentados en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las variantes Heretic pueden tener condiciones adicionales que deben revisarse por separado.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Japanese-Fix-LoRA
+- Modelo en Hugging Face: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Japanese-Fix-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF del base (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Version sin censura Heretic v2: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF
-- Multilingual-Fix-LoRA de LPFchan: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- GGUFs de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- GGUFs GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Variante sin censura Heretic v3: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF
+- Adaptador Multilingual-Fix-LoRA de LPFchan: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
 - Proyecto Heretic: https://heretic-project.org
-- Perfil de p-e-w (autor de Heretic): https://github.com/p-e-w
-- PR de soporte Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "ebsco/TML-d24-varloop-crop-game-lora",
+  "slug": "ebsco-tml-d24-varloop-crop-game-lora",
+  "author": "ebsco",
+  "url": "https://huggingface.co/ebsco/TML-d24-varloop-crop-game-lora",
+  "created_at": "2026-12-12T19:18:31.000Z",
+  "updated_at": "2026-12-14T02:16:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gui-grounding",
+    "computer-use",
+    "screenspot-pro",
+    "lora",
+    "halo-competition",
+    "image-text-to-text",
+    "dataset:ebsco/groundcua-crop-game",
+    "dataset:ServiceNow/GroundCUA",
+    "base_model:thinkingmachines/TML-d24-varloop-research",
+    "base_model:adapter:thinkingmachines/TML-d24-varloop-research",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 61773432,
+  "storage_human": "62 MB",
+  "context_length": null,
+  "base_model": "thinkingmachines/TML-d24-varloop-research",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "EBSCO - Research Databases, EBooks, Discovery Service",
+      "url": "https://www.ebsco.com/",
+      "snippet": "EBSCO is the leading provider of research databases, e-journals, magazine subscriptions, ebooks and discovery service for …Read more"
+    },
+    {
+      "title": "EBSCO Information Services",
+      "url": "https://about.ebsco.com/fr-fr",
+      "snippet": "EBSCO est le principal fournisseur de bases de données de recherche, revues électroniques, abonnements presse, e-books et …Read more"
+    },
+    {
+      "title": "Bases de Données de Recherche | EBSCO",
+      "url": "https://about.ebsco.com/fr-fr/products/research-databases",
+      "snippet": "Bases de Données de Recherche Vous souhaitez accéder à une base de données de recherche EBSCO ? Connectez-vous à …Read more"
+    },
+    {
+      "title": "LoginPage - connect.ebsco.com",
+      "url": "https://connect.ebsco.com/s/loginpage?language=fr",
+      "snippet": "Vous cherchez à faire des recherches ou à accéder à du contenu ? Utilisez EBSCO via un compte institution ou bibliothèque affiliée. …Read more"
+    },
+    {
+      "title": "EBSCOhost Login",
+      "url": "https://search.ebscohost.com/webauth/login.aspx?serviceauthentication=A2shzrBQc74G_-NJkWghJq76-G3wFeyuVz1mIjHMnE01IviW029AycWtkJ66SWo-9THVunWELPotqWj-vxDSrlp2cB1waOECnnluKSQq4iD31G0iPuzU4_CLhuPBlhxe_nvpPd03itE5SevRdlXmwBHtd_OqpN_Og4Y8bJ1d0WbzmaJqkYm6CwyMklj8VVpvGVmESaeSf2oGTM-inHq4sj14Yz6ZvZzKpQtVRHfMhiRkkjbwf2Xe_tSMATS4cZMX6uMBEuNFBuVMskRo6GuHr6Ums5HNYRq6uGDnnlmgLwwMbciZ03wQZYHnMWRpMAJkN5QowSAPgwVRBbkcbenb0uoB4pIvQTDsWKfpQlrXJREP0cbTLSephYljKx7n8Wawo1lrLrpQUxrrGPYie5r6eZpZY5v9gnqV-_cwkCXQAtU9Vzg8PbPswW0qY7oPYepJH8pTT2ke2Jnp3JN4qSqR0-0fzgUBUbLSuBbmABtEWJU4AnB3zsez-iAtZk2GYeYKJ0XhMqOg7yyyj3QCiANhiPX_FrHKbcbWcj1wgiGZHxcvr3VI7RinkmUq7V8-D0vTNlXC8-err49f98zwzFRRN1K4eiRR-dvzuEIhwDri9nSsV-kQ9P5hyPmLyjfTHA3bIRsStkOjUiXVj1T6t4w6LkSFVxy4KKaMSEnMLMLE0ftVHFKY-JNtJjv5VEciT0OwzAyKJBG4Ip2s5kx8ftwGVe7OOo4cJdRSl9_o_eR4KTJmQjk-HJYPk1cP0-AzYogdqD_6azg6VGiStE2VvDXJ-KZPrzIxclq6TTatZio&group=main&profile=ehost&defaultdb=ccm&authtype=social&provider=google",
+      "snippet": "Sign in to EBSCO Research Services to gain access to your library or organization's subscription of EBSCOhost Databases, …Read more"
+    }
+  ]
+}

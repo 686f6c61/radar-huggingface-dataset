@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-yo-openbible-low-epitran",
-  "renamed_at": "2026-11-17T04:05:54.481Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-yo-openbible-low-epitran",
+  "renamed_at": "2026-12-14T06:31:10.853Z",
   "benchmarks": [],
   "sources": []
 }

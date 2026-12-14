@@ -2,84 +2,98 @@
 
 ## Resumen
 
-El modelo `Mark-ZJTang/alam_plus_pi_metaworld_mt50` es un checkpoint de inferencia (paso 30.000) resultante del post-entrenamiento de la arquitectura ALAM + pi0 sobre el benchmark de robótica MetaWorld MT50. ALAM (Action Language Model) actúa como tokenizador de acciones continuas, mientras que pi0 es un modelo de política de visión-lenguaje-acción (VLA) desarrollado por Physical Intelligence. El autor, Mark-ZJTang, publica este checkpoint para reproducir la evaluación oficial en las 50 tareas de manipulación de MetaWorld, con un resultado reportado del 85,0% de éxito tras promediado macro por grupos de dificultad.
+ALAM + pi0 es un checkpoint de política robótica (visión-lenguaje-acción) obtenido tras un post-entrenamiento del modelo base pi0 sobre el benchmark MetaWorld MT50, publicado por el usuario Mark-ZJTang. El artefacto es un checkpoint Orbax de solo inferencia en el paso 30.000, pensado para reproducir la evaluación oficial del benchmark MetaWorld MT50 con 50 tareas y 10 episodios por tarea. No se trata de un modelo de lenguaje general, sino de un modelo de control motor que consume observaciones visuales y produce secuencias de acciones para brazos robóticos simulados.
 
-El modelo resuelve el problema de la manipulación robótica multi-tarea en simulación, ofreciendo una política entrenada que puede ejecutar las 50 tareas del benchmark con un brazo Sawyer virtual. Su relevancia radica en que demuestra la viabilidad de combinar un tokenizador de acciones (ALAM) con un modelo VLA (pi0) para lograr un rendimiento competitivo en un entorno estandarizado, y proporciona un punto de referencia reproducible para la comunidad. El checkpoint incluye los parámetros, metadatos y estadísticas de normalización necesarios para la inferencia, pero excluye el estado del optimizador, lo que lo limita a uso de evaluación.
+La relevancia del artefacto es doble: por un lado, documenta una configuración de evaluación concreta (horizonte de acción bruto de 6, horizonte efectivo de inferencia de 5, replanificación cada 5 pasos y posición de cámara `(0.71, 0.075, 0.70)`), y por otro reporta resultados medidos sobre el protocolo congelado de 50 tareas: 432/500 episodios exitosos (86,4 % ponderado por episodio) y 85,37 % de éxito tras media macro por dificultad en la ejecución con cámara en x=0,71. Una ejecución histórica con cámara en x=0,70 alcanzó 434/500 (86,8 %) y 85,0 % macro.
 
-La arquitectura concreta (número de parámetros, tipo de transformer, etc.) no se detalla en la información disponible, pero se sabe que el modelo se ejecuta con JAX y que el checkpoint pesa 12,1 GB. La configuración de inferencia especifica un horizonte de acción bruto de 6, un horizonte efectivo de 5, un paso de replanificación de 5 y una posición de cámara fija.
+El modelo se distribuye como repositorio JAX de 12,1 GB que incluye `params`, metadatos de checkpoint y estadísticas de normalización (`assets/metaworld_mt50/norm_stats.json`), excluyendo intencionadamente el `train_state` del optimizador. Comparte el tokenizador de acciones latentes `alam_pretrain_latent_action_tokenizer` con las evaluaciones de MetaWorld y LIBERO, lo que vincula este checkpoint al ecosistema de preentrenamiento ALAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ALAM + pi0 (VLA, basada en transformer; detalles internos no disponibles) |
+| Arquitectura | no disponible (política visión-lenguaje-acción derivada de pi0; sin detalle de capas en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint Orbax, presumiblemente en bf16/fp32, sin confirmar) |
-| Idiomas soportados | no disponible (modelo de robótica, no de lenguaje) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (horizonte de acción bruto 6, horizonte efectivo de inferencia 5, replanificación cada 5 pasos) |
+| Tipos de cuantizacion | no disponible (checkpoint Orbax en precisión nativa) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | Checkpoint Orbax (JAX) con `params`, `_CHECKPOINT_METADATA` y `assets/metaworld_mt50/norm_stats.json` |
+| Formato de pesos | Orbax (JAX), con `params`, `_CHECKPOINT_METADATA` y `norm_stats.json` |
+| Paso de entrenamiento | 30.000 |
+| Tamaño del repositorio | 12,1 GB |
+| Hardware de post-entrenamiento | 8 GPUs (contrato del recurso público) |
+| Hardware de inferencia | 1 GPU suficientemente grande e inactiva |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina ALAM, un tokenizador de acciones que discretiza comandos continuos de control, con pi0, un modelo de política de visión-lenguaje-acción que procesa observaciones visuales y produce acciones. El checkpoint corresponde a un post-entrenamiento (fine-tuning) sobre MetaWorld MT50, realizado con un contrato de recursos de 8 GPUs. No se especifican los datos de entrenamiento (número de tokens, composición del dataset) ni si se emplearon técnicas como RLHF o DPO. El tokenizador externo requerido es `metaworld_epoch19_step58216` del repositorio de modelos ALAM. El checkpoint está diseñado únicamente para inferencia, excluyendo el estado del optimizador.
+La model card no detalla la arquitectura interna más allá de identificar el modelo como una combinación de ALAM y pi0 post-entrenada para MetaWorld MT50. pi0 es un modelo de política robótica de tipo visión-lenguaje-acción; ALAM aporta el tokenizador de acciones latentes `alam_pretrain_latent_action_tokenizer`, compartido entre las evaluaciones de MetaWorld y LIBERO. El checkpoint publicado corresponde al paso 30.000 y es de solo inferencia: el `train_state` del optimizador se excluye deliberadamente, de modo que no es posible reanudar entrenamiento desde este artefacto sin reconstruir el estado.
+
+El post-entrenamiento se realizó con un contrato de recursos de 8 GPUs, mientras que la inferencia y la aceptación documentada en simulador requieren una única GPU suficientemente grande e inactiva. No se especifican en la información disponible el número de tokens, la composición del dataset, ni si hubo etapas de RLHF o DPO; tampoco se detallan innovaciones como decodificación especulativa o atención lineal. La configuración de evaluación sí está fijada: horizonte de acción bruto 6, horizonte efectivo de inferencia 5, paso de replanificación 5 y posición de cámara `(0.71, 0.075, 0.70)`.
 
 ## Capacidades
 
-- Ejecución de las 50 tareas de manipulación del benchmark MetaWorld MT50 en simulación (brazo Sawyer, mesa con objetos cotidianos).
-- Inferencia con replanificación: el modelo replanifica cada 5 pasos, con un horizonte de acción bruto de 6 y un horizonte efectivo de 5.
-- Post-entrenamiento específico para el entorno MetaWorld, con estadísticas de normalización incluidas en el checkpoint.
-- Soporte de evaluación reproducible mediante el protocolo congelado de 10 episodios por tarea.
-- No incluye capacidades de lenguaje natural, visión general, tool calling ni agentes conversacionales; es un modelo puramente de control robótico.
+- Control robótico de manipulación en el benchmark MetaWorld MT50 (50 tareas, 10 episodios por tarea).
+- Generación de secuencias de acciones a partir de observaciones visuales y del estado del entorno simulado.
+- Replanificación periódica cada 5 pasos con horizonte efectivo de inferencia de 5 acciones.
+- Uso de un tokenizador de acciones latentes compartido con la evaluación LIBERO, lo que facilita reutilizar infraestructura entre ambos entornos.
+- Inferencia en una sola GPU, lo que simplifica el despliegue en máquinas únicas frente a configuraciones multi-GPU.
+- Compatibilidad con el flujo de publicación y descarga del repositorio GitHub de ALAM (`download_huggingface.py`).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, multilingüismo, visión general, audio ni modo de razonamiento extendido; el alcance es exclusivamente robótico.
 
 ## Casos de uso
 
-- Evaluación de políticas de manipulación multi-tarea: el modelo sirve como referencia para comparar nuevos algoritmos en MetaWorld MT50, usando el protocolo estándar de 10 episodios por tarea.
-- Investigación en aprendizaje por refuerzo multi-tarea: permite estudiar la transferencia entre 50 tareas y el efecto de la replanificación en el rendimiento.
-- Desarrollo de sistemas de control en simulación: puede integrarse en pipelines de simulación para probar estrategias de manipulación antes de transferirlas a robots reales.
-- Benchmarking de arquitecturas VLA: al combinar ALAM y pi0, sirve como caso de estudio para evaluar el impacto del tokenizador de acciones en el rendimiento final.
-- Reproducción de resultados publicados: el checkpoint y el script de evaluación asociado permiten verificar el 85,0% de éxito reportado.
-- Entrenamiento de políticas de continuación: aunque el checkpoint es de inferencia, puede usarse como punto de partida para nuevos post-entrenamientos si se dispone del estado del optimizador (no incluido).
+- Reproducción de la evaluación MetaWorld MT50: descargar el checkpoint y el tokenizador con `download_huggingface.py` y ejecutar `evaluate_mt50.sh --gpu 0` para verificar los 432/500 episodios exitosos reportados con cámara en x=0,71.
+- Línea base para investigación en manipulación: sirve como referencia cuantitativa (86,4 % ponderado por episodio, 85,37 % macro por dificultad) contra la que comparar nuevas políticas o variantes de post-entrenamiento.
+- Estudio de sensibilidad a la cámara: la diferencia entre las ejecuciones con cámara en x=0,70 (434/500) y x=0,71 (432/500) permite analizar la robustez del modelo frente a pequeñas variaciones de calibración extrínseca.
+- Evaluación de tokenizadores de acciones latentes: al compartir tokenizador con LIBERO, el checkpoint permite estudiar la transferibilidad del espacio latente de acciones entre MetaWorld y otros entornos.
+- Despliegue en simulador con una sola GPU: útil en laboratorios con recursos limitados que necesitan ejecutar el protocolo completo sin un clúster de 8 GPUs.
+- Integración en pipelines de publicación de artefactos: el flujo de descarga y evaluación documentado en el repositorio GitHub facilita automatizar la validación de checkpoints antes de distribuirlos.
+- Análisis de curvas de éxito por dificultad: los resultados macro sobre los grupos Easy, Medium, Hard y Very-Hard permiten estudiar en qué franjas de dificultad se concentran los fallos.
 
 ## Benchmarks y rendimiento
 
-El modelo reporta resultados en el benchmark MetaWorld MT50, con el protocolo congelado de 10 episodios por tarea (500 episodios en total):
+| Ejecución | Configuración de cámara | Éxitos por episodio | Éxito ponderado por episodio | Éxito macro por dificultad |
+|---|---|---|---|---|
+| Histórica | x = 0,70 | 434/500 | 86,8 % | 84,98 % (reportado como 85,0 %) |
+| Actual | x = 0,71 | 432/500 | 86,4 % | 85,366883 % |
 
-| Metrica | Valor |
-|---|---|
-| Exitos por episodio | 434/500 |
-| Tasa de exito episodio ponderado | 86,8% |
-| Tasa de exito tras promediado macro (Easy/Medium/Hard/Very-Hard) | 84,98% (reportado como 85,0%) |
-
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es una política robótica y no un modelo de lenguaje general.
 
 ## Requisitos de hardware
 
-- El checkpoint pesa 12,1 GB, por lo que la VRAM mínima estimada para inferencia es de al menos 16 GB (considerando overhead de activaciones y buffers).
-- El post-entrenamiento se realizó con 8 GPUs, pero la inferencia requiere "una GPU suficientemente grande" según la documentación; no se especifica el modelo exacto.
-- Es probable que quepa en GPUs de consumo como RTX 4090 (24 GB) o RTX 4080 (16 GB), aunque no está confirmado.
-- Opciones de despliegue: al ser un checkpoint Orbax de JAX, puede ejecutarse con JAX nativo; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (orientados a modelos de lenguaje).
-- No se proporcionan datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 12,1 GB en disco, pero la model card no desglosa el tamaño de los parámetros ni el pico de memoria en GPU.
+- GPU recomendadas: no se especifican modelos concretos; la documentación indica únicamente "una GPU suficientemente grande e inactiva" para inferencia y aceptación en simulador.
+- GPU de consumo: no confirmado; no hay datos que permitan asegurar que quepa en tarjetas consumer como RTX 4090.
+- Post-entrenamiento: contrato de 8 GPUs según el recurso público de post-entrenamiento completo.
+- Opciones de despliegue: JAX con checkpoints Orbax; el flujo documentado usa scripts del repositorio GitHub de ALAM (`download_huggingface.py` y `evaluate_mt50.sh`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (políticas de robótica para MetaWorld MT50). La documentación no menciona alternativas como RT-1, RT-2, Octo o π0 original, ni proporciona datos de rendimiento de otros sistemas. Por tanto, la comparativa no está disponible.
+| Modelo | Parámetros | Contexto | Rendimiento en MetaWorld MT50 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ALAM + pi0 (este checkpoint) | no disponible | no disponible | 86,4 % ponderado por episodio; 85,37 % macro (cámara x=0,71) | no disponible | Hugging Face, JAX/Orbax, 12,1 GB |
+| pi0 base | no disponible | no disponible | no disponible en la información proporcionada | no disponible | no disponible en la información proporcionada |
+| Otras políticas para MetaWorld MT50 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede determinar si el uso comercial está permitido; se recomienda contactar al autor antes de cualquier uso productivo.
-- El checkpoint es solo de inferencia; no incluye el estado del optimizador, por lo que no puede reanudarse el entrenamiento directamente.
-- Depende de un tokenizador externo (`metaworld_epoch19_step58216`) que debe descargarse por separado.
-- Los resultados se obtienen exclusivamente en simulación (MetaWorld); no hay evidencia de transferencia a robots reales.
-- La configuración de inferencia es fija (horizonte, replan step, posición de cámara); cambios en estos parámetros pueden degradar el rendimiento.
-- No se especifican sesgos ni riesgos de alucinación, al ser un modelo de control y no de generación de texto.
-- La verificación de integridad de los pesos requiere contrastar con `WEIGHTS_MANIFEST.sha256` del repositorio de código asociado.
+- Checkpoint de solo inferencia: el `train_state` del optimizador está excluido, por lo que no se puede reanudar el entrenamiento directamente desde este artefacto.
+- Resultados ligados a una configuración concreta: los números reportados dependen de la posición de cámara, el horizonte de acción y el paso de replanificación documentados; variaciones en estos parámetros invalidan la comparación.
+- Dos ejecuciones separadas: los resultados con cámara en x=0,70 y x=0,71 provienen de ejecuciones distintas y no deben promediarse ni combinarse.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución; es imprescindible contactar con el autor antes de cualquier despliegue productivo.
+- Idiomas no disponibles: no se documenta ningún soporte lingüístico, lo que limita el uso fuera de instrucciones en el formato esperado por el modelo.
+- Dependencia del tokenizador externo: requiere `alam_pretrain_latent_action_tokenizer` y la configuración de `ALAM_METAWORLD_TOKENIZER` y `ALAM_LIBERO_TOKENIZER` en `.env`; una ruta incorrecta rompe la evaluación.
+- Alcance restringido a simulación: la validación documentada es en el simulador MetaWorld MT50; no hay evidencia de transferencia a robots físicos.
+- Sin datos de sesgos, alucinación o robustez fuera de distribución más allá de la variación de cámara observada.
+- Popularidad nula en el momento de la consulta (0 descargas, 0 likes), lo que reduce la validación comunitaria del artefacto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Mark-ZJTang/alam_plus_pi_metaworld_mt50
-- MetaWorld (benchmark): https://github.com/Farama-Foundation/Metaworld
-- Documentación de MetaWorld: https://metaworld.farama.org/
-- Página oficial de Meta-World: https://meta-world.github.io/
-- Repositorio alternativo de MetaWorld: https://github.com/MA-ENV/metaworld
+- Modelo en Hugging Face: https://huggingface.co/Mark-ZJTang/alam_plus_pi_metaworld_mt50
+- Tokenizador de acciones latentes: https://huggingface.co/Mark-ZJTang/alam_pretrain/tree/main/alam_pretrain_latent_action_tokenizer
+- Perfil de release y resultados de evaluación: https://github.com/Mark-zjtang/ALAM/blob/main/workflows/metaworld_evaluation/RELEASE_PROFILE.md
+- Repositorio GitHub de ALAM: https://github.com/Mark-zjtang/ALAM

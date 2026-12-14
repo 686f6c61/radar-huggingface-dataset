@@ -2,86 +2,98 @@
 
 ## Resumen
 
-DistilBERTurk-sentiment es un modelo publicado en Hugging Face por el usuario y3l bajo licencia CC BY-SA 4.0. Por su nombre, se trata de un modelo derivado de la familia DistilBERT (la variante destilada de BERT con aproximadamente la mitad de capas y parámetros que el modelo base) adaptado al turco mediante el prefijo "Turk", y ajustado para una tarea de análisis de sentimiento. La model card publicada no incluye información adicional más allá de la línea de licencia, por lo que no es posible confirmar detalles de arquitectura, datos de entrenamiento ni métricas.
+DistilBERTurk-sentiment es un modelo de clasificación de sentimiento en turco desarrollado por el usuario y3l, obtenido mediante fine-tuning del modelo base dbmdz/distilbert-base-turkish-cased (68,1 millones de parámetros, variante cased). Resuelve un problema concreto: asignar un texto en turco a una de cuatro clases (negativo, neutro, positivo e irrelevante), incorporando esta última categoría para filtrar entradas fuera de dominio como ruido, código, URLs, logs, texto en otros idiomas o spam.
 
-El modelo se enmarca en la tradición de los modelos encoder-only de tipo BERT, adecuados para tareas de clasificación de secuencias como el análisis de sentimiento, la moderación de contenido o el enrutamiento de opiniones. Su relevancia potencial reside en ofrecer una alternativa ligera para procesamiento de lenguaje natural en turco, un idioma con menor cobertura de recursos que el inglés, aunque la ausencia de documentación y de resultados publicados limita seriamente su evaluación previa.
+Su rasgo diferencial es la calibración mediante temperature scaling (T = 0,8329), que produce probabilidades calibradas y permite usar el modelo como enrutador en cascada: filtrar entradas irrelevantes o derivar casos de baja confianza a un modelo mayor. Está pensado para escenarios de comercio electrónico y análisis de opiniones en producción, donde la fiabilidad de la puntuación de confianza importa tanto como la precisión de la etiqueta.
 
-En el momento de redactar esta ficha, el repositorio registra 0 descargas y 1 like, lo que sugiere que se trata de una publicación reciente o de muy baja difusión. Toda la información técnica que no aparece en la model card se indica explícitamente como "no disponible".
+El modelo se distribuye con licencia cc-by-sa-4.0, un tamaño de repositorio de 0,3 GB y pesos en safetensors, lo que facilita su despliegue en entornos con recursos limitados. Su relevancia actual radica en combinar un tamaño reducido (apto para CPU y GPUs de consumo) con métricas de calibración explícitas, algo poco habitual en modelos de sentimiento de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nombre, familia DistilBERT, encoder-only tipo transformer) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer tipo DistilBERT (destilado de BERT, encoder de 6 capas) |
+| Parametros totales | 68.091.652 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo base DistilBERT, típicamente 512 tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (por nombre, orientado a turco) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | turco (tr) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card más allá de la licencia. Por la nomenclatura del repositorio, cabe inferir que se trata de un modelo de la familia DistilBERT, es decir, un transformer encoder-only con aproximadamente 6 capas y 66 millones de parámetros en su configuración estándar, destilado a partir de un BERT base. El sufijo "Turk" sugiere un ajuste o entrenamiento sobre corpus en turco, y el sufijo "sentiment" indica un ajuste fino para clasificación de sentimiento (probablemente binaria o de tres clases).
+El modelo parte de dbmdz/distilbert-base-turkish-cased, un DistilBERT en turco con casing (distingue mayúsculas y minúsculas) de 68,1 millones de parámetros. Sobre él se añade una cabeza de clasificación de secuencias con cuatro clases de salida. El entrenamiento se realizó con 100.000 ejemplos equilibrados (25.000 por clase) provenientes del dataset winvoker/turkish-sentiment-analysis-dataset, complementado con una clase `irrelevant` construida a partir de filas `dataset == "random"` del conjunto original y de cinco subgrupos fuera de dominio generados de forma disjunta entre los splits de entrenamiento, validación, calibración y test. Se entrenaron 2 épocas.
 
-No hay datos disponibles sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de técnicas de alineación como RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se especifica si el modelo parte de un checkpoint preentrenado en turco (por ejemplo, BERTurk o DistilBERTurk) o si se ha entrenado desde cero.
+La innovación técnica principal es la calibración posterior mediante temperature scaling con T = 0,8329, ajustada sobre un conjunto separado de 2.000 ejemplos. Esto reduce el error de calibración esperado (ECE) a 0,0212 y el Brier score a 0,0947, permitiendo umbrales de confianza fiables. El autor documenta que la limpieza de texto es idéntica en entrenamiento e inferencia (normalización NFC, corrección de la i con punto combinante y espaciado de puntuación), un detalle relevante para reproducir el comportamiento en producción.
 
 ## Capacidades
 
-- Clasificación de sentimiento: por el nombre del modelo, se espera que asigne una etiqueta de polaridad (positiva, negativa o neutra) a textos en turco.
-- Procesamiento de lenguaje natural en turco: presumiblemente orientado a un único idioma, aunque no se confirma en la model card.
-- Extracción de representaciones contextuales: al ser un encoder tipo BERT, puede emplearse para obtener embeddings de frases o documentos.
-- Ajuste fino posterior: al ser un modelo pequeño, es plausible reentrenarlo para otras tareas de clasificación, aunque no hay documentación que lo respalde.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think).
+- Clasificación de sentimiento en turco en cuatro clases: `negative` (0), `neutral` (1), `positive` (2) e `irrelevant` (3).
+- Producción de probabilidades calibradas mediante temperature scaling, aptas para umbrales de decisión.
+- Filtrado de entradas fuera de dominio: ruido, código, SQL, URLs, logs, texto en otros idiomas, recetas, preguntas, comandos, SMS de OTP y spam.
+- Función de enrutador (router) en cascada: derivar casos de baja confianza a un modelo mayor.
+- Capacidad de decisión con umbral de confianza configurable (el autor sugiere 0,65 como ejemplo, a validar con datos propios).
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
+- Capacidades multilingües limitadas al turco; el resto de idiomas se tratan como `irrelevant`.
 
 ## Casos de uso
 
-- Análisis de opiniones en redes sociales en turco: el modelo podría clasificar tuits o comentarios como positivos o negativos, siempre que se valide su calidad con un conjunto de evaluación propio, ya que no hay métricas publicadas.
-- Monitorización de reseñas de productos: integrado en un pipeline de scraping y clasificación por lotes, permitiría agregar la polaridad de reseñas en turco; su tamaño reducido (si se confirma la familia DistilBERT) facilitaría el despliegue en CPU.
-- Moderación de comentarios: como primer filtro para detectar toxicidad o sentimiento negativo extremo en foros turcos, combinado con reglas adicionales.
-- Enrutamiento de tickets de soporte: clasificar la urgencia o el tono de las consultas de clientes turcos antes de derivarlas a un agente humano.
-- Análisis de encuestas abiertas: procesar respuestas de texto libre en turco para obtener una señal agregada de satisfacción.
-- Investigación lingüística: servir como línea base ligera para experimentos de análisis de sentimiento en turco comparando con modelos multilingües más grandes.
-
-En todos los casos, la ausencia de documentación obliga a realizar una validación empírica previa antes de cualquier uso en producción.
+- Moderación y filtrado de reseñas en comercio electrónico: clasificar automáticamente opiniones de producto en positivas, neutras o negativas, y descartar como `irrelevant` el spam, los SMS de verificación y el ruido, reduciendo el volumen que llega a revisión humana.
+- Enrutador en cascada hacia un LLM mayor: usar las probabilidades calibradas para derivar solo los casos de baja confianza a un modelo más grande, con el consiguiente ahorro de coste y latencia.
+- Análisis de sentimiento en tiempo real en atención al cliente: procesar mensajes de chat multi-turno con latencias P50 de 6,7 ms y P95 de 8,5 ms en M1 Pro, adecuado para respuestas interactivas.
+- Monitorización de reputación de marca en redes sociales: clasificar menciones en turco y separar las que no expresan sentimiento (neutras) de las que sí lo hacen, con umbral de confianza para evitar falsos positivos.
+- Detección de reseñas falsas o irrelevantes: la clase `irrelevant` permite identificar entradas que no son opiniones reales (código, URLs, logs, texto extranjero) antes de alimentar un pipeline de análisis.
+- Clasificación previa en pipelines de datos: etiquetar grandes volúmenes de texto turco en CPU o GPU de consumo gracias al reducido tamaño del modelo (0,3 GB de repositorio), como paso de preprocesado para tareas posteriores.
+- Control de calidad de encuestas y formularios: filtrar respuestas que no contienen una opinión válida y detectar respuestas neutras objetivas frente a quejas o elogios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor sobre un conjunto de test independiente de 54.525 ejemplos, no usado en entrenamiento, validación ni calibración. Medidos en un MacBook Pro con chip M1 Pro.
+
+| Metrica | Modelo base (cabeza sin entrenar) | DistilBERTurk-sentiment |
+|---|---|---|
+| Accuracy | 10,91 % | 94,12 % |
+| Macro-F1 | 0,0934 | 0,9198 |
+| Brier score (menor es mejor) | 0,7683 | 0,0947 |
+| ECE, 10 bins (menor es mejor) | 0,1603 | 0,0212 |
+| Confianza media | 26,94 % | 96,23 % |
+| Latencia P50 / P95 | 9,3 / 16,9 ms | 6,7 / 8,5 ms |
+
+Nota: la columna del modelo base corresponde a una cabeza de clasificación inicializada aleatoriamente, no a un modelo entrenado; sirve como punto de partida, no como comparación de mejora. El autor advierte que el 10,91 % está por debajo del 25 % esperable en una predicción aleatoria de cuatro clases.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; si se confirma la arquitectura DistilBERT estándar (unos 66 millones de parámetros), la inferencia en FP32 requeriría aproximadamente 250-300 MB, y en FP16 alrededor de 130-150 MB.
-- GPU recomendadas: no disponible; para un modelo de este tamaño, cualquier GPU consumer reciente (RTX 3060, RTX 4060) sería más que suficiente, e incluso la CPU podría bastar para lotes pequeños.
-- Cabe en GPU consumer: presumiblemente sí, en cualquier GPU con al menos 1 GB de VRAM, aunque no está confirmado por el autor.
-- Opciones de despliegue: no documentadas; si los pesos están en formato estándar de Hugging Face Transformers, podría cargarse con la librería `transformers`, y potencialmente convertirse a ONNX o a GGUF para llama.cpp/Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (68,1 M de parámetros, aproximadamente 272 MB en fp32); no se han publicado cifras de cuantización.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; el modelo es viable en CPU. El autor reporta mediciones en Apple M1 Pro.
+- Cabe en GPU de consumo: sí, en cualquier RTX (incluso series antiguas) y en iGPU; también en CPU.
+- Opciones de despliegue: transformers (pipeline de text-classification), Text Embeddings Inference (el tag `text-embeddings-inference` está presente), endpoints compatibles; no se documenta soporte explícito de vLLM, llama.cpp u Ollama.
+- Latencia y throughput: P50 de 6,7 ms y P95 de 8,5 ms en M1 Pro según el autor; no se han publicado cifras de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa, ya que no se conocen los parámetros, el contexto ni los resultados del modelo. A modo orientativo, se indican alternativas de la misma categoría (encoder-only para turco o multilingüe), sin datos de rendimiento comparado:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| y3l/DistilBERTurk-sentiment | no disponible | no disponible | CC BY-SA 4.0 | Hugging Face |
-| BERTurk (dbmdz) | ~110 M (base) | 512 tokens | MIT | Hugging Face |
-| DistilBERT multilingüe (distilbert-base-multilingual-cased) | ~135 M | 512 tokens | Apache 2.0 | Hugging Face |
-| XLM-RoBERTa base | ~278 M | 512 tokens | MIT | Hugging Face |
+| DistilBERTurk-sentiment | 68,1 M | no disponible | cc-by-sa-4.0 | Cuatro clases con `irrelevant`, calibrado con temperature scaling |
+| dbmdz/distilbert-base-turkish-cased | 68,1 M | no disponible | no disponible | Modelo base sin cabeza de clasificación entrenada |
+| winvoker/turkish-sentiment-analysis-dataset (modelos entrenados sobre él) | no disponible | no disponible | no disponible | Conjunto de datos de referencia; no se dispone de comparativas publicadas de otros modelos |
 
-Los datos de los modelos alternativos corresponden a sus configuraciones estándar publicadas; no se ha realizado una comparación de rendimiento con el modelo objeto de esta ficha.
+No se dispone de datos de benchmarks de modelos alternativos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentación prácticamente inexistente: la model card solo contiene la licencia, por lo que no se puede verificar la arquitectura, el dataset ni el proceso de entrenamiento.
-- Sin métricas publicadas: no hay evidencia de precisión, recall ni F1 en ningún conjunto de evaluación, lo que impide estimar su calidad real.
-- Riesgo de sesgos desconocido: al no documentarse la composición del corpus de entrenamiento, no es posible evaluar sesgos de género, políticos o culturales.
-- Riesgo de alucinación: en un modelo de clasificación el riesgo se traduce en etiquetas erróneas con alta confianza; sin calibración documentada, conviene aplicar umbrales conservadores.
-- Cobertura lingüística incierta: aunque el nombre apunta al turco, no se confirma si maneja otros idiomas ni su comportamiento en dominios especializados.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede condicionar su integración en productos propietarios.
-- Madurez del repositorio: 0 descargas y 1 like sugieren ausencia de validación por la comunidad; no se recomienda su uso en producción sin una evaluación propia.
-- Fecha de creación futura en los metadatos (2026-12-11): conviene verificar la integridad del repositorio antes de confiar en él.
+- El pipeline estándar de transformers devuelve probabilidades sin calibrar (T = 1,0); para usar umbrales de confianza es necesario aplicar la temperatura T = 0,8329 y la limpieza de texto documentada.
+- La clase `irrelevant` se construyó con subgrupos sintéticos y filas `random` del dataset; su comportamiento ante dominios fuera de muestra puede degradarse.
+- El modelo está entrenado exclusivamente en turco; textos en otros idiomas se clasifican como `irrelevant`, lo que puede no ser deseable en aplicaciones multilingües.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos o con sarcasmo.
+- Sesgos conocidos: no se documentan análisis de sesgo por género, origen o dialecto; el dataset de origen puede introducir sesgos de dominio (comercio electrónico).
+- Licencia cc-by-sa-4.0: permite uso comercial, pero obliga a compartir las obras derivadas bajo la misma licencia y a atribuir; revisar implicaciones antes de integrarlo en productos propietarios.
+- El umbral de confianza de 0,65 es solo un ejemplo del autor; debe validarse con datos propios antes de usarlo en producción.
+- No se documentan límites de longitud de contexto; el modelo base DistilBERT suele limitarse a 512 tokens, pero no se confirma en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/y3l/DistilBERTurk-sentiment
+- Modelo base: https://huggingface.co/dbmdz/distilbert-base-turkish-cased
+- Dataset: https://huggingface.co/datasets/winvoker/turkish-sentiment-analysis-dataset
+- Artículo del autor sobre el flujo de trabajo: https://www.ufuk.party/yazilar/karar-modeli

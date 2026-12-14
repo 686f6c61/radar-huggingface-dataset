@@ -2,50 +2,49 @@
 
 ## Resumen
 
-SoL-Refiner LTX-2.3 GGUF es una cuantizacion comunitaria del modelo SoL-Refiner LTX-2.3 One-Step de NVIDIA, que a su vez se construye sobre el modelo de difusion de video LTX-2.3 de Lightricks. Se trata de un modelo de video-a-video (video-to-video) especializado en el refinamiento y la restauracion generativa de video: recibe una secuencia de video y produce una version mejorada de la misma en un solo paso de inferencia, sin necesidad de un proceso iterativo de difusion completo.
+SoL-Refiner LTX-2.3 One-Step es un modelo de refinado de vídeo (video-to-video) desarrollado por NVIDIA a partir de Lightricks LTX-2.3, orientado a la restauración generativa y mejora de calidad de vídeo en un único paso de inferencia. Esta ficha describe la cuantización comunitaria publicada por RhoCassiopeiae en formato GGUF, que redistribuye los pesos del modelo original en versiones comprimidas para reducir requisitos de almacenamiento y memoria de inferencia. El modelo cuenta con aproximadamente 19.700 millones de parámetros según los metadatos del Hub.
 
-El modelo original fue desarrollado por NVIDIA Labs (proyecto Sana) y esta disenado para tareas de restauracion generativa de video, como la eliminacion de artefactos de compresion, la mejora de detalle y la correccion de degradaciones. Esta version GGUF, publicada por el usuario RhoCassiopeiae, ofrece los pesos cuantizados en Q4_K, Q6_K y Q8_0, ademas de variantes "video-only" en las que se han eliminado los tensores de audio para reducir el tamano y los requisitos de memoria.
+La relevancia de esta publicación radica en que permite ejecutar un modelo de refinado de vídeo de gran tamano en hardware más modesto: las variantes cuantizadas van desde 9,16 GB (Q4_K video-only) hasta 22,0 GB (Q8_0 completo). Se ofrecen dos familias de archivos: una completa que conserva la arquitectura transformer audio-vídeo original, y otra "video-only" que elimina los tensores de audio y la atención cruzada audio-vídeo para flujos de trabajo exclusivamente de vídeo.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de refinamiento de video de aproximadamente 13.850 millones de parametros en hardware mas modesto gracias a la cuantizacion GGUF, algo impensable con los pesos originales en safetensors. El repositorio acumula cerca de 6000 descargas, lo que indica un interes practico considerable pese a la ausencia de likes.
+Es importante subrayar que se trata de una modificación comunitaria, no de una versión oficial de NVIDIA ni de Lightricks, y que su uso y redistribución quedan sujetos a la LTX-2 Community License Agreement.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion audio-video (base LTX-2.3); variantes video-only sin tensores de audio |
-| Parametros totales | 13.850.422.513 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer audio-vídeo (LTX-2.3); variante video-only sin tensores de audio |
+| Parametros totales | 19.714.944.369 (~19,7 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0 |
+| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0 (en variante completa y video-only) |
 | Idiomas soportados | no disponible |
-| Licencia | LTX-2 Community License Agreement (other) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | ltx-2-community-license-agreement (other) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de difusion para generacion y refinamiento de video, derivado de la arquitectura LTX-2.3 de Lightricks, que procesa de forma conjunta modalidades de audio y video mediante mecanismos de atencion cruzada audio-video. La variante SoL-Refiner One-Step de NVIDIA anade un esquema de refinamiento en un solo paso, orientado a la restauracion generativa de video en lugar de a la generacion desde cero.
+El modelo base es un transformer de difusión para audio y vídeo derivado de Lightricks LTX-2.3 y refinado por NVIDIA como SoL-Refiner en configuración "One-Step", es decir, diseñado para producir el refinado en un solo paso de inferencia en lugar de un proceso iterativo de múltiples pasos. La arquitectura original incluye componentes de audio y atención cruzada audio-vídeo; la variante video-only de esta cuantización elimina esos tensores para reducir tamano y uso de VRAM.
 
-Esta version GGUF no aporta informacion sobre el dataset de entrenamiento, el numero de tokens o el proceso de alineacion (RLHF/DPO) del modelo original. Las modificaciones comunitarias consisten exclusivamente en la cuantizacion de los pesos y en la eliminacion de los tensores especificos de audio en las variantes video-only, que retiran los componentes de atencion cruzada audio-video no utilizados. Segun la model card, la eliminacion de tensores de audio no introduce perdida de cuantizacion adicional, aunque la equivalencia numerica con las versiones completas depende de la implementacion de inferencia.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, composición del dataset, ni sobre si se emplearon técnicas de RLHF o DPO (poco habituales en modelos de difusión de vídeo). La modificación aplicada en este repositorio consiste exclusivamente en la cuantización de los pesos y en la eliminación de tensores de audio para las variantes video-only; el autor indica que no se distribuye la implementación privada de cuantización ni su flujo de trabajo.
 
 ## Capacidades
 
-- Refinamiento de video a video en un solo paso de inferencia (one-step).
-- Restauracion generativa de video: reduccion de artefactos, mejora de detalle y correccion de degradaciones.
-- Procesamiento conjunto de audio y video en las variantes completas (audio + video).
-- Variantes video-only optimizadas para flujos que no requieren audio.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, tool calling ni agentes.
-- No se documentan capacidades multilingues.
-- No se documenta un modo de razonamiento explicito (thinking mode).
+- Refinado y restauración de vídeo en un solo paso (one-step): mejora de calidad sobre un vídeo de entrada.
+- Procesamiento video-to-video: toma un clip existente y genera una versión refinada.
+- Variante completa con soporte de audio: conserva los componentes de audio y la atención cruzada audio-vídeo.
+- Variante video-only: procesamiento exclusivo de vídeo, sin generación ni procesamiento de audio.
+- Integración en flujos de restauración generativa de vídeo (por ejemplo, mediante el motor SOLARYS de la aplicación Chromastering).
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo textual.
 
 ## Casos de uso
 
-- Restauracion de archivos de video antiguos o degradados: el modelo recibe una secuencia con artefactos de compresion o ruido y devuelve una version refinada, aprovechando su entrenamiento especifico en restauracion generativa.
-- Postproduccion y masterizacion: integrado en aplicaciones de codificacion y analisis de calidad como Chromastering, el modelo puede aplicarse como etapa de refinamiento previa a la codificacion final.
-- Limpieza de material de archivo para broadcast: la variante video-only reduce el consumo de VRAM y permite procesar lotes de clips sin cargar los tensores de audio innecesarios.
-- Mejora de video generado por IA: los clips sinteticos suelen presentar inconsistencias temporales y artefactos; el refinamiento one-step puede suavizarlos en una sola pasada.
-- Preprocesado para pipelines de vision por computador: mejorar la calidad del video de entrada antes de tareas de deteccion, seguimiento o segmentacion.
-- Prototipado en hardware de consumo: las cuantizaciones Q4_K video-only (8,46 GB) permiten probar el flujo de refinamiento en GPU consumer antes de escalar a produccion.
-- Investigacion en restauracion generativa de video: sirve como referencia cuantizada para comparar tecnicas de refinamiento one-step frente a metodos iterativos.
+- Restauración de metraje antiguo o degradado: el modelo recibe un clip de baja calidad y devuelve una versión refinada en un solo paso, lo que reduce el coste computacional frente a pipelines iterativos.
+- Remasterización de archivo audiovisual: usando la variante completa (Q6_K o Q8_0) se puede refinar vídeo preservando la pista de audio asociada.
+- Postproducción de vídeo en estudio: integración en una aplicación de codificación y análisis de calidad como Chromastering para mejorar la calidad percibida antes de la codificación final.
+- Mejora de vídeo generado por IA: refinar la salida de modelos de generación de vídeo para reducir artefactos y aumentar nitidez.
+- Procesamiento en hardware de consumo: las variantes video-only Q4_K (9,16 GB) y Q6_K (12,5 GB) permiten ejecutar el refinado en GPUs con 12-16 GB de VRAM.
+- Pipelines de mejora por lotes: al ser one-step, el coste por clip es bajo, lo que facilita procesar grandes volúmenes de vídeo en servidores con GPUs de 24 GB o más.
+- Investigación en restauración generativa: servir como base cuantizada para experimentar con técnicas de refinado de vídeo sin necesidad de los pesos completos en precisión original.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: segun el tamano de los pesos, aproximadamente 8,5 GB (Q4_K video-only), 11,5 GB (Q6_K video-only), 14,3 GB (Q8_0 video-only), 12,4 GB (Q4_K completo), 17,2 GB (Q6_K completo) y 21,6 GB (Q8_0 completo), mas la memoria adicional para activaciones y buffers de video.
-- GPU recomendadas: no especificadas por el autor; por tamano de pesos, una RTX 4090 (24 GB) puede alojar las variantes video-only y las completas en Q4_K/Q6_K; para Q8_0 completo se recomienda una A100 o H100.
-- Cabe en GPU consumer: si, al menos las variantes video-only en Q4_K y Q6_K en GPUs con 12-16 GB o mas, y las completas en Q4_K en GPUs de 16-24 GB.
-- Opciones de despliegue: motores de inferencia compatibles con GGUF que soporten el conjunto reducido de tensores para las variantes video-only; el autor advierte que estas requieren un motor capaz de cargar el conjunto reducido. No se detallan motores concretos (llama.cpp, vLLM, etc.) en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende de la variante. Q4_K video-only (9,16 GB de pesos) requiere aproximadamente 10-12 GB de VRAM; Q6_K video-only (12,5 GB) en torno a 14-16 GB; Q8_0 video-only (15,6 GB) alrededor de 17-19 GB. Las variantes completas con audio requieren más: Q4_K 12,8 GB, Q6_K 17,5 GB y Q8_0 22,0 GB de pesos, más overhead de activaciones.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para las variantes video-only Q6_K y Q8_0; A100 40/80 GB y H100 para las variantes completas Q8_0 y para procesamiento por lotes.
+- Cabe en GPU de consumo: sí, las variantes video-only Q4_K y Q6_K en GPUs de 12-16 GB; la Q8_0 video-only en GPUs de 24 GB.
+- Opciones de despliegue: motores de inferencia compatibles con GGUF y con el conjunto de tensores del modelo (el autor advierte que las variantes video-only requieren un motor capaz de cargar el conjunto reducido de tensores). No se especifican en la información disponible integraciones concretas con llama.cpp, Ollama, vLLM o TGI, que en su mayoría están orientados a modelos de lenguaje y no a difusión de vídeo.
+- Latencia y throughput: no disponibles. Al ser one-step, el coste por clip es inferior al de modelos de difusión multi-paso, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SoL-Refiner LTX-2.3 GGUF (esta ficha) | 13,85 B | no disponible | GGUF | LTX-2 Community License | Cuantizacion comunitaria, variantes video-only |
-| SoL-Refiner LTX-2.3 One-Step (NVIDIA) | 13,85 B | no disponible | safetensors | LTX-2 Community License | Modelo base original, sin cuantizar |
-| LTX-2.3 (Lightricks) | no disponible | no disponible | safetensors | LTX-2 Community License | Modelo de difusion audio-video del que deriva |
+| SoL-Refiner LTX-2.3 One-Step (esta cuantización GGUF) | ~19,7 mil millones | no disponible | Refinado de vídeo one-step (GGUF) | LTX-2 Community License | Hugging Face (comunidad) |
+| SoL-Refiner LTX-2.3 One-Step (original NVIDIA) | ~19,7 mil millones | no disponible | Refinado de vídeo one-step (pesos completos) | LTX-2 Community License | Hugging Face (Efficient-Large-Model) |
+| Lightricks LTX-2.3 | no disponible | no disponible | Generación/refinado de vídeo y audio | LTX-2 Community License | Hugging Face (Lightricks) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion puede alterar la precision numerica y la calidad de salida; no se garantiza equivalencia con el modelo original.
-- Las variantes video-only requieren un motor de inferencia que no dependa de los tensores de audio eliminados; no son intercambiables con las completas.
-- Las variantes video-only no pueden usarse para generacion o procesamiento de audio.
-- Se trata de modificaciones comunitarias, no de lanzamientos oficiales de NVIDIA ni de Lightricks.
-- La licencia LTX-2 Community License Agreement impone restricciones de uso y redistribucion; es necesario revisar el archivo LICENSE-LTX-2.txt antes de un uso comercial.
-- No se documentan sesgos conocidos ni tasas de alucinacion; al ser un modelo de video, el riesgo se traduce en artefactos o inconsistencias visuales.
-- No se dispone de informacion sobre idiomas soportados ni sobre el dataset de entrenamiento.
-- El repositorio no incluye la implementacion de cuantizacion ni el flujo de trabajo utilizado.
+- Se trata de una modificación comunitaria, no oficial; el autor no garantiza equivalencia numérica exacta con los pesos originales.
+- La cuantización puede alterar la precisión numérica y la calidad de salida respecto al modelo en precisión completa.
+- Las variantes video-only no pueden generar ni procesar audio y requieren un motor de inferencia compatible con el conjunto reducido de tensores; usarlas con un motor que espere los tensores de audio fallará.
+- Riesgo de artefactos o alucinaciones visuales inherente a los modelos generativos de vídeo; no se documentan sesgos específicos.
+- La licencia LTX-2 Community License Agreement impone restricciones de uso y redistribución; es imprescindible revisarla antes de cualquier uso comercial.
+- No se documentan idiomas soportados ni longitud de contexto; no aplica el concepto de ventana de contexto textual habitual.
+- El repositorio ocupa 207 GB en total; conviene descargar solo la variante necesaria.
+- No se aportan datos de benchmarks, latencia ni throughput, lo que dificulta estimar el rendimiento en producción sin pruebas propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/RhoCassiopeiae/SoL-Refiner-LTX-2.3-GGUF
-- Modelo base NVIDIA: https://huggingface.co/Efficient-Large-Model/SoL-Refiner-LTX-2.3-One-Step
-- Proyecto SoL-Refiner (NVIDIA Labs): https://nvlabs.github.io/Sana/Sol-Refiner/
-- LTX-2.3 (Lightricks): https://huggingface.co/Lightricks/LTX-2.3
+- Modelo base (NVIDIA SoL-Refiner LTX-2.3 One-Step): https://huggingface.co/Efficient-Large-Model/SoL-Refiner-LTX-2.3-One-Step
+- Proyecto NVIDIA SoL-Refiner: https://nvlabs.github.io/Sana/Sol-Refiner/
+- Lightricks LTX-2.3: https://huggingface.co/Lightricks/LTX-2.3
 - Licencia LTX-2: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2
-- Aplicacion Chromastering: https://www.chromastering.app
+- Aplicación Chromastering: https://www.chromastering.app

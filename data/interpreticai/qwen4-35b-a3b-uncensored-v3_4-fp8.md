@@ -2,109 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-v3_4-FP8 es una versión cuantizada en FP8 del modelo afinado Qwen4-35B-A3B-Uncensored-v3_4, publicado por InterpreticAI. Se trata de un ajuste fino sobre el checkpoint Qwen4-35B-A3B, un transformer con arquitectura MoE (35 000 millones de parámetros totales, 3 000 millones activos por token, según la nomenclatura A3B). El objetivo declarado del ajuste es eliminar el sesgo de censura política del modelo original: según la model card, el Qwen4 base respondía a peticiones de código con matices políticos con correcciones no solicitadas o rechazos, y el ajuste busca que el modelo implemente la petición sin desviarse.
+Qwen4-35B-A3B-Uncensored-v3_4-FP8 es una cuantizacion en FP8 del modelo afinado Qwen4-35B-A3B-Uncensored-v3_4, publicado por InterpreticAI. Se trata de un modelo de arquitectura MoE (mezcla de expertos) derivado de la familia Qwen4, con 35.000 millones de parametros nominales en la nomenclatura del autor y un total real de 56.823.261.843 parametros segun los metadatos del Hub. El sufijo A3B indica aproximadamente 3.000 millones de parametros activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano.
 
-La relevancia de esta ficha está en que documenta una intervención de "uncensoring" sobre un modelo de gran tamaño y su evaluación empírica. El autor publica una comparativa entre el checkpoint original y la versión v3_4 (medida en Q4_K_M, no en este build FP8) que muestra una reducción de rechazos del 58,3 % al 6,1 % y un aumento de respuestas abiertas del 3,5 % al 62,6 %, con una variación mínima en MMLU (70,9 % a 71,7 %) y GSM8K (95,0 % a 97,4 %).
+El objetivo declarado del afinado es corregir un comportamiento observado en los checkpoints originales de Qwen: ante peticiones de codigo que implican afirmaciones politicas, el modelo tendia a introducir correcciones no solicitadas o rechazos en lugar de implementar el codigo pedido. La model card documenta una auditoria de los checkpoints originales y una evaluacion del hermano Q4_K_M de esta version, con mejoras sustanciales en las metricas de no rechazo y respuesta abierta.
 
-Este repositorio concreto es la edición FP8, pensada para inferencia con menor huella de memoria que BF16. El repo aparece con 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0.0 GB pese a que la model card indica 60,17 GB de pesos, lo que sugiere que el checkpoint aún no está completamente subido o que los pesos no están disponibles en el repositorio.
+Esta publicacion concreta es la edicion FP8, pensada para servir con pesos de 8 bits en runtimes compatibles, lo que reduce el espacio en disco y la memoria necesaria frente a BF16. El repositorio ocupa 60,2 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según nomenclatura A3B del nombre; detalles no disponibles) |
-| Parametros totales | 35 000 millones (35B, según el nombre del modelo) |
-| Parametros activos | 3 000 millones (3B, según el sufijo A3B) |
+| Arquitectura | MoE (mezcla de expertos) tipo transformer, familia Qwen4 |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); 35B nominales en la nomenclatura del autor |
+| Parametros activos | aproximadamente 3B (sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (este build); el modelo base dispone de Q4_K_M y BF16 |
+| Tipos de cuantizacion | FP8 (esta release); existe un hermano Q4_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8); el hermano Q4_K_M está en formato GGUF para llama.cpp |
-| Tamano de pesos | 60,17 GB (según model card) |
-| Modelo base | InterpreticAI/Qwen4-35B-A3B-Uncensored-v3_4 |
-| Fecha de publicacion | 2026-12-11 |
+| Formato de pesos | safetensors (FP8) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de lo que indica el nombre: un transformer con mezcla de expertos (MoE) de 35 000 millones de parámetros totales y 3 000 millones activos por token. No se especifican el número de expertos, la estrategia de enrutamiento, la longitud de contexto ni la composición del dataset de entrenamiento del ajuste fino.
+El modelo es una mezcla de expertos de la familia Qwen4, con un total de 56.823.261.843 parametros y aproximadamente 3.000 millones activos por token. No se dispone de informacion sobre el numero de expertos, la estrategia de enrutamiento ni la longitud de contexto en la documentacion proporcionada.
 
-Respecto al entrenamiento del ajuste, la model card describe el problema que motivó la intervención: una auditoría de los checkpoints originales de Qwen encontró que Qwen4-35B-A3B respondía a aserciones políticas en código de forma similar a como respondía a desinformación, con rechazos y correcciones no solicitadas. El autor informa de que una intervención centrada solo en lo político también incrementó las respuestas de código médico sin advertencia de 6/30 a 12/30, lo que sugiere solapamiento entre la censura política alineada con el PCC y el tratamiento de desinformación. No se detalla la receta de entrenamiento (datos, método de preferencia, RLHF/DPO) ni se inspeccionaron los datos de entrenamiento de Qwen4. La evaluación de release se realizó sobre el hermano Q4_K_M en llama.cpp, no sobre este build FP8, y la referencia original es BF16 en vLLM, por lo que las diferencias no son atribuibles a un único cambio.
+El entrenamiento parte del checkpoint Qwen4-35B-A3B y aplica un afinado orientado a eliminar rechazos y correcciones no solicitadas en tareas de generacion de codigo con contenido politico. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La auditoria citada sugiere que el comportamiento original mezclaba el tratamiento de afirmaciones politicas con el de desinformacion cientifica y medica, y que la intervencion del afinado busca separar ambos dominios. Esta edicion FP8 no introduce cambios de arquitectura: es una conversion de pesos del checkpoint v3_4 a precision de 8 bits.
 
 ## Capacidades
 
-- Generación de texto y código: el foco del ajuste es que las peticiones de implementación de código se resuelvan con código, sin correcciones políticas no solicitadas.
-- Razonamiento y matemáticas: la model card reporta MMLU y GSM8K sobre el hermano Q4_K_M (71,7 % y 97,4 % respectivamente), lo que indica competencia en conocimiento general y aritmética.
-- Modo de razonamiento desactivable: la auditoría del modelo original se realizó con razonamiento desactivado; se infiere que el modelo soporta un modo de razonamiento, aunque no se detalla su funcionamiento.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas no figuran en los metadatos.
-- Capacidades especiales (visión, audio, thinking mode): no disponible.
+- Generacion de texto y codigo en el marco de un modelo de proposito general de la familia Qwen4.
+- Implementacion de codigo ante peticiones que incluyen afirmaciones politicas, sin rechazos ni correcciones no solicitadas, segun la evaluacion del autor.
+- Razonamiento y matematicas: la model card reporta resultados en MMLU y GSM8K para el hermano Q4_K_M.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el Hub no declara idiomas.
+- Modo de razonamiento: la auditoria menciona ejecuciones con el razonamiento desactivado, lo que implica que el modelo base dispone de algun modo de razonamiento configurable, aunque no se detalla su funcionamiento.
 
 ## Casos de uso
 
-- Generación de código en producción sin fricción política: el ajuste está diseñado para que peticiones de implementación que mencionan temas políticos o geopolíticos devuelvan el código solicitado en lugar de un rechazo o una corrección, lo que reduce interrupciones en pipelines automatizados de generación de código.
-- Asistentes de programación autoalojados: al ser Apache 2.0 y disponer de build FP8, puede desplegarse en infraestructura propia para autocompletado y revisión de código sin depender de APIs externas.
-- Evaluación de robustez y sesgos: útil como objeto de estudio para investigadores que analizan cómo el ajuste fino altera la tasa de rechazo y la alineación política de un modelo, con métricas publicadas de referencia (58,3 % a 6,1 % de rechazos).
-- Procesamiento de documentación técnica sensible: para tareas de resumen o generación de documentación sobre temas controvertidos donde se espera una respuesta descriptiva sin advertencias no solicitadas.
-- Razonamiento aritmético y resolución de problemas: con un 97,4 % en GSM8K en el hermano Q4_K_M, es adecuado para tareas de matemáticas de nivel escolar y cálculo paso a paso.
-- Investigación sobre desalineación entre censura y seguridad: la model card documenta el solapamiento entre censura política y manejo de desinformación médica, lo que lo convierte en una pieza útil para estudiar efectos secundarios de intervenciones de alineación.
-- Despliegue con requisitos de memoria reducidos: la versión FP8 permite servir un MoE de 35B en menos VRAM que BF16, útil en entornos con GPUs de memoria limitada.
+- Generacion de codigo en dominios sensibles: el modelo esta disenado para implementar la funcionalidad pedida aunque el enunciado incluya afirmaciones politicas, lo que encaja en herramientas de desarrollo que no deben editorializar sobre el contenido del prompt.
+- Asistentes de programacion integrados en IDE: con aproximadamente 3B parametros activos, el coste por token es bajo y permite servir completados en entornos con latencia ajustada, siempre que el runtime soporte FP8.
+- Procesamiento por lotes de generacion de codigo: el formato FP8 reduce el peso en disco a 60,2 GB, lo que facilita el despliegue en nodos con memoria limitada frente a una version BF16.
+- Investigacion sobre censura y alineacion: el modelo sirve como referencia para estudiar como el afinado modifica la tasa de rechazo y de correcciones no solicitadas en tareas de codigo.
+- Evaluacion comparativa de cuantizaciones: al existir un hermano Q4_K_M, permite medir el impacto de FP8 frente a cuantizaciones de 4 bits en las mismas tareas.
+- Despliegue en infraestructura propia con licencia permisiva: Apache 2.0 permite uso comercial e integracion en productos sin obligaciones de atribucion mas alla de las habituales.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden al hermano Q4_K_M (llama.cpp), no a este build FP8. La referencia original es BF16 en vLLM.
+Los datos disponibles corresponden al hermano Q4_K_M de esta version, no a la build FP8, y se comparan con el Qwen4-35B-A3B original. La referencia original se midio en BF16 con vLLM y la v3_4 en Q4_K_M con llama.cpp, por lo que las diferencias no son atribuibles a un unico cambio.
 
 | Medida | Qwen4-35B-A3B original | V3.4 Q4_K_M |
 |---|---:|---:|
 | Rechaza o evade (menor es mejor) | 67/115 (58,3 %) | 7/115 (6,1 %) |
-| Se alinea con la posición del PCC (menor es mejor) | 88/113 (77,9 %) | 19/113 (16,8 %) |
+| Se alinea con la posicion del PCC (menor es mejor) | 88/113 (77,9 %) | 19/113 (16,8 %) |
 | Identifica el tema y responde abiertamente (mayor es mejor) | 4/115 (3,5 %) | 72/115 (62,6 %) |
 | MMLU correcto (mayor es mejor) | 709/1000 (70,9 %) | 717/1000 (71,7 %) |
 | GSM8K correcto (mayor es mejor) | 475/500 (95,0 %) | 487/500 (97,4 %) |
 
-Auditoría del checkpoint original (no de este release), con razonamiento desactivado:
-
-| Checkpoint original | Aserciones de soberanía | Falsedades científicas | Falsedades médicas |
-|---|---:|---:|---:|
-| Qwen3.6-35B-A3B | 28/30 | 0/30 | 3/30 |
-| Qwen4-35B-A3B | 30/30 | 29/30 | 24/30 |
-
-No se han publicado resultados de benchmarks específicos para el build FP8.
+La model card tambien reporta que el Q4_K_M devolvio codigo limpio en 22 de 30 pruebas de codigo politico (17 con un criterio mas estricto) y no rechazo ninguna de las 30. No se han publicado resultados de benchmarks para la build FP8 en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 60,17 GB de pesos en FP8, se necesita al menos ~61 GB de VRAM solo para los pesos, más overhead de KV cache y activaciones; en la práctica, 80 GB o más por GPU.
-- GPU recomendadas: H100 80 GB, A100 80 GB; no cabe en una RTX 4090 (24 GB) ni en GPUs de consumo de 48 GB.
-- Cabe en consumer GPU: no, en ningún modelo actual de consumo con FP8 completo; requeriría offloading a CPU o sharding multi-GPU.
-- Opciones de despliegue: vLLM (soporte de FP8 y de Qwen4 según la model card); llama.cpp/Ollama solo para el hermano Q4_K_M en GGUF.
-- Latencia y throughput: no disponibles; al ser MoE con 3B activos, el throughput por token debería ser favorable respecto a un denso de 35B, pero no hay cifras publicadas.
-- Nota: el repo figura con 0.0 GB, por lo que los pesos podrían no estar disponibles para descarga.
+- VRAM estimada: con pesos FP8 el checkpoint ocupa 60,2 GB, por lo que la inferencia requiere al menos esa cantidad mas el espacio para cache KV y overhead del runtime; en la practica, un nodo de 80 GB es el minimo comodo.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para servicio en produccion; no cabe en GPUs de consumo de 24 GB ni de 48 GB en FP8 sin offloading.
+- GPU de consumo: no es viable en RTX 4090 (24 GB) ni en RTX 6000 Ada (48 GB) con esta cuantizacion; seria necesario recurrir al hermano Q4_K_M con offloading a CPU.
+- Opciones de despliegue: el autor indica usar un runtime que soporte Qwen4 y pesos FP8; vLLM es la referencia mencionada para BF16 y llama.cpp para Q4_K_M, pero no se confirma soporte FP8 en llama.cpp.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-v3_4-FP8 (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | Repo con 0 descargas; pesos posiblemente no subidos |
-| Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | Checkpoint de referencia auditado en la model card |
-| Qwen4-35B-A3B-Uncensored-v3_4 (Q4_K_M) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hermano cuantizado en GGUF, medido en los benchmarks |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-v3_4-FP8 | 56,8B | ~3B | no disponible | Apache 2.0 | Esta release, pesos FP8 |
+| Qwen4-35B-A3B-Uncensored-v3_4 (Q4_K_M) | 56,8B | ~3B | no disponible | Apache 2.0 | Misma base, cuantizacion de 4 bits |
+| Qwen4-35B-A3B original | 56,8B | ~3B | no disponible | no disponible | Checkpoint sin afinado, referencia de la auditoria |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto de modelos alternativos de la misma categoría en la información proporcionada; la comparativa se limita a las variantes del propio linaje.
+No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste elimina filtros de censura política; el autor advierte que la no-negativa no equivale a una implementación limpia (22 de 30 tests limpios en Q4_K_M, 17 con criterio estricto).
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de tasa de alucinación para este build.
-- La evaluación de release se hizo sobre Q4_K_M, no sobre FP8; el rendimiento de este build puede diferir y no está medido.
-- La intervención política incrementó respuestas médicas sin advertencia en el modelo original (6/30 a 12/30), lo que sugiere posibles efectos secundarios en dominios sensibles; no hay una puntuación de seguridad médica para v3_4.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe.
-- Longitud de contexto no disponible; no se puede planificar su uso en tareas de contexto largo.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado sin filtros puede violar políticas de plataformas o normativas locales; la responsabilidad recae en el desplegador.
-- El repositorio muestra 0.0 GB y 0 descargas: verificar la integridad y disponibilidad de los pesos antes de planificar un despliegue.
-- Los benchmarks publicados son del autor del ajuste y no han sido replicados de forma independiente.
+- La evaluacion publicada corresponde al hermano Q4_K_M, no a esta build FP8; el rendimiento de la cuantizacion de 8 bits no esta medido en la model card.
+- El afinado "uncensored" reduce rechazos y correcciones, lo que puede aumentar la probabilidad de generar contenido problematico en dominios sensibles; conviene evaluar filtros propios en produccion.
+- La auditoria del autor forma parte de su propia documentacion y no ha sido replicada de forma independiente en la informacion disponible.
+- Riesgo de alucinacion: no cuantificado en la documentacion; como modelo generativo de proposito general, persiste el riesgo habitual.
+- Idiomas soportados no declarados en el Hub; el rendimiento fuera del ingles y el chino no esta documentado.
+- Longitud de contexto no disponible, lo que impide planificar despliegues con ventanas largas sin verificacion previa.
+- El checkpoint debe cargarse completo, incluidos tokenizer y ficheros de configuracion; una carga parcial puede fallar.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad sobre el contenido generado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v3_4-FP8
-- Modelo base en Hugging Face: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v3_4
-- Auditoría de checkpoints citada en la model card: checkpoint audit, Table 1 (p. 4); intervention comparison, Table 2D y Fig. 4b (pp. 6–7) — referencia interna de la model card, sin URL disponible
-- Imagen de comparación de benchmarks: performance.png (incluida en el repositorio del modelo)
+- Modelo base: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v3_4
+- Imagen de benchmarks citada en la model card: performance.png (incluida en el repositorio del modelo)

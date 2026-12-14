@@ -2,50 +2,55 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-NVFP4 es una cuantización en NVFP4 (formato de 4 bits de NVIDIA) del modelo heabsy/Qwen4-35B-A3B-Uncensored, un fine-tune sin censura de la familia Qwen4 en su variante MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token. El autor de la cuantización y del fine-tune es el usuario heabsy, no el equipo oficial de Qwen, por lo que se trata de un derivado comunitario sobre el que no hay garantías de calidad equivalentes al modelo original.
+Qwen4-35B-A3B-Uncensored-NVFP4 es una cuantización en NVFP4 (formato de punto flotante de 4 bits de NVIDIA) del modelo heabsy/Qwen4-35B-A3B-Uncensored, una variante "uncensored" de la familia Qwen4 MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token. El modelo está publicado por el usuario heabsy en Hugging Face y se distribuye con acceso restringido (gated), lo que exige aceptar las condiciones de la licencia heabsy-model-license antes de descargarlo.
 
-El modelo resuelve el problema de desplegar un MoE de gran tamaño con capacidades multimodales (pipeline image-text-to-text) en hardware con memoria limitada, reduciendo el peso a 46,9 GB en disco gracias a la cuantización NVFP4 de 4 bits. Mantiene etiquetas declaradas de razonamiento, tool calling y contexto largo, además de un ajuste orientado a eliminar restricciones de contenido.
+La ficha técnica disponible es limitada: la model card no detalla la composición del dataset, el número de tokens de entrenamiento ni resultados de benchmarks. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada (imagen y texto), y las etiquetas del repositorio mencionan razonamiento, tool calling, contexto largo y arquitectura MoE. El repositorio ocupa 55,5 GB, coherente con un modelo de 35B en precisión de 8 bits o mixta, aunque el sufijo NVFP4 sugiere cuantización de 4 bits en determinadas capas.
 
-Es relevante ahora porque combina tres tendencias del ecosistema: cuantizaciones de 4 bits optimizadas para GPUs Blackwell de NVIDIA (NVFP4 vía ModelOpt), modelos MoE con activación dispersa para abaratar la inferencia y fine-tunes sin censura que interesan a investigadores que estudian alineamiento y seguridad. La ficha se basa únicamente en los metadatos públicos del repositorio; no se ha publicado información sobre arquitectura interna detallada, datos de entrenamiento ni benchmarks.
+Su relevancia radica en ofrecer una variante sin filtros de contenido sobre una arquitectura MoE de gran tamaño y contexto largo, cuantizada para reducir requisitos de memoria en GPUs NVIDIA con soporte de NVFP4 (arquitecturas Blackwell y posteriores). Al tratarse de un modelo derivado y cuantizado por un tercero, no de un lanzamiento oficial de Alibaba, conviene tratarlo con cautela en entornos de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (tag qwen4_moe); detalles internos no disponibles |
-| Parametros totales | 56.823.261.843 (según safetensors), pese a que el nombre indica 35B; discrepancia no aclarada |
-| Parametros activos | Aproximadamente 3.000 millones por token (según el sufijo A3B del nombre) |
-| Longitud de contexto | No disponible (el tag long-context sugiere ventana extendida, sin cifra publicada) |
-| Tipos de cuantizacion | NVFP4 (4 bits, formato NVIDIA); el repo indica además 8-bit y modelopt en los tags |
-| Idiomas soportados | Inglés y multilingüe (según tags; sin lista de idiomas concreta) |
-| Licencia | heabsy-model-license (licencia propia, "other" en Hugging Face); acceso restringido con aceptación de condiciones |
-| Formato de pesos | Safetensors (librería transformers) |
+| Arquitectura | MoE (Mixture of Experts), tipo qwen4_moe, multimodal image-text-to-text |
+| Parametros totales | 35B (según el nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (según el nombre del modelo; no verificado) |
+| Longitud de contexto | no disponible (la etiqueta indica long-context, sin cifra concreta) |
+| Tipos de cuantizacion | NVFP4 (4 bits, formato NVIDIA), etiqueta 8-bit/modelopt en metadatos |
+| Idiomas soportados | inglés y multilingüe (según etiquetas) |
+| Licencia | heabsy-model-license (acceso restringido, requiere aceptación) |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Tamano del repositorio | 55,5 GB |
+| Modelo base | heabsy/Qwen4-35B-A3B-Uncensored |
+| Pipeline | image-text-to-text |
+| Descargas / likes | 120 / 3 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma que se trata de un modelo de mezcla de expertos (MoE) identificado con el tag qwen4_moe, derivado de la familia Qwen4, con un fine-tune sin censura realizado por heabsy y posteriormente cuantizado a NVFP4 mediante la herramienta ModelOpt de NVIDIA. El pipeline declarado es image-text-to-text, lo que implica que el modelo base incorpora un codificador visual y acepta entradas de imagen junto con texto, aunque no se detalla la arquitectura del proyector multimodal ni la del backbone.
+El modelo emplea una arquitectura MoE (Mixture of Experts) identificada en los metadatos como qwen4_moe, con 35B parámetros totales y 3B activos por token según la nomenclatura del repositorio. Esta configuración permite un coste de inferencia cercano al de un modelo denso de 3B mientras se mantiene la capacidad representacional de un modelo de 35B. El pipeline image-text-to-text indica que acepta imágenes además de texto, aunque no se detalla el codificador visual ni la resolución soportada.
 
-No hay datos publicados sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). La cuantización NVFP4 es en sí misma la innovación operativa del repo: emplea bloques de escala de 16 valores con escalas de segundo nivel en FP8, un formato pensado para las GPUs Blackwell (B200, GB200, RTX 50) que reduce el peso a un cuarto respecto a FP16 con pérdida de precisión controlada, aunque el autor no publica métricas de degradación.
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones concretas como decodificación especulativa o atención lineal. La variante "Uncensored" implica que se ha eliminado o reducido el filtrado de contenido respecto al modelo original, pero no se documenta el procedimiento seguido. La cuantización NVFP4 se realizó presumiblemente con herramientas de NVIDIA (modelopt, según las etiquetas), aunque no se especifica el esquema exacto de cuantización por capa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con etiquetas think declaradas en los tags (modo de razonamiento explícito).
-- Tool calling y function calling, según los tags del repositorio.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), lo que habilita tareas de VQA y descripción de imágenes.
-- Contexto largo declarado mediante el tag long-context, sin cifra concreta publicada.
-- Soporte multilingüe según tags, con inglés como idioma principal.
-- Fine-tune sin censura: el modelo está ajustado para reducir rechazos y filtros de contenido, lo que cambia su comportamiento en conversaciones sensibles.
-- Capacidad de agentes y razonamiento multi-paso no confirmada explícitamente más allá del tool calling.
+- Generación de texto y razonamiento, con etiquetas think mencionadas en los metadatos del repositorio.
+- Procesamiento multimodal de entrada imagen-texto (pipeline image-text-to-text).
+- Soporte de tool calling y function calling, según las etiquetas del modelo.
+- Capacidades de agente y razonamiento multi-paso (etiqueta reasoning).
+- Contexto largo (etiqueta long-context, sin cifra publicada).
+- Multilingüe, con inglés como idioma principal declarado.
+- Variante sin censura: menor rechazo de solicitudes que el modelo base original.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar cómo un fine-tune sin censura altera las respuestas frente al base, comparando comportamientos en tareas de rechazo, sesgo y contenido sensible en entornos controlados.
-- Despliegue multimodal en GPUs Blackwell: al estar en NVFP4, se puede servir un MoE con entrada de imagen en una sola GPU B200 o GB200, útil para prototipos de asistentes visuales con memoria limitada.
-- Clasificación y descripción de imágenes a escala: el pipeline image-text-to-text permite generar descripciones y etiquetas para catálogos o datasets, aprovechando la activación dispersa de 3B parámetros para abaratar el coste por inferencia.
-- Asistente de código con tool calling: los tags indican soporte de llamadas a funciones, lo que permite integrarlo en flujos que consultan APIs o ejecutan herramientas, siempre con validación humana por la falta de benchmarks.
-- Procesamiento de documentos largos: el tag long-context sugiere uso en resumen y extracción sobre textos extensos, aunque la ventana real debe verificarse empíricamente antes de producción.
-- Experimentación con cuantización de 4 bits: sirve como banco de pruebas para medir la pérdida de calidad de NVFP4 frente a FP8 o BF16 en un MoE multimodal, comparando salidas sobre el mismo conjunto de prompts.
-- Generación creativa sin restricciones temáticas: escritura de ficción o guiones con temáticas que los modelos alineados suelen rechazar, en contextos donde el operador asume la responsabilidad del contenido.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo y, al ser multimodal, interpretar capturas o documentos enviados por el usuario. La cuantización NVFP4 reduce el coste de servir la variante MoE.
+- Generación de código en producción: el soporte de tool calling permite integrarlo en pipelines de CI/CD para revisión de código, generación de tests o resolución de incidencias con llamadas a herramientas externas.
+- Análisis de documentos con imágenes: el pipeline image-text-to-text permite extraer información de facturas, informes o diagramas combinando texto e imagen en una sola pasada.
+- Investigación en seguridad y alineación: al ser una variante "uncensored", es útil para estudiar comportamientos del modelo sin filtros, comparar respuestas frente a versiones alineadas y evaluar riesgos.
+- Asistentes de razonamiento multi-paso: la etiqueta reasoning y las etiquetas think sugieren uso en tareas de planificación y descomposición de problemas, con trazas de razonamiento intermedias.
+- Despliegue en GPUs NVIDIA Blackwell: la cuantización NVFP4 está pensada para aprovechar aceleración de 4 bits en hardware reciente, reduciendo memoria y aumentando throughput en inferencia de gran modelo MoE.
+- Generación creativa sin restricciones temáticas: útil en entornos controlados donde se requiere contenido que modelos alineados rechazarían, siempre bajo revisión humana.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +58,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 46,9 GB en disco en NVFP4; en GPU se necesita al menos esa cifra más overhead de activaciones y caché KV, por lo que conviene prever 55-70 GB según longitud de contexto.
-- GPU recomendadas: NVIDIA B200, GB200 o RTX 5090 (arquitecturas Blackwell con soporte nativo de NVFP4); en GPUs Hopper o Ampere la cuantización NVFP4 no se acelera por hardware y requerirá de-cuantización o kernels alternativos.
-- Cabe en consumer GPU de gama alta con 32 GB o más solo si el runtime soporta NVFP4 y se limita el contexto; en RTX 4090 (24 GB) no cabe sin descarga parcial a CPU.
-- Opciones de despliegue: transformers (librería declarada), TensorRT-LLM y ModelOpt para aprovechar NVFP4; vLLM, llama.cpp u Ollama no confirman soporte de NVFP4 en la información disponible.
-- Latencia y throughput: no disponibles; la activación de 3B parámetros por token sugiere un coste por token bajo frente a un denso de 35B, pero no hay cifras publicadas.
+- VRAM estimada: el repositorio ocupa 55,5 GB, por lo que la inferencia requiere al menos ~56 GB de memoria para cargar los pesos completos; con cuantización NVFP4 efectiva en todas las capas podría reducirse, pero no se documenta el desglose.
+- GPU recomendadas: NVIDIA Blackwell (B100, B200, RTX 50xx) para aprovechar NVFP4 de forma nativa; en GPUs Hopper (H100) o Ampere (A100) la cuantización NVFP4 puede requerir emulación o no ser compatible.
+- Consumer GPU: no cabe en GPUs de consumo de 24 GB (RTX 4090) en su configuración completa; sería necesario offloading o una cuantización adicional a 4 bits estándar (GGUF/AWQ) no publicada en este repositorio.
+- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama o TGI no están confirmados para este formato NVFP4 concreto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|---|
-| heabsy/Qwen4-35B-A3B-Uncensored-NVFP4 | ~56,8B totales, ~3B activos | No disponible | heabsy-model-license | Restringido (gated) | Cuantización NVFP4 de un fine-tune sin censura |
-| heabsy/Qwen4-35B-A3B-Uncensored | ~35B (según nombre) | No disponible | heabsy-model-license | No disponible | Modelo base del que deriva esta cuantización |
-| Modelo Qwen4 original (oficial) | No disponible | No disponible | No disponible | No disponible | Referencia de la familia; sin datos en la información proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| heabsy/Qwen4-35B-A3B-Uncensored-NVFP4 | 35B totales / 3B activos | no disponible | heabsy-model-license (gated) | Hugging Face, acceso restringido |
+| heabsy/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | no disponible | heabsy-model-license | Hugging Face |
+| Qwen4-35B-A3B (oficial, si existe) | 35B totales / 3B activos | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes sobre alternativas comparables (parámetros, contexto y rendimiento) en la información proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; los modelos comparables de la misma familia no están documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El fine-tune sin censura elimina filtros de seguridad, por lo que puede generar contenido ofensivo, ilegal o dañino; no es apto para aplicaciones de cara al público sin moderación adicional.
-- Riesgo elevado de alucinación: no hay benchmarks publicados que validen la calidad tras el fine-tune ni tras la cuantización NVFP4.
-- Discrepancia de parámetros: el nombre indica 35B pero safetensors reporta 56,8B totales; conviene verificar la arquitectura real antes de planificar el despliegue.
-- Licencia heabsy-model-license de tipo "other": es necesario revisar los términos completos antes de cualquier uso comercial, y el acceso está restringido con aceptación de condiciones en Hugging Face.
-- Idiomas: solo inglés y multilingüe genérico; no hay garantía de calidad en castellano ni en otras lenguas.
-- Contexto largo declarado pero sin cifra verificable; el rendimiento en ventanas extensas puede degradarse.
-- Compatibilidad hardware limitada: NVFP4 requiere GPUs Blackwell para aprovecharse; en otras arquitecturas el rendimiento puede ser peor que una cuantización GGUF o AWQ equivalente.
-- Modelo comunitario con 33 descargas y 3 likes: sin validación de la comunidad ni mantenimiento garantizado.
+- La variante "Uncensored" elimina o reduce filtros de seguridad: puede generar contenido inapropiado, peligroso o ilegal; requiere moderación y supervisión humana en producción.
+- Riesgo de alucinación no evaluado: no hay benchmarks publicados que cuantifiquen la fiabilidad factual.
+- Acceso restringido (gated): es necesario aceptar la licencia heabsy-model-license, cuyos términos de uso comercial no se detallan en la información disponible.
+- Modelo derivado y cuantizado por un tercero (heabsy), no oficial: no hay garantías de calidad de la cuantización NVFP4 ni de que el comportamiento coincida con el modelo base.
+- Compatibilidad de hardware limitada: NVFP4 requiere GPUs NVIDIA recientes; en otras arquitecturas el rendimiento o la compatibilidad pueden degradarse.
+- Contexto largo declarado pero sin cifra: no se puede planificar el uso en producción sin conocer la ventana real.
+- Idiomas: inglés y multilingüe sin detalle; el rendimiento en castellano no está verificado.
+- Recuento de parámetros no verificado: el tamaño de 35B/3B proviene del nombre del modelo, no de un recuento oficial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/heabsy/Qwen4-35B-A3B-Uncensored-NVFP4
 - Modelo base: https://huggingface.co/heabsy/Qwen4-35B-A3B-Uncensored
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Perfil del autor: https://huggingface.co/heabsy

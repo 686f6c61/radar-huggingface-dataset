@@ -36,11 +36,12 @@
     "dataset:cycberx/CycberX_AI",
     "base_model:LiquidAI/LFM3-Omni-2B",
     "base_model:adapter:LiquidAI/LFM3-Omni-2B",
+    "doi:10.57967/hf/12408",
     "license:mit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 66,
+  "downloads_30d": 75,
   "trending_score": 0,
   "parameters": 2166928384,
   "parameters_human": "2.17B",

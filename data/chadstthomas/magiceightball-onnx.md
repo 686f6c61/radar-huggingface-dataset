@@ -2,93 +2,92 @@
 
 ## Resumen
 
-MagicEightBall-ONNX es un artefacto de decisión de tamano minimo publicado por el usuario chadstthomas en Hugging Face. No es un modelo de lenguaje generativo: se trata de un grafo ONNX de 192 bytes que implementa una exportación "portable radix Gather", es decir, una tabla de búsqueda empaquetada que acepta 128 direcciones INT32 y devuelve 128 valores FP32 que representan palabras de lookup. El runner incluido en el repositorio construye esas direcciones a partir de la evidencia textual del documento de entrada y decodifica los bits de decisión resultantes.
+MagicEightBall ONNX es un artefacto de decision determinista empaquetado como grafo ONNX de 192 bytes. No es un modelo de lenguaje neuronal: implementa una politica de soporte fija que, dada una evidencia textual, devuelve un booleano (`may_route`), una categoria (por ejemplo `billing`) y una accion propuesta (por ejemplo `review_billing`). Lo desarrolla el usuario chadstthomas y se distribuye bajo una licencia combinada MIT y Apache-2.0.
 
-El sistema evalúa una política de soporte fija y devuelve una respuesta booleana (`may_route`), una categoría (por ejemplo `billing`) y una acción propuesta (por ejemplo `review_billing`). Según la model card, el runner de CPU acepta hasta 131.072 tokens del tokenizer Needle 3, que se distribuye de forma separada y está empaquetado sin pérdida desde Cactus Compute bajo licencia Apache-2.0. La verificación en CPU cubrió 128 asignaciones de hechos, 128 fixtures de texto corto, dos documentos en el límite exacto y el rechazo a 131.073 tokens.
+El grafo exporta un `Gather` de radix portable que acepta 128 direcciones INT32 empaquetadas y devuelve 128 valores FP32 que representan exactamente las palabras de la tabla de busqueda. El runner incluido (`portable_runtime.py`) construye esas direcciones a partir de la evidencia del documento y decodifica los bits de decision en bruto. Es, por tanto, un motor de reglas con una interfaz tensorial, no un transformer.
 
-Su relevancia es acotada pero clara: demuestra un patrón de empaquetado extremo (modelo de bytes, tokenizer y runner separados) para motores de reglas deterministas orientados a la revisión humana de decisiones, no para generación de texto. Es un componente de infraestructura de decisión, no un LLM, y debe evaluarse como tal.
+Su relevancia es acotada pero concreta: sirve como ejemplo reproducible de politica de enrutamiento de tickets con verificacion CPU completa (128 asignaciones de hechos, 128 fixtures de texto corto, dos documentos en el limite exacto y rechazo a 131.073 tokens) y con un tokenizer compartido de tipo Needle 3. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Grafo ONNX de lookup (radix Gather empaquetado); no es un transformer |
-| Parametros totales | no disponible (el grafo ONNX pesa 192 bytes; no hay parametros en el sentido habitual) |
+| Arquitectura | Grafo ONNX de tipo `Gather` sobre tabla de busqueda de radix (no es un transformer) |
+| Parametros totales | no disponible (el grafo pesa 192 bytes; no hay pesos neuronales) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 131.072 tokens Needle 3 en el runner de CPU incluido; rechazo verificado a 131.073 tokens |
-| Tipos de cuantizacion | no disponible (el ONNX opera con INT32 para direcciones y FP32 para valores; existen variantes FP32 dense y GGUF en repos separados) |
-| Idiomas soportados | en |
-| Licencia | MIT para reglas de decisión y runner; Apache-2.0 para el tokenizer Needle 3 reempaquetado (licencia compuesta `mit-and-apache-2.0`) |
-| Formato de pesos | ONNX (`model.onnx`, 192 bytes); variantes adicionales en FP32 dense (1.832 bytes) y GGUF (1.024 bytes) en repos separados |
+| Longitud de contexto | hasta 131.072 tokens de Needle 3 en el runner CPU incluido; rechazo verificado a 131.073 tokens |
+| Tipos de cuantizacion | no aplica; el grafo opera con direcciones INT32 y salidas FP32 exactas |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | MIT para reglas de decision y runner; Apache-2.0 para el tokenizer Needle 3 reempaquetado |
+| Formato de pesos | ONNX (`model.onnx`); existen variantes GGUF (1.024 bytes) y FP32 densa (1.832 bytes) en repositorios hermanos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no es una red neuronal entrenada. El artefacto es un grafo ONNX que exporta una tabla de búsqueda tipo radix mediante una operación Gather: recibe 128 direcciones empaquetadas en INT32 y devuelve 128 valores FP32 que codifican las palabras de lookup de la política. El runner que acompaña al modelo (`portable_runtime.py`) se encarga de tokenizar la entrada con Needle 3, construir las direcciones a partir de la evidencia del documento y decodificar los bits de decisión en la tupla `(may_route, category, action)`.
+La arquitectura no es neuronal. El export consiste en una operacion `Gather` portable sobre una tabla de radix: el grafo recibe 128 direcciones INT32 empaquetadas y devuelve 128 valores FP32 que reproducen exactamente las palabras de la tabla de busqueda. El runner reconstruye las direcciones a partir de la evidencia textual del documento y decodifica los bits de decision resultantes. No hay atencion, ni capas lineales, ni parametros entrenables en el sentido habitual.
 
-No hay datos de entrenamiento, tokens de preentrenamiento, RLHF ni DPO porque no existe fase de entrenamiento: la "política" son reglas declaradas explícitamente en el artefacto. La innovación técnica es el empaquetado: separar el tokenizer (Apache-2.0, reempaquetado sin pérdida desde Cactus Compute), el runner y el grafo de decisión permite un modelo de 192 bytes con verificación reproducible (informe `verification.json`, checksums en `SHA256SUMS.txt` y procedencia en `NOTICE.txt`). La model card menciona además ejecución nativa en Intel NCS1 en la página del modelo nativo, con comparativas de latencia CPU y NCS1 publicadas enlazadas.
+No se ha realizado entrenamiento con datos: la politica es fija y declarada. La unica pieza con procedencia externa es el tokenizer Needle 3, reempaquetado sin perdida desde Cactus Compute y distribuido bajo Apache-2.0, con trazabilidad documentada en `NOTICE.txt` y sumas de verificacion en `SHA256SUMS.txt`. La verificacion en CPU cubre 128 asignaciones de hechos, 128 fixtures de texto corto, dos documentos en el limite exacto de 131.072 tokens y el rechazo a 131.073 tokens, con informe en `verification.json`.
 
 ## Capacidades
 
-- Evaluación determinista de una política de soporte fija: devuelve un booleano `may_route`, una categoría y una acción propuesta.
-- Detección de frases declaradas en la política dentro del texto de entrada (por ejemplo, "Duplicate charge. Review authorized." produce `may_route=true`, `category=billing`, `action=review_billing`).
-- Anulación por negación: añadir "Do not route." al mismo texto invierte la respuesta a `false` y deja la acción vacía, manteniendo la categoría `billing`.
-- Abstención ante entradas no relacionadas: una petición no relacionada no devuelve categoría ni acción.
-- Procesamiento de documentos largos: hasta 131.072 tokens Needle 3 en el runner de CPU incluido, con rechazo explícito del límite superior.
-- Ejecución en CPU y en hardware Intel NCS1 (según la página del modelo nativo).
-- No soporta generación de texto, razonamiento libre, código, matemáticas, visión, audio, tool calling genérico ni razonamiento multi-paso más allá de la evaluación de la política fija.
+- Evaluacion de una politica de soporte fija y devolucion de un booleano `may_route`.
+- Clasificacion en categorias declaradas (por ejemplo `billing`) y propuesta de accion (por ejemplo `review_billing`).
+- Deteccion de frases declaradas en la politica, incluida la negacion explicita: anadir `Do not route.` cambia la respuesta a falsa y deja la accion vacia, manteniendo la categoria.
+- Procesamiento de documentos de hasta 131.072 tokens Needle 3 con rechazo determinista por encima del limite.
+- Ejecucion en CPU con `onnxruntime` y `numpy`, sin GPU.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Enrutado de tickets de facturación: el runner detecta frases declaradas en la política (como cargos duplicados con autorización de revisión) y emite `action=review_billing` para que un humano revise la propuesta; encaja porque la decisión es determinista y auditable.
-- Filtro de seguridad previo a un pipeline de soporte: la política puede anular el enrutado cuando el texto contiene instrucciones de bloqueo ("Do not route."), actuando como guardrail barato antes de llamar a un LLM mayor.
-- Verificación de políticas en CI: al ser un grafo de 192 bytes con checksums y un informe de verificación, se puede integrar en tests automatizados que comprueben que la política sigue produciendo las mismas decisiones tras cambios.
-- Despliegue en dispositivos de borde: la variante nativa para Intel NCS1 y el tamano del artefacto permiten ejecutar la política en hardware de muy baja potencia sin GPU.
-- Clasificación documental con contexto largo: el límite de 131.072 tokens permite evaluar contratos o expedientes extensos en busca de las frases declaradas en la política.
-- Prototipado de motores de reglas: sirve como referencia reproducible de cómo empaquetar una política declarativa como grafo ONNX con tokenizer separado y runner mínimo.
-- Auditoría de decisiones: la salida separa respuesta, categoría y acción propuesta, lo que facilita registrar y revisar cada decisión como dato, tal como indica la model card ("the caller receives the proposed action as data for review").
+- Enrutamiento de tickets de facturacion: el runner detecta la frase de duplicidad de cargo y devuelve `category=billing` con `action=review_billing`, lo que permite derivar el ticket a la cola correcta sin intervencion manual.
+- Filtro previo a un LLM: usar `may_route=false` como puerta de descarte para entradas que no cumplen la politica, reduciendo coste de inferencia en el resto del pipeline.
+- Validacion de negaciones en formularios: comprobar que una solicitud con `Do not route.` no se enruta aunque contenga la frase positiva, evitando falsos positivos en automatizaciones.
+- Pruebas de regresion de politicas: el informe `verification.json` y los 128 fixtures permiten verificar que un cambio en las reglas no altera el comportamiento esperado en CPU.
+- Despliegue en entornos sin GPU: al ejecutarse con `onnxruntime` sobre CPU y ocupar 192 bytes el grafo, cabe en contenedores minimos o dispositivos embebidos.
+- Referencia educativa de export ONNX: sirve para ilustrar como empaquetar un motor de reglas como grafo `Gather` con entradas y salidas tensoriales bien tipadas.
+- Control de admision por longitud: el rechazo verificado a 131.073 tokens permite usar el runner como validador de tamano antes de enviar documentos a otros sistemas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta verificación funcional: 128 asignaciones de hechos, 128 fixtures de texto corto, dos documentos en el límite exacto de 131.072 tokens y rechazo a 131.073 tokens, todo pasado en CPU. También enlaza comparativas de tiempos de ejecución medidos en CPU y NCS1 en la página del modelo nativo, pero los valores no se incluyen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evidencia de rendimiento es la verificacion funcional en CPU: 128 asignaciones de hechos, 128 fixtures de texto corto, dos documentos en el limite exacto y rechazo a 131.073 tokens, todos superados segun el autor. Existe una comparativa de tiempos de ejecucion enlazada desde la model card (CPU y NCS1), pero sus cifras no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el runner es de CPU y el grafo ONNX ocupa 192 bytes.
-- GPU recomendadas: ninguna; no requiere GPU.
-- Cabe en cualquier hardware consumer: el requisito real es el tokenizer y el runner (numpy, sentencepiece, onnxruntime), no el grafo.
-- Despliegue: `onnxruntime` en CPU mediante `portable_runtime.py`; existe variante nativa para Intel NCS1 en el repositorio MagicEightBall.
-- Latencia y throughput: no disponibles en la información proporcionada; la model card remite a la comparativa de runtimes CPU/NCS1 en la página del modelo nativo.
+- VRAM: no aplica; la ejecucion es en CPU.
+- GPU recomendadas: ninguna; no se requiere acelerador.
+- Cabe en cualquier CPU consumer: el grafo ONNX ocupa 192 bytes y el runner depende de `numpy`, `sentencepiece` y `onnxruntime`.
+- Opciones de despliegue: `onnxruntime` en CPU mediante `portable_runtime.py`; existen variantes GGUF (1.024 bytes) y FP32 densa (1.832 bytes) en repositorios hermanos, y el autor menciona ejecucion nativa en Intel NCS1.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del tokenizer Needle 3 y del coste de construir las direcciones sobre documentos de hasta 131.072 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MagicEightBall-ONNX | Grafo de 192 bytes | 131.072 tokens (runner) | Motor de reglas ONNX | MIT + Apache-2.0 | Hugging Face (0 descargas) |
-| MagicEightBall-FP32 | 1.832 bytes (denso) | no disponible | Motor de reglas | no disponible en la información | Hugging Face (repo separado) |
-| MagicEightBall-GGUF | 1.024 bytes | no disponible | Motor de reglas | no disponible en la información | Hugging Face (repo separado) |
+| MagicEightBall ONNX (este) | no disponible (grafo de 192 bytes) | 131.072 tokens Needle 3 | Motor de reglas ONNX determinista | MIT + Apache-2.0 | Hugging Face, 0 descargas |
+| MagicEightBall FP32 | no disponible (1.832 bytes) | no disponible | Variante densa FP32 del mismo motor | MIT + Apache-2.0 | Hugging Face (repositorio hermano) |
+| MagicEightBall GGUF | no disponible (1.024 bytes) | no disponible | Variante GGUF del mismo motor | MIT + Apache-2.0 | Hugging Face (repositorio hermano) |
+| Modelos de clasificacion neuronal (categoria general) | millones a miles de millones | variable | Transformer encoder fine-tuneado | variable | amplia |
 
-No se dispone de información sobre modelos de terceros comparables en la misma categoría (motores de reglas empaquetados como ONNX de tamano mínimo); indicar "no disponible".
+No se dispone de datos de rendimiento comparables entre estas opciones en la informacion proporcionada; la comparativa se limita a formato, tamano y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona libremente y no responde preguntas fuera de la política declarada.
-- Solo soporta inglés (`en`); no hay evidencia de comportamiento multilingüe.
-- La cobertura se limita a las frases declaradas en la política; entradas parafraseadas o fuera del vocabulario de reglas pueden no activar la categoría ni la acción.
-- Riesgo de alucinación inaplicable en el sentido habitual, pero sí riesgo de falsos negativos y falsos positivos por dependencia literal de frases y negaciones.
-- La licencia es compuesta: MIT para reglas y runner, Apache-2.0 para el tokenizer Needle 3; hay que respetar ambas para uso comercial y conservar `NOTICE.txt` y `SHA256SUMS.txt`.
-- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado ni benchmarks públicos; madurez y soporte comunitario no verificables.
-- El límite de 131.072 tokens es del runner incluido, no del grafo; superarlo provoca rechazo explícito (verificado a 131.073 tokens).
-- La acción propuesta es un dato para revisión humana, no una decisión final; la model card insiste en que el llamador debe revisarla.
+- No es un modelo de lenguaje: no genera texto libre, no razona y no responde a preguntas abiertas; solo evalua la politica declarada.
+- Solo ingles; cualquier entrada en otro idioma queda fuera del alcance declarado.
+- La categoria y la accion propuestas se entregan como datos para revision, no como decision final; el autor lo indica explicitamente.
+- Riesgo de alucinacion: no aplica en el sentido habitual, pero la deteccion depende de frases declaradas, por lo que parafrasis no cubiertas pueden producir falsos negativos.
+- Limite duro de 131.072 tokens: el runner rechaza entradas de 131.073 tokens o superiores, lo que exige trocear documentos largos.
+- Licencia combinada: las reglas y el runner son MIT, pero el tokenizer Needle 3 es Apache-2.0; hay que respetar ambas al redistribuir.
+- Sin descargas ni likes registrados y con pipeline no disponible; no hay evidencia de uso en produccion por terceros.
+- El repositorio ocupa 0,0 GB y el grafo es de 192 bytes, por lo que cualquier comportamiento observado proviene del runner y del tokenizer, no del ONNX en si.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chadstthomas/MagicEightBall-ONNX
-- Modelo nativo (NCS1 y packs de industria): https://huggingface.co/chadstthomas/MagicEightBall
-- Variante FP32 dense: https://huggingface.co/chadstthomas/MagicEightBall-FP32
-- Variante GGUF: https://huggingface.co/chadstthomas/MagicEightBall-GGUF
-- Comparativa de runtimes CPU y NCS1: https://huggingface.co/chadstthomas/MagicEightBall#runtime-comparison
-- Comparativas de tamanos: https://huggingface.co/chadstthomas/MagicEightBall#size-comparisons
-- Informe de verificación: `./verification.json` (en el repositorio)
-- Licencia: `./LICENSE` (en el repositorio)
-- Procedencia del tokenizer: `./NOTICE.txt` (en el repositorio)
-- Checksums: `./SHA256SUMS.txt` (en el repositorio)
+- Modelo nativo y packs de industria (NCS1): https://huggingface.co/tablinum/MagicEightBall
+- Variante FP32: https://huggingface.co/tablinum/MagicEightBall-FP32
+- Variante GGUF: https://huggingface.co/tablinum/MagicEightBall-GGUF
+- Comparativa de tiempos de ejecucion CPU y NCS1: https://huggingface.co/tablinum/MagicEightBall#runtime-comparison
+- Comparativa de tamanos: https://huggingface.co/tablinum/MagicEightBall#size-comparisons

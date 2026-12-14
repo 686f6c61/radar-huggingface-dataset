@@ -5,7 +5,7 @@
   "author": "MercuriusDream",
   "url": "https://huggingface.co/MercuriusDream/foundation005-native-gguf",
   "created_at": "2026-12-13T02:41:00.000Z",
-  "updated_at": "2026-12-13T02:41:06.000Z",
+  "updated_at": "2026-12-13T10:25:16.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,9 +15,10 @@
   ],
   "tags": [
     "gguf",
-    "foundation005",
+    "reasoning-extraction",
     "custom_code",
     "pytorch",
+    "quantized",
     "en",
     "base_model:MercuriusDream/reasoning_extraction",
     "base_model:quantized:MercuriusDream/reasoning_extraction",
@@ -29,8 +30,8 @@
   "trending_score": 0,
   "parameters": 97573632,
   "parameters_human": "97.6M",
-  "storage_bytes": 391455040,
-  "storage_human": "391 MB",
+  "storage_bytes": 8798116155,
+  "storage_human": "8.8 GB",
   "context_length": 256,
   "base_model": "MercuriusDream/reasoning_extraction",
   "formats": [
@@ -42,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "MercuriusDream/reasoning-extraction-gguf",
+  "renamed_at": "2026-12-14T05:39:54.573Z",
   "benchmarks": [],
   "sources": []
 }

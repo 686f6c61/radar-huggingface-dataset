@@ -2,86 +2,84 @@
 
 ## Resumen
 
-`asana17/ai_can_anomaly_detection_runs` no es un modelo entrenado al uso, sino un repositorio de artefactos generados por el proyecto [ai_can_anomaly_detection](https://github.com/asana17/ai_can_anomaly_detection). Concretamente, almacena ejecuciones de una comparativa de detectores de anomalías, los modelos cuantizados derivados de esas ejecuciones y el código C generado a partir de ellos para su despliegue en una placa. El repositorio está publicado por el usuario asana17 y lleva las etiquetas `onnx` y `region:us`.
+`asana17/ai_can_anomaly_detection_runs` no es un modelo de lenguaje, sino un repositorio de artefactos de experimentacion publicado en Hugging Face por el usuario asana17. Contiene los resultados de ejecuciones (runs) de una comparativa de detectores de anomalias, los modelos cuantizados exportados a partir de esas ejecuciones y el codigo C generado para su despliegue en placa. El repositorio esta vinculado al proyecto de GitHub `asana17/ai_can_anomaly_detection`, donde se documenta el pipeline de evaluacion, cuantizacion y generacion de codigo.
 
-La estructura interna se organiza en tres tipos de directorio: `results/<start time>/`, escrito por una ejecución de `evaluate.pc.run`; `quantize/<export time>/`, escrito por `quantize.export`; y `board/<generate time>/`, escrito por `quantize.generate`. Cada directorio se escribe una sola vez y no se modifica después, y su `meta.json` registra el commit del proyecto con el que se generó, de modo que el propósito principal es la trazabilidad y la reproducibilidad de experimentos de detección de anomalías, no la inferencia de propósito general.
+El contenido se organiza en cuatro tipos de directorios: `results/` (una ejecucion de `evaluate.pc.run`), `quantize/` (una ejecucion de `quantize.export`), `board/` (una ejecucion de `quantize.generate`) y `checks/` (comprobaciones manuales con su propio README). Los runs se ajustaron sobre el dataset `asana17/ai_can_anomaly_detection_data`, en concreto sobre la revision `4cc59c1` para las ejecuciones `20260916-001002`, `20260916-064753`, `20260916-234726` y `20260919-025203`.
 
-La relevancia de esta ficha es limitada pero concreta: sirve como referencia para quien quiera localizar artefactos ONNX y código C asociados a ese proyecto, y como advertencia de que la model card no documenta arquitectura, tamaño, contexto ni licencia. El repositorio figura con 0 descargas, 0 likes, 0,0 GB de tamaño reportado y sin pipeline declarado, por lo que no debe tratarse como un modelo listo para producción sin inspeccionar antes su contenido.
+El repositorio tiene un tamano de 7,0 GB, lo que sugiere que incluye pesos de modelos y artefactos intermedios, no solo metadatos. La relevancia de este repositorio es acotada: sirve como trazabilidad reproducible de un experimento concreto de deteccion de anomalias orientado a sistemas embebidos, no como un modelo listo para uso general. No se trata de un transformer ni de un modelo generativo, por lo que las secciones habituales de una ficha de modelo (contexto, idiomas, tool calling) no aplican en sentido estricto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no describe la arquitectura del detector; solo indica que se generan artefactos ONNX y código C a partir de las ejecuciones) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que el modelo sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (existe un paso de cuantización vía `quantize.export` y `quantize.generate`, pero no se especifican esquemas ni precisión resultante) |
-| Idiomas soportados | no disponible |
+| Arquitectura | no disponible (repositorio de artefactos de deteccion de anomalias, no un unico modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | cuantizacion propia del pipeline `quantize.export`; niveles concretos no disponibles |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (etiqueta del repositorio) y código C generado para placa; los pesos originales en otros formatos no se detallan |
-| Tamaño del repositorio | 0,0 GB según los metadatos de Hugging Face |
-| Autor | asana17 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | ONNX (tag del repositorio) y codigo C generado para placa; safetensors/GGUF no indicados |
+| Tamano del repositorio | 7,0 GB |
+| Dataset de ajuste | asana17/ai_can_anomaly_detection_data (revision 4cc59c1) |
+| Fecha de creacion | 2026-09-19 |
+| Ultima actualizacion | 2026-09-30 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del detector subyacente: la model card no menciona tipo de red, número de capas, dimensionalidad, mecanismo de atención ni ningún otro detalle estructural. Tampoco se documenta ningún proceso de entrenamiento, número de tokens o muestras, composición del conjunto de datos, ni técnicas de ajuste como RLHF o DPO. Todo lo que se puede afirmar es que el proyecto del que procede compara varios detectores de anomalías mediante `evaluate.pc.run` y que los artefactos aquí publicados son el resultado de esas comparativas.
+La informacion disponible no describe la arquitectura interna de los detectores comparados. El repositorio es un contenedor de runs de un pipeline propio (`evaluate.pc.run`, `quantize.export`, `quantize.generate`) cuyo objetivo es comparar detectores de anomalias, cuantizarlos y generar codigo C para ejecutarlos en una placa. El tag `onnx` indica que al menos parte de los artefactos se exportan en formato ONNX, probablemente como paso intermedio antes de la generacion de codigo C.
 
-La única información técnica fiable es la relativa al propio repositorio de artefactos: cada directorio se genera en una única escritura por un script concreto (`evaluate.pc.run`, `quantize.export`, `quantize.generate`), y los documentos de referencia del proyecto advierten de que el formato puede cambiar entre commits, por lo que hay que leer la documentación correspondiente al commit indicado en el `meta.json` de cada directorio. No hay ninguna innovación técnica declarada (decodificación especulativa, atención lineal, SSM u otras).
+No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO, ya que no se trata de un modelo de lenguaje. La innovacion tecnica destacable, segun la model card, es el flujo completo de evaluacion, cuantizacion y generacion de codigo para despliegue en hardware embebido, con trazabilidad por commit: el formato puede cambiar entre commits, por lo que se recomienda leer la documentacion en el `commit` indicado en el `meta.json` de cada directorio.
 
 ## Capacidades
 
-- Almacenamiento de registros de ejecución de comparativas de detectores de anomalías, en directorios `results/<start time>/`.
-- Almacenamiento de modelos cuantizados exportados desde dichas ejecuciones, en directorios `quantize/<export time>/`.
-- Almacenamiento de código C generado para placa a partir de los modelos cuantizados, en directorios `board/<generate time>/`.
-- Trazabilidad mediante `meta.json` con el commit del proyecto asociado a cada directorio.
-- Etiquetado como contenido ONNX, lo que sugiere que al menos parte de los artefactos son grafos en ese formato.
-- No hay evidencia de capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, uso como agente ni soporte multilingüe.
-- No hay evidencia de modos especiales de inferencia (thinking mode, visión, audio).
+- Deteccion de anomalias: el repositorio contiene runs de comparativa de detectores, pero no se detalla que algoritmos concretos se comparan.
+- Exportacion a ONNX: los modelos resultantes se exportan a formato ONNX como parte del pipeline.
+- Cuantizacion: el pipeline `quantize.export` genera versiones cuantizadas de los modelos.
+- Generacion de codigo C: el pipeline `quantize.generate` produce codigo C a partir de los modelos cuantizados para su ejecucion en placa.
+- Trazabilidad reproducible: cada run queda registrado con marca temporal y commit de referencia.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingues, porque no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de comparativas de detectores de anomalías: descargar los directorios `results/` para contrastar métricas de una ejecución concreta contra una nueva, usando el commit registrado en `meta.json` para fijar la versión del código de evaluación.
-- Exportación y cuantización para edge: tomar los artefactos de `quantize/` como referencia del resultado esperado de `quantize.export` y validar que una cuantización propia produce ficheros equivalentes antes de desplegar en un dispositivo con recursos limitados.
-- Generación de firmware de inferencia: usar los directorios `board/` como ejemplo de código C generado para una placa concreta, útil para integrar un detector de anomalías en un sistema embebido sin runtime de Python.
-- Integración en runtimes C/C++: los grafos ONNX publicados pueden cargarse con ONNX Runtime u otro runtime compatible para prototipar un servicio de detección de anomalías en un pipeline propio.
-- Auditoría y trazabilidad de experimentos: el esquema de directorios inmutables más `meta.json` sirve como plantilla para diseñar un registro de experimentos reproducible en proyectos de ML aplicado.
-- Punto de partida para MLOps de detección de anomalías: reutilizar la separación entre evaluación en PC, cuantización y generación de código como esqueleto de un pipeline propio, adaptando los scripts del proyecto original.
-- Docencia y prototipado: sirve como material de ejemplo de cómo pasar de un modelo evaluado en PC a código embebido, siempre que se documenten previamente los formatos del commit correspondiente.
+- Reproduccion de experimentos: un investigador puede descargar los runs y replicar la comparativa de detectores usando el mismo dataset y revision (`4cc59c1`), lo que facilita la verificacion de resultados.
+- Auditoria de resultados: los directorios `results/<start time>/` permiten revisar cada ejecucion de `evaluate.pc.run` con su registro documentado en `evaluate/docs/run_record.md`.
+- Despliegue en sistemas embebidos: el codigo C generado en `board/<generate time>/` esta pensado para ejecutarse en una placa concreta, lo que sirve como punto de partida para integrar deteccion de anomalias en dispositivos con recursos limitados.
+- Comparacion de estrategias de cuantizacion: los artefactos de `quantize/<export time>/` permiten analizar el impacto de la cuantizacion en los detectores antes de generar el codigo para hardware.
+- Base para nuevos experimentos: el repositorio sirve como referencia de estructura y formato para quien quiera montar un pipeline similar de evaluacion, cuantizacion y generacion de codigo.
+- Validacion manual: los directorios `checks/<date>-<name>/` documentan comprobaciones hechas a mano, utiles para contrastar el comportamiento del pipeline en casos concretos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio contiene un directorio `results/` con registros de ejecuciones (`run_record.md`), pero su contenido no forma parte de la información proporcionada y los metadatos indican un tamaño de repositorio de 0,0 GB, por lo que no se pueden extraer cifras de MMLU, HumanEval, GSM8K ni de ninguna métrica de detección de anomalías.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de deteccion (precision, recall, F1, AUC) ni cifras de latencia o throughput para los detectores comparados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin número de parámetros ni tamaño de los ficheros ONNX no es posible estimar consumo de memoria.
-- GPU recomendadas: no disponible. El proyecto contempla evaluación en PC (`evaluate.pc.run`) y despliegue en placa (`board/`), pero no se especifica hardware concreto ni modelo de GPU.
-- Encaje en GPU de consumo: no disponible. Se desconoce el tamaño del modelo; los artefactos orientados a placa apuntan a un modelo pequeño, pero es una inferencia no confirmada por la documentación.
-- Opciones de despliegue: el formato ONNX sugiere ONNX Runtime, pero no está confirmado en la información disponible. No hay indicios de soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; depende del detector concreto y del nivel de cuantizacion, que no se especifican.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el pipeline esta orientado a exportacion ONNX y generacion de codigo C para placa; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es una familia de modelos con parámetros y contexto comparables, sino un conjunto de artefactos de un proyecto concreto, por lo que no procede enfrentarlo a alternativas del mismo tamaño o tarea. La comparación pertinente sería contra otras implementaciones de detección de anomalías, pero la información proporcionada no identifica cuáles se comparan ni con qué resultados.
+No disponible. Este repositorio no es un modelo de lenguaje ni un detector de anomalias unico, sino una coleccion de artefactos de experimentacion, por lo que no hay una comparativa directa con modelos de la misma categoria a partir de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable directamente para inferencia de propósito general: es un repositorio de resultados, modelos cuantizados y código generado.
-- Licencia no declarada: no se puede asumir ningún permiso de uso comercial, modificación o redistribución de los artefactos.
-- Ausencia total de documentación en la model card sobre arquitectura, parámetros, contexto, idiomas y datos de entrenamiento.
-- Riesgo de alucinación: no aplica en el sentido habitual, ya que no se documenta un modelo generativo; no debe atribuírsele ninguna capacidad de ese tipo.
-- Formatos inestables: el propio proyecto advierte de que el formato puede cambiar entre commits, por lo que hay que consultar la documentación en el commit indicado por `meta.json`.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin pipeline declarado, lo que reduce la probabilidad de que haya sido validado por terceros.
-- Tamaño reportado de 0,0 GB: contradice la presencia de artefactos ONNX y código C, lo que obliga a verificar el contenido real antes de cualquier uso.
-- Resultados de búsqueda web irrelevantes: las consultas devolvieron páginas de un servicio de correo ajeno al proyecto, por lo que no aportan información técnica ni validación externa.
-- Para producción, se requiere auditar manualmente el contenido, fijar el commit exacto y verificar la licencia con el autor antes de integrar cualquier artefacto.
+- No es un modelo listo para uso general: es un repositorio de runs y artefactos de un experimento concreto.
+- Formato inestable: la model card advierte que el formato puede cambiar entre commits, por lo que hay que leer la documentacion en el `commit` indicado en el `meta.json` de cada directorio.
+- Licencia no especificada: no se indica licencia, lo que impide conocer las restricciones de uso comercial o redistribucion.
+- Idiomas no aplicables: al no ser un modelo de lenguaje, no hay soporte multilingue que evaluar.
+- Sin metricas publicadas: no hay benchmarks que permitan valorar el rendimiento de los detectores comparados.
+- Dependencia del dataset: los runs estan ligados a la revision `4cc59c1` de `asana17/ai_can_anomaly_detection_data`; cambios en el dataset pueden invalidar la reproducibilidad.
+- Tamano elevado: 7,0 GB de repositorio, lo que puede complicar la descarga y el almacenamiento en entornos limitados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/asana17/ai_can_anomaly_detection_runs
+- Dataset de ajuste: https://huggingface.co/datasets/asana17/ai_can_anomaly_detection_data
 - Proyecto en GitHub: https://github.com/asana17/ai_can_anomaly_detection
-- Documentación del registro de ejecuciones: https://github.com/asana17/ai_can_anomaly_detection/blob/main/evaluate/docs/run_record.md
-- Documentación de exportación y cuantización: https://github.com/asana17/ai_can_anomaly_detection/blob/main/quantize/docs/export.md
-- Documentación de generación de código para placa: https://github.com/asana17/ai_can_anomaly_detection/blob/main/quantize/docs/generate.md
+- Documentacion de runs de evaluacion: https://github.com/asana17/ai_can_anomaly_detection/blob/main/evaluate/docs/run_record.md
+- Documentacion de exportacion y cuantizacion: https://github.com/asana17/ai_can_anomaly_detection/blob/main/quantize/docs/export.md
+- Documentacion de generacion de codigo para placa: https://github.com/asana17/ai_can_anomaly_detection/blob/main/quantize/docs/generate.md

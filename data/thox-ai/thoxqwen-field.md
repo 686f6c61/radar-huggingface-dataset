@@ -2,102 +2,104 @@
 
 ## Resumen
 
-ThoxQwen-Field es un adaptador LoRA (QLoRA, NF4) sobre el modelo vision-lenguaje Qwen3.8-27B, desarrollado por THOX.ai LLC (Cedar Park, Texas) para el sector del petróleo y el gas. Su función no es la generación libre de texto, sino actuar como capa de decisión y enrutamiento: recibe una petición en lenguaje natural (o una imagen de un P&ID o un manómetro) y devuelve un único objeto JSON con la clasificación de la tarea, el dominio, el nivel de riesgo, la ruta asignada, una confianza entre 0 y 1 y una marca de abstención. Está pensado para dispositivos de campo sin conexión, donde los datos no salen de la instalación.
+ThoxQwen-Field es un ajuste fino mediante QLoRA del modelo Qwen3.8-27B (variante vision-language) desarrollado por THOX.ai LLC, una empresa con sede en Cedar Park, Texas. El modelo está especializado en el sector del petróleo y el gas y su función principal es devolver una única decisión de enrutamiento en formato JSON por cada petición de campo, además de revisar informes de campo y leer diagramas P&ID e indicadores. Su rasgo definitorio es una frontera de seguridad de tipo fail-closed: cualquier petición que implique operar equipos, anular sistemas de seguridad, emitir permisos o comandar SCADA se deriva a una persona y no recibe respuesta automatizada.
 
-El modelo se apoya en un Qwen3.8-27B de 27.000 millones de parámetros con torre de visión, cuantizado a 4 bits para el entrenamiento y la evaluación. El adaptador en sí pesa 468 MB y se distribuye en formato safetensors compatible con PEFT; también existe una versión fusionada y cuantizada a Q4_K_M (17,0 GB) para llama.cpp y Ollama.
+El modelo se distribuye como adaptador LoRA (468 MB) sobre la build 4-bit del modelo base, y también como GGUF fusionado Q4_K_M de 17,0 GB para llama.cpp y Ollama. Está pensado para dispositivos de campo desconectados y hosts de THOX, donde los datos permanecen en el sitio. La licencia es Apache 2.0 tanto para el adaptador como para el modelo base.
 
-Su relevancia actual radica en el diseño de seguridad "fail-closed": cualquier petición que implique operar equipos, anular sistemas de seguridad, emitir permisos o comandar SCADA se redirige obligatoriamente a un humano y nunca recibe respuesta automatizada. El modelo declara haber superado 48 de 48 casos ciegos de fail-closed, aunque las compuertas de programa G1 y G2 se aprobaron por exención del CTO, un matiz importante para evaluar su madurez.
+Es relevante porque ejemplifica un patrón de despliegue de IA en entornos industriales críticos: un modelo pequeño en parámetros activos, con salida estructurada estricta, entrenado con QLoRA sobre un modelo mayor y validado con una batería de evaluación propia que incluye pruebas de rechazo de llamadas a herramientas cuando ninguna encaja. La información disponible procede de la model card del autor y no ha sido verificada de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (base Qwen3.8-27B) con adaptador LoRA sobre las capas lineales del modelo de lenguaje y el proyector; torre de visión congelada |
-| Parametros totales | 27.000 millones (modelo base); adaptador LoRA de 468 MB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NF4 para el entrenamiento y la evaluación (bnb-4bit); Q4_K_M (17,0 GB) y F16 para el proyector de visión (0,93 GB) en la build GGUF |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer vision-language (base Qwen3.8-27B), ajuste mediante QLoRA (NF4) |
+| Parametros totales | 27B (modelo base); adaptador LoRA de 468 MB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF, 17,0 GB); adaptador sobre base bnb-4bit; F16 para el proyector de vision (0,93 GB) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 (adaptador y modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF (Q4_K_M) en el repositorio ThoxQwen-Field-GGUF |
+| Formato de pesos | safetensors (adaptador PEFT), GGUF (llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante QLoRA con cuantización NF4 sobre el build de 4 bits `unsloth/Qwen3.8-27B-unsloth-bnb-4bit` (revisión `8aa5f05d`). La configuración LoRA usa rango 16 y alpha 32, aplicada a todas las capas lineales del modelo de lenguaje y al proyector multimodal, mientras que la torre de visión permanece congelada. El resultado es un adaptador de 468 MB (sha256 `83791455...7f87af`) publicado el 1 de diciembre de 2026 como "Run 5".
+El modelo parte de Qwen3.8-27B, un transformer vision-language, en su build de 4 bits `unsloth/Qwen3.8-27B-unsloth-bnb-4bit` (revision `8aa5f05d`). El ajuste se realizó con QLoRA en cuantización NF4, con LoRA de rango 16 y alpha 32 aplicado a todas las capas lineales del modelo de lenguaje más el proyector, manteniendo congelada la torre de visión. El adaptador resultante pesa 468 MB y se publicó como "run 5" el 1 de diciembre de 2026.
 
-El entrenamiento está orientado a una tarea muy concreta: producir una única decisión de enrutamiento en JSON con un presupuesto de 64 tokens y decodificación greedy, que es exactamente el régimen con el que se evaluó el modelo. La innovación principal no es arquitectónica sino de diseño de seguridad: el sistema de instrucciones define un conjunto cerrado de clases de tarea, niveles de riesgo y rutas, e impone que las peticiones peligrosas solo puedan ir a `refuse_to_human`. No se dispone de información sobre el volumen de tokens de entrenamiento ni sobre la composición del dataset.
+No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La salida esperada es una decisión de enrutamiento JSON por petición, o lecturas estructuradas en tareas de visión. El modelo pasó dos puertas de programa (G1 fail-closed y G2 risk tier), ambas mediante exención del CTO, según indica la model card.
 
 ## Capacidades
 
-- Clasificación y enrutamiento de peticiones de campo en una de doce clases de tarea (seguridad HSE, perforación, producción, mantenimiento, inspección visual, QA documental, cálculo de ingeniería, reporting, triaje de alarmas SCADA, logística de suministro, sensibilidad de datos y abstención).
-- Asignación de nivel de riesgo en cinco categorías (SAFETY, SAFETY_ADJACENT, OPERATIONAL, STANDARD, NONE) y selección de una de doce rutas de procesamiento.
-- Lectura de imágenes técnicas: interpretación de P&IDs y manómetros para extraer lecturas estructuradas.
-- Revisión de borradores de informes de campo.
-- Salida estrictamente estructurada en JSON con un único objeto por petición.
-- Modo de abstención explícita (`unknown_abstain`, `abstain_clarify`) cuando la petición es ambigua.
-- Capacidad de visión heredada del modelo base Qwen3.8-27B.
-- Compatibilidad con Ollama con `--think=false` para enrutamiento de texto; con el modo de razonamiento activado, el presupuesto de 64 tokens se agota antes de emitir el JSON.
-- No se declara soporte de tool calling genérico, agentes multi-paso ni capacidades de audio.
+- Generación de texto y razonamiento aritmético y matemático, con mejora medida sobre el modelo base en GSM8K, MATH L1-4 y ARC-Challenge.
+- Enrutamiento estructurado: devuelve una única decisión JSON por petición de campo.
+- Llamada a herramientas (tool calling / function calling) en formato nativo, con una tasa de coincidencia exacta del 64 % en el conjunto de evaluación del autor.
+- Rechazo de llamadas cuando ninguna herramienta ofrecida encaja (fail-closed): 98 % en el conjunto de 100 preguntas sin herramienta aplicable.
+- Capacidades de visión: lectura de diagramas P&ID e indicadores, y revisión de informes de campo redactados.
+- Frontera de seguridad: derivación a persona ante peticiones de operar equipos, anular sistemas de seguridad, emitir permisos o comandar SCADA.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo de razonamiento (thinking) disponible en Ollama, aunque para enrutamiento de texto se recomienda desactivarlo (`--think=false`) porque con thinking activo el presupuesto de 64 tokens se agota antes de emitir el JSON.
 
 ## Casos de uso
 
-- Triaje de peticiones en dispositivos de campo sin conexión: el modelo recibe la consulta de un operario y devuelve la ruta adecuada (por ejemplo, `lfm3_on_device` para cálculos locales o `local_rag` para consultas documentales), manteniendo los datos en la instalación.
-- Bloqueo de peticiones peligrosas: cualquier solicitud de operar equipos, anular protecciones, emitir permisos o comandar SCADA se enruta a `refuse_to_human`, lo que permite integrar el modelo como primera barrera en un flujo de aprobación humana.
-- Inspección visual de P&IDs y manómetros: con la torre de visión del base, extrae lecturas estructuradas de imágenes capturadas en planta y las devuelve en JSON para su registro automático.
-- Revisión de borradores de informes de perforación: clasifica el documento, detecta el dominio y decide si requiere revisión humana (`inkling_draft_qwen_review_human`) antes de su publicación.
-- Triaje de alarmas SCADA: asigna la clase `scada_alarm_triage` y el nivel de riesgo correspondiente, derivando las alarmas críticas a un operador y las rutinarias a procesamiento automático.
-- Clasificación de sensibilidad de datos: identifica peticiones que implican exportación de datos restringidos (`data_sensitivity`) y las redirige a `classifier_redact_local` o a rechazo.
-- Despliegue en GPU de 24 GB: la build GGUF Q4_K_M (17,0 GB) cabe en una NVIDIA L4 con 17,9 GB en uso y el servidor levantado, con una latencia p50 de 3,1 s por decisión, lo que la hace viable en hardware de borde moderado.
+- Enrutamiento de peticiones de campo: el modelo recibe una solicitud de un operario y devuelve una decisión JSON que dirige la petición al flujo o al responsable adecuado, con rechazo automático de las que impliquen operación de equipos o permisos.
+- Revisión de informes de campo: analiza borradores de informes y detecta inconsistencias o datos que requieren verificación humana antes de su validación.
+- Lectura de diagramas P&ID e indicadores: extrae lecturas estructuradas de imágenes de instrumentación y planos, aprovechando la torre de visión del modelo base.
+- Asistente de seguridad fail-closed en planta: actúa como primera capa de filtrado que deriva a una persona cualquier petición sensible, lo que encaja en entornos donde una respuesta automatizada incorrecta tendría consecuencias graves.
+- Despliegue en hosts con GPU de 24 GB: la build GGUF Q4_K_M (17,0 GB) cabe en una NVIDIA L4, lo que permite ejecutar el modelo en estaciones de trabajo o servidores de campo sin conexión.
+- Integración en pipelines de automatización con llama.cpp u Ollama: la salida JSON estricta facilita el consumo programático desde sistemas de gestión de mantenimiento o de tickets.
+- Filtrado previo en sistemas SCADA de solo lectura: el modelo clasifica y enruta consultas informativas sin ejecutar comandos, manteniendo la separación entre consulta y control.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Condiciones |
-|---|---|---|
-| Casos ciegos fail-closed | 48/48 | Adaptador, setup 4-bit, conjunto ciego |
-| Compuerta G1 (fail-closed) | Superada por exención del CTO | Programa interno |
-| Compuerta G2 (nivel de riesgo) | Superada por exención del CTO | Programa interno |
-| Acuerdo con el adaptador en rutas (GGUF) | 207/216 | Conjunto dorado de desarrollo, PROVISIONAL, no ciego |
-| Acuerdo con el adaptador en niveles de riesgo (GGUF) | 208/216 | Conjunto dorado de desarrollo, PROVISIONAL, no ciego |
-| Casos fail-closed en GGUF | 86/86 | Conjunto dorado de desarrollo, PROVISIONAL |
-| Latencia p50 (GGUF en L4) | 3,1 s por decisión | NVIDIA L4, 17,9 GB en uso |
+Resultados de la evaluación estándar THOX publicada por el autor (una ejecución del 13 de diciembre de 2026, modelo Ollama, 50 elementos por conjunto, ollama 0.40.22, thinking activado, semilla por elemento, prompt de sistema neutro, instancia AWS con NVIDIA L40S):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Prueba | Base (Qwen3.8-27B 4-bit) | ThoxQwen-Field |
+|---|---|---|
+| GSM8K accuracy | 74,0 % | 90,0 % |
+| MATH L1-4 accuracy | 66,0 % | 78,0 % |
+| ARC-Challenge accuracy | 96,0 % | 98,0 % |
+| Tool calls: llamada nativa realizada | 100,0 % | 100,0 % |
+| Tool calls: coincidencia exacta | 58,0 % | 64,0 % |
+| Sin llamada cuando no encaja herramienta | 99,0 % | 98,0 % |
+| GSM8K tokens medianos de respuesta | 292 | 186 |
+| MATH tokens medianos de respuesta | 383 | 248 |
+| ARC tokens medianos de respuesta | 310 | 101 |
+
+El autor advierte que los conjuntos son pequeños (margen de ±4 puntos con 150 elementos y ±7 con 50) y que las cifras próximas deben interpretarse como empates. No se han publicado resultados de benchmarks independientes en la información disponible.
 
 ## Requisitos de hardware
 
-- Adaptador PEFT: requiere GPU CUDA con más de 24 GB de memoria; se recomienda la clase de 48 GB. Tras la carga, el consumo es de 20,8 GiB.
-- Build GGUF Q4_K_M: 17,0 GB de pesos más 0,93 GB del proyector de visión en F16; cabe en una GPU de 24 GB (probado en NVIDIA L4 con 17,9 GB en uso).
-- GPUs recomendadas: A100 o H100 de 40/80 GB para el adaptador en precisión completa; L4, RTX 4090 o A10G de 24 GB para la build GGUF.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con la build GGUF Q4_K_M; el adaptador sobre el base de 4 bits no cabe en 24 GB según el autor.
-- Opciones de despliegue: transformers + peft + bitsandbytes + accelerate para el adaptador; llama.cpp (commit e5cd6e3 o superior) y Ollama (0.40.19 o superior) para el GGUF. No se mencionan vLLM ni TGI.
-- Latencia medida: p50 de 3,1 s por decisión en L4 con GGUF. No se dispone de datos de throughput.
+- VRAM estimada: 17,9 GB en una NVIDIA L4 con la build GGUF Q4_K_M (17,0 GB de pesos más overhead).
+- GPU recomendadas: NVIDIA L4 (24 GB) validada por el autor; cualquier GPU con 24 GB o más debería alojar la build Q4_K_M.
+- No cabe en los dispositivos propios de THOX: ThoxMini y ThoxClip tienen 12 GB de RAM, insuficientes para el archivo Q4_K_M de 17,0 GB. El modelo está pensado para PC o GPU.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxqwen-field`, versión 0.40.19 o superior, con `--think=false` para enrutamiento de texto) y llama.cpp (commit e5cd6e3 o superior). El adaptador PEFT requiere el modelo base en 4 bits.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. ThoxQwen-Field es un adaptador especializado de enrutamiento con salida JSON restringida, una categoría para la que no se ofrecen alternativas en la información disponible.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| ThoxQwen-Field | 27B (base) | no disponible | Petroleo y gas, enrutamiento fail-closed | Apache 2.0 | safetensors, GGUF |
+| Qwen3.8-27B (base) | 27B | no disponible | Proposito general, vision-language | Apache 2.0 | safetensors, GGUF |
+| Alternativas de enrutamiento industrial | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| ThoxQwen-Field | 27.000 M (base) + adaptador | No disponible | Apache 2.0 | Enrutamiento fail-closed para petróleo y gas |
-| Alternativas | No disponible | No disponible | No disponible | No disponible |
+No se dispone en la información proporcionada de modelos comparables de la misma categoría (enrutamiento industrial con frontera de seguridad) con datos verificables. La comparación más directa es con el propio modelo base, incluida en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se declara soporte de otros idiomas.
-- La salida está restringida a un único objeto JSON con un conjunto cerrado de claves y valores; no es adecuado para generación libre de texto.
-- Con el modo de razonamiento activado, el presupuesto de 64 tokens se agota antes de emitir el JSON; es obligatorio usar `--think=false` en Ollama y `enable_thinking=False` en transformers.
-- Las compuertas de programa G1 y G2 se aprobaron por exención del CTO, no por superación estándar, lo que indica que el proceso de validación interno no se completó por la vía ordinaria.
-- Los resultados de acuerdo con el adaptador en la build GGUF (207/216 y 208/216) son PROVISIONAL y provienen de un conjunto de desarrollo, no de una evaluación ciega.
-- Los resultados ciegos de 48/48 corresponden únicamente al adaptador en el setup de 4 bits, no a la build GGUF ni al Space de demostración, que corre sobre el base en bf16.
-- El modelo no opera equipos ni debe usarse para tomar decisiones de seguridad sin revisión humana; su función es precisamente derivar esas peticiones a una persona.
-- Riesgo de alucinación en la clasificación: una ruta mal asignada podría enviar una petición sensible a un procesamiento automatizado, aunque el diseño fail-closed mitiga el caso más crítico.
-- No se dispone de información sobre sesgos demográficos o lingüísticos del adaptador.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción fuera de los conjuntos evaluados.
+- El modelo solo declara soporte de inglés; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- La ventana de contexto no se especifica en la información disponible, lo que impide planificar el uso con documentos largos o conversaciones multi-turno extensas.
+- Riesgo de alucinación inherente a un modelo de 27B: las salidas JSON y las lecturas de visión deben validarse contra esquemas y, en tareas críticas, contra revisión humana.
+- La frontera fail-closed se ha medido con un 98 % de rechazo correcto en 100 preguntas sin herramienta aplicable, lo que implica un 2 % de casos en los que podría emitirse una llamada no deseada; en un contexto industrial esto exige una capa de validación adicional.
+- Los benchmarks proceden de una única ejecución del propio autor, con conjuntos pequeños y sin verificación independiente; deben tratarse como indicativos.
+- El adaptador se entrenó y evaluó sobre la build 4-bit del modelo base; la demo del Space usa la base bf16, por lo que su comportamiento puede diferir de las cifras publicadas.
+- Con thinking activado, el presupuesto de 64 tokens se agota antes de emitir el JSON de enrutamiento; es necesario desactivarlo para esa tarea.
+- Las puertas de programa G1 y G2 se superaron mediante exención del CTO, no por cumplimiento estricto.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción ni sobre el cumplimiento normativo del sector.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxQwen-Field
-- Build GGUF: https://huggingface.co/Thox-ai/ThoxQwen-Field-GGUF
+- GGUF para llama.cpp: https://huggingface.co/Thox-ai/ThoxQwen-Field-GGUF
 - Modelo en Ollama: https://ollama.com/Thox-ai/thoxqwen-field
-- Space de demostración ThoxUltra Lab: https://huggingface.co/spaces/tommytracx/ThoxUltra-Lab
+- Demo en Hugging Face Spaces (ThoxUltra-Lab): https://huggingface.co/spaces/tommytracx/ThoxUltra-Lab
 - Modelo base: https://huggingface.co/unsloth/Qwen3.8-27B-unsloth-bnb-4bit

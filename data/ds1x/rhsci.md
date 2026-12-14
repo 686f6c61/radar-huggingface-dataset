@@ -2,81 +2,92 @@
 
 ## Resumen
 
-RHSCI es un repositorio de Hugging Face publicado por el usuario `ds1x` que no contiene un modelo de lenguaje en el sentido convencional, sino un archivo de checkpoints de entrenamiento de modelos de robotica y vision-lenguaje-accion (VLA). El contenido documentado en la model card corresponde a instantaneas completas de entrenamiento de dos familias de modelos: π0.5 (pi05) y GR00T, ambas orientadas a politicas de control robotico a partir de instrucciones en lenguaje natural e imagenes RGB. El repositorio ocupa 507,4 GB y esta compuesto por archivos `.tar.zst` de entre 9 y 18 GB cada uno, que incluyen pesos del modelo, estado del optimizador Adam, scheduler, estados RNG de multiples rangos y material de reproduccion.
+RHSCI es un repositorio de Hugging Face publicado por el usuario ds1x que, a partir de la informacion disponible, no contiene un modelo de lenguaje generativo al uso, sino una coleccion de checkpoints de entrenamiento de modelos de robotica (VLA, vision-language-action). Concretamente, la model card documenta copias completas de estado de entrenamiento de π0.5 (pi05) y de GR00T, organizadas por variante de representacion (STATE, NO-STATE, VGQ-AE, VGQ-AE-Mo, VGQ-AE-240, VGQ-AE-Mo-240), por tarea (oven, hug, handover, faucet, between) y por paso de entrenamiento (40k en π0.5, 20k en GR00T).
 
-La relevancia de este repositorio es fundamentalmente de trazabilidad y reproducibilidad de experimentos, no de inferencia directa. Cada entrada esta identificada por una variante (STATE, NO-STATE, VGQ-AE), una tarea concreta (oven, handover, faucet, between, hug) y un numero de paso (20000 o 40000), con hashes SHA256 publicados para verificar integridad. El autor indica explicitamente que los originales se conservan y que no se han realizado evaluaciones en GPU de estos checkpoints.
+El repositorio es fundamentalmente un archivo de reproducibilidad: cada entrada incluye modelo, estado del optimizador Adam, scheduler, estados RNG por rango (cuatro u ocho rangos segun el caso) y material auxiliar de reproduccion, empaquetado en ficheros `.tar.zst` con hash SHA256 verificado. El autor indica de forma explicita que los originales se conservan y que no se han realizado evaluaciones en GPU de estas copias.
 
-No se dispone de informacion sobre arquitectura, numero de parametros, contexto, licencia ni idiomas en la informacion proporcionada. La model card no describe el modelo en si, sino el inventario de checkpoints, por lo que los datos tecnicos convencionales de una ficha de LLM no estan disponibles.
+Por su naturaleza, RHSCI no es un modelo para inferencia de texto ni para despliegue en produccion de NLP, sino material de partida para reanudar o auditar entrenamientos de politicas roboticas. El tamano del repositorio (2146,8 GB) refleja la acumulacion de decenas de checkpoints completos de varios gigabytes cada uno. No se dispone de informacion sobre licencia, idiomas, pipeline ni arquitectura en la metadata de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere familia VLA π0.5 y GR00T, sin detalle) |
+| Arquitectura | no disponible (la model card menciona modelos π0.5 y GR00T, sin detallar la arquitectura interna) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (tag del repo) y archivos `.tar.zst` con checkpoints completos |
+| Formato de pesos | safetensors (tag del repo); checkpoints empaquetados en `.tar.zst` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna de los modelos. Los checkpoints pertenecen a dos familias: π0.5 (referenciada como `pi05`) y GR00T, ambas asociadas a tareas de robotica manipulativa con instrucciones en lenguaje natural. Los archivos incluyen el modelo, el estado de Adam, el scheduler y los estados RNG de ocho rangos (en el caso de π0.5) o de cuatro GPUs (en el caso de GR00T), lo que indica entrenamiento distribuido en 8 y 4 dispositivos respectivamente.
+La informacion disponible no describe la arquitectura interna de los modelos subyacentes. La model card se limita a identificar dos familias: π0.5 (referida como pi05), con checkpoints en el paso 40k, y GR00T, con checkpoints en el paso 20k. Ambas se enmarcan en el ambito de modelos vision-language-action para robotica, aunque el repositorio no aporta detalles sobre el backbone, el tokenizador de acciones ni el mecanismo de atencion.
 
-Las tareas documentadas son `oven`, `handover`, `faucet`, `between` y `hug`, con variantes de configuracion `STATE`, `NO-STATE` y `VGQ-AE`. Los pasos de entrenamiento registrados son 20000 (GR00T) y 40000 (π0.5). No se especifican numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o fine-tuning por preferencias. El autor indica que no se han ejecutado evaluaciones en GPU sobre estos checkpoints.
+Lo que si documenta con precision es el contenido de cada checkpoint: modelo, estado del optimizador Adam, estado del scheduler, estados RNG por rango (ocho rangos en π0.5, cuatro en GR00T) y "material de reproduccion" o "contrato de codigo y procesadores" segun la variante. Las variantes se organizan en dos ejes: representacion del estado (STATE frente a NO-STATE, y variantes VGQ-AE, VGQ-AE-Mo y VGQ-AE-240) y tarea (oven, hug, handover, faucet, between). Los tamanos de archivo oscilan entre aproximadamente 9,38 GB y 9,46 GB para π0.5 y entre 17,70 GB y 17,86 GB para GR00T, coherentes con checkpoints completos que incluyen estados de optimizador. No se documentan volumenes de datos, composicion del dataset ni tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- No se documentan capacidades funcionales del modelo en la informacion disponible.
-- Por la naturaleza de los checkpoints (π0.5 y GR00T, tareas oven/handover/faucet/between/hug), se trata presumiblemente de politicas de control robotico condicionadas por instrucciones e imagenes, pero no se detalla en la model card.
-- No se especifica soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se especifica capacidad multilingue.
-- No se especifica vision, audio ni modo thinking.
+- Almacenamiento y distribucion de checkpoints completos de entrenamiento de modelos roboticos π0.5 y GR00T.
+- Reanudacion de entrenamiento: cada archivo incluye modelo, Adam, scheduler y estados RNG por rango, lo que permite retomar el entrenamiento en el mismo punto.
+- Reproducibilidad verificable: la model card publica hashes SHA256 por archivo y enlaces a listas de versiones fijas (`VERIFIED.json`, ficheros `PI05-*.json`).
+- Organizacion por tareas de manipulacion: oven, hug, handover, faucet y between.
+- Organizacion por variante de representacion de estado: STATE, NO-STATE, VGQ-AE, VGQ-AE-Mo y VGQ-AE-240.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes, vision general ni audio.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de robotica: los checkpoints incluyen optimizador, scheduler y estados RNG, lo que permite reanudar o replicar exactamente un entrenamiento en el mismo numero de GPUs documentado.
-- Auditoria de integridad: los hashes SHA256 publicados permiten verificar que los archivos descargados no han sido alterados.
-- Fine-tuning posterior sobre tareas especificas: partir de un checkpoint de 20k o 40k pasos en lugar de entrenar desde cero.
-- Comparacion de variantes de configuracion: STATE frente a NO-STATE frente a VGQ-AE sobre la misma tarea para aislar el efecto de cada decision de diseno.
-- Investigacion en VLA: usar los pesos como linea base en estudios sobre politicas de manipulacion.
-- Archivado a largo plazo: el repositorio actua como copia de seguridad de experimentos con trazabilidad de version y fecha.
+- Reanudacion de entrenamientos de π0.5: a partir de un checkpoint de 40k con Adam, scheduler y RNG de ocho rangos, un equipo puede continuar el entrenamiento exactamente donde se detuvo, sin recalcular estados.
+- Reanudacion de entrenamientos de GR00T: los checkpoints de 20k con RNG de cuatro rangos permiten retomar experimentos de robotica con las mismas condiciones estocasticas.
+- Auditoria de reproducibilidad: los hashes SHA256 y las listas de versiones fijas permiten verificar que un artefacto descargado coincide con el original registrado.
+- Comparacion de variantes de representacion de estado: disponer de STATE, NO-STATE y VGQ-AE para la misma tarea (por ejemplo, oven) facilita experimentos controlados sobre el efecto de la representacion.
+- Estudio de dinamica de entrenamiento: los estados de optimizador y scheduler permiten analizar curvas de perdida y comportamiento del optimizador en los pasos 20k y 40k.
+- Archivo a largo plazo de experimentos: el repositorio actua como copia de seguridad de experimentos que de otro modo se perderian al rotar discos de entrenamiento.
+- Transferencia entre tareas: las variantes por tarea (oven, hug, handover, faucet, between) permiten estudiar transferencia o inicializar experimentos nuevos desde checkpoints intermedios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se han realizado evaluaciones en GPU de los checkpoints.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las copias se han realizado sin evaluacion en GPU ("原件保留，未做GPU评测", es decir, original conservado, sin evaluacion en GPU).
 
 ## Requisitos de hardware
 
-- No se dispone de datos de VRAM, latencia ni throughput.
-- Los tamanos de checkpoint (entre 9,4 y 17,9 GB por archivo) incluyen estado del optimizador y RNG, por lo que el peso del modelo es inferior a esas cifras, pero no se puede desglosar con la informacion disponible.
-- El entrenamiento documentado se realizo en 8 GPUs (π0.5) y 4 GPUs (GR00T), segun los estados RNG incluidos.
-- Opciones de despliegue: no disponibles.
-- No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible; los tamanos de checkpoint (9,4 GB en π0.5 y 17,8 GB en GR00T) incluyen estado de optimizador y no equivalen al peso del modelo en inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; el repositorio contiene archivos `.tar.zst` con checkpoints completos, no pesos listos para servir con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
+- Almacenamiento: el repositorio completo ocupa 2146,8 GB, por lo que su descarga requiere espacio en disco del orden de terabytes.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de parametros, contexto ni rendimiento de este repositorio, ni de una descripcion suficiente para identificar alternativas comparables con rigor.
+No disponible. La informacion proporcionada no incluye datos de rendimiento, parametros ni contexto de π0.5 o GR00T que permitan una comparacion cuantitativa con alternativas, y el repositorio no documenta modelos comparables.
 
 ## Limitaciones y advertencias
 
-- La model card no describe el modelo, solo el inventario de checkpoints; no debe tratarse como ficha de un LLM.
-- No se han ejecutado evaluaciones en GPU, por lo que no hay garantia de que los checkpoints carguen o funcionen correctamente.
-- Licencia no especificada: no se puede asumir uso comercial permitido.
-- El repositorio ocupa 507,4 GB, lo que implica coste de almacenamiento y ancho de banda considerables.
-- Los archivos son `.tar.zst` que requieren descompresion previa; no son cargables directamente por bibliotecas de inferencia.
-- Riesgo de alucinacion, sesgos y limitaciones de contexto o idioma: no evaluables con la informacion disponible.
-- Las fechas de creacion y actualizacion (2026-10-27 y 2026-11-02) son posteriores a la fecha actual de referencia, lo que conviene verificar antes de usar el repositorio.
+- La model card esta redactada mayoritariamente en chino, con terminos tecnicos en ingles; no hay version en castellano ni en ingles completo.
+- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier uso en produccion.
+- No se declaran idiomas soportados ni pipeline; la metadata de Hugging Face no permite clasificar el repositorio como modelo de NLP.
+- Los checkpoints no han sido evaluados en GPU segun el propio autor; no hay garantia de que funcionen correctamente al reanudar.
+- Los archivos incluyen estado de optimizador y RNG, por lo que no son pesos de inferencia directamente utilizables; requieren el codigo de entrenamiento correspondiente (π0.5 o GR00T) para su uso.
+- El repositorio mezcla decenas de checkpoints de varios gigabytes; la identificacion del artefacto correcto exige consultar los ficheros JSON de versiones fijas.
+- Riesgo de alucinacion, sesgos conocidos y limitaciones de contexto: no disponibles, al no tratarse de un modelo de lenguaje documentado como tal.
+- El volumen total (2146,8 GB) y la presencia de hashes SHA256 sugieren un repositorio de archivo, no un paquete listo para despliegue.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ds1x/RHSCI
-- Lista de verificacion GR00T: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-gr00t-eight/VERIFIED.json
-- Lista de verificacion π0.5 STATE/oven 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-STATE-oven-40k.json
-- Lista de verificacion π0.5 VGQ-AE/oven 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-VGQ-AE-oven-fast-40k.json
-- Lista de verificacion π0.5 STATE/handover 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-STATE-handover-fast-40k.json
-- Lista de verificacion π0.5 VGQ-AE/handover 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-VGQ-AE-handover-fast-40k.json
-- Lista de verificacion π0.5 STATE/faucet 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-STATE-faucet-fast-40k.json
-- Lista de verificacion π0.5 VGQ-AE/faucet 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-VGQ-AE-faucet-fast-40k.json
+- Repositorio en Hugging Face: https://huggingface.co/ds1x/RHSCI
+- Lista de versiones fijas de GR00T (ocho checkpoints de 20k): https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-gr00t-eight/VERIFIED.json
+- Lista de versiones fijas de π0.5 STATE/oven 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-STATE-oven-40k.json
+- Lista de versiones fijas de π0.5 VGQ-AE/oven 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-VGQ-AE-oven-fast-40k.json
+- Lista de versiones fijas de π0.5 STATE/handover 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-STATE-handover-fast-40k.json
+- Lista de versiones fijas de π0.5 VGQ-AE/handover 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-VGQ-AE-handover-fast-40k.json
+- Lista de versiones fijas de π0.5 STATE/faucet 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-STATE-faucet-fast-40k.json
+- Lista de versiones fijas de π0.5 VGQ-AE/faucet 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261029-pi05-three-tasks/PI05-VGQ-AE-faucet-fast-40k.json
+- Lista de versiones fijas de π0.5 NO-STATE/oven 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261105-nostate-three-tasks/PI05-NO-STATE-oven-40k.json
+- Lista de versiones fijas de π0.5 NO-STATE/handover 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261105-nostate-three-tasks/PI05-NO-STATE-handover-40k.json
+- Lista de versiones fijas de π0.5 NO-STATE/faucet 40k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261105-nostate-three-tasks/PI05-NO-STATE-faucet-40k.json
+- Lista de versiones fijas de GR00T VGQ-AE-Mo/hug 20k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261105-nostate-three-tasks/Gr00t-VGQ-AE-Mo-hug-20k.json
+- Lista de versiones fijas de GR00T VGQ-AE-Mo/handover 20k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261105-nostate-three-tasks/Gr00t-VGQ-AE-Mo-handover-20k.json
+- Lista de versiones fijas de GR00T VGQ-AE-240/handover 20k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261105-nostate-three-tasks/Gr00t-VGQ-AE-240-handover-20k.json
+- Lista de versiones fijas de GR00T VGQ-AE-Mo-240/handover 20k: https://huggingface.co/ds1x/RHSCI/blob/main/checkpoint/_handoff/20261105-nostate-three-tasks/Gr00t-VGQ-AE-Mo-240-handover-20k.json

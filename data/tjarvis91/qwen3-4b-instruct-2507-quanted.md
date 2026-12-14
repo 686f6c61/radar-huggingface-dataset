@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Qwen3-4B-Instruct-2507-quanted es una cuantizacion agresiva del modelo Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario tjarvis91 (JE Horizon) bajo el identificador tjarvis91/Qwen3-4B-Instruct-2507-quanted. El objetivo declarado es comprimir un modelo de 4.020 millones de parametros en formato BF16 (7,492 GiB) hasta un rango de 1,08-1,28 GiB, equivalente a la huella de memoria de un modelo de 1.700 millones de parametros en 4 bits, para permitir su ejecucion en contenedores cloud de 2 GB de RAM y en portatiles de 4 GB sin errores de memoria.
+Qwen3-4B-Instruct-2507-quanted es una versión cuantizada del modelo Qwen3-4B-Instruct-2507 de Alibaba Qwen, publicada por tjarvis91 (JE Horizon LLC) bajo el identificador `tjarvis91/Qwen3-4B-Instruct-2507-quanted`. El modelo aplica la técnica propietaria LookAtMyQuant (LAMQ), que combina una transformada de Hadamard con cuantización row-trellis para comprimir los pesos originales en BF16 (7,492 GiB) hasta un paquete de 1,118 GiB, lo que supone una compresión de 6,7x y una media de 2,387 bits efectivos por peso.
 
-El repositorio incluye dos formatos de runtime: un fichero safetensors acompanado de lamq.json (1,118 GiB, 2,387 bits por peso) basado en la tecnica LookAtMyQuant con transformada de Hadamard aleatorizada y trellis por filas de 12 bits, orientado a streaming en GPU mediante CUDA, MLX y Pool Forge; y un GGUF calibrado con importance matrix (IQ2_M, 1,409 GiB) pensado para inferencia rapida en CPU con llama.cpp y llama-server.
+El problema que resuelve es el despliegue de un modelo de 4B parámetros en entornos con VRAM muy limitada o en CPU, a costa de una pérdida de calidad medible (RMSE medio de reconstrucción de matrices de 0,20466) y de un rendimiento notablemente inferior: según el propio autor, en CPU el archivo LAMQ resultó 4,72x más lento que un GGUF Q4_K_S de Qwen3-1.7B en llama.cpp (72,679 s frente a 15,384 s de mediana) y con mayor RSS pico (9,223 GiB frente a 2,009 GiB).
 
-La relevancia de esta ficha radica en que demuestra una via poco habitual de compresion extrema (por debajo de 3 bits por peso) sobre un modelo instruct reciente de la familia Qwen3, con verificacion empirica declarada por el autor. No obstante, se trata de una publicacion con cero descargas y cero likes en el momento de la consulta, sin licencia declarada, y con datos de parametros que no coinciden con el modelo base, lo que exige cautela antes de usarla en produccion.
+Es relevante ahora como ejemplo de cuantización extrema (por debajo de 3 bits por peso) orientada a runtimes específicos, no a ecosistemas estándar. No es un modelo nuevo: hereda las capacidades del Qwen3-4B-Instruct-2507 original, pero solo es utilizable con runtimes compatibles con LAMQ, lo que limita seriamente su adopción práctica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base Qwen3-4B-Instruct-2507) |
-| Parametros totales | 301.523.328 segun safetensors del repo; el autor declara 4.020 millones en el modelo base |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens en el ejemplo de llama-server (valor de configuracion, no limite arquitectonico confirmado) |
-| Tipos de cuantizacion | LAMQ Trellis + Hadamard a 2,387 bpw (safetensors); GGUF IQ2_M calibrado con imatrix |
-| Idiomas soportados | Ingles (segun metadatos del repo) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors + lamq.json; GGUF |
+| Arquitectura | Transformer denso (heredada de Qwen3-4B-Instruct-2507), pesos empaquetados con cuantización row-trellis y transformada de Hadamard (LAMQ) |
+| Parametros totales | 4,02B (según model card); los metadatos del Hub reportan 301.523.328 parámetros de pesos completos |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base y del runtime) |
+| Tipos de cuantizacion | LAMQ (LookAtMyQuant), 2,387 bits efectivos por peso; no incluye GGUF, GPTQ ni AWQ |
+| Idiomas soportados | en (inglés, según metadatos y model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors empaquetado (`model.safetensors`) con fichero de configuración `lamq.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen3-4B-Instruct-2507, un transformer decoder-only de la familia Qwen3 en su variante instruct de julio de 2025. Esta publicacion no entrena un modelo nuevo, sino que aplica un pipeline de cuantizacion post-entrenamiento sobre los pesos del modelo base. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre si el modelo base uso RLHF o DPO; esos datos corresponden a la model card de Qwen y no se reproducen aqui.
+El modelo no se ha entrenado: es una cuantización del Qwen3-4B-Instruct-2507 original. La arquitectura subyacente es la de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4B parámetros con atención estándar y modo instruct (sin modo thinking, según la convención de la variante 2507). Sobre esa base, JE Horizon aplica dos transformaciones: una transformada de Hadamard sobre las matrices de pesos para redistribuir la energía y facilitar la cuantización, y una cuantización row-trellis (por filas, con retícula) que empaqueta los pesos a una media de 2,387 bits por peso.
 
-La innovacion tecnica reside en el metodo de compresion. El autor describe dos vias: por un lado, LookAtMyQuant Randomized Hadamard Incoherence, que aplica una transformada de Hadamard rapida basada en el producto de Sylvester y Paley para redistribuir la energia de los pesos y reducir outliers antes de cuantizar, combinada con un trellis por filas de 12 bits con Viterbi de 4.096 estados (variantes rtr2 y rtr3); por otro, un GGUF IQ2_M calibrado con importance matrix y trellis sobre retículo E8, orientado a inferencia en CPU. El autor reporta un RMSE relativo medio de 0,20466 sobre matrices rotadas y una tasa de acierto del 0,98 (49 de 50 preguntas) en una evaluacion de soporte RAG con recuperacion, con precision de intencion de 1,0.
+No se proporcionan en la información disponible datos sobre el dataset de entrenamiento, número de tokens, composición, ni sobre procesos de RLHF o DPO del modelo base. La innovación técnica destacable es exclusivamente el esquema de compresión LAMQ y su formato de carga (`lamq.json` + safetensors empaquetado), que requiere un runtime compatible con LookAtMyQuant. El autor reporta un RMSE medio de reconstrucción de matrices de 0,20466, un valor alto que anticipa degradación de calidad respecto al BF16 original.
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a instrucciones, heredadas del modelo base Qwen3-4B-Instruct-2507.
-- Razonamiento de un solo turno en modo instruct (la variante 2507 elimina el modo thinking hibrido de otras versiones de Qwen3, segun la convencion de la familia).
-- Generacion de codigo y resolucion de tareas de matematicas basicas, sujetas a la perdida de precision propia de una cuantizacion a 2,387 bpw.
-- Soporte de tool calling y function calling heredado del modelo base, aunque no verificado en esta cuantizacion.
-- Capacidades multilingues limitadas al ingles segun los metadatos del repo.
-- Ejecucion en CPU con llama.cpp y llama-server, y en GPU mediante CUDA, MLX y Pool Forge.
-- Sin soporte declarado de vision, audio ni modo thinking explicito en esta publicacion.
+- Generación de texto conversacional y de instrucciones, heredadas del Qwen3-4B-Instruct-2507 base.
+- Razonamiento y matemáticas de nivel medio, limitados por el tamaño de 4B parámetros y por la degradación de la cuantización.
+- Generación de código, sujeta a la pérdida de precisión del esquema de 2,387 bits por peso.
+- Soporte de tool calling y function calling: no confirmado en la información disponible para esta versión cuantizada; depende del runtime LAMQ.
+- Soporte de agentes y razonamiento multi-paso: no confirmado para esta versión.
+- Capacidades multilingües: la model card y los metadatos solo declaran inglés (`en`), aunque el modelo base Qwen3 es multilingüe.
+- Capacidades especiales: no se documentan modo thinking, visión ni audio en esta ficha.
 
 ## Casos de uso
 
-- Atencion al cliente en contenedores de bajo coste: el GGUF IQ2_M de 1,409 GiB permite desplegar un modelo instruct de 4B en instancias de 2 GB de RAM en Fly.io o Railway, gestionando conversaciones multi-turno con contexto de hasta 4.096 tokens configurados.
-- Respuesta aumentada por recuperacion (RAG) en dispositivos edge: el autor reporta una tasa de acierto del 0,98 en un test de soporte RAG con 50 preguntas, lo que lo hace adecuado para asistentes documentales en portatiles de 4 GB sin GPU.
-- Clasificacion de intenciones y enrutamiento de consultas: la precision de intencion de 1,0 reportada en la evaluacion del autor sugiere utilidad en pipelines de triaje de tickets o mensajes antes de derivar a un modelo mayor.
-- Prototipado rapido en CPU: con llama-server y 4 hilos, el modelo arranca en entornos sin GPU, lo que sirve para validar prompts y flujos conversacionales antes de escalar a hardware dedicado.
-- Herramientas de escritorio y plugins locales: el tamano de 1,409 GiB cabe en aplicaciones de escritorio que necesitan un asistente integrado sin depender de la nube.
-- Educacion y demostraciones: util para mostrar las capacidades y limitaciones de la cuantizacion extrema a estudiantes e investigadores, comparando la salida con el modelo base en BF16.
-- Inferencia en streaming GPU con Pool Forge: el formato LAMQ permite cargar los pesos por streaming en CUDA o MLX, reduciendo la VRAM necesaria frente a una carga completa en BF16.
+- Investigación en cuantización extrema: sirve como referencia reproducible para estudiar el compromiso entre compresión (6,7x) y calidad (RMSE 0,20466) en modelos de 4B, comparando contra GGUF Q4_K_S u otros esquemas.
+- Despliegue en entornos con VRAM muy restringida: el paquete de 1,118 GiB permite cargar el modelo en dispositivos con poca memoria, siempre que se use un runtime compatible con LAMQ y se acepte la pérdida de calidad.
+- Pruebas de concepto en CPU: útil para validar pipelines en máquinas sin GPU, aunque el propio autor documenta latencias de 72,679 s de mediana y 87,010 s hasta el primer token en su estudio, lo que lo descarta para uso interactivo.
+- Evaluación de runtimes LAMQ: sirve para medir el rendimiento y la corrección de implementaciones de LookAtMyQuant frente a llama.cpp u otros backends.
+- Reproducción de benchmarks de memoria: el tamaño exacto del archivo (1.200.402.152 bytes) y su SHA-256 permiten verificar la integridad del peso en estudios comparativos.
+- Docencia y demostraciones sobre compresión de modelos: ilustra de forma tangible el efecto de bajar de 16 bits a 2,387 bits por peso en un modelo instruct conocido.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado medido |
-|---|---|
-| Modelo base | Qwen/Qwen3-4B-Instruct-2507 (4,02B parametros) |
-| Tamano original BF16 | 7,492 GiB |
-| Tamano LAMQ Trellis+Hadamard | 1,118 GiB (compresion 6,7x, 2,387 bpw) |
-| Tamano GGUF IQ2_M calibrado | 1,409 GiB (1,513 GB) |
-| RMSE relativo medio en matrices rotadas | 0,20466 |
-| Tasa de acierto en evaluacion RAG con recuperacion | 0,98 (49/50 preguntas) |
-| Precision de intencion en la misma evaluacion | 1,0 |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo publica métricas de compresión y de rendimiento en CPU:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos son los de la evaluacion propia del autor, no comparables directamente con metricas de referencia.
+| Metrica | Resultado |
+|---|---|
+| Pesos originales BF16 | 7,492 GiB |
+| Pesos LAMQ | 1,118 GiB |
+| Compresion | 6,7x |
+| Bits efectivos por peso | 2,387 |
+| RMSE medio de reconstruccion de matrices | 0,20466 |
+| Latencia CPU (mediana) frente a GGUF Q4_K_S de Qwen3-1.7B | 72,679 s frente a 15,384 s (4,72x mas lento) |
+| RSS pico en CPU | 9,223 GiB frente a 2,009 GiB del GGUF |
+| Primer token en sonda empaquetada de un solo token | 87,010 s, con pico de 2,448 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GiB en formato LAMQ y 1,4 GiB en formato GGUF IQ2_M, mas overhead de contexto y cache KV.
-- GPU recomendadas: no especificadas por el autor; el formato LAMQ declara compatibilidad con CUDA y MLX, y el GGUF esta optimizado para CPU con -ngl 0 (sin offload a GPU).
-- Cabe en GPU consumer: si, en cualquier GPU con 2 GB o mas de VRAM, aunque el autor no publica pruebas especificas en RTX 4090, A100 o H100.
-- Opciones de despliegue: llama.cpp y llama-server para el GGUF; Pool Forge, CUDA y MLX para el formato LAMQ. No se menciona soporte de vLLM ni TGI.
-- Latencia y throughput: no disponibles. El autor solo indica que el GGUF esta pensado para inferencia rapida en CPU con 4 hilos.
+- VRAM estimada para inferencia: el paquete de pesos ocupa 1,118 GiB; el consumo real depende de la longitud de contexto, la caché KV y el backend, y no se detalla en la información disponible.
+- GPU recomendadas: no disponibles; el autor solo documenta pruebas en CPU.
+- ¿Cabe en GPU de consumo? Los pesos (1,118 GiB) caben en cualquier GPU con 2 GB o más, pero el runtime LAMQ y la caché KV pueden elevar el requisito; no hay datos confirmados.
+- Opciones de despliegue: exclusivamente runtimes compatibles con LookAtMyQuant (repositorio `ShinMegamiBoson/lookatmyquant`). No es compatible con vLLM, llama.cpp, Ollama ni TGI de forma nativa.
+- Latencia y throughput: en CPU, 72,679 s de mediana por generación y 87,010 s hasta el primer token en la sonda de un solo token; no hay datos de GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tjarvis91/Qwen3-4B-Instruct-2507-quanted | 4,02B (base) | 4.096 configurados | 1,118 GiB (LAMQ) / 1,409 GiB (GGUF) | No disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen3-4B-Instruct-2507 | 4,02B | No disponible en esta ficha | 7,492 GiB (BF16) | No disponible en esta ficha | Hugging Face, oficial |
-| Cuantizaciones GGUF Q4_K_M de Qwen3-4B | 4,02B | Segun modelo base | Aproximadamente 2,5 GiB (estimacion tipica, no verificada) | Segun modelo base | Multiples repositorios de la comunidad |
+| Qwen3-4B-Instruct-2507-quanted (este) | 4,02B | no disponible | LAMQ, 2,387 bits/peso, 1,118 GiB | apache-2.0 | Hugging Face, runtime LAMQ |
+| Qwen3-4B-Instruct-2507 (base) | 4,02B | no disponible | BF16, 7,492 GiB | apache-2.0 | Hugging Face, ecosistema estandar |
+| Qwen3-1.7B Q4_K_S GGUF (referencia del autor) | 1,7B | no disponible | GGUF Q4_K_S | apache-2.0 | llama.cpp y derivados |
 
-La comparativa con otras cuantizaciones de la comunidad no puede completarse con datos verificados en la informacion proporcionada; los tamanos de Q4_K_M son estimaciones de referencia y no cifras confirmadas para este modelo concreto.
+La comparación directa con el base muestra la disyuntiva: 6,7x menos peso a cambio de un RMSE de 0,20466 y de un runtime no estándar. Frente al GGUF Q4_K_S de 1,7B usado como referencia por el autor, el modelo LAMQ es 4,72x más lento y consume más memoria en CPU, pese a tener más parámetros nominales.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido. El modelo base Qwen suele publicarse bajo Apache 2.0, pero esta cuantizacion no lo especifica.
-- Discrepancia en el recuento de parametros: el safetensors del repo declara 301.523.328 parametros, mientras el autor afirma 4,02B para el modelo base. Esta inconsistencia debe resolverse antes de confiar en la ficha.
-- Cero descargas y cero likes: no hay evidencia de uso por terceros ni validacion independiente de los resultados.
-- Cuantizacion a 2,387 bpw: la perdida de calidad frente al BF16 es esperable y no se ha medido con benchmarks estandar; el RMSE de 0,20466 indica un error relativo considerable en los pesos.
-- Riesgo de alucinacion: agravado por la compresion extrema y por la ausencia de evaluaciones de fidelidad factual mas alla del test RAG del autor.
-- Idiomas: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea degradado.
-- Contexto: el valor de 4.096 tokens es una configuracion de ejemplo, no un limite arquitectonico confirmado; superarlo puede provocar degradacion o fallos.
-- Dependencia de herramientas propietarias: el formato LAMQ requiere Pool Forge, CUDA o MLX, lo que limita la portabilidad frente al GGUF estandar.
-- Fecha de creacion futura (2026-12-11): inconsistente con el calendario actual, lo que sugiere metadatos poco fiables.
+- Degradación de calidad: el RMSE de reconstrucción de 0,20466 es elevado y anticipa errores en tareas que requieren precisión, como matemáticas o código.
+- Compatibilidad restringida: solo funciona con runtimes que soportan LAMQ; no es cargable en vLLM, llama.cpp, Ollama, TGI ni transformers estándar.
+- Rendimiento pobre en CPU: 72,679 s de mediana y 87,010 s hasta el primer token en el estudio del autor, con RSS pico de 9,223 GiB, lo que lo hace inviable para uso interactivo.
+- Idiomas: solo se declara inglés; el multilingüismo del base Qwen3 no está garantizado tras la cuantización.
+- Sesgos y alucinaciones: no documentados para esta versión; hereda los del modelo base, agravados por la pérdida de precisión.
+- Licencia: apache-2.0 permite uso comercial, pero la licencia del runtime LAMQ y las condiciones de JE Horizon deben verificarse por separado.
+- Metadatos inconsistentes: el Hub reporta 301.523.328 parámetros de pesos completos frente a los 4,02B de la model card; conviene tratar la cifra con cautela.
+- Sin benchmarks de calidad publicados: no hay evidencia de MMLU, HumanEval ni GSM8K para esta versión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tjarvis91/Qwen3-4B-Instruct-2507-quanted
+- Hugging Face: https://huggingface.co/tjarvis91/Qwen3-4B-Instruct-2507-quanted
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Sitio del autor (JE Horizon): https://jehorizon.com/
-- Pool Forge: https://jehorizon.com/poolforge/
-- PyRe GPU: https://jehorizon.com/pyre/
-- Line ContractorDesk: https://jehorizon.com/apps/
+- Runtime LookAtMyQuant: https://github.com/ShinMegamiBoson/lookatmyquant
+- Estudio CPU de JE Horizon: https://jehorizon.com/research/lookatmyquant-cpu/
+- Resumen y citación en GitHub: https://github.com/jarvist0254/research/tree/main/lookatmyquant-cpu
+- Páginas de investigación de JE Horizon: https://jehorizon.com/research/
+- Resúmenes en GitHub: https://github.com/jarvist0254/research
+- Colección de Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Discord de JE Horizon: https://discord.gg/PtuHZDv5ju

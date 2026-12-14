@@ -59,7 +59,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 36,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": 2147268983,
   "parameters_human": "2.15B",
@@ -76,8 +76,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Haki0x/cohere-transcribe-2.0-NVFP4",
+  "renamed_at": "2026-12-14T11:08:56.905Z",
   "benchmarks": [],
   "sources": []
 }

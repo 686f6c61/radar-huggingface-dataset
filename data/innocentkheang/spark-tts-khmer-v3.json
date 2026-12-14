@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "InnocentKheang/spark-tts-khmer-v3",
+  "slug": "innocentkheang-spark-tts-khmer-v3",
+  "author": "InnocentKheang",
+  "url": "https://huggingface.co/InnocentKheang/spark-tts-khmer-v3",
+  "created_at": "2026-12-14T11:57:20.000Z",
+  "updated_at": "2026-12-14T11:57:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "unsloth",
+    "trl",
+    "sft",
+    "conversational",
+    "arxiv:1910.09700",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 506634112,
+  "parameters_human": "506.6M",
+  "storage_bytes": 2040698044,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "60 Facebook Questions That Will Spark Conversation and Boost …",
+      "url": "https://withse7en.com/marketing/60-facebook-questions-that-will-spark-conversation-and-boost-engagement/",
+      "snippet": "Dec 25, 2025 · 60 Facebook questions that actually get comments in 2025. Includes strategic timing, real St. George business …"
+    }
+  ]
+}

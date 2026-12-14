@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Zipeng365/WISP · Hugging Face",
-      "url": "https://huggingface.co/Zipeng365/WISP",
-      "snippet": "WISP (Wrist-Informed Space of Predictive Representations) is a CPU method family for wrist-worn human activity recognition. This method-only repository provides the authors' implementation, a small inference/training interface, a pinned CPU environment, and retained method checkpoints with an ..."
-    },
-    {
-      "title": "docs/EVALUATION.md · Zipeng365/WISP at main - Hugging Face",
-      "url": "https://huggingface.co/Zipeng365/WISP/blob/main/docs/EVALUATION.md",
-      "snippet": "The recorded model gate loaded and smoke-tested all 360 retained checkpoints, and rescored their 360 immutable saved test-prediction records against the frozen four-metric catalogue. Full real-input inference was rerun for only six ADL-Wrist fold-0 checkpoints: Random/Evolution with seeds 42, 43 and 44."
-    }
-  ]
+  "sources": []
 }

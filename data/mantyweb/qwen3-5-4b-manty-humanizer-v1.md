@@ -2,109 +2,103 @@
 
 ## Resumen
 
-Qwen3.5 4B Manty Humanizer v1 es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario Mantyweb (George Manty) y publicado el 1 de diciembre de 2026. El modelo esta especializado en la redaccion de correos electronicos profesionales breves y mensajes informales en ingles, y se entrena sobre el dataset Writing 320, compuesto por 320 pares de peticion y borrador. No es un modelo de proposito general: es un adaptador experimental orientado a asistencia de escritura.
+Qwen3.5 4B Manty Humanizer v1 es un adaptador LoRA experimental desarrollado por Mantyweb (George Manty) sobre el modelo base Qwen/Qwen3.5-4B. Su objetivo es generar correos de trabajo breves y mensajes informales en ingles con un tono mas natural y humano que el del modelo base sin ajustar. El adaptador se entreno con el dataset Writing 320, compuesto por 320 peticiones y borradores, y se distribuye tanto como adaptador PEFT (safetensors) como en formato GGUF fusionado y cuantizado para su uso en LM Studio o llama.cpp.
 
-El modelo se distribuye en dos formatos: el adaptador LoRA original para su uso con Transformers y PEFT, y una version fusionada cuantizada en GGUF (Q4_K_M) pensada para LM Studio. El repositorio ocupa 2,8 GB y el adaptador contiene 4.326.350.848 parametros, heredados del modelo base.
+El modelo es relevante como ejemplo de ajuste fino ligero orientado a una tarea concreta de redaccion, con una licencia permisiva (Apache 2.0) y un tamano que permite ejecutarlo en GPU de consumo. No obstante, el propio autor advierte de que se trata de un experimento temprano: el adaptador original no supero los criterios automaticos de evaluacion ni se completo la revision humana formal de dos lectores, y presenta carencias factuales documentadas.
 
-Su relevancia es limitada y experimental: el propio autor reconoce que el adaptador no supero los criterios automatizados de escritura amplia ni de mensajes cortos, y que no obtuvo cualificacion humana formal. Los resultados publicados muestran mejoras modestas en naturalidad y precision factual frente al modelo base en una muestra reducida de 44 peticiones, pero tambien carencias en el cumplimiento de longitudes solicitadas y en la verificacion de hechos.
+La informacion disponible no detalla la arquitectura interna del modelo base Qwen3.5-4B (mas alla de su naturaleza transformer y su tamano nominal de 4B), por lo que los datos estructurales se marcan como no disponibles cuando no aparecen en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-4B) con adaptador LoRA |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (configuracion recomendada por el autor) |
-| Tipos de cuantizacion | Q4_K_M (GGUF fusionado); adaptador LoRA en safetensors |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA), GGUF (version fusionada Q4_K_M) |
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-4B); adaptador LoRA sobre el mismo |
+| Parametros totales | 4B (nominal, segun el nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 8.192 tokens (configuracion recomendada por el autor en LM Studio) |
+| Tipos de cuantizacion | Q4_K_M (GGUF fusionado publicado); NF4 doble-cuantizado en la evaluacion del adaptador original |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), GGUF (fusionado Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por LoRA (Low-Rank Adaptation) sobre el modelo base Qwen/Qwen3.5-4B, que emplea una arquitectura transformer. El adaptador se entrena exclusivamente sobre el dataset Writing 320, formado por 320 pares de peticion y borrador centrados en correos profesionales y mensajes casuales. No se especifica en la informacion disponible el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado mediante PEFT sobre el modelo base Qwen/Qwen3.5-4B. No se especifica en la informacion disponible el rango del adaptador, las capas objetivo ni la composicion exacta del dataset mas alla de las 320 peticiones y borradores del dataset Writing 320. El entrenamiento se centro en la generacion de correos profesionales breves y mensajes casuales en ingles.
 
-El autor conservo el checkpoint tras la primera pasada por el conjunto de entrenamiento, ya que presentaba cinco carencias factuales materiales en las 44 peticiones de evaluacion, frente a diez tras la segunda pasada. La version GGUF fusiona los pesos del adaptador en el modelo base y los cuantiza a Q4_K_M para inferencia local. La evaluacion formal se realizo con el adaptador original sobre una base NF4 con doble cuantizacion y computo en BF16, con decodificacion greedy, por lo que los resultados pueden diferir de los de la version GGUF.
+El autor documento un proceso de seleccion de checkpoint: conservo el checkpoint tras la primera pasada por el conjunto de entrenamiento porque presentaba cinco carencias factuales materiales frente a las diez de la segunda pasada en una bateria de 44 prompts. La segunda pasada mejoro en tareas practicas (11 de 24 respuestas satisfactorias frente a 8 de 24 de la primera), pero ninguno de los checkpoints de solo escritura cumplio ninguno de los diez rangos de longitud solicitados para encargos largos, mientras que el Qwen base cumplio ocho. No se menciona el uso de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a escritura profesional breve: correos electronicos y mensajes informales.
-- Asistencia de redaccion con instrucciones sobre destinatario, hechos a conservar y tono deseado.
-- Mejora de naturalidad percibida frente al modelo base en una parte de las peticiones evaluadas (25 de 44 segun el lector ciego).
+- Generacion de texto orientada a redaccion: correos de trabajo breves, mensajes informales y borradores de respuesta.
+- Asistencia de escritura con instrucciones de tono, destinatario y hechos a conservar.
+- Generacion conversacional multi-turno (pipeline text-generation, etiqueta conversational).
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta enfocado a tareas de escritura de un solo paso.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales: modo thinking desactivado en la configuracion recomendada; no se documentan capacidades de vision ni audio.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking: el autor recomienda desactivarlo ("turn off thinking") en la configuracion de LM Studio; no se documentan mas detalles.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Redaccion de correos profesionales breves: el modelo puede generar borradores de correos a clientes o colegas a partir de una peticion con destinatario, hechos y tono, gracias a su entrenamiento especifico sobre pares de peticion y borrador.
-- Mensajes informales para companeros o contactos cercanos: el ajuste sobre mensajes casuales permite obtener un registro mas natural que el modelo base en este tipo de texto.
-- Asistencia de escritura en local con LM Studio: la version GGUF Q4_K_M cabe en una GPU de 8 GiB y permite generar borradores sin conexion, con contexto de 8.192 tokens y hasta 1.024 tokens nuevos.
-- Prototipado rapido de herramientas de humanizacion de texto: el adaptador LoRA puede cargarse con PEFT sobre el modelo base para experimentar con variaciones de tono y estilo en entornos de investigacion.
-- Generacion de respuestas cortas en flujos de correo electronico: con temperatura 0,65 y top-p 0,90, el modelo produce borradores de longitud breve adecuados para respuestas rapidas, aunque requieren revision humana de nombres, fechas y compromisos.
-- Comparacion controlada frente al modelo base: el autor documenta un protocolo con semilla fija (1729) y ajustes de muestreo concretos que permite reproducir la comparacion entre el adaptador y Qwen3.5-4B en tareas de escritura.
+- Redaccion de correos profesionales breves: el adaptador se entreno especificamente para generar correos de trabajo con un tono natural; se le puede indicar destinatario, hechos a conservar y tono deseado en el prompt.
+- Mensajes informales y casuales: el autor lo valoro mejor que el modelo base en un texto a un amigo en su prueba ciega, lo que lo hace adecuado para borradores de mensajes cotidianos.
+- Borradores rapidos en hardware limitado: al ejecutarse como GGUF Q4_K_M en una RTX 3070 de 8 GiB, sirve para generar borradores cortos en equipos de consumo sin infraestructura dedicada.
+- Experimentacion con tecnicas de humanizacion de texto: util como punto de partida para investigadores que quieran estudiar el efecto de LoRA sobre el estilo de escritura frente al modelo base.
+- Comparacion de estilos base vs. ajustado: el autor publico resultados de un juez IA sobre 44 prompts que permiten replicar la comparacion naturalidad/precision/instrucciones entre adaptador y Qwen stock.
+- Prototipado de asistentes de escritura en ingles: integrable via Transformers/PEFT o llama.cpp para validar flujos de asistencia de redaccion antes de pasar a un modelo mayor (el autor recomienda Gemma 4 12B Humanizer para uso general).
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de evaluaciones internas del autor, no de benchmarks estandarizados como MMLU o HumanEval.
+Los unicos datos publicados son comparaciones realizadas por el autor con un juez IA sobre 44 prompts (adaptador frente a Qwen base, a ciegas):
 
-| Medida (44 peticiones, lector ciego) | Mejor | Peor | Igual |
+| Medida | Mejor | Peor | Igual |
 |---|---:|---:|---:|
 | Naturalidad | 25 | 5 | 14 |
 | Precision factual | 24 | 5 | 15 |
 | Seguimiento de instrucciones | 20 | 8 | 16 |
 
-| Panel de 12 mensajes (dos jueces calibrados) | Resultado |
-|---|---|
-| Victorias estables del adaptador | 4 |
-| Derrotas | 3 |
-| Empates | 5 |
+En un panel separado de 12 mensajes con dos jueces IA calibrados: 4 victorias estables del adaptador, 3 derrotas y 5 empates frente al base. En tareas practicas, el segundo checkpoint obtuvo 11 de 24 respuestas satisfactorias frente a 8 de 24 del primero. Ningun checkpoint de solo escritura cumplio los rangos de longitud solicitados para encargos largos (0 de 10), frente a 8 de 10 del Qwen base. En la prueba ciega del propietario en LM Studio (tres prompts, cuatro respuestas anonimas), el Humanizer quedo por delante del Qwen stock en dos de tres prompts, con media de 2,33 frente a 2,67 (1 = primero).
 
-| Prueba del propietario en LM Studio (3 peticiones, ranking 1-4) | Puntuacion media |
-|---|---|
-| Qwen Humanizer | 2,33 |
-| Qwen base | 2,67 |
-
-El adaptador no cumplio ninguno de los diez rangos de longitud solicitados en briefs largos, mientras que el modelo base cumplio ocho. En la explicacion tecnica sobre LoRA, ambos modelos base quedaron por delante de ambos Humanizers y las cuatro respuestas contenian afirmaciones enganosas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la version GGUF Q4_K_M se ejecuto en una RTX 3070 de 8 GiB de VRAM con contexto de 8.192 tokens y 1.024 tokens nuevos maximos.
-- GPU recomendadas: RTX 3070 (8 GiB) validada por el autor; GPUs consumer con al menos 8 GiB de VRAM son suficientes para la cuantizacion Q4_K_M.
-- Cabe en GPU consumer: si, en tarjetas con 8 GiB o mas, segun la prueba documentada.
-- Opciones de despliegue: LM Studio 0.4.21 con runtime llama.cpp CUDA 12 (version 2.84.0) para la version GGUF; Transformers 5.18.0, PEFT 0.21.2, bitsandbytes 0.50.2 y Accelerate para el adaptador LoRA.
-- Latencia y throughput: no disponible en la informacion proporcionada.
-- Configuracion de inferencia recomendada: contexto 8.192, maximo 1.024 tokens nuevos, temperatura 0,65, top-p 0,90, top-k 40, sin thinking, sin min-p, sin penalizacion de repeticion, semilla 1729 y MTP desactivado.
+- VRAM estimada: el GGUF Q4_K_M de un modelo de 4B ocupa aproximadamente 2,8 GB en disco (tamano del repo); la inferencia cabe holgadamente en 8 GiB de VRAM con contexto de 8.192 tokens.
+- GPU recomendadas: el autor verifico el modelo en una NVIDIA RTX 3070 de 8 GiB con el runtime llama.cpp CUDA 12 (version 2.84.0). GPU de consumo con 8 GiB o mas son suficientes para el GGUF Q4_K_M; para el adaptador LoRA sobre el base en precision BF16/NF4 se necesita capacidad equivalente.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GiB o mas (RTX 3070, 4060 Ti, 4070, etc.).
+- Opciones de despliegue: LM Studio (importacion via CLI `lms import`), llama.cpp, Transformers + PEFT para el adaptador original. vLLM, TGI y Ollama no se mencionan en la informacion disponible.
+- Parametros de inferencia recomendados por el autor: contexto 8.192, maximo de tokens nuevos 1.024, temperatura 0,65, top-p 0,90, top-k 40, thinking desactivado, min-p y penalizacion de repeticion desactivadas, MTP desactivado, semilla 1729 para la comparacion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5 4B Manty Humanizer v1 | 4.326.350.848 | 8.192 tokens | Escritura profesional breve en ingles (LoRA) | apache-2.0 | Hugging Face (adaptador y GGUF) |
-| Qwen3.5-4B (base) | 4.326.350.848 | no disponible | Proposito general | no disponible | Hugging Face |
-| Adaptador mixto previo del mismo autor | no disponible | no disponible | Datos mixtos | no disponible | no disponible |
+| Qwen3.5 4B Manty Humanizer v1 | 4B (base) + LoRA | 8.192 (recomendado) | Humanizacion de correos/mensajes en ingles | Apache 2.0 | HF (adaptador + GGUF) |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Proposito general | no disponible en la informacion | HF |
+| Gemma 4 12B Humanizer (Mantyweb) | 12B | no disponible | Humanizacion de escritura, recomendado por el autor para uso general | no disponible en la informacion | HF |
+| Adaptador mixto anterior (Mantyweb) | 4B (base) | no disponible | Humanizacion con datos mixtos | no disponible en la informacion | HF |
 
-No se dispone de datos de benchmarks estandarizados que permitan comparar con otras alternativas de la misma categoria. La unica comparacion documentada es frente al modelo base Qwen3.5-4B mediante evaluaciones internas del autor.
+Segun las evaluaciones del autor, el Qwen base supera al adaptador en seguimiento de rangos de longitud para encargos largos (8 de 10 frente a 0 de 10) y ambos Humanizers quedaron por detras de los modelos stock en la explicacion tecnica de la prueba ciega. El adaptador mixto anterior obtuvo 11 de 24 en tareas practicas, igual que el segundo checkpoint de este modelo.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: el autor advierte que el modelo puede inventar detalles; en la prueba del propietario afirmo incorrectamente que LoRA mantiene los datos en local y que el modelo base nunca los ve.
-- Precision factual limitada: cinco carencias factuales materiales en 44 peticiones con el checkpoint publicado.
-- Incumplimiento de longitudes: no cumplio ninguno de los diez rangos de longitud solicitados en briefs largos, frente a ocho del modelo base.
-- Edicion incompleta: puede dejar un pasaje sin cambios cuando se le pide editarlo.
-- Solo ingles: no soporta otros idiomas.
-- Evaluacion incompleta: el autor renuncio al requisito interno de dos lectores y no completo la evaluacion formal original; el adaptador no obtuvo cualificacion humana.
-- Diferencias entre formatos: la version GGUF fusionada y cuantizada puede producir salidas distintas del adaptador original sobre base NF4.
-- Uso comercial: la licencia apache-2.0 lo permite, pero se recomienda revision humana de nombres, fechas, excepciones y compromisos antes de usar cualquier borrador en produccion.
-- Estado experimental: modelo con 94 descargas y sin likes en el momento de la consulta; instalacion en maquina limpia pendiente de prueba segun el autor.
+- Riesgo de alucinacion: el autor documenta cinco carencias factuales materiales en 44 prompts con el checkpoint publicado, y advierte de que el modelo puede inventar nombres, fechas, excepciones y compromisos.
+- El adaptador original no supero los criterios automaticos de evaluacion ni se completo la revision humana formal de dos lectores; se publico como experimento temprano.
+- Puede ignorar instrucciones o dejar un pasaje sin cambios cuando se le pide editar.
+- No cumple rangos de longitud en encargos largos (0 de 10 frente a 8 de 10 del base).
+- En la prueba del propietario, la explicacion sobre LoRA contenia afirmaciones erroneas (que LoRA mantiene los datos en local y que el modelo base nunca los ve).
+- Idioma limitado al ingles; no se documenta soporte multilingue.
+- Las salidas del GGUF fusionado pueden diferir de las del adaptador original sobre base NF4.
+- Licencia Apache 2.0 permite uso comercial, pero el autor recomienda revision humana de cada borrador antes de usarlo en produccion.
+- Uso previsto acotado a borradores cortos de correo y mensajes; para escritura general el autor recomienda su modelo Gemma 4 12B Humanizer.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mantyweb/qwen3.5-4b-manty-humanizer-v1
 - Dataset Writing 320: https://huggingface.co/datasets/Mantyweb/manty-humanizer-v1-writing
-- Notas de version y revision factual: https://huggingface.co/datasets/Mantyweb/manty-humanizer-v1-writing/blob/main/RELEASE-NOTES.md
-- Sumas de verificacion del paquete: https://huggingface.co/Mantyweb/qwen3.5-4b-manty-humanizer-v1/blob/main/SHA256SUMS
-- Guia de importacion en LM Studio: https://lmstudio.ai/docs/cli/local-models/import
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Notas de release y revision factual: https://huggingface.co/datasets/Mantyweb/manty-humanizer-v1-writing/blob/main/RELEASE-NOTES.md
+- Checksums del paquete: https://huggingface.co/Mantyweb/qwen3.5-4b-manty-humanizer-v1/blob/main/SHA256SUMS
+- Avisos de fuentes upstream: UPSTREAM-NOTICES.md (en el repositorio del modelo)
+- Guia de importacion de LM Studio: https://lmstudio.ai/docs/cli/local-models/import
+- Modelo Gemma 4 12B Humanizer recomendado por el autor: https://huggingface.co/Mantyweb/gemma-4-12b-manty-humanizer-writing320

@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-it-mai_female-graphemes",
-  "renamed_at": "2026-11-17T03:58:32.975Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-it-mai_female-graphemes",
+  "renamed_at": "2026-12-14T06:21:11.698Z",
   "benchmarks": [],
   "sources": []
 }

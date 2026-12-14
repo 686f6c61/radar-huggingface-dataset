@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-Genesis-Q2_0-GGUF es una cuantización GGUF de 2 bits publicada por el usuario LuffyTheFox sobre el modelo ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF, que a su vez deriva de la familia Qwen3.8-Flash-Next. El pipeline declarado es image-text-to-text, lo que indica que el modelo base es multimodal (entrada de imagen y texto), y las etiquetas confirman una arquitectura de mezcla de expertos (MoE) con soporte de contexto largo y modo de razonamiento.
+Qwen3.8-Flash-Next-GSQ-RCO-abliterated-Genesis-Q2_0-GGUF es una cuantizacion GGUF en Q2_0 de un modelo multimodal de tipo mixture-of-experts (MoE) derivado de la familia Qwen3.8-Flash-Next. El autor de esta publicacion es LuffyTheFox, que aplica sobre el modelo base de ISTA-DASLab (a su vez derivado de SC117) su algoritmo propietario "Genesis", una tecnica de reconstruccion numerica de tensores que corrige saturacion de pesos, desajustes de escala y deriva de medias sin reentrenar. El resultado es un modelo "abliterated" (con las capas de rechazo neutralizadas) orientado a red-teaming y uso sin censura.
 
-La variante incorpora la etiqueta "abliterated", es decir, una modificación de los pesos orientada a eliminar los mecanismos de rechazo del modelo original, y se distribuye con licencia Apache 2.0. El nombre hace referencia a técnicas de cuantización y transplante de tensores (GSQ, RCO) y a una variante denominada "Genesis" en formato Q2_0, el nivel de cuantización más agresivo de la escala GGUF convencional.
+El modelo conserva la arquitectura del Qwen3.8-Flash-Next original, que combina atencion con capas de estado (SSM/conv1d, segun se observa en los tensores reparados) y un tronco MoE de aproximadamente 177 mil millones de parametros totales. Segun los metadatos del Hub, el checkpoint completo declara 176.943.899.520 parametros. Esta publicacion concreta ocupa 68,6 GB en el repositorio, coherente con una cuantizacion agresiva de 2 bits.
 
-La relevancia de esta ficha es limitada por la escasez de documentación: la model card del autor contiene únicamente el texto "Coming soon...", sin especificaciones, datos de entrenamiento ni resultados de evaluación. Todo lo que se detalla a continuación proviene de los metadatos de Hugging Face y de las etiquetas declaradas, y se marca explícitamente como no disponible aquello que no se puede verificar.
+Su relevancia es doble: por un lado, demuestra una via de publicacion de modelos de gran tamano en cuantizaciones extremas (Q2_0) que caben en hardware mas modesto; por otro, documenta de forma inusualmente detallada el proceso de "cirugia numerica" aplicado sobre los tensores, con un registro de reparacion que indica que tensores se modificaron y con que parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) según etiquetas del autor; detalles no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer MoE hibrido con capas de estado (SSM/conv1d), derivado de Qwen3.8-Flash-Next |
+| Parametros totales | 176.943.899.520 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (etiqueta "long-context" sin cifra) |
-| Tipos de cuantizacion | Q2_0 (2 bits, formato GGUF); se desconoce si el repositorio incluye otros niveles |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Longitud de contexto | no disponible (el tag indica long-context) |
+| Tipos de cuantizacion | Q2_0 (esta publicacion); el modelo base ofrece otras variantes GGUF |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería llama-cpp) |
+| Formato de pesos | GGUF (libreria llama-cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como una mezcla de expertos (MoE) dentro de la familia Qwen3.8-Flash-Next, con capacidad multimodal image-text-to-text y etiquetas de contexto largo y razonamiento. Sin embargo, no se publica información sobre el número de parámetros, el número de expertos, la dimensión de las capas, el mecanismo de atención ni la composición del dataset de entrenamiento. Tampoco hay datos sobre si el modelo base empleó RLHF, DPO u otras técnicas de alineación.
+El modelo es una cuantizacion de un derivado de Qwen3.8-Flash-Next, un MoE multimodal (pipeline image-text-to-text) con atencion hibrida. El registro de reparacion del autor menciona tensores de tipo `hc_attn_up`, `hc_ffn_up` y `ssm_conv1d` en bloques concretos (blk.0 a blk.47), lo que confirma la presencia de capas de estado junto a las capas de atencion y de feed-forward del MoE. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
 
-La cadena de derivación es relevante: el autor parte de una cuantización GGUF de ISTA-DASLab, aplica un proceso de "abliteración" (eliminación de direcciones de rechazo en el espacio de activaciones) y genera una nueva cuantización Q2_0 denominada Genesis, con etiquetas que mencionan transplante de tensores, GSQ y RCO. No se documenta la metodología exacta de ninguna de estas transformaciones, ni el impacto que tienen sobre la calidad del modelo. La cuantización a 2 bits implica una pérdida de precisión severa que, sin evaluación publicada, no puede cuantificarse.
+La innovacion tecnica de esta publicacion no esta en el entrenamiento, sino en el post-procesado: el algoritmo Genesis del autor aplica transformaciones de escala (α) y desplazamiento aditivo (δ) sobre tensores seleccionados para corregir saturacion sigmoidea, desajustes de escala entre capas y deriva de la funcion de distribucion acumulada (medida con la distancia 1-Wasserstein) respecto a sus pares. El autor afirma que esto mejora la adherencia del modelo a las instrucciones del system prompt sin anadir conocimiento nuevo. Ademas, la variante "abliterated" implica que se han neutralizado las direcciones de rechazo del modelo original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: las etiquetas "reasoning" y "long-context" sugieren soporte de cadenas de razonamiento y ventanas de contexto extendidas, aunque no se especifica la longitud.
-- Procesamiento multimodal: el pipeline image-text-to-text indica entrada conjunta de imágenes y texto, presumiblemente para descripción, respuesta a preguntas visuales o extracción de información.
-- Codificación y matemáticas: no confirmado en la información disponible; la familia Qwen suele cubrir estas áreas, pero no hay datos específicos de esta variante.
-- Tool calling y function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Multilingüismo: limitado a inglés y chino según los metadatos.
-- Modo "uncensored": la abliteración elimina los rechazos del modelo original, lo que cambia el comportamiento en consultas sensibles.
-- Orientación a red-teaming: la etiqueta "red-teaming" indica que el autor lo destina a pruebas de seguridad y análisis de Robustez.
+- Generacion de texto y razonamiento, con modo de pensamiento (thinking) activado por defecto y desactivable mediante `chat_template_kwargs`.
+- Capacidad multimodal image-text-to-text: acepta imagenes junto a texto en la conversacion.
+- Razonamiento multi-paso y modo de "preserved thinking", que retiene los bloques de razonamiento de todos los mensajes historicos para mantener continuidad en escenarios de agente.
+- Soporte de tool calling y function calling (heredado del modelo Qwen original; no se detalla en la model card).
+- Capacidades multilingues limitadas a ingles y chino segun los metadatos.
+- Uso sin censura (abliterated/uncensored), orientado a red-teaming.
+- Contexto largo (tag long-context), aunque la longitud exacta no se especifica.
 
 ## Casos de uso
 
-- Investigación en seguridad y red-teaming: el modelo permite estudiar cómo responde un sistema sin mecanismos de rechazo ante prompts adversarios, lo que resulta útil para auditar salvaguardas y diseñar filtros externos.
-- Análisis de robustez de cuantizaciones extremas: al ser un Q2_0, sirve para medir la degradación de calidad frente al modelo original en tareas controladas, comparando salidas y tasas de error.
-- Experimentación multimodal en hardware limitado: el formato GGUF y la cuantización de 2 bits reducen el espacio en disco y la memoria necesaria, lo que facilita probar un modelo image-text-to-text en equipos modestos, aceptando la pérdida de precisión.
-- Evaluación de cadenas de derivación de modelos: permite reproducir el pipeline base → cuantización → abliteración → recuantización y documentar el efecto acumulado de cada etapa.
-- Docencia y demostraciones sobre alineación: útil para explicar de forma práctica qué es la abliteración y cómo afecta al comportamiento de un modelo alineado.
-- Pruebas de pipelines llama.cpp: sirve como caso de prueba para verificar la carga y ejecución de GGUF Q2_0 con arquitecturas MoE y multimodales en llama.cpp y herramientas compatibles.
-- Generación de texto en inglés y chino con recursos mínimos: para prototipos internos donde la calidad no sea crítica y el objetivo sea validar una integración.
+- Red-teaming y evaluacion de seguridad: el modelo abliterated permite generar respuestas que un modelo alineado rechazaria, lo que resulta util para construir conjuntos de pruebas adversarios y evaluar filtros de seguridad en pipelines propios.
+- Investigacion sobre cuantizacion extrema: al ser una publicacion Q2_0 documentada con un registro de reparacion tensor a tensor, sirve para estudiar el impacto de la cuantizacion a 2 bits en modelos MoE de gran tamano y comparar con el modelo base sin reparar.
+- Despliegue en hardware limitado: con 68,6 GB en disco y cuantizacion de 2 bits, puede ejecutarse con llama.cpp en estaciones de trabajo con GPU consumer de gama alta o incluso en CPU con suficiente RAM, algo inviable con el checkpoint completo.
+- Asistente multimodal offline: al aceptar imagenes y texto, puede integrarse en entornos air-gapped para describir imagenes o responder preguntas sobre capturas, sin depender de APIs externas.
+- Experimentacion con modos de razonamiento: el soporte de thinking y preserved thinking permite comparar latencia y calidad entre modo directo y modo razonado en tareas de agente.
+- Analisis de instrucciones de sistema: dado que el autor afirma que Genesis mejora la adherencia al system prompt, es util para probar tecnicas de control de comportamiento mediante prompting en modelos abliterated.
+- Prototipado de agentes con contexto largo: el tag long-context y la retencion de trazas de razonamiento lo hacen adecuado para flujos de agente con historial extenso, siempre que el hardware lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión, ya que se desconoce el número de parámetros. Como referencia orientativa, una cuantización Q2_0 ocupa aproximadamente 2,5-3 bits por parámetro efectivo, de modo que un modelo de 30B requeriría del orden de 10-12 GB y uno de 70B en torno a 25-28 GB; estas cifras son estimaciones genéricas, no datos del repositorio.
-- GPU recomendadas: no disponible. Para cuantizaciones de 2 bits, GPU de consumo como RTX 3060 de 12 GB, RTX 4070 Ti o RTX 4090 de 24 GB podrían ser suficientes si el modelo es de tamaño moderado, pero no se puede confirmar sin conocer los parámetros.
-- Compatibilidad con GPU de consumo: probable en función del tamaño, no verificada.
-- Despliegue: llama.cpp es el runtime declarado por la librería; Ollama y otros frontends compatibles con GGUF podrían cargarlo si soportan la arquitectura y el modo multimodal. vLLM y TGI no están confirmados para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 68,6 GB, por lo que la inferencia completa en GPU requiere al menos esa cantidad de VRAM (o descarga parcial de capas a CPU). No se dispone de mediciones oficiales.
+- GPU recomendadas: para carga completa, GPUs con 80 GB (A100, H100) o configuraciones multi-GPU; con offloading parcial, RTX 4090 (24 GB) o RTX 3090 pueden ejecutar el modelo con velocidad reducida.
+- GPU consumer: cabe en equipos con 64 GB o mas de RAM combinada usando llama.cpp con offloading, aunque el rendimiento sera bajo.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) por el formato GGUF; el tag endpoints_compatible sugiere compatibilidad con APIs tipo OpenAI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma familia, tamaño o tarea con datos verificables. La comparación con el modelo base ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF sería el referencia más directa, pero se carece de métricas de ambos.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| Este modelo (Q2_0 Genesis) | 176,9 B totales | no disponible | Q2_0 | Apache 2.0 | Abliterated, reparado con Genesis |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (base) | 176,9 B totales | no disponible | GGUF (varias) | Apache 2.0 | Sin reparacion Genesis |
+| SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF | no disponible | no disponible | GGUF | Apache 2.0 | Abliterated, sin Genesis |
+
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card solo contiene "Coming soon...", por lo que no hay garantías sobre el contenido, el proceso de cuantización ni la integridad de los pesos.
-- Cuantización Q2_0: es el nivel más agresivo de GGUF y suele producir degradación notable en coherencia, razonamiento y fidelidad factual; sin evaluación publicada, el alcance del daño es desconocido.
-- Abliteración: la eliminación de rechazos implica que el modelo puede generar contenido dañino, ilegal o sensible sin filtros; no es apto para aplicaciones de cara al público sin moderación externa.
-- Sesgos: no documentados, pero heredados del modelo base y potencialmente amplificados por la cuantización extrema.
-- Alucinación: riesgo elevado y no medido, especialmente en un modelo de 2 bits sin benchmarks.
-- Idiomas: solo inglés y chino declarados; el rendimiento en castellano no está garantizado.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías y la cadena de derivación (Qwen → ISTA-DASLab → LuffyTheFox) debería verificarse antes de un despliegue en producción.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide su funcionamiento.
-- Fecha de creación futura (2026-12-11) en los metadatos, lo que dificulta situar el modelo en el contexto temporal de la familia Qwen.
+- El modelo esta "abliterated" y "uncensored": eliminara rechazos de seguridad, lo que lo hace inadecuado para aplicaciones de cara al publico sin filtros adicionales.
+- La cuantizacion Q2_0 es extremadamente agresiva; es esperable una degradacion notable de calidad frente al modelo en BF16 o cuantizaciones mayores, aunque el autor afirma que Genesis la mitiga.
+- El algoritmo Genesis es propietario y su eficacia no esta validada de forma independiente con benchmarks publicos.
+- El modelo solo declara soporte para ingles y chino; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, potencialmente amplificado por la cuantizacion a 2 bits.
+- La licencia Apache 2.0 permite uso comercial, pero el caracter abliterated puede implicar obligaciones adicionales segun la jurisdiccion y el caso de uso.
+- No se especifica la longitud de contexto efectiva ni el numero de parametros activos del MoE, lo que dificulta planificar el coste de inferencia.
+- El modelo base declarado es una cuantizacion GGUF, no el checkpoint original, por lo que los derivados acumulan posibles errores de cuantizacion en cadena.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LuffyTheFox/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-Genesis-Q2_0-GGUF
-- Modelo base: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- [Hugging Face: LuffyTheFox/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-Genesis-Q2_0-GGUF](https://huggingface.co/LuffyTheFox/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-Genesis-Q2_0-GGUF)
+- [Modelo base: ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF)
+- [Modelo intermedio: SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF](https://huggingface.co/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF)
+- [Discusion del autor sobre Genesis](https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/discussions/3)
+- [Discord del autor](https://discord.gg/SZ5vacTXYf)

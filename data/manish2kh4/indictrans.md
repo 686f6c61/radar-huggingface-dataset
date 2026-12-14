@@ -2,52 +2,53 @@
 
 ## Resumen
 
-`Manish2kh4/indictrans` es un conjunto de activos de ejecución (runtime assets) para la capa de transliteración de code-mixing del sistema Finesse TTS, identificada internamente como `utils/codemix_xlit`. No es un modelo generativo de propósito general, sino un paquete de recursos que permite reescribir palabras inglesas embebidas en texto en lenguas índicas a la grafía nativa de cada lengua, con la pronunciación que un hablante de inglés índico emplearía, de modo que un motor TTS en esa lengua las lea correctamente. También cubre el caso inverso: texto escrito íntegramente en caracteres latinos se lee palabra a palabra y las palabras propias de la lengua se devuelven a su grafía nativa.
+`Manish2kh4/indictrans` es un paquete de recursos en tiempo de ejecución para la capa de transliteración de code-mixing del sistema Finesse TTS (módulo `utils/codemix_xlit`). No es un modelo generativo de texto al uso, sino un conjunto de artefactos que permiten reescribir palabras inglesas incrustadas en texto en lenguas índicas a la grafía propia de cada lengua, con la ortografía con la que un hablante de inglés indio las pronuncia, de forma que una voz sintética índica las lea correctamente. También cubre el caso inverso: texto escrito íntegramente en latín se lee palabra a palabra, devolviendo las palabras propias de la lengua a su grafía nativa.
 
-El componente central es el modelo IndicXlit en→indic v1.0 de AI4Bharat, convertido a CTranslate2, acompañado de léxicos revisados y generados, diccionarios de frecuencias para reordenar candidatos, pronunciaciones inglesas derivadas de CMUdict, tablas de romanización por lengua y listas de nombres propios. El paquete cubre 22 lenguas índicas (Dogri y Santali se atienden a través del modelo de hindi) y se distribuye como un bundle de aproximadamente 0,2 GB con manifiesto de integridad SHA-256.
+El núcleo del paquete es el modelo IndicXlit en→indic v1.0 de AI4Bharat, convertido a CTranslate2, acompañado de léxicos revisados y generados, diccionarios de frecuencias podados para el rescoring, pronunciaciones inglesas derivadas del CMU Pronouncing Dictionary, listas de nombres propios y topónimos, datos de género para marathi y ficheros de contexto para desambiguar grafías latinas ambiguas. El paquete cubre 22 lenguas índicas (Dogri y Santali se resuelven a través del modelo de hindi) y, desde la versión 1.5, incorpora listas para lenguas no índicas (japonés, árabe en varias variantes y español) bajo `intl/`.
 
-Su relevancia es práctica: el code-mixing inglés–lengua índica es omnipresente en conversación real y en texto digital, y los motores TTS suelen fallar al pronunciar tokens latinos dentro de una frase en devanagari, bengalí o tamil. Este paquete resuelve ese problema concreto sin requerir un LLM grande, y su licencia agregada es "other" porque cada archivo conserva su licencia de origen (MIT, BSD-style, CC BY-SA 4.0).
+La versión documentada es la 1.5.32+879a72f22e86, generada por `tools/codemix_xlit/build_assets.py`, con un `manifest.json` que lista cada fichero con su tamaño y SHA-256. El repositorio ocupa 0,6 GB y no registra descargas, lo que sugiere un uso interno o experimental dentro de un pipeline TTS mayor. Su relevancia práctica está en resolver un problema muy concreto de los sistemas TTS para mercados multilingües: la pronunciación correcta de anglicismos y code-mixing en contextos índicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer IndicXlit en→indic v1.0 convertido a CTranslate2, más léxicos, diccionarios de frecuencias y tablas de romanización |
+| Arquitectura | Transformer IndicXlit en→indic v1.0 convertido a CTranslate2, más capas de léxico, rescoring y contexto |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento por palabra/token, no por secuencia larga) |
-| Tipos de cuantizacion | no disponible (formato CTranslate2; no se documentan variantes de cuantización) |
-| Idiomas soportados | hi, mr, ne, mai, sa, brx, kok, doi, gu, pa, or, ta, te, kn, ml, mni, bn, as, ur, sd, ks, sat (22 lenguas; Dogri y Santali vía el modelo de hindi) |
-| Licencia | other (MIT para modelo y frecuencias de AI4Bharat; BSD-style para CMUdict; CC BY-SA 4.0 para listas derivadas de wordfreq y tablas derivadas de Dakshina) |
-| Formato de pesos | CTranslate2 (modelo); JSON (léxicos, frecuencias, tablas de romanización, ranker, manifiesto) |
+| Longitud de contexto | no disponible (operación a nivel de palabra y de frase corta) |
+| Tipos de cuantizacion | no disponible (pesos CTranslate2; no se documentan variantes) |
+| Idiomas soportados | hi, mr, ne, mai, sa, brx, kok, doi, gu, pa, or, ta, te, kn, ml, mni, bn, as, ur, sd, ks, sat (22 lenguas índicas); además listas intl para japonés, árabe (estándar, egipcio, del Golfo, najdí, hijazí) y español |
+| Licencia | other (licencias mixtas: MIT para el modelo IndicXlit y diccionarios de frecuencias de AI4Bharat; BSD-style para CMUdict; el resto según NOTICE) |
+| Formato de pesos | CTranslate2 (`model/`), JSON y TSV para léxicos, frecuencias y contexto |
 
 ## Arquitectura y entrenamiento
 
-El núcleo es el transformer IndicXlit en→indic v1.0 de AI4Bharat, un modelo de transliteración entrenado para convertir texto en caracteres latinos a grafías índicas, aquí convertido a CTranslate2 para inferencia eficiente en CPU y GPU. Sobre ese núcleo, el paquete añade una capa de decisión léxica y estadística: léxicos revisados manualmente (`lexicon/<code>.reviewed.json`) y generados (`lexicon/<code>.generated.json`), diccionarios de frecuencia podados para reordenar candidatos (`rescore/`), frecuencias nativas para las once lenguas sin lista de rescoring (`native_freq/`), y un ranker de candidatos (`ranker.json`).
+El componente neuronal es el modelo IndicXlit en→indic v1.0 de AI4Bharat, un transformer de transliteración entrenado para convertir palabras en alfabeto latino a las grafías de lenguas índicas. En este paquete se distribuye ya convertido a CTranslate2, lo que permite inferencia eficiente en CPU sin depender de PyTorch. Sobre esa base se superponen varias capas deterministas y estadísticas: léxicos revisados y generados por lengua, diccionarios de frecuencias podados para rescoring de candidatos, un ranker de candidatos y ficheros de contexto (`roman_ctx/`) que resuelven grafías latinas que corresponden a dos palabras distintas según las palabras vecinas.
 
-La innovación no está en el entrenamiento del transformer, sino en la orquestación de recursos heterogéneos. Las tablas `roman/<code>.json` capturan cómo se escribe cada lengua en latín, con qué frecuencia y qué otras palabras puede representar una misma cadena (`alts`); `roman_ctx/<code>.json` resuelve ambigüedades usando el contexto vecino cuando una grafía latina corresponde a dos palabras distintas. `names/<code>.json` contiene nombres propios, apellidos y topónimos índicos escritos en latín con su forma nativa, y se consulta cuando la palabra aparece capitalizada (por ejemplo, Sneha → स्नेहा y no स्नेह). Las pronunciaciones inglesas provienen de CMUdict (`cmudict.json`, `english_*`), y `indic_words.json` marca palabras índicas que deben leerse de forma nativa. Las tablas de romanización de bn, gu, hi, kn, ml, mr, pa, sd, ta, te y ur derivan de las frases romanizadas del dataset Dakshina (Roark et al. 2020). No se documentan fases de RLHF ni DPO, ni el volumen de tokens de entrenamiento del transformer original.
+El entrenamiento original de IndicXlit corresponde a AI4Bharat y no se detalla en esta model card; el paquete aquí publicado no reporta tokens de entrenamiento, composición del dataset ni fases de RLHF o DPO, porque no es un modelo instruido sino un transliterador. Las innovaciones destacables son de ingeniería de recursos: el uso de CMUdict para pronunciaciones inglesas, la incorporación de género gramatical para marathi (`gender/mr.json`, que hace que una forma tecleada como zala/karaycha/tumcha adopte el género de su sustantivo), la detección de nombres propios por capitalización (`names/<code>.json`) y la desambiguación por contexto de frase. La versión 1.5 añade listas para lenguas no índicas y, para peticiones en inglés, tablas que devuelven a latín palabras escritas en otros alfabetos.
 
 ## Capacidades
 
-- Transliteración en→indic de palabras inglesas embebidas en texto índico, con la grafía nativa de la lengua de destino.
-- Transliteración inversa: palabras propias de la lengua escritas en latín se devuelven a su grafía nativa.
-- Lectura palabra a palabra de texto escrito íntegramente en caracteres latinos.
-- Desambiguación por contexto de grafías latinas ambiguas mediante `roman_ctx/`.
-- Resolución de nombres propios, apellidos y topónimos con detección de capitalización.
-- Reordenación de candidatos de transliteración mediante diccionarios de frecuencia y ranker.
-- Cobertura de 22 lenguas índicas, incluidas las de bajos recursos como brx, kok, doi, mni, sat, ks y sd.
-- Integración como capa de preprocesado para motores TTS en lenguas índicas.
-- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: no es un modelo de instrucciones.
+- Transliteración de palabras inglesas embebidas en texto índico a la grafía de la lengua destino, con ortografía basada en la pronunciación del inglés indio.
+- Transliteración inversa: texto escrito íntegramente en latín se procesa palabra a palabra y las palabras propias de la lengua vuelven a su grafía nativa.
+- Cobertura de 22 lenguas índicas, con Dogri y Santali resueltas mediante el modelo de hindi.
+- Rescoring de candidatos de transliteración mediante diccionarios de frecuencias podados.
+- Desambiguación contextual de grafías latinas ambiguas (`roman_ctx/`).
+- Concordanza de género gramatical en marathi para formas verbales y posesivas tecleadas en latín.
+- Reconocimiento de nombres propios y topónimos índicos por capitalización.
+- Listas de pronunciación inglesa (CMUdict) y correcciones revisadas.
+- Soporte de code-mixing para lenguas no índicas: japonés (katakana), árabe en cinco variantes y español, con la fuente de cada fila registrada.
+- Integración pensada para TTS: el objetivo es que una voz índica lea correctamente anglicismos y texto code-mixed.
 
 ## Casos de uso
 
-- Preprocesado para TTS en hindi: antes de sintetizar, el paquete reescribe los términos ingleses frecuentes (por ejemplo, marcas o tecnicismos) a devanagari con la pronunciación esperada, evitando que el motor TTS los deletree o los ignore.
-- Atención al cliente por voz en lenguas índicas: en respuestas generadas que mezclan inglés y lengua local, la capa normaliza los tokens latinos para que la síntesis sea inteligible en hindi, marathi, tamil o bengalí.
-- Normalización de texto para subtitulado y doblaje: convierte guiones con code-mixing a una forma consistente por lengua antes de pasarlos al motor de voz.
-- Localización de nombres propios en asistentes de voz: la lista `names/<code>.json` permite pronunciar correctamente nombres de persona y topónimos escritos en latín en una frase en lengua índica.
-- Procesado de entradas de usuario en sistemas de dictado: cuando el usuario teclea en latín una palabra propia de su lengua, la capa la devuelve a la grafía nativa antes de la síntesis o del análisis posterior.
-- Aplicaciones de accesibilidad para lectores de pantalla en lenguas índicas: normaliza el texto mixto antes de la lectura en voz alta, mejorando la inteligibilidad de fragmentos con anglicismos.
-- Investigación en code-mixing: las tablas de romanización y los léxicos revisados sirven como recursos anotados para estudiar patrones de escritura latina de lenguas índicas.
+- Síntesis de voz para mercados índicos con code-mixing: el paquete se inserta antes del front-end del TTS para que frases como las que mezclan hindi e inglés se pronuncien con la fonética esperada por el hablante, en lugar de leer los anglicismos con reglas ortográficas índicas.
+- Normalización de texto de entrada en asistentes de voz: convierte palabras latinas a la grafía nativa antes de pasarlas al modelo acústico, reduciendo errores de pronunciación en nombres de marcas, productos y términos técnicos.
+- Procesamiento de texto generado por usuarios en redes sociales: los usuarios índicos escriben con frecuencia en latín informal; el paquete devuelve esas palabras a su grafía nativa para tareas posteriores de TTS, búsqueda o indexación.
+- Localización de contenidos para 22 lenguas índicas: un mismo pipeline permite adaptar la lectura de anglicismos a hindi, marathi, tamil, bengalí, urdu, etc., reutilizando el mismo modelo base y léxicos por lengua.
+- Lectura accesible de documentos con terminología inglesa: en sistemas de lectura en voz alta para personas con discapacidad visual, mejora la inteligibilidad de textos técnicos o administrativos plagados de anglicismos.
+- Preprocesado para pipelines ASR/TTS bidireccionales: la transliteración inversa (latín desde otras grafías) facilita normalizar entradas multiescritura antes de alimentar un reconocedor o un sintetizador.
+- Generación de pronunciaciones para lexicones personalizados: los ficheros de pronunciación inglesa y las listas de nombres permiten construir lexicones específicos de dominio para voces comerciales.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio ocupa 0,2 GB y el transformer convertido a CTranslate2 es de tamaño reducido, por lo que la inferencia puede ejecutarse en CPU.
-- GPU recomendadas: no se especifican; CTranslate2 permite despliegue en GPU consumer y profesional sin requisitos documentados.
-- Cabe en GPU consumer: sí, con alta probabilidad, dado el tamaño del bundle; no se documenta la GPU mínima.
-- Opciones de despliegue: CTranslate2 como runtime principal; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- El repositorio completo ocupa 0,6 GB, por lo que cabe holgadamente en disco de cualquier máquina de desarrollo.
+- El modelo IndicXlit convertido a CTranslate2 está pensado para inferencia en CPU; no se documentan requisitos de VRAM ni de GPU.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible; el formato CTranslate2 permite ejecución en CPU y, opcionalmente, en GPU, pero la model card no especifica modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no confirmada en la documentación; por el tamaño del paquete es plausible, pero no se aporta dato.
+- Opciones de despliegue: CTranslate2 como runtime principal; el resto de capas son ficheros JSON/TSV que se cargan en memoria. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Lenguas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Manish2kh4/indictrans | Paquete de transliteración code-mix sobre IndicXlit (CTranslate2) | 22 índicas | other (MIT + BSD + CC BY-SA 4.0) | Hugging Face, repo de 0,2 GB |
-| AI4Bharat IndicXlit | Modelo de transliteración en→indic | Lenguas índicas (según variante) | MIT | GitHub y pesos publicados por AI4Bharat |
-| Google Dakshina | Dataset de romanización | 12 lenguas índicas | CC BY-SA 4.0 | GitHub de Google Research |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Manish2kh4/indictrans | Paquete de transliteración code-mix para TTS (IndicXlit + léxicos) | 22 índicas + listas intl | no disponible | other (mixta) | Hugging Face, 0 descargas |
+| AI4Bharat IndicXlit | Modelo de transliteración en→indic | Lenguas índicas | no disponible | MIT | GitHub y Hugging Face de AI4Bharat |
+| Google Transliteration / Aksharamukha | Herramientas de transliteración entre escrituras | Múltiples | no aplica | Varía | Servicios y librerías |
 
-La comparativa se limita a las fuentes citadas en la model card; no se dispone de datos de rendimiento comparativo entre ellas.
+La comparación con IndicXlit original es la más directa: este paquete lo envuelve y añade rescoring, léxicos, género y contexto, pero no publica métricas propias frente al modelo base. Frente a herramientas de transliteración genéricas, la diferencia está en el enfoque específico a code-mixing y a la pronunciación para TTS, no en cobertura lingüística general.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, no razona y no admite instrucciones; su función es la transliteración y normalización léxica.
-- La licencia agregada es "other" y cada archivo conserva su licencia; el uso comercial requiere revisar individualmente MIT, BSD-style y CC BY-SA 4.0, y esta última impone compartir igual.
-- La cobertura de Dogri y Santali depende del modelo de hindi, lo que puede degradar la precisión en esas lenguas.
-- La desambiguación contextual se limita a las tablas `roman_ctx/`; casos no cubiertos pueden resolverse con la opción más frecuente y producir errores.
-- Los léxicos generados y las listas de nombres pueden contener sesgos de cobertura hacia determinadas regiones o comunidades.
-- Riesgo de transliteración incorrecta en nombres propios poco frecuentes o de origen no índico.
-- El paquete está atado a la versión 1.4.16+12d0f820ea16 y a un manifiesto SHA-256; modificaciones locales rompen la verificación de integridad.
-- No se documentan métricas de precisión ni evaluación cuantitativa, lo que dificulta estimar su calidad en producción.
+- No es un modelo generativo: no produce texto libre ni razona; solo translitera y normaliza a nivel de palabra y frase corta.
+- No se han publicado métricas de calidad (accuracy, WER de pronunciación, etc.) en la información disponible; la evaluación queda a cargo del integrador.
+- La licencia es `other` con componentes de distintas procedencias (MIT, BSD-style y otros); es imprescindible revisar `LICENSE` y `NOTICE` antes de uso comercial y conservar las atribuciones al redistribuir.
+- Dogri y Santali dependen del modelo de hindi, lo que puede degradar la calidad en esas lenguas.
+- La desambiguación contextual se limita a los patrones recogidos en `roman_ctx/`; palabras ambiguas fuera de esos contextos pueden resolverse mal.
+- El reconocimiento de nombres propios se basa en capitalización, lo que falla en texto todo en minúsculas o todo en mayúsculas.
+- La cobertura de lenguas no índicas (japonés, árabe, español) es parcial y depende de las listas `intl/`, con fuentes heterogéneas.
+- Riesgo de sesgo en los léxicos y frecuencias: las listas reflejan los corpus de origen y pueden infrarrepresentar variantes regionales, nombres menos comunes o neologismos.
+- Sin descargas registradas ni comunidad activa: la madurez y el mantenimiento del paquete no están contrastados.
+- No apto para tareas de traducción: reescribe grafías, no traduce significados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Manish2kh4/indictrans
 - IndicXlit (AI4Bharat): https://github.com/AI4Bharat/IndicXlit
 - CMU Pronouncing Dictionary: https://github.com/cmusphinx/cmudict
-- wordfreq: https://github.com/rspeer/wordfreq
-- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Dakshina dataset: https://github.com/google-research-datasets/dakshina

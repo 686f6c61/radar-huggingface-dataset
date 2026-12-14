@@ -2,62 +2,97 @@
 
 ## Resumen
 
-El modelo `skumar1998/result` es un ajuste fino (fine-tune) del modelo base `Qwen/Qwen3.6-27B`, publicado en Hugging Face por el usuario `skumar1998`. Se trata de un modelo de lenguaje de gran tamaño, con 27 000 millones de parámetros según el nombre del modelo base, aunque no se especifica si el ajuste ha modificado esa cifra. El entrenamiento se realizó mediante aprendizaje supervisado (SFT) utilizando las librerías TRL y Unsloth, según las etiquetas del repositorio. El modelo está pensado para generación de texto y conversación, como muestra el ejemplo de uso con `pipeline` de Transformers que incluye la model card.
+`skumar1998/result` es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.6-27B, publicado por el usuario skumar1998 en Hugging Face. Se trata de un modelo derivado entrenado mediante SFT (supervised fine-tuning) con las librerías TRL y Unsloth, y no de un modelo preentrenado desde cero. El repositorio tiene un tamano de 324,7 GB, coherente con un modelo denso de aproximadamente 27 000 millones de parametros en precision completa.
 
-La relevancia de este modelo radica en que es un ejemplo de fine-tune sobre una arquitectura moderna (Qwen3.6), pero la documentación pública es muy escasa: no se detallan los datos de entrenamiento, el conjunto de datos utilizado, ni se proporcionan resultados de evaluación. El repositorio ocupa 245 GB, lo que sugiere que los pesos se almacenan en alta precisión (probablemente fp16 o fp32) y que podría incluir múltiples checkpoints. A pesar de su tamaño, no se han publicado métricas de rendimiento ni comparativas, por lo que su utilidad práctica queda sin validar.
+La relevancia del modelo es limitada: no cuenta con descargas ni likes, no tiene pipeline definido, no declara licencia ni idiomas soportados, y la model card es practicamente un esqueleto generado automaticamente por la plantilla de TRL. No se documenta el dataset de entrenamiento, la composicion de los datos, ni resultados de evaluacion. Para cualquier uso en produccion, esto supone una incertidumbre significativa.
 
-## Especificaciones técnicas
+Al estar basado en Qwen/Qwen3.6-27B, hereda la arquitectura y capacidades del modelo base de Qwen, pero el ajuste fino puede haber alterado el comportamiento, las capacidades multilingues y la calidad general de forma no documentada. Esta ficha recoge exclusivamente los datos disponibles en el repositorio y en la model card.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (basada en Qwen/Qwen3.6-27B) |
-| Parametros totales | no disponible (el modelo base declara 27B) |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica "licence: license", sin especificar) |
-| Formato de pesos | safetensors (según etiquetas) y compatible con Transformers |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3.6-27B; detalles no disponibles) |
+| Parametros totales | Aproximadamente 27 000 millones (segun el nombre del modelo base; no confirmado en la model card) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo contiene safetensors en precision completa; no se publican versiones GGUF ni cuantizadas) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (la model card contiene el marcador `licence: license` sin valor real) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 324,7 GB |
+| Libreria | transformers |
+| Modelo base | Qwen/Qwen3.6-27B |
+| Metodo de entrenamiento | SFT (supervised fine-tuning) con TRL 1.14.0 y Unsloth |
+| Fecha de creacion | 2025-02-28 |
+| Ultima actualizacion | 2026-09-28 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no se documenta en la información proporcionada. El modelo base es `Qwen/Qwen3.6-27B`, un transformer de 27 000 millones de parámetros desarrollado por Alibaba, pero no se dispone de detalles sobre su configuración interna (número de capas, atención, etc.) en esta ficha. El fine-tune se realizó mediante SFT (Supervised Fine-Tuning) usando las librerías TRL (versión 1.10.0) y Unsloth, según las etiquetas del repositorio. No se especifica el conjunto de datos de entrenamiento, el número de tokens procesados, ni si se aplicaron técnicas como RLHF o DPO. Tampoco se mencionan innovaciones técnicas particulares en el ajuste.
+El modelo es un ajuste fino supervisado del checkpoint Qwen/Qwen3.6-27B. La model card no describe la arquitectura interna del modelo base (numero de capas, dimensiones ocultas, mecanismos de atencion, uso de attention linear o decodificacion especulativa), por lo que estos datos deben consultarse en la documentacion oficial de Qwen. El tag `unsloth` indica que el entrenamiento se realizo con la libreria Unsloth, orientada a reducir el consumo de memoria y acelerar el fine-tuning de modelos grandes, y el tag `sft` confirma que se empleo aprendizaje supervisado sobre pares instruccion-respuesta.
+
+No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo etapas de RLHF o DPO posteriores, ni hiperparametros como la tasa de aprendizaje o el numero de epocas. Las versiones de framework declaradas son TRL 1.14.0, Transformers 5.14.1, PyTorch 2.7.1, Datasets 4.3.0 y Tokenizers 0.22.2. El repositorio incluye logs de TensorBoard (`tensorboard` en los tags), que podrian contener informacion sobre la curva de perdida, pero no se detalla su contenido en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto: el modelo puede producir respuestas a partir de instrucciones en formato conversacional, como se muestra en el ejemplo de la model card con `pipeline("text-generation")`.
-- Soporte de chat: el ejemplo utiliza mensajes con roles (`user`), lo que sugiere que el modelo está preparado para diálogos multi-turno, aunque no se confirma explícitamente.
-- No se documentan capacidades adicionales como tool calling, razonamiento avanzado, visión, audio o modos de pensamiento. Tampoco hay información sobre su soporte multilingüe.
+- Generacion de texto conversacional: la model card incluye un ejemplo de uso con `pipeline("text-generation")` sobre mensajes con rol de usuario, lo que indica soporte del formato de chat.
+- Razonamiento y respuesta a preguntas: el ejemplo de la model card plantea una pregunta hipotetica abierta, lo que sugiere uso como asistente general, aunque no se documenta calidad.
+- Capacidades heredadas del modelo base: al derivar de Qwen/Qwen3.6-27B, es probable que conserve generacion de codigo, matematicas y capacidades multilingues, pero el ajuste fino puede haberlas modificado y no hay evaluacion que lo confirme.
+- Tool calling / function calling: no documentado en la model card; depende de si el modelo base lo soporta y de si el SFT lo preservo.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Modo thinking: no documentado; no se mencionan etiquetas think en la model card.
+- Vision o audio: no documentado; el modelo base es de texto segun la informacion disponible.
 
 ## Casos de uso
 
-No se han documentado casos de uso específicos para este modelo en la información disponible. Dado que se trata de un fine-tune de un modelo de 27B, podría emplearse en tareas genéricas de generación de texto y asistencia conversacional, pero no existe evidencia pública de su rendimiento en aplicaciones concretas. Por tanto, no es posible enumerar casos de uso realistas y verificados. Se recomienda tratar este modelo como experimental hasta que se publiquen evaluaciones detalladas.
+- Prototipado rapido de asistentes conversacionales: el modelo puede cargarse con `transformers` y `device_map="auto"` para probar respuestas multi-turno en un entorno de desarrollo, aunque su tamano exige hardware con memoria suficiente.
+- Experimentacion academica con fine-tuning: sirve como ejemplo de pipeline SFT con TRL y Unsloth para investigadores que quieran reproducir el flujo de entrenamiento sobre un modelo de 27 000 millones de parametros.
+- Evaluacion comparativa de ajustes finos: util como checkpoint de referencia para medir como un SFT no documentado afecta al comportamiento respecto al modelo base Qwen/Qwen3.6-27B.
+- Generacion de texto en lote offline: para tareas de sintesis o reescritura de documentos donde no se requiere baja latencia y se puede ejecutar en GPU de gran memoria.
+- Base para un segundo ajuste fino: al estar en safetensors y ser compatible con transformers, puede servir como punto de partida para LoRA o QLoRA sobre dominios especificos.
+- Investigacion sobre degradacion por SFT: permite estudiar perdida de capacidades (olvido catastrofico) comparando sus salidas con las del modelo base en tareas estandar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se proporcionan métricas como MMLU, HumanEval, GSM8K u otras, ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio (245 GB) indica que los pesos se almacenan en alta precisión (probablemente fp16 o fp32). Para un modelo de 27B parámetros, la inferencia en fp16 requeriría aproximadamente 54 GB de VRAM, y en fp32 unos 108 GB.
-- Se recomienda una GPU con al menos 60 GB de VRAM (por ejemplo, A100 80GB, H100 80GB) para cargar el modelo en fp16 sin cuantización.
-- En GPUs de consumo como RTX 4090 (24 GB) o RTX 3090 (24 GB) no cabría el modelo en fp16; sería necesario aplicar cuantización (por ejemplo, 8 bits o 4 bits) para reducir la huella de memoria, aunque no se han publicado versiones cuantizadas.
-- Opciones de despliegue: al ser un modelo de Transformers, puede servirse con vLLM, TGI o llama.cpp (si se convierte a GGUF), pero no se han proporcionado configuraciones recomendadas ni mediciones de latencia o throughput.
+- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 54 GB solo para pesos, mas memoria para el KV cache y activaciones; en la practica se recomienda al menos 80 GB.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 27-30 GB, viable en una RTX 4090 de 24 GB solo con cuantizaciones mas agresivas o con offloading.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 14-16 GB, cabe en GPUs consumer de 16-24 GB (RTX 4080, RTX 4090), aunque no se publican versiones GGUF ni cuantizadas en el repositorio.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para precision completa; multiples GPUs consumer para tensor parallelism.
+- Cabe en consumer GPU: solo con cuantizacion de 4 bits y, en ese caso, habria que generar los pesos cuantizados a partir de los safetensors, ya que el autor no los proporciona.
+- Opciones de despliegue: transformers (soporte confirmado), vLLM y TGI (compatibles con safetensors, aunque no verificados por el autor), llama.cpp u Ollama solo tras conversion a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables. Al ser un fine-tune específico sin documentación de rendimiento, no es posible establecer comparaciones fiables con otras alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| skumar1998/result | ~27 000 M (segun modelo base) | No disponible | No disponible | Hugging Face, 0 descargas | Fine-tune SFT sin evaluacion |
+| Qwen/Qwen3.6-27B (modelo base) | ~27 000 M | No disponible en esta ficha | No disponible en esta ficha | Hugging Face oficial | Modelo original, con documentacion y evaluaciones del autor |
+| Alternativas de ~27B de otros proveedores | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada |
+
+La comparacion con alternativas de la misma categoria no puede completarse con rigor porque la informacion proporcionada no incluye especificaciones del modelo base ni de modelos competidores. Se recomienda consultar la model card oficial de Qwen/Qwen3.6-27B para obtener contexto, licencia y benchmarks.
 
 ## Limitaciones y advertencias
 
-- Sesgos y alucinaciones: no hay información sobre sesgos inherentes ni sobre la propensión a generar contenido falso. Al ser un fine-tune de Qwen, podría heredar sesgos del modelo base, pero no se ha evaluado.
-- Limitaciones de contexto e idioma: se desconocen la longitud máxima de contexto y los idiomas soportados. El ejemplo de uso está en inglés, pero no se confirma cobertura multilingüe.
-- Licencia: la model card indica "licence: license", lo que no es una licencia válida. Esto genera incertidumbre sobre el uso comercial y la redistribución. Se recomienda contactar al autor antes de cualquier uso en producción.
-- Documentación insuficiente: no se han publicado detalles del dataset de entrenamiento, hiperparámetros ni procedimientos de evaluación. Esto dificulta la reproducibilidad y la confianza en el modelo.
-- Tamaño y requisitos: el gran tamaño del repositorio y la falta de versiones cuantizadas limitan su despliegue en entornos con recursos reducidos.
+- Licencia no declarada: la model card contiene el marcador `licence: license` sin valor, por lo que no se puede confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo base Qwen/Qwen3.6-27B antes de cualquier despliegue.
+- Ausencia total de evaluacion: no hay benchmarks, ni datos de calidad, ni comparacion con el modelo base, por lo que se desconoce si el SFT mejoro o degradó las capacidades originales.
+- Dataset de entrenamiento no documentado: no se puede evaluar el riesgo de sesgos, contaminacion de datos ni alucinacion inducida por el ajuste.
+- Riesgo de olvido catastrofico: el fine-tuning SFT sobre un modelo de 27 000 millones de parametros sin documentacion puede haber reducido capacidades de codigo, matematicas o multilingues del modelo base.
+- Idiomas no declarados: no se confirma el soporte multilingue ni la calidad en castellano.
+- Contexto no declarado: se desconoce la ventana de contexto efectiva tras el ajuste.
+- Repositorio de 324,7 GB: la descarga y el almacenamiento requieren infraestructura considerable; no hay versiones cuantizadas oficiales.
+- Cero descargas y cero likes: no hay evidencia de uso comunitario ni validacion externa del checkpoint.
+- Model card generada automaticamente: la mayoria de secciones estan vacias, lo que impide conocer hiperparametros, duracion del entrenamiento y criterios de seleccion del checkpoint.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/skumar1998/result)
-- [Modelo base Qwen/Qwen3.6-27B](https://huggingface.co/Qwen/Qwen3.6-27B)
-- [Repositorio TRL](https://github.com/huggingface/trl) (citado en la model card)
+- Repositorio Hugging Face: https://huggingface.co/skumar1998/result
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B
+- Libreria TRL: https://github.com/huggingface/trl
+- Libreria Unsloth: no se proporciona enlace en la informacion disponible
+- Paper o blog del autor: no disponible
+- Demo: no disponible

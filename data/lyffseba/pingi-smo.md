@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`pingi-smo` es un checkpoint de ajuste fino publicado por el usuario `lyffseba` sobre el modelo base `thinkingmachines/Inkling-2-Mini`. No se trata de un modelo nuevo ni de un lanzamiento con intención de producción: según la propia model card, es un "smoke-test checkpoint" de tres pasos sobre el benchmark `terminal-bench-2.0`, diseñado para verificar que el bucle de herramientas `pi`, el grader Harbor, la sesión de Tinker y la publicación de checkpoints funcionan correctamente de extremo a extremo. El autor lo describe explícitamente como "no es un modelo de código terminado".
+`pingi-smo` es un checkpoint de smoke test publicado por el desarrollador independiente lyffseba como parte del proyecto PINGI, un experimento de ajuste fino sobre el modelo base `thinkingmachines/Inkling-2-Mini` de Thinking Machines. No se trata de un modelo entrenado para uso general, sino de una prueba de extremo a extremo cuyo objetivo es verificar que la cadena de herramientas del proyecto (bucle de agente `pi`, evaluador Harbor, sesión de Tinker y publicación de checkpoints) funciona correctamente sobre `terminal-bench-2.0`.
 
-La relevancia de esta ficha es, por tanto, acotada y de carácter técnico: documenta un artefacto de validación de infraestructura, no un modelo evaluable para tareas reales. Los pesos no están alojados en el repositorio de Hugging Face, sino publicados en la plataforma Tinker de Thinking Machines, que además deshabilita la descarga de ficheros para este modelo base (error `403 Checkpoint downloads are disabled`). Cualquier uso requiere una cuenta de Tinker y cargar el checkpoint mediante su ruta específica.
+El ajuste se realizó mediante LoRA de rango 32 aplicada a las capas de atención, MLP y unembed, con optimizador AdamW y un total de 3 pasos de entrenamiento en modo de razonamiento `none`. Los pesos no se alojan en el repositorio de Hugging Face: Thinking Machines desactiva las descargas de ficheros para este modelo base (error 403), por lo que los pesos se publican exclusivamente en Tinker mediante rutas `tinker://` cargables por otras cuentas de la plataforma.
 
-No se dispone de información sobre arquitectura, número de parámetros, longitud de contexto ni idiomas soportados más allá de lo que se pueda inferir del modelo base, que tampoco se detalla en la información proporcionada. La licencia declarada es Apache 2.0.
+Su relevancia es, por tanto, metodológica y de trazabilidad: documenta un flujo reproducible de ajuste y evaluación de agentes sobre Tinker, con resultados por paso publicados. No debe evaluarse como un modelo de código terminado ni como una alternativa de producción, tal y como advierte el propio autor en la model card. La licencia declarada es Apache 2.0, aunque la disponibilidad efectiva de los pesos depende de la plataforma Tinker.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de `thinkingmachines/Inkling-2-Mini`) |
+| Arquitectura | no disponible (hereda la del modelo base `thinkingmachines/Inkling-2-Mini`; no se detalla en la informacion proporcionada) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se sirven via Tinker, no como ficheros cuantizados) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible en el repositorio; pesos alojados en Tinker (rutas `tinker://`) |
+| Formato de pesos | no disponible en el repositorio (descargas desactivadas por el proveedor del modelo base, error 403); pesos accesibles como rutas `tinker://` en la plataforma Tinker |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo base `thinkingmachines/Inkling-2-Mini`. Lo único documentado es el procedimiento de ajuste fino aplicado: LoRA de rango 32 sobre las proyecciones de atención, MLP y unembed, optimizador AdamW, y un total de tres pasos de entrenamiento sobre el entorno `terminal-bench-2.0` en modo de razonamiento `none` (sin thinking mode). El entrenamiento se ejecutó en la infraestructura Tinker de Thinking Machines, con sesión de consola identificada como `e7bba24a-6366-5c8c-93b8-21e624a621a6` y nombre de visualización `pingi-smo`.
+El modelo es un ajuste LoRA de rango 32 sobre `thinkingmachines/Inkling-2-Mini`, aplicada a las capas de atención, MLP y unembed. El entrenamiento se ejecutó en Tinker con AdamW y un total de 3 pasos, en el contexto de una prueba de humo (smoke test) en Docker sobre el benchmark `terminal-bench-2.0` con el modo de razonamiento desactivado (`none`). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-Los resultados por paso fueron: paso 0 con `test_passed=1.0`, reward 1.015 y 12 turnos por episodio; paso 1 con `test_passed=0.0`, reward 0.0 y 15 turnos (alcanzó el límite de turnos); paso 2 con `test_passed=1.0`, reward 1.054 y 11 turnos. Estos datos reflejan la variabilidad esperable en un test de humo de tres pasos y no constituyen una señal de calidad del modelo. No se documenta composición del dataset, número de tokens de entrenamiento, ni uso de RLHF o DPO.
+La innovación técnica del trabajo no reside en el ajuste en sí, sino en la infraestructura que valida: el bucle de agente `pi`, el evaluador Harbor y el mecanismo `publish_checkpoint_from_tinker_path`, que permite que otra cuenta de Tinker cargue los pesos publicados. Los checkpoints publicados son dos rutas: una de pesos (`.../weights/final`) y otra de pesos de sampler (`.../sampler_weights/final`), asociadas a la sesión de consola `e7bba24a-6366-5c8c-93b8-21e624a621a6`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidades heredadas del modelo base `thinkingmachines/Inkling-2-Mini`, no documentadas en detalle en la información disponible.
-- Ejecución de bucles de herramientas: el checkpoint se validó contra el bucle `pi` y el grader Harbor, lo que implica soporte de interacción con herramientas en entornos tipo terminal.
-- Modo de razonamiento configurable: el test se ejecutó con `thinking mode: none`, lo que sugiere que el modelo base soporta modos de razonamiento alternativos.
-- Evaluación en entornos de terminal: el benchmark `terminal-bench-2.0` mide la capacidad de resolver tareas en una shell, con límite de turnos por episodio.
-- Capacidades multilingües, de visión, audio o tool calling genérico: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento heredados del modelo base `Inkling-2-Mini`; las capacidades concretas del base no se detallan en la información proporcionada.
+- Ejecución de tareas de terminal dentro de un bucle de agente (`pi`), validado sobre `terminal-bench-2.0`.
+- Soporte de modo de razonamiento configurable: la prueba se ejecutó con `thinking mode: none`.
+- Integración con la plataforma Tinker para muestreo remoto mediante `create_sampling_client`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Validación de pipelines de entrenamiento: el caso de uso real del checkpoint es comprobar que la cadena Tinker (sesión, publicación de pesos, sampler) y el grader Harbor funcionan antes de lanzar runs más largos. Se usaría cargando el sampler y ejecutando un episodio corto sobre `terminal-bench-2.0`.
-- Pruebas de integración del bucle de herramientas `pi`: sirve para verificar que el agente interactúa correctamente con la shell y que el conteo de turnos y el límite por episodio se respetan.
-- Reproducción de resultados de infraestructura: al estar publicados los pesos y el sampler en Tinker, otra cuenta puede cargarlos y repetir el experimento de tres pasos para auditar la reproducibilidad del entorno.
-- Desarrollo del proyecto PINGI: el checkpoint forma parte del repositorio GitHub del autor y puede emplearse como referencia de configuración LoRA (rango 32, atención + MLP + unembed, AdamW) para futuros ajustes.
-- Docencia o demostración de flujos Tinker: permite ilustrar el ciclo completo de publicación y carga de checkpoints sin necesidad de descargar pesos localmente.
-- No es adecuado para generación de código en producción, atención al cliente, agentes desplegados ni ninguna tarea de usuario final: el propio autor lo desaconseja explícitamente.
+- Validación de pipelines de ajuste fino: sirve como referencia para comprobar que un flujo LoRA sobre Tinker, con publicación de checkpoints, funciona de extremo a extremo antes de lanzar entrenamientos mayores.
+- Pruebas de integración de agentes en terminal: permite verificar que el bucle `pi` y el evaluador Harbor ejecutan episodios completos sobre `terminal-bench-2.0` y devuelven recompensas coherentes.
+- Reproducción de resultados de smoke test: al estar publicadas las rutas de pesos y sampler, otra cuenta de Tinker puede cargar el checkpoint y replicar el muestreo con el código de ejemplo de la model card.
+- Auditoría de trazabilidad de experimentos: los resultados por paso (test_passed, reward y turnos por episodio) quedan documentados, lo que facilita comparar ejecuciones futuras del mismo pipeline.
+- Base para experimentos de ajuste con LoRA: el rank 32 sobre atención, MLP y unembed sirve como configuración de partida para quien quiera explorar ajustes similares sobre el mismo modelo base.
+- Docencia y divulgación técnica: el checkpoint y su informe asociado ilustran cómo se estructura un experimento de ajuste con evaluación por benchmark y publicación de pesos en una plataforma gestionada.
 
 ## Benchmarks y rendimiento
 
-Resultados del smoke test sobre `terminal-bench-2.0` (thinking mode `none`):
+Resultados del smoke test publicado en la model card sobre `terminal-bench-2.0`, con 3 pasos y modo de razonamiento `none`:
 
-| Paso | test_passed | reward | turnos / episodio |
+| Paso | test_passed | reward | Turnos / episodio |
 |---:|---:|---:|---:|
 | 0 | 1.0 | 1.015 | 12 |
 | 1 | 0.0 | 0.0 | 15 (límite de turnos) |
 | 2 | 1.0 | 1.054 | 11 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los tres pasos anteriores no constituyen una evaluación estadísticamente significativa.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor indica explícitamente que este no es un modelo de código terminado y que los resultados del piloto completado, con pares de evaluación held-out, se encuentran en el informe del proyecto PINGI.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el tamaño del modelo base.
+- VRAM estimada para inferencia: no disponible; depende del tamaño del modelo base `Inkling-2-Mini`, que no se especifica en la información proporcionada.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la inferencia documentada se realiza exclusivamente a través de Tinker (`tinker.ServiceClient` y `create_sampling_client` con la ruta del sampler). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la descarga de pesos está deshabilitada por el proveedor del modelo base.
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: el acceso a los pesos se realiza a través de Tinker (`create_sampling_client` con rutas `tinker://`); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI, y las descargas de ficheros del modelo base están desactivadas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables de la misma categoría, y el carácter de smoke test del checkpoint hace que cualquier comparación de rendimiento con modelos de producción resulte engañosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan establecer una comparación rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo terminado: el autor lo describe como un test de humo de tres pasos, no como un modelo de código listo para uso.
-- Pesos no descargables: Thinking Machines deshabilita la descarga de ficheros para `Inkling-2-Mini` (`403 Checkpoint downloads are disabled`); el uso requiere cuenta en Tinker y las rutas `tinker://` publicadas.
-- Resultados no significativos: con tres pasos y un fallo por límite de turnos, no hay evidencia de calidad sostenida.
-- Sesgos y alucinaciones: no documentados para el modelo base en la información disponible; se heredan los del modelo `Inkling-2-Mini`, que no se detallan.
-- Idiomas y contexto: sin datos; no se puede garantizar cobertura multilingüe ni ventanas de contexto concretas.
-- Licencia Apache 2.0 declarada, pero su aplicabilidad efectiva queda condicionada por las restricciones de acceso y descarga impuestas por la plataforma Tinker y por los términos del modelo base.
-- Para producción: no recomendado bajo ninguna circunstancia; usar únicamente como artefacto de validación de infraestructura.
+- No es un modelo terminado: el propio autor lo describe como un smoke test de 3 pasos para validar herramientas, no como un modelo de código listo para uso.
+- Resultados inestables por diseño: uno de los tres pasos falló (test_passed 0.0) al alcanzar el límite de 15 turnos, lo que refleja la naturaleza exploratoria del experimento.
+- Pesos no descargables desde Hugging Face: Thinking Machines desactiva las descargas del modelo base (error 403); el acceso requiere una cuenta de Tinker y las rutas publicadas.
+- Dependencia de plataforma: el uso práctico queda ligado a la infraestructura de Tinker y a la disponibilidad del modelo base subyacente.
+- Sesgos y riesgo de alucinación: no documentados en la información proporcionada; al heredarse del modelo base, conviene consultar su model card.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia: Apache 2.0 declarada, pero la disponibilidad efectiva de los pesos está condicionada por las políticas del proveedor del modelo base y de la plataforma de publicación.
+- Los pesos del piloto completado permanecen privados; solo se publican los del smoke test.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lyffseba/pingi-smo
+- Modelo en Hugging Face: https://huggingface.co/lyffseba/pingi-smo
+- Repositorio del proyecto PINGI: https://github.com/lyffseba/pingi
+- Hub principal del proyecto: https://huggingface.co/lyffseba/pingi
+- Space de xai: https://huggingface.co/spaces/lyffseba/xai
+- Consola de Tinker: https://tinker-console.thinkingmachines.ai
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio GitHub del proyecto PINGI: https://github.com/lyffseba/pingi
-- Hub principal PINGI: https://huggingface.co/lyffseba/pingi
-- Space xai: https://huggingface.co/spaces/lyffseba/xai
-- Consola Tinker: https://tinker-console.thinkingmachines.ai
-- Pesos publicados: `tinker://e7bba24a-6366-5c8c-93b8-21e624a621a6:train:0/weights/final`
-- Sampler publicado: `tinker://e7bba24a-6366-5c8c-93b8-21e624a621a6:train:0/sampler_weights/final`

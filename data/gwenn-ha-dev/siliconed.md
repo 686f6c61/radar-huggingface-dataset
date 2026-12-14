@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Siliconed no es un modelo de IA en sentido estricto, sino una aplicación nativa para macOS (Apple silicon) que permite generar y editar imágenes localmente con modelos de pesos abiertos de terceros. La desarrolla el autor independiente gwenn-ha-dev y se distribuye como binario firmado y notarizado bajo licencia Apache 2.0. La versión documentada es la 0.21, publicada en noviembre de 2026.
+Siliconed 0.35.1 es una aplicacion nativa de macOS para generacion y edicion de imagenes en local sobre Apple silicon, distribuida como binario firmado y notarizado bajo licencia Apache 2.0. No se trata de un modelo de pesos en sentido estricto, sino de una aplicacion en Swift construida sobre Core AI de Apple que actua como frontend de inferencia para varios modelos de difusion de terceros: Krea 2 Turbo, Z-Image Turbo, Qwen-Image-2.1 Turbo, Anima Turbo, MOSS-Image, MiniMax-H3-Image y MiniMax H3. El repositorio de Hugging Face actua como espejo byte a byte de la release de GitHub, con un unico artefacto de 16,5 MB (el DMG), no como alojamiento de pesos.
 
-La aplicación integra cinco modelos de generación y edición de imágenes (Krea 2 Turbo, Z-Image Turbo, Qwen-Image-2.1, Anima Turbo y MOSS-Image) implementados en Swift y Metal, con verificación etapa por etapa contra la implementación de referencia de diffusers. El objetivo es ofrecer inferencia local de alta fidelidad en Macs de consumo, gestionando un presupuesto de memoria fijo que permite ejecutar modelos grandes en equipos de 16 GB mediante streaming de pesos desde disco.
+El problema que resuelve es la ausencia de una via nativa, sin dependencias de Python ni de PyTorch, para ejecutar pipelines de text-to-image e image-editing sobre Metal en equipos Apple. La aplicacion verifica cada etapa del pipeline contra diffusers, lo que permite contrastar la fidelidad de la implementacion en Swift frente a la referencia en Python. Ademas, incorpora generacion de cortometrajes con su banda sonora, lo que amplia el alcance mas alla de la imagen fija.
 
-Su relevancia actual reside en la combinación de tres factores: inferencia completamente local sin dependencia de la nube, soporte de cuantizaciones propias (SQ de 4 bits e int8 convrot) y una verificación reproducible de que los pesos cuantizados producen resultados equivalentes a los originales. El repositorio de Hugging Face actúa como espejo byte a byte del binario publicado en GitHub.
+Es relevante ahora por dos motivos: la madurez de Core AI y Metal en macOS 27 permite inferencia local competitiva en Apple silicon, y el ecosistema de modelos de difusion turbo (destilados para pocos pasos) hace viable la generacion interactiva en hardware de consumo. La version 0.35.1 es una release de mantenimiento centrada en dos correcciones: nombres de archivo con pilas largas de LoRA y el comportamiento del campo de prompt con textos extensos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicación nativa macOS (Swift + Metal) que ejecuta modelos de difusión de terceros; no es un modelo propio |
-| Parámetros totales | no disponible (depende del modelo subyacente: Krea 2 Turbo, Z-Image Turbo, Qwen-Image-2.1, Anima Turbo, MOSS-Image) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (text-to-image, no modelo de lenguaje) |
-| Tipos de cuantización | SQ de 4 bits (propia), int8 × int8 (W8A8) para los Compacts, GGUF Q4_K_M y Q8_0 en versiones anteriores, bf16 y fp32 en decodificadores |
-| Idiomas soportados | no disponible |
+| Arquitectura | Aplicacion nativa en Swift sobre Core AI (Apple) con backend Metal; no es un modelo con arquitectura propia, sino un runtime/frontend para modelos de difusion de terceros |
+| Parametros totales | no disponible (depende del modelo de difusion seleccionado por el usuario) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica (modelo de imagen; el limite practico es la longitud del prompt, sin cifra publicada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (los prompts se procesan con el text encoder del modelo subyacente) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF (los modelos subyacentes); la app se distribuye como DMG |
+| Formato de pesos | no aplica al repositorio: contiene un unico binario `Siliconed.dmg` (16,5 MB); los pesos de los modelos se descargan aparte tras aceptar la licencia de cada uno |
 
 ## Arquitectura y entrenamiento
 
-Siliconed no entrena modelos propios: es un motor de inferencia que implementa los grafos de difusión de cinco modelos publicados por terceros. El denoiser se ejecuta como un único flujo de trabajo en GPU, encolando las operaciones de cada bloque sin esperas intermedias y aprovechando el Neural Engine en paralelo para las filas que le corresponden. Cuando el presupuesto de memoria permite mantener los pesos residentes, se leen en su sitio en lugar de hacer streaming desde disco.
+Siliconed no entrena modelos. Es una aplicacion de escritorio escrita en Swift que implementa en Core AI los pipelines de generacion y edicion de imagen de varios modelos publicos y los ejecuta sobre Metal en Apple silicon. La model card indica que cada etapa del pipeline se verifica contra diffusers, la libreria de referencia en Python, lo que sugiere una reimplementacion etapa por etapa (text encoding, denoising, VAE decode, y en su caso edicion) con validacion numerica frente a la implementacion canonica. No se detalla en la informacion disponible que variantes exactas de cada modelo se soportan ni que precision numerica se emplea.
 
-La innovación técnica principal es la gestión de memoria mediante un mapa de capacidad que mide, durante el propio render, qué combinaciones de precisión y streaming son viables en el hardware concreto. Los modelos "Compact" computan en int8 × int8 (W8A8) sobre las unidades tensoriales de la GPU, con la activación rotada y cuantizada a int8 por fila en la operación que la genera. Los modelos "Light" usan una cuantización propia de 4 bits (SQ) que sustituye a los GGUF Q4_K_M de terceros, con mayor fidelidad al modelo original. Los decodificadores se ejecutan en bf16 cuando el mapa determina que es más rápido. Todos los modelos se verifican contra diffusers mediante el comando `siliconed check`.
+El repositorio no contiene datos de entrenamiento, tokens, composicion de dataset ni procesos de RLHF o DPO, porque no hay entrenamiento implicado. La innovacion tecnica destacable es la integracion nativa con Core AI y Metal sin dependencias de Python, junto con el soporte de pilas de LoRA (con nombres de archivo truncados de forma determinista a partir de 200 bytes) y la exportacion con metadatos completos en el PNG. La version 0.35.1 corrige dos defectos concretos: los nombres de archivo con pilas largas de LoRA (issue #27) y el desbordamiento del campo de prompt con textos largos pegados (issue #28).
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) con cinco modelos: Krea 2 Turbo, Z-Image Turbo, Qwen-Image-2.1, Anima Turbo y MOSS-Image.
-- Edición de imágenes (image-editing) con los modelos que la soportan.
-- Ejecución local completa en Apple silicon (M1 y posteriores), sin envío de datos a la nube.
-- Tres variantes de precisión por modelo: Standard (precisión completa), Compact (int8 W8A8) y Light (SQ de 4 bits).
-- Gestión automática de presupuesto de memoria: ejecuta modelos de hasta 34 GB en un Mac de 16 GB mediante streaming desde disco.
-- Prompt Lab con ventana independiente y edición de prompts.
-- Historial de imágenes con borrado y recuperación mediante ⌘Z.
-- Soporte de LoRA destilados a menos pasos (opción Beta "Choose Steps", por ejemplo Krea 2 a 4 pasos).
-- Verificación reproducible de pesos contra la implementación de referencia (diffusers y ComfyUI).
-- Descarga bajo demanda: la app no descarga nada hasta que el usuario elige un modelo y acepta su licencia.
+- Generacion de imagenes text-to-image en local sobre Apple silicon mediante Metal y Core AI.
+- Edicion de imagenes (image-editing) con los modelos compatibles.
+- Soporte de varios modelos de difusion: Krea 2 Turbo, Z-Image Turbo, Qwen-Image-2.1 Turbo, Anima Turbo, MOSS-Image, MiniMax-H3-Image y MiniMax H3.
+- Generacion de cortometrajes con su banda sonora (audio sincronizado con el video generado).
+- Aplicacion de pilas de LoRA, con serializacion completa en el PNG y nombres de archivo deterministas.
+- Control de semilla y generacion de variaciones.
+- Exportacion flexible: Save, Export, Save Every Image To, y linea de comandos (`silicontrol save`, `add --out`).
+- Descarga bajo demanda: la aplicacion no descarga ningun modelo hasta que el usuario lo selecciona y acepta su licencia.
+- Distribucion firmada y notarizada, con hash sha256 publicado para verificacion.
 
 ## Casos de uso
 
-- Generación de imágenes en local para equipos creativos: el modelo se ejecuta íntegramente en el Mac del usuario, sin coste por API ni dependencia de conectividad, adecuado para estudios que manejan material sensible que no puede salir de la máquina.
-- Edición de imágenes en flujos de trabajo de diseño: con modelos de edición como Qwen-Image-2.1, el usuario puede modificar imágenes existentes de forma iterativa dentro de la app, con historial y recuperación de versiones.
-- Prototipado rápido en Macs de consumo: gracias al presupuesto de memoria fijo, un Mac de 16 GB puede ejecutar el modelo más grande (34 GB en fp32) mediante streaming, lo que permite probar modelos de gama alta sin hardware de servidor.
-- Investigación y reproducción de resultados: el comando `siliconed check` y la verificación contra diffusers y ComfyUI permiten a investigadores validar que las cuantizaciones propias reproducen los resultados de los pesos originales.
-- Integración en pipelines de generación de assets: la app puede generar variaciones de imágenes para videojuegos, ilustración o marketing en lotes locales, con control de la precisión (Standard, Compact, Light) según el equilibrio deseado entre calidad y velocidad.
-- Evaluación comparativa de modelos de difusión: al soportar cinco familias distintas con el mismo motor, permite comparar calidad y rendimiento de Krea 2, Z-Image, Qwen-Image, Anima y MOSS-Image sobre el mismo hardware.
-- Uso educativo: la documentación de ingeniería (ENGINE.md, VERIFY.md) y la verificación etapa por etapa contra diffusers sirven como material para entender cómo se implementa un sampler de difusión en Metal.
+- Generacion de imagenes de concepto en estudio: un disenador ejecuta prompts sobre Krea 2 Turbo o Z-Image Turbo en su MacBook para iterar rapidamente sin enviar material a servicios en la nube, gracias a la inferencia local sobre Metal.
+- Edicion de imagenes en flujo de produccion: se parte de una imagen existente y se aplican ediciones con los modelos de image-editing compatibles, manteniendo el material dentro del equipo y evitando la exposicion de assets a terceros.
+- Prototipado de cortometrajes: la funcion de cortometrajes con banda sonora permite generar clips cortos con audio para pruebas de guion o moodboards antes de pasar a produccion.
+- Personalizacion con LoRA: un ilustrador entrena un LoRA con su estilo y lo apila junto al modelo base; la version 0.35.1 garantiza que pilas largas de LoRA no impidan guardar la imagen y que el PNG conserve la pila completa para reproducibilidad.
+- Automatizacion por linea de comandos: el binario `silicontrol` permite integrar la generacion en scripts y pipelines locales (por ejemplo, generacion por lotes de variaciones con semillas fijas) sin depender de APIs externas.
+- Evaluacion comparativa de modelos: al soportar varios modelos turbo bajo la misma interfaz y verificar cada etapa contra diffusers, sirve para comparar calidad y velocidad entre Krea, Z-Image, Qwen-Image, MOSS y MiniMax en el mismo hardware.
+- Docencia y experimentacion: al ser una app firmada y notarizada con licencia Apache 2.0, se puede desplegar en aulas o laboratorios de Mac sin gestionar entornos Python.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La documentación del proyecto remite a una tabla de tiempos de render en la máquina de referencia (docs/ENGINE.md#numbers), pero los valores concretos no se incluyen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de FID, CLIP score, latencia ni throughput para ninguno de los modelos soportados.
 
 ## Requisitos de hardware
 
-- Sistema operativo: macOS 26 o posterior, exclusivamente en Apple silicon (M1 y posteriores).
-- VRAM: no aplica en el sentido de GPU dedicada; la app opera con un presupuesto de memoria unificado configurable. En el ejemplo documentado, mantiene un presupuesto de 10 GB en un Mac de 16 GB mientras hace streaming de 34 GB desde disco para el modelo más grande.
-- GPU: se aprovechan las unidades tensoriales de la GPU Apple silicon y el Neural Engine en paralelo.
-- Cabe en equipos de consumo: sí, en Macs de 16 GB o más, incluidos portátiles, gracias al streaming de pesos.
-- Almacenamiento: los modelos Light ocupan 5,0 GB (Z-Image), 4,4 GB (Qwen-Image-2.1), 1,7 GB (Anima) y 7,6 GB (Krea 2); los Compact, 6,2 GB (Z-Image) y 2,6 GB (Anima).
-- Despliegue: aplicación de escritorio nativa distribuida como DMG (12,2 MB), firmada y notarizada. No se documentan opciones de servidor como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de aplicación.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Sistema operativo: macOS 27 o posterior, exclusivamente en Apple silicon.
+- VRAM: no disponible; al ser memoria unificada, el consumo depende del modelo de difusion seleccionado y de la resolucion. No se publican cifras.
+- GPU recomendadas: no se especifican modelos de chip concretos (M1, M2, M3, M4); la unica restriccion documentada es Apple silicon con macOS 27.
+- Cabe en consumer GPU: si, en el sentido de que esta disenado para equipos Apple de consumo, pero no se detalla que configuraciones minimas de memoria unificada son suficientes por modelo.
+- Opciones de despliegue: aplicacion nativa macOS (DMG) y CLI `silicontrol`; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de runtime.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Modelos soportados | Plataforma | Licencia | Cuantización propia |
+| Herramienta | Tipo | Plataforma | Modelos soportados | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Siliconed 0.21 | App de escritorio | Krea 2 Turbo, Z-Image Turbo, Qwen-Image-2.1, Anima Turbo, MOSS-Image | macOS 26+, Apple silicon | Apache 2.0 | Sí (SQ 4 bits, int8 W8A8) |
-| ComfyUI | Interfaz de nodos | Amplio catálogo de modelos de difusión | Multiplataforma (Python) | GPL-3.0 (no confirmado en la información) | No (usa GGUF de terceros) |
-| diffusers | Librería Python | Amplio catálogo | Multiplataforma | Apache 2.0 (no confirmado en la información) | No |
-| Aplicaciones de escritorio para generación local en Mac | no disponible | no disponible | macOS | no disponible | no disponible |
+| Siliconed 0.35.1 | App nativa + CLI | macOS 27, Apple silicon | Krea 2 Turbo, Z-Image Turbo, Qwen-Image-2.1 Turbo, Anima Turbo, MOSS-Image, MiniMax-H3-Image, MiniMax H3 | Apache 2.0 | DMG firmado y notarizado, espejo en Hugging Face y GitHub |
+| diffusers | Libreria Python | Multiplataforma (CUDA, CPU, MPS) | Amplio catalogo de pipelines | Apache 2.0 | PyPI |
+| ComfyUI | App con interfaz de nodos | Multiplataforma | Amplio catalogo | GPL-3.0 (no confirmado en esta busqueda) | GitHub |
+| Automatic1111 / Forge | Interfaz web | Multiplataforma | Principalmente familia Stable Diffusion | AGPL-3.0 (no confirmado en esta busqueda) | GitHub |
 
-La comparación con ComfyUI y diffusers se basa en que Siliconed verifica sus resultados contra ambas herramientas; los datos de licencia de las alternativas no se confirman en la información proporcionada.
+La comparativa con alternativas concretas de inferencia nativa en Apple silicon no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Exclusivo de macOS 26 o posterior y Apple silicon: no funciona en Intel, Linux ni Windows.
-- No es un modelo entrenado por el autor: la calidad de generación depende enteramente de los modelos subyacentes de terceros y de sus licencias individuales, que el usuario debe aceptar antes de descargar.
-- Los modelos Light y Compact son cuantizaciones: aunque se verifican contra los originales, pueden presentar diferencias de fidelidad respecto a la precisión completa.
-- Tras la actualización a 0.21, los modelos cuyos pesos cambiaron (Compacts de Z-Image y Anima, todos los Lights) dejan de renderizar hasta que se actualizan, lo que requiere intervención del usuario.
-- La app no descarga modelos automáticamente: requiere selección manual y aceptación de licencia, lo que añade fricción en despliegues automatizados.
-- Riesgo de alucinación visual inherente a los modelos de difusión: las imágenes generadas pueden contener artefactos, texto ilegible o elementos incoherentes según el modelo y el prompt.
-- Sesgos: no se documentan sesgos específicos en la información disponible; los sesgos de los modelos subyacentes dependen de sus datasets de entrenamiento originales.
-- Idiomas soportados: no disponibles; el rendimiento multilingüe de los prompts depende de los text encoders de cada modelo.
-- Uso comercial: la licencia Apache 2.0 cubre la aplicación, pero el uso comercial de cada modelo subyacente está sujeto a su propia licencia, que el usuario debe verificar por separado.
-- El repositorio de Hugging Face tiene 0 descargas y 0 likes, y un tamaño de 0,0 GB en la información disponible, lo que sugiere que el binario podría no estar alojado allí o que las métricas no reflejan su contenido real.
+- No es un modelo de pesos: quien busque un checkpoint para cargar en otro runtime no lo encontrara en este repositorio, solo el binario de la aplicacion.
+- Dependencia de macOS 27 o posterior y de Apple silicon; no funciona en Intel ni en otras plataformas.
+- Los modelos de difusion subyacentes tienen sus propias licencias, que el usuario debe aceptar antes de la descarga; la licencia Apache 2.0 cubre la aplicacion, no necesariamente los pesos de terceros.
+- No se publican datos de sesgos, tasas de alucinacion visual ni evaluaciones de calidad para los modelos soportados.
+- No hay informacion sobre idiomas de prompt soportados mas alla de los que admita el text encoder de cada modelo.
+- El proyecto tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica una adopcion temprana y poca validacion externa.
+- El repositorio es un espejo de releases: la actividad de desarrollo se concentra en GitHub, por lo que la version en Hugging Face puede quedar desfasada respecto al repositorio principal.
+- La generacion de video con audio (cortometrajes) no detalla duracion maxima, resolucion ni consumo de memoria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gwenn-ha-dev/Siliconed
-- Descarga del DMG: https://huggingface.co/gwenn-ha-dev/Siliconed/resolve/main/Siliconed.dmg?download=true
-- Repositorio GitHub: https://github.com/gwenn-ha-dev/Siliconed
-- Release v0.21: https://github.com/gwenn-ha-dev/Siliconed/releases/tag/v0.21
-- Notas de versión: https://github.com/gwenn-ha-dev/Siliconed/blob/v0.21/docs/RELEASE-NOTES.md
-- Verificación: https://github.com/gwenn-ha-dev/Siliconed/blob/v0.21/docs/VERIFY.md
-- Documentación del motor: https://github.com/gwenn-ha-dev/Siliconed/blob/v0.21/docs/ENGINE.md
+- Repositorio en Hugging Face: https://huggingface.co/gwenn-ha-dev/Siliconed
+- Descarga directa del DMG: https://huggingface.co/gwenn-ha-dev/Siliconed/resolve/main/Siliconed.dmg?download=true
+- Version etiquetada v0.35.1: https://huggingface.co/gwenn-ha-dev/Siliconed/resolve/v0.35.1/Siliconed.dmg?download=true
 - Sitio web: https://gwenn-ha-dev.github.io/Siliconed/
-- Pesos SQ de 4 bits: https://huggingface.co/gwenn-ha-dev (patrón `gwenn-ha-dev/<model>-Siliconed-SQ4`)
+- Codigo fuente en GitHub: https://github.com/gwenn-ha-dev/Siliconed
+- Release v0.35.1: https://github.com/gwenn-ha-dev/Siliconed/releases/tag/v0.35.1
+- Notas de release: https://github.com/gwenn-ha-dev/Siliconed/blob/v0.35.1/docs/RELEASE-NOTES.md
+- Guia de verificacion: https://github.com/gwenn-ha-dev/Siliconed/blob/v0.35.1/docs/VERIFY.md
+- Issue #27 (nombres de archivo con LoRA): https://github.com/gwenn-ha-dev/Siliconed/issues/27
+- Issue #28 (campo de prompt): https://github.com/gwenn-ha-dev/Siliconed/issues/28

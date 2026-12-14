@@ -2,107 +2,116 @@
 
 ## Resumen
 
-`AbdelMoety1/nih-chest-xray-densenet121` es un modelo de clasificación de imágenes médicas publicado en Hugging Face por el usuario AbdelMoety1. Por su nombre y por la arquitectura que referencia, se trata de una red convolucional DenseNet-121 orientada a la clasificación multi-etiqueta de radiografías de tórax, presumiblemente entrenada sobre el conjunto de datos NIH ChestX-ray14, que cubre 14 patologías torácicas. El modelo se distribuye bajo licencia MIT.
+`AbdelMoety1/nih-chest-xray-densenet121` es un clasificador de imagen médica multi-etiqueta basado en DenseNet-121, ajustado para detectar 14 anomalías torácicas en radiografías de tórax en proyección frontal. Lo desarrolla el usuario AbdelMoety1 y se distribuye en Hugging Face bajo licencia MIT, con el código de entrenamiento y el cuaderno asociado publicados en GitHub.
 
-La relevancia de este tipo de modelos radica en que DenseNet-121 es la arquitectura de referencia habitual para tareas de clasificación de radiografía de tórax, popularizada por CheXNet y por la librería TorchXRayVision. Sin embargo, la ficha del modelo está completamente vacía: no incluye descripción, métricas, composición del dataset, hiperparámetros ni ejemplos de uso. El repositorio acumula 0 descargas y 0 "likes" en el momento de redactar esta ficha, por lo que se trata de un artefacto sin validación por parte de la comunidad.
+El modelo parte de un backbone DenseNet-121 preentrenado en ImageNet (`torchvision.models.densenet121`) y sustituye la cabeza clasificadora original por una capa lineal de 14 salidas con activación sigmoide independiente, de modo que una misma radiografía puede ser positiva en varias patologías a la vez. Se entrenó sobre el conjunto NIH ChestX-ray14 (112.120 radiografías frontales de 30.805 pacientes) con etiquetas extraídas mediante PLN de informes radiológicos.
 
-Dado que no se ha publicado ninguna especificación técnica más allá de la licencia, todos los datos de arquitectura que aparecen a continuación corresponden a la arquitectura DenseNet-121 canónica y no a una confirmación del autor. Cualquier uso en producción o en investigación clínica exige verificar los pesos reales, el esquema de etiquetas y la resolución de entrada antes de fiarse de los resultados.
+Su relevancia es fundamentalmente metodológica: sirve como implementación de referencia para clasificación multi-etiqueta con desbalanceo severo, incluyendo pérdida focal con `pos_weight`, aprendizaje discriminativo por capas y partición de datos por paciente para evitar fuga de información. El propio autor advierte explícitamente de que no es una herramienta clínica ni diagnóstica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DenseNet-121 (CNN con bloques densos y conexiones directas entre capas); no confirmado explícitamente por el autor |
-| Parámetros totales | Aproximadamente 7,98 millones (DenseNet-121 estándar, sin contar la cabeza clasificadora personalizada); no confirmado por el autor |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada de imagen, típicamente 224x224 píxeles, sin confirmar) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No aplica (clasificación de imágenes; no procesa texto) |
+| Arquitectura | DenseNet-121 (backbone preentrenado en ImageNet) con cabeza lineal de 14 logits sigmoides |
+| Parametros totales | no disponible (DenseNet-121 estándar, del orden de 8 millones; no confirmado en la información proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224×224 RGB) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen; sin capacidades de texto) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (no se documenta el formato de los ficheros; presumiblemente checkpoint PyTorch, sin confirmar) |
+| Formato de pesos | checkpoint PyTorch `.pt` (`NIH Chest X-Ray model.pt`), cargado con `torch.load` y `state_dict` |
+| Framework | PyTorch |
+| Pipeline | image-classification |
+| Tamaño del repositorio | 0,1 GB |
+| Entrada | Imagen RGB redimensionada a 224×224, normalizada con media y desviación estándar de ImageNet |
+| Salida | 14 probabilidades sigmoides independientes |
+| Etiquetas | Atelectasis, Cardiomegaly, Consolidation, Edema, Effusion, Emphysema, Fibrosis, Hernia, Infiltration, Mass, Nodule, Pleural_Thickening, Pneumonia, Pneumothorax |
+| Métricas declaradas | ROC-AUC, PR-AUC, F1, precisión, recall |
 
 ## Arquitectura y entrenamiento
 
-DenseNet-121 es una red convolucional propuesta por Huang et al. (2017) que sustituye las conexiones residuales por conexiones densas: cada capa recibe como entrada las salidas de todas las capas anteriores dentro del mismo bloque denso. La variante "121" hace referencia al número de capas con pesos y está compuesta por cuatro bloques densos con tasas de crecimiento de 32 canales, capas de cuello de botella 1x1 y capas de transición con pooling. El resultado es un modelo de unos 8 millones de parámetros que, en tareas de imagen natural con ImageNet, sirve habitualmente como inicialización por transferencia.
+La red es una DenseNet-121 convencional con conexiones densas entre bloques convolucionales; el clasificador original se reemplaza por `nn.Linear(model.classifier.in_features, 14)`. La salida es multi-etiqueta con sigmoide por clase, no softmax, lo que permite co-ocurrencia de hallazgos. La entrada esperada es un tensor de 224×224 normalizado con estadísticas de ImageNet.
 
-En el ámbito de la radiografía de tórax, el uso canónico de esta arquitectura consiste en sustituir la cabeza de 1000 clases de ImageNet por una capa totalmente conectada con 14 salidas sigmoideas independientes, una por patología, y entrenar con pérdida de entropía cruzada binaria. El conjunto NIH ChestX-ray14 contiene 112.120 radiografías frontales de 30.805 pacientes, con etiquetas extraídas automáticamente de los informes radiológicos mediante procesamiento de lenguaje natural, lo que introduce ruido de etiquetado conocido. No se dispone de información sobre si el autor de este repositorio siguió ese esquema, qué partición train/val/test empleó, cuántas épocas entrenó, si aplicó aumento de datos, ni si realizó ajuste fino completo o solo de la cabeza clasificadora.
+El entrenamiento se realizó en dos fases. Primero, un calentamiento de 2 épocas con el backbone congelado y solo la cabeza entrenable (`lr=1e-3`). Después, ajuste fino completo con tasas de aprendizaje discriminativas (backbone `lr=1e-5`, cabeza `lr=1e-4`), optimizador AdamW con `weight_decay=1e-4` y parada temprana sobre Macro AUROC de validación (paciencia de 5). La pérdida es una focal loss multi-etiqueta personalizada que combina `pos_weight` por clase (para el desbalanceo) con modulación focal (`γ=2.0`). Se empleó precisión mixta (`torch.amp`), entrenamiento multi-GPU con `DataParallel` sobre 2× T4 y aumentos de datos solo en entrenamiento: rotación aleatoria de ±10°, traslación aleatoria de ±5% y variación de brillo y contraste.
+
+La partición de datos respeta la división oficial de NIH entre entrenamiento/validación y test, y subdivide el bloque de entrenamiento/validación en 75/25 por identificador de paciente, de forma que las imágenes de un mismo paciente no aparecen en ambos conjuntos. El conjunto de test no se usó ni para entrenar ni para seleccionar el modelo.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de radiografías de tórax: cada imagen puede activar simultáneamente varias patologías, no una sola clase excluyente.
-- Cobertura presumible de las 14 etiquetas de NIH ChestX-ray14: atelectasia, cardiomegalia, efusión pleural, infiltración, masa, nódulo, neumonía, neumotórax, consolidación, edema, enfisema, fibrosis, engrosamiento pleural y hernia.
-- Extracción de características visuales: la parte convolucional puede reutilizarse como backbone para otras tareas de imagen médica mediante transferencia.
-- Inferencia sobre imágenes individuales en formato estándar de visión por computadora (PNG, JPEG, DICOM tras conversión).
-- No dispone de generación de texto, tool calling, function calling ni capacidades de agente.
-- No dispone de modo de razonamiento (thinking mode), ni de procesamiento de audio o vídeo.
-- No se ha documentado soporte multilingüe porque el modelo no procesa lenguaje natural.
+- Clasificación multi-etiqueta de 14 hallazgos torácicos en radiografías de tórax frontales.
+- Predicción independiente por clase mediante sigmoides, permitiendo múltiples positivos simultáneos.
+- Extracción de características visuales mediante backbone DenseNet-121 preentrenado en ImageNet.
+- Inferencia en CPU o GPU con PyTorch estándar.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión generalista, tool calling, agentes ni capacidades multilingües.
+- No incluye modo de razonamiento ni etiquetas think.
+- No es un modelo multimodal: solo procesa imagen y devuelve probabilidades numéricas.
 
 ## Casos de uso
 
-- **Triaje preliminar de radiografías en servicios de urgencia**: el modelo podría preseleccionar estudios con alta probabilidad de neumotórax o efusión para que el radiólogo los revise antes, siempre como herramienta de priorización y nunca como diagnóstico autónomo.
-- **Anotación asistida para investigación**: uso del modelo como etiquetador preliminar de grandes volúmenes de radiografías con el fin de construir cohortes de estudio, con revisión humana posterior obligatoria.
-- **Formación de residentes de radiología**: empleo como caso de estudio docente para ilustrar cómo una CNN multi-etiqueta distribuye probabilidades sobre patologías concurrentes.
-- **Integración en pipelines PACS como prelectura**: generación automática de una lista de hallazgos candidatos adjunta al estudio, que el especialista confirma o descarta.
-- **Análisis retrospectivo de series temporales**: procesamiento por lotes de archivos históricos de radiografías para estudios epidemiológicos sobre prevalencia de hallazgos.
-- **Prototipado de sistemas de apoyo a la decisión**: punto de partida para comparar frente a otras arquitecturas (ResNet-50, VGG-19, EfficientNet) en un mismo conjunto de datos institucional.
-- **Investigación en visión médica**: uso del backbone convolucional como extractor de características en trabajos que combinen imagen y datos clínicos tabulares.
+- Implementación de referencia para clasificación multi-etiqueta médica: el repositorio incluye cuaderno y código de entrenamiento que muestran cómo gestionar desbalanceo extremo con pérdida focal y `pos_weight`, útil para investigadores que replican pipelines similares en otros conjuntos.
+- Docencia en aprendizaje profundo aplicado a imagen médica: el modelo permite ilustrar transfer learning desde ImageNet, ajuste fino con tasas discriminativas y evaluación con AUROC y AUPRC por clase.
+- Generación de etiquetas preliminares para curación de datasets: las 14 probabilidades pueden usarse como señal de pre-anotación en conjuntos no etiquetados, siempre con revisión humana posterior.
+- Estudio de calibración de umbrales: el modelo publica umbrales por clase ajustados en validación para maximizar F1, lo que sirve como ejemplo práctico de selección de umbrales en problemas desbalanceados.
+- Comparación de estrategias de división de datos: la partición por paciente implementada permite analizar el impacto de la fuga de información en conjuntos con múltiples imágenes por sujeto.
+- Análisis de co-ocurrencia de hallazgos: al ser multi-etiqueta, permite estudiar correlaciones entre patologías (por ejemplo, Effusion y Atelectasis) en el conjunto NIH ChestX-ray14.
+- Evaluación de métricas en clases raras: las clases con prevalencia inferior al 1% (Hernia, Fibrosis, Pneumonia) permiten estudiar la diferencia entre AUROC y AUPRC en escenarios de desbalanceo severo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados evaluados una única vez sobre el conjunto de test reservado de NIH ChestX-ray14. Precisión, recall y F1 usan umbrales por clase ajustados para maximizar F1 en validación (no en test) y aplicados sin cambios en test.
 
-A modo de referencia externa, y sin que estos valores puedan atribuirse a este repositorio concreto, la literatura sobre la arquitectura DenseNet-121 en radiografía de tórax reporta los siguientes datos:
+| Clase | AUROC | Precision | Recall | F1 | AUPRC | Prevalencia |
+|---|---|---|---|---|---|---|
+| Atelectasis | 0,7357 | 0,2527 | 0,5965 | 0,3550 | 0,2936 | 0,1281 |
+| Cardiomegaly | 0,8626 | 0,3303 | 0,4060 | 0,3642 | 0,2950 | 0,0418 |
+| Consolidation | 0,7048 | 0,1314 | 0,5383 | 0,2113 | 0,1340 | 0,0709 |
+| Edema | 0,8277 | 0,1540 | 0,4151 | 0,2246 | 0,1445 | 0,0361 |
+| Effusion | 0,7949 | 0,3706 | 0,7005 | 0,4848 | 0,4469 | 0,1820 |
+| Emphysema | 0,8604 | 0,2974 | 0,4465 | 0,3570 | 0,2877 | 0,0427 |
+| Fibrosis | 0,7779 | 0,0906 | 0,1149 | 0,1013 | 0,0636 | 0,0170 |
+| Hernia | 0,8907 | 0,7500 | 0,1744 | 0,2830 | 0,2950 | 0,0034 |
+| Infiltration | 0,6795 | 0,3044 | 0,8084 | 0,4423 | 0,3736 | 0,2388 |
+| Mass | 0,7469 | 0,2223 | 0,3484 | 0,2715 | 0,2069 | 0,0683 |
+| Nodule | 0,7081 | 0,2188 | 0,2502 | 0,2334 | 0,1813 | 0,0634 |
+| Pleural_Thickening | 0,7336 | 0,1207 | 0,3963 | 0,1850 | 0,1105 | 0,0447 |
+| Pneumonia | 0,6703 | 0,0603 | 0,0937 | 0,0734 | 0,0416 | 0,0217 |
+| Pneumothorax | 0,8321 | 0,4035 | 0,4473 | 0,4243 | 0,3663 | 0,1041 |
+| **Macro** | **0,7732** | **0,2648** | **0,4098** | **0,2865** | **0,2315** | — |
 
-| Modelo / trabajo | Conjunto de datos | Métrica | Valor |
-|---|---|---|---|
-| CheXNet (Rajpurkar et al., 2017) | NIH ChestX-ray14 | AUC media (14 patologías) | 0,841 |
-| DenseNet-121 (estudio comparativo ACM, 2021) | Tuberculosis | Exactitud | 0,892 |
-| DenseNet-121 (estudio comparativo ACM, 2021) | Neumonía | Exactitud | 0,904 |
-| DenseNet-121 (estudio comparativo ACM, 2021) | Cardiomegalia | Exactitud | 0,898 |
-| DenseNet-121 (estudio comparativo ACM, 2021) | COVID-19 | Exactitud | 0,986 |
-| `torchxrayvision/densenet121-res224-nih` | NIH ChestX-ray14 | AUC media | En el entorno de 0,80; consultar la publicación de TorchXRayVision para las cifras exactas por patología |
-
-Estos números corresponden a otros modelos y otros protocolos de evaluación; no deben interpretarse como rendimiento de `AbdelMoety1/nih-chest-xray-densenet121`.
+Resumen agregado: Macro AUROC 0,7732; Macro AUPRC 0,2315; Macro F1 0,2865. El autor señala que el AUPRC es bajo en hallazgos raros (Hernia, Pneumonia) porque la línea base de un clasificador aleatorio en AUPRC equivale a la prevalencia de la clase, no por un fallo del modelo. El repositorio de GitHub incluye resultados adicionales con umbral fijo de 0,5.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: menos de 1 GB en FP32 para inferencia con lotes pequeños. Con los ~8 millones de parámetros, los pesos ocupan en torno a 32 MB en FP32 y 16 MB en FP16.
-- **GPU recomendadas**: cualquier GPU moderna con al menos 2 GB de VRAM es suficiente, incluidas NVIDIA T4, RTX 3060, RTX 4090, A100 o H100, aunque las últimas están enormemente sobredimensionadas para este modelo.
-- **Compatibilidad con GPU de consumo**: sí, cabe holgadamente en cualquier GPU de consumo de los últimos diez años e incluso en aceleradores de borde como Jetson Nano o Raspberry Pi con Coral USB.
-- **Ejecución en CPU**: viable para inferencia individual o por lotes pequeños, con latencias del orden de decenas de milisegundos por imagen en CPUs modernas.
-- **Opciones de despliegue**: PyTorch nativo, exportación a ONNX Runtime, TorchScript, TensorRT para optimización en GPU, o Triton Inference Server para servicio en producción. Herramientas orientadas a modelos de lenguaje como vLLM, llama.cpp, Ollama o TGI no son aplicables.
-- **Latencia y throughput**: no disponibles; el autor no publica mediciones. En términos orientativos de la arquitectura, una imagen de 224x224 se procesa en pocos milisegundos en GPU moderna y en decenas de milisegundos en CPU, pero esto no ha sido verificado para este checkpoint.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del checkpoint (repositorio de 0,1 GB) y la arquitectura DenseNet-121, la inferencia cabe holgadamente en GPU consumer.
+- GPU recomendadas: no se especifican para inferencia. El entrenamiento se realizó con 2× NVIDIA T4 mediante `DataParallel` y precisión mixta.
+- Compatibilidad con GPU consumer: sí, cualquier GPU con al menos unos pocos GB de VRAM; también es viable en CPU para lotes pequeños.
+- Opciones de despliegue: PyTorch nativo (`torch.load` + `torchvision.models.densenet121`), exportación a TorchScript u ONNX no documentada en la información disponible. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Datos de entrenamiento | Tarea | Licencia | Disponibilidad | Métricas publicadas |
-|---|---|---|---|---|---|---|---|
-| `AbdelMoety1/nih-chest-xray-densenet121` | DenseNet-121 (presunto) | ~8 M | No documentado | Clasificación multi-etiqueta (presunta, 14 clases) | MIT | Hugging Face, 0 descargas | No publicadas |
-| CheXNet (Rajpurkar et al., 2017) | DenseNet-121 | ~8 M | NIH ChestX-ray14 | Clasificación multi-etiqueta, 14 patologías | Pesos no distribuidos oficialmente | Solo publicación | AUC media 0,841 |
-| `torchxrayvision/densenet121-res224-nih` | DenseNet-121 | ~8 M | NIH ChestX-ray14 | Clasificación multi-etiqueta, 14 patologías | Apache-2.0 (verificar en el repositorio) | Hugging Face y paquete TorchXRayVision | AUC media en torno a 0,80; documentación detallada por patología |
-| Sistema DenseNet-121 + VGG-19 (BakiTurhan, GitHub) | DenseNet-121 y VGG-19 | ~8 M y ~143 M | NIH ChestX-ray14 | Clasificación multi-etiqueta, 14 categorías | No especificada | GitHub | No publicadas en detalle |
-| `HarishChaisir/Chest-XRay-Disease-Detection` | DenseNet-121 | ~8 M | NIH ChestX-ray14 | Clasificación multi-etiqueta, 14 enfermedades torácicas | No especificada | GitHub | No publicadas en detalle |
+| Modelo | Arquitectura | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AbdelMoety1/nih-chest-xray-densenet121 | DenseNet-121 multi-etiqueta (14 clases) | no disponible | Imagen 224×224 RGB | Macro AUROC 0,7732; Macro F1 0,2865 en NIH test | MIT | Hugging Face, checkpoint `.pt` |
+| DenseNet-121 ImageNet (torchvision) | DenseNet-121 clasificación 1000 clases | no disponible | Imagen 224×224 RGB | No aplica a tórax | BSD-3-Clause | torchvision |
+| Otros clasificadores NIH ChestX-ray14 | no disponible | no disponible | Imagen | no disponible | no disponible | no disponible |
 
-El elemento diferenciador de este repositorio frente a las alternativas es únicamente la licencia MIT, que es más permisiva que la Apache-2.0 de TorchXRayVision. En cambio, carece por completo de la documentación, las métricas y el mantenimiento que sí ofrecen las alternativas.
+La información proporcionada no incluye comparativas con otros modelos entrenados sobre NIH ChestX-ray14, por lo que no se dispone de cifras de referencia de alternativas.
 
 ## Limitaciones y advertencias
 
-- **Ficha vacía**: el autor no ha publicado descripción, métricas, esquema de etiquetas, resolución de entrada ni proceso de entrenamiento. No es posible reproducir ni verificar el modelo.
-- **Sin validación por la comunidad**: 0 descargas y 0 "likes" implican que prácticamente nadie lo ha probado; no hay evidencia externa de que los pesos funcionen.
-- **Riesgo elevado de alucinación en el sentido clínico**: como todo clasificador entrenado con etiquetas extraídas automáticamente de informes, puede producir falsos positivos y falsos negativos sistemáticos, especialmente en patologías poco frecuentes.
-- **Ruido de etiquetado del conjunto NIH ChestX-ray14**: las anotaciones se generaron mediante NLP sobre informes, con tasas de error conocidas y variabilidad interobservador. Cualquier modelo entrenado sobre ellas hereda ese ruido.
-- **Sesgos demográficos**: el conjunto NIH procede de una única institución estadounidense y presenta desequilibrios en cuanto a edad, sexo, etnia y prevalencia de enfermedades. El rendimiento puede degradarse en poblaciones diferentes.
-- **Calibración no garantizada**: no hay información sobre si las salidas sigmoideas están calibradas; no deben interpretarse como probabilidades clínicamente fiables.
-- **No es un dispositivo médico**: no cuenta con marcado CE ni autorización FDA. No puede usarse para diagnóstico, tratamiento o decisiones clínicas sin revisión de un profesional cualificado.
-- **Licencia MIT**: permite uso comercial y modificación sin obligación de compartir mejoras, pero no exime de las responsabilidades regulatorias sanitarias ni de las obligaciones derivadas del tratamiento de datos de pacientes.
-- **Ausencia de idiomas y de procesamiento de texto**: el modelo no genera informes ni resúmenes; solo produce puntuaciones numéricas por clase.
-- **Caveat de producción**: si se integra en un sistema real, es imprescindible validar localmente con datos propios, monitorizar la deriva de rendimiento y establecer umbrales de decisión ajustados a la sensibilidad y especificidad requeridas por el caso clínico.
+- No es una herramienta clínica ni diagnóstica: el autor indica explícitamente que no debe usarse para informar decisiones médicas reales, triaje ni atención a pacientes.
+- Las etiquetas del conjunto NIH ChestX-ray14 se extrajeron mediante PLN de informes radiológicos y no fueron verificadas individualmente por radiólogos, lo que introduce ruido en las anotaciones.
+- El rendimiento es modesto en términos absolutos: Macro F1 de 0,2865 y Macro AUPRC de 0,2315, con precisión muy baja en clases raras (Pneumonia 0,0603; Fibrosis 0,0906).
+- Desbalanceo severo de clases: prevalencias desde 0,0034 (Hernia) hasta 0,2388 (Infiltration), lo que afecta a la fiabilidad de las predicciones en clases minoritarias.
+- Sesgos conocidos: no documentados en la información proporcionada; el conjunto NIH tiene sesgos demográficos y de adquisición conocidos en la literatura, pero no se detallan aquí.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos con impacto potencial si se interpretan sin supervisión.
+- Limitaciones de contexto o idioma: no aplica; el modelo solo procesa imágenes y no maneja texto.
+- Restricciones de licencia: MIT permite uso comercial, pero la advertencia del autor sobre uso no clínico debe respetarse por responsabilidad.
+- Caveat para producción: el modelo no ha sido validado clínicamente, no incluye calibración formal de probabilidades y los umbrales publicados se ajustaron en validación, no en test.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AbdelMoety1/nih-chest-xray-densenet121
-- DenseNet-121 de referencia entrenado en NIH (TorchXRayVision): https://huggingface.co/torchxrayvision/densenet121-res224-nih
-- Repositorio GitHub HarishChaisir/Chest-XRay-Disease-Detection: https://github.com/HarishChaisir/Chest-XRay-Disease-Detection
-- Repositorio GitHub BakiTurhan/NIH-Chest-X-ray-Multi-label-Disease-Classification: https://github.com/BakiTurhan/NIH-Chest-X-ray-Multi-label-Disease-Classification/blob/main/README.md
-- Documentación técnica de DenseNet-121 en sistemas de diagnóstico torácico (DeepWiki): https://deepwiki.com/adityasahu1109/Chest-X-Ray-Diagnostic-System/2.2.1-densenet-121-model-architecture-and-weights
-- Estudio comparativo sobre clasificación de enfermedades pulmonares con distintas resoluciones (ACM, 2021): https://dl.acm.org/doi/10.1145/3479645.3479667
+- Hugging Face: https://huggingface.co/AbdelMoety1/nih-chest-xray-densenet121
+- Repositorio GitHub (código, cuaderno y resultados completos): https://github.com/AbdelMoety/NIH-Chest-X-rays-Classification
+- Dataset NIH ChestX-ray14 en Kaggle: https://www.kaggle.com/datasets/nih-chest-xrays/data

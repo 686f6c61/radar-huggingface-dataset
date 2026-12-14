@@ -37,16 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Personal Stylist | cutout.pro AI Personal Styling Analysis Tool",
-      "url": "https://www.cutout.pro/pretty-scale/personal-stylist",
-      "snippet": "Use cutout.pro Personal Stylist to upload a photo and get an AI personal styling report covering hairstyle, makeup, outfits, colors, jewelry, accessories, and styling ideas for different occasions."
-    },
-    {
-      "title": "AI Image Editing & Video Generation | Cutout.pro",
-      "url": "https://www.cutout.pro/",
-      "snippet": "Create images, videos, and music with Cutout.pro. Edit photos, remove backgrounds, and enhance image quality for creative projects and social media."
-    }
-  ]
+  "sources": []
 }

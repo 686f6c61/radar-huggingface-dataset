@@ -2,113 +2,108 @@
 
 ## Resumen
 
-Gemma-4-31B-IT-NVFP4-GGUF es una familia de cinco archivos GGUF derivados del checkpoint oficial `nvidia/Gemma-4-31B-IT-NVFP4`, un modelo denso de 31B de parametros (30.697.345.956 exactos) afinado para instrucciones por NVIDIA. El trabajo de este repositorio, publicado por el usuario `esatapedico`, se limita a la conversion numerica: transformar el checkpoint NVFP4 original a formato GGUF preservando los tensores NVFP4 nativos y construir una escalera de precision sobre los tensores que mas afectan a la calidad de salida y la velocidad de decodificacion.
+Gemma-4-31B-IT-NVFP4-GGUF es una familia de cinco ficheros GGUF derivados del checkpoint oficial nvidia/Gemma-4-31B-IT-NVFP4, un modelo denso de 31 mil millones de parametros ajustado por instrucciones con 60 bloques de atencion y una ventana de contexto nativa de 262.144 tokens. El trabajo de conversion y cuantizacion lo firma el usuario esatapedico, mientras que el modelo original pertenece a NVIDIA. El objetivo es ofrecer una escalera de precision y tamano que permita ejecutar el modelo cuantizado nativamente en NVFP4 sobre GPUs Blackwell (sm_120) mediante llama.cpp.
 
-El modelo subyacente tiene 60 bloques de atencion y una ventana de contexto nativa de 262.144 tokens. La cuantizacion NVFP4 es W4A16 (pesos de 4 bits, escalas de bloque en FP8, tamano de grupo 16) y esta pensada para ejecutarse de forma nativa en GPUs Blackwell (sm_120). El modelo es solo de texto: no incluye torre de vision, ni `mmproj`, ni drafter MTP.
+La particularidad tecnica es que cuatro de las cinco variantes comparten un backbone NVFP4 de 410 tensores byte a byte identico (180 de feed-forward y 230 de atencion), diferenciandose unicamente en la precision del tensor de embeddings `token_embd` (Q4_K, Q6_K, Q8_0 y BF16). La quinta variante, HIGHEST, mantiene el backbone feed-forward en NVFP4 pero eleva la atencion a Q8_0, con lo que gana fidelidad numerica aunque no mejora la precision en tareas.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo de 31B con contexto de 262K en hardware de consumo relativamente modesto (dos GPUs de 16 GB con tensor split, o descarga parcial a CPU), ofreciendo cinco perfiles de tamano entre 17,29 GB y 23,55 GB. La licencia declarada en todos los archivos es Apache 2.0.
+El modelo es relevante para quienes dispongan de hardware Blackwell y quieran desplegar un modelo de 31B con contexto muy largo en configuraciones de doble GPU de 16 GB, o con offload parcial a CPU. La licencia Apache 2.0 y la compatibilidad con llama.cpp facilitan su integracion en pipelines locales, aunque el soporte de NVFP4 esta restringido a esa generacion de GPUs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (60 bloques de atencion), cuantizacion NVFP4 nativa (W4A16) |
-| Parametros totales | 30.697.345.956 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer denso con 60 bloques de atencion (Gemma 4), cuantizacion NVFP4 W4A16 (pesos de 4 bits, escalas de bloque FP8, tamano de grupo 16) |
+| Parametros totales | 30.697.346.186 (~30,7B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens (nativa) |
-| Tipos de cuantizacion | NVFP4 (backbone), Q4_K, Q6_K, Q8_0, BF16 (segun tier) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (5 archivos, 1.193 tensores cada uno) |
+| Tipos de cuantizacion | NVFP4 (backbone), Q4_K, Q6_K, Q8_0, BF16 (embeddings y atencion segun variante) |
+| Idiomas soportados | Ingles (segun metadatos del Hub) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (5 ficheros); checkpoint original NVFP4 en safetensors |
 
-Detalle de los cinco archivos:
+Detalle de las cinco variantes:
 
-| Archivo | Tamano (GB decimales) | `token_embd` | Atencion (230 tensores) | Backbone |
+| Fichero | Tamano (GB decimales) | `token_embd` | Atencion (230 tensores) | Backbone |
 |---|---|---|---|---|
-| `Gemma-4-31B-IT-NVFP4-LOW.gguf` | 17,29 | `Q4_K` | `NVFP4` | `NVFP4` 410 |
-| `Gemma-4-31B-IT-NVFP4-MEDIUM.gguf` | 17,65 | `Q6_K` | `NVFP4` | `NVFP4` 410 |
-| `Gemma-4-31B-IT-NVFP4-MID-HIGH.gguf` | 17,99 | `Q8_0` | `NVFP4` | `NVFP4` 410 |
-| `Gemma-4-31B-IT-NVFP4-HIGH.gguf` | 19,31 | `BF16` | `NVFP4` | `NVFP4` 410 |
-| `Gemma-4-31B-IT-NVFP4-HIGHEST.gguf` | 23,55 | `BF16` | `Q8_0` | `NVFP4` 180 + `Q8_0` 230 |
+| Gemma-4-31B-IT-NVFP4-LOW.gguf | 17,29 | Q4_K | NVFP4 | NVFP4 (410) |
+| Gemma-4-31B-IT-NVFP4-MEDIUM.gguf | 17,65 | Q6_K | NVFP4 | NVFP4 (410) |
+| Gemma-4-31B-IT-NVFP4-MID-HIGH.gguf | 17,99 | Q8_0 | NVFP4 | NVFP4 (410) |
+| Gemma-4-31B-IT-NVFP4-HIGH.gguf | 19,31 | BF16 | NVFP4 | NVFP4 (410) |
+| Gemma-4-31B-IT-NVFP4-HIGHEST.gguf | 23,55 | BF16 | Q8_0 | NVFP4 (180) + Q8_0 (230) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 31B con 60 bloques de atencion y contexto nativo de 262.144 tokens, afinado para instrucciones por NVIDIA. La cuantizacion NVFP4 del checkpoint original emplea pesos de 4 bits con escalas de bloque en FP8 y tamano de grupo 16 (W4A16), disenada para ejecucion nativa en GPUs Blackwell (sm_120). Los embeddings estan atados (tied embeddings), por lo que `token_embd` es el unico tensor de cabeza.
+El modelo base es un transformer denso de 31B con 60 bloques de atencion y contexto nativo de 262.144 tokens. La cuantizacion original de NVIDIA emplea NVFP4 en formato W4A16: pesos de 4 bits con escalas de bloque en FP8 y tamano de grupo 16, un esquema pensado para ejecutarse de forma nativa en las unidades tensor de las GPUs Blackwell (sm_120). Los embeddings estan atados, por lo que no existe una cabeza de salida separada y `token_embd` es el unico tensor de cabeza.
 
-La contribucion de este repositorio es exclusivamente de numerica. El proceso documentado consistio en: (1) convertir el checkpoint NVFP4 oficial a GGUF con `--outtype auto`, preservando los tensores NVFP4 nativos de extremo a extremo; (2) verificar el censo de tensores NVFP4 (410 tensores de backbone en LOW–HIGH); (3) construir cada tier sobre el backbone compartido, variando solo la precision de la cabeza de embeddings (LOW–HIGH) o la precision de atencion mas las cabezas (HIGHEST); y (4) verificar los conteos de tensores por tier y la identidad del backbone, parcheando los KV del GGUF para nombre, descripcion y licencia sin alterar los datos de los tensores.
-
-Cuatro tiers (LOW, MEDIUM, MID-HIGH, HIGH) comparten un backbone NVFP4 byte a byte identico de 410 tensores (180 de feed-forward y 230 de atencion); solo difieren en la precision de `token_embd`. HIGHEST es el unico tier que modifica el backbone: la atencion pasa de NVFP4 a Q8_0 (230 tensores). No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo RLHF/DPO.
+La conversion a GGUF se realizo con `--outtype auto`, preservando los tensores NVFP4 de extremo a extremo. Como `llama-quantize` no puede recuantizar tensores NVFP4, las variantes LOW a HIGH modifican exclusivamente el tensor de embeddings, dejando el backbone bit a bit identico; HIGHEST es la unica que altera el backbone, pasando los 230 tensores de atencion a Q8_0. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO en el modelo original. El checkpoint es solo texto: no incluye torre de vision, ni `mmproj`, ni drafter MTP. La plantilla de chat de NVIDIA se conserva intacta.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con plantilla de chat de NVIDIA Gemma intacta en todos los archivos.
-- Razonamiento y matematicas: el harness de evaluacion reporta resultados en MMLU-1000 y GSM8K-200, lo que confirma capacidad de razonamiento y resolucion de problemas matematicos.
-- Modo "thinking" (razonamiento extendido): GSM8K se evaluo con thinking activado; MMLU con thinking desactivado.
-- Seguimiento de instrucciones: IFEval parseo 30/30 en todos los tiers en ambas ejecuciones.
-- Contexto largo: ventana nativa de 262.144 tokens, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
-- Solo texto: no hay torre de vision, ni `mmproj`, ni drafter MTP.
-- No se dispone de informacion sobre soporte de tool calling / function calling, agentes o multi-step reasoning en la informacion proporcionada.
-- Multilingue: limitado a ingles segun los metadatos del repositorio.
+- Generacion de texto conversacional y ajuste por instrucciones.
+- Razonamiento de multiples pasos, con soporte de modo thinking (etiquetas think) segun el harness de evaluacion.
+- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Seguimiento de instrucciones verificable: la model card reporta 30/30 en el parseo de IFEval en todas las variantes.
+- Razonamiento matematico basico y resolucion de problemas tipo GSM8K.
+- Ejecucion local mediante llama.cpp en GPUs Blackwell con soporte NVFP4.
+- Capacidades multilingues limitadas al ingles segun los metadatos del Hub.
+- No incluye vision, audio ni tool calling documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis de documentos largos: con 262.144 tokens de contexto nativo, el modelo puede ingerir contratos, informes tecnicos o bases de codigo completas en una sola pasada, sin necesidad de chunking ni recuperacion externa.
-- Asistente conversacional de contexto extendido: la plantilla de chat de NVIDIA Gemma intacta y el contexto de 262K permiten mantener conversaciones multi-turno con historial extenso, adecuado para soporte tecnico especializado.
-- Razonamiento matematico y resolucion de problemas: el modo thinking y los resultados medidos en GSM8K lo hacen util para tareas de calculo, verificacion de derivaciones y explicacion paso a paso.
-- Despliegue en hardware de consumo: los tiers LOW a MID-HIGH (17,29–17,99 GB) caben en dos GPUs de 16 GB con tensor split o con descarga parcial a CPU, lo que permite ejecutar un modelo de 31B en estaciones de trabajo con GPUs Blackwell de gama consumer.
-- Evaluacion comparativa de tecnicas de cuantizacion: la escalera de cinco tiers con backbone identico permite aislar el efecto de la precision de embeddings y de atencion sobre la calidad y la velocidad, util para investigacion en cuantizacion.
-- Generacion de texto en ingles con requisitos de fidelidad alta: el tier HIGHEST (atencion Q8_0, 23,55 GB) esta pensado para escenarios donde la maxima fidelidad numerica prima sobre la velocidad, como la generacion de contenido tecnico o la evaluacion de modelos.
-- Prototipado e inferencia local con llama.cpp: la compatibilidad con `llama.cpp` y la cuantizacion NVFP4 nativa en Blackwell permiten desplegar el modelo en entornos locales sin infraestructura de servidor dedicada.
+- Analisis de documentos largos en local: con 262.144 tokens de contexto, el modelo puede ingerir contratos, informes o bases de codigo extensas en una sola pasada sin fragmentacion, lo que resulta util en entornos con requisitos de privacidad donde no se quiere enviar datos a la nube.
+- Asistentes conversacionales autoalojados: el ajuste por instrucciones y la plantilla de chat de NVIDIA permiten desplegar un asistente multi-turno sobre llama.cpp en una estacion de trabajo con dos GPUs de 16 GB.
+- Investigacion sobre cuantizacion: la escalera de cinco variantes con backbone identico sirve para estudiar el impacto aislado de la precision de embeddings y de atencion en la calidad de salida y la velocidad de decodificacion.
+- Evaluacion de hardware Blackwell: el formato NVFP4 nativo permite medir el rendimiento real de las unidades tensor de sm_120 en cargas de inferencia de 31B, comparandolo con cuantizaciones tradicionales.
+- Procesamiento por lotes de texto en ingles: tareas de resumen, clasificacion o extraccion sobre corpus en ingles, aprovechando la licencia Apache 2.0 para uso comercial interno.
+- Entornos con VRAM limitada: las variantes LOW y MEDIUM, de unos 17 GB, permiten ejecutar un modelo de 31B con offload parcial a CPU o reparto entre dos GPUs de 16 GB, algo inviable con el checkpoint BF16 original.
+- Reproduccion de evaluaciones: el harness documentado (MMLU-1000 con semilla 42 y GSM8K-200 generativo) permite replicar las cifras publicadas y validar la estabilidad de la cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Resultados del harness `bench_suite --tier gate --stages Q` sobre dos GPUs Blackwell de 16 GB, con KV cache por defecto del servidor. MMLU-1000 (semilla 42, letter-logprob, thinking off, contexto 8192, un slot) y GSM8K-200 (generativo, thinking on). La escalera completa se ejecuto el 2026-10-29/30 y se repitio el 2026-11-12; MMLU y PPL se reprodujeron al item en los cinco tiers. GSM8K es generativo y varia ±3 items entre ejecuciones, por lo que se reportan ambos valores.
+Resultados reportados en la model card con `bench_suite --tier gate --stages Q` sobre doble GPU Blackwell de 16 GB, KV cache por defecto del servidor, MMLU-1000 (semilla 42, logprob de letra, thinking desactivado, contexto 8192, un slot) y GSM8K-200 generativo con thinking activado:
 
-| Tier | MMLU-1000 | GSM8K-200 (ejecucion 1 / 2) | IFEval |
+| Variante | MMLU (%) | GSM8K | IFEval (parseo) |
 |---|---|---|---|
-| LOW | no disponible en el extracto | no disponible en el extracto | 30/30 |
-| MEDIUM | no disponible en el extracto | no disponible en el extracto | 30/30 |
-| MID-HIGH | no disponible en el extracto | no disponible en el extracto | 30/30 |
-| HIGH | 78,08% | no disponible en el extracto | 30/30 |
-| HIGHEST | 76,34% | valor ultimo medido (timeout en ambas ejecuciones, ~2,8 tok/s) | 30/30 |
+| LOW | dentro de la banda ±1 pp | no disponible en el extracto | 30/30 |
+| MEDIUM | dentro de la banda ±1 pp | no disponible en el extracto | 30/30 |
+| MID-HIGH | dentro de la banda ±1 pp | no disponible en el extracto | 30/30 |
+| HIGH | 78,08 | no disponible en el extracto | 30/30 |
+| HIGHEST | 76,34 | ultimo valor medido (timeout en ambas ejecuciones, ~2,8 tok/s) | 30/30 |
 
-Notas: HIGHEST es el unico tier cuyo stage Q agoto el tiempo en GSM8K en ambas ejecuciones (spill-slow a ~2,8 tok/s); su cifra de GSM8K es el ultimo valor medido. GPQA y KLD-vs-anchor no se midieron. El autor advierte que los cinco tiers caen dentro de una banda de ±~1 pp de jitter, por lo que el orden no es firme; HIGH es la eleccion por precision y HIGHEST la de maxima fidelidad numerica, sin ventaja medible en precision de tarea.
-
-Prueba de humo: prompt `What is a black hole?` con muestreo de un solo turno (temp 0,8, semilla 42, 220 tokens); los cinco tiers producen una completion coherente y natural sin repeticion.
+Notas: todas las variantes se situan en una banda de fluctuacion de aproximadamente ±1 punto porcentual, por lo que el orden no es firme. GSM8K varia ±3 items entre ejecuciones. GPQA y KLD frente al ancla no se midieron. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los tiers LOW a MID-HIGH (17,29–17,99 GB) requieren dos GPUs de 16 GB con tensor split o descarga parcial a CPU. HIGH (19,31 GB) necesita el mismo esquema. HIGHEST (23,55 GB) requiere aproximadamente 22 GiB de VRAM mas el KV cache.
-- GPUs recomendadas: GPUs NVIDIA Blackwell (sm_120) para ejecucion nativa de NVFP4. El autor ejecuto las pruebas en dos GPUs Blackwell de 16 GB.
-- Cabe en GPU consumer: si, en GPUs Blackwell consumer de 16 GB en configuracion de dos unidades con tensor split, o con offload parcial a CPU.
-- Opciones de despliegue: `llama.cpp` (formato GGUF, libreria declarada). El repositorio incluye la etiqueta `endpoints_compatible`.
-- Latencia y throughput: HIGHEST reporta ~2,8 tok/s en el stage Q de GSM8K bajo condicion de spill-slow. No se dispone de cifras de throughput para el resto de tiers en la informacion proporcionada.
+- VRAM estimada: las variantes LOW a HIGH requieren dos GPUs de 16 GB con tensor split, o bien offload parcial a CPU. HIGHEST necesita aproximadamente 22 GiB de VRAM mas la KV cache.
+- GPU recomendadas: exclusivamente GPUs Blackwell (sm_120) para aprovechar NVFP4 de forma nativa; el resto de generaciones no ejecutaran el formato NVFP4 de forma eficiente.
+- Cabe en GPU de consumo: si, en configuracion de doble GPU de 16 GB (por ejemplo, dos RTX 5060 Ti o similares de la generacion Blackwell); en una unica GPU de 16 GB no cabe sin offload.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), con los ficheros servidos mediante el servidor compatible con endpoints del Hub.
+- Latencia y throughput: HIGHEST registro aproximadamente 2,8 tok/s en la etapa Q por spill lento; el resto de variantes no tienen cifras de throughput publicadas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Gemma-4-31B-IT-NVFP4-GGUF (este) | 30,7B denso | 262.144 | NVFP4 + Q4_K/Q6_K/Q8_0/BF16 | Apache 2.0 | GGUF en HF |
-| nvidia/Gemma-4-31B-IT-NVFP4 (base) | 30,7B denso | 262.144 | NVFP4 | Apache 2.0 | Checkpoint en HF |
-| Otros modelos de 31B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Gemma-4-31B-IT-NVFP4-GGUF (esta ficha) | ~30,7B denso | 262.144 | GGUF con NVFP4 | Apache 2.0 | Requiere Blackwell; cinco variantes de precision |
+| nvidia/Gemma-4-31B-IT-NVFP4 (base) | ~30,7B denso | 262.144 | NVFP4 (safetensors) | Apache 2.0 | Checkpoint oficial sin conversion a GGUF |
+| Alternativas de 30B en GGUF | no disponible | no disponible | GGUF | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
-No se dispone de informacion sobre modelos alternativos de la misma categoria en la documentacion proporcionada. La comparativa natural es con el checkpoint oficial de NVIDIA del que deriva, que comparte arquitectura, parametros, contexto y licencia, y del que este repositorio se diferencia unicamente por el formato GGUF y la escalera de precision.
+No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: los metadatos declaran exclusivamente `en`; no se garantiza calidad en otros idiomas.
-- Solo texto: sin torre de vision, sin `mmproj` y sin drafter MTP; no admite entradas de imagen ni audio.
-- Dependencia de hardware Blackwell: la cuantizacion NVFP4 esta disenada para ejecucion nativa en sm_120; en otras arquitecturas el rendimiento puede degradarse o requerir emulacion.
-- Requisito de VRAM: incluso el tier mas pequeno necesita dos GPUs de 16 GB o descarga parcial a CPU; no cabe en una unica GPU consumer de 16 GB.
-- Jitter en benchmarks: el autor advierte que los cinco tiers caen en una banda de ±~1 pp en MMLU, por lo que las diferencias de precision entre tiers no son concluyentes.
-- HIGHEST no lidera en precision de tarea: pese a ser el tier de maxima fidelidad numerica, su MMLU (76,34%) es el mas bajo de los cinco, y su GSM8K agoto el tiempo en ambas ejecuciones.
-- Riesgo de alucinacion: no se dispone de datos especificos sobre tasas de alucinacion en la informacion proporcionada; aplica el riesgo general de los modelos generativos.
-- Sesgos: no se dispone de informacion sobre sesgos conocidos del modelo base en la documentacion proporcionada.
-- Licencia: Apache 2.0 declarada en todos los archivos, lo que permite uso comercial; conviene verificar las condiciones del checkpoint base de NVIDIA.
-- GPQA y KLD-vs-anchor no se midieron, por lo que la evaluacion de conocimiento cientifico y la divergencia respecto al ancla quedan sin cubrir.
+- Soporte restringido a GPUs Blackwell (sm_120): fuera de esa generacion, NVFP4 no se ejecuta de forma nativa y el rendimiento se degrada.
+- Idioma limitado al ingles segun los metadatos; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de factualidad en la informacion disponible.
+- El orden de calidad entre variantes no es firme: la banda de fluctuacion de ±1 pp en MMLU impide afirmar que HIGH sea sistematicamente superior.
+- HIGHEST no mejora la precision en tareas pese a su mayor fidelidad numerica y presenta un throughput muy bajo (~2,8 tok/s) con timeout en GSM8K.
+- El checkpoint es solo texto: no hay vision, audio ni drafter MTP, lo que limita casos de uso multimodales.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de NVIDIA y de los terminos de Gemma antes de desplegar en produccion.
+- La re-publicacion del 2026-12-13 anadio 230 tensores `.scale` de compatibilidad en las variantes LOW a HIGH, lo que altera el recuento de tensores respecto a HIGHEST.
+- No se han medido GPQA ni KLD frente al ancla, por lo que faltan metricas de razonamiento cientifico y de divergencia respecto al modelo original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/esatapedico/Gemma-4-31B-IT-NVFP4-GGUF
+- Modelo en Hugging Face: https://huggingface.co/esatapedico/Gemma-4-31B-IT-NVFP4-GGUF
 - Modelo base: https://huggingface.co/nvidia/Gemma-4-31B-IT-NVFP4
-- Sitio del autor: https://www.esatapedico.com
+- Sitio del autor de la conversion: https://www.esatapedico.com

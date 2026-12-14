@@ -2,96 +2,104 @@
 
 ## Resumen
 
-SDXL-Lightning-ConvRot es un conjunto de checkpoints de difusion cuantizados en un solo fichero para ComfyUI, derivados de ByteDance/SDXL-Lightning, un modelo de texto-a-imagen basado en la arquitectura Stable Diffusion XL optimizado para generar imagenes en solo 4 pasos de muestreo. El autor de la cuantizacion es el usuario de Hugging Face SUSSYEATING, mientras que el modelo original procede de ByteDance. El repositorio ofrece tres niveles de precision (INT8, INT6 y INT4) generados con la tecnica ConvRot, manteniendo Conv2d, los codificadores de texto CLIP-L y OpenCLIP-G y el VAE en FP16 sin cuantizar.
+SDXL-Lightning-ConvRot es un conjunto de checkpoints de SDXL-Lightning (variante de 4 pasos) cuantizados mediante la técnica ConvRot y empaquetados como archivos únicos para ComfyUI. Lo publica el usuario SUSSYEATING y deriva del modelo original ByteDance/SDXL-Lightning, un modelo de difusión texto-a-imagen basado en la arquitectura SDXL de Stability AI. El objetivo es reducir el peso del checkpoint manteniendo la fidelidad visual respecto al modelo FP16 de referencia, aprovechando los kernels nativos `comfy-kitchen` introducidos en ComfyUI.
 
-El objetivo del modelo es reducir el peso y el coste de memoria de SDXL-Lightning sin degradar de forma significativa la calidad de imagen, aprovechando kernels CUDA nativos del ecosistema comfy-kitchen. Frente a los 6,94 GB del checkpoint FP16 original, las versiones cuantizadas ocupan entre 3,77 GB (INT4) y 4,72 GB (INT8), lo que facilita su uso en GPUs de consumo y reduce el tiempo de carga.
+El repositorio ofrece tres niveles de cuantización (INT8, INT6 y INT4) con tamaños de 4,72 GB, 4,31 GB y 3,77 GB respectivamente, frente a los 6,94 GB del FP16 original. Solo se cuantizan las capas lineales del UNet; las convoluciones, los codificadores de texto CLIP y el VAE permanecen en FP16. Esto permite cargar los checkpoints directamente con el nodo `Load Checkpoint` estándar de ComfyUI (versión 0.45.0 o superior) en una GPU CUDA.
 
-La relevancia actual reside en la combinacion de generacion rapida (4 pasos) con cuantizacion agresiva y compatibilidad directa con ComfyUI estandar (version 0.45.0 o superior), sin necesidad de nodos adicionales. Es un modelo especializado en inferencia de imagenes 1024x1024, con licencia Open RAIL++-M heredada de SDXL.
+La relevancia de esta ficha radica en que es una de las primeras publicaciones que aplica ConvRot a SDXL-Lightning para ComfyUI, con métricas de fidelidad publicadas (coseno, SSIM, PSNR) y comparativas visuales. Es útil para desarrolladores que necesitan ejecutar generación de imágenes en 4 pasos con menor huella de VRAM en GPUs de consumo, aceptando una degradación controlada según el nivel de cuantización elegido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusion (SDXL) con cuantizacion ConvRot; codificadores CLIP-L y OpenCLIP-G y VAE en FP16 |
+| Arquitectura | Modelo de difusion (UNet + VAE + doble codificador CLIP), derivado de SDXL-Lightning |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion, no de lenguaje) |
-| Tipos de cuantizacion | INT8 (W8A8), INT6 (w6a8_int8), INT4 (asym_w4a8_int8) |
-| Idiomas soportados | no disponible (prompts en lenguaje natural, sin lista oficial) |
-| Licencia | openrail++ (CreativeML Open RAIL++-M) |
-| Formato de pesos | safetensors (diffusion-single-file para ComfyUI) |
+| Longitud de contexto | no aplica (texto-a-imagen; el prompt se procesa con CLIP) |
+| Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`); Conv2d, CLIP y VAE en FP16 |
+| Idiomas soportados | no disponible |
+| Licencia | CreativeML Open RAIL++-M (openrail++) |
+| Formato de pesos | safetensors (archivo unico para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es SDXL-Lightning de ByteDance, una destilacion de SDXL orientada a reducir el numero de pasos de muestreo necesarios. La arquitectura subyacente es la UNet de SDXL con sus bloques de atencion y convolucion, acompanada de los codificadores de texto CLIP-L y OpenCLIP-G y un VAE. La innovacion del checkpoint consiste en la cuantizacion ConvRot aplicada a las capas lineales de la UNet: en la variante INT8 se cuantizan las 739 capas lineales; en INT6 e INT4 se cuantizan 658 capas y las 81 restantes (con K=640 o de deteccion de arquitectura) se mantienen en INT8 porque los kernels w6a8/w4a8 de comfy-kitchen requieren K multiplo de 256.
+El modelo hereda la arquitectura SDXL: un UNet de difusión con atención cruzada sobre embeddings de texto, un VAE para codificar y decodificar latentes, y dos codificadores CLIP (uno de ellos OpenCLIP ViT-bigG). La variante Lightning de ByteDance está destilada para generar imágenes en 4 pasos en lugar de los 20-50 habituales, lo que reduce el coste de inferencia aproximadamente en un orden de magnitud. El checkpoint original se entrenó sobre el pipeline SDXL y se distribuye como archivo único FP16 de 6,94 GB.
 
-El proceso de cuantizacion no incluye un reentrenamiento completo, sino una transformacion post-entrenamiento con la tecnica ConvRot. No se detalla en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO, ya que se trata de un modelo de difusion y no de lenguaje. La evaluacion se realizo comparando contra el checkpoint FP16 sin cuantizar sobre 8 prompts a 1024x1024 en ComfyUI v0.45.3.
+La modificación introducida por SUSSYEATING es puramente de cuantización post-entrenamiento. ConvRot aplica rotaciones a las activaciones y pesos antes de la cuantización para reducir el error, y se materializa en tres formatos: INT8 tensor-wise, INT6 con pesos de 6 bits y activaciones de 8 bits, e INT4 asimétrico con pesos de 4 bits y activaciones de 8 bits. Las capas lineales pequeñas del UNet cuyas dimensiones no son compatibles con los kernels `w6a8`/`w4a8` se mantienen en INT8. No se ha realizado un reentrenamiento ni fine-tuning adicional; el modelo conserva el comportamiento del SDXL-Lightning de 4 pasos.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a 1024x1024 en 4 pasos de muestreo.
-- Tres niveles de precision para equilibrar calidad y uso de memoria (INT8, INT6, INT4).
-- Carga directa en ComfyUI estandar mediante el nodo Load Checkpoint (version 0.45.0 o superior).
-- Compatibilidad con kernels CUDA nativos de comfy-kitchen, sin nodos adicionales.
-- Mantiene los codificadores de texto y el VAE en FP16 para preservar la fidelidad de la condicion textual.
-- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo de difusion).
-- Capacidad multilingue de prompts: no documentada explicitamente en la informacion disponible.
-- No dispone de modo thinking ni capacidades de audio o vision de entrada.
+- Generación de imágenes texto-a-imagen en 4 pasos de muestreo, con resolución nativa de 1024x1024 y compatibilidad con otras resoluciones SDXL.
+- Carga directa en ComfyUI mediante el nodo `Load Checkpoint` estándar (requiere ComfyUI >= 0.45.0 y GPU CUDA con kernels `comfy-kitchen`).
+- Tres niveles de cuantización seleccionables según el equilibrio deseado entre VRAM y fidelidad visual.
+- Compatibilidad con el scheduler `sgm_uniform` empleado en las comparativas oficiales del autor.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de difusión, no un LLM.
+- No dispone de modo thinking, visión, audio ni capacidades agénticas.
+- Capacidades multilingües dependientes del codificador CLIP de SDXL; no se documentan idiomas específicos en la información disponible.
 
 ## Casos de uso
 
-- Generacion rapida de imagenes en produccion: con solo 4 pasos y tiempos de aproximadamente 0,4 s por imagen en el hardware de evaluacion, es adecuado para pipelines que requieren throughput alto con baja latencia.
-- Despliegue en GPUs de consumo: la variante INT4 (3,77 GB) permite cargar el modelo en tarjetas con 8 GB de VRAM, ampliando el acceso a equipos no profesionales.
-- Prototipado en ComfyUI: al cargarse con el nodo nativo Load Checkpoint, se integra sin configuracion adicional en flujos de trabajo existentes de SDXL.
-- Servicios de generacion de imagenes bajo demanda: el menor peso del checkpoint reduce el tiempo de carga en arranques en frio de contenedores o instancias serverless.
-- Iteracion creativa con control de calidad: la variante INT8 ofrece una fidelidad cercana al FP16 (SSIM 0,956) para trabajos donde la calidad visual es prioritaria.
-- Investigacion sobre cuantizacion de modelos de difusion: sirve como referencia para comparar el impacto de INT8, INT6 e INT4 en la calidad de imagen con metricas objetivas.
-- Educacion y demos: el tamano reducido y la ejecucion en ComfyUI facilitan talleres y demostraciones en equipos modestos.
+- Generación de imágenes en GPUs de consumo: el checkpoint INT4 (3,77 GB) permite ejecutar SDXL-Lightning en tarjetas con 8 GB de VRAM, donde el FP16 de 6,94 GB resulta ajustado o inviable junto con el VAE y los CLIP.
+- Prototipado rápido en ComfyUI: al cargarse con el nodo estándar y generar en 4 pasos, sirve para iterar sobre prompts y flujos de trabajo sin necesidad de nodos personalizados ni instalaciones adicionales.
+- Producción de imágenes por lotes con throughput alto: los 4 pasos de Lightning reducen el tiempo por imagen, y la cuantización INT8 mantiene una fidelidad cercana al FP16 (SSIM medio 0,956) para pipelines que priorizan volumen.
+- Despliegue en servidores con múltiples instancias: el menor tamaño de los checkpoints INT6 e INT4 permite alojar varias copias del modelo en una sola GPU o repartirlas entre GPUs de gama media.
+- Integración en flujos de trabajo existentes de SDXL: al mantener la estructura de archivo único y el espacio latente de SDXL, se puede sustituir el checkpoint FP16 por una versión cuantizada sin reescribir el grafo de ComfyUI.
+- Evaluación comparativa de técnicas de cuantización: las métricas publicadas (coseno, SSIM, PSNR) y las comparativas visuales permiten medir el impacto de INT8/INT6/INT4 en tareas concretas antes de adoptar una cuantización en producción.
+- Generación de imágenes en entornos con restricciones de memoria: el VAE y los CLIP en FP16 añaden un coste fijo, pero la reducción del UNet libera VRAM para otros componentes del pipeline (por ejemplo, upscalers o controlnets).
 
 ## Benchmarks y rendimiento
 
-Metricas medidas sobre 8 prompts a 1024x1024 en ComfyUI v0.45.3, comparadas contra el checkpoint FP16 sin cuantizar (sdxl_lightning_4step.safetensors). Referencia BF16 sin cuantizar frente a FP16: coseno 0,99348, SSIM 0,94868, PSNR 32,76 dB.
+Métricas publicadas por el autor, medidas en una RTX PRO 6000 Blackwell de 96 GB con 8 prompts a 1024x1024 y comparadas contra el FP16 sin cuantizar (`sdxl_lightning_4step.safetensors`):
 
-| Nivel de precision | Coseno medio / minimo | SSIM medio / minimo | PSNR medio / minimo | Velocidad en caliente |
+| Nivel | Coseno medio / mínimo | SSIM medio / mínimo | PSNR medio / mínimo | Tiempo por imagen (warm) |
 |---|---|---|---|---|
-| INT8 ConvRot | 0,99498 / 0,98800 | 0,95632 / 0,91929 | 33,38 / 27,99 dB | 0,39 s/imagen |
-| INT6 ConvRot | 0,98989 / 0,95676 | 0,93520 / 0,84038 | 32,03 / 26,34 dB | 0,44 s/imagen |
-| INT4 ConvRot | 0,96818 / 0,93316 | 0,85894 / 0,78216 | 25,44 / 22,99 dB | 0,43 s/imagen |
+| FP16 (referencia) | ref | ref | ref | 0,15 s |
+| BF16 (referencia) | 0,99348 / 0,97744 | 0,94868 / 0,90096 | 32,76 / 29,26 dB | 0,15 s |
+| INT8 ConvRot | 0,99498 / 0,98800 | 0,95632 / 0,91929 | 33,38 / 27,99 dB | 0,39 s |
+| INT6 ConvRot | 0,98989 / 0,95676 | 0,93520 / 0,84038 | 32,03 / 26,34 dB | 0,44 s |
+| INT4 ConvRot | 0,96818 / 0,93316 | 0,85894 / 0,78216 | 25,44 / 22,99 dB | 0,43 s |
 
-No se han publicado resultados de benchmarks estandar de generacion de imagen (FID, CLIP score) en la informacion disponible.
+Observaciones: el INT8 iguala o supera ligeramente al BF16 en coseno y SSIM medios, probablemente por efecto de la rotación aplicada por ConvRot. El INT6 mantiene una degradación moderada, mientras que el INT4 muestra una caída clara de PSNR (25,44 dB frente a 32,76 dB del BF16) y de SSIM, lo que se traduce en artefactos visibles en las comparativas. El tiempo por imagen aumenta de 0,15 s a 0,39-0,44 s con la cuantización, un coste atribuible a las operaciones de de-cuantización de los kernels.
 
 ## Requisitos de hardware
 
-- VRAM estimada: INT8 aproximadamente 4,72 GB de pesos; INT6 aproximadamente 4,31 GB; INT4 aproximadamente 3,77 GB, mas el coste de activaciones y del VAE y codificadores en FP16.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para INT4; 10-12 GB para INT8 con margen.
-- Cabe en GPUs de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090.
-- Opciones de despliegue: ComfyUI (version 0.45.0 o superior) con kernels comfy-kitchen; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion).
-- Latencia y throughput: aproximadamente 0,39-0,44 s por imagen a 1024x1024 en el hardware de evaluacion del autor (modelo no especificado en la informacion disponible).
+- VRAM estimada: el UNet cuantizado ocupa entre 3,77 GB (INT4) y 4,72 GB (INT8); a ello hay que sumar el VAE y los dos CLIP en FP16, que en conjunto suponen varios GB adicionales. Como referencia, el checkpoint FP16 completo pesa 6,94 GB.
+- GPU recomendadas: RTX PRO 6000 Blackwell (usada en las mediciones del autor); cualquier GPU NVIDIA con soporte CUDA y drivers recientes para los kernels `comfy-kitchen`.
+- GPU de consumo: el INT4 (3,77 GB) es la opción más viable para tarjetas de 8 GB; el INT8 (4,72 GB) requiere al menos 10-12 GB de VRAM considerando el resto del pipeline. No se documenta soporte para GPUs AMD o Apple Silicon.
+- Opciones de despliegue: ComfyUI >= 0.45.0 con el nodo `Load Checkpoint` nativo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
+- Latencia y throughput: 0,39 s por imagen en INT8, 0,44 s en INT6 y 0,43 s en INT4, medidos en una RTX PRO 6000 Blackwell a 1024x1024 con 4 pasos. En GPUs de consumo el tiempo será sustancialmente mayor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad / velocidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Fidelidad / rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SDXL-Lightning-ConvRot (INT4/INT6/INT8) | no disponible | no aplica | SSIM 0,86-0,96; ~0,4 s/imagen | openrail++ | Hugging Face, ComfyUI |
-| ByteDance/SDXL-Lightning (FP16) | no disponible | no aplica | Referencia sin cuantizar; mayor peso (6,94 GB) | openrail++ | Hugging Face |
-| SUSSYEATING/SDXL-Turbo-ConvRot | no disponible | no aplica | no disponible | Stability AI Community License | Hugging Face |
-| SUSSYEATING/SDXL-Base-1.0-ConvRot | no disponible | no aplica | no disponible | Open RAIL++-M | Hugging Face |
+| SDXL-Lightning-ConvRot INT8 | no disponible | no aplica | SSIM 0,956; PSNR 33,38 dB; 0,39 s/img | Open RAIL++-M | Hugging Face (este repo) |
+| SDXL-Lightning FP16 (ByteDance) | no disponible | no aplica | Referencia; 0,15 s/img; 6,94 GB | Open RAIL++-M | Hugging Face |
+| SDXL-Base-1.0-ConvRot (SUSSYEATING) | no disponible | no aplica | No disponible en la información proporcionada | Open RAIL++-M | Hugging Face (repo relacionado) |
+| SDXL-Refiner-1.0-ConvRot (SUSSYEATING) | no disponible | no aplica | No disponible en la información proporcionada | Open RAIL++-M | Hugging Face (repo relacionado) |
+
+No se dispone de datos de benchmarks de otras alternativas cuantizadas de SDXL en la información proporcionada, por lo que la comparativa se limita a las variantes del propio autor y al modelo base.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT4 degrada de forma apreciable la calidad (SSIM medio 0,859, PSNR 25,44 dB), con minimos de SSIM 0,782; no es recomendable para produccion con alta exigencia visual.
-- La variante INT6 pierde fidelidad en el peor caso (SSIM minimo 0,840), aunque la media se mantiene alta.
-- Riesgo de artefactos y desviaciones en prompts complejos no cubiertos por los 8 prompts de evaluacion; las metricas son limitadas en alcance.
-- Sesgos conocidos: hereda los sesgos del modelo base SDXL y de sus datos de entrenamiento, no documentados en esta ficha.
-- Restricciones de licencia: Open RAIL++-M incluye clausulas de uso aceptable; es obligatorio redistribuir LICENSE.md y NOTICE con cualquier copia.
-- Dependencia de ComfyUI 0.45.0 o superior y de los kernels comfy-kitchen; no funciona en versiones anteriores ni en otros frameworks sin conversion.
-- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento textual.
-- Idiomas de prompt no documentados oficialmente.
+- El INT4 presenta una degradación notable: PSNR medio de 25,44 dB frente a 32,76 dB del BF16 y SSIM mínimo de 0,782, con artefactos visibles en las comparativas publicadas. No es recomendable para producción que exija alta fidelidad.
+- El INT6 pierde fidelidad de forma moderada (SSIM mínimo 0,840, PSNR mínimo 26,34 dB); aceptable para prototipado, pero conviene validar en el caso de uso concreto.
+- La cuantización aumenta el tiempo por imagen de 0,15 s a 0,39-0,44 s en la GPU de referencia, por el coste de las operaciones de de-cuantización.
+- Requiere ComfyUI >= 0.45.0, GPU CUDA y los kernels `comfy-kitchen`; no funciona en versiones anteriores ni en entornos sin CUDA.
+- Las capas lineales pequeñas incompatibles con los kernels `w6a8`/`w4a8` permanecen en INT8, por lo que el ahorro real de memoria puede ser ligeramente inferior al teórico.
+- Licencia Open RAIL++-M con restricciones de uso basadas en el anexo A: los usuarios deben cumplir las Use-Based Restrictions y redistribuir `LICENSE.md` y `NOTICE` con cualquier copia. El uso comercial está permitido sujeto a dichas restricciones.
+- No se documentan sesgos específicos ni tasas de alucinación; al ser un modelo de difusión, el riesgo principal es la generación de contenido no deseado o sesgado según el prompt y los datos de entrenamiento de SDXL.
+- No se especifican idiomas soportados; el comportamiento multilingüe depende del codificador CLIP de SDXL y no está validado en esta ficha.
+- El repositorio tiene 0 likes y 336 descargas en el momento de la consulta, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
-- [Hugging Face: SUSSYEATING/SDXL-Lightning-ConvRot](https://huggingface.co/SUSSYEATING/SDXL-Lightning-ConvRot)
-- [Modelo base: ByteDance/SDXL-Lightning](https://huggingface.co/ByteDance/SDXL-Lightning)
-- [SUSSYEATING/SDXL-Base-1.0-ConvRot](https://huggingface.co/SUSSYEATING/SDXL-Base-1.0-ConvRot)
-- [SUSSYEATING/SDXL-Refiner-1.0-ConvRot](https://huggingface.co/SUSSYEATING/SDXL-Refiner-1.0-ConvRot)
-- [SUSSYEATING/SDXL-Turbo-ConvRot](https://huggingface.co/SUSSYEATING/SDXL-Turbo-ConvRot)
+- Repositorio Hugging Face: https://huggingface.co/SUSSYEATING/SDXL-Lightning-ConvRot
+- Modelo base: https://huggingface.co/ByteDance/SDXL-Lightning
+- Repositorio relacionado SDXL-Base-1.0-ConvRot: https://huggingface.co/SUSSYEATING/SDXL-Base-1.0-ConvRot
+- Repositorio relacionado SDXL-Refiner-1.0-ConvRot: https://huggingface.co/SUSSYEATING/SDXL-Refiner-1.0-ConvRot
+- Licencia (Open RAIL++-M): https://huggingface.co/SUSSYEATING/SDXL-Lightning-ConvRot/blob/main/LICENSE.md
+- Aviso de atribución: https://huggingface.co/SUSSYEATING/SDXL-Lightning-ConvRot/blob/main/NOTICE
+- Métricas INT8: https://huggingface.co/SUSSYEATING/SDXL-Lightning-ConvRot/blob/main/metrics/sdxl_lightning_int8.json
+- Métricas INT6: https://huggingface.co/SUSSYEATING/SDXL-Lightning-ConvRot/blob/main/metrics/sdxl_lightning_int6.json
+- Métricas INT4: https://huggingface.co/SUSSYEATING/SDXL-Lightning-ConvRot/blob/main/metrics/sdxl_lightning_int4.json

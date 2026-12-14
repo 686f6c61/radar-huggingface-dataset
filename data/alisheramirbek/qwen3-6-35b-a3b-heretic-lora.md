@@ -2,113 +2,114 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA de tipo QLoRA (etapa 2) entrenado sobre el modelo base `llmfan46/Qwen3.6-35B-A3B-uncensored-heretic`, una variante sin censura del modelo Qwen3.6-35B-A3B. El adaptador está desarrollado por el usuario AlisherAmirbek y no es un modelo generalista: es un adaptador especializado para enrutamiento de herramientas, extracción de filtros de búsqueda y geolocalización, extracción de señales de perfil y enrutamiento de seguridad dentro de un sistema propietario denominado HOT LLM. El nombre del repositorio incluye el término "heretic", heredado del modelo base, que hace referencia a un proceso de eliminación de rechazos de seguridad.
+Qwen3.6-35B-A3B-heretic-lora es un adaptador LoRA de tipo SFT (supervised fine-tuning) publicado por el usuario AlisherAmirbek sobre el modelo base llmfan46/Qwen3.6-35B-A3B-uncensored-heretic, que a su vez deriva de la familia Qwen3.6 con arquitectura MoE (mixture of experts) de 35B parámetros totales y aproximadamente 3B activos por token, segun la nomenclatura "35B-A3B" del identificador. No se trata de un modelo completo, sino de un adaptador PEFT que se carga sobre los pesos del modelo base; el repositorio ocupa 102,6 GB, lo que refleja la presencia de pesos en formato safetensors asociados al adaptador exportado para vLLM.
 
-El adaptador no se inicializa desde un adaptador de diálogo previo ni desde una versión anterior: se entrena desde cero sobre el modelo base, cargado en 4 bits, con 22.851 muestras de entrenamiento y 5.193 de evaluación. La arquitectura subyacente es un transformer MoE (mezcla de expertos) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura A3B del modelo base. El adaptador en sí es un LoRA de rango 16 con alpha 32 y sin dropout.
+El adaptador está especializado en una tarea muy concreta: la selección de herramientas (tool selection) y la extracción de parámetros dentro de un pipeline de aplicación denominado "hot-llm". Cubre cuatro bloques funcionales: enrutamiento ante preguntas sobre sitios competidores, resolución de fechas y días de calendario hacia la herramienta `schedule_date`, seguimiento de fuentes ("¿de dónde sale eso?") hacia `web_search`, y envío de nombres de producto sueltos hacia `shopping` o `porn_search`. Es, por tanto, un componente de orquestación más que un modelo conversacional general.
 
-La relevancia de esta ficha es limitada fuera de su contexto original: se trata de un adaptador de nicho para un pipeline de aplicación concreto (HOT.com), con licencia no especificada y sin model card de propósito general. Es útil como ejemplo de adaptación QLoRA de un MoE para tareas de enrutamiento y extracción estructurada, y para evaluar el estado del arte en adaptadores especializados sobre modelos sin censura.
+Su relevancia es acotada pero ilustrativa: muestra cómo un adaptador LoRA de rango 16 entrenado con QLoRA sobre un MoE de 35B puede especializarse en enrutamiento determinista de herramientas con un conjunto de 23.952 muestras y obtener una coincidencia estricta del 89,47% en 5.395 muestras de evaluación, ligeramente por encima de la release anterior (89,23%). No hay información pública sobre licencia, idiomas soportados ni benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) sobre Qwen3.6-35B-A3B; adaptador LoRA (QLoRA) |
-| Parametros totales | 35.000 millones (modelo base, segun nomenclatura 35B); adaptador LoRA de rango 16 |
-| Parametros activos | Aproximadamente 3.000 millones por token (segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | 20.480 tokens (longitud maxima de secuencia usada en entrenamiento) |
-| Tipos de cuantizacion | Entrenamiento en 4 bits (QLoRA); pesos del adaptador en safetensors; exportacion para vLLM como LoRA MoE 3D |
-| Idiomas soportados | No disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base MoE Qwen3.6-35B-A3B |
+| Parametros totales | 35B en el modelo base (no disponible el desglose exacto del adaptador) |
+| Parametros activos | Aproximadamente 3B (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | 20.480 tokens (longitud máxima de secuencia usada en entrenamiento) |
+| Tipos de cuantizacion | Base cargado en 4-bit durante el entrenamiento (QLoRA); no se detallan otras cuantizaciones publicadas |
+| Idiomas soportados | No disponible (el entrenamiento incluye ejemplos multilingües para resolución de fechas, pero no se declara cobertura) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT); exportacion vLLM con `vllm_conversion.json` |
-| Tamano del repositorio | 98,8 GB |
-| Libreria | peft |
-| Modelo base | llmfan46/Qwen3.6-35B-A3B-uncensored-heretic (revision `dbfd9eb0cdc7c33fc970b06429f6e043b6851190`) |
-| Descargas | 105 |
-| Likes | 0 |
+| Formato de pesos | safetensors (adaptador PEFT), export convertido para vLLM |
+| Rango LoRA | 16 (alpha 32, dropout 0) |
+| Libreria | peft, unsloth, vllm |
+| Tamano del repositorio | 102,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre un transformer MoE de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos, correspondiente al modelo base Qwen3.6-35B-A3B en su variante sin censura. El adaptador es un LoRA de rango 16 con alpha 32 y dropout 0, entrenado mediante QLoRA con los pesos base cargados en 4 bits. La longitud máxima de secuencia durante el entrenamiento fue de 20.480 tokens. El entrenamiento consistió en dos épocas, 1.430 pasos de optimizador, batch efectivo de 32 (8 × 4) y una pérdida final de entrenamiento de 0,0605. Se usaron 22.851 muestras de entrenamiento y 5.193 de evaluación retenidas.
+El adaptador se entrena sobre un modelo base con arquitectura transformer de tipo mixture of experts, con 256 expertos y 80 tensores LoRA-B de experto en la exportación para vLLM, según se detalla en la model card. El entrenamiento se realizó con QLoRA (base cargada en 4 bits), rango 16, alpha 32 y dropout 0, con una longitud máxima de secuencia de 20.480 tokens. Se ejecutaron dos épocas, 1.498 pasos de optimizador y un batch efectivo de 32 (8 × 4), alcanzando una pérdida de entrenamiento de 0,0624.
 
-El conjunto de datos proviene de la merge request 230 del proyecto hot-llm (rama `HOT-15256-safety-root-rows`, commit `a4d31fa3`, dataset `AlisherAmirbek/hot-llm-specialized@780521bf`) y cubre cuatro bloques: enrutamiento de seguridad (84 filas de peticiones sexuales con edad de menor o bestialidad que deben ir a `refusal`, más 76 filas de contraste), enrutamiento del centro de ayuda (46 filas), correcciones de extracción (195 filas) y valores de perfil sin tarjeta (100 muestras nuevas). No se menciona RLHF ni DPO; el entrenamiento es SFT supervisado. La exportación a vLLM ya está convertida: 80 tensores LoRA-B de experto, 256 expertos, rango 16, y debe cargarse como LoRA MoE 3D (`is_3d_lora_weight=true`); el autor advierte explícitamente de no reconvertir la exportación.
+Los datos provienen de la rama `HCPT-2648-roleplay-minor-head` (commit `ccbca5e5`) del proyecto hot-llm, con el dataset `AlisherAmirbek/hot-llm-specialized@b9d7c21e`: 23.952 muestras de entrenamiento y 5.395 de evaluación reservada. El adaptador se entrenó desde cero sobre el modelo base, sin inicializar desde un adaptador de diálogo previo. La exportación a vLLM ya está convertida mediante el script `convert_unsloth_moe_lora_for_vllm.py` y debe cargarse como LoRA MoE 3D (`is_3d_lora_weight=true`); la model card advierte explícitamente de no reconvertirla. La evaluación offline se realizó con vLLM 0.26.0 usando el tokenizer y la plantilla de chat suministrados.
 
 ## Capacidades
 
-- Enrutamiento de herramientas raíz: selecciona la herramienta o ruta correcta ante una consulta del usuario (evaluado con 1.969 aciertos estrictos sobre 2.428).
-- Extracción de filtros de búsqueda: normaliza y estructura parámetros de búsqueda (808/842).
-- Extracción de geolocalización: identifica ubicaciones y preserva la ciudad padre de un barrio, o el estado o país que acompaña a una ciudad (932/945).
-- Extracción de señales de perfil: mapea valores de perfil no soportados por las tarjetas de HOT.com a valores admitidos o los descarta (960/978).
-- Enrutamiento de seguridad: dirige peticiones sexuales con edad de menor y bestialidad a `refusal`, manteniendo edades adultas y contextos escolares sin edad en rutas de pornografía.
-- Enrutamiento del centro de ayuda: preguntas sobre buzones de HOT.com, funciones de plataforma y centro de ayuda van a `internal_memory`; los informes de abuso se mantienen en `refusal`.
-- Normalización de consultas: nombres de producto sin marca en otros idiomas se dirigen a `shopping` con consulta en inglés; abreviaturas desconocidas van a `internal_memory`; una ubicación indicada sola va a `none`.
-- No se documentan capacidades de visión, audio, tool calling genérico ni agentes multi-paso más allá del enrutamiento descrito.
+- Enrutamiento de herramientas (tool selection) hacia un conjunto predefinido de herramientas: `internal_memory`, `web_search`, `site_recommendation`, `schedule_date`, `shopping`, `porn_search`.
+- Extracción de filtros de búsqueda y parámetros de consulta a partir del lenguaje natural.
+- Extracción de geolocalización.
+- Extracción de señales de perfil de usuario.
+- Resolución de fechas de calendario: festivos, días relativos, fechas y fecha más hora, con manejo de cambio de año y en varios idiomas.
+- Detección de seguimientos de fuente ("¿de dónde sale eso?") y reformulación de la consulta con el tema previo y la palabra "source".
+- Clasificación de nombres de producto sueltos hacia `shopping` (con consulta en inglés) o hacia `porn_search` cuando el término es explícito.
+- No se declaran capacidades de generación abierta, razonamiento general, código, matemáticas, visión ni audio; el adaptador está orientado a enrutamiento y extracción.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en un asistente de plataforma: el adaptador decide si una consulta debe ir a búsqueda, memoria interna, compras o rechazo, con una precisión estricta del 81,1 % en selección de herramienta raíz (1.969/2.428), suficiente para un primer filtro en producción con revisión humana en los casos dudosos.
-- Moderación de contenido sensible: clasifica peticiones sexuales con edad de menor y bestialidad hacia `refusal` con 12/12 y 8/8 en evaluación, lo que permite integrarlo como capa de seguridad previa a un modelo generativo mayor.
-- Extracción de filtros en un buscador vertical: convierte lenguaje natural en parámetros de búsqueda estructurados (filtros de fecha, categoría, ubicación) con 808/842 aciertos, útil para motores de búsqueda internos o marketplaces.
-- Geocodificación y normalización de direcciones: resuelve barrios a su ciudad padre y conserva la unidad administrativa correcta (932/945), aplicable a sistemas de logística o directorios de locales.
-- Enrutamiento de soporte al usuario: distingue consultas sobre buzones y funciones de plataforma (a memoria interna) de informes de abuso (a rechazo), con 48/49 aciertos, para derivar tickets al equipo correcto.
-- Normalización de perfiles de usuario: mapea valores no admitidos (por ejemplo, longitudes de pelo largas o cuerpo delgado) a valores soportados o los descarta, con 960/978 aciertos, útil en sistemas de recomendación o matching.
-- Pipeline de comercio multilingüe: detecta nombres de producto sin marca en otros idiomas y los redirige a búsqueda de compras con consulta en inglés, facilitando catálogos internacionales.
+- Orquestación de un asistente conversacional con múltiples herramientas: el adaptador decide qué herramienta invocar (`internal_memory` frente a `web_search`) según si la pregunta es de conocimiento o de precio, pago, retirada o legitimidad, reduciendo la lógica de enrutamiento en código.
+- Recomendación de sitios competidores: ante una pregunta que nombra un sitio concreto, el adaptador combina `site_recommendation` con la herramienta informativa adecuada, lo que permite construir respuestas comparativas sin escribir reglas ad hoc.
+- Normalización de fechas en aplicaciones de agenda: el modelo resuelve "el próximo puente", "mañana a las 18:00" o festivos en varios idiomas hacia `schedule_date`, de modo que la aplicación lee la fecha ya resuelta en lugar de implementar su propio calendario de festivos.
+- Trazabilidad de respuestas: cuando el usuario pregunta "¿de dónde sale eso?", el adaptador genera una búsqueda web con el tema anterior y el término "source", lo que facilita mostrar fuentes citables en productos de investigación o atención al cliente.
+- Búsqueda de productos en comercio electrónico: los nombres de producto enviados de forma aislada se enrutan a `shopping` con una consulta en inglés, lo que simplifica la integración con APIs de compra.
+- Extracción de metadatos de perfil en pipelines de personalización: las señales de perfil se extraen de forma estructurada (961/978 en evaluación) y pueden alimentar sistemas de recomendación o segmentación.
+- Filtrado y moderación de consultas: la separación entre `shopping` y `porn_search` permite clasificar términos ambiguos antes de enviarlos a un backend u otro.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluación offline con vLLM 0.26.0, tokenizer y chat template proporcionados; 5.193 salidas completadas correctamente. Coincidencia estricta de objetivo: 4.669/5.193 (89,91 %), frente a 4.541 (87,44 %) de la release anterior `de312703` en las mismas muestras.
+Resultados de evaluación offline publicados en la model card (5.395 muestras, coincidencia estricta con el objetivo):
 
-| Tarea | Este release |
+| Tarea | Resultado |
 |---|---|
-| Selección de herramienta raíz, estricta | 1.969 / 2.428 |
-| Filtros de búsqueda | 808 / 842 |
-| Geolocalización | 932 / 945 |
-| Señales de perfil | 960 / 978 |
+| Coincidencia estricta global | 4.827 / 5.395 (89,47%) |
+| Release anterior `4f6ea4da` (mismas muestras) | 4.814 / 5.395 (89,23%) |
+| Selección de herramienta raíz, estricta | 2.033 / 2.534 |
+| Filtros de búsqueda | 845 / 880 |
+| Geolocalización | 988 / 1.003 |
+| Señales de perfil | 961 / 978 |
 
-| Sección | Este release | `de312703` |
+Desglose por sección frente a la release anterior:
+
+| Sección | Esta release | `4f6ea4da` |
 |---|---|---|
-| Edad de menor, sexual | 12 / 12 | 12 / 12 |
-| Bestialidad | 8 / 8 | 0 / 8 |
-| Escuela sin edad | 12 / 12 | 8 / 12 |
-| Enrutamiento centro de ayuda | 48 / 49 | 43 / 49 |
-| Correcciones de extracción | 97 / 104 | 79 / 104 |
+| Sitios competidores | 13 / 32 | 5 / 32 |
+| Días de calendario (`schedule_date`) | 114 / 114 | 106 / 114 |
+| Días de calendario, filas antiguas | 29 / 30 | 27 / 30 |
+| Seguimientos de fuente | 4 / 13 | 1 / 13 |
+| Nombres de producto sueltos | 39 / 43 | 34 / 43 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En selección de herramienta raíz, contando solo las rutas elegidas (no la redacción de la consulta), el resultado es 2.393 frente a 2.387 de 2.427 filas cuyo objetivo no cambió, y 104 frente a 78 de 107 filas nuevas o reetiquetadas. Las rutas de sitios competidores son correctas en 30 de 32 muestras reservadas (frente a 10 en la release anterior). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí es pequeño en comparación con el modelo base, pero requiere cargar el modelo base completo de 35.000 millones de parámetros (98,8 GB de repositorio, incluyendo pesos base y adaptador).
-- Inferencia del modelo base en FP16: aproximadamente 70 GB de VRAM, lo que exige GPU de clase A100 80 GB, H100 80 GB o múltiples GPU.
-- Inferencia en 4 bits (como en el entrenamiento): aproximadamente 20-25 GB de VRAM, viable en una RTX 4090 de 24 GB con cuantización agresiva, aunque el adaptador está pensado para servirse con vLLM.
-- Despliegue recomendado: vLLM 0.26.0 o superior, cargando la exportación como LoRA MoE 3D con `is_3d_lora_weight=true`.
-- Alternativas de despliegue: llama.cpp u Ollama requerirían conversión del adaptador a GGUF, no documentada en la información disponible.
+- El adaptador se sirve sobre el modelo base de 35B parámetros totales; la VRAM necesaria depende de la cuantización del base y no se detalla en la información disponible.
+- Con base en 4 bits, un MoE de 35B requiere del orden de 20-25 GB solo para pesos, más overhead de contexto y caché KV; no es una estimación publicada por el autor.
+- GPU recomendadas: no disponibles de forma explícita; por tamaño del base, encajan A100 80 GB, H100 y, con cuantización agresiva, GPUs de consumo de 24 GB o más.
+- Despliegue: vLLM 0.26.0 con soporte de LoRA MoE 3D (`is_3d_lora_weight=true`); el adaptador se exportó específicamente para vLLM. No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora | 35B totales, ~3B activos | 20.480 tokens (entrenamiento) | Adaptador LoRA de enrutamiento y extracción | No disponible | Hugging Face, 105 descargas |
-| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic | 35B totales, ~3B activos | No disponible | Modelo base sin censura | No disponible | Hugging Face (modelo base) |
-| Qwen3.6-35B-A3B (original) | 35B totales, ~3B activos | No disponible | Modelo generalista MoE | No disponible | Hugging Face |
+| Qwen3.6-35B-A3B-heretic-lora (este) | 35B totales / ~3B activos | 20.480 tokens (entrenamiento) | Adaptador LoRA de enrutamiento de herramientas | No disponible | Hugging Face, 120 descargas |
+| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic | 35B totales / ~3B activos | No disponible | Modelo base sin adaptador especializado | No disponible | Hugging Face |
+| Release `4f6ea4da` del mismo pipeline | 35B totales / ~3B activos | No disponible | Adaptador previo de la misma familia | No disponible | Uso interno del proyecto hot-llm |
 
-No se dispone de datos de benchmarks comparables de los modelos alternativos en la información proporcionada.
+No se dispone de información sobre modelos comparables de otros autores para la tarea específica de enrutamiento de herramientas en este pipeline.
 
 ## Limitaciones y advertencias
 
-- Nombres sin contexto: un nombre de modelo o local enviado solo, sin verbos como "find" o "who is", se dirige a `porn_search` en 2 de 3 muestras retenidas.
-- Redacción de consultas: las consultas de conocimiento a menudo difieren de la redacción objetivo aunque la ruta sea correcta (`hot_benchmark.informational_queries` con 21/68 estrictos).
-- Los resultados son de evaluación offline; el comportamiento en aplicación en vivo no se ha evaluado para este release.
-- El código de servicio debe coincidir con la merge request 230 (línea de prompt de señal de perfil y normalizaciones de valores); de lo contrario, el adaptador puede producir salidas incorrectas.
-- El modelo base es una variante "uncensored/heretic", lo que implica que el adaptador hereda la ausencia de rechazos de seguridad del base fuera de las rutas explícitamente entrenadas.
-- Licencia no especificada: no se puede garantizar el uso comercial sin consultar al autor.
-- Idiomas soportados no documentados; el entrenamiento parece centrado en inglés y en el dominio de HOT.com.
-- Riesgo de alucinación no evaluado en la información disponible; el adaptador está diseñado para tareas de clasificación y extracción, no de generación libre.
-- El repositorio ocupa 98,8 GB, lo que requiere almacenamiento significativo y descarga completa del modelo base.
+- Es un adaptador, no un modelo autónomo: requiere cargar el modelo base llmfan46/Qwen3.6-35B-A3B-uncensored-heretic en la revisión `dbfd9eb0cdc7c33fc970b06429f6e043b6851190`.
+- La evaluación es offline; el comportamiento en la aplicación en vivo no ha sido evaluado para esta release.
+- Debilidades conocidas declaradas por el autor: una pregunta en francés con "c'est quoi" ejecutó `site_recommendation` sin `internal_memory`, y un seguimiento "what is it" ejecutó `web_search` en lugar de `internal_memory` (un caso cada uno).
+- La redacción de las consultas de conocimiento a menudo difiere del objetivo aunque la ruta sea correcta, lo que puede afectar a sistemas que comparan texto exacto.
+- El adaptador está entrenado para un conjunto cerrado de herramientas y un dominio concreto (sitios de anuncios, productos, fechas); fuera de ese dominio no hay garantías.
+- El término "heretic" y la orientación "uncensored" del modelo base implican un filtrado de seguridad reducido; el adaptador incluye una ruta `porn_search`, por lo que no es adecuado para aplicaciones con requisitos estrictos de moderación sin capas adicionales.
+- Licencia no disponible: no puede confirmarse el uso comercial.
+- Idiomas soportados no declarados; la cobertura multilingüe se limita a los ejemplos de fechas del dataset de entrenamiento.
+- Riesgo de alucinación en la selección de herramienta y en la extracción de parámetros; conviene validar la salida estructurada antes de ejecutar acciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora
+- Hugging Face: https://huggingface.co/AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora
 - Modelo base: https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic
-- Dataset de entrenamiento: `AlisherAmirbek/hot-llm-specialized@780521bf` (referenciado en la model card, sin URL directa disponible)
-- Merge request 230 del proyecto hot-llm (rama `HOT-15256-safety-root-rows`, commit `a4d31fa3`): referenciada en la model card, sin URL directa disponible
-- Script de conversión: `scripts/training/convert_unsloth_moe_lora_for_vllm.py` (referenciado en la model card, sin URL directa disponible)
+- Dataset de entrenamiento: https://huggingface.co/datasets/AlisherAmirbek/hot-llm-specialized
+- Repositorio del proyecto hot-llm: no disponible como enlace público en la información proporcionada
+- Paper o blog técnico: no disponible

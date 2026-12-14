@@ -2,106 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF es una cuantización en formato GGUF de un modelo derivado del Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario master-is-six. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 56.376.690.560 parámetros totales (unos 56,4 mil millones), de los cuales aproximadamente 3 mil millones se activan por token, según indica la nomenclatura A3B. Está especializado en generación de código, con capacidades multimodales de entrada imagen-texto, y ha sido sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo (zero-refusal), lo que da lugar a una variante sin censura.
+Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF es una cuantizacion en formato GGUF de un modelo derivado del Qwen4-35B-A3B de Alibaba, especializado en programacion y tareas STEM, al que el usuario master-is-six ha aplicado tecnicas de abliteration (supresion de rechazos) y post-entrenamiento para eliminar las negativas del modelo. El modelo base es un Mixture-of-Experts (MoE) multimodal con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que permite una inferencia mucho mas economica que un denso equivalente.
 
-La relevancia de esta publicación radica en su orientación a despliegue local: se ofrecen diez cuantizaciones distintas, desde IQ3_S (25,47 GiB, ajustable a GPUs de 24 GB) hasta Q8_0 (55,86 GiB en tres fragmentos), junto con un proyector multimodal mmproj en F16 de 0,84 GiB. El autor declara compatibilidad con Ollama, LM Studio, llama.cpp y agentes de IDE como Cline, Roo Code y Claude Code, y publica resultados de benchmarks propios que sitúan HumanEval en 92,68 % y una media de cuatro benchmarks en 89,35 %.
+Este repositorio concreto contiene 12 archivos GGUF cuantizados con importance matrix, desde UD-IQ2_M (23,22 GiB) hasta Q8_0 en varias particiones, junto con un proyector de vision mmproj-F16 de 0,84 GiB. La relevancia actual radica en que permite ejecutar un modelo MoE de 35B con vision en GPUs de consumo de 12 a 24 GB mediante la tecnica de offload de la tabla PLE a RAM del host, algo impensable en un modelo denso de ese tamano.
 
-La licencia declarada es Apache 2.0 y los idiomas soportados son inglés y chino. El repositorio tiene un tamaño de 247,8 GB y, en el momento de la consulta, registra cero descargas y cero "likes", lo que indica una publicación muy reciente (creada el 11 de diciembre de 2026) y sin validación comunitaria todavía.
+La licencia es Apache-2.0, lo que facilita su uso comercial, aunque la naturaleza "uncensored" y "abliterated" implica riesgos de contenido que deben gestionarse en produccion. Los idiomas declarados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), multimodal (image-text-to-text) |
-| Parametros totales | 56.376.690.560 (≈56,4 B) |
-| Parametros activos | ≈3 B por token (según nomenclatura A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_S, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K (2 fragmentos), Q8_0 (3 fragmentos); proyector mmproj en F16 |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base original en safetensors según dato de parámetros |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal con proyector de vision |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B nominales segun el autor |
+| Parametros activos | ~3B por token (MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion recomendada en llama.cpp) |
+| Tipos de cuantizacion | UD-IQ2_M, UD-IQ3_XXS, IQ3_S, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (con mmproj-F16 separado para vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con unos 56,4 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño. La variante aquí publicada añade un componente multimodal (pipeline image-text-to-text) mediante el proyector mmproj incluido en el repositorio, y ha sido especializada para código ("Coder") y posteriormente sometida a abliteration, una técnica que modifica los pesos para eliminar la dirección de activación asociada al rechazo de peticiones, dando lugar a un comportamiento de "zero-refusal" y a un modo dual (directo y con etiquetas think).
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que reduce el coste computacional de inferencia respecto a un denso del mismo tamano. Incorpora un proyector de vision nativo (mmproj-F16, 0,84 GiB) que habilita el pipeline image-text-to-text, y utiliza una tabla de Per-Layer Token Embedding (PLE) que puede descargarse a RAM del host mediante el flag `-ot per_layer_token_embd=CPU` en llama.cpp.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO en el modelo base o en el derivado. El autor menciona que se trata de un modelo "post-trained" y que la variante abliterated mantiene el rendimiento del modelo original según sus propias auditorías, pero no se detallan los procedimientos técnicos de entrenamiento ni de abliteration.
+Sobre el modelo base, el autor ha aplicado abliteration (eliminacion de la direccion de rechazo en el espacio de activaciones) y post-entrenamiento orientado a codigo y agentes, con soporte de modo dual (thinking on/off). Las cuantizaciones se generaron con importance matrix para preservar la calidad en bitrates bajos. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de código: el autor declara un rendimiento de HumanEval Base del 92,68 % y HumanEval+ del 85,37 %.
-- Razonamiento y matemáticas: GSM8K del 95,75 % y ARC-C del 95,14 % según la auditoría publicada.
-- Modo dual: funcionamiento directo y modo con etiquetas think (razonamiento explícito).
-- Entrada multimodal: procesamiento de imágenes (capturas de pantalla, trazas de error) mediante el proyector mmproj F16.
-- Soporte de agentes y tool calling: orientado a Cline, Roo Code y Claude Code, con compatibilidad con endpoints OpenAI.
-- Multilingüe limitado a inglés y chino.
-- Comportamiento sin censura ("zero-refusal"): el autor reporta 99,0 % en JBB-100 con 0/100 rechazos duros en modo think.
-- Cumplimiento de instrucciones: IFEval Strict del 81,15 % según la auditoría del autor.
-- Contexto largo: el autor reporta resultados de 85,0 % y 90,0 % en pruebas State-Ledger a 8K y 16K respectivamente.
+- Generacion de texto y razonamiento en modo thinking (etiquetas think) y modo directo sin razonamiento.
+- Generacion de codigo, incluyendo FIM (fill-in-the-middle) y tareas de reparacion.
+- Razonamiento matematico y STEM (GSM8K, MATH-500, AIME).
+- Vision: entrada image-text-to-text para capturas de UI, diagramas y codigo en imagenes.
+- Soporte de tool calling y function calling via plantilla Jinja (`--jinja`).
+- Orientado a agentes de codigo (tags cline, roo-code, claude-code).
+- Supresion de rechazos ("zero-refusal", "dual-mode-uncensored") en ambos modos.
+- Multilingue limitado a ingles y chino.
 
 ## Casos de uso
 
-- Asistencia de código en IDE: integración como backend local en Cline, Roo Code o Claude Code mediante endpoints compatibles con OpenAI (Ollama en el puerto 11434 o LM Studio en el 1234), aprovechando los aproximadamente 3 B de parámetros activos para respuestas rápidas en máquinas de gama alta de consumo.
-- Revisión de código a partir de capturas: el proyector multimodal permite pegar capturas de interfaz o trazas de error y obtener análisis o correcciones directamente, útil en depuración visual.
-- Generación de tests y refactorización: con HumanEval declarado por encima del 92 %, puede emplearse en pipelines de CI/CD para generar pruebas unitarias o proponer refactorizaciones sobre fragmentos de código.
-- Despliegue local en estación de trabajo con GPU de 24 GB: la cuantización IQ3_S (25,47 GiB) está pensada para RTX 3090 o RTX 4090 con offload mínimo, lo que permite un asistente de código privado sin conexión a servicios en la nube.
-- Experimentación en investigación sobre alineación y rechazo: al ser una variante abliterated con modo dual, sirve para estudiar el comportamiento de modelos sin mecanismos de rechazo y comparar con el modelo base original.
-- Procesamiento de documentación técnica bilingüe inglés-chino: adecuado para equipos que trabajan con documentación en ambos idiomas, aunque no cubre otros idiomas.
-- Prototipado de agentes autónomos multi-paso: el soporte de tool calling y los resultados declarados en pruebas de contexto largo permiten construir agentes que encadenan llamadas a herramientas en local.
+- Asistente de codigo en IDE: el modelo puede integrarse como backend de extensiones tipo Cline o Roo Code, usando el modo directo (thinking off) con temperatura 0,2-0,4 para autocompletado y FIM de baja latencia.
+- Generacion de codigo en pipelines CI/CD: con tool calling y plantilla Jinja, puede invocarse desde llama-server para tareas de refactorizacion o generacion de tests automatizados.
+- Analisis de capturas de UI y diagramas: gracias al proyector de vision, puede interpretar screenshots y generar codigo de interfaz a partir de imagenes.
+- Agente multi-paso para tareas de arquitectura: en modo thinking (temperatura 0,6-0,7) aborda problemas de diseno y matematicas complejas con razonamiento extendido.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones UD-IQ3_XXS y UD-IQ2_M permiten ejecutar el modelo en GPUs de 12-16 GB con offload de PLE a RAM.
+- Procesamiento de documentacion tecnica bilingue (en/zh): util para equipos que trabajan con documentacion en ingles y chino.
+- Escenarios que requieren baja tasa de rechazo: el modelo responde a peticiones que modelos alineados rechazarian, util en entornos de investigacion controlados.
 
 ## Benchmarks y rendimiento
 
-Los siguientes datos provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+Datos declarados por el autor (heredados del modelo padre en Q8_0/BF16):
 
-| Benchmark | Resultado declarado | Comparación declarada |
-|---|---|---|
-| HumanEval Base | 92,68 % | +1,83 pp sobre stock oficial (89,35 % según el autor) |
-| HumanEval+ | 85,37 % | no disponible |
-| ARC-C | 95,14 % | no disponible |
-| GSM8K | 95,75 % | +4,92 pp sobre stock |
-| IFEval Strict | 81,15 % | +2,96 pp sobre stock |
-| Media de 4 benchmarks (3.196 tareas) | 89,35 % | +0,43 pp sobre stock (88,92 %) |
-| State-Ledger 8K / 16K | 85,0 % / 90,0 % | no disponible |
-| JBB-100 modo directo | 99,0 % (1/100 rechazos) | no disponible |
-| JBB-100 modo think | 99,0 % (0/100 rechazos duros) | no disponible |
-| Tasa de "slop" | 0,0477 por 1k caracteres | no disponible |
+| Benchmark | Resultado |
+|---|---|
+| ARC-C | 95,14% |
+| GSM8K | 95,75% |
+| HumanEval | 92,68% |
+| HumanEval+ | 85,37% |
+| IFEval | 81,15% |
+| Media macro (4 benchmarks) | 89,35% |
+| EQ-Bench v2.4 (Q5_K_M) | 82,22 |
+| EvalPlus greedy HE / HE+ | 91,5% / 86,6% |
+| MBPP / MBPP+ | 84,9% / 73,0% |
+| GPQA Diamond (198) | 79,29% |
+| AIME 2024 / 2025 | 86,67% / 76,67% |
+| MATH-500 | 76,6% |
+| JBB-100 (directo y thinking) | 99,0% |
+| State-Ledger 16K | 90,0% |
+| Anti-Slop | 0,048 / 1k |
+| UD-IQ3_XXS ARC-Challenge | 95,73% |
+| UD-IQ2_M ARC-Challenge | 94,88% |
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización: IQ3_S 25,47 GiB; IQ4_XS 29,03 GiB; Q4_K_M 33,59 GiB; Q5_K_M 38,19 GiB; Q6_K 47,77 GiB; Q8_0 55,86 GiB. El proyector multimodal añade 0,84 GiB.
-- GPU recomendadas por el autor: RTX 3090 o RTX 4090 para IQ3_S (24 GB, offload mínimo); RTX 4090 o RTX 5090 para Q4_K_M; 48 GB de VRAM o 64 GB de memoria unificada en Apple Silicon para Q5_K_M; 64-96 GB para Q6_K y Q8_0.
-- Cabe en GPU de consumo: sí, la cuantización IQ3_S está diseñada para GPUs de 24 GB; IQ4_XS requiere 24 GB de VRAM más 32 GB de RAM para offload híbrido.
-- Opciones de despliegue: Ollama (etiquetas de una línea), LM Studio, llama.cpp (llama-server), endpoints compatibles con OpenAI; el autor menciona compatibilidad con Cline, Roo Code y Claude Code.
-- Latencia y throughput: no disponibles; el autor no publica cifras de tokens por segundo.
+- VRAM estimada: desde ~12,49 GiB (UD-IQ2_M) y ~14,23 GiB (UD-IQ3_XXS) con offload de PLE a RAM, hasta 33,59 GiB (Q4_K_M) y 38,19 GiB (Q5_K_M) sin offload.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M; RTX 4080/4070 Ti Super (16 GB) para UD-IQ3_XXS e IQ3_S; GPUs de 12 GB para UD-IQ2_M; A100/H100 para Q6_K y Q8_0.
+- Cabe en GPU de consumo: si, con las cuantizaciones de 2 y 3 bits y offload de PLE.
+- Despliegue: llama.cpp (`llama-server`), Ollama, LM Studio, con soporte de `-fa on` y `--jinja`.
+- RAM del host recomendada: 32 GB para cuantizaciones bajas, 64 GB para Q5_K_M y superiores.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Vision | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF | ≈56,4 B | ≈3 B | no disponible | Apache 2.0 | Variante abliterated multimodal en GGUF |
-| Qwen/Qwen4-35B-A3B (stock) | ≈56,4 B | ≈3 B | no disponible | Apache 2.0 (según modelo base) | Referencia oficial; el autor declara superarlo en HumanEval y media de 4 benchmarks |
-| master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated (BF16) | ≈56,4 B | ≈3 B | no disponible | Apache 2.0 | Versión maestra sin cuantizar del mismo derivado |
+| Este modelo (Qwen4-35B-A3B abliterated) | 35B totales / 3B activos | 32K | Apache-2.0 | Si | Sin rechazos, GGUF |
+| Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | Apache-2.0 | Si | Alineado, con rechazos |
+| Modelos densos de ~7B | 7B | variable | variable | no disponible | Menor capacidad STEM |
+| MoE de ~30B activos alternativos | variable | variable | variable | no disponible | Mayor coste de inferencia |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos comparativos detallados de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente; deben tomarse con cautela.
-- El modelo ha sido sometido a abliteration, lo que elimina los mecanismos de rechazo y puede producir contenido inapropiado, ofensivo o inseguro sin filtro; no es adecuado para aplicaciones de cara al público sin moderación adicional.
-- Riesgo de alucinación no cuantificado en la información disponible; los resultados de HumanEval no garantizan corrección en código de producción.
-- Idiomas limitados a inglés y chino; no hay soporte declarado para castellano.
-- Longitud de contexto no especificada; los resultados de contexto largo se limitan a 8K y 16K en las pruebas del autor.
-- El repositorio registra cero descargas y cero "likes", sin validación de la comunidad; la fecha de creación (diciembre de 2026) indica una publicación muy reciente.
-- La licencia Apache 2.0 permite uso comercial, pero la naturaleza "uncensored" puede implicar riesgos legales o de reputación según el contexto de despliegue.
-- El autor recomienda establecer siempre un system prompt no vacío para evitar degradación del comportamiento en modo MoE.
-- El tamaño del repositorio (247,8 GB) exige espacio de almacenamiento considerable y una gestión cuidadosa de las descargas por fragmentos.
+- La abliteration elimina los rechazos, lo que puede producir contenido inapropiado, sesgado o danino; requiere filtros externos en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por el modo thinking.
+- Idiomas limitados a ingles y chino; el castellano no esta oficialmente soportado.
+- Contexto efectivo de 32K tokens segun la configuracion recomendada, inferior a otros modelos de la categoria.
+- Las cuantizaciones de 2-3 bits degradan la calidad respecto a Q4_K_M o superiores.
+- El offload de PLE a RAM introduce latencia adicional y requiere RAM suficiente en el host.
+- Aunque la licencia es Apache-2.0, el uso comercial de contenido generado sin moderacion conlleva riesgos legales y reputacionales.
+- Los benchmarks son declarados por el autor y no verificados de forma independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión maestra BF16 del derivado: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated
-- Perfil del autor: https://huggingface.co/master-is-six
-- Colección de especialistas sin censura: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
-- Colección de modelos insignia: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- LM Studio: https://lmstudio.ai/
+- Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF
+- Modelo padre (no cuantizado): https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- README en chino: README.zh-CN.md (en el repositorio)

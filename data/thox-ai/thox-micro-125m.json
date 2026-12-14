@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/thox-micro-125m",
   "created_at": "2026-07-28T01:04:03.000Z",
-  "updated_at": "2026-12-03T18:37:45.000Z",
+  "updated_at": "2026-12-13T14:49:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -19,16 +19,17 @@
     "gguf",
     "llama",
     "text-generation",
+    "llama.cpp",
+    "ollama",
+    "on-device",
     "thox",
+    "thoxmicro",
     "thox-ai",
     "thox-llm",
     "edge-ai",
-    "on-device",
     "from-scratch",
     "thoxos",
     "meshstack",
-    "thoxmicro",
-    "ollama",
     "local-first",
     "en",
     "license:apache-2.0",
@@ -41,7 +42,7 @@
   "trending_score": 0,
   "parameters": 123587328,
   "parameters_human": "123.6M",
-  "storage_bytes": 663191154,
+  "storage_bytes": 663388775,
   "storage_human": "663 MB",
   "context_length": 1024,
   "base_model": null,
@@ -60,9 +61,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Microsoft Copilot | Sign in",
-      "url": "https://copilot.com/?msockid=04688e45ab40658e34d99660aa226411",
-      "snippet": "Microsoft Copilot is AI built to help you get things done. Create, brainstorm, learn, and solve problems with AI chat that works across …Read more"
+      "title": "Keyboard shortcuts in Windows | Microsoft Support",
+      "url": "https://support.microsoft.com/en-us/accessibility/windows/keyboard-shortcuts-in-windows",
+      "snippet": "Learn how to navigate Windows using keyboard shortcuts. Explore a full list of taskbar, command prompt, and general Windows …Read more"
+    },
+    {
+      "title": "Best Shortcuts for PC Users | Microsoft Windows",
+      "url": "https://www.microsoft.com/en-us/windows/learning-center/best-shortcuts-for-pc-users-save-time-on-windows-11?msockid=0ac6530d971261fa1a1d4b2296ae60de",
+      "snippet": "Mar 3, 2026 · Learn essential keyboard shortcuts for Windows 11. Speed up tasks with everyday keys, snip shortcuts, multitasking …Read more"
     }
   ]
 }

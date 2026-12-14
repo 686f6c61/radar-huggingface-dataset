@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Gemma 4 12B IT NVFP4 es una versión cuantizada en formato NVFP4 (4 bits, esquema de punto flotante de NVIDIA) del modelo multimodal google/gemma-4-12B-it, publicada por Xylolabs. El modelo base es un transformer denso de aproximadamente 12.000 millones de parámetros con capacidad de entrada imagen-texto (pipeline image-text-to-text), orientado a conversación y despliegue en producción. Esta variante reduce el peso de los pesos a unos 8,25 GB frente a los ~24 GB en BF16, manteniendo la licencia Apache 2.0 del modelo original.
+Xylolabs/gemma-4-12B-it-NVFP4 es una versión cuantizada del modelo multimodal google/gemma-4-12B-it, publicada por Xylolabs. La cuantización emplea el formato NVFP4 (grupo de 16, FP4 E2M1) mediante ModelOpt y el algoritmo OBS/GPTQ, aplicado sobre 328 proyecciones lineales del modelo original. El resultado es un checkpoint de aproximadamente 8,25 GB que mantiene la pipeline image-text-to-text del modelo base, es decir, sigue aceptando entradas de imagen y texto para generar respuestas conversacionales.
 
-La relevancia de esta ficha está en que se trata de una cuantización de precisión mixta (W4A4) realizada con ModelOpt y una técnica propietaria de Xylolabs (Full-Hessian Block-OBS + GPTQ intra-bloque), que busca minimizar la pérdida de calidad frente a la referencia BF16. El autor publica métricas de divergencia KL y acuerdo top-1 sobre WikiText-2, un conjunto de chat y un conjunto held-out, lo que permite evaluar el coste de la cuantización con datos concretos.
+El interés de esta ficha reside en que permite ejecutar un modelo de 12B parámetros multimodales con un peso en disco notablemente reducido frente a BF16, manteniendo una fidelidad medida frente al original. La model card reporta métricas de divergencia KL y acuerdo top-1 frente a BF16 sobre WikiText-2, un conjunto de chat y un conjunto de texto retenido, lo que permite evaluar la pérdida de calidad introducida por la cuantización.
 
-Al ser una cuantización NVFP4, está pensada para hardware con soporte nativo de FP4 (principalmente GPUs NVIDIA Blackwell y posteriores); en otras arquitecturas puede no ser desplegable o requerir conversión previa. El repositorio es muy reciente (7 de diciembre de 2026) y no registra descargas ni interacciones, por lo que conviene tratarlo como un artefacto experimental.
+La licencia declarada es Apache 2.0. No se especifican en la información disponible los idiomas soportados, la longitud de contexto, el número exacto de parámetros ni los detalles del entrenamiento del modelo base, por lo que esos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (image-text-to-text), familia Gemma 4 |
-| Parametros totales | 11.959.730.224 (~12B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | transformer multimodal (image-text-to-text); detalles internos del modelo base no disponibles |
+| Parametros totales | no disponible (el nombre indica 12B; el recuento no esta verificado) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A4), 328 proyecciones lineales cuantizadas; repo de 8,25 GB |
+| Tipos de cuantizacion | NVFP4 (ModelOpt, grupo de 16, FP4 E2M1), W4A16; 328 proyecciones lineales cuantizadas con OBS/GPTQ |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers; tag 8-bit/modelopt) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base google/gemma-4-12B-it es un transformer denso de unos 12.000 millones de parámetros con codificador visual, capacitado para recibir imágenes y texto y generar texto (pipeline image-text-to-text). Esta variante no reentrena el modelo: aplica una cuantización post-entrenamiento de pesos y activaciones a 4 bits en formato NVFP4 sobre 328 proyecciones lineales, usando ModelOpt de NVIDIA junto con una implementación propia de Xylolabs (Full-Hessian Block-OBS combinado con GPTQ intra-bloque). El autor reporta que la reducción de MSE en modo Full-H respecto a RTN es del 0,00 %, es decir, sin mejora medible en ese indicador concreto.
+El modelo base es google/gemma-4-12B-it, un modelo multimodal de tipo image-text-to-text. Esta versión no reentrena el modelo: aplica cuantización post-entrenamiento sobre los pesos originales (commit 43c9d014). La cuantización cubre 328 proyecciones lineales y usa el esquema NVFP4 de ModelOpt con grupos de 16 elementos y formato FP4 E2M1, con activaciones en 16 bits (W4A16). El algoritmo de cuantización es OBS/GPTQ, que ajusta los pesos para minimizar el error de reconstrucción capa a capa.
 
-Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, fases de RLHF/DPO) no están incluidos en la información proporcionada y deben consultarse en la model card de google/gemma-4-12B-it. La model card de esta cuantización remite explícitamente a la ficha upstream para esa información.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. Tampoco se documentan innovaciones de arquitectura específicas más allá de lo que aporta el modelo original de Google. La model card únicamente detalla el proceso de conversión y cuantización, no el entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional (modelo instruct, sufijo -it).
-- Comprensión de imágenes y texto combinados (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales, extracción de información de capturas o documentos.
-- Razonamiento y respuesta multi-turno en formato chat.
-- Capacidades multilingües: no disponibles en la información proporcionada (heredadas del modelo base, sin detallar).
-- Tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Modo thinking explícito: no confirmado en la información disponible.
+- Generación de texto conversacional en formato instruct (sufijo -it del modelo base).
+- Procesamiento conjunto de imagen y texto (pipeline image-text-to-text): descripción de imágenes y respuesta a preguntas sobre contenido visual.
+- Razonamiento y respuesta multi-turno, heredado del modelo base.
+- Capacidades de código y matemáticas del modelo original (no cuantificadas de forma específica en la información disponible).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal: atención a usuarios que adjuntan imágenes (capturas de pantalla, fotos de producto, documentos escaneados) y esperan respuestas en lenguaje natural, aprovechando el pipeline image-text-to-text del modelo.
-- Extracción de datos de documentos visuales: procesar facturas, tickets o formularios en imagen y devolver campos estructurados en texto, con un coste de VRAM reducido gracias a los 8,25 GB de pesos NVFP4.
-- Moderación y descripción de contenido visual: generar descripciones o etiquetas de imágenes en pipelines de catalogación, con inferencia en GPUs Blackwell donde NVFP4 tiene soporte nativo.
-- Prototipado rápido en una sola GPU: al ocupar ~8,25 GB en pesos, permite probar un modelo de 12B multimodal en entornos con memoria limitada, comparando su salida con la referencia BF16 antes de pasar a producción.
-- Evaluación de cuantizaciones: servir como artefacto de referencia para medir la degradación (KL, top-1) frente a BF16 en tareas de chat y texto, usando las métricas publicadas por el autor.
-- Chatbot de soporte técnico con contexto de imágenes: interpretar errores mostrados en pantalla o diagramas enviados por el usuario y guiar la resolución paso a paso.
-- Investigación en eficiencia de inferencia: estudiar el comportamiento de W4A4 NVFP4 en un modelo multimodal denso de 12B y contrastarlo con otras cuantizaciones (GPTQ, AWQ, RTN).
+- Asistencia conversacional multimodal: el modelo puede recibir una imagen junto con una pregunta y devolver una respuesta en lenguaje natural, lo que lo hace adecuado para interfaces de chat que aceptan capturas, fotos o diagramas.
+- Descripción y etiquetado de imágenes a escala: al ocupar unos 8,25 GB en NVFP4, permite procesar lotes de imágenes en una sola GPU para generar descripciones o metadatos.
+- Extracción de información de documentos escaneados: combinando entrada visual y texto, puede responder preguntas sobre facturas, formularios o capturas de pantalla.
+- Prototipado en hardware con memoria limitada: la reducción de tamaño frente a BF16 facilita desplegar un modelo de 12B multimodal en GPUs de gama alta para consumo o en entornos de investigación con recursos acotados.
+- Evaluación de cuantización en pipelines de investigación: sirve como referencia para medir la degradación de calidad (KL, top-1) frente al modelo BF16 en tareas de texto y chat.
+- Despliegue en servicios de inferencia con transformers: al mantener el formato safetensors y la librería transformers, se integra en stacks existentes basados en PyTorch sin conversión adicional.
+- Base para ajuste fino ligero o evaluación comparativa: al ser un checkpoint cuantizado, puede usarse para comparar el comportamiento de un modelo multimodal cuantizado frente a su versión completa en tareas concretas.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor, medidas contra la referencia BF16 en GPU completa (control self-KL de 0,000000):
+La model card reporta métricas de fidelidad frente a BF16 medidas en NVIDIA H200 con PyTorch y transformers 5.27.0 (W4A16):
 
-| Metrica | Valor |
+| Metrica | WikiText-2 | Chat | Held-out |
+|---|---:|---:|---:|
+| KL divergence | 0.732602 | 0.593912 | 0.875730 |
+| Top-1 agreement | 68.25% | 73.14% | 66.28% |
+
+| Metrica adicional | Valor |
 |---|---|
-| Tamano | 8,25 GB |
-| WikiText-2 KL | 0,732602 |
-| WikiText-2 top-1 | 68,25 % |
-| Chat KL | 0,593912 |
-| Chat top-1 | 73,14 % |
-| Held-out KL | 0,875730 |
-| Held-out top-1 | 66,28 % |
+| Tamano del checkpoint | 8.25 GB |
 | Answer check | 7/7 |
-| W4A4 3-text mean KL | 1,5863 (frente a 2,6447 de "berkerdooo", rival citado por el autor) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para este checkpoint cuantizado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~8,25 GB solo para pesos en NVFP4; añadir overhead de activaciones, caché KV y codificador visual, por lo que conviene reservar 12-16 GB según longitud de contexto y resolución de imagen.
-- GPUs recomendadas: NVIDIA Blackwell (B100, B200, RTX 50xx) por soporte nativo de NVFP4; en arquitecturas anteriores (Hopper, Ada) el formato puede no ejecutarse de forma nativa y requerir conversión o kernels específicos.
-- ¿Cabe en GPU de consumo? Sí en términos de memoria (RTX 4090 con 24 GB, RTX 5090), siempre que el runtime soporte NVFP4; en GPUs sin soporte FP4 habrá que de-cuantizar o convertir.
-- Opciones de despliegue: transformers con versión que soporte google/gemma-4-12B-it; vLLM/TGI solo si incorporan kernels NVFP4; llama.cpp/Ollama requerirían conversión a GGUF, no disponible en el repo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el checkpoint ocupa 8,25 GB en disco; en memoria se requiere espacio adicional para activaciones, caché KV y overhead del runtime. Con cuantización W4A16, una estimación razonable es de 10-14 GB de VRAM para contexto moderado, aunque no se dispone de una cifra oficial.
+- GPU recomendadas: la model card cita NVIDIA H200 para las mediciones. Por tamaño, debería caber en GPUs con 16 GB o más de VRAM (por ejemplo, RTX 4080/4090, A100 40 GB, H100), aunque no se confirma oficialmente.
+- Cabe en GPU de consumo: probablemente sí en modelos con 16 GB o más, sujeto a verificación.
+- Opciones de despliegue: transformers (librería declarada). No se documenta soporte explícito para vLLM, llama.cpp, Ollama o TGI; el formato NVFP4 es específico de ModelOpt y requiere kernels compatibles.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs gemma-4-12B-it-NVFP4 | ~12B | no disponible | NVFP4 W4A4 | Apache 2.0 | Hugging Face (repo 8,25 GB) |
-| google/gemma-4-12B-it (BF16) | ~12B | no disponible | BF16 | Apache 2.0 | Hugging Face (referencia) |
-| Otras cuantizaciones del mismo base (GPTQ/AWQ/RTN) | ~12B | no disponible | 4-8 bits | Apache 2.0 (heredada) | Según autor; "berkerdooo" citado como rival W4A4 |
+| Xylolabs/gemma-4-12B-it-NVFP4 | 12B (no verificado) | no disponible | NVFP4 W4A16 | apache-2.0 | Hugging Face |
+| google/gemma-4-12B-it (BF16) | 12B (no verificado) | no disponible | BF16 | no disponible en esta ficha | Hugging Face |
+| Otras cuantizaciones del mismo base (GGUF, AWQ, GPTQ) | 12B (no verificado) | no disponible | varias | segun autor | no disponible |
 
-No se dispone de datos de benchmarks estándar para comparar rendimiento entre estas variantes más allá de las métricas KL y top-1 publicadas por el autor.
+No se dispone de datos de rendimiento de alternativas en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Cuantización W4A4 agresiva: la divergencia KL frente a BF16 no es nula (0,59-0,88 según conjunto), por lo que puede haber degradación en tareas sensibles a precisión.
-- El propio autor reporta 0,00 % de mejora en MSE Full-H respecto a RTN, lo que sugiere que la ventaja de la técnica propietaria no está demostrada en ese indicador.
-- Soporte de hardware restringido: NVFP4 requiere GPUs NVIDIA Blackwell o runtimes con kernels específicos; en otras plataformas el modelo puede no cargar o rendir peor.
-- Idiomas soportados no documentados en esta ficha; heredados del modelo base sin verificación.
-- Riesgo de alucinación inherente al modelo base, no mitigado por la cuantización.
-- Repositorio sin descargas ni validación comunitaria (0 descargas, 0 likes), publicado muy recientemente; tratar como experimental.
-- La licencia Apache 2.0 se declara en la model card, pero conviene verificar los términos del modelo base google/gemma-4-12B-it antes de uso comercial.
-- No se documentan capacidades de tool calling ni modo thinking; no asumirlas en producción sin validación.
+- La cuantización introduce degradación medible: la divergencia KL frente a BF16 llega a 0,875730 en el conjunto held-out y el acuerdo top-1 baja al 66,28% en ese mismo conjunto.
+- El formato NVFP4 requiere soporte específico de kernels y runtime; no es un formato universal y puede no funcionar en todos los backends de inferencia.
+- No se documentan sesgos conocidos del modelo base ni de esta versión cuantizada.
+- Riesgo de alucinación inherente a los modelos generativos; no se aportan evaluaciones específicas de factualidad.
+- Idiomas soportados no disponibles; no se puede garantizar un rendimiento multilingüe adecuado.
+- Longitud de contexto no disponible; conviene verificar en el modelo base antes de usarlo en tareas de contexto largo.
+- La licencia Apache 2.0 se declara en el repositorio, pero conviene revisar las condiciones del modelo base de Google, ya que los términos de uso del original pueden imponer restricciones adicionales.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir del nombre del modelo.
+- No se documenta soporte de tool calling ni de agentes; no asumir estas capacidades sin validación previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Repositorio de la técnica de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md del repo: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4/blob/main/BENCHMARKS.md
-- Gráfica de KL medio: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4/resolve/main/accuracy-mean-kl-dark.png
-- Gráfica de top-1: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4/resolve/main/accuracy-top1-dark.png
+- Benchmarks del autor: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4/blob/main/BENCHMARKS.md
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

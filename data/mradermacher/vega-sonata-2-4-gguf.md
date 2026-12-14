@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Vega Sonata 2.4 es un modelo de lenguaje de aproximadamente 8.950 millones de parametros, desarrollado originalmente por aiqlick-ab y cuantizado en formato GGUF por mradermacher. Esta especializado en tareas de recursos humanos y reclutamiento, con capacidades declaradas de uso de herramientas (tool calling), razonamiento en multiples pasos y comportamiento agentico. El modelo es bilingue sueco-ingles y se distribuye bajo licencia Apache 2.0.
+Vega Sonata 2.4 es un modelo de lenguaje de aproximadamente 8.950 millones de parametros desarrollado por aiqlick-ab, disenado especificamente para tareas de recursos humanos y reclutamiento. Esta ficha cubre la version cuantizada en formato GGUF publicada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo esta afinado para uso como agente conversacional con capacidad de tool calling y razonamiento multi-paso, orientado a flujos de seleccion de personal.
 
-El modelo base aiqlick-ab/vega-sonata-2.4 fue entrenado con GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo que se utiliza habitualmente para mejorar el razonamiento y la alineacion en modelos de lenguaje. La ficha que nos ocupa es la version cuantizada publicada por mradermacher, que incluye un conjunto de cuantizaciones estaticas en formato GGUF para facilitar el despliegue en hardware de consumo.
+El modelo base fue entrenado con GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo que optimiza directamente sobre recompensas, lo que sugiere un enfasis en comportamientos de agente y seguimiento de instrucciones. Soporta dos idiomas: sueco (sv) e ingles (en), lo que lo hace particularmente util para el mercado laboral nordico. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
-La relevancia de este modelo radica en su enfoque vertical: en lugar de competir en capacidades generales, se orienta a flujos de trabajo de seleccion de personal, cribado de candidatos y automatizacion de procesos de contratacion. La disponibilidad de cuantizaciones GGUF y de un proyector multimodal (mmproj) sugiere que el modelo base incorpora capacidades de vision, aunque la model card no detalla el alcance de estas.
+La relevancia de esta publicacion radica en su especializacion vertical: frente a modelos generalistas, Vega Sonata 2.4 incorpora en sus etiquetas capacidades de agente, tool-use y razonamiento aplicadas al dominio de reclutamiento, un nicho donde la precision en la extraccion de datos de candidatos y la coherencia conversacional son criticas. El repositorio GGUF incluye 13 cuantizaciones estaticas mas dos ficheros mmproj para funcionalidad multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle no disponible) |
+| Arquitectura | Transformer (detalles no disponibles) |
 | Parametros totales | 8.953.803.264 (~8,95 mil millones) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS, mmproj-f16, mmproj-Q8_0 |
-| Idiomas soportados | Sueco (sv), ingles (en) |
+| Parametros activos | no disponible (no es MoE segun los metadatos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | sueco (sv), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones); safetensors en el modelo base |
+| Formato de pesos | GGUF (cuantizado por mradermacher); pesos originales en transformers/safetensors en el repo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. Por el numero de parametros (8,95 mil millones) y la presencia de un proyector multimodal (mmproj), se trata probablemente de un transformer decoder-only con un adaptador de vision, aunque la model card no confirma esta estructura ni especifica el numero de capas, dimensiones ocultas o mecanismo de atencion.
+La informacion disponible no detalla la arquitectura interna del modelo base (aiqlick-ab/vega-sonata-2.4) mas alla de que es un transformer de ~8,95 mil millones de parametros. Los metadatos de la model card indican que el modelo fue entrenado con GRPO, un algoritmo de aprendizaje por refuerzo que, a diferencia de RLHF clasico con modelos de recompensa separados, calcula ventajas relativas dentro de grupos de respuestas generadas para la misma prompt. Esto es coherente con las etiquetas de "agent", "tool-use" y "reasoning", que sugieren un entrenamiento orientado a comportamiento agentico y uso de herramientas.
 
-El entrenamiento incluyo una fase de GRPO (Group Relative Policy Optimization), segun las etiquetas del modelo. Esta tecnica de aprendizaje por refuerzo se emplea para optimizar el razonamiento y el cumplimiento de instrucciones mediante la comparacion de grupos de respuestas generadas. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO. La cuantizacion publicada por mradermacher es de tipo estatico (no hay cuantizaciones ponderadas o con imatrix disponibles en el momento de la publicacion), generada con convert_type hf y output_tensor_quantised.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de SFT previas al GRPO. La presencia de ficheros mmproj en las cuantizaciones indica que el modelo base tiene capacidad multimodal (probablemente vision), aunque la model card no detalla la arquitectura del encoder visual. El proceso de cuantizacion fue realizado por mradermacher con quantize_version 2 y output_tensor_quantised 1, generando cuantizaciones estaticas (sin imatrix), lo que significa que no hay versiones ponderadas disponibles por el momento.
 
 ## Capacidades
 
 - Generacion de texto conversacional en sueco e ingles.
-- Razonamiento en multiples pasos (multi-step reasoning), reforzado mediante GRPO.
-- Uso de herramientas y function calling (tool-use), orientado a flujos agenticos.
-- Comportamiento agentico para tareas de reclutamiento y RR. HH.
-- Capacidades multimodales: la presencia de archivos mmproj indica soporte de entrada visual, aunque el alcance no esta detallado.
-- Especializacion en dominio de recursos humanos: cribado, evaluacion y gestion de candidatos.
-- No se documentan capacidades explicitas de generacion de codigo, matematicas avanzadas ni audio.
+- Razonamiento multi-paso orientado a tareas de agente.
+- Tool calling / function calling para integracion con sistemas externos.
+- Capacidad multimodal: los ficheros mmproj permiten procesar entradas visuales (imagenes) junto con texto.
+- Capacidades de agente para flujos de reclutamiento: extraccion de datos de candidatos, evaluacion de CVs y gestion de conversaciones de seleccion.
+- Entrenamiento con GRPO que favorece el seguimiento de instrucciones complejas y la coherencia en tareas de razonamiento.
+- Soporte de decodificacion y generacion en contexto conversacional multi-turno (segun la etiqueta "conversational").
 
 ## Casos de uso
 
-- Cribado automatizado de candidatos: el modelo puede procesar curriculos y descripciones de puesto en sueco o ingles para clasificar y priorizar candidaturas, aprovechando su entrenamiento especifico en reclutamiento.
-- Asistente conversacional de RR. HH.: gestion de preguntas frecuentes de empleados y candidatos en entornos corporativos suecos, con soporte bilingue.
-- Agente de programacion de entrevistas: integrado mediante tool calling con calendarios y sistemas de gestion de candidatos (ATS), el modelo puede coordinar disponibilidades y confirmar citas de forma autonoma.
-- Analisis de transcripciones de entrevistas: con la entrada multimodal y el razonamiento multi-paso, puede resumir y evaluar respuestas de candidatos segun criterios predefinidos.
-- Generacion de descripciones de puesto: redaccion de ofertas de empleo adaptadas al mercado sueco, con tono y terminologia adecuados.
-- Triaje de solicitudes entrantes: clasificacion y enrutamiento de candidaturas hacia los responsables de contratacion correspondientes mediante flujos agenticos.
-- Despliegue en infraestructura local: gracias a las cuantizaciones GGUF (desde 4,0 GB en Q2_K), puede ejecutarse en servidores sin GPU de altas prestaciones para proteger datos personales de candidatos.
+- Triaje automatizado de candidaturas: el modelo puede procesar descripciones de puesto y CVs en sueco o ingles, extraer requisitos y puntuar candidatos mediante tool calling a una base de datos de applicant tracking system (ATS), aprovechando su entrenamiento especifico en reclutamiento.
+- Entrevistas preliminares conversacionales: gracias a su capacidad de mantener dialogos multi-turno y su especializacion en RRHH, puede conducir cribados iniciales por chat, formulando preguntas de seguimiento y registrando respuestas estructuradas.
+- Extraccion estructurada de datos de CVs: el modelo puede convertir texto libre de curriculos en JSON estructurado (experiencia, formacion, habilidades) mediante function calling, facilitando la ingestion en pipelines de RRHH.
+- Asistente de redaccion de ofertas de empleo: generacion y adaptacion de descripciones de puesto en sueco e ingles, con tono consistente y cumplimiento de plantillas corporativas.
+- Analisis de transcripciones de entrevistas: procesamiento de texto de entrevistas para identificar competencias, senales de alerta y resumen ejecutivo del candidato, usando razonamiento multi-paso.
+- Chatbot de atencion a candidatos: respuesta a preguntas frecuentes sobre procesos de seleccion, estados de candidatura y politicas de la empresa, con contexto conversacional persistente.
+- Evaluacion comparativa de candidatos: el modelo puede razonar sobre multiples perfiles y generar informes comparativos justificados, apoyandose en su capacidad de agente para consultar datos externos via herramientas.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion):
-  - Q2_K (~4,0 GB): cabe en GPUs de 6-8 GB.
-  - Q4_K_S (~5,5 GB): recomendada, cabe en GPUs de 8 GB.
-  - f16 (~18,0 GB): requiere GPUs de 24 GB o mas.
-- GPU recomendadas: RTX 3060/4060 (8 GB) para Q4_K_S; RTX 4090, A100 o H100 para f16.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM usando Q4_K_S o cuantizaciones inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, y entornos compatibles con GGUF; el modelo base es compatible con transformers y endpoints compatibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,0 GB; Q4_K_M ~5,8 GB; Q5_K_M ~6,6 GB; Q6_K ~7,5 GB; Q8_0 ~9,6 GB; f16 ~18,0 GB (mas overhead de contexto KV cache, tipicamente 1-4 GB adicionales segun longitud de contexto).
+- GPU recomendadas: para cuantizaciones Q4-Q5, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB es suficiente; para Q8_0, una RTX 4070 Ti Super o RTX 4080 de 16 GB; para f16, una RTX 4090 de 24 GB o A100/H100.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas usando Q4_K_M o inferiores. Las cuantizaciones Q2_K y Q3_K_S caben en GPUs de 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI (endpoints_compatible segun los tags). Para los pesos originales, vLLM o TGI con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia orientativa para un modelo de ~9B en Q4_K_M sobre una RTX 4090, se puede esperar un throughput del orden de decenas de tokens por segundo, pero no se confirma con datos del autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (especializados en RR. HH. y reclutamiento) en la documentacion proporcionada. Como referencia de tamano, modelos generalistas de ~8-9 mil millones de parametros con licencia permisiva incluyen Llama 3.1 8B o Qwen2.5 7B, pero no se dispone de datos de rendimiento de Vega Sonata 2.4 para establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Especializacion |
+|---|---|---|---|---|---|---|
+| Vega Sonata 2.4 (esta ficha) | ~8,95B | no disponible | sv, en | Apache 2.0 | GGUF, safetensors | RRHH / reclutamiento, agente |
+| Llama 3.1 8B | 8,03B | 128K | multilingue | Llama 3.1 Community | GGUF, safetensors | Generalista |
+| Qwen 2.5 7B | 7,62B | 128K | multilingue (incl. sv limitado) | Apache 2.0 | GGUF, safetensors | Generalista, codigo, matematicas |
+| Mistral 7B v0.3 | 7,24B | 32K | en, fr, de, es, it | Apache 2.0 | GGUF, safetensors | Generalista |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Vega Sonata 2.4 | ~8,95 B | No disponible | Apache 2.0 | RR. HH. y reclutamiento |
-| Llama 3.1 8B | 8 B | 128 K | Llama 3.1 | Generalista |
-| Qwen2.5 7B | 7,6 B | 128 K | Apache 2.0 | Generalista |
+La ventaja diferencial de Vega Sonata 2.4 es su especializacion en reclutamiento y su soporte nativo de sueco, un idioma con cobertura limitada en modelos generalistas. Frente a Llama 3.1 8B y Qwen 2.5 7B, ofrece menor contexto documentado (no disponible) pero mayor alineacion con tareas de RRHH y tool-use agentico. La licencia Apache 2.0 es mas permisiva que la de Llama 3.1.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en un dominio concreto (RR. HH.) y su rendimiento en tareas generales puede ser inferior al de modelos generalistas del mismo tamano.
-- Solo soporta sueco e ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente critico en contextos de evaluacion de candidatos donde las decisiones deben ser revisadas por humanos.
-- El uso en procesos de seleccion conlleva riesgos de sesgo y discriminacion; se requiere supervision humana y auditoria para cumplir con la normativa laboral y de proteccion de datos (RGPD en el contexto europeo).
-- No se dispone de informacion sobre la longitud de contexto, lo que limita la planificacion de casos de uso con documentos largos.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar la calidad de forma notable; se recomienda Q4_K_S o superior para produccion.
-- No hay cuantizaciones ponderadas (imatrix) disponibles en el momento de la publicacion, lo que puede afectar la calidad relativa de las cuantizaciones pequenas.
-- La licencia Apache 2.0 permite uso comercial, pero el responsable del despliegue debe verificar las obligaciones derivadas del tratamiento de datos personales.
+- Sesgos conocidos: al estar especializado en reclutamiento, puede heredar sesgos de los datos de seleccion de personal (genero, edad, origen etnico) si el dataset de entrenamiento no fue cuidadosamente curado. No se documenta mitigacion de sesgos en la informacion disponible.
+- Riesgo de alucinacion: como todo LLM de ~9B, puede inventar datos de candidatos, experiencias o requisitos legales. En un dominio regulado como RRHH, requiere validacion humana y verificacion contra fuentes.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que impide garantizar el procesamiento de CVs o transcripciones largas. Se recomienda probar empiricamente antes de desplegar en produccion.
+- Limitaciones de idioma: solo sueco e ingles. No soporta castellano de forma nativa, por lo que su uso en Espana requeriria evaluacion previa o fine-tuning.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion sin royalties, pero se debe conservar el aviso de licencia y atribucion.
+- Caveat de cuantizacion: las cuantizaciones son estaticas (sin imatrix); las versiones Q2_K y Q3_K_M pueden degradar notablemente la calidad. Se recomienda Q4_K_M o superior para produccion.
+- Capacidad multimodal no documentada en detalle: los ficheros mmproj existen, pero no se especifica el tipo de encoder visual ni su rendimiento.
+- Fecha de creacion futura (2026-12-11) en los metadatos del Hub, lo que puede indicar un error de timestamp o una publicacion programada; verificar la integridad de los ficheros antes de usarlos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/vega-sonata-2.4-GGUF
 - Modelo base: https://huggingface.co/aiqlick-ab/vega-sonata-2.4
 - Pagina de descargas del cuantizador: https://hf.tst.eu/model#vega-sonata-2.4-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH (empresa del cuantizador): https://www.nethype.de/

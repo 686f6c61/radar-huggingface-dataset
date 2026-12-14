@@ -2,99 +2,106 @@
 
 ## Resumen
 
-`brouthen/act_so101_pick_rb_mixed_from_all_30k` es una política de control robótico basada en ACT (Action Chunking with Transformers) entrenada con LeRobot 0.7.0 para el robot SO-101. El modelo resuelve una tarea de manipulación concreta: recoger una pelota rayada de un cuenco lleno de pelotas rojas y azules. Lo publica el usuario brouthen como parte de una serie de experimentos de fine-tuning sobre políticas ACT preentrenadas en tareas de picking con el mismo brazo.
+ACT (Action Chunking Transformer) es una política de imitación para robótica manipulativa que predice secuencias de acciones (chunks) a partir de observaciones visuales y propioceptivas. Este repositorio concreto, publicado por el usuario brouthen, contiene un checkpoint de ACT entrenado con LeRobot 0.7.0 para la tarea de recoger una bola rayada de un cuenco lleno de bolas rojas y azules, sobre el brazo robótico SO-101. No es un modelo de lenguaje: es un modelo de control motor entrenado por aprendizaje por imitación supervisado.
 
-El modelo se ha fine-tuneado desde `brouthen/act_so101_pick_striped_all_pretrain_50k` (paso 50.000) usando el dataset `molnrb/so101_pick_rb_mixed`, compuesto por 80 episodios grabados con dos cámaras (`top` y `wrist`) a 640x480 y 30 fps. El entrenamiento se ejecutó durante 30.000 pasos con hiperparámetros por defecto de LeRobot ACT (batch 8, learning rate 1e-5, chunk_size 100, n_action_steps 100, fp32, sin aumentación de datos).
+El modelo parte de un preentrenamiento previo (brouthen/act_so101_pick_striped_all_pretrain_50k, 50.000 pasos sobre cuatro datasets de picking) y se afina durante 30.000 pasos adicionales sobre el dataset molnrb/so101_pick_rb_mixed, compuesto por 80 episodios grabados con dos cámaras a 640x480 y 30 fps. El repositorio incluye 15 checkpoints intermedios (cada 2.000 pasos) empaquetados como directorios `pretrained_model` completos, con el objetivo declarado de facilitar la selección del punto de control óptimo.
 
-Es relevante como ejemplo de flujo de trabajo de imitation learning reproducible con LeRobot: publicación de checkpoints intermedios cada 2.000 pasos, evaluación con pérdida sobre episodios reservados y un pipeline de despliegue directo mediante `lerobot-rollout`. No es un modelo de lenguaje ni un modelo fundacional generalista: es una política visuomotora específica de tarea.
+Su relevancia es acotada pero clara para quien trabaja con robótica de bajo coste: el SO-101 es un brazo open source de tipo educativo, y este tipo de políticas ACT publicadas con datasets y curvas de pérdida permiten reproducir y comparar experimentos de imitación sin partir de cero. La licencia no está especificada en la model card, lo que limita su uso comercial sin aclaración previa del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers) |
+| Arquitectura | ACT (Action Chunking Transformer), política de imitación con encoder visual y decoder transformer de acciones |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (política de control; ventana de observación definida por el pipeline LeRobot, no por un contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, entrenamiento en fp32) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible (chunk_size 100, n_action_steps 100) |
+| Tipos de cuantizacion | no disponible; entrenamiento en fp32 |
+| Idiomas soportados | no aplica (modelo de control robótico, sin entrada de texto) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (directorio `pretrained_model` de LeRobot por checkpoint) |
+| Formato de pesos | safetensors (formato LeRobot, directorio `pretrained_model` por checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-ACT es una arquitectura transformer diseñada para imitation learning en robótica: predice secuencias de acciones (chunks) a partir de observaciones visuales y del estado del robot, lo que reduce el error de acumulación típico de las políticas que predicen una acción por paso. En esta ficha, el modelo emplea dos cámaras (`top` y `wrist`) a 640x480 y 30 fps, chunk_size de 100 y n_action_steps de 100, con precisión fp32 y sin aumentación de datos.
+ACT es una arquitectura de imitación basada en transformer que combina un encoder de imágenes (típicamente ResNet) con un decoder transformer que predice un chunk de 100 acciones futuras de forma conjunta, en lugar de acción a acción. Este diseño reduce el error de acumulación y suaviza la política en tareas de manipulación de precisión. El modelo consume dos cámaras (`top` y `wrist`) a 640x480 y 30 fps, además del estado propioceptivo del robot.
 
-El entrenamiento parte de un checkpoint preentrenado en las cuatro tareas de picking del autor (`brouthen/so101_pick_striped_all`, paso 50.000) y se fine-tunea durante 30.000 pasos sobre 80 episodios del dataset `molnrb/so101_pick_rb_mixed`, con la tarea reetiquetada como "pelota rayada verde y amarilla". El 10% final de los episodios (12 episodios, semilla 1000) se reserva para validación y también se excluyó durante el preentrenamiento. Al no reanudarse el entrenamiento, la normalización se calcula con este dataset. No se documenta uso de RLHF, DPO ni otras técnicas de alineación, algo esperable en una política de control.
+El entrenamiento se realizó con LeRobot 0.7.0 usando los valores por defecto de ACT: batch 8, learning rate 1e-5, chunk_size 100, n_action_steps 100, precisión fp32 y sin aumentación de datos. Se ejecutaron 30.000 pasos sobre 80 episodios del dataset molnrb/so101_pick_rb_mixed, con la tarea reetiquetada como "recoger bola rayada verde y amarilla". El 10% de los episodios (12, semilla 1000) se reservó como conjunto de validación, también excluido durante el preentrenamiento. El run se identificó como `act_finetune_rb_from_all_h100_30k`.
+
+La pérdida de validación reportada oscila entre 0.4253 (checkpoint 002000) y 0.4469 (checkpoint 006000), sin una tendencia clara de mejora con más pasos; el propio autor advierte que con tan pocos episodios las diferencias de unos pocos puntos porcentuales son ruido estadístico. El checkpoint final (030000) marca 0.4263.
 
 ## Capacidades
 
-- Control visuomotor del brazo SO-101 para la tarea de recoger una pelota rayada de un cuenco con pelotas rojas y azules.
-- Predicción de chunks de acción de 100 pasos a partir de observaciones de dos cámaras (`top` y `wrist`).
-- Ejecución autónoma de la política mediante `lerobot-rollout` con el mismo robot, nombres de cámara y resolución usados en la grabación.
-- Evaluación reproducible mediante pérdida sobre episodios reservados (held-out loss) por checkpoint.
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento textual ni capacidades multilingües: es una política robótica específica.
-- No incluye modo thinking, visión general, audio ni generación de texto.
+- Control motor de manipulación: ejecuta la tarea de picking de una bola rayada dentro de un cuenco con bolas rojas y azules.
+- Percepción visual multi-cámara: integra simultáneamente las vistas `top` y `wrist` a 640x480 y 30 fps.
+- Predicción de chunks de acción: genera secuencias de 100 acciones por inferencia, lo que aporta suavidad y reduce el error acumulado.
+- Aprendizaje por imitación supervisado: reproduce comportamientos demostrados en el dataset de entrenamiento.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- No dispone de modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
 
-- Replicación de experimentos de imitation learning: usar los checkpoints publicados (`002000` a `012000`) para comparar curvas de pérdida held-out y estudiar la estabilidad del fine-tuning de ACT con pocos episodios.
-- Despliegue en laboratorio con SO-101: ejecutar `lerobot-rollout --policy.path=pick_rb/010000` sobre el mismo montaje físico para validar la política en la tarea de picking de pelota rayada.
-- Base para fine-tuning en tareas relacionadas: al partir de un preentrenamiento en cuatro tareas de picking, sirve como inicialización para nuevas variantes (otros objetos, otros cuencos) con pocos episodios adicionales.
-- Docencia y formación en robótica: ejemplo completo y reproducible del ciclo grabación con LeRobot, entrenamiento ACT, evaluación con held-out y despliegue.
-- Benchmark interno de hardware: medir latencia y tasa de éxito del pipeline LeRobot 0.7.0 con dos cámaras a 640x480 y 30 fps en distintas GPUs.
-- Estudio de normalización y preentrenamiento: comparar el efecto de no reanudar el entrenamiento (normalización recalculada sobre el dataset nuevo) frente a reanudar desde el checkpoint preentrenado.
-- Investigación sobre sobreajuste con datasets pequeños: los 80 episodios (12 reservados) permiten analizar la varianza de la pérdida held-out entre checkpoints, que el autor advierte que puede ser ruido de pocos puntos porcentuales.
+- Reproducción de experimentos de imitación: cargar cualquiera de los 15 checkpoints y ejecutar `lerobot-rollout` con el mismo robot, nombres de cámara y resolución que en la grabación permite validar la política en el SO-101 real sin reentrenar.
+- Base para fine-tuning en tareas de picking: al estar preentrenado sobre cuatro datasets de picking y afinado sobre uno concreto, sirve como punto de partida para nuevas tareas de agarre con objetos similares.
+- Comparación de checkpoints y análisis de estabilidad: la tabla de pérdida de validación por checkpoint permite estudiar la variabilidad del entrenamiento ACT con datasets pequeños (80 episodios).
+- Docencia e investigación en robótica de bajo coste: el SO-101 y LeRobot forman un stack accesible para laboratorios y cursos que quieran introducir políticas de imitación con hardware asequible.
+- Benchmark interno de infraestructura: el run se etiqueta como `h100_30k`, lo que permite usar el repositorio como referencia de tiempos y coste de entrenamiento ACT en GPU H100.
+- Prototipado de clasificación visual fina: la tarea de distinguir una bola rayada entre bolas rojas y azules es un caso de control guiado por visión útil para probar robustez del encoder ante cambios de color y textura.
 
 ## Benchmarks y rendimiento
 
-El autor publica únicamente la pérdida sobre los episodios reservados (12 episodios, semilla 1000) para cada checkpoint disponible:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; no aplican a un modelo de control robótico. El único dato de rendimiento reportado es la pérdida de validación por checkpoint:
 
-| Checkpoint | Held-out loss |
+| Checkpoint | Pérdida de validación |
 |---|---|
-| `002000/` | 0.4253 |
-| `004000/` | 0.4359 |
-| `006000/` | 0.4469 |
-| `008000/` | 0.4366 |
-| `010000/` | 0.4261 |
-| `012000/` | 0.4289 |
+| 002000 | 0.4253 |
+| 004000 | 0.4359 |
+| 006000 | 0.4469 |
+| 008000 | 0.4366 |
+| 010000 | 0.4261 |
+| 012000 | 0.4289 |
+| 014000 | 0.4417 |
+| 016000 | 0.4397 |
+| 018000 | 0.4390 |
+| 020000 | 0.4463 |
+| 022000 | 0.4366 |
+| 024000 | 0.4323 |
+| 026000 | 0.4326 |
+| 028000 | 0.4401 |
+| 030000 | 0.4263 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni métricas de éxito en robot) en la información disponible. El autor advierte que, con tan pocos episodios, diferencias de pocos puntos porcentuales son ruido.
+El autor advierte explícitamente que, con solo 12 episodios de validación, las diferencias de unos pocos puntos porcentuales son ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,2 GB, lo que da una cota superior aproximada del conjunto de checkpoints; el tamaño de un checkpoint individual no se detalla.
-- GPU recomendadas: no disponible. El nombre del run (`act_finetune_rb_from_all_h100_30k`) sugiere entrenamiento en H100, pero no se confirma en la información.
-- Compatibilidad con GPU de consumo: no disponible. Dado el tamaño reducido del repositorio (1,2 GB en total), es plausible que un checkpoint individual quepa en GPUs de consumo, pero no hay confirmación.
-- Opciones de despliegue: LeRobot 0.7.0 mediante `lerobot-rollout` con `--policy.path` apuntando al directorio del checkpoint. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a políticas robóticas).
+- VRAM estimada para inferencia: no disponible en la información proporcionada; ACT es una política ligera (encoder visual + transformer de acciones) y el repositorio completo ocupa 3,1 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo, aunque no se especifica cifra exacta.
+- GPU recomendadas: el entrenamiento se ejecutó en H100 (según el identificador del run); para inferencia se puede usar cualquier GPU con soporte CUDA, incluidas RTX 4090, RTX 3090 o RTX 4060 Ti.
+- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño del modelo y del repositorio, aunque no hay cifras oficiales de VRAM.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--policy.path`), descarga selectiva de checkpoints con `hf download --include`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Dataset | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `brouthen/act_so101_pick_rb_mixed_from_all_30k` | ACT | Pick pelota rayada en cuenco rojo/azul, SO-101 | `molnrb/so101_pick_rb_mixed` (80 episodios) | no disponible | Hugging Face |
-| `brouthen/act_so101_pick_striped_all_pretrain_50k` | ACT | Preentrenamiento en 4 tareas de picking, SO-101 | `brouthen/so101_pick_striped_all` | no disponible | Hugging Face (checkpoint base) |
-| Políticas ACT genéricas de LeRobot | ACT | Tareas de manipulación diversas | variables | según repositorio | Hugging Face / LeRobot |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia cualitativa, otras políticas de imitación habituales en el ecosistema LeRobot (Diffusion Policy, VQ-BeT, TDMPC) comparten el mismo tipo de despliegue, pero no se dispone de cifras para una comparación rigurosa.
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ACT SO-101 pick_rb_mixed (este) | no disponible | no aplica | no disponible | Hugging Face (brouthen) |
+| Diffusion Policy | no disponible | no aplica | no disponible | no disponible |
+| VQ-BeT | no disponible | no aplica | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo específico de tarea: solo se ha entrenado para recoger una pelota rayada de un cuenco con pelotas rojas y azules; no generaliza a otras tareas sin fine-tuning.
-- Requiere el mismo montaje físico: mismo robot SO-101, mismos nombres de cámara (`top`, `wrist`) y misma resolución (640x480) que en la grabación.
-- Dataset muy pequeño: 80 episodios, de los cuales 12 se reservan para validación; el autor advierte que las diferencias de pérdida entre checkpoints pueden ser ruido.
-- Riesgo de sobreajuste y de fallo fuera de la distribución de colores, iluminación o posiciones vistas en el dataset.
-- Normalización calculada sobre este dataset al no reanudar el entrenamiento; cambios en el dataset o en el preentrenamiento alteran el comportamiento.
-- Entrenamiento en curso según la model card: se añaden checkpoints nuevos, por lo que el estado del repositorio puede cambiar.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución.
-- Sesgos conocidos: no documentados; en robótica, los sesgos provienen de la distribución de demostraciones (colores, posiciones, condiciones de iluminación).
-- No apto para producción sin validación previa en el montaje real y sin evaluación de tasa de éxito.
+- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor.
+- Dataset muy pequeño (80 episodios, 12 de validación): el propio autor señala que las diferencias de pérdida entre checkpoints son ruido y que la generalización es limitada.
+- Especialización estrecha: la política está entrenada para una única tarea (recoger una bola rayada concreta en un cuenco con bolas rojas y azules) y un único robot (SO-101); no se espera transferencia a otras tareas u objetos.
+- Dependencia de las condiciones de grabación: requiere el mismo robot, nombres de cámara y resolución (640x480, 30 fps) que en la grabación; cambios en iluminación, fondo o posición de cámara pueden degradar el rendimiento.
+- Riesgo de sobreajuste y de fallos silenciosos: en imitación con pocos datos, la política puede ejecutar acciones incorrectas sin señal de error; conviene supervisión humana durante el despliegue.
+- Sin datos de sesgos, alucinación o comportamiento fuera de distribución más allá de lo anterior; no aplican sesgos lingüísticos al no ser un modelo de lenguaje.
+- Repositorio sin descargas ni likes en el momento de la consulta: no hay validación externa de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/brouthen/act_so101_pick_rb_mixed_from_all_30k
 - Dataset de entrenamiento: https://huggingface.co/datasets/molnrb/so101_pick_rb_mixed
-- Checkpoint preentrenado base: https://huggingface.co/brouthen/act_so101_pick_striped_all_pretrain_50k
+- Checkpoint de preentrenamiento: https://huggingface.co/brouthen/act_so101_pick_striped_all_pretrain_50k
 - Dataset de preentrenamiento: https://huggingface.co/brouthen/so101_pick_striped_all
-- LeRobot (librería): https://github.com/huggingface/lerobot

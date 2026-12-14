@@ -2,100 +2,97 @@
 
 ## Resumen
 
-TotalSegmentator MLX es un repositorio de pesos del modelo TotalSegmentator v2 convertidos al formato nativo de MLX para ejecutar segmentación de tomografías computarizadas (TC) de cuerpo completo en Apple Silicon. No es un modelo nuevo: los pesos, el método de entrenamiento y la arquitectura pertenecen a Jakob Wasserthal y coautores, publicados en Radiology: Artificial Intelligence en 2023. Este repositorio se limita a repaquetar los archivos oficiales de pesos v2.0.0, cambiando nombres y disposición de tensores para que funcionen con el framework MLX de Apple; los modelos no se han reentrenado.
+TotalSegmentator v2 en formato MLX es un modelo de segmentación de imágenes médicas que etiqueta 117 estructuras anatómicas en tomografías computarizadas (TC) de cuerpo completo. El modelo original fue desarrollado por Jakob Wasserthal y colegas, y esta versión ha sido repaquetizada por MedMLX para su ejecución nativa en Apple Silicon mediante el framework MLX. No se trata de un modelo de lenguaje, sino de una red de segmentación basada en nnU-Net entrenada específicamente para imágenes volumétricas de TC.
 
-La relevancia actual del repositorio es de infraestructura: permite ejecutar un modelo médico consolidado de segmentación anatómica en hardware de consumo Apple (chips de la serie M) sin GPU dedicada ni CUDA, algo que hasta ahora exigía el ecosistema PyTorch/nnU-Net. Incluye los cinco modelos estándar de 1,5 mm (carpetas 291 a 295), el modelo rápido de 3 mm (297), el modelo grueso de 6 mm (298) y el modelo de recorte corporal (300), cada uno con sus planes nnU-Net y metadatos.
+La relevancia de esta versión radica en que permite ejecutar un modelo médico de segmentación de referencia en hardware de consumo Apple, sin necesidad de GPU dedicadas ni de infraestructura en la nube. El repositorio ocupa 0,8 GB e incluye los pesos convertidos desde los archivos oficiales de TotalSegmentator v2.0.0, con cambios únicamente en nombres y disposición de tensores para adaptarlos a MLX; los modelos no han sido reentrenados.
 
-El tamaño del repositorio es de 0,8 GB, la licencia es Apache-2.0 para las tareas `total` y `body`, y está orientado explícitamente a investigación y educación, sin validación para uso clínico. El pipeline declarado es image-segmentation y la librería es mlx.
+El modelo ofrece tres modos de ejecución según la resolución espacial (Standard a 1,5 mm, Fast a 3 mm y Coarse a 6 mm), lo que permite ajustar el equilibrio entre precisión y coste computacional. Está orientado a investigación y educación, y no está validado para uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net (redes U-Net con configuración automática de preprocesado y entrenamiento); pesos convertidos a MLX |
+| Arquitectura | nnU-Net (red convolucional de segmentación volumétrica) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imágenes, no de texto) |
-| Tipos de cuantizacion | no disponible; pesos en safetensors sin cuantización documentada |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen) |
 | Licencia | Apache-2.0 (tareas `total` y `body`) |
-| Formato de pesos | safetensors (formato nativo MLX) |
-| Variantes incluidas | modelos 1,5 mm (291–295), 3 mm rápido (297), 6 mm grueso (298), recorte corporal (300) |
-| Tamaño del repositorio | 0,8 GB |
-| Framework | MLX (Apple Silicon) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es nnU-Net, el framework de segmentación médica que configura automáticamente el preprocesado, la arquitectura U-Net y las estrategias de entrenamiento a partir de las propiedades del dataset. TotalSegmentator se entrenó para segmentar 104 estructuras anatómicas en TC, con variantes a distintas resoluciones espaciales (1,5 mm, 3 mm y 6 mm) que equilibran precisión y coste computacional. Los detalles de composición del dataset, número de volúmenes y esquema de aumento de datos están en la publicación original y no se reproducen en la información disponible de este repositorio.
+El modelo emplea la arquitectura nnU-Net, un framework de segmentación automática que configura de forma adaptativa una red U-Net en función de las características del dataset (espaciado de vóxeles, tamaño de parche, normalización y aumentación de datos). La segmentación se realiza sobre volúmenes de TC, produciendo máscaras para 117 estructuras anatómicas. El modelo se distribuye en varios conjuntos de pesos organizados por carpetas: las carpetas `291`–`295` corresponden al modo Standard (1,5 mm), la carpeta `297` al modo Fast (3 mm), la carpeta `298` al modo Coarse (6 mm) y la carpeta `300` al recorte corporal opcional. Cada carpeta incluye los planes de nnU-Net y los metadatos del modelo.
 
-La conversión a MLX cambia únicamente los nombres y la disposición de los tensores; no hay reentrenamiento, ajuste fino ni RLHF. Cada carpeta de modelo incluye los planes nnU-Net y los metadatos necesarios para la inferencia. El repositorio no documenta innovaciones técnicas propias más allá del port a MLX.
+Los pesos proceden de los archivos oficiales de TotalSegmentator v2.0.0 publicados por el autor original. La conversión realizada por MedMLX solo modifica nombres y layouts de tensores para que MLX pueda cargarlos; no hay reentrenamiento ni ajuste fino. El entrenamiento original se documenta en el paper de Wasserthal et al. (2023) publicado en Radiology: Artificial Intelligence, que describe la segmentación robusta de 104 estructuras anatómicas en TC. No se dispone en la información proporcionada de detalles sobre el número de tokens, composición del dataset ni uso de RLHF/DPO, que además no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Segmentación de TC de cuerpo completo en 104 estructuras anatómicas (según la publicación original).
-- Variantes de resolución: modelos estándar de 1,5 mm, modelo rápido de 3 mm y modelo grueso de 6 mm.
-- Modelo de recorte corporal (`body`) para aislar el cuerpo del paciente en la imagen.
-- Inferencia nativa en Apple Silicon mediante MLX, sin CUDA.
-- Entrada en formato NIfTI (`.nii.gz`) y salida de máscaras de segmentación.
-- Integración con la CLI de MedMLX y con un servidor MCP.
-- Uso como librería Python mediante `totalsegmentator_mlx.run(...)`.
-- No soporta tool calling, agentes, texto ni razonamiento; no es un modelo de lenguaje.
+- Segmentación automática de 117 estructuras anatómicas en TC de cuerpo completo.
+- Tres modos de resolución: Standard (1,5 mm), Fast (3 mm) y Coarse (6 mm), que permiten priorizar precisión o velocidad.
+- Recorte corporal opcional mediante la carpeta `300`.
+- Procesamiento de volúmenes en formato NIfTI (`.nii.gz`) como entrada.
+- Salida de máscaras de segmentación por estructura.
+- Ejecución nativa en Apple Silicon mediante MLX.
+- Integración con la CLI de MedMLX y su servidor MCP.
+- Uso mediante API de Python (`totalsegmentator_mlx.run`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en imagen médica: segmentar cohortes de TC para extraer volumetría de órganos y tejidos en estudios poblacionales, aprovechando la cobertura de 104 estructuras y la reproducibilidad de nnU-Net.
-- Prototipado en portátiles Apple: desarrollar y depurar pipelines de segmentación en un Mac con chip M sin acceso a GPU NVIDIA, gracias a la inferencia MLX.
-- Docencia y formación: generar máscaras anatómicas de referencia para materiales didácticos de radiología usando el modelo rápido de 3 mm, que reduce el coste computacional.
-- Preprocesado de datasets: usar el modelo `body` para recortar el cuerpo del paciente antes de pasos posteriores de análisis o registro de imágenes.
-- Evaluación comparativa de frameworks: medir el rendimiento de MLX frente a PyTorch/nnU-Net ejecutando los mismos pesos convertidos sobre el mismo volumen.
-- Integración en herramientas de escritorio: incorporar segmentación automática en aplicaciones locales para macOS mediante la CLI de MedMLX o el servidor MCP, sin enviar datos a la nube.
-- Análisis morfológico cuantitativo: calcular volúmenes de órganos y tejidos a partir de las máscaras generadas para estudios de composición corporal en investigación.
+- Investigación en imagen médica: segmentación automática de órganos y estructuras en cohortes de TC para estudios anatómicos o epidemiológicos, aprovechando la ejecución local en Apple Silicon.
+- Preprocesamiento de pipelines de radiómica: generación de máscaras por órgano que alimenten extracción de características y modelos posteriores, con los tres modos de resolución para ajustar el coste.
+- Docencia y formación: uso en entornos educativos para ilustrar anatomía seccional y validar segmentaciones manuales de estudiantes sin depender de infraestructura en la nube.
+- Prototipado rápido en portátiles Mac: desarrollo y prueba de algoritmos downstream (registro, volumetría, visualización 3D) con un modelo de referencia ejecutándose en local.
+- Análisis volumétrico de órganos: cálculo de volúmenes por estructura a partir de las máscaras generadas, útil en estudios longitudinales de investigación.
+- Integración en herramientas de anotación: generación de segmentaciones preliminares que aceleren el etiquetado manual en proyectos de investigación.
+- Automatización de flujos con MCP: uso del servidor MCP de MedMLX para encadenar la segmentación con otras herramientas dentro de un asistente o pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de Dice, tiempo de inferencia ni comparaciones numéricas con la implementación original en PyTorch.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon (chips de la serie M) mediante MLX; no requiere GPU NVIDIA ni CUDA.
-- VRAM estimada: no disponible; depende del volumen de entrada y de la variante de resolución elegida.
-- GPU recomendadas: no aplica en el sentido habitual; el repositorio está pensado para GPU integrada de Apple Silicon.
-- ¿Cabe en hardware de consumo? Sí, es precisamente su propósito: ejecución en equipos Apple de consumo.
-- Opciones de despliegue: CLI `medmlx run totalsegmentator`, paquete `totalsegmentator-mlx` como librería Python, y servidor MCP de MedMLX.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Requisito de software: Python 3.13 según los ejemplos de instalación de la model card.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo está diseñado para ejecutarse en memoria unificada de Apple Silicon.
+- GPU recomendadas: no aplica en el sentido tradicional; el modelo está optimizado para chips Apple Silicon (familias M1, M2, M3, M4 y posteriores).
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; el repositorio de pesos ocupa 0,8 GB, aunque el consumo en ejecución depende del volumen de entrada y del modo.
+- Opciones de despliegue: MLX, CLI de MedMLX (`medmlx run totalsegmentator`), paquete independiente `totalsegmentator-mlx` (Python 3.13) y servidor MCP de MedMLX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Cobertura | Framework | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Estructuras | Contexto/resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TotalSegmentator MLX (este repo) | nnU-Net convertido a MLX | 104 estructuras, TC cuerpo completo | MLX (Apple Silicon) | Apache-2.0 (tareas `total` y `body`) | Hugging Face, 0,8 GB |
-| TotalSegmentator original (wasserth) | nnU-Net en PyTorch | 104 estructuras, TC cuerpo completo | PyTorch | Ver repositorio upstream | GitHub, pesos v2.0.0 |
+| MedMLX/totalsegmentator-mlx | nnU-Net (MLX) | 117 | Modos 1,5 / 3 / 6 mm | Apache-2.0 | Hugging Face, GitHub |
+| TotalSegmentator original (wasserth) | nnU-Net (PyTorch) | 104+ | Configurable | Apache-2.0 (pesos v2) | GitHub, releases |
 | Otros modelos de segmentación médica | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación relevante es con el TotalSegmentator original: mismos pesos y misma arquitectura, distinto runtime. La diferencia práctica es el soporte de Apple Silicon en este repositorio frente al ecosistema PyTorch/CUDA del original.
+La comparación principal es con el TotalSegmentator original, del que esta versión deriva directamente: comparten pesos y arquitectura, y difieren en el runtime (MLX frente a PyTorch) y en el número de estructuras etiquetadas según la documentación (117 en esta versión frente a las 104 del paper original). No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No validado para uso clínico; la model card lo restringe explícitamente a investigación y educación.
-- Al ser una conversión de pesos, hereda cualquier limitación del modelo original: dominios de imagen distintos de TC (por ejemplo, resonancia o contraste) pueden degradar la segmentación.
-- No hay datos publicados sobre sesgos demográficos ni sobre el rendimiento en subpoblaciones específicas en la información disponible.
-- Riesgo de segmentaciones erróneas en anatomías atípicas, artefactos de imagen o campos de visión incompletos; requiere revisión humana en cualquier contexto sensible.
-- La licencia Apache-2.0 se declara para las tareas `total` y `body`; conviene revisar el archivo NOTICE y el repositorio upstream para atribuciones y posibles restricciones adicionales.
-- Dependencia de MLX limita el despliegue a hardware Apple; no es portable a Linux con GPU NVIDIA sin volver a los pesos originales.
-- El repositorio tiene muy poca tracción (17 descargas, 0 likes en el momento de la consulta), por lo que el soporte comunitario es limitado.
-- No procesa texto ni lenguaje natural; no debe evaluarse como modelo generativo.
+- No validado para uso clínico: la model card indica explícitamente que es para investigación y educación.
+- Riesgo de segmentación incorrecta en anatomías atípicas, artefactos de imagen o protocolos de TC distintos a los del entrenamiento.
+- La licencia Apache-2.0 aplica a las tareas `total` y `body`; deben consultarse el NOTICE y el repositorio upstream para la atribución completa.
+- El modelo solo procesa imágenes de TC; no admite otras modalidades (RM, PET, ecografía) ni entradas de texto.
+- La conversión a MLX no incluye reentrenamiento, por lo que hereda los sesgos y limitaciones del modelo original.
+- Dependencia del ecosistema Apple Silicon y MLX; no está pensado para GPUs NVIDIA ni para despliegue en servidores convencionales.
+- El rendimiento puede variar según el modo elegido y el tamaño del volumen de entrada.
+- No se dispone de información sobre sesgos demográficos específicos ni sobre validación en poblaciones diversas en la documentación proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MedMLX/totalsegmentator-mlx
+- Modelo en Hugging Face: https://huggingface.co/MedMLX/totalsegmentator-mlx
 - Página del modelo en MedMLX: https://medmlx.org/models/totalsegmentator-mlx/
-- Repositorio GitHub del port: https://github.com/MedMLX/totalsegmentator-mlx
+- Repositorio GitHub de totalsegmentator-mlx: https://github.com/MedMLX/totalsegmentator-mlx
 - Repositorio GitHub de MedMLX: https://github.com/MedMLX/medmlx
+- Archivos del repositorio: https://huggingface.co/MedMLX/totalsegmentator-mlx/tree/main
+- Paper de MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
 - Repositorio original de TotalSegmentator: https://github.com/wasserth/TotalSegmentator
 - Pesos originales v2.0.0: https://github.com/wasserth/TotalSegmentator/releases/tag/v2.0.0-weights
 - Paper original (Radiology: Artificial Intelligence, 2023): https://doi.org/10.1148/ryai.230024
-- Paper de MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
-- Archivos del repositorio: https://huggingface.co/MedMLX/totalsegmentator-mlx/tree/main
 - Licencia: https://huggingface.co/MedMLX/totalsegmentator-mlx/blob/main/LICENSE
-- Aviso de atribución: https://huggingface.co/MedMLX/totalsegmentator-mlx/blob/main/NOTICE
+- NOTICE: https://huggingface.co/MedMLX/totalsegmentator-mlx/blob/main/NOTICE
+- Dataset autoPET-III-Lite (ejemplo de uso): https://huggingface.co/datasets/YongchengYAO/autoPET-III-Lite

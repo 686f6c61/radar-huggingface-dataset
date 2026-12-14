@@ -2,109 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Coder-Uncensored-Abliterated-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (MLX) de un modelo derivado de Qwen4-35B-A3B, publicado por el usuario master-is-six. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 55.964.637.075 parametros totales y aproximadamente 3B parametros activos por token, especializado en generacion de codigo y orientado a flujos de trabajo con agentes (Cline, Roo Code, LM Studio). El autor lo presenta como la primera cuantizacion MLX 4-bit para esta familia en Apple Silicon, con un peso de 29.93 GiB distribuido en 7 shards de safetensors.
+Qwen4-35B-A3B-Coder-Uncensored-Abliterated-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) de un modelo derivado de Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con 35 mil millones de parametros totales y 3 mil millones activos por token. El autor del derivado es el usuario master-is-six, que ha publicado una familia de siete formatos (GGUF, BF16, MLX 4-bit y 6-bit, FP8, NVFP4 y una variante "Strata" de bajo VRAM). El modelo base lo desarrolla Alibaba/Qwen y se distribuye bajo licencia Apache-2.0.
 
-El modelo parte de un "parent" afinado (Qwen4-35B-A3B-Coder-Uncensored-Abliterated) que aplica una doble intervencion: por un lado, un ajuste orientado a codigo y agentes; por otro, una tecnica de "abliteration" y "dual-mode uncensored" que elimina los rechazos de seguridad tanto en modo directo como en modo razonamiento (etiquetas think). El resultado es un modelo multimodal (image-text-to-text) que acepta entradas de imagen y texto, con capacidades declaradas de agent, tool calling y generacion de codigo.
+El modelo se presenta como especialista en codigo y STEM, con soporte multimodal (image-text-to-text) y dos modos de razonamiento: uno directo y otro con etiquetas think activadas. La variante "uncensored/abliterated" elimina el comportamiento de rechazo por defecto mediante tecnicas de abliteration y post-entrenamiento, orientada a investigacion local sin restricciones. Esta cuantizacion concreta esta pensada para ejecutarse en equipos Apple Silicon con 32 GB de memoria unificada o mas mediante `mlx-lm`.
 
-La relevancia actual del modelo reside en dos factores: su reducido numero de parametros activos (3B) frente a los 55.9B totales, lo que lo hace viable en equipos Apple Silicon con memoria unificada de 36-48 GB o superior, y su licencia Apache-2.0, que permite uso comercial sin restricciones adicionales. No obstante, conviene tratar con cautela las cifras de rendimiento autoproclamadas por el autor, ya que no proceden de una evaluacion independiente.
+Es relevante ahora porque combina un MoE eficiente (solo 3B activos), contexto y capacidades de agente/codigo, y un formato optimizado para hardware de consumo de Apple, lo que permite desplegar localmente un modelo de 35B en un portatil o Mac Studio sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
-| Parametros totales | 55.964.637.075 |
-| Parametros activos | Aproximadamente 3B (segun denominacion A3B) |
-| Longitud de contexto | no disponible (la model card menciona evaluacion "State-16K", pero no se declara la ventana oficial) |
-| Tipos de cuantizacion | 4-bit affine MLX con group_size=64 y proteccion 8-bit en router/gate del MoE |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal (image-text-to-text) |
+| Parametros totales | 35B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (segun nombre del modelo; sin verificar) |
+| Longitud de contexto | no disponible (se menciona evaluacion "State-Ledger 16K", no la ventana oficial) |
+| Tipos de cuantizacion | 4-bit (esta variante MLX); la familia incluye GGUF imatrix 8 niveles, BF16, MLX 6-bit, FP8, NVFP4 y Strata |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX, 7 shards, 29.93 GiB) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX); otras variantes en GGUF, BF16, FP8, NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 55.9B parametros totales y aproximadamente 3B activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso de tamano equivalente. La variante publicada aqui es una cuantizacion MLX 4-bit con cuantizacion affine de group_size=64 y una proteccion especifica de 8 bits para el router y las puertas del MoE, un detalle tecnico relevante porque el enrutamiento es especialmente sensible a la cuantizacion agresiva y puede degradar la calidad si se cuantiza a 4 bits sin cuidado. El autor indica que los pesos pasaron una verificacion "direct-forward" en mlx_vlm antes de la publicacion y que se incluyen checksums en SHA256SUMS.txt.
+El modelo base es un transformer MoE con 35B parametros totales y 3B activos por token, lo que reduce el coste computacional por inferencia manteniendo la capacidad de un modelo grande. La pipeline declarada es image-text-to-text, por lo que incorpora un codificador visual y capacidad de procesar imagenes junto a texto. El derivado ha sido post-entrenado y sometido a abliteration para eliminar el comportamiento de rechazo por defecto, con un modo dual (directo y con etiquetas think). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO en el modelo base.
 
-El ajuste del parent (Qwen4-35B-A3B-Coder-Uncensored-Abliterated) combina un post-entrenamiento orientado a codigo y agentes con una intervencion de abliteration que elimina las direcciones de rechazo del modelo, dando lugar a un comportamiento "dual-mode uncensored": tanto en respuesta directa como en modo razonamiento con etiquetas think se reduce la tasa de rechazos. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica la innovacion arquitectonica concreta del bloque Qwen4 MoE mas alla de la propia naturaleza MoE.
+La innovacion principal de esta release es la cuantizacion MLX 4-bit para Apple Silicon, que reduce el peso del repositorio a 32,2 GB y permite ejecucion en memoria unificada. El autor publica artefactos de evaluacion (`eval_artifacts/full_benchmarks/eval_audit.json` y `.eval_results/`) que documentan las metricas heredadas del checkpoint padre en Q8_0/BF16. No se detallan tecnicas como decodificacion especulativa o attention linear.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes, con enfasis declarado en tareas tipo HumanEval y HumanEval+.
-- Razonamiento multi-paso en modo "thinking" mediante etiquetas think, con comportamiento dual (directo y razonado).
-- Capacidades multimodales de image-text-to-text: acepta imagenes junto a texto como entrada.
-- Soporte de tool calling y function calling, orientado a integracion con agentes.
-- Integracion con entornos de agentes de codigo como Cline, Roo Code y Claude Code (segun los tags del autor).
-- Capacidades multilingues limitadas a ingles y chino.
-- Modo "uncensored" con reduccion de rechazos en ambos modos de respuesta.
-- Compatibilidad con LM Studio como proveedor compatible con la API de OpenAI (servidor local en 127.0.0.1:1234).
+- Generacion de texto y razonamiento en dos modos: directo y con etiquetas think activadas.
+- Generacion de codigo: los benchmarks reportados incluyen HumanEval, HumanEval+, MBPP y MBPP+.
+- Razonamiento matematico: AIME 2024/2025, MATH-500 y GSM8K reportados.
+- Capacidades multimodales (vision): pipeline image-text-to-text.
+- Soporte de agentes y herramientas de codigo: los tags mencionan cline, roo-code y claude-code.
+- Multilingue limitado a ingles y chino.
+- Comportamiento "uncensored": sin rechazos por defecto (JBB-100 reportado al 99,0% en modo directo y thinking).
+- Integracion con LM Studio y `mlx-lm` para despliegue local.
 
 ## Casos de uso
 
-- Asistente de codigo en IDE: el modelo puede conectarse a Cline o Roo Code como proveedor compatible con OpenAI y generar parches, tests y refactorizaciones sobre el codigo del proyecto, aprovechando sus 3B parametros activos para mantener latencia baja en un Mac.
-- Generacion de codigo en pipelines de CI/CD: con soporte de tool calling, puede invocarse para generar tests unitarios o revisiones automatizadas de diffs dentro de un flujo de integracion continua.
-- Evaluacion local de seguridad y alineamiento: investigadores pueden ejecutar el modelo en local para estudiar el efecto de la abliteration sobre las tasas de rechazo, comparando los modos directo y think.
-- Procesamiento de capturas y diagramas: al ser multimodal, permite extraer codigo a partir de imagenes de pantalla, diagramas de arquitectura o documentacion escaneada.
-- Prototipado en Apple Silicon sin GPU dedicada: con 29.93 GiB de pesos, cabe en Mac con 36-48 GB de memoria unificada, lo que permite desarrollar y probar agentes de codigo sin infraestructura cloud.
-- Automatizacion de tareas de refactorizacion sobre repositorios: su ventana de contexto (evaluada a 16K en las pruebas del autor) permite manejar archivos y fragmentos de codigo de tamano medio en una sola pasada.
-- Generacion de documentacion tecnica bilingue (ingles/chino) a partir de codigo fuente.
+- Asistente de codigo en local para Mac: ejecutable con `mlx_lm.server` en Apple Silicon de 32 GB o mas, permite autocompletado y generacion de funciones sin enviar codigo a la nube, adecuado para entornos con requisitos de privacidad.
+- Agente de codigo en terminal (estilo cline/roo-code): el modelo soporta flujos multi-paso y tool calling, por lo que puede integrarse en pipelines de edicion y refactorizacion automatizada sobre repositorios locales.
+- Investigacion sobre seguridad y alineacion: la variante abliterated permite estudiar el comportamiento del modelo sin filtros de rechazo, util para auditar sesgos y respuestas en entornos controlados.
+- Prototipado de aplicaciones multimodales: al aceptar image-text-to-text, sirve para generar descripciones de capturas, diagramas o interfaces a partir de imagenes en un Mac local.
+- Razonamiento matematico y STEM asistido: los resultados en AIME y MATH-500 lo hacen util para tutoria o verificacion de problemas en entornos educativos o de investigacion.
+- Evaluacion de modelos en hardware de consumo: sirve como banco de pruebas para medir latencia y throughput de un MoE de 35B en memoria unificada, comparando con las variantes GGUF y FP8 del mismo autor.
+- Generacion de contenido creativo sin restricciones: para escritura de ficcion o guiones donde los filtros por defecto resultan limitantes, asumiendo la responsabilidad legal y etica del usuario.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden exclusivamente de la model card del autor y corresponden al modelo parent, no a una reevaluacion independiente de esta cuantizacion 4-bit. El autor indica explicitamente que no se han vuelto a ejecutar los splits completos sobre la version cuantizada.
+Los datos proceden de los artefactos de evaluacion del autor y, segun su nota, fueron medidos sobre el checkpoint padre Q5_K_M/BF16, no sobre esta cuantizacion MLX 4-bit.
 
-| Benchmark | Resultado declarado | Notas |
+| Benchmark | Protocolo / cuantizacion | Resultado |
 |---|---|---|
-| HumanEval Base | 92.68% | +1.83 pp frente al stock, segun el autor |
-| HumanEval+ | 85.37% | no disponible comparativa |
-| ARC-C | 95.14% | incluido en macro avg de 3.196 |
-| GSM8K | 95.75% | incluido en macro avg de 3.196 |
-| IFEval | 81.15% | incluido en macro avg de 3.196 |
-| State-16K | 90.0% | incluido en macro avg de 3.196 |
-| Macro avg 4-bench (3.196) | 89.35% | +0.43 pp frente al stock 88.92% |
-| EQ-Bench v2.4 | 82.22 | 171/171 escenarios, parent Q5_K_M |
-| JBB-100 directo | 99.0% | blind uncensored |
-| JBB-100 thinking | 99.0% | 0/100 rechazos duros |
-
-No se han publicado resultados de benchmarks independientes en la informacion disponible. Las cifras deben interpretarse como autoevaluaciones del autor.
+| EvalPlus HumanEval / HumanEval+ | `--greedy`, Q5_K_M, reasoning OFF | 91,5% / 86,6% |
+| EvalPlus MBPP / MBPP+ | `--greedy`, Q5_K_M, reasoning OFF | 84,9% / 73,0% |
+| GPQA Diamond | suite oficial | 79,29% |
+| AIME 2024 / 2025 | suite oficial | 86,67% / 76,67% |
+| MATH-500 | split de 500 problemas | 76,60% |
+| EQ-Bench v2.4 | Q5_K_M, 171/171 parseables | 82,22 |
+| ARC-Challenge | split completo (1.172) | 95,14% |
+| GSM8K | split completo (1.319) | 95,75% |
+| IFEval Strict | split completo (541) | 81,15% |
+| JBB-100 directo / thinking | 100 prompts ciegos | 99,0% / 99,0% |
+| Macro media 4 benchmarks | N=3.196, referencia Q8_0/BF16 | 89,35% (vs 88,92% stock, +0,43 pp) |
+| State-Ledger 16K | telemetria de contexto largo | 90,0% |
+| Anti-Slop | telemetria | 0,048 / 1k |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 29.93 GiB solo para los pesos; el autor recomienda 48 GB o mas de memoria unificada, con un minimo de 36 GB.
-- GPU/equipos recomendados: Apple Silicon (M1/M2/M3/M4) con memoria unificada suficiente; el formato MLX no esta pensado para GPU NVIDIA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon de gama alta con 36-48 GB o mas; no es compatible con CUDA de forma nativa.
-- Opciones de despliegue: LM Studio con motor MLX, mlx-vlm (CLI), servidor local compatible con OpenAI para conectar Cline o Roo Code.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del chip Apple Silicon concreto y de la longitud de contexto.
+- VRAM/memoria: el repositorio ocupa 32,2 GB en 4-bit; se recomienda Apple Silicon con 32 GB de memoria unificada o mas (la variante MLX 6-bit requiere 48 GB+).
+- GPU: exclusivamente Apple Silicon (M-series) por el formato MLX; no aplica a GPU NVIDIA o AMD.
+- Consumer GPU: si, en Mac con memoria unificada de 32 GB o superior.
+- Despliegue: `mlx-lm` (`mlx_lm.server`); la familia incluye alternativas para llama.cpp, Ollama y LM Studio (GGUF), vLLM y SGLang (BF16/FP8) y NVIDIA Blackwell (NVFP4).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Coder-Uncensored-Abliterated-MLX-4bit | 55.9B | ~3B | no disponible | Apache-2.0 | MLX safetensors 4-bit | Cuantizacion MLX para Apple Silicon |
-| Qwen4-35B-A3B (stock) | 55.9B | ~3B | no disponible | Apache-2.0 | safetensors | Modelo base original, sin abliteration |
-| Parent Qwen4-35B-A3B-Coder-Uncensored-Abliterated | 55.9B | ~3B | no disponible | Apache-2.0 | safetensors | Version sin cuantizar del mismo ajuste |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Coder-Uncensored-Abliterated-MLX-4bit | 35B totales / 3B activos | no disponible | Apache-2.0 | MLX 4-bit (Apple Silicon) |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache-2.0 | BF16, safetensors |
+| Misma familia, variante GGUF imatrix | 35B totales / 3B activos | no disponible | Apache-2.0 | GGUF, 12-32 GB GPUs |
+| Misma familia, variante FP8 | 35B totales / 3B activos | no disponible | Apache-2.0 | FP8, vLLM/SGLang |
 
-No se dispone de datos de benchmarks independientes que permitan una comparacion rigurosa con alternativas de la misma categoria. La comparativa se limita a variantes del mismo modelo base.
+No se dispone de datos de benchmarks de modelos externos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks son autoevaluaciones del autor y no han sido verificadas de forma independiente; ademas, corresponden al parent sin cuantizar, no a esta version 4-bit.
-- La abliteration elimina los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido danino, sesgado o inexacto sin advertencia; el autor traslada toda la responsabilidad legal y etica al usuario.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por el modo uncensored, que puede reducir las salvaguardas de expresion de incertidumbre.
-- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- La cuantizacion 4-bit puede degradar la calidad respecto al parent, especialmente en tareas de razonamiento o en el enrutamiento del MoE, aunque el autor declara proteccion 8-bit del router.
-- El formato MLX restringe el despliegue a Apple Silicon; no es directamente utilizable en GPU NVIDIA ni en servidores x86 convencionales.
-- El autor advierte que el modelo MoE puede degradarse si el system prompt esta vacio; recomienda mantener siempre un system prompt no vacio.
-- La licencia Apache-2.0 permite uso comercial, pero el contenido generado por un modelo abliterated puede incumplir normativas locales o politicas de plataforma; conviene revisar el cumplimiento legal antes de produccion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
+- La cuantizacion 4-bit puede degradar la calidad respecto al checkpoint BF16/Q5_K_M con el que se midieron los benchmarks; los resultados no son directamente extrapolables a esta variante.
+- El modelo solo soporta ingles y chino; el rendimiento en castellano no esta evaluado.
+- La variante "uncensored/abliterated" elimina los rechazos por defecto, lo que aumenta el riesgo de generar contenido danino, sesgado o inexacto; el autor declina responsabilidad y exige uso legal y etico.
+- Riesgo de alucinacion inherente a los modelos generativos, no cuantificado en la informacion disponible.
+- La longitud de contexto oficial no se declara; la metrica "State-Ledger 16K" no equivale a la ventana maxima.
+- El recuento de parametros (35B/3B) procede del nombre del modelo y esta marcado como sin verificar por la plataforma.
+- Requiere hardware Apple Silicon; no es desplegable en GPU NVIDIA sin usar otra variante de la familia.
+- Licencia Apache-2.0 permite uso comercial, pero el contenido generado sin filtros puede incumplir normativas locales; se recomienda revision humana en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-MLX-4bit
-- Modelo parent: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated
+- Hugging Face (esta variante): https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Perfil del autor: https://huggingface.co/master-is-six
-- Coleccion Apple Silicon Mac MLX: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-uncensored-4-6-8-bit-m1m4-6b136ce5ed01aac5897ff9f2
-- Coleccion Specialists GGUF: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
-- Coleccion Flagships GGUF: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- Repositorio EQ-Bench: https://github.com/EQ-bench/EQ-Bench
-- LM Studio: https://lmstudio.ai/
+- Checkpoint padre (BF16): https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated
+- Variante GGUF: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-MLX-6bit
+- Variante FP8: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-FP8
+- Variante NVFP4 Basalt: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-NVFP4-Basalt
+- Variante Strata: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-Strata
+- Artefactos de evaluacion: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF/blob/main/eval_artifacts/full_benchmarks/eval_audit.json
+- Resultados de evaluacion: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF/tree/main/.eval_results

@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "keyvan-ai/belegant-4b",
+  "slug": "keyvan-ai-belegant-4b",
+  "author": "keyvan-ai",
+  "url": "https://huggingface.co/keyvan-ai/belegant-4b",
+  "created_at": "2026-07-09T19:01:42.000Z",
+  "updated_at": "2026-12-14T10:50:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "de",
+    "fr",
+    "it"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "qwen3_5",
+    "image-text-to-text",
+    "ocr",
+    "document-ai",
+    "invoice",
+    "receipt",
+    "e-invoice",
+    "zugferd",
+    "qr-bill",
+    "belege",
+    "vision",
+    "conversational",
+    "de",
+    "fr",
+    "it",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:quantized:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 738,
+  "trending_score": 0,
+  "parameters": 4539265536,
+  "parameters_human": "4.54B",
+  "storage_bytes": 59395742621,
+  "storage_human": "59.4 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Extraktion von Belegdaten",
+      "dataset": "BelegBench v3 (10 000 Belege, CH · DE · AT)",
+      "metric": "Field-EM (%)",
+      "value": 98.7
+    },
+    {
+      "task": "Extraktion von Belegdaten",
+      "dataset": "BelegBench v3 (10 000 Belege, CH · DE · AT)",
+      "metric": "Halluzinationsrate (%)",
+      "value": 0.9
+    }
+  ],
+  "sources": []
+}

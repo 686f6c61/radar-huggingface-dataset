@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/ThoxClip-9M-role",
   "created_at": "2026-08-11T11:46:02.000Z",
-  "updated_at": "2026-12-03T18:38:29.000Z",
+  "updated_at": "2026-12-13T18:29:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 126,
+  "downloads_30d": 124,
   "trending_score": 0,
   "parameters": 8917248,
   "parameters_human": "8.9M",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Thox-ai/ThoxRole-9M-B",
+  "renamed_at": "2026-12-14T07:46:07.117Z",
   "benchmarks": [],
   "sources": []
 }

@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-es_es-mls_10246-low-espeak",
+  "renamed_at": "2026-12-14T06:26:51.102Z",
   "benchmarks": [],
   "sources": []
 }

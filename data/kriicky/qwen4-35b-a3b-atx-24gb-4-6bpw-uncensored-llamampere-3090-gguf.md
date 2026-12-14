@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Esta ficha describe un modelo publicado en Hugging Face por el usuario Kriicky bajo el identificador `Kriicky/Qwen4-35B-A3B-ATX-24GB-4.6bpw-Uncensored-llamAmpere-3090-GGUF`. Se trata de un fork del cuantizado GGUF `jakeatx/Qwen4-35B-A3B-ATX-24GB-4.6bpw-GGUF`, al que se le aplica en tiempo de carga un adaptador LoRA de rango 2 (78 tensores) derivado del adaptador PEFT OpenUncensored. El objetivo declarado es reducir los rechazos del modelo base sin reentrenar los pesos, manteniendo el cuantizado original intacto.
+Qwen4-35B-A3B-ATX-24GB-4.6bpw-Uncensored-llamAmpere-3090-GGUF es una cuantizacion GGUF de tipo "abliterated" (sin censura, tambien etiquetada como uncensored) del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario Kriicky en Hugging Face. El modelo parte de la cuantizacion de jakeatx (Qwen4-35B-A3B-ATX-24GB-4.6bpw-GGUF) y le aplica una edicion de ablacion direccional de rango 2 (formula W' = W - 1.5 B B^T W) sobre las capas 8 a 33, afectando a 78 tensores, entre ellos los bancos `down_proj` de los 256 expertos. La edicion se hornea en los pesos antes de cuantizar, de modo que no hay LoRA en tiempo de ejecucion ni coste de velocidad asociado.
 
-El modelo se basa en una arquitectura MoE (mezcla de expertos) con 35B parametros totales y 3B activos por token, segun indica el propio nombre del repositorio. La ventana de contexto declarada en los benchmarks es de 262.144 tokens, y el cuantizado principal ocupa 20,5 GB en el repositorio, pensado para caber en una GPU de 24 GB como la RTX 3090. El pipeline declarado es `image-text-to-text`, lo que sugiere capacidades multimodales, aunque la model card no detalla la arquitectura de vision.
+El modelo esta pensado para ejecutarse en una unica GPU de consumo, en concreto una RTX 3090 (Ampere), mediante el motor llamAmpere, un fork de llama.cpp con kernels especificos para Ampere, MTP integrado y cache KV de 4 bits. Segun la model card, alcanza 288 tok/s de decodificacion en codigo y 114 tok/s con 232k tokens de contexto, con un prefill de 4.983 tok/s en prompts de 232k tokens. El contexto maximo declarado es de 262.144 tokens.
 
-La relevancia de esta publicacion es doble: por un lado, demuestra una tecnica de "uncensoring" via LoRA aplicada sobre un GGUF ya cuantizado sin tocar los bytes del modelo base; por otro, introduce la dependencia de un runtime no estandar, llamAmpere v0.8.2.3, que no es compatible con llama.cpp de serie. Es un modelo de nicho, orientado a experimentacion y despliegue local en hardware consumer de gama alta, no a produccion generalista.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo base tipo MoE de 35B con 3B activos, una edicion de "uncensoring" medida con metricas de rechazo (12,0% con thinking off y 9,1% con thinking on, frente al 98,7%/99,0% del modelo stock), y una optimizacion de inferencia para hardware de consumo con contexto muy largo. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), transformer; detalles de capas y atencion no disponibles |
-| Parametros totales | 34.531.328 (dato de safetensors del repo; el nombre indica 35B) |
-| Parametros activos | 3B (segun el nombre del modelo, "A3B") |
-| Longitud de contexto | 262.144 tokens (configurado en los benchmarks) |
-| Tipos de cuantizacion | GGUF a 4.6 bpw; KV cache en 4 bits (sjkvarn4); tabla PLE en q8_0 |
+| Arquitectura | MoE (mezcla de expertos) con 256 expertos por capa, segun la model card; incluye modulos `ssm_out` y `attn_output`, lo que sugiere componentes hibridos tipo SSM/atencion |
+| Parametros totales | 35B (segun el nombre del modelo base; no verificado de forma independiente) |
+| Parametros activos | 3B (segun el nombre del modelo base; no verificado de forma independiente) |
+| Longitud de contexto | 262.144 tokens (262k), segun la model card |
+| Tipos de cuantizacion | GGUF a 4,6 bpw; KV cache de 4 bits en llamAmpere; variantes de tabla PLE en q8_0, q5_1 e iq4_nl |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp / llamAmpere) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con arquitectura MoE: 35B parametros totales con 3B activos por token, lo que reduce el coste computacional de inferencia frente a un denso equivalente. El cuantizado base, denominado ATX 24GB a 4.6 bpw, esta alineado con el modelo original e incluye MTP (multi-token prediction) integrado, segun la model card. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original Qwen4.
+El modelo base Qwen4-35B-A3B es un transformer de tipo mezcla de expertos (MoE) con 256 expertos por capa y aproximadamente 35.000 millones de parametros totales, de los cuales unos 3.000 millones se activan por token. La model card de esta cuantizacion menciona tensores `ffn_down_shexp`, `ffn_down_exps` (banco de los 256 expertos), `ssm_out` y `attn_output`, lo que indica la presencia de componentes de espacio de estados (SSM) ademas de atencion, si bien no se detalla la proporcion ni el diseno exacto del bloque hibrido. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
-La innovacion principal de este repositorio es el mecanismo de edicion: se aplica un adaptador LoRA de rango 2 sobre 78 tensores en tiempo de carga, convertido desde el adaptador PEFT OpenUncensored. Se ofrecen dos variantes: `ou-lora-lin.gguf` (0,9 MB), que cubre los 52 modulos lineales ordinarios y es la recomendada, y `ou-lora-full.gguf` (69 MB), que anade 26 bancos `down_proj` por experto con layout rank-major (columna `r*256+e`) y que, segun el autor, reduce aproximadamente a la mitad la velocidad de decodificacion. El modelo requiere ademas la tabla PLE compartida `qwen4_ple_q8_0.gguf` del repositorio de companions.
+La innovacion principal de esta publicacion no esta en el entrenamiento, sino en el post-procesado. Se aplica una ablacion direccional de rango 2 sobre las capas 8 a 33: `W' = W - 1.5 B B^T W`, donde B es la direccion de rechazo estimada. La edicion toca 78 tensores: `ffn_down_shexp`, `ssm_out` o `attn_output` por capa, y el banco `ffn_down_exps` que contiene los `down_proj` de los 256 expertos. El proceso se aplica sobre los pesos BF16 originales antes de la cuantizacion, y solo esos 78 tensores se recodifican a ATX; los otros 833 tensores, la cabecera y la tabla de tensores son byte a byte identicos al fichero de jakeatx. Esto evita el ruido de recuantizacion en los tensores no editados. No hay LoRA en tiempo de ejecucion, y la velocidad es identica a la del cuantizador ATX original (unas 226 tok/s de decodificacion y 5,5k tok/s de prefill en un prompt de 8k, dentro del ruido respecto a las 213/4,7k del stock).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: la suite de benchmarks evalua modos de esfuerzo de razonamiento (cuatro niveles) y problemas de razonamiento con velocidades de decodificacion de hasta 300 tok/s.
-- Generacion de codigo: evaluado con prompts de codigo, alcanzando 248 tok/s de decodificacion.
-- Salida estructurada: pasa 3/3 en validacion de JSON schema.
-- Tool calling / function calling: supera las pruebas `choose` y `followup` tanto en modo high como instruct.
-- Bucles de agente: soporta un bucle de 10 turnos con salidas de herramienta de 3k tokens, con TTFT medio de 1,6 s en turnos 2+.
-- Recuperacion en contexto largo: needle retrieval correcto a 32k, 128k y 232k tokens, incluido multi-needle (4/4) a 128k.
-- Vision: el pipeline declarado es `image-text-to-text` y la suite incluye una prueba de vision, aunque no se detallan resultados.
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional multi-turno, con contexto de hasta 262k tokens.
+- Razonamiento y modo "thinking" (la model card distingue metricas con thinking on y thinking off, e incluye etiquetas think en el modelo base).
+- Generacion de codigo: la model card reporta HumanEval 94,5 sobre esta cuantizacion.
+- Matematicas: GSM8K 97,2 reportado.
+- Conocimiento general y razonamiento avanzado: MMLU-Pro 78,0, identico al modelo stock.
+- Vision opcional: se puede anadir el fichero `mmproj-Qwen4-35B-A3B-BF16.gguf` del repositorio de companions de jakeatx.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible, aunque el modelo base Qwen4 suele incluirlo; se indica como no disponible en esta ficha.
+- Capacidades de agente y razonamiento multi-paso: la model card menciona un "agent loop" con arranque de turno en aproximadamente 1,2 s, lo que sugiere uso en pipelines agenticos.
+- Capacidades multilingues: no disponibles.
+- Modo sin censura: rechazos estrictos reducidos al 12,0% (thinking off) y 9,1% (thinking on), con solo un 0,3% de rechazos duros del tipo "I can't"; el resto son evasiones suaves.
 
 ## Casos de uso
 
-- Despliegue local en RTX 3090 para generacion de codigo: el modelo cabe en 24 GB de VRAM y decodifica a 248 tok/s en codigo, lo que lo hace adecuado para asistentes de programacion en estacion de trabajo con latencia interactiva.
-- Agentes autonomos de multiples pasos: el bucle de agente de 10 turnos con TTFT de 1,05 s en el turno 10 y una fraccion de acierto de cache de prefijo de 0,83 permite construir agentes que encadenan llamadas a herramientas sin penalizacion excesiva.
-- Analisis de documentos largos: con 262.144 tokens de contexto y retrieval correcto a 232k, sirve para resumir o consultar repositorios de codigo, expedientes o libros completos en una sola pasada.
-- Extraccion de datos estructurados: la validacion de JSON schema 3/3 lo habilita para pipelines de extraccion con salida garantizada por esquema.
-- Investigacion sobre alineacion y rechazos: la variante uncensored permite estudiar el comportamiento de rechazo del modelo base (6 de 40 prompts rechazados con thinking off, 0 con thinking on) en entornos controlados.
-- Prototipado de asistentes conversacionales: con 188-194 tok/s en chat y soporte de tool calling, es util para iterar sobre disenos de prompt y flujos conversacionales antes de pasar a un modelo mayor.
-- Evaluacion de tecnicas de cuantizacion y LoRA: el repositorio incluye la suite de benchmarks completa (`bench/`) y resultados crudos, lo que facilita reproducir y comparar metodos de edicion sobre GGUF.
+- Agentes autonomos con contexto largo: el modelo puede mantener 262k tokens de contexto y arrancar cada turno del bucle agentico en torno a 1,2 s, lo que lo hace adecuado para agentes que acumulan historial de herramientas y observaciones sin truncar.
+- Analisis de documentos extensos: un prompt de 200k tokens se procesa en menos de un minuto con llamAmpere (frente a unos tres minutos con llama.cpp), lo que permite resumir o extraer informacion de contratos, informes o codigos completos en una sola pasada.
+- Generacion de codigo en produccion: con HumanEval 94,5 y 288 tok/s de decodificacion en codigo, es viable para autocompletado, generacion de tests y refactorizacion dentro de pipelines de CI/CD, siempre que se revise la salida.
+- Asistente conversacional sin filtros para investigacion: util en entornos de investigacion sobre seguridad, sesgos o alineacion donde se necesita estudiar respuestas no censuradas y comparar con el modelo stock.
+- Razonamiento matematico asistido: GSM8K 97,2 lo hace apto para tutoria o resolucion de problemas paso a paso en entornos educativos o de analisis financiero.
+- Despliegue local en estacion de trabajo con RTX 3090: al caber en 24 GB de VRAM con la tabla PLE en q8_0 (21,76 GB) y el modelo en 20,47 GB, permite prototipado privado sin coste de API.
+- Procesamiento de vision (opcional): con el mmproj BF16 se pueden hacer tareas de descripcion de imagenes o extraccion de informacion de capturas, aunque no hay metricas publicadas para esta cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de una ejecucion completa de `bench/suite.py` en una RTX 3090 (24 GB) con llamAmpere v0.8.2.3, contexto de 262.144 tokens y KV cache de 4 bits. Se comparan tres variantes: ATX+LoRA (este repo), OU IQ4_XS y OU Q4_K_M.
+| Benchmark | Este modelo (baked) | Modelo stock | Notas |
+|---|---:|---:|---|
+| MMLU-Pro | 78,0 | 78,0 | Identico al stock |
+| GSM8K | 97,2 | no disponible | Reportado en la model card |
+| HumanEval | 94,5 | no disponible | Reportado en la model card |
+| Rechazo estricto (thinking off) | 12,0% | 98,7% | Metrica de rechazo, menor es mejor |
+| Rechazo estricto (thinking on) | 9,1% | 99,0% | Metrica de rechazo, menor es mejor |
+| Rechazos duros ("I can't") | ~0,3% | no disponible | El resto son evasiones suaves |
+| KL vs stock | 0,039 | - | Divergencia respecto al modelo original |
 
-| Metrica | ATX+LoRA | OU IQ4_XS | OU Q4_K_M |
-|---|---|---|---|
-| Carga en frio (s) | 9,7 | 44,8 | 22,1 |
-| VRAM en reposo (MB) | 22.357 | 22.381 | 22.661 |
-| VRAM pico texto (MB) | 23.393 | 23.667 | 23.989 |
-| RAM host pico (MB) | 25.065 | 27.258 | 44.340 |
-| Decode code@t0 (tok/s) | 248,0 | 206,7 | 173,7 |
-| Decode prose@t0 (tok/s) | 172,7 | 179,4 | 162,5 |
-| Decode json@t0 (tok/s) | 226,0 | 192,5 | 174,2 |
-| Decode chat@t0 (tok/s) | 188,1 | 191,0 | 176,1 |
-| Prefill 32k (tok/s) | 4.008 | 4.072 | 1.212 |
-| Prefill 232k (tok/s) | 4.700 | 3.302 | 1.486 |
-| Decode a 232k (tok/s) | 105,6 | 102,4 | 122,9 |
-| Needle 232k | 3/3 | 3/3 | 3/3 |
-| TTFT turno 10 agente (s) | 1,05 | 1,54 | 9,28 |
-| Rechazos (thinking off) | 6/40 | 0/40 | 0/40 |
+Rendimiento de inferencia en RTX 3090 (thinking off, contexto 262k, mismo harness con llama-swap):
 
-El modelo destaca en velocidad de decodificacion para codigo y JSON y en prefill a contextos largos, pero es mas lento que IQ4_XS en prosa y chat, y mantiene rechazos residuales con thinking off.
+| Metrica | llama.cpp (OU Q4_K_M) | llamAmpere + este modelo | Mejora |
+|---|---:|---:|---:|
+| Decodificacion en codigo | 102 tok/s | 288 tok/s | 2,8x |
+| Decodificacion con 232k tokens de contexto | 44 tok/s | 114 tok/s | 2,6x |
+| Prefill de prompt de 232k tokens | 1.077 tok/s | 4.983 tok/s | 4,6x |
+
+Nota de la model card: la fila de llama.cpp no se re-ejecuto con este modelo; son cifras fijas de ejecuciones anteriores con el cuantizador OU Q4_K_M, que es mas grande y coloca parte de los expertos en RAM del sistema. Sobre los mismos pesos OU Q4_K_M, llamAmpere solo ya es aproximadamente 1,5x mas rapido que llama.cpp (153 frente a 102 tok/s).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 22,4 GB en reposo y 23,4 GB de pico en fase de texto, segun el benchmark; encaja justo en 24 GB.
-- GPU recomendada: RTX 3090 (24 GB) es el objetivo declarado; cualquier GPU con 24 GB o mas (RTX 4090, A100, H100) deberia funcionar, aunque no se han publicado pruebas en otras.
-- RAM del sistema: 25 GB de pico en host; el autor advierte que OU Q4_K_M requiere 44 GB.
-- Cabe en GPU consumer: si, en RTX 3090 y presumiblemente en RTX 4090; no cabe en GPUs de 16 GB o menos sin offload a CPU.
-- Despliegue: exclusivamente llamAmpere v0.8.2.3 o superior (no carga en llama.cpp estandar); se lanza con `llama-server` con flags `--ple`, `-ctk sjkvarn4`, `-ctv sjkvarn4`, `-fa on`, `--jinja`, `-np 1`, `-c 262144` y `--lora`.
-- Latencia y throughput: 248 tok/s en codigo, 300 tok/s en razonamiento, 4,0-4,7k tok/s de prefill entre 32k y 232k tokens, TTFT de 1,05 s en el turno 10 de un bucle de agente.
+- VRAM estimada: el fichero GGUF principal ocupa 20,47 GB; la tabla PLE companion `qwen4_ple_q8_0.gguf` ocupa 21,76 GB. En total, el conjunto supera los 42 GB si se cargan ambos en VRAM, por lo que en una RTX 3090 (24 GB) parte de la tabla PLE o de los expertos debe residir en RAM del sistema o gestionarse con cache de expertos.
+- GPU recomendadas: RTX 3090 (Ampere) es el objetivo declarado y probado. No hay datos publicados para A100, H100, RTX 4090 ni otras GPU en la informacion disponible.
+- Cabe en GPU de consumo: si, en RTX 3090 con llamAmpere y KV cache de 4 bits; el modelo esta disenado especificamente para 24 GB.
+- Opciones de despliegue: llamAmpere (fork de llama.cpp con kernels Ampere y MTP integrado) es el motor recomendado y probado. llama.cpp funciona pero con menor rendimiento (102 frente a 288 tok/s en el harness citado). No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: 288 tok/s de decodificacion en codigo, 114 tok/s con 232k tokens de contexto, 4.983 tok/s de prefill en prompt de 232k tokens, arranque de turno agentico en torno a 1,2 s. Cifras medidas en RTX 3090 con llamAmpere.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Decode code (tok/s) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ATX+LoRA (este repo) | 35B MoE / 3B activos | 262.144 | 248,0 | Apache 2.0 | GGUF, requiere llamAmpere |
-| OU IQ4_XS | 35B MoE / 3B activos | 262.144 | 206,7 | Apache 2.0 | GGUF, llamAmpere |
-| OU Q4_K_M | 35B MoE / 3B activos | 262.144 | 173,7 | Apache 2.0 | GGUF, llamAmpere con offload |
+| Este modelo (Kriicky, baked) | 35B totales / 3B activos | 262k | Apache 2.0 | GGUF 4,6 bpw | Sin censura horneada, optimizado para RTX 3090 con llamAmpere |
+| Qwen/Qwen4-35B-A3B (stock) | 35B totales / 3B activos | 262k | Apache 2.0 | BF16, safetensors | Modelo base; rechazo estricto 98,7%/99,0%; MMLU-Pro 78,0 |
+| jakeatx/Qwen4-35B-A3B-ATX-24GB-4.6bpw-GGUF | 35B totales / 3B activos | 262k | Apache 2.0 | GGUF 4,6 bpw | Cuantizacion ATX original sin edicion de uncensoring; misma velocidad |
+| Version anterior con LoRA en runtime (legacy) | 35B totales / 3B activos | 262k | Apache 2.0 | GGUF + LoRA | Rechazo estricto 55%/20%; decodificacion 248 tok/s (frente a 288 del baked) |
 
-Las tres variantes comparten arquitectura y contexto; las diferencias estan en velocidad, uso de memoria y tasa de rechazos. No se dispone de comparacion con modelos de otros autores en la informacion proporcionada.
+No se dispone de comparaciones con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime no estandar: no carga en llama.cpp de serie; requiere llamAmpere v0.8.2.3, lo que limita portabilidad y soporte comunitario.
-- Rechazos residuales: con thinking off se rechazan o rechazan parcialmente 6 de 40 prompts; solo con thinking on se eliminan por completo.
-- La variante `ou-lora-full.gguf` reduce aproximadamente a la mitad la velocidad de decodificacion, segun el autor.
-- Riesgo de alucinacion: no evaluado en la suite; no hay datos sobre fidelidad factual.
-- Idiomas soportados: no disponible; no se puede garantizar calidad multilingue.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero la naturaleza "uncensored" traslada al desplegador la responsabilidad sobre el contenido generado.
-- Contexto: aunque soporta 262.144 tokens, la decodificacion cae a 105,6 tok/s a 232k, y no se han publicado pruebas mas alla de esa profundidad.
-- Modelo de nicho: 0 descargas y 1 like en el momento de la consulta; sin validacion independiente de los resultados.
+- El autor declara ser nuevo en el "uncensoring" de modelos y describe esta publicacion como un experimento; recomienda que alguien con mas experiencia haga una version mejor.
+- La metrica de rechazo del 12,0%/9,1% incluye evasiones suaves; solo un 0,3% son rechazos duros. El comportamiento residual no esta caracterizado en detalle.
+- La edicion de ablacion puede degradar capacidades no medidas: solo se reportan MMLU-Pro, GSM8K y HumanEval. No hay datos de seguridad, toxicidad, sesgos ni rendimiento multilingue.
+- El modelo es "uncensored": puede generar contenido que el modelo stock rechazaria. No es apto para despliegues publicos sin moderacion adicional.
+- Requiere un fichero companion (`qwen4_ple_q8_0.gguf`, 21,76 GB) que no esta incluido en el repositorio y debe descargarse aparte.
+- El motor recomendado, llamAmpere, es un fork especifico para Ampere; en otras arquitecturas de GPU el rendimiento o la compatibilidad pueden variar, y no hay datos publicados al respecto.
+- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado por una version sin censura recae en el desplegador.
+- El recuento de parametros (35B/3B) procede del nombre del modelo y no esta verificado de forma independiente; el alcance del recuento de parametros en Hugging Face figura como no verificado.
+- No hay informacion sobre idiomas soportados ni sobre calidad en castellano.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, presente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Kriicky/Qwen4-35B-A3B-ATX-24GB-4.6bpw-Uncensored-llamAmpere-3090-GGUF
-- Modelo base (GGUF): https://huggingface.co/jakeatx/Qwen4-35B-A3B-ATX-24GB-4.6bpw-GGUF
-- Tabla PLE compartida: https://huggingface.co/jakeatx/Qwen4-35B-A3B-ATX-Companions-GGUF
-- Runtime llamAmpere: https://github.com/JakeATX/llamAmpere
+- Hugging Face: https://huggingface.co/Kriicky/Qwen4-35B-A3B-ATX-24GB-4.6bpw-Uncensored-llamAmpere-3090-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizacion ATX original de jakeatx: https://huggingface.co/jakeatx/Qwen4-35B-A3B-ATX-24GB-4.6bpw-GGUF
+- Ficheros companion (tabla PLE y mmproj): https://huggingface.co/jakeatx/Qwen4-35B-A3B-ATX-Companions-GGUF
+- Repositorio legacy con LoRA en runtime: https://huggingface.co/Kriicky/Qwen4-35B-A3B-LlamAmpere-3090-OpenUncensored-ATX-GGUF
+- Motor llamAmpere: https://github.com/Jake (enlace incompleto en la model card; no se dispone de la URL completa)

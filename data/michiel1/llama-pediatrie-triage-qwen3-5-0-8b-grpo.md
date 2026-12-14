@@ -2,110 +2,87 @@
 
 ## Resumen
 
-Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO es un ajuste fino de Qwen3.5-0.8B orientado a la clasificación de urgencia en triaje pediátrico en neerlandés y flamenco. Lo desarrolla Michiel1 (Michiel Daneels, junto con Lars Lagauw) como proyecto de curso para Advanced NLP en la KU Leuven (2026). El modelo recibe el primer mensaje escrito por un progenitor sobre un niño enfermo, junto con la edad del menor, y devuelve un objeto JSON con un nivel de urgencia (U1–U5), códigos de alarma (A01–A23) y una motivación breve.
+Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO es un modelo de lenguaje especializado en triaje pediátrico en neerlandés y flamenco, desarrollado por Michiel Daneels y Lars Lagauw como proyecto de la asignatura Advanced NLP de la KU Leuven (2026). Recibe como entrada el primer mensaje escrito por un progenitor sobre un niño enfermo junto con la edad del menor, y devuelve un objeto JSON con un nivel de urgencia (U1–U5, según la escala del Dutch Triage Standard), códigos de alarma (A01–A23) y una motivación textual.
 
-El problema que aborda es la estructuración automática de mensajes libres en una escala de triaje basada en el Dutch Triage Standard (NTS), donde U1 corresponde a riesgo vital y U5 a autocuidado. La relevancia es doble: por un lado, demuestra que un modelo de menos de 800 millones de parámetros puede aproximarse a un modelo de 8B en esta tarea concreta; por otro, ilustra una metodología de ajuste en dos fases (SFT y GRPO) con una función de recompensa basada en una matriz de costes aprobada por pediatras.
-
-Arquitectura transformer decoder-only de la familia Qwen3.5, con 752.393.024 parámetros totales y licencia Apache 2.0. El nombre comercial incluye "Llama" únicamente porque la licencia Llama 3.3 Community License lo exige al haberse generado las etiquetas de entrenamiento con Llama-3.3-70B-Instruct; el modelo base real es Qwen3.5-0.8B. Es un modelo de investigación, no un dispositivo médico.
+El modelo es un fine-tune de Qwen3.5-0.8B (0.8 mil millones de parámetros) mediante SFT con LoRA seguido de GRPO con LoRA adicional, ambos fusionados en los pesos publicados en bf16. Aunque el nombre empieza por "Llama" por requisitos de la licencia Llama 3.3 Community (las etiquetas de entrenamiento se generaron con Llama-3.3-70B-Instruct), el modelo base real es Qwen3.5-0.8B. Su relevancia radica en ser un ejemplo reproducible de ajuste fino con RL para una tarea clínica de alto riesgo en un idioma de recursos medios, con código, dataset y evaluación publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5) |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | neerlandes y flamenco (nl) |
-| Licencia | Apache 2.0 (con aviso de atribucion Llama 3.3) |
-| Formato de pesos | safetensors (transformers), adaptadores LoRA en `adapters/` |
+| Arquitectura | Transformer (Qwen3.5-0.8B, tipo `qwen3_5_text`) con LoRA SFT + LoRA GRPO fusionados |
+| Parametros totales | 0.8 mil millones (modelo base Qwen3.5-0.8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 en el repo principal; versión ONNX 4-bit publicada por el equipo en un Space |
+| Idiomas soportados | Neerlandés y flamenco (nl) |
+| Licencia | Apache 2.0 (con aviso de atribución Llama 3.3 por las etiquetas de entrenamiento) |
+| Formato de pesos | safetensors (transformers); ONNX 4-bit en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B, un transformer decoder-only, y se ajusta en dos etapas. La primera es un SFT con LoRA de rango 16, alpha 32, dropout 0.05, aplicado a todas las proyecciones de atencion y MLP, durante 3 epocas con learning rate 2e-4 y batch efectivo de 16 (semilla 2). La segunda etapa aplica GRPO sobre el modelo SFT ya fusionado, con un nuevo LoRA de rango 16, 8 generaciones por prompt, 1 epoca, learning rate 2e-5, ancla KL con beta 0.04 y escalado de ventajas a nivel de batch.
+El modelo parte de Qwen3.5-0.8B, un transformer denso de 0.8B parámetros. El entrenamiento se realizó en dos fases sobre 935 viñetas sintéticas del split de entrenamiento del dataset `Michiel1/pediatrie-triage-nl`. Los mensajes fueron generados por Gemma-3-27B-it con personas de Nemotron-Personas-Belgium, y las etiquetas por Llama-3.3-70B-Instruct, conservando solo aquellas donde la etiqueta ciega coincidía con el objetivo de generación (etiquetas "silver").
 
-Los datos de entrenamiento son 935 viñetas sinteticas del split de train del dataset Michiel1/pediatrie-triage-nl. Los mensajes los genero Gemma-3-27B-it usando personas de Nemotron-Personas-Belgium, y las etiquetas las produjo Llama-3.3-70B-Instruct con un esquema de etiquetas "silver": solo se conservaron aquellas en las que la etiqueta ciega coincidia con el objetivo de generacion. La recompensa de GRPO combina el negativo de una matriz de costes aprobada por pediatras (con mayor penalizacion al sub-triaje de U1–U2), un bonus de 0.25 por codigos de alarma y otro de 0.25 por JSON valido.
-
-El entrenamiento se ejecuto en GPUs Kaggle T4: aproximadamente 15 minutos por semilla para SFT y unas pocas horas por semilla para GRPO. Cabe destacar que la variante GRPO planificada originalmente (beta = 0, inicio desde SFT de 3 epocas) no supero al SFT en validacion; el modelo publicado es una variante post-hoc ("grpo_v2") elegida tras observar resultados de validacion y antes de puntuar el conjunto de test.
+La primera fase (SFT) usó LoRA con r=16, α=32, dropout 0.05, sobre todas las proyecciones de atención y MLP, 3 épocas, lr 2e-4, batch efectivo 16, semilla 2. La segunda fase (GRPO) partió del modelo SFT fusionado y aplicó un nuevo LoRA (r=16) con una recompensa compuesta: matriz de costes aprobada por pediatras (penalizando especialmente el infra-triaje de U1–U2), bonus de 0.25 por códigos de alarma correctos y 0.25 por JSON válido. Se generaron 8 respuestas por prompt, 1 época, lr 2e-5, anclaje KL β=0.04, escalado de ventajas por batch, semilla 2. El cómputo total fue de unas 15 horas de GPU T4 en Kaggle para las 3 semillas. Nota importante: la variante GRPO planificada originalmente (β=0) no superó al SFT en validación; este modelo es una variante post-hoc ("grpo_v2") seleccionada tras observar resultados de validación, antes de evaluar en test.
 
 ## Capacidades
 
-- Generacion de texto estructurado: produce un unico objeto JSON con los campos `urgentie`, `alarmsymptomen` y `motivering`.
-- Clasificacion de urgencia en escala U1–U5 segun una adaptacion del Dutch Triage Standard.
-- Deteccion de codigos de alarma A01–A23 definidos en la guia de anotacion v0.1 del dataset.
-- Razonamiento breve justificativo en neerlandes dentro del campo `motivering`.
-- Comprension de mensajes parentales coloquiales en neerlandes y flamenco, incluyendo edad del menor en texto ("2 jaar").
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de vision ni audio.
-- El modo thinking debe estar desactivado; el modelo solo ha visto el prompt de `triage_prompt.py` con thinking desactivado.
-- Capacidad multilingue limitada al neerlandes y flamenco.
+- Generación de texto en neerlandés y flamenco orientada a triaje pediátrico.
+- Clasificación de urgencia en escala U1–U5 basada en el Dutch Triage Standard.
+- Detección de códigos de alarma A01–A23 según la guía de anotación v0.1.
+- Salida estructurada en JSON con campos `urgentie`, `alarmsymptomen` y `motivering`.
+- Razonamiento de un solo turno con el prompt exacto de `triage_prompt.py` y pensamiento desactivado (`enable_thinking=False`).
+- No soporta tool calling, agentes multi-paso, visión ni audio según la información disponible.
+- Capacidad multilingüe limitada al neerlandés y flamenco.
 
 ## Casos de uso
 
-- Investigacion en triaje pediatrico asistido: el modelo sirve como referencia reproducible para estudiar el efecto de SFT y GRPO en tareas de clasificacion medica estructurada con modelos pequenos, usando el codigo de `main.py` y las semillas publicadas.
-- Prototipado de asistentes de pre-triaje en aplicaciones de salud flamencas o neerlandesas: puede integrarse como primer filtro que convierte un mensaje libre en un JSON estructurado que alimente un panel de revision humana, siempre con un clinico validando la salida.
-- Generacion de datos sinteticos etiquetados para entrenar clasificadores auxiliares: dado su formato JSON estricto, las salidas pueden usarse como etiquetas debiles en pipelines de destilacion o aumento de datos.
-- Evaluacion comparativa de tecnicas de RLHF ligero: el repositorio incluye adaptadores SFT y GRPO por separado, lo que permite reproducir y comparar ambas fases en el mismo conjunto de test.
-- Docencia y experimentacion en NLP clinico: el modelo cabe en GPUs consumer y se entrena en T4, lo que lo hace util para cursos y talleres sobre ajuste de modelos medicos con LoRA.
-- Analisis de sensibilidad de funciones de recompensa: la matriz de costes y los bonus de alarma y JSON son parametros explicitos, lo que permite estudiar como cambia el comportamiento del modelo al modificarlos.
-- Investigacion sobre calibracion de urgencia: los resultados publicados incluyen tasas de sub-triaje y sobre-triaje, utiles para estudiar el equilibrio entre falsos negativos y falsos positivos en triaje.
+- Investigación académica en NLP clínico: el modelo sirve como caso reproducible de pipeline SFT + GRPO con evaluación por costes en una tarea de triaje, útil para estudiar cómo el RL con recompensas asimétricas afecta al infra-triaje.
+- Prototipado de asistentes de orientación sanitaria: puede integrarse en un chatbot que reciba el primer mensaje de un progenitor y devuelva una sugerencia estructurada de urgencia y códigos de alarma como apoyo a la decisión humana, nunca como sustituto.
+- Evaluación de modelos pequeños en idiomas de recursos medios: permite comparar el rendimiento de un 0.8B ajustado frente a modelos generalistas más grandes en neerlandés clínico.
+- Generación de datos sintéticos etiquetados: el pipeline y el dataset asociado pueden reutilizarse para producir nuevas viñetas pediátricas con etiquetas silver y entrenar variantes.
+- Despliegue en entornos con recursos limitados: al ser un 0.8B en bf16 o 4-bit ONNX, puede ejecutarse en portátiles o espacios gratuitos (el equipo publica un Space con WebGPU) para demos educativas.
+- Análisis de errores y calibración de umbrales: los campos `motivering` y `alarmsymptomen` permiten auditar por qué el modelo asigna una urgencia concreta y ajustar la matriz de costes en futuras iteraciones.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test: 149 viñetas en neerlandes y flamenco escritas de forma independiente al pipeline de entrenamiento, con etiquetas de un pediatra (revision asistida por IA). Los 50 casos ciegos doble-anotados no estan adjudicados y no se incluyen. La metrica de coste va de 0 (correcto) a 100 (U1 predicho como U5).
-
-| Sistema | Accuracy | Weighted kappa | Coste medio (menor mejor) | Sub-triaje U1–U2 | Sobre-triaje | F1 de alarma |
-|---|---|---|---|---|---|---|
-| Qwen3.5-0.8B zero-shot | 0.21 | 0.06 | 23.2 | 1.00 | 0.38 | 0.09 |
-| Qwen3-8B 4-bit zero-shot (referencia) | 0.52 | 0.67 | 6.8 | 0.25 | 0.32 | 0.33 |
-| SFT (3 semillas) | 0.58 | 0.68 | 8.8 | 0.34 | 0.21 | 0.46 |
-| GRPO planificado (3 semillas) | 0.55 | 0.66 | 10.4 | 0.36 | 0.18 | 0.49 |
-| GRPO v2 (3 semillas) | 0.56 | 0.66 | 7.6 | 0.27 | 0.27 | 0.48 |
-| Este modelo (GRPO v2, semilla 2) | 0.54 | 0.64 | 7.3 | 0.25 | 0.32 | 0.46 |
-| SFT semilla 2 (`adapters/sft_seed2`) | 0.56 | 0.67 | 8.6 | 0.36 | 0.24 | 0.43 |
-
-Bootstrap pareado en test, GRPO v2 menos SFT (3 semillas): coste medio −1.2 [IC 95 % −2.0, −0.5]; sub-triaje U1–U2 −0.07 [−0.11, −0.03], aproximadamente un 20 % menos; el precio es mas sobre-triaje, +0.06.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un conjunto de test de 149 viñetas en neerlandés/flamenco con etiquetas de un pediatra (revisión asistida por IA) y 50 casos ciegos adicionales, pero los números concretos de la tabla de resultados no aparecen en la información proporcionada. Tampoco se dispone de cifras de MMLU, HumanEval, GSM8K ni métricas comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1.5–2 GB para los pesos, mas la cache KV y el overhead de transformers; en la practica, 3–4 GB son suficientes.
-- Cuantizacion a 8 bits o 4 bits no esta publicada oficialmente, pero al ser un modelo de 752 millones de parametros es viable con herramientas estandar (bitsandbytes, GPTQ, AWQ) si se valida la calidad.
-- GPU recomendadas: cualquier GPU consumer moderna con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente; A100 y H100 no son necesarias.
-- Cabe holgadamente en GPU consumer, incluida Steam Deck o GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: transformers (version probada 5.25 con torch 2.15), vLLM, TGI, llama.cpp y Ollama si se convierte a GGUF; el autor solo documenta transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el autor solo reporta tiempos de entrenamiento (15 minutos de SFT por semilla en T4).
+- VRAM estimada: aproximadamente 1.6 GB en bf16 para los pesos (tamaño del repo), más overhead de activaciones y KV cache; cabe holgadamente en GPUs consumer de 4 GB o más.
+- GPUs recomendadas: cualquier GPU con al menos 2–4 GB de VRAM; el equipo entrenó y evaluó en Kaggle T4.
+- Cabe en GPU consumer: sí, en RTX 3050, RTX 4060, RTX 4090 y similares; también en CPU (la model card indica 2–3 minutos por respuesta en CPU).
+- Opciones de despliegue: `transformers` (probado con transformers 5.25 y torch 2.15), versión ONNX 4-bit para WebGPU en navegador, y demos Gradio en Colab o Kaggle. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma sistemática; solo se indica el tiempo aproximado en CPU (2–3 minutos por respuesta) y que el Space con ONNX 4-bit funciona en WebGPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Resultado en test (accuracy / coste) |
+| Modelo | Parametros | Contexto | Rendimiento en triaje | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (GRPO v2, semilla 2) | 752 M | no disponible | Apache 2.0 | Triaje pediatrico nl ajustado con SFT + GRPO | 0.54 / 7.3 |
-| SFT semilla 2 (mismo repo, `adapters/sft_seed2`) | 752 M | no disponible | Apache 2.0 | Solo SFT, sin GRPO | 0.56 / 8.6 |
-| Qwen3-8B 4-bit zero-shot | 8 B aprox. | no disponible | no disponible | Modelo generalista sin ajuste | 0.52 / 6.8 |
-| Qwen3.5-0.8B zero-shot | 752 M | no disponible | no disponible | Modelo base sin ajuste | 0.21 / 23.2 |
+| Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO | 0.8B | No disponible | No disponible (resultados no publicados en la info) | Apache 2.0 + aviso Llama 3.3 | Hugging Face, Space demo |
+| Qwen3.5-0.8B (base) | 0.8B | No disponible | No ajustado a triaje pediátrico | Apache 2.0 | Hugging Face |
+| Modelos generalistas grandes (p. ej. Llama-3.3-70B-Instruct) | 70B | No disponible | Usado como etiquetador del dataset, no evaluado como triaje | Llama 3.3 Community | Hugging Face |
 
-La comparativa interna del autor muestra que el ajuste SFT + GRPO supera ampliamente al modelo base en la tarea, y que el GRPO v2 reduce el coste medio y el sub-triaje respecto al SFT a costa de mas sobre-triaje. Frente a Qwen3-8B 4-bit zero-shot, el modelo ajustado de 752 M obtiene un coste medio ligeramente superior (7.3 frente a 6.8) pero con un tamano 10 veces menor.
+No se dispone de datos comparativos de benchmarks entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion, no dispositivo medico: el propio autor advierte que no debe usarse para decidir si un menor necesita atencion. En una emergencia, llama al 112.
-- Entrenado con datos sinteticos y etiquetas generadas por LLM (Gemma-3-27B-it y Llama-3.3-70B-Instruct), no con juicio clinico directo sobre los casos de entrenamiento.
-- El conjunto de test es pequeno (149 viñetas) y las etiquetas de referencia provienen de un unico pediatra con revision asistida por IA; los 50 casos ciegos doble-anotados no estan adjudicados.
-- Tasa de sub-triaje U1–U2 del 25 % en test, es decir, uno de cada cuatro casos criticos se clasifica como menos urgente de lo que corresponde.
-- Tasa de sobre-triaje del 32 %, lo que genera alertas innecesarias y posible fatiga de alarma en produccion.
-- El modelo solo ha visto el prompt exacto de `triage_prompt.py` con thinking desactivado; cualquier variacion del prompt puede degradar gravemente la salida.
-- Idiomas limitados a neerlandes y flamenco; no se ha evaluado en otros idiomas ni en variantes dialectales.
-- Longitud de contexto no documentada; el modelo esta pensado para mensajes cortos de progenitores, no para historiales clinicos largos.
-- La licencia Apache 2.0 del modelo convive con la Llama 3.3 Community License por el uso de Llama-3.3-70B-Instruct para generar etiquetas; el repositorio incluye `LLAMA_3.3_NOTICE.txt` y el nombre del modelo debe conservar "Llama" por requisito de esa licencia.
-- La variante publicada (GRPO v2) se eligio tras observar resultados de validacion, antes de puntuar test; el GRPO planificado originalmente no supero al SFT.
-- Sesgos conocidos: no documentados por el autor; al entrenarse con personas sinteticas de Nemotron-Personas-Belgium, puede heredar sesgos de ese corpus y de los modelos generadores.
+- Modelo de investigación, no dispositivo médico: no debe usarse para decidir si un niño necesita atención sanitaria; en emergencias, llamar al 112.
+- Entrenado con datos sintéticos y etiquetas generadas por LLM (silver), lo que introduce sesgos y errores del etiquetador.
+- La model card advierte explícitamente de que el modelo comete errores graves.
+- Solo ha visto el prompt exacto de `triage_prompt.py` con pensamiento desactivado; otros prompts pueden degradar el rendimiento.
+- Idioma limitado a neerlandés y flamenco; no hay soporte para castellano ni otros idiomas.
+- Riesgo de alucinación en códigos de alarma y motivaciones clínicas.
+- La licencia Apache 2.0 convive con la atribución Llama 3.3 Community por el uso de Llama-3.3-70B-Instruct para las etiquetas; revisar términos antes de uso comercial.
+- La variante GRPO publicada es post-hoc (elegida tras ver validación) y la variante planificada original no superó al SFT; el rendimiento en test no se detalla en la información disponible.
+- La versión ONNX 4-bit puede diferir ligeramente del modelo bf16 (4 de 5 urgencias de dev coincidieron según la model card).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Michiel1/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO
-- Dataset de triaje pediatrico: https://huggingface.co/datasets/Michiel1/pediatrie-triage-nl
-- Repositorio de codigo: https://github.com/MichielDan/pediatrie-triage
+- Dataset: https://huggingface.co/datasets/Michiel1/pediatrie-triage-nl
+- Repositorio GitHub: https://github.com/MichielDan/pediatrie-triage
+- Demo Space: https://huggingface.co/spaces/larslagauw110100/pediatrie-triage-demo
+- Versión ONNX 4-bit: https://huggingface.co/larslagauw110100/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO-ONNX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Aviso de licencia Llama 3.3: `LLAMA_3.3_NOTICE.txt` en el repositorio del modelo

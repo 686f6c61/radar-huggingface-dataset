@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vits-fi_fi-asmo-espeak",
-  "renamed_at": "2026-11-17T04:03:41.326Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-fi_fi-asmo-espeak",
+  "renamed_at": "2026-12-14T06:28:08.553Z",
   "benchmarks": [],
   "sources": [
     {

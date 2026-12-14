@@ -2,51 +2,51 @@
 
 ## Resumen
 
-MiniManjoro-100M-Instruct-Q8 es un modelo de lenguaje publicado en Hugging Face por el usuario SatoshiManjoro bajo licencia Apache 2.0. Por el nombre y el sufijo del identificador, se trata de un modelo de aproximadamente 100 millones de parametros, ajustado para instrucciones (Instruct) y distribuido en cuantizacion de 8 bits (Q8). No se dispone de informacion publica sobre la arquitectura interna, el proceso de entrenamiento ni los datos utilizados.
+MiniManjoro-100M-Instruct-Q8 es un modelo de lenguaje pequeno (SLM) de aproximadamente 100 millones de parametros desarrollado por SatoshiManjoro, construido sobre la arquitectura recurrente de nueva generacion RWKV-7 (nombre en clave "Goose", variante x070). El modelo esta disenado para la generacion de texto coherente en ruso, con especial atencion al argot de internet contemporaneo, dialogos coloquiales, humor y contexto tecnico. Esta ficha corresponde a la variante cuantizada a Q8 del modelo Instruct, derivada del modelo base MiniManjoro-100M-Instruct.
 
-La model card del repositorio no contiene mas que la declaracion de licencia, sin descripcion tecnica, sin ejemplos de uso y sin resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que sugiere un proyecto incipiente o de caracter experimental sin adopcion por parte de la comunidad.
+El modelo emplea una arquitectura de red neuronal recurrente lineal con estado dinamico, lo que le permite un coste de inferencia O(1) en memoria de estado y, teoricamente, una longitud de contexto ilimitada en inferencia, aunque el entrenamiento se realizo con ventanas de 512 tokens. Con 12 capas, dimension oculta de 768 y un vocabulario propio de 16 384 tokens (Byte-Level BPE), el modelo prioriza la eficiencia computacional: fue entrenado desde cero en 2x NVIDIA Tesla T4.
 
-Su relevancia actual es limitada: se trata de un modelo de muy pequeno tamano orientado a experimentacion y despliegue en entornos con recursos restringidos, pero la ausencia de documentacion impide validar sus capacidades reales. Cualquier evaluacion seria requiere pruebas directas por parte del usuario.
+Su relevancia reside en dos factores: por un lado, demuestra que es posible entrenar modelos RWKV-7 utiles en hardware de consumo y en ruso; por otro, su tokenizador esta optimizado para el argot ruso actual. No obstante, al tratarse de un modelo de ~100M de parametros, sus capacidades de razonamiento, matematicas y precision factologica son limitadas, y esta orientado a experimentacion y tareas ligeras de generacion de texto en ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, no confirmado) |
-| Parametros totales | aproximadamente 100M (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8 (8 bits), segun el identificador del repositorio |
-| Idiomas soportados | no disponible |
+| Arquitectura | RWKV-7 (variante x070), red recurrente lineal con gestion dinamica de estado |
+| Parametros totales | ~98-102M (con weight tying) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens en entrenamiento; teoricamente ilimitada en inferencia por estado recurrente O(1) |
+| Tipos de cuantizacion | Q8 (esta variante); el modelo base admite FP16 y conversion a GGUF |
+| Idiomas soportados | Ruso (con soporte basico de latin/terminologia IT) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el sufijo Q8 sugiere GGUF o un formato cuantizado equivalente, sin confirmar) |
+| Formato de pesos | no disponible para esta variante Q8 (el modelo base usa .pt/PyTorch; se menciona conversion a GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El identificador sugiere un transformer decoder-only de aproximadamente 100 millones de parametros, tipologia habitual en esta escala, pero no existe confirmacion en la model card. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT.
+MiniManjoro-100M utiliza la arquitectura RWKV-7 (x070), una red recurrente lineal que combina bloques RWKV_Tmix_x070 y RWKV_CMix_x070. La configuracion concreta es: dimension oculta C = 768, 12 capas, head_size = 64 (12 cabezas), vocabulario de 16 384 tokens y weight tying entre embeddings de entrada y la capa de salida. El modelo usa un kernel CUDA modificado (rwkv7_clampw) adaptado a FP16 para GPUs Turing (sm_75). El desarrollo se realizo con un tokenizador ByteLevelBPETokenizer propio, con tokens especiales eos y pad, que logra una compresion de 2,5-3,5 bytes por token en ruso.
 
-El sufijo "Instruct" indica que el modelo fue ajustado para seguir instrucciones, y el sufijo "Q8" que los pesos distribuidos estan cuantizados a 8 bits. No se especifica la herramienta de cuantizacion ni el formato exacto de los archivos.
+El preentrenamiento se realizo desde cero sobre el corpus OWLv1Set (aproximadamente 1,57 mil millones de tokens efectivos en 24 000 pasos), con un batch efectivo de 65 536 tokens por paso, optimizador AdamW, warmup lineal de 500 pasos hasta 6e-4 y decaimiento coseno hasta 1e-5, gradient clipping de 1.0 y mixed precision FP16 con DDP sobre 2x Tesla T4. El corpus combina articulos tecnicos (Habr, Pikabu), lenguaje coloquial y argot, dialogos, Wikipedia en ruso, noticias y literatura. La model card del modelo base indica que este es un modelo preentrenado (foundation) que requiere SFT/instruction tuning para uso conversacional; la variante Instruct sobre la que se basa esta ficha Q8 anade ese ajuste, aunque no se detallan en la informacion disponible los datos ni el procedimiento exacto de dicho ajuste.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable por su naturaleza de modelo de lenguaje, sin datos publicados que la confirmen.
-- Seguimiento de instrucciones: indicado por el sufijo "Instruct" del identificador.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto autoregresiva en ruso con comprension de argot de internet contemporaneo (terminos como "vibe", "cringe", "skuf", "baza" tokenizados como unidades completas).
+- Dialogo coloquial multi-turno, con tono informal, humor e ironia propios de foros y redes.
+- Generacion de texto tecnico basico y continuacion de contenido de estilo articulo o blog.
+- Capacidad de continuacion de texto (el modelo base esta disenado para ello).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; las capacidades del modelo a este respecto son muy limitadas por su tamano.
+- Capacidades multilingues: practicamente limitadas al ruso, con soporte basico de latin y terminos IT.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Experimentacion educativa: un modelo de 100M en Q8 ocupa muy poco espacio y permite estudiar el comportamiento de modelos pequenos ajustados a instrucciones en hardware modesto, como ejercicios de fine-tuning o comparativas de cuantizacion.
-- Prototipado rapido en local: util para validar pipelines de inferencia (tokenizacion, plantillas de prompt, generacion) antes de migrar a modelos mayores, dado su bajo coste computacional.
-- Generacion de texto en dispositivos con recursos limitados: su tamano reducido permite ejecucion en CPU o en GPUs de gama baja, adecuado para demos offline.
-- Filtrado o clasificacion de texto simple: con el ajuste adecuado, puede emplearse en tareas de etiquetado ligero, siempre que se valide su calidad empiricamente.
-- Base para fine-tuning especifico: al estar bajo Apache 2.0, sirve como punto de partida para ajustes en dominios concretos con presupuestos de computo minimos.
-- Pruebas de integracion de herramientas de despliegue: permite verificar configuraciones de llama.cpp, Ollama u otros runners con un modelo de huella de memoria minima.
-
-En todos los casos, la ausencia de documentacion y de evaluaciones obliga a validar el comportamiento real antes de cualquier uso en produccion.
+- Prototipado rapido de chatbots en ruso: el modelo puede gestionar conversaciones coloquiales de varios turnos con un coste computacional minimo, adecuado para demos y pruebas de concepto en entornos con GPU de gama baja.
+- Generacion de respuestas en foros y comunidades: su entrenamiento en Habr, Pikabu y dialogos lo hace util para sugerir respuestas con tono informal y argot actual en plataformas rusas.
+- Clasificacion y etiquetado ligero de texto ruso: al ser un modelo pequeno, puede adaptarse mediante fine-tuning a tareas de clasificacion de sentimiento o deteccion de toxicidad en corpus coloquiales.
+- Generacion aumentada de datos sinteticos: util para crear ejemplos de dialogo o texto coloquial en ruso que alimenten pipelines de entrenamiento de modelos mayores.
+- Educacion e investigacion: excelente banco de pruebas para estudiar la arquitectura RWKV-7, el entrenamiento en hardware de consumo (T4) y el efecto de tokenizadores especificos de dominio.
+- Asistentes embebidos o de borde: con ~100M de parametros y cuantizacion Q8, puede desplegarse en dispositivos con recursos limitados para tareas de autocompletado o generacion corta en ruso.
+- Filtrado y moderacion de contenido en ruso: su conocimiento del argot y del lenguaje coloquial permite detectar terminos y expresiones informales en moderacion de comunidades.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con aproximadamente 100M de parametros en Q8, el peso de los pesos ronda los 100 MB; el consumo total depende de la ventana de contexto y del runtime, pero cabe holgadamente en menos de 1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) puede ejecutarlo con margen amplio; tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada e incluso en iGPU.
-- Opciones de despliegue: llama.cpp, Ollama, y otros runners compatibles con el formato cuantizado, siempre que se confirme que los pesos son GGUF; vLLM y TGI requeririan pesos en safetensors no cuantizados o soporte explicito del formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en Q8, aproximadamente 100-150 MB para los pesos, mas overhead de estado recurrente y activaciones; en FP16, en torno a 200-250 MB.
+- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo fue entrenado en Tesla T4 (16 GB) y el kernel esta adaptado a Turing (sm_75).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer (GTX 16xx, RTX 20xx/30xx/40xx) e incluso en CPU, dado su reducido tamano.
+- Opciones de despliegue: kernel CUDA rwkv7_clampw con PyTorch; RWKV-Runner; llama.cpp tras conversion a GGUF; otros motores compatibles con RWKV-7 x070.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia muy baja en GPU y aceptable en CPU, aunque no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniManjoro-100M-Instruct-Q8 | ~100M (inferido) | no disponible | Apache 2.0 | solo licencia | Hugging Face |
-| TinyLlama-1.1B-Chat | 1.1B | 2048 tokens | Apache 2.0 | model card completa y benchmarks | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 0.5B | 32K tokens | Apache 2.0 | model card completa y benchmarks | Hugging Face |
-| SmolLM2-135M-Instruct | 135M | 8K tokens | Apache 2.0 | model card completa y benchmarks | Hugging Face |
+| MiniManjoro-100M-Instruct-Q8 | ~100M | 512 (entrenamiento); ilimitado teorico en inferencia | RWKV-7 (x070) | Apache 2.0 | Hugging Face |
+| Modelos RWKV-7 oficiales (p. ej. variantes pequenas de BlinkDL) | variable (desde ~0,1B) | variable | RWKV-7 | variable | Hugging Face / GitHub |
+| SLM rusos de ~100M (p. ej. variantes de la familia ruGPT/TinyLlama adaptadas) | ~100M-1B | 512-2048 | Transformer | variable | Hugging Face |
 
-La comparativa se limita a datos publicos de los modelos alternativos; para MiniManjoro no hay informacion verificable mas alla del nombre y la licencia.
+No se dispone de datos de rendimiento comparativo (benchmarks) en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, contexto, datos de entrenamiento ni calidad.
-- Riesgo elevado de alucinacion: los modelos de ~100M de parametros tienen capacidad limitada de conocimiento factual y de razonamiento.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Idiomas no especificados: no hay garantia de soporte del castellano ni de otros idiomas distintos del ingles.
-- Formato de pesos sin confirmar: la integracion con herramientas de despliegue requiere inspeccionar los archivos del repositorio.
-- Sin adopcion comunitaria: cero descargas y cero likes implican ausencia de validacion externa.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles reclamaciones derivadas de sus salidas.
-- No apto para produccion sin evaluacion previa: cualquier despliegue real exige pruebas de calidad, latencia y seguridad.
+- El modelo base esta descrito como foundation model preentrenado; la variante Instruct anade ajuste, pero el autor advierte que se requiere SFT para uso conversacional pleno, por lo que la calidad de dialogo puede ser irregular.
+- Alta propension a alucinaciones en fechas, hechos poco frecuentes y calculos matematicos, debido a su reducido tamano (~100M de parametros).
+- Puede reproducir lenguaje coloquial, ironia, sarcasmo o formulaciones bruscas heredadas de fuentes como Pikabu y dialogos informales; riesgo de toxicidad en salidas.
+- Contexto de entrenamiento corto (512 tokens); aunque el estado recurrente permita tecnicamente contextos largos en inferencia, la calidad mas alla de esa ventana no esta garantizada.
+- Soporte multilingue muy limitado: practicamente solo ruso; el uso en castellano u otros idiomas producira resultados pobres.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar la procedencia de los datos del corpus OWLv1Set si se usa en produccion.
+- Al ser un modelo de nicho con 0 descargas y 0 likes en el momento de la ficha, carece de validacion comunitaria y de ecosistema de herramientas probadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SatoshiManjoro/MiniManjoro-100M-Instruct-Q8
-- Paper: no disponible
-- Blog o documentacion adicional: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/SatoshiManjoro/MiniManjoro-100M-Instruct-Q8
+- Modelo base: https://huggingface.co/SatoshiManjoro/MiniManjoro-100M-Instruct
+- Dataset OWLv1Set: https://huggingface.co/datasets/SatoshiManjoro/OWLv1Set
+- Repositorio de la arquitectura RWKV: https://github.com/BlinkDL/RWKV-LM

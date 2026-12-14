@@ -46,31 +46,5 @@
   "renamed_to": "HelloSun/qwen35a3b-moe-expert-paging-q4-8gram_EPQ",
   "renamed_at": "2026-11-15T03:01:20.136Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/feed",
-      "snippet": "© 2026 Google LLC."
-    },
-    {
-      "title": "HIGHLIGHTS FULL EPISODE - ENGLISH VERSION | KIKO - YouTube",
-      "url": "https://www.youtube.com/playlist?list=PLHfXpyjbEl3cFdmYvlpYIyEzQbXdj7niz",
-      "snippet": "Welcome to Asri Town! 🌊🐠 Explore the exciting, funny, and chaotic underwater adventures of Kiko and his best friends—Poli, Patino, …"
-    },
-    {
-      "title": "KIKO - YouTube",
-      "url": "https://www.youtube.com/@KikoAnimation",
-      "snippet": "Di sini tempatnya nonton koleksi episode KIKO TERBARU dan paling update. Jangan lewatkan petualangan seru dan aksi konyol …"
-    },
-    {
-      "title": "Kiko (Clips Officiels) - YouTube",
-      "url": "https://www.youtube.com/playlist?list=PL1Le_hg17oXqC1mf6pAecot1mMwyoKU8K",
-      "snippet": "Kiko - Agama feat. Folidjanta & Conii Gangster (Clip Officiel)"
-    },
-    {
-      "title": "Kiko - Idylle (Intro) (Clip Officiel) - YouTube Music",
-      "url": "https://music.youtube.com/watch?v=riI6qvtlcX4&list=RDAMVMTQcAZWTBDsA",
-      "snippet": "Sign in to create & share playlists, get personalized recommendations, and more."
-    }
-  ]
+  "sources": []
 }

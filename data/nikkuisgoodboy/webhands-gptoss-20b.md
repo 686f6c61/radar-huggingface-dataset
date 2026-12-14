@@ -2,101 +2,110 @@
 
 ## Resumen
 
-WebHands es un ajuste fino de `openai/gpt-oss-20b` orientado a la operación de sitios web desde texto, sin capturas de pantalla. El modelo lee la tarea, el historial de pasos previos y la página representada como árbol de accesibilidad, genera un razonamiento breve y emite una única acción de BrowserGym (`click`, `fill`, `select_option`, `press`, `scroll`, `goto`, `send_msg_to_user`, entre otras). Lo desarrolla el usuario nikkuisgoodboy en el marco de la competición White Circle Halo (pista de post-entrenamiento `ft-gpt-oss`).
+WebHands es un ajuste fino supervisado del modelo abierto de OpenAI gpt-oss-20b, especializado en la ejecución de tareas de navegador web en modo texto. Lo desarrolla el usuario nikkuisgoodboy dentro del proyecto Halo, y su propósito es convertir un modelo conversacional generalista en un agente capaz de operar un navegador paso a paso: recibe un objetivo, el historial de acciones previas y el árbol de accesibilidad de la página actual, y en cada turno elige una única acción (clicar un control, rellenar un campo, enviar una respuesta final, etc.). El modelo base es un transformer MoE de 20.000 millones de parámetros totales con aproximadamente 3.600 millones activos, y sobre él se aplica un LoRA de rango 32 fusionado en los pesos finales.
 
-El modelo parte de la arquitectura gpt-oss de OpenAI (transformer con mezcla de expertos, 20.914.757.184 parámetros totales según los pesos en safetensors) y se post-entrena mediante SFT con LoRA (r=32, alpha=64) sobre atención y capas de expertos agrupados, manteniendo el router congelado. El resultado es un agente web de propósito específico que mejora de forma notable la tasa de éxito en tareas de navegación simulada frente al modelo base, a costa de un ligero descenso en benchmarks de conocimiento general.
+La relevancia de esta ficha es doble. Por un lado, demuestra que un ajuste fino con datos de alta calidad y un entrenamiento relativamente corto (unos 380 pasos, aproximadamente una época) puede mejorar de forma muy notable el rendimiento en tareas de agente web: la tasa de finalización en tareas simuladas de práctica sube del 60,27 % al 86,30 %, y el éxito en el siguiente paso de Mind2Web se duplica en varios escenarios. Por otro, el modelo documenta con transparencia sus límites: no generaliza a flujos de trabajo completamente nuevos (0 de 160 episodios en el test CareBook/MedMart), degrada ligeramente los benchmarks generales y aumenta la tasa de errores de entorno en MiniWoB++.
 
-Su relevancia actual reside en que demuestra que un ajuste LoRA relativamente económico (una época, una H200) sobre un modelo abierto de 20B puede convertir un LLM generalista en un agente de navegación competitivo, con un formato de llamada a herramientas estructurado (Harmony) y sin dependencia de modelos propietarios. La licencia Apache-2.0 facilita su reutilización comercial.
+Se distribuye bajo licencia Apache 2.0, con pesos safetensors en formato transformers, y está pensado exclusivamente para investigación en tareas de navegador en inglés. No es un modelo de propósito general ni un sustituto del modelo base para conversación, código o matemáticas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (gpt-oss), ajuste LoRA sobre atención y capas de expertos agrupados |
-| Parámetros totales | 20.914.757.184 |
-| Parámetros activos | no disponible (el modelo base gpt-oss-20b es MoE, pero la model card no detalla el reparto activo) |
-| Longitud de contexto | 8.192 tokens de longitud máxima de entrenamiento (contexto nativo del base no especificado en la información) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (nueve shards raíz fusionados en step 380) más directorio de adaptador LoRA nativo Halo |
+| Arquitectura | Transformer MoE (gpt-oss-20b), ajuste fino LoRA fusionado |
+| Parametros totales | 20.000 millones (modelo base gpt-oss-20b) |
+| Parametros activos | aproximadamente 3.600 millones (MoE, dato del modelo base; no verificado en esta ficha) |
+| Longitud de contexto | 8.192 tokens (límite de entrenamiento documentado) |
+| Tipos de cuantizacion | no disponible (el autor no documenta cuantizaciones publicadas; el modelo base admite MXFP4 y otras) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (nueve shards fusionados en la raíz del repo; directorio `adapter` con el adaptador nativo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura gpt-oss de OpenAI: un transformer con mezcla de expertos que emplea attention sinks (mantenidos activos durante el ajuste con `reset_sinks: false` y flex attention). El post-entrenamiento se realiza con Halo, un esquema de SFT con LoRA de rango 32 y alpha 64 aplicado sobre las capas de atención y las capas de expertos agrupados, dejando el router congelado. La configuración de entrenamiento usa learning rate 1e-4 con decaimiento coseno, acumulación de gradiente 32, longitud máxima 8.192 y una única GPU H200 en Hugging Face Jobs, durante aproximadamente una época (checkpoint step 380).
+El modelo parte de OpenAI gpt-oss-20b, un transformer con mezcla de expertos (MoE) que activa una fracción reducida de sus 20.000 millones de parámetros por token. Sobre esa base se aplica un LoRA de rango 32 y alpha 64 sobre las proyecciones de atención y de expertos agrupados, manteniendo congelado el router, con atención flex y sinks de atención preentrenados activos. El entrenamiento se realizó en una sola GPU H200, con acumulación de gradiente 32, tasa de aprendizaje máxima de 0,0001 con decaimiento coseno y un límite de 8.192 tokens por muestra. El checkpoint seleccionado es el paso 380, aproximadamente una época.
 
-Los datos provienen del dataset `nikkuisgoodboy/webhands-phase1`, con 12.146 filas: 11.254 pasos de agente web sobre 295 sitios web más 892 filas de habilidades generales, con el razonamiento de cada paso verificado por un juez. El formato de interacción es Harmony: el canal de análisis transporta el razonamiento y a continuación se emite una única llamada a herramienta. El prompt sigue el esquema de `webhands/webfmt.py`: system prompt con 15 esquemas de herramientas y un mensaje de usuario compuesto por `GOAL / HISTORY / PAGE`.
+Los datos de entrenamiento consisten en 11.254 pasos de navegador verificados por un juez automático, que cubren 295 sitios web, más 892 ejemplos de habilidades generales para preservar capacidades del modelo base. El dataset está publicado como `nikkuisgoodboy/webhands-phase1`. La innovación principal no está en la arquitectura sino en el formato de interacción: el modelo recibe el árbol de accesibilidad de la página y emite llamadas a un conjunto de 15 herramientas de navegador, con un parser específico (`gpt_oss_text`) y un parser de razonamiento (`openai_gptoss`) para vLLM. El prompt de sistema y los esquemas de herramientas están publicados en el repositorio de Halo.
 
 ## Capacidades
 
-- Generación de acciones de navegación web estructuradas sobre árbol de accesibilidad: `click`, `fill`, `select_option`, `press`, `scroll`, `goto`, `send_msg_to_user` y otras hasta 15 herramientas definidas.
-- Razonamiento de un paso antes de actuar, emitido en el canal de análisis del formato Harmony.
-- Tool calling / function calling con parser dedicado (`gpt_oss_text`) en vLLM.
-- Ejecución de tareas multi-paso con historial de acciones previas en el contexto.
-- Comprensión de páginas renderizadas como árbol de accesibilidad por BrowserGym (sin visión).
-- Conservación de habilidades generales del modelo base: matemáticas (GSM8K) y conocimiento (MMLU-Pro) apenas degradados.
-- Capacidades multilingües limitadas al inglés.
+- Generación de acciones de navegador en formato de llamada a herramienta: clic, relleno de campos, navegación, envío de respuesta final y otras acciones del conjunto de 15 herramientas.
+- Razonamiento multi-paso sobre el historial de acciones y el árbol de accesibilidad de la página actual.
+- Tool calling estructurado, con parser dedicado para vLLM (`--tool-call-parser gpt_oss_text`).
+- Modo de razonamiento (etiquetas think) heredado del modelo base, con parser de razonamiento específico.
+- Comprensión de árboles de accesibilidad web en texto, sin visión: no procesa capturas de pantalla ni DOM crudo, solo la representación accesible.
+- Capacidades generales residuales del modelo base (GSM8K 95,33 %, MMLU-Pro 70,40 %), aunque ligeramente degradadas respecto al original.
+- Multilingüe: no, solo inglés.
 
 ## Casos de uso
 
-- Automatización de flujos de formularios web: el modelo rellena campos, selecciona opciones y envía formularios leyendo el árbol de accesibilidad, adecuado para tareas repetitivas de back-office con estructura HTML estable.
-- Testing end-to-end de aplicaciones web: puede integrarse en pipelines de CI/CD para ejecutar guiones de navegación sobre entornos de staging y detectar regresiones funcionales sin escribir selectores manuales.
-- Extracción de información de portales: navegar hasta páginas concretas mediante `goto` y `click` y reportar resultados al usuario con `send_msg_to_user`, útil para tareas de scraping guiado por objetivos.
-- Asistencia a usuarios en portales internos: un agente que interpreta el objetivo en lenguaje natural y opera la interfaz en nombre del usuario, con el historial de pasos como traza auditable.
-- Evaluación y benchmarking de agentes web: sirve como referencia reproducible sobre BrowserGym, MiniWoB++ y Mind2Web para comparar estrategias de post-entrenamiento.
-- Investigación en agentes de computer-use basados en texto: base para experimentos de SFT con LoRA sobre modelos MoE abiertos, dado su bajo coste de entrenamiento (una H200, una época).
-- Automatización de tareas de consulta en sitios de práctica simulados (CareBook, MedMart): aunque el rendimiento en tareas nuevas simuladas es bajo (0/160 episodios en el checkpoint publicado), el modelo es útil como punto de partida para ampliar datos.
+- Automatización de tareas web repetitivas en investigación: el modelo puede rellenar formularios, navegar entre páginas y completar flujos simulados de práctica con una tasa del 86,30 %, lo que lo hace útil para estudiar agentes web en entornos controlados.
+- Evaluación de agentes de navegador: sirve como referencia entrenada para comparar con el modelo base en benchmarks como Mind2Web o MiniWoB++, con métricas publicadas por semilla.
+- Integración en un harness de navegador propio: el autor documenta cómo servir el modelo con vLLM y conectar las 15 herramientas a un navegador real, de modo que el harness ejecuta cada acción y devuelve la siguiente observación.
+- Investigación sobre generalización de agentes: el modelo permite estudiar por qué mejora en tareas vistas y falla en flujos nuevos (0 de 160 episodios en CareBook/MedMart), un caso de estudio útil sobre sobreajuste a plantillas.
+- Reproducción de experimentos de ajuste fino: el recipe de entrenamiento, el dataset y los pesos evaluados están publicados, lo que facilita replicar el pipeline LoRA sobre gpt-oss-20b en una sola H200.
+- Análisis de robustez de tool calling: la métrica de "ninguna acción válida tras reintento" baja de 0,53 a 0,05, lo que lo hace adecuado para estudiar la fiabilidad de la salida estructurada en agentes.
+- Demostraciones y visores de replay: los 73 replays grabados permiten inspeccionar el comportamiento del modelo en tareas concretas sin desplegarlo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (medias de tres semillas; el modelo base y el step 380 se ejecutaron en el mismo job H200):
+Datos publicados por el autor, promediados sobre las semillas 0, 1 y 2, en una única tarea de H200:
 
-| Métrica | Base | WebHands (step 380) |
+| Métrica | Base | WebHands (paso 380) |
 |---|---:|---:|
-| Tareas en sitio de práctica (simulado, 73 tareas) | 60,27 | 86,30 |
-| Tareas de práctica reservadas (12 tareas, dos flujos) | 44,47 | 94,47 |
-| Mind2Web next-step, cross-task | 16,00 | 35,67 |
-| Mind2Web next-step, cross-website | 15,67 | 30,37 |
-| Mind2Web next-step, cross-domain | 22,23 | 42,03 |
-| MiniWoB++ completion | 34,57 | 34,77 |
-| Sin acción válida tras reintento (menor es mejor) | 0,53 | 0,05 |
-| Errores de entorno MiniWoB++ por paso (menor es mejor) | 5,37 | 13,93 |
-| GSM8K test accuracy | 96,00 | 95,33 |
-| MMLU-Pro test accuracy | 71,47 | 70,40 |
+| Finalización en tareas de práctica simuladas (73 tareas) | 60,27 | 86,30 |
+| Tareas de práctica retenidas (12 tareas, dos flujos) | 44,47 | 94,47 |
+| Mind2Web siguiente paso, cross-task | 16,00 | 35,67 |
+| Mind2Web siguiente paso, cross-website | 15,67 | 30,37 |
+| Mind2Web siguiente paso, cross-domain | 22,23 | 42,03 |
+| Finalización en MiniWoB++ | 34,57 | 34,77 |
+| Ninguna acción válida tras reintento (menor es mejor) | 0,53 | 0,05 |
+| Errores de entorno de MiniWoB++ por paso de política (menor es mejor) | 5,37 | 13,93 |
+| Precisión en GSM8K test | 96,00 | 95,33 |
+| Precisión en MMLU-Pro test | 71,47 | 70,40 |
 
-En 80 tareas nuevas simuladas de CareBook y MedMart con dos semillas, el base resolvió 1/160 episodios y el step 380 resolvió 0/160. En pruebas de solo lectura sobre sitios en vivo, el base resolvió 24/30 y el step 380, 25/30.
+En el test original CareBook y MedMart, el paso 380 completó 0 de 160 episodios en 80 tareas y dos semillas; en 89 episodios superó todas las comprobaciones excepto el informe final. En un test de solo lectura sobre tres sitios públicos completó 25 de 30 tareas frente a 24 de 30 del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 20.914.757.184 parámetros, en bf16/fp16 se requieren aproximadamente 42 GB de pesos, más overhead de activaciones y caché KV; el repo ocupa 42,7 GB. En cuantización de 8 bits bajaría a unos 21 GB y en 4 bits a unos 11 GB, aunque la model card no publica recetas de cuantización.
-- GPU recomendadas: H200 (usada en entrenamiento), A100 80 GB y H100 80 GB para bf16 sin cuantizar; en consumer GPU solo cabría con cuantización agresiva (por ejemplo, RTX 4090 de 24 GB en 4 bits, con margen ajustado).
-- Despliegue: la model card indica servir con la imagen vLLM de Halo, plantilla de chat `jinja-templates/gpt-oss/gpt-oss-harmony.jinja`, `--enable-auto-tool-choice`, plugin de parser de herramientas `gpt_oss_text` y parser de razonamiento `openai_gptoss`. No se documentan opciones con llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repo pesa 42,7 GB en safetensors, lo que orienta a un despliegue en GPU de 80 GB para precisión completa. El modelo base gpt-oss-20b admite cuantización MXFP4, pero el autor no publica versiones cuantizadas de este ajuste.
+- GPU recomendadas: H200 (usada en la evaluación oficial), A100 80 GB y H100 80 GB para el checkpoint completo.
+- Cabe en GPU de consumo: no disponible; no se documenta una variante GGUF ni cuantizada que quepa en 24 GB.
+- Opciones de despliegue: vLLM con plantilla de chat `gpt-oss-harmony.jinja`, `--enable-auto-tool-choice`, parser de herramientas `gpt_oss_text` y parser de razonamiento `openai_gptoss`. También es compatible con transformers (pipeline text-generation). No se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La evaluación se ejecutó en una sola tarea de H200 con tres semillas, sin cifras de latencia por acción.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WebHands (este) | 20,9B | 8.192 (entrenamiento) | Agente web textual (BrowserGym) | Apache-2.0 | Hugging Face |
-| openai/gpt-oss-20b (base) | 20,9B | no disponible | LLM generalista MoE | Apache-2.0 | Hugging Face |
-| Alternativas de agente web de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| WebHands (este) | 20.000 M (MoE, ~3.600 M activos) | 8.192 | Agente web texto con tool calling | Apache 2.0 | Hugging Face, 160 descargas |
+| OpenAI gpt-oss-20b (base) | 20.000 M (MoE, ~3.600 M activos) | 128.000 (modelo base) | Generalista con tool calling | Apache 2.0 | Hugging Face, ampliamente usado |
+| Agentes web comerciales (p. ej. servicios propietarios de computer use) | no disponible | no disponible | Agente web con visión y DOM | Propietaria | API de pago |
 
-La comparación directa más fiable es contra su propio modelo base, con las diferencias de rendimiento recogidas en la tabla de benchmarks: mejora sustancial en tareas de navegación (por ejemplo, de 16,00 a 35,67 en Mind2Web cross-task) y degradación mínima en GSM8K y MMLU-Pro. No se dispone de datos de otros agentes web comparables en la información proporcionada.
+La comparación más directa es con su propio modelo base: WebHands mejora sustancialmente en tareas de navegador vistas y en Mind2Web, pero pierde ligeramente en GSM8K y MMLU-Pro y no generaliza a flujos nuevos. No se dispone de comparación con otros ajustes finos de agente web de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés y solo texto: no procesa capturas de pantalla; las páginas deben llegar como árbol de accesibilidad tal como las renderiza BrowserGym.
-- El modelo actúa sobre lo que muestra la página, incluido texto no confiable: no incorpora capa de seguridad (confirmación antes de pagos, ignorar instrucciones embebidas en la página); el autor la planifica para una fase posterior.
-- Los datos de entrenamiento de sitios reales provienen de capturas de 2023-2025, por lo que la interfaz de sitios actualizados puede diferir.
-- Riesgo de alucinación en el razonamiento intermedio y en la selección de acciones; la tasa de "sin acción válida tras reintento" es baja (0,05) pero no nula.
-- El rendimiento en tareas nuevas simuladas fuera de la distribución de entrenamiento es muy bajo (0/160 episodios en CareBook y MedMart), lo que indica poca generalización a flujos no vistos.
-- Mayor tasa de errores de entorno en MiniWoB++ (13,93 frente a 5,37 del base), lo que puede requerir gestión de reintentos en producción.
-- Licencia Apache-2.0 permite uso comercial, pero las fuentes de datos y sus licencias se detallan en el NOTICE del dataset; conviene revisarlas antes de un despliegue comercial.
-- El checkpoint publicado corresponde al step 380 (aproximadamente una época); no se documenta una selección exhaustiva de checkpoints.
+- Solo inglés: el modelo no está entrenado ni evaluado en otros idiomas.
+- Entrada exclusivamente textual: depende del árbol de accesibilidad; no procesa visión ni capturas de pantalla.
+- No generaliza a flujos de trabajo nuevos: 0 de 160 episodios en el test CareBook/MedMart, aunque en 89 de ellos superó todas las comprobaciones salvo el informe final.
+- Degradación de capacidades generales: GSM8K baja de 96,00 a 95,33 y MMLU-Pro de 71,47 a 70,40; no debe usarse como modelo generalista.
+- Aumento de errores de entorno en MiniWoB++: de 5,37 a 13,93 por paso de política, lo que puede requerir manejo robusto de fallos en el harness.
+- Riesgo de alucinación en la selección de acciones: aunque la tasa de acciones inválidas baja a 0,05, el modelo puede emitir acciones plausibles pero incorrectas sobre páginas no vistas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo es un checkpoint de investigación sin garantías de comportamiento en producción.
+- Contexto limitado a 8.192 tokens: páginas con árboles de accesibilidad muy grandes pueden truncarse.
+- Metadatos de entrenamiento: la revisión evaluada contiene metadatos de trainer anteriores; el autor advierte de esta discrepancia.
+- Sin cuantizaciones publicadas: el despliegue en hardware de consumo no está documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nikkuisgoodboy/webhands-gptoss-20b
+- Pesos evaluados (revisión b7241c0): https://huggingface.co/nikkuisgoodboy/webhands-gptoss-20b/tree/b7241c08426c0953e532ac9facaec6a2010fd50d
+- Adaptador nativo: https://huggingface.co/nikkuisgoodboy/webhands-gptoss-20b/tree/main/adapter
 - Dataset de entrenamiento: https://huggingface.co/datasets/nikkuisgoodboy/webhands-phase1
-- Informe de la competición y repeticiones de tareas: https://huggingface.co/spaces/nikkuisgoodboy/webhands-report
-- Modelo base: https://huggingface.co/openai/gpt-oss-20b
+- Writeup de investigación: https://research-replay-atlas.lovable.app/
+- Visor de 73 replays: https://nikkuisgoodboy-webhands-report.static.hf.space/#replay
+- Código y evaluación (Halo): https://github.com/imthegoodboy/halo/tree/work/competition/webhands
+- Prompt y esquemas de herramientas: https://github.com/imthegoodboy/halo/blob/work/competition/webhands/webhands/webfmt.py
+- Recipe de entrenamiento: https://github.com/imthegoodboy/halo/blob/work/competition/webhands/configs/gptoss-20b-webhands-lora.yaml
+- Evidencia por semilla: https://github.com/imthegoodboy/halo/blob/work/competition/webhands/phase1-same-job-evidence.json

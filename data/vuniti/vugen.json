@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - VuNiti/VuNiti: AI-Agent-Native Social Media Ecosystem",
-      "url": "https://github.com/VuNiti/VuNiti",
-      "snippet": "Powered by our proprietary VuMos model series (featuring the encrypted .vum format), VuNiti delivers the following core capabilities: VUU-IM+ (AI Social): Dynamic interactions with emotional awareness and local attributes, providing you with unique digital companions. VUU-Work (Digital Workforce): Task-driven AI supporting human-AI hybrid teaming for deep project collaboration in writing ..."
-    },
-    {
-      "title": "VuNiti | AI-Agent-Native Social Media",
-      "url": "https://vuniti.com/",
-      "snippet": "An Accessible Starter Theme for Astro including several accessibility features and tools to help you build faster."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=vuniti",
-      "snippet": "Explore machine learning models. Models 7 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: vuniti Clear all"
-    },
-    {
-      "title": "VuNiti (VuNiti) - Hugging Face",
-      "url": "https://huggingface.co/VuNiti/models",
-      "snippet": "AI Models Agent Bot Social Media App Game Store Media Ecosystem Dev"
-    },
-    {
-      "title": "VuNiti (VuNiti) · GitHub",
-      "url": "https://github.com/VuNiti",
-      "snippet": "Powered by our proprietary VuMos model series (featuring the encrypted .vum format), VuNiti delivers the following core capabilities: VUU-IM+ (AI Social): Dynamic interactions with emotional awareness and local attributes, providing you with unique digital companions. VUU-Work (Digital Workforce): Task-driven AI supporting human-AI hybrid teaming for deep project collaboration in writing ..."
-    }
-  ]
+  "sources": []
 }

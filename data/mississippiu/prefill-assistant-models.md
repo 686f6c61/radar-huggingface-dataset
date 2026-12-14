@@ -2,96 +2,86 @@
 
 ## Resumen
 
-`mississippiu/prefill-assistant-models` es un repositorio de checkpoints de investigación asociado al proyecto [prefill-assistant](https://github.com/zywang624/prefill-assistant) de zywang624. No es un modelo generativo empaquetado para uso directo, sino una colección de estados de entrenamiento (`.pt`) que documentan una línea de experimentos sobre adaptación de las tres matrices FFN de un modelo base que la model card no identifica. El estado entrenable declarado por checkpoint es de 264,2 M parámetros, correspondiente únicamente a las proyecciones FFN, no al modelo completo.
+`mississippiu/prefill-assistant-models` es un repositorio de checkpoints de investigación publicado por el usuario mississippiu bajo licencia Apache 2.0. No se trata de un modelo generativo convencional, sino de una colección de estados de entrenamiento (`a.pt`, `a.step1000.pt`, `folded.pt`) asociados al proyecto `zywang624/prefill-assistant`, orientado a técnicas de prefill y compresión de estado en modelos de lenguaje de contexto largo.
 
-El repositorio ocupa 114,6 GB e incluye, por cada directorio de entrenamiento, un fichero `a.pt` con el estado entrenable, un `a.step1000.pt` con un punto intermedio, un `folded.pt` en los runs con mecanismo de gating (plegado a anchura por capa, que es el que se usa para evaluar) y un `train.log` con la curva de pérdida por paso y de conjunto de retención. La model card está redactada íntegramente en chino y advierte explícitamente de que uno de los dos directorios publicados no debe presentarse como resultado del método.
+El repositorio ocupa 323,1 GB y contiene múltiples directorios, cada uno correspondiente a una ejecución de entrenamiento. Según la model card, los checkpoints entrenables afectan únicamente a las tres matrices de las capas FFN, y los runs con mecanismo de compuerta (gate) incluyen además un fichero `folded.pt` con los pesos plegados a anchura por capa, que es el que se emplea en evaluación.
 
-Su relevancia actual es metodológica: publica una referencia de calibración con puntuaciones conocidas en RULER y LongBench para que otros equipos verifiquen que su pipeline de evaluación de contexto largo es correcto, además de un run de control de anchura completa entrenado con un pool de datos nuevo de 1,05 B de tokens.
+La relevancia del repositorio es acotada: sirve como material de reproducibilidad para el proyecto prefill-assistant y como referencia de calibración. La model card menciona explícitamente un checkpoint de calibración (`CALIBRATION-ONLY_gate75_old-protocol`) con puntuaciones publicadas (RULER 0,5901 a 32768 tokens y LongBench 32,5819 de media macro), destinado a validar pipelines de evaluación en otras máquinas. No se documentan arquitectura base, tamaño de parámetros ni ventana de contexto del modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. El repositorio contiene estados de las tres matrices FFN de un modelo base no identificado en la model card; no se describe la arquitectura completa |
-| Parametros totales | 264,2 M parámetros entrenables por checkpoint (solo FFN). Parámetros del modelo base: no disponible |
-| Parametros activos | No aplica (no se describe un modelo MoE) |
-| Longitud de contexto | No disponible como especificación del modelo. Se evalúa con RULER a 32768 tokens; las ventanas de entrenamiento documentadas son 128-256 (run antiguo) y 512-1024 (run `b2_w3072`) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (según la model card; la licencia del modelo base no se especifica) |
-| Formato de pesos | PyTorch `.pt` (`a.pt`, `a.step1000.pt`, `folded.pt`). No se publican safetensors ni GGUF |
-| Tamano del repositorio | 114,6 GB |
-| Datos de entrenamiento | Pool nuevo: 1.05 B tokens (epoch 0.4991). Pool antiguo: 150 M tokens repetidos 3,49 veces, cubriendo 2 de los 23 fragmentos de PG19 |
-| Repositorio de datos | `mississippiu/prefill-assistant-data` |
+| Arquitectura | no disponible (checkpoints de ajuste sobre FFN de un modelo base no especificado) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (evaluado a 32768 tokens en RULER) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`.pt`); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base. Lo que sí detalla es el régimen de ajuste: cada checkpoint contiene únicamente las tres matrices de la FFN en estado entrenable (264,2 M parámetros) y, en los runs con gating, un fichero `folded.pt` que pliega el mecanismo a una anchura por capa y que es el utilizado para evaluación. El `train.log` de cada directorio incluye la pérdida por paso y la curva de conjunto de retención.
+La información disponible no describe la arquitectura del modelo base. Lo que sí se detalla es el esquema de los checkpoints: cada directorio corresponde a una ejecución de entrenamiento en la que solo se actualizan las tres matrices de las capas FFN (estado entrenable en `a.pt`), con puntos intermedios (`a.step1000.pt`) y, en los runs con compuerta, un fichero `folded.pt` que pliega los pesos a anchura por capa para evaluación. Los logs de entrenamiento (`train.log`) incluyen la pérdida por paso y curvas sobre el conjunto de validación.
 
-Se documentan dos configuraciones de datos y ventanas de entrenamiento. El directorio `b2_w3072` es el control de anchura completa del lote nuevo: pool de 1,05 B de tokens con 0,4991 epochs y muestreo continuo de ventanas en el rango [512, 1024], con ventana de evaluación 512. El directorio `CALIBRATION-ONLY_gate75_old-protocol` corresponde al lote antiguo con gating al 75 % (nombre original `c32k_gate2304`): pool de 150 M tokens recorrido 3,49 veces y solo 2 de los 23 fragmentos de PG19, con dos puntos discretos de ventana en 128-256 y ventana de evaluación 128. El autor indica que el run de gating al 75 % del lote nuevo (`b2_gate2304`) se añadirá al repositorio cuando termine el entrenamiento.
-
-No se mencionan en la información disponible detalles de RLHF, DPO, composición del dataset más allá de PG19, ni innovaciones de decodificación (atención lineal, decodificación especulativa). El nombre del proyecto, `prefill-assistant`, sugiere trabajo sobre prefijado de contexto, pero esto no se explicita en la model card.
+Respecto a los datos, la model card indica que el checkpoint de calibración antiguo se entrenó sobre un pool de 150 millones de tokens (la misma muestra repetida 3,49 veces, cubriendo solo 2 de los 23 fragmentos de PG19) con ventanas discretas de 128 a 256 tokens. La nueva tanda (`b2_gate2304`) emplea un pool de datos nuevo y ventanas continuas. Los datos de entrenamiento y evaluación se publican en el dataset `mississippiu/prefill-assistant-data`. No se documentan técnicas de RLHF, DPO ni detalles de decodificación.
 
 ## Capacidades
 
-- El repositorio no publica una descripción de capacidades generativas, de razonamiento, de código ni de matemáticas.
-- Las únicas capacidades documentadas son de evaluación de contexto largo: el modelo se mide con RULER a 32768 tokens (13 tareas) y con LongBench (media macro).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible. La model card no declara idiomas soportados.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Función de calibración de pipelines: el checkpoint `CALIBRATION-ONLY_gate75_old-protocol` permite verificar que un pipeline de evaluación de contexto largo reproduce puntuaciones conocidas.
+- No se documentan capacidades generativas del modelo subyacente (texto, código, matemáticas, visión).
+- El repositorio está orientado a investigación sobre prefill y evaluación de contexto largo, no a inferencia de propósito general.
+- El checkpoint de calibración permite validar pipelines de evaluación con métricas RULER y LongBench reproducibles.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Verificación de pipelines de evaluación de contexto largo: el directorio `CALIBRATION-ONLY_gate75_old-protocol` existe precisamente para que otro equipo compruebe que su implementación de RULER y LongBench reproduce las puntuaciones publicadas antes de evaluar modelos propios, evitando errores de protocolo.
-- Reproducción de resultados de investigación: los ficheros `train.log` con pérdida por paso y curva de retención permiten contrastar curvas de entrenamiento y estudiar la dinámica del ajuste solo-FFN a lo largo de los pasos.
-- Estudio de ajuste eficiente limitado a FFN: al publicar estados entrenables de 264,2 M parámetros sobre las tres matrices FFN, sirve como material de partida para investigar qué aprende esa región concreta de la red frente a otros esquemas de ajuste.
-- Investigación sobre ventanas de entrenamiento y extrapolación de contexto: los dos runs publicados usan ventanas distintas (128-256 frente a [512, 1024]), lo que permite analizar cómo el régimen de ventana afecta a las puntuaciones en tareas de contexto largo.
-- Reproducción del run de control de anchura completa: `b2_w3072` está pensado como control del lote nuevo, de modo que cualquier comparación posterior del método con gating debe hacerse contra este checkpoint y no contra el de calibración.
-- Auditoría de eficiencia de datos: la diferencia entre un pool de 150 M de tokens repetidos 3,49 veces sobre 2 fragmentos de PG19 y un pool de 1,05 B de tokens con 0,4991 epochs permite estudiar el efecto de la diversidad y la repetición de datos en tareas de contexto largo.
-- Desarrollo de nuevas variantes del método: el repositorio funciona como punto de anclaje para congelar referencias antes de publicar los runs de gating del lote nuevo (`b2_gate2304`).
+- Reproducción de experimentos de prefill: cargar `a.pt` o `folded.pt` en el código del repositorio `zywang624/prefill-assistant` para replicar las ejecuciones de entrenamiento descritas.
+- Validación de pipelines de evaluación: usar `CALIBRATION-ONLY_gate75_old-protocol` con `--window 128` para comprobar que una infraestructura de evaluación produce las puntuaciones esperadas (RULER 0,5901, LongBench 32,5819).
+- Estudio de compresión de estado en FFN: analizar los pesos plegados por capa para investigar cómo se distribuye la información en las matrices FFN.
+- Investigación sobre ventanas de atención: comparar el régimen 128–256 del checkpoint antiguo con el régimen continuo de la tanda nueva para medir el efecto del régimen de entrenamiento.
+- Auditoría de curvas de entrenamiento: revisar `train.log` para estudiar la convergencia y el comportamiento en validación de cada configuración.
+- Docencia o formación en evaluación de contexto largo: emplear el checkpoint de calibración como caso controlado con métricas conocidas.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados en la información disponible corresponden al checkpoint de calibración `CALIBRATION-ONLY_gate75_old-protocol` (lote antiguo, gating al 75 %, ventana de evaluación 128). El autor advierte de forma explícita de que no deben interpretarse como el resultado del método.
+Resultados publicados en la model card para el checkpoint de calibración `CALIBRATION-ONLY_gate75_old-protocol` (evaluado con `--window 128`):
 
-| Benchmark | Configuracion | Resultado |
+| Benchmark | Metrica | Resultado |
 |---|---|---|
-| RULER @32768 (media de 13 tareas) | `CALIBRATION-ONLY_gate75_old-protocol`, `--window 128` | 0,5901 |
-| LongBench (media macro) | `CALIBRATION-ONLY_gate75_old-protocol`, `--window 128` | 32,5819 |
+| RULER @32768 | media de 13 tareas | 0,5901 |
+| LongBench | media macro | 32,5819 |
 
-No se publican resultados para `b2_w3072` ni para `b2_gate2304` en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni de otras familias de benchmarks.
+No se han publicado resultados de benchmarks para el resto de checkpoints en la información disponible. La model card advierte que las puntuaciones del checkpoint de calibración no deben interpretarse como resultado del método; la cifra representativa es la de la tanda nueva `b2_gate2304`, cuyos valores no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. El repositorio no documenta requisitos de despliegue ni el tamaño del modelo base.
-- El estado entrenable de 264,2 M parámetros ocupa aproximadamente 1,06 GB en fp32 o unos 528 MB en fp16/bf16, sin contar los pesos del modelo base, que no se especifican. Cualquier cifra de VRAM total depende de ese modelo base no identificado.
+- VRAM estimada para inferencia: no disponible (depende del modelo base, no especificado).
 - GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible. Depende del modelo base no especificado.
-- Almacenamiento: el repositorio ocupa 114,6 GB, por lo que la descarga completa requiere ese espacio en disco.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible. Los pesos se publican como ficheros PyTorch `.pt` de estados parciales, no como pesos completos listos para servidores de inferencia.
-- Latencia y throughput: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; los checkpoints son ficheros `.pt` destinados al código de `zywang624/prefill-assistant`.
+- Latencia y throughput: no disponibles.
+- Nota de almacenamiento: el repositorio completo ocupa 323,1 GB, por lo que conviene descargar solo los directorios necesarios.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos, y el repositorio publica estados parciales de entrenamiento (solo FFN) de un modelo base no identificado, por lo que no existe una categoría de modelos comparables directamente definida.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (checkpoints de investigación para prefill y contexto largo).
 
 ## Limitaciones y advertencias
 
-- El checkpoint `CALIBRATION-ONLY_gate75_old-protocol` es una referencia de calibración de pipeline, no un resultado del método. El autor pide explícitamente que sus puntuaciones no se presenten como el resultado del trabajo.
-- Ese checkpoint debe evaluarse obligatoriamente con `--window 128` porque se entrenó con ventanas de 128-256; evaluarlo con ventana 512 produce una infravaloración de su rendimiento en un régimen para el que no fue entrenado.
-- Los resultados publicados corresponden a un pool de datos antiguo de 150 M de tokens recorrido 3,49 veces y limitado a 2 de los 23 fragmentos de PG19: la cobertura de datos es reducida y puede no generalizar.
-- No se especifica el modelo base, por lo que no se puede determinar la licencia efectiva del conjunto, ni si los pesos resultantes son redistribuibles más allá de la declaración Apache 2.0 del repositorio.
-- La model card está únicamente en chino, lo que dificulta su uso por parte de equipos que no lean ese idioma y aumenta el riesgo de malinterpretar el protocolo de evaluación.
-- No hay información sobre sesgos, alucinación, comportamiento multilingüe ni seguridad, porque el repositorio no publica una descripción de capacidades generativas.
-- No se publican pesos completos ni formatos estándar de despliegue (safetensors, GGUF), por lo que no es directamente utilizable en servidores de inferencia convencionales.
-- El fichero de gating del lote nuevo (`b2_gate2304`) todavía no está en el repositorio en la información disponible; cualquier comparación con él es prematura.
+- El repositorio no es un modelo listo para producción: son estados de entrenamiento parciales (solo FFN) que requieren el código del proyecto para su uso.
+- La model card advierte de que algunos checkpoints están marcados como problemáticos (modelo incorrecto, entrenamiento interrumpido o protocolo antiguo); la lista completa está en `CHECKPOINTS.md` del repositorio de GitHub, no en Hugging Face.
+- El checkpoint de calibración solo es válido con `--window 128`; evaluarlo con 512 subestima su rendimiento porque ese régimen no se entrenó.
+- Sus puntuaciones no representan el resultado del método; no deben citarse como tal.
+- No se documentan sesgos, tasas de alucinación ni cobertura idiomática del modelo subyacente.
+- Licencia Apache 2.0 permite uso comercial del material, pero la ausencia de documentación sobre el modelo base impide evaluar obligaciones adicionales.
+- El repositorio tiene 0 descargas y 0 likes, sin validación externa de la comunidad.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/mississippiu/prefill-assistant-models
-- Repositorio de código del proyecto: https://github.com/zywang624/prefill-assistant
+- Repositorio Hugging Face: https://huggingface.co/mississippiu/prefill-assistant-models
 - Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/mississippiu/prefill-assistant-data
-- Documento de evaluación `EVALUATING.md`: referenciado en la model card dentro del propio repositorio; no se ha proporcionado URL directa.
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace relevante al modelo. Los resultados devueltos corresponden a páginas sobre el fármaco gabapentina (Vidal, Doctissimo, LeMedecin, Wikipedia) y no guardan relación con el modelo.
+- Repositorio GitHub del proyecto: https://github.com/zywang624/prefill-assistant
+- Lista de checkpoints: https://github.com/zywang624/prefill-assistant/blob/main/CHECKPOINTS.md

@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Nori-Causal es un modelo de descubrimiento causal para datos tabulares desarrollado por Synthefy. Con aproximadamente 30 millones de parámetros (30.342.598), recibe una tabla observacional y devuelve, para cada par ordenado de columnas, la probabilidad de que exista una arista causal directa entre ellas. Su característica principal es que opera en modo zero-shot: una única pasada hacia delante por tabla, sin ajuste por conjunto de datos.
+Nori-Causal es un modelo de descubrimiento causal estructural para datos tabulares desarrollado por Synthefy. Con aproximadamente 30,3 millones de parámetros (30.342.598), recibe una única tabla observacional y devuelve, para cada par ordenado de columnas, la probabilidad de que exista una arista causal directa entre ellas. Funciona en modo zero-shot: una pasada forward por tabla, sin ajuste por conjunto de datos, y se ha entrenado íntegramente con datos sintéticos generados a partir de modelos causales estructurales simulados.
 
-El modelo se ha entrenado íntegramente con datos sintéticos generados a partir de modelos causales estructurales simulados, lo que evita depender de conjuntos de datos reales etiquetados causalmente. Se integra en la librería `synthefy-nori` como la vista causal de `NoriInterpreter`, donde junto a la importancia de cada característica para predecir el objetivo se reportan P(característica → objetivo) y P(objetivo → característica), permitiendo detectar características que son en realidad efectos (proxies) del objetivo en lugar de causas.
+El modelo resuelve un problema concreto en el análisis de datos tabulares: distinguir causas de efectos entre variables. En lugar de limitarse a la importancia de una característica para predecir un objetivo, Nori-Causal estima P(característica → objetivo) y P(objetivo → característica), de modo que una variable importante pero que en realidad es consecuencia (un proxy) del objetivo queda visible como tal. Esta capacidad se integra en la librería `synthefy-nori` a través de `NoriInterpreter`, que expone el ranking causal y la matriz de adyacencia de probabilidades.
 
-Es relevante porque aborda un problema clásico del análisis tabular —distinguir correlación de causalidad— con un modelo pequeño, de licencia Apache-2.0 y ejecutable en CPU o GPU, pensado para priorizar y filtrar candidatos causales antes de un análisis más profundo. No obstante, el propio autor advierte de que la salida son probabilidades de arista, no un grafo decidido, y de que no ofrece garantías sobre datos observacionales reales.
+Es relevante ahora porque los modelos fundacionales tabulares suelen centrarse en predicción, mientras que la interpretabilidad causal sigue dependiendo de métodos clásicos con supuestos fuertes. Nori-Causal aporta un enfoque de aprendizaje en contexto sobre datos sintéticos, con licencia Apache-2.0 y un checkpoint de solo 0,2 GB, lo que facilita su despliegue en flujos de análisis exploratorio y selección de características.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención alternada filas/columnas, pooling por columna y cabeza bilineal de aristas |
-| Parámetros totales | 30.342.598 (~30M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 2.048 filas por tabla (submuestreo uniforme si hay más); hasta 25 columnas en una pasada; tablas más anchas se leen como subconjuntos aleatorios de 30 columnas |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (modelo numérico/tabular, no lingüístico) |
+| Arquitectura | Transformer con atención alternada filas/columnas, pooling por columna y cabeza bilineal de aristas |
+| Parametros totales | 30.342.598 (~30M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | tablas de hasta 2.048 filas (submuestreo uniforme si son mayores); hasta 25 características en una sola pasada, tablas más anchas por subconjuntos de 30 columnas |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo numérico-tabular, no lingüístico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Checkpoint PyTorch (`noricausal_31m.pt`); repositorio de 0,1 GB |
+| Formato de pesos | checkpoint PyTorch `.pt` (`noricausal_31m.pt` y `noricausal_31m_v1_1.pt`) |
 
 ## Arquitectura y entrenamiento
 
-Cada celda de la tabla se embebe mediante la capa de entrada de Nori: embedding numérico RBF con dos valores por token y un codificador de objetivo de regresión. A continuación, seis bloques alternan atención a lo largo de las filas y a lo largo de las columnas; después se aplica un pooling por columna (media y desviación típica), se ejecutan quince bloques de atención entre columnas y una cabeza bilineal puntúa cada par ordenado de nodos. Una columna puede ocupar el denominado target slot, que el modelo interpreta como la variable de interés; si no se especifica objetivo, todas las columnas actúan como nodos ordinarios.
+Cada celda de la tabla se embebe con la capa de entrada de Nori: embedding numérico RBF, dos valores por token y un codificador de objetivo de regresión. A continuación, seis bloques alternan atención a lo largo de las filas y a lo largo de las columnas; las filas se agregan mediante pooling (media y desviación típica por columna), quince bloques de atención operan sobre las columnas y una cabeza bilineal puntúa cada par ordenado. Una columna puede ocupar el hueco de objetivo (target slot), que el modelo interpreta como la variable de interés; sin objetivo, todas las columnas son nodos ordinarios.
 
-Para tablas de hasta 25 características, la lectura se realiza en una única pasada consciente del objetivo. Las tablas más anchas se procesan como subconjuntos aleatorios de 30 columnas, incluyendo el objetivo en el target slot de cada subconjunto que lo contenga, más subconjuntos adicionales hasta que cada característica se haya leído con el objetivo al menos tres veces; la puntuación de cada par se promedia sobre los subconjuntos que lo contienen. El entrenamiento se realizó exclusivamente con datos sintéticos procedentes de modelos causales estructurales simulados, sin datos de benchmark. No se detalla en la información disponible el número de tokens ni si hubo etapas de RLHF o DPO.
+Para tablas de hasta 25 características se realiza una única pasada con conocimiento del objetivo. Las tablas más anchas se leen como subconjuntos aleatorios de 30 columnas, con el objetivo en su hueco en cada subconjunto que lo contenga, más subconjuntos adicionales hasta que cada característica se haya leído con el objetivo al menos 3 veces; la puntuación de cada par se promedia sobre los subconjuntos que lo contienen. El entrenamiento se hizo exclusivamente sobre datos sintéticos (modelos causales estructurales simulados), sin datos de benchmark. Existe una versión v1.1 del mismo tamaño entrenada hasta 1,2M pasos, pensada para descubrimiento de estructura de grafo completo, con umbral calibrado de 0,864 y modo ensemble sobre diez pasadas.
 
 ## Capacidades
 
-- Descubrimiento de estructura causal: estima P(nodo i → nodo j) para cada par ordenado de columnas de una tabla.
-- Inferencia zero-shot: una sola pasada por tabla, sin ajuste por conjunto de datos.
-- Lectura consciente del objetivo: permite designar una columna como variable de interés y obtener por separado P(característica → objetivo) y P(objetivo → característica).
-- Manejo de tablas anchas mediante subconjuntos aleatorios de 30 columnas con promediado de puntuaciones.
-- Submuestreo automático de tablas con más de 2.048 filas.
-- Salida de matriz de adyacencia de probabilidades de tamaño (d+1, d+1) cuando se incluye objetivo.
-- Ejecución en GPU cuando está disponible, con retroceso a CPU.
-- Integración con `NoriInterpreter` para análisis de interpretabilidad (ranking causal, cobertura del objetivo e importancia).
-- No soporta tool calling, agentes, visión ni audio según la información disponible.
+- Descubrimiento causal estructural sobre tablas observacionales: probabilidad de arista dirigida para cada par ordenado de columnas.
+- Inferencia zero-shot en una pasada forward por tabla, sin ajuste por conjunto de datos.
+- Lectura con objetivo (target-aware): estima P(característica → objetivo) y P(objetivo → característica).
+- Manejo de tablas anchas mediante submuestreo de columnas y promediado de puntuaciones.
+- Submuestreo uniforme de tablas de más de 2.048 filas.
+- Integración con `NoriInterpreter` para combinar importancia de características y ranking causal.
+- Modo ensemble (v1.1) con diez pasadas de objetivo aleatorio y umbral calibrado para obtener un grafo 0/1.
+- Ejecución en GPU cuando está disponible, con fallback a CPU.
+- Soporte de checkpoint local mediante ruta o variable de entorno.
+- No soporta tool calling, agentes, visión ni audio; es un modelo numérico-tabular especializado.
 
 ## Casos de uso
 
-- Detección de proxies en modelos predictivos: en un pipeline de selección de características, usar `causal_ranking_` para identificar variables con alta importancia que probablemente sean efectos del objetivo y no causas, evitando conclusiones erróneas en modelos de riesgo o scoring.
-- Priorización de hipótesis en investigación biomédica: dada una tabla de variables clínicas con un objetivo continuo (por ejemplo, un biomarcador), ordenar candidatos a causa y a efecto para orientar análisis estadísticos posteriores con métodos clásicos.
-- Auditoría de datasets tabulares: revisar la matriz de adyacencia para detectar relaciones direccionales plausibles entre columnas antes de construir un modelo predictivo o un informe de calidad de datos.
-- Análisis exploratorio en ciencia de datos aplicada: ejecutar `NoriCausal().fit(X, y)` sobre tablas de hasta 25 columnas para obtener rápidamente una matriz de probabilidades direccionales que guíe el análisis, con coste computacional bajo al ser un modelo de 30M de parámetros.
-- Enseñanza y divulgación sobre causalidad: ilustrar la diferencia entre correlación e inferencia direccional usando las probabilidades de arista como material didáctico, con la advertencia de que no constituyen un grafo causal decidido.
-- Filtrado previo en pipelines de ingeniería de características: descartar o marcar columnas que el modelo considere efectos del objetivo antes de entrenar modelos de regresión, reduciendo el riesgo de fuga de información (leakage) por variables derivadas.
-- Integración en herramientas de interpretabilidad existentes: incorporar la vista causal dentro de `NoriInterpreter` para enriquecer los informes de importancia de características con información direccional, sin cambiar el flujo de trabajo del analista.
+- Selección de características con criterio causal: en un pipeline de modelado, usar `causal_ranking_` para descartar variables cuya importancia provenga de ser consecuencia del objetivo en lugar de causa, reduciendo proxies espurios antes del entrenamiento.
+- Análisis exploratorio de datos: ejecutar `NoriCausal().fit(X)` sobre una tabla recién ingerida para obtener una matriz de adyacencia de probabilidades y priorizar pares de variables que revisar manualmente.
+- Auditoría de modelos predictivos: complementar la importancia estándar con P(feature → target) y P(target → feature) para documentar qué variables podrían ser efectos y no causas, útil en informes de interpretabilidad.
+- Investigación en ciencias aplicadas: screening de relaciones causales candidatas en datos observacionales de estudios con decenas de variables, como paso previo a un análisis causal formal.
+- Descubrimiento de estructura de grafo completo: con el checkpoint v1.1 en `mode="ensemble"`, generar un grafo dirigido 0/1 sobre todas las variables para visualización y discusión en equipos de datos.
+- Detección de colinealidad y relaciones deterministas: usar las probabilidades de arista como señal de alerta cuando dos columnas casi duplicadas aparecen fuertemente conectadas, para revisar la ingeniería de características.
+- Docencia y prototipado: por su tamaño (~30M) y licencia Apache-2.0, sirve para demostrar descubrimiento causal en cuadernos con CPU o una GPU de consumo, sin infraestructura pesada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por el tamaño del modelo (~30M de parámetros); el checkpoint ocupa 0,1 GB en el repositorio, por lo que la inferencia en FP32 requiere del orden de 0,12 GB solo para pesos, más activaciones y memoria de trabajo. Cifra exacta de VRAM no disponible.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU consumer moderna es suficiente.
-- Cabe en GPU consumer: sí, con amplio margen, dado el reducido número de parámetros.
-- Opciones de despliegue: librería `synthefy-nori` (`pip install "synthefy-nori[interpretability]"`), con ejecución en GPU o CPU; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; dependen del número de filas (máximo 2.048 con submuestreo) y del número de columnas (pasada única hasta 25; subconjuntos de 30 columnas en tablas más anchas).
+- VRAM estimada para inferencia: muy baja por el tamaño del modelo (~30M parámetros, checkpoint de 0,2 GB); una GPU con 2-4 GB de VRAM es suficiente en la práctica.
+- GPU recomendadas: cualquier GPU moderna con soporte CUDA, incluidas RTX 3060, RTX 4090, A100 o H100; el modelo usa GPU si está disponible.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo con al menos unos pocos GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: librería `synthefy-nori` (`pip install "synthefy-nori[interpretability]>=X.Y.Z"`), con checkpoint local vía `NoriCausal(checkpoint=...)` o variable de entorno `SYNTHEFY_NORICAUSAL_31M_CHECKPOINT`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; el coste depende del número de filas (hasta 2.048) y del número de subconjuntos de columnas para tablas anchas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los métodos clásicos de descubrimiento causal (por ejemplo, algoritmos basados en constraints o en score) no son directamente equiparables en parámetros ni licencia, y no se aportan datos de rendimiento comparativo.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nori-Causal | ~30M | tablas de hasta 2.048 filas; 25 características por pasada | Descubrimiento causal tabular zero-shot | Apache-2.0 | Hugging Face y librería `synthefy-nori` |
+| Algoritmos clásicos de descubrimiento causal (PC, GES) | no aplica | sin límite fijo, dependiente del dataset | Descubrimiento causal con supuestos estadísticos | según implementación | librerías estadísticas |
+| Modelos fundacionales tabulares de predicción | variable | variable | Predicción, no causalidad | variable | variable |
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Nori-Causal | ~30M | 2.048 filas, 25 columnas por pasada | Apache-2.0 | Descubrimiento causal zero-shot sobre tablas |
-| Alternativas | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos comparativos de rendimiento entre Nori-Causal y alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La salida son probabilidades de arista, no un grafo causal decidido; no se aplica ningún umbral por defecto y un umbral calibrado sobre grafos sintéticos puede sobreestimar o subestimar en tablas reales.
-- En `NoriInterpreter` solo se admiten objetivos de regresión; las etiquetas de clase no son valores numéricos y los objetivos de entrenamiento fueron casi siempre continuos.
-- Los datos son observacionales y no hay garantías: la dirección de las aristas se infiere de patrones distribucionales aprendidos en modelos causales estructurales sintéticos.
-- Los confusores ocultos, las columnas casi duplicadas (colineales) y las relaciones deterministas pueden inducir a error.
-- Entrenado exclusivamente con datos sintéticos, sin datos de benchmark en el entrenamiento; el rendimiento en dominios reales no está cuantificado en la información disponible.
-- Las tablas con más de 2.048 filas se submuestrean, lo que puede perder información; las tablas con más de 25 columnas se procesan por subconjuntos con promediado, lo que puede introducir variabilidad.
-- No hay información sobre sesgos demográficos o de otro tipo, al no ser un modelo lingüístico ni entrenado con datos personales según la documentación.
-- Riesgo de alucinación en el sentido de aristas espurias: el modelo puede asignar probabilidad alta a relaciones no causales; los resultados deben tratarse como evidencia a verificar, no como conclusiones causales.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar los archivos LICENSE y NOTICE del repositorio para obligaciones de atribución.
+- La salida son probabilidades de arista; no se aplica ningún umbral por defecto. Un umbral calibrado sobre grafos sintéticos puede sobreestimar o subestimar en tablas reales, por lo que un grafo decidido no forma parte de esta release.
+- `NoriInterpreter` solo admite objetivos de regresión: las etiquetas de clase no son valores numéricos y los objetivos de entrenamiento fueron casi siempre continuos.
+- Datos observacionales sin garantías: la dirección de las aristas se infiere de patrones distribucionales aprendidos en modelos causales estructurales sintéticos; confusores ocultos, columnas casi duplicadas (colineales) y relaciones deterministas pueden inducir a error.
+- Las puntuaciones deben tratarse como evidencia a verificar, no como conclusiones causales.
+- Entrenado íntegramente con datos sintéticos; el rendimiento en tablas reales puede diferir del observado en simulación.
+- Tablas de más de 2.048 filas se submuestrean uniformemente, lo que puede perder información en la cola de la distribución.
+- Tablas de más de 25 características se procesan por subconjuntos de 30 columnas con promediado, lo que añade variabilidad y coste computacional.
+- La versión v1.1 requiere `synthefy-nori>=0.25.0` y es opt-in; los valores por defecto mantienen `noricausal_31m.pt`.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar LICENSE y NOTICE del repositorio para obligaciones de atribución.
+- No es un modelo lingüístico: no soporta generación de texto, código, visión ni tool calling.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Synthefy/Nori-Causal
-- Repositorio: https://github.com/Synthefy/synthefy-nori
+- Hugging Face: https://huggingface.co/Synthefy/Nori-Causal
 - Documentación: https://docs.synthefy.com/nori/
+- Repositorio: https://github.com/Synthefy/synthefy-nori
 - Licencia: https://github.com/Synthefy/synthefy-nori/blob/main/LICENSE
-- NOTICE: https://github.com/Synthefy/synthefy-nori/blob/main/NOTICE
+- Aviso legal: https://github.com/Synthefy/synthefy-nori/blob/main/NOTICE

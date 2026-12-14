@@ -2,94 +2,90 @@
 
 ## Resumen
 
-GlidePrompter voice pack (English) es un paquete de reconocimiento de voz en streaming publicado por el desarrollador independiente aminechr54 en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue: empaqueta el modelo NVIDIA `stt_en_fastconformer_hybrid_large_streaming_multi` (FastConformer híbrido CTC/RNNT en variante streaming) convertido a ONNX y cuantizado a int8, junto con el runtime sherpa-onnx 2.0.2 para Windows x64, ONNX Runtime y el detector de actividad de voz Silero VAD.
+GlidePrompter voice pack (English) es un paquete de reconocimiento de voz en streaming publicado por el desarrollador independiente aminechr54 como componente del proyecto GlidePrompter, una aplicación de teleprompter que desplaza el texto siguiendo la voz del orador (modo Follow). No se trata de un modelo entrenado desde cero por el autor, sino de un ensamblado de piezas de terceros: el motor de reconocimiento es una exportación a ONNX del modelo NVIDIA `stt_en_fastconformer_hybrid_large_streaming_multi`, cuantizado a int8, acompañado del detector de actividad de voz Silero VAD y de los binarios de sherpa-onnx 2.0.2 y ONNX Runtime para Windows x64, Linux x64 y macOS (Apple silicon e Intel).
 
-El paquete está diseñado para un único caso de uso muy concreto: el modo "Follow" de la aplicación GlidePrompter, un teleprompter que desplaza el texto en función de la voz del orador. El reconocimiento se ejecuta íntegramente en local, sin conexión a red, y el modelo está configurado con una ventana de look-ahead de 80 ms (`att_context_size [70,1]`) para minimizar la latencia de transcripción.
+El problema que resuelve es concreto: alinear en tiempo real la transcripción de voz con el texto de un guion, de forma totalmente local y sin conexión, de modo que el teleprompter avance cuando el orador habla y se detenga cuando calla. Para ello se usa la rama CTC del modelo híbrido FastConformer con una ventana de anticipación de 80 ms (`att_context_size [70,1]`), lo que prioriza la latencia baja sobre la precisión máxima.
 
-Es relevante para desarrolladores que necesiten integrar ASR en streaming de baja latencia en aplicaciones de escritorio Windows sin depender de servicios en la nube. El repositorio ocupa 0,2 GB y solo soporta inglés. La licencia del paquete es "other" y remite a las licencias de los componentes individuales (CC-BY-4.0 para el modelo NVIDIA, Apache-2.0 para sherpa-onnx, MIT para ONNX Runtime y Silero VAD).
+Es relevante para desarrolladores que necesiten un componente de ASR en streaming listo para empaquetar en una aplicación de escritorio con Electron o Node.js, ya que incluye los addons nativos por plataforma y verificación de integridad por SHA-256. El repositorio ocupa 0,3 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer híbrido (CTC + RNNT), variante streaming; exportado a ONNX |
-| Parametros totales | no disponible |
+| Arquitectura | FastConformer híbrido (CTC + RNNT) en variante streaming, exportado a ONNX; VAD independiente basado en Silero |
+| Parametros totales | no disponible (el modelo base NVIDIA se denomina "large"; el autor no publica el recuento) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica en el sentido de LLM; ventana de audio en streaming con look-ahead de 80 ms (`att_context_size [70,1]`) |
-| Tipos de cuantizacion | int8 (archivo `model/model.int8.onnx`) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | other (paquete); modelo base NVIDIA CC-BY-4.0; sherpa-onnx Apache-2.0; ONNX Runtime MIT; Silero VAD MIT |
-| Formato de pesos | ONNX (int8) |
+| Longitud de contexto | no disponible; ventana de anticipación configurada a 80 ms (`att_context_size [70,1]`) |
+| Tipos de cuantizacion | int8 (`model/model.int8.onnx`) |
+| Idiomas soportados | en (inglés) |
+| Licencia | other (el paquete es "other"; el modelo ASR es CC-BY-4.0 de NVIDIA, sherpa-onnx es Apache-2.0, ONNX Runtime es MIT y Silero VAD es MIT) |
+| Formato de pesos | ONNX (int8) para el ASR y para el VAD; `tokens.txt` como vocabulario |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `nvidia/stt_en_fastconformer_hybrid_large_streaming_multi`, un FastConformer híbrido que combina una cabeza CTC y una cabeza RNNT sobre un encoder Conformer optimizado para audio. La variante "streaming multi" admite distintos tamaños de contexto de atención; en este paquete se ha fijado `att_context_size [70,1]`, lo que corresponde a 80 ms de look-ahead, y se usa la rama CTC para la decodificación en streaming.
+El componente principal es el modelo `nvidia/stt_en_fastconformer_hybrid_large_streaming_multi`, una arquitectura FastConformer con cabezas híbridas CTC y RNNT y soporte de inferencia en streaming mediante atención con contexto limitado. El autor no ha reentrenado ni ajustado el modelo: las únicas modificaciones declaradas son la conversión de formato a ONNX, la selección de la rama CTC y la cuantización a int8 siguiendo la receta de exportación de sherpa-onnx (`export-multi.py`). La configuración de streaming fija un look-ahead de 80 ms, el ajuste más agresivo en latencia de los disponibles en el modelo original, a costa de precisión frente a configuraciones con mayor anticipación.
 
-El autor del paquete no ha entrenado ni ajustado el modelo: la model card declara explícitamente que los cambios respecto al original de NVIDIA son únicamente conversión de formato (export a ONNX mediante el recetario de sherpa-onnx, `export-multi.py`) y cuantización a int8. No se aportan datos sobre el corpus de entrenamiento original, número de tokens de audio, ni si hubo ajuste con RLHF o DPO; esos detalles corresponden a la model card de NVIDIA, no incluida en la información disponible.
-
-La innovación técnica del paquete es de ingeniería de despliegue: integración de sherpa-onnx como addon de Node para Windows x64, fijación del repositorio a un commit exacto y verificación de SHA-256 de cada archivo antes de su uso, lo que aporta reproducibilidad e integridad en la distribución del artefacto.
+El paquete añade Silero VAD para segmentar el habla y evitar que el teleprompter avance con ruido de fondo, y distribuye los binarios nativos de sherpa-onnx 2.0.2 como addon de Node.js para cuatro plataformas. No hay información publicada sobre el dataset de entrenamiento original, el número de tokens vistos ni sobre fases de RLHF o DPO; esos datos corresponden a la model card de NVIDIA, que no forma parte de la información proporcionada. La aplicación fija el repositorio a un commit exacto y verifica el SHA-256 de cada fichero antes de usarlo.
 
 ## Capacidades
 
-- Reconocimiento de voz en streaming en inglés con baja latencia (80 ms de look-ahead).
-- Decodificación CTC sobre ONNX Runtime, adecuada para transcripción incremental.
-- Detección de actividad de voz (Silero VAD) para segmentar el audio antes de la transcripción.
-- Ejecución completamente local y offline, sin llamadas a servicios externos.
-- Integración como addon Node.js en Windows x64 mediante sherpa-onnx 2.0.2.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo ASR.
-- No dispone de capacidades multimodales más allá del audio de entrada.
-- Sin soporte multilingüe: únicamente inglés.
+- Reconocimiento de voz en streaming en inglés con latencia de anticipación de 80 ms.
+- Salida CTC con marcas de tiempo a nivel de token, adecuada para alinear texto con audio.
+- Detección de actividad de voz (Silero VAD) para activar y pausar el avance del teleprompter.
+- Funcionamiento totalmente local y offline, sin llamadas a servicios externos.
+- Integración como addon nativo de Node.js en Windows x64, Linux x64, macOS Apple silicon y macOS Intel.
+- Verificación de integridad de los ficheros descargados mediante SHA-256 y pin a un commit concreto.
+- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio generativo ni modo thinking.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Teleprompter con seguimiento de voz: es el caso para el que se publicó el paquete; la app GlidePrompter usa la transcripción en streaming para desplazar el guion al ritmo del orador, y los 80 ms de look-ahead evitan retardo perceptible.
-- Subtitulado en directo de presentaciones o clases en inglés: la decodificación CTC incremental permite mostrar texto casi en tiempo real en una aplicación de escritorio Windows.
-- Dictado local en herramientas de escritorio: integración vía sherpa-onnx en una app Electron o Node para transcribir notas sin enviar audio a la nube.
-- Asistentes de voz para entornos sin conectividad: al ejecutarse offline, es apto para quioscos, aulas o equipos aislados donde no se permite tráfico de red.
-- Control por voz de aplicaciones de escritorio: la transcripción en streaming alimenta un parser de comandos local, con la ventaja de que el audio no sale del equipo.
-- Prototipado de pipelines ASR en Node.js: sirve como referencia de exportación ONNX int8 de un FastConformer streaming y de integración con Silero VAD para experimentar antes de pasar a producción.
-- Verificación de integridad en distribución de modelos: el patrón de pin a commit y comprobación SHA-256 es reutilizable en pipelines que distribuyen artefactos ONNX a clientes.
+- Teleprompter para creadores de vídeo: la aplicación descarga este paquete y usa la transcripción en streaming para desplazar el guion al ritmo del orador, deteniéndose cuando el VAD no detecta voz.
+- Presentaciones y charlas en directo: el orador puede improvisar o pausar sin que el texto se desincronice, gracias a la ventana de 80 ms y a la segmentación por VAD.
+- Grabación de locuciones para podcast: el guion avanza automáticamente mientras se graba, reduciendo la necesidad de un operador.
+- Accesibilidad para personas con dificultad para seguir un texto estático: el seguimiento por voz mantiene la línea activa centrada en pantalla.
+- Herramientas de subtitulado en tiempo real para emisiones locales: la salida CTC con timestamps permite generar subtítulos alineados sin conexión.
+- Aplicaciones de escritorio Electron o Node.js que necesiten ASR embebido: los addons precompilados por plataforma evitan al desarrollador compilar sherpa-onnx y ONNX Runtime.
+- Entornos con requisitos de privacidad o sin red: al ejecutarse íntegramente en local, el audio no sale del equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye métricas de WER, latencia medida ni throughput, y la información proporcionada no reproduce los resultados de la model card original de NVIDIA.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio completo ocupa 0,2 GB y el modelo int8 es de tamaño reducido, por lo que la inferencia cabe holgadamente en GPU de consumo y también en CPU.
-- GPU recomendadas: no se especifican; al ser un modelo ASR int8 de pequeño tamaño, cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) es suficiente. No se detallan requisitos de A100 ni H100.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna; también es viable en CPU.
-- Opciones de despliegue: sherpa-onnx 2.0.2 (addon Node para Windows x64) sobre ONNX Runtime; el formato ONNX int8 permite otros runtimes compatibles, aunque no se documentan en la información disponible.
-- Latencia y throughput: no se publican cifras; el diseño fija un look-ahead de 80 ms, lo que acota la latencia algorítmica del streaming, pero no se aportan medidas de tiempo real ni de RTF.
-- Plataforma: el runtime incluido es específico para Windows x64; no se incluyen binarios para Linux ni macOS.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo int8 es de tamaño moderado (el repositorio completo, con cuatro runtimes, ocupa 0,3 GB), por lo que es esperable que quepa en GPU de consumo, pero no hay cifra publicada.
+- GPU recomendadas: no disponible. El paquete está pensado para ejecución local en CPU mediante ONNX Runtime; no se documenta una ruta GPU específica.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: sherpa-onnx 2.0.2 como addon de Node.js (incluido en el repositorio) sobre ONNX Runtime; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ASR.
+- Latencia y throughput: la ventana de anticipación está fijada a 80 ms, pero no se publican medidas de latencia extremo a extremo ni de velocidad de transcripción en tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto / latencia | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Contexto / streaming | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GlidePrompter voice pack (EN) | FastConformer híbrido streaming, ONNX int8 | en | look-ahead 80 ms | other (componentes CC-BY-4.0, Apache-2.0, MIT) | Hugging Face, Windows x64 |
-| nvidia/stt_en_fastconformer_hybrid_large_streaming_multi | FastConformer híbrido streaming (original) | en | configurable (`att_context_size`) | CC-BY-4.0 | Hugging Face (NVIDIA) |
-| Whisper (variantes de OpenAI) | Transformer encoder-decoder | multilingüe | no streaming nativo | MIT (según variante) | Hugging Face, múltiples runtimes |
-| Vosk / Kaldi | ASR clásico (HMM-DNN) | varios | streaming | Apache-2.0 (según modelo) | Repos públicos |
+| GlidePrompter voice pack (EN) | FastConformer híbrido CTC/RNNT, ONNX int8 | en | Streaming, look-ahead 80 ms | other (componentes CC-BY-4.0, Apache-2.0, MIT) | Hugging Face, 0 descargas |
+| nvidia/stt_en_fastconformer_hybrid_large_streaming_multi | FastConformer híbrido, NeMo | en | Streaming configurable (varias ventanas) | CC-BY-4.0 | Hugging Face (NVIDIA) |
+| Whisper (variantes small/medium) | Transformer encoder-decoder | multilingüe | Por bloques de 30 s, no streaming nativo | MIT | Hugging Face (OpenAI) |
+| Silero STT | Modelos ligeros de ASR | varios | Por fragmentos | MIT / otras | GitHub y Hugging Face |
 
-La comparación con Whisper y Vosk es orientativa: la información proporcionada solo detalla el paquete de GlidePrompter y su modelo base NVIDIA, por lo que los datos de las alternativas no provienen de la fuente y deben verificarse antes de usarse en una decisión técnica.
+La comparación cuantitativa de precisión y latencia no está disponible: el autor no publica WER ni comparaciones frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
 - Solo reconoce inglés; no hay soporte multilingüe.
-- Es un artefacto de despliegue, no un modelo original: cualquier mejora o corrección debe hacerse sobre el modelo base de NVIDIA y reexportarse.
-- El runtime incluido es exclusivamente Windows x64; no hay binarios para otras plataformas.
-- La licencia del paquete es "other" y obliga a respetar las licencias de cada componente: CC-BY-4.0 del modelo NVIDIA exige atribución, Apache-2.0 de sherpa-onnx y MIT de ONNX Runtime y Silero VAD. Verificar compatibilidad antes de uso comercial.
-- Riesgo de errores de transcripción inherente al ASR, especialmente con acentos no nativos, ruido de fondo o vocabulario técnico; no se documentan tasas de error (WER).
-- El look-ahead fijo de 80 ms limita la precisión frente a configuraciones con más contexto; es un compromiso deliberado por latencia.
-- No se han publicado benchmarks ni evaluaciones independientes en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
-- La fecha de creación indicada (2026-11-21) es posterior a la fecha habitual de consulta; conviene verificar la vigencia del artefacto antes de depender de él.
+- La ventana de anticipación de 80 ms es la configuración de menor latencia del modelo base y, por tanto, la de menor precisión relativa; en entornos ruidosos el WER puede degradarse.
+- No es un modelo de propósito general: no genera texto, no razona, no ejecuta herramientas ni procesa imágenes.
+- La licencia del paquete es "other", lo que obliga a revisar caso por caso las licencias de los componentes antes de un uso comercial: CC-BY-4.0 para el modelo NVIDIA (requiere atribución), Apache-2.0 para sherpa-onnx, MIT para ONNX Runtime y Silero VAD.
+- El autor no publica métricas de calidad ni evaluación independiente; el repositorio no tiene descargas ni likes, por lo que no existe validación por parte de la comunidad.
+- La aplicación fija un commit y verifica SHA-256, pero cualquier actualización del paquete requiere que el consumidor vuelva a validar los hashes.
+- Riesgo de alucinación presente como en cualquier sistema ASR: la rama CTC puede producir transcripciones plausibles en segmentos con audio poco claro.
+- No hay información sobre sesgos del modelo base ni sobre su comportamiento con acentos no estadounidenses o variedades del inglés.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aminechr54/glideprompter-voice-en
-- Repositorio GlidePrompter: https://github.com/AmineChr54/glideprompter
+- Repositorio del modelo: https://huggingface.co/aminechr54/glideprompter-voice-en
+- Proyecto GlidePrompter: https://github.com/AmineChr54/glideprompter
 - Script de exportación: https://github.com/AmineChr54/glideprompter/blob/main/tools/follow/export-multi.py
 - Modelo base NVIDIA: https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi
 - sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx

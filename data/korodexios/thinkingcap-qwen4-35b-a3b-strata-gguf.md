@@ -1,84 +1,102 @@
 # korodexios/ThinkingCap-Qwen4-35B-A3B-Strata-GGUF
 
 ## Resumen
-ThinkingCap-Qwen4-35B-A3B-Strata-GGUF es un repack comunitario de las cuantizaciones GGUF del modelo ThinkingCap-Qwen4-35B-A3B, un fine-tune de BottleCap AI sobre Qwen4-35B-A3B orientado a reducir el numero de tokens de razonamiento. El autor, korodexios, no modifica los pesos: unicamente reorganiza los tres ficheros GGUF originales en dos, un layout que el motor de inferencia Strata espera para modelos MoE.
 
-El modelo subyacente es un transformer de tipo mixture-of-experts con 56.376.690.560 parametros totales (segun los safetensors del modelo base) y 35B de parametros nominales en la etiqueta, lo que sugiere un subconjunto activo del orden de 3B por token. Incluye vision (fichero mmproj separado) y etiquetas think para razonamiento, ademas de un bloque MTP (multi-token prediction) que Strata sustituye por su propia capa draft.
+ThinkingCap-Qwen4-35B-A3B-Strata-GGUF es un reempaquetado comunitario de las cuantizaciones GGUF del modelo ThinkingCap-Qwen4-35B-A3B, un fine-tune desarrollado por BottleCap AI sobre el modelo base Qwen4-35B-A3B del equipo Qwen. El modelo original está disenado para "pensar con menos tokens", es decir, reducir la longitud de las cadenas de razonamiento manteniendo la calidad de las respuestas. Este repositorio no introduce cambios en los pesos: únicamente reorganiza los tensores para adaptarlos al motor de inferencia Strata, que espera un diseño de dos shards en lugar de los tres ficheros que publica BottleCap.
 
-La relevancia de este repositorio es operativa: permite desplegar el modelo en Strata, un motor especializado en MoE, sin tener que repackear manualmente. No aporta mejoras de calidad ni de rendimiento respecto al original; es una conveniencia de empaquetado con verificación byte a byte.
+La relevancia de este repositorio es puramente operativa: permite ejecutar un modelo MoE de gran tamano en el motor Strata, especializado en inferencia eficiente de mezclas de expertos con soporte para decodificacion especulativa (MTP), visión y contexto largo. Los pesos completos declarados en los metadatos del Hub suman 56.376.690.560 parámetros, aunque el nombre comercial del modelo indica 35B y una arquitectura A3B (probablemente con unos 3B de parámetros activos por token, aunque este dato no se confirma en la información disponible).
+
+El modelo es multimodal (image-text-to-text), con licencia Apache 2.0 y un pipeline orientado a conversación con entrada de imágenes. El repositorio acumula 2.078 descargas y un único "like", lo que sugiere un uso nicho pero activo dentro de la comunidad que experimenta con motores de inferencia alternativos para MoE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con vision encoder y bloque MTP; fine-tune de Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmacion en la informacion) |
-| Longitud de contexto | hasta 1.048.576 tokens en el ejemplo de configuracion de Strata (`--context 1048576`) |
-| Tipos de cuantizacion | Q4_K_M disponible; IQ4_XS, Q6_K y Q8_0 anunciados como futuros. BF16 no soportado por Strata |
+| Arquitectura | MoE (mezcla de expertos) transformer, fine-tune de Qwen4-35B-A3B; inferencia optimizada para el motor Strata |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub); nombre comercial 35B |
+| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, sin confirmación explícita) |
+| Longitud de contexto | hasta 1.048.576 tokens (configurado en el ejemplo de setup con `--context 1048576`) |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q6_K, Q8_0 (no se ofrece BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2 shards por cuantizacion) + mmproj F16 para vision |
+| Formato de pesos | GGUF (2 shards por cuantización) + mmproj F16 para visión (0,90 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo base es Qwen4-35B-A3B, un transformer con capas de mezcla de expertos. ThinkingCap es un fine-tune de BottleCap AI cuyo objetivo declarado es "pensar con menos tokens", es decir, reducir la longitud de las cadenas de razonamiento manteniendo la calidad. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Una particularidad tecnica relevante es la presencia de un bloque MTP (multi-token prediction) dentro del propio fichero GGUF, que Strata descarta al construir su `trunk40.gguf` y sustituye por su capa draft propia (~2.7 GB). El repack separa en el segundo shard unicamente el tensor `per_layer_token_embd.weight`, la tabla n-gram / PLE, mientras que el primer shard contiene metadatos y el resto de tensores. La verificacion con `repack_to_2_shards.py --verify` garantiza que cada tensor es identico byte a byte al original.
+El modelo subyacente es un transformer con arquitectura de mezcla de expertos (MoE) derivado de Qwen4-35B-A3B. ThinkingCap es un fine-tune de BottleCap AI orientado a reducir el número de tokens de razonamiento, es decir, a producir cadenas de pensamiento más cortas sin degradar la calidad de la respuesta final. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el fine-tune.
+
+La innovación técnica destacable de este repositorio no está en el modelo sino en el empaquetado: los tensores se dividen en dos ficheros en lugar de tres, con el shard 2 conteniendo exclusivamente la tabla `per_layer_token_embd.weight` (tabla n-gram / PLE). El motor Strata genera además un fichero `trunk40.gguf` (~23 GB en Q4_K_M) con los pesos del núcleo almacenados en el formato que lee su engine, y soporta decodificacion especulativa mediante MTP (multi-token prediction) con una capa draft propia de ~2,7 GB. El modelo incluye un proyector multimodal (`mmproj`) copiado sin cambios del repositorio original para el procesamiento de imágenes.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno (`pipeline_tag: text-generation`).
-- Razonamiento con modo de pensamiento (etiquetas think), activable con `--thinking on` en Strata.
-- Vision: el fichero `mmproj-ThinkingCap-Qwen4-35B-A3B-f16.gguf` actua como lector de imagenes, por lo que el modelo acepta entradas visuales.
-- Soporte de tool calling y function calling, con la opcion `undeclared_tool_calls: call` para harnesses de agentes que invocan herramientas no declaradas en la peticion.
-- Razonamiento multi-paso y uso en agentes, segun la configuracion de esfuerzo (`--effort high`).
-- Capacidades multilingues: no disponibles en la informacion.
-- Decodificacion especulativa mediante la capa draft de Strata (`--mtp on`).
+
+- Generación de texto conversacional multi-turno con contexto muy largo (hasta 1.048.576 tokens configurados).
+- Razonamiento con modo "thinking" activable y desactivable, optimizado para reducir tokens de pensamiento.
+- Procesamiento de imágenes (image-text-to-text) mediante el proyector mmproj incluido.
+- Generación de código (el autor reporta pruebas con respuestas de código de ~900 tokens).
+- Soporte de tool calling / function calling, con la opción `undeclared_tool_calls: "call"` para harnesses de agentes que invocan herramientas no declaradas en la petición.
+- Decodificacion especulativa MTP para acelerar la generación (hasta 216 tok/s en Q4_K_M según el autor).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-- Despliegue local de un MoE de gran tamano en una unica GPU consumer: el repack esta probado en una RTX 3090 con Q4_K_M, lo que permite ejecutar un modelo de ~56B parametros totales con ~35 GB en disco y KV cache en int8.
-- Asistentes conversacionales con contexto muy largo: la configuracion de ejemplo usa 1.048.576 tokens de contexto, adecuada para analisis de documentos extensos o historiales de sesion prolongados.
-- Agentes autonomos con tool calling: la opcion `undeclared_tool_calls: call` esta pensada para harnesses que invocan herramientas fuera de la declaracion explicita, un escenario habitual en frameworks de agentes.
-- Pipelines de razonamiento eficiente en tokens: al ser un fine-tune orientado a "pensar con menos tokens", reduce el coste por consulta en tareas de razonamiento encadenado.
-- Analisis de imagenes combinado con texto: el mmproj F16 permite tareas de VQA, extraccion de informacion de capturas o descripcion de diagramas junto a razonamiento.
-- Investigacion sobre motores de inferencia MoE: sirve como banco de pruebas para Strata y para comparar el rendimiento del motor frente a llama.cpp o vLLM con el mismo modelo base.
-- Entornos con espacio en disco ajustado: tras el setup, el shard 1 puede moverse y la ejecucion requiere ~36 GB (trunk40.gguf + shard 2 + lector de imagenes).
+
+- Asistencia conversacional de contexto largo: el modelo puede mantener conversaciones multi-turno con ventanas de hasta 1.048.576 tokens, adecuado para analizar documentos extensos o historiales de chat prolongados sin truncar.
+- Análisis de imágenes con descripción textual: gracias al proyector mmproj, puede procesar capturas, diagramas o fotografías y generar descripciones o respuestas contextualizadas, útil en herramientas de accesibilidad o documentación técnica.
+- Generación de código en local: con cuantización IQ4_XS (32 GB) o Q4_K_M (35 GB) puede ejecutarse en una RTX 3090 con 20,5 GB de VRAM ocupados, lo que lo hace viable para autocompletado y generación de funciones en entornos de desarrollo sin conexión.
+- Agentes con tool calling: la opción `undeclared_tool_calls` permite integrarlo en harnesses de agentes que invocan APIs externas, útil para automatización de tareas multi-paso.
+- Razonamiento eficiente en tokens: al estar fine-tuneado para "pensar con menos tokens", es adecuado para pipelines donde el coste por token de salida es crítico, como clasificación con justificación o extracción de datos con razonamiento breve.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones Q6_K y Q8_0 permiten ejecución parcial en VRAM con lectura de expertos desde RAM, útil para prototipado en máquinas de 24 GB.
+- Procesamiento por lotes con MTP: la decodificacion especulativa (hasta 216 tok/s en Q4_K_M) lo hace apto para tareas de generación masiva donde el throughput importa más que la latencia individual.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor reporta mediciones de velocidad de una ejecución corta (~900 tokens de respuesta de código, thinking desactivado) en una RTX 3090 con el motor Strata, que no constituyen un benchmark formal:
+
+| Cuantizacion | Descarga | VRAM | Velocidad (tok/s) | Notas |
+|---|---|---|---|---|
+| IQ4_XS | 32 GB | 20,5 GB | 167 | MTP off |
+| Q4_K_M | 35 GB | no disponible | 148 (216 con MTP) | MTP on |
+| Q6_K | 51 GB | no cabe entera en 24 GB | 123 | Parte de expertos desde RAM |
+| Q8_0 | 60 GB | no cabe entera en 24 GB | 116 | Parte de expertos desde RAM |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita; con Q4_K_M (~35.2 GB de pesos) mas KV cache int8 y contexto largo, se requiere una GPU con al menos 48 GB para contextos amplios, o 24 GB con contexto reducido y offload.
-- GPU probada: RTX 3090 (24 GB) en Linux, con Strata commit `7db50583b` y engine 0.1.77.
-- GPU recomendadas: A100 80 GB, H100 80 GB o RTX 6000 Ada para contexto completo de 1M tokens; RTX 4090/3090 para contextos moderados.
-- Cabe en consumer GPU: si, en RTX 3090/4090 con cuantizacion Q4_K_M y contexto ajustado.
-- Opciones de despliegue: Strata (motor objetivo de este repack). Otros motores como llama.cpp, Ollama, vLLM o TGI no estan documentados en la informacion; el layout de 2 shards sigue el de los GGUF de Unsloth para Qwen4, lo que podria facilitar su uso en otros motores, pero no se confirma.
-- Latencia y throughput: no disponibles.
-- Espacio en disco: ~36 GB de descarga, ~59 GB durante el setup (se genera `trunk40.gguf`, ~23 GB), ~36 GB en ejecucion.
+
+- VRAM estimada: 20,5 GB para IQ4_XS; Q4_K_M requiere espacio adicional no especificado; Q6_K y Q8_0 no caben completos en 24 GB y leen parte de los expertos desde RAM.
+- GPU probada por el autor: RTX 3090 (24 GB) en Linux, con Strata commit `7db50583b` y engine 0.1.77.
+- GPU recomendadas: RTX 3090 o superior para IQ4_XS y Q4_K_M; para Q6_K y Q8_0 se recomienda VRAM superior a 24 GB o aceptar lectura desde RAM.
+- Cabe en GPU de consumo: sí, IQ4_XS y Q4_K_M en RTX 3090; Q6_K y Q8_0 de forma parcial.
+- Opciones de despliegue: motor Strata (único soportado oficialmente por este repack); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Espacio en disco: ~36 GB de descarga para Q4_K_M, ~59 GB durante el setup (se genera `trunk40.gguf` de ~23 GB) y ~36 GB para ejecución tras mover el shard 1.
+- Throughput: 116-167 tok/s sin MTP y hasta 216 tok/s con MTP en Q4_K_M, según mediciones del autor.
+- Descarga adicional: capa draft MTP de ~2,7 GB si se activa `--mtp on`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen4-35B-A3B-Strata-GGUF (este) | 56.376.690.560 | hasta 1.048.576 (config Strata) | Apache 2.0 | GGUF 2 shards + mmproj | Repack para Strata, sin cambios de pesos |
-| bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF | mismo modelo base | no disponible | Apache 2.0 | GGUF 3 shards | Original de BottleCap AI, fine-tune con menos tokens de razonamiento |
-| Qwen/Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Modelo base de Qwen; sin fine-tune de eficiencia de tokens |
+| ThinkingCap-Qwen4-35B-A3B-Strata-GGUF (este) | 56,4B totales (35B nominal) | hasta 1.048.576 | Apache 2.0 | GGUF (2 shards) | Hugging Face, motor Strata |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B (original) | 56,4B totales | no disponible | Apache 2.0 | safetensors / GGUF (3 shards) | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales | no disponible | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Repack no oficial: no esta revisado ni respaldado por BottleCap AI, el equipo de Qwen ni el proyecto Strata.
-- Los pesos no se han reentrenado ni recuantizado, pero el layout de 2 shards solo esta probado en Strata; otros motores pueden no aceptarlo.
-- El setup de Strata espera nombres de fichero de Unsloth y emite advertencias por diferencias de tamano; es necesario crear enlaces simbolicos con esos nombres.
-- El bloque MTP interno del modelo no se utiliza: Strata lo descarta y usa su propia capa draft (~2.7 GB adicionales de descarga).
-- La configuracion generada con `--custom-label` puede escribir `--kv-resident 4096` de forma no deseada; hay que revisar el run config tras cada setup.
-- Solo Q4_K_M esta disponible actualmente; IQ4_XS, Q6_K y Q8_0 estan anunciados pero no publicados.
-- BF16 no es una opcion: Strata carece de kernels BF16 para expertos.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; aplican los del modelo base y el fine-tune.
-- Idiomas soportados no especificados; no se puede garantizar calidad multilingue.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter comunitario del repack y la falta de validacion oficial aconsejan auditoria propia antes de produccion.
-- Repositorio sin descargas ni likes en el momento de la consulta; madurez y mantenimiento no verificables.
+
+- Repack no oficial: no está revisado ni respaldado por BottleCap AI, el equipo Qwen ni el proyecto Strata; los pesos son idénticos byte a byte, pero el empaquetado es responsabilidad del autor del repack.
+- Dependencia del motor Strata: el setup espera nombres de fichero concretos (los de Unsloth) y requiere crear enlaces simbólicos; no es un GGUF estándar directamente cargable en llama.cpp u Ollama sin adaptación.
+- Versión de Strata fijada: probado solo con el commit `7db50583b` (engine 0.1.77); otras versiones pueden comportarse de forma distinta.
+- Sin BF16: Strata no tiene kernels BF16 para expertos, por lo que no se ofrece esa precisión.
+- Q6_K y Q8_0 no caben completos en 24 GB de VRAM y dependen de lectura desde RAM, con la penalización de latencia correspondiente.
+- El setup genera una copia adicional del núcleo (`trunk40.gguf`, ~23 GB) y verifica su integridad contra el shard 1, por lo que conviene conservar el shard 1 si se repite el setup.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible; no se garantiza cobertura multilingüe.
+- Las cifras de velocidad son de una única ejecución corta y no de un benchmark reproducible.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/korodexios/ThinkingCap-Qwen4-35B-A3B-Strata-GGUF
 - Modelo base (fine-tune): https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
-- GGUF original de BottleCap AI: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF
-- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF original de BottleCap: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor Strata: https://github.com/Niko1221/Strata

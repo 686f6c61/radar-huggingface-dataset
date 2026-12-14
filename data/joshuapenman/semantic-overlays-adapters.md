@@ -2,77 +2,99 @@
 
 ## Resumen
 
-Semantic Overlays es un conjunto de adaptadores entrenados (checkpoints) que implementan la técnica descrita en el artículo *Semantic Overlays: Mitigating Prompt Injection with Annotations Beyond Tokens and Steering Vectors*. El autor, Joshua Penman, publica estos pesos bajo licencia MIT para que cualquier sistema pueda aplicar overlays semánticos sobre un modelo base congelado y mitigar ataques de inyección de prompts mediante anotaciones que van más allá de los tokens y los vectores de steering.
+Semantic Overlays adapters es un conjunto de checkpoints de adaptadores entrenados que acompañan al artículo "Semantic Overlays: Mitigating Prompt Injection with Annotations Beyond Tokens and Steering Vectors" (arXiv:2608.23873). No es un modelo de lenguaje autónomo, sino una colección de stacks de adaptadores SwiGLU por capa que se aplican sobre el flujo residual de un modelo base congelado (Qwen3.5-9B o Llama-3.1-8B-Instruct) en posiciones de prefill marcadas explícitamente. El modelo base nunca se modifica ni se distribuye en este repositorio.
 
-La idea central es que en lugar de modificar el modelo base (que permanece intacto), se aplican pequeñas capas de adaptadores SwiGLU por capa sobre el flujo residual del modelo en posiciones marcadas del prefill. El modelo base no se distribuye aquí; los adaptadores se cargan junto a él en tiempo de inferencia. El repositorio incluye varios conjuntos: un overlay de "no ejecutar" para Qwen3.5-9B, una réplica para Llama-3.1-8B-Instruct, un conjunto de marcas visuales (3 tipos × 4 colores) condicionadas por embeddings, un conjunto de cuatro lenguajes de programación (Python, JavaScript, Ruby, C) y otro de doce instrucciones llevadas (formatos, idiomas, comportamientos).
+La propuesta técnica es una defensa contra la inyección de prompts basada en anotaciones semánticas fuera del vocabulario de tokens: el endpoint de servicio aplica un overlay únicamente donde la máscara de spans de la petición lo indica, de modo que las peticiones sin span marcado reproducen exactamente el comportamiento del modelo base congelado. El repositorio incluye los conjuntos de overlays que sirve la demo web del artículo, con lo que las evaluaciones del paper pueden reproducirse sin reentrenar.
 
-La relevancia actual radica en que ofrece un mecanismo práctico y reproducible para blindar sistemas basados en LLM frente a inyecciones de prompts, un vector de ataque crítico en aplicaciones de agentes y herramientas conectadas. Los adaptadores se sirven mediante un plugin de vLLM incluido en el repositorio complementario, lo que permite desplegarlos en producción sin necesidad de entrenar nada.
+El interés actual reside en que ofrece una vía de mitigación de prompt injection que no requiere reentrenar el modelo completo ni depender exclusivamente de filtros de entrada o de vectores de steering globales. El tamaño del repositorio es de 2,9 GB y la licencia de los pesos de los adaptadores es MIT, aunque el uso efectivo queda condicionado por las licencias de los modelos base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptadores SwiGLU por capa sobre el flujo residual de un modelo base congelado (no es un modelo generativo independiente) |
-| Parametros totales | No disponible (el repositorio pesa 2,1 GB en total, incluye varios checkpoints; no se indica el peso individual de cada adaptador) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende del modelo base usado: Qwen3.5-9B o Llama-3.1-8B-Instruct) |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en formato PyTorch `.pt`) |
-| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
-| Licencia | MIT para los adaptadores; los modelos base tienen sus propias licencias (Apache 2.0 para Qwen3.5-9B, Llama 3.1 Community License para Llama-3.1-8B-Instruct) |
-| Formato de pesos | PyTorch (`.pt`), con archivos `slim.pt` y `phrases.pt` para los conjuntos condicionados por embeddings |
+| Arquitectura | Adaptadores SwiGLU por capa aplicados al flujo residual de un transformer congelado (no es un modelo completo) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en |
+| Licencia | MIT (adaptadores); modelos base bajo Apache 2.0 y Llama 3.1 Community License |
+| Formato de pesos | .pt (PyTorch); ficheros phrases.pt con embeddings de condicionamiento congelados |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se componen de capas SwiGLU (SwiGLU activations) aplicadas al flujo residual de un modelo base congelado, solo en las posiciones del prefill que han sido marcadas mediante un span mask. El modelo base no se modifica en absoluto; los adaptadores se superponen dinámicamente en función de la petición. Esto significa que una solicitud sin marcas reproduce exactamente el comportamiento del modelo base original.
+Cada overlay es una pila de adaptadores SwiGLU pequeños, uno por capa, que se suman al flujo residual del modelo base congelado en las posiciones de prefill que la máscara de spans de la petición marca. El modelo base no se altera: los adaptadores se cargan como plugin de vLLM y el registro de adaptadores en `infra/goggled_vllm.py` mapea cada directorio a su nombre de servicio (`inject`, `qover`, `plr`, `behav`). Los conjuntos condicionados por embedding incluyen un fichero `phrases.pt` con los embeddings de condicionamiento congelados que se cargan junto a los pesos.
 
-El entrenamiento se realizó contra los modelos base congelados, utilizando un corpus específico para los overlays de "no ejecutar" denominado `semantic-overlays-injection`. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se usó RLHF o DPO. Los conjuntos condicionados por embeddings (qover, rosetta, behav) incluyen archivos `phrases.pt` que contienen los embeddings de congelación que se cargan junto a los pesos.
+El repositorio contiene seis conjuntos: dos overlays "do-not-execute" para Qwen3.5-9B (v1 y v2), un overlay "do-not-execute" para Llama-3.1-8B-Instruct como replicación, un conjunto de doce marcas visuales (3 tipos de marca x 4 colores) condicionado por embedding, un conjunto de cuatro lenguajes de programación asertados (Python, JavaScript, Ruby, C) y un conjunto de doce instrucciones transportadas (formatos, lenguajes, comportamientos). La diferencia entre las dos versiones para Qwen3.5-9B es relevante: la v1 tiene adaptador en todas las capas y el de la primera capa degrada la copia literal (86,6% de 500 spans retenidos devueltos exactamente, frente a 98,4% del modelo congelado; 1,3% en cadenas de tokens aleatorios). La v2 elimina ese adaptador (`active_layers` = 1-31, con el peso de salida de la capa 0 a cero) y sustituye un cuarto de los ejemplos de copia literal por cadenas de alta entropía; copia los 500 spans exactamente con la misma robustez frente a inyección. Los overlays "do-not-execute" se entrenaron sobre el corpus publicado como `semantic-overlays-injection`.
 
 ## Capacidades
 
-- Mitigación de inyecciones de prompts: el overlay "do-not-execute" impide que un atacante consiga que el modelo ejecute instrucciones maliciosas incrustadas en el contexto.
-- Control de comportamiento: el conjunto `behav` permite imponer formatos, idiomas o comportamientos específicos durante la generación, mediante doce instrucciones llevadas.
-- Marcado visual: el conjunto `qover` añade marcas visuales (tres tipos × cuatro colores) que pueden utilizarse para señalar contenido de confianza o no confiable en el input.
-- Anotación de lenguajes de programación: el conjunto `plr` identifica y etiqueta código en Python, JavaScript, Ruby y C, útil para tareas de análisis o transformación de código.
-- Compatibilidad con vLLM: el repositorio complementario incluye un plugin de vLLM que permite servir estos adaptadores en producción sin entrenamiento adicional.
-- Reproducción del modelo base: si no se marca ningún span, la salida es idéntica a la del modelo base sin adaptadores, lo que garantiza que no se degrada la capacidad general del modelo.
+- Mitigación de prompt injection: aplica una anotación semántica de "no ejecutar" sobre spans marcados del prompt, sin modificar el modelo base.
+- Anotación de marcas visuales: doce marcas (3 tipos x 4 colores) condicionadas por embedding para señalar regiones del contexto.
+- Anotación de lenguajes de programación: cuatro lenguajes asertados (Python, JavaScript, Ruby, C) sobre fragmentos marcados.
+- Transporte de instrucciones: doce instrucciones llevadas (formatos, lenguajes, comportamientos) mediante overlay.
+- Preservación del comportamiento base: las peticiones sin span marcado reproducen exactamente el modelo congelado.
+- Copia literal fiable en la versión v2: 500 de 500 spans retenidos devueltos exactamente.
+- Integración con vLLM mediante plugin de servicio.
+- No incluye tool calling, agentes, visión, audio ni modo de razonamiento propios; esas capacidades dependen del modelo base.
 
 ## Casos de uso
 
-- Protección de agentes autónomos: en un agente que recibe herramientas y resultados de terceros, el overlay "do-not-execute" evita que instrucciones maliciosas incrustadas en esos resultados tomen control del agente, manteniendo la lógica original del modelo.
-- Filtrado de contenido en chatbots de atención al cliente: el conjunto `behav` puede forzar que el asistente responda siempre en un formato determinado (JSON, XML) o en un idioma específico, incluso si el usuario intenta cambiar la política mediante inyección.
-- Análisis de código con seguridad: el overlay `rotr` puede usarse para preprocesar código fuente y garantizar que el modelo solo interprete fragmentos marcados como código, evitando que texto de comentarios o cadenas se interpreten como instrucciones.
-- Sistemas de moderación de contenido: las marcas visuales de `qover` permiten al modelo distinguir entre contenido de alta confianza (por ejemplo, respuestas de una base de datos) y contenido no verificado, reduciendo alucinaciones cuando se integra con fuentes externas.
-- Evaluación de resistencia a inyecciones: los checkpoints pueden usarse como banco de pruebas para medir la robustez de un modelo base frente a ataques de prompt injection, comparando las respuestas con y sin overlay.
-- Despliegue de asistente con control de formato: en aplicaciones de generación de informes, el overlay de instrucciones lleva garantiza que la salida se ajuste a una plantilla (formato, tono, idioma) sin necesidad de modificar el modelo base ni retocar el prompt en cada llamada.
+- Defensa en pipelines de agentes con contenido no confiable: el overlay "do-not-execute" marca los spans procedentes de documentos recuperados o de herramientas externas, de modo que el modelo base congelado no ejecute instrucciones incrustadas en ellos, manteniendo intacto el resto de la petición.
+- Replicación de evaluaciones de seguridad: los checkpoints permiten reproducir las evaluaciones del paper sin reentrenar, cargándolos en el volumen de servicio del repositorio compañero y desplegando con `modal deploy infra/goggled_vllm.py`.
+- Servicio con vLLM en producción: el plugin aplica el overlay solo donde la máscara de spans lo indica, por lo que se puede añadir la defensa a un endpoint existente sin cambiar el modelo servido ni el tokenizador.
+- Etiquetado semántico de regiones del contexto: el conjunto `qover` permite marcar visualmente fragmentos del prompt con doce marcas distintas, útil para separar instrucciones del sistema, datos de usuario y contenido recuperado dentro de una misma ventana.
+- Análisis de código con contexto delimitado: el conjunto `rosetta-v3d` aserta el lenguaje de un fragmento (Python, JavaScript, Ruby o C) sobre el span marcado, lo que ayuda en tareas de revisión o generación de código cuando el contexto mezcla lenguajes.
+- Investigación en interpretabilidad y steering: al ser adaptadores por capa sobre un modelo congelado, permiten estudiar el efecto de intervenciones localizadas en el flujo residual sin reentrenar y comparando contra el modelo base exacto.
+- Validación de robustez frente a inyección: el corpus `semantic-overlays-injection` y los dos checkpoints de Qwen3.5-9B permiten medir el coste en copia literal de distintas configuraciones de capas activas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de exactitud, tasa de éxito de mitigación de inyección, ni comparaciones con otras técnicas. El artículo original puede contener evaluaciones, pero no se han proporcionado en el material consultado.
+Los únicos datos cuantitativos publicados en la información disponible son las métricas de copia literal de los dos checkpoints de Qwen3.5-9B sobre 500 spans retenidos:
+
+| Configuración | Spans copiados exactamente | Cadenas de tokens aleatorios | Capas activas |
+|---|---|---|---|
+| Modelo congelado (referencia) | 98,4% | no disponible | no aplica |
+| Overlay v1 (`injv2b-ss-6x-per4`) | 86,6% | 1,3% | todas |
+| Overlay v2 (`injv2b-ss-rk-L1-31`) | 100% (500/500) | no disponible | 1-31 |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de robustez frente a inyección en forma de tabla numérica.
 
 ## Requisitos de hardware
 
-- Los adaptadores son ligeros (peso total del repositorio 2,1 GB, pero incluye varios checkpoints), por lo que el requisito principal de VRAM es el del modelo base (Qwen3.5-9B o Llama-3.1-8B-Instruct).
-- Para Qwen3.5-9B en FP16 se estima alrededor de 18-20 GB de VRAM; con cuantización 4 bits (si se aplica al modelo base) puede caber en GPUs consumer de 12 GB como la RTX 4070 Ti o 3080.
-- Para Llama-3.1-8B-Instruct, los requisitos son similares (16-18 GB en FP16, ~6-8 GB en 4 bits).
-- El despliegue se realiza mediante vLLM con un plugin específico (`infra/goggled_vllm.py`). También es posible usar otros frameworks de inferencia que soporten adaptadores, aunque no se especifican.
-- No se disponen de datos de latencia ni throughput, pero al añadir adaptadores sobre un modelo base, el impacto esperado es pequeño porque solo se activan en posiciones marcadas del prefill.
+- El repositorio ocupa 2,9 GB y contiene únicamente los adaptadores; el modelo base (Qwen3.5-9B o Llama-3.1-8B-Instruct) debe obtenerse por separado y suma su propio peso en VRAM.
+- VRAM estimada para el modelo base de 9B en precisión de 16 bits: aproximadamente 18 GB solo para pesos, más caché KV y activaciones; en el caso de 8B, aproximadamente 16 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para servicio con vLLM y lotes concurrentes; una RTX 4090 de 24 GB puede alojar el base de 8-9B en 16 bits con contexto limitado, y con cuantización del base en 8 bits o 4 bits el margen aumenta, aunque la cuantización del base no está documentada en este repositorio.
+- Despliegue: el repositorio compañero proporciona un plugin de vLLM (`infra/goggled_vllm.py`) y flujo de despliegue con Modal (`modal volume put goggles-data checkpoints /checkpoints`, `modal deploy infra/goggled_vllm.py`). No se documentan opciones para llama.cpp, Ollama ni TGI, y los pesos en .pt no son directamente compatibles con GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicos. La técnica de overlays semánticos es una propuesta nueva; otros métodos de mitigación de inyección de prompts (como filtros de entrada, sistemas de saneamiento o prompts de defensa) no son directamente comparables porque no utilizan adaptadores entrenados sobre un modelo base. No se ha publicado una comparación con alternativas como "prompt guard", "LLM Guard" o "rebuff" en el material disponible.
+| Enfoque | Tipo de intervención | Modelo base | Requiere reentrenar | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Semantic Overlays adapters | Adaptadores SwiGLU por capa sobre flujo residual, activados por máscara de spans | Qwen3.5-9B, Llama-3.1-8B-Instruct | No | MIT (adaptadores) | Hugging Face, repo de código y demo |
+| Vectores de steering convencionales | Vector de dirección global añadido en activaciones | Cualquiera | No | depende de la implementación | no disponible en esta información |
+| Filtrado de entrada / clasificadores de prompt injection | Modelo discriminativo externo sobre el texto | No aplica | Sí (el clasificador) | no disponible | no disponible en esta información |
+| Fine-tuning completo con datos de inyección | Actualización de todos los pesos | Cualquiera | Sí | depende del base | no disponible en esta información |
+
+No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores solo funcionan con los modelos base específicos para los que fueron entrenados (Qwen3.5-9B y Llama-3.1-8B-Instruct). No son portables a otros modelos sin reentrenamiento.
-- El modelo base no se distribuye en este repositorio; el usuario debe obtenerlo por su cuenta y respetar su licencia (Apache 2.0 para Qwen, Llama 3.1 Community License para Llama). La licencia Llama impone restricciones de uso comercial que deben revisarse.
-- El conjunto de idiomas es solo inglés; no se garantiza un comportamiento correcto en otros idiomas.
-- La mitigación de inyección no es absoluta: aunque el overlay reduce el riesgo, un atacante podría encontrar formas de evadir la marca del span o de manipular el contexto fuera de las zonas marcadas.
-- No se han publicado evaluaciones independientes de robustez frente a ataques adversariales específicos; la eficacia se basa en el artículo académico, que no se ha facilitado.
-- El tamaño del repositorio (2,1 GB) incluye varios checkpoints; cada uno debe cargarse por separado. No se indica el número exacto de parámetros por adaptador, lo que dificulta estimar el coste de memoria adicional.
+- No es un modelo autónomo: sin el modelo base congelado correspondiente los adaptadores no funcionan, y cada checkpoint solo opera con su base específico (Qwen3.5-9B o Llama-3.1-8B-Instruct).
+- El uso comercial de los adaptadores es MIT, pero el del sistema completo queda sujeto a la licencia del base: Apache 2.0 para Qwen3.5-9B y Llama 3.1 Community License para Llama-3.1-8B-Instruct, con sus restricciones propias.
+- Solo se declara soporte de inglés (`en`); no hay evidencia de comportamiento en otros idiomas.
+- La versión v1 del overlay de Qwen3.5-9B degrada la copia literal de forma sustancial (86,6% frente a 98,4%), por lo que está superseded por la v2; usar v1 en producción implica ese coste.
+- La defensa depende de que la máscara de spans se construya correctamente: si el contenido no confiable no se marca, el overlay no se aplica y el comportamiento es el del modelo base sin protección.
+- No se han publicado en la información disponible métricas de tasa de éxito de inyección bloqueada, falsos positivos ni degradación en tareas generales.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; son los del modelo base subyacente.
+- El repositorio tiene 0 descargas y 0 likes, y no declara pipeline; no hay evidencia de uso en producción por terceros.
+- Los pesos en formato .pt requieren el stack de servicio del repositorio compañero; no hay convertidores documentados a otros formatos de inferencia.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: [joshuapenman/semantic-overlays-adapters](https://huggingface.co/joshuapenman/semantic-overlays-adapters)
-- Perfil del autor en Hugging Face: [joshuapenman](https://huggingface.co/joshuapenman/spaces)
-- Repositorio de GitHub mencionado en la model card: `semantic-overlays` (no se ha encontrado la URL directa en la búsqueda web)
-- Model card oficial: [https://huggingface.co/joshuapenman/semantic-overlays-adapters](https://huggingface.co/joshuapenman/semantic-overlays-adapters) (la propia ficha)
+- Hugging Face: https://huggingface.co/joshuapenman/semantic-overlays-adapters
+- Artículo: https://arxiv.org/abs/2608.23873
+- Código: https://github.com/JoshuaSP/semantic-overlays
+- Corpus de entrenamiento: https://huggingface.co/datasets/joshuapenman/semantic-overlays-injection
+- Demo interactiva: https://semantic-overlays.vercel.app

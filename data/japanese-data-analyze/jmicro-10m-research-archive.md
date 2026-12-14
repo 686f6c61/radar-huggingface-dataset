@@ -2,95 +2,92 @@
 
 ## Resumen
 
-JMicro-10M-research-archive es un modelo de generacion de texto publicado en Hugging Face por el usuario japanese-data-analyze. Se distribuye con las etiquetas "jmicro", "research" y "experimental", lo que indica que se trata de un artefacto de investigacion y no de un modelo orientado a produccion. La unica lengua declarada es el japones (ja) y la tarea soportada es text-generation. El repositorio ocupa 0,4 GB y usa la libreria pytorch con pesos en formato safetensors.
+JMicro-10M-research-archive es un archivo de investigacion publicado por el usuario japanese-data-analyze en Hugging Face. Contiene tres checkpoints de un modelo de lenguaje base en japones entrenado desde cero (scratch) con aproximadamente 10 millones de parametros (10.001.152 exactamente), vocabulario de 4096 tokens y una longitud de contexto de 1024 tokens. No es un modelo terminado ni un modelo conversacional: es un registro de experimentos con pesos, configuracion, estado de entrenamiento y documentacion de fallos, conservado para poder retomar la investigacion en el futuro.
 
-El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargarlo. La licencia no esta disponible, el modelo no registra descargas ni "me gusta" y fue creado y actualizado el 8 de octubre de 2026, con apenas un minuto de diferencia entre ambos eventos, lo que sugiere una subida automatizada o de prueba.
+El autor declara explicitamente que el objetivo de calidad del modelo base no se alcanzo y que el entrenamiento esta detenido. Los tres checkpoints corresponden a distintas cantidades de entrenamiento (10B, 10,6B y 2B tokens de entrada) y a distintas estrategias (modelo base original, serie de investigacion con orden de fuentes y una variante con normalizacion de teacher y weight decay). En ninguno de los casos se superaron los criterios de aceptacion fijados por el autor: por ejemplo, el checkpoint staged-10p6b obtuvo 23/80 en consistencia y 26/80 en finalizacion adecuada.
 
-La relevancia de este modelo es limitada fuera de su contexto experimental. El nombre sugiere un tamano del orden de 10 millones de parametros, pero este dato no esta confirmado en la informacion disponible. No se han publicado detalles de arquitectura, datos de entrenamiento, benchmarks ni condiciones de uso, por lo que cualquier evaluacion debe partir de la cautela y de la verificacion directa del repositorio.
+La relevancia de este repositorio es documental y metodologica, no practica. Resulta util para investigadores interesados en el entrenamiento de modelos japoneses de muy baja escala, en la gestion de experimentos fallidos, en la trazabilidad de checkpoints (SHA256, provenance.json, training_state.pt) y en la evaluacion de modelos base pequenos. No debe confundirse con un modelo listo para produccion ni con un modelo de chat.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~10M, sin confirmar) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se detallan variantes GGUF, GPTQ o AWQ) |
+| Arquitectura | Transformer nativo propio (implementacion `jmicro.model.JMicroModel`), detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 10.001.152 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantizacion | no disponible (el autor indica que no se realizo conversion ni cuantizacion) |
 | Idiomas soportados | japones (ja) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria pytorch) |
-
-Datos adicionales del repositorio: tamano de 0,4 GB, pipeline text-generation, acceso restringido (gated), 0 descargas y 0 "me gusta" en el momento de la consulta.
+| Licencia | no disponible (el autor declara no haber otorgado una licencia nueva unificada para modelo y tokenizer) |
+| Formato de pesos | `model.safetensors` nativo, `jmicro_config.json`, `training_state.pt`, `provenance.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado informacion sobre la arquitectura del modelo. Las etiquetas no permiten confirmar si se trata de un transformer denso, un modelo MoE, una arquitectura de espacio de estados (SSM) o un diseno hibrido. Tampoco se especifica el numero de capas, la dimension del modelo, el tipo de atencion ni la estrategia de tokenizacion.
+El modelo es un transformer de ~10M de parametros entrenado desde cero, con vocabulario de 4096 tokens y contexto de 1024. La implementacion es propia (`jmicro.model.JMicroModel` y `jmicro.tokenizer.Tokenizer`), no compatible de forma directa con `AutoTokenizer` generico ni con SentencePiece en crudo, ya que el tokenizer aplica un contrato de "protected-byte" que no se reproduce con esos componentes estandar. El repositorio no ofrece la arquitectura detallada (numero de capas, dimensiones, atencion) en la informacion disponible.
 
-Respecto al entrenamiento, no hay datos sobre el numero de tokens utilizados, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como "no disponible".
+El entrenamiento se realizo sobre datos japoneses con procedencia documentada: FineWeb2 Edu Japanese, FineWeb2, Common Crawl, narrativa y libros de texto, entre otros. El autor distingue entre el tamano del modelo (10M) y el volumen de entrenamiento de cada serie (10B, 10,6B y 2B tokens de entrada), y advierte que no deben sumarse entre series. Los tres checkpoints conservados son: `web-10b` (modelo del WebUI local original, con problemas de repeticion, consistencia y parada), `staged-10p6b` (serie de investigacion con orden de fuentes, 23/80 de consistencia y 26/80 de finalizacion adecuada) y `teacher-decay-2b` (normalizacion de teacher y weight decay, mejora de BPB pero solo 3/80 de consistencia). No se realizo RLHF, DPO ni SFT en esta version; el autor menciona un modelo SFT separado publicado el 2026-10-18. Tampoco se hizo conversion a formato Hugging Face Transformers ni cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto en japones, segun la etiqueta de pipeline text-generation.
-- Procesamiento de lenguaje natural en japones como unico idioma declarado.
-- No se documentan capacidades de razonamiento, codigo, matematicas, vision o audio.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes ni razonamiento multi-paso.
-- No se documenta un modo de razonamiento explicito (thinking mode) ni capacidades multimodales.
-- El alcance multilingue no esta confirmado: la ficha solo declara japones.
+- Generacion de texto en japones a nivel de modelo base, sin ajuste conversacional.
+- Razonamiento y coherencia limitados: los propios criterios de evaluacion del autor no se alcanzaron.
+- No dispone de soporte de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Multilingue: solo japones declarado.
+- Capacidad de inspeccion y reproduccion: el repositorio incluye `inspect_model.py` para cargar el modelo en CPU y verificar el forward.
 
 ## Casos de uso
 
-Dado que no se han publicado especificaciones tecnicas, benchmarks ni condiciones de licencia, los siguientes escenarios son hipotesis de trabajo que deben validarse antes de cualquier uso real:
-
-- Experimentacion academica en procesamiento de lenguaje natural en japones: el modelo puede emplearse como banco de pruebas para reproducir experimentos sobre generacion de texto en japones a pequena escala, siempre que se acepte su caracter experimental.
-- Prototipado rapido de interfaces de generacion de texto: por su tamano de repositorio reducido (0,4 GB), puede integrarse en entornos de desarrollo para validar flujos de inferencia antes de migrar a un modelo mayor.
-- Generacion de texto auxiliar en japones para tareas de relleno o completado: util en demos internas donde no se requiere calidad de produccion.
-- Estudio comparativo de modelos japoneses de baja escala: puede servir como punto de referencia en analisis sobre el comportamiento de modelos pequenos en japones.
-- Docencia y formacion: permite ilustrar el ciclo completo de publicacion en Hugging Face, desde la subida de pesos en safetensors hasta la gestion de acceso restringido.
-- Filtrado o prototipado de pipelines japoneses: como paso preliminar en cadenas de procesamiento que posteriormente usaran un modelo mas capaz.
-- Pruebas de integracion con la libreria pytorch y safetensors: util para verificar compatibilidad de carga de pesos en entornos controlados.
-
-En todos los casos debe tenerse en cuenta la ausencia de licencia y de resultados publicados, lo que impide garantizar su idoneidad para cualquier aplicacion en produccion.
+- Investigacion sobre entrenamiento de modelos japoneses de muy baja escala: el repositorio conserva pesos, configuracion, estado del optimizador, scheduler y RNG, lo que permite estudiar curvas de entrenamiento y decisiones de diseno en un modelo de 10M parametros.
+- Estudio de fallos y analisis de repeticion: los checkpoints `web-10b` y `staged-10p6b` documentan problemas de repeticion, consistencia y parada, utiles para investigar tecnicas de mitigacion en modelos pequenos.
+- Reproducibilidad de experimentos: `provenance.json` y `SHA256SUMS` permiten verificar la integridad de los pesos y rastrear el checkpoint de origen, adecuado para auditorias metodologicas.
+- Docencia y formacion: un modelo de 10M con contexto de 1024 y documentacion exhaustiva sirve como ejemplo didactico de pipeline completo (tokenizer, entrenamiento, evaluacion, archivado).
+- Pruebas de infraestructura de inferencia en CPU: el script de inspeccion carga el modelo y el tokenizer en CPU, lo que permite validar entornos y dependencias sin GPU.
+- Base para experimentos de continuacion de entrenamiento: el autor senala que es posible entrenar con nuevos materiales o investigar los pesos, aunque no se puede reanudar exactamente desde el mismo punto sin restaurar datos y sampler originales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta metricas internas de evaluacion:
 
-No hay datos de MMLU, HumanEval, GSM8K, JGLUE ni de ninguna otra evaluacion, ni comparaciones con modelos similares. Asimismo, el modelo no registra descargas ni valoraciones en Hugging Face, por lo que no existe retroalimentacion de la comunidad.
+| Checkpoint | Tokens de entrenamiento | Consistencia | Finalizacion adecuada |
+|---|---|---|---|
+| `web-10b` | 10B | con problemas (sin cifra) | con problemas (sin cifra) |
+| `staged-10p6b` | ~10,6B | 23/80 | 26/80 |
+| `teacher-decay-2b` | 2B | 3/80 | no disponible |
+
+El autor indica que el checkpoint `teacher-decay-2b` mejoro BPB pero no la consistencia, y que los criterios de aceptacion no se alcanzaron en ningun caso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Con un repositorio de 0,4 GB, cabe esperar un consumo muy bajo, pero no se puede confirmar el tamano real de los pesos desplegados.
-- GPU recomendadas: no disponibles. A falta de especificaciones, es probable que cualquier GPU moderna e incluso CPU sea suficiente para un modelo de esta escala, pero es una inferencia no verificada.
-- Viabilidad en GPU de consumo: muy probablemente cabe en cualquier GPU de consumo e incluso en inferencia exclusiva por CPU, dado el tamano reducido del repositorio. Dato no confirmado.
-- Opciones de despliegue: la libreria declarada es pytorch con pesos safetensors. No se confirman integraciones con vLLM, llama.cpp, Ollama o TGI, ni la existencia de variantes GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 10M de parametros; el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; el autor proporciona un script de inspeccion que funciona en CPU. Cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) es mas que suficiente.
+- Cabe en GPU consumer: si, en todas las gamas actuales.
+- Opciones de despliegue: carga nativa mediante `jmicro.model.JMicroModel.load` y `jmicro.tokenizer.Tokenizer`; no se ha verificado compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el autor advierte que `AutoTokenizer` generico no reproduce el contrato del tokenizer.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha proporcionado informacion suficiente para identificar modelos comparables de la misma categoria (mismo tamano o misma tarea), ni datos de rendimiento, contexto o licencia de este modelo que permitan establecer una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| JMicro-10M-research-archive | no disponible | no disponible | no disponible | no disponible | Gated en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de ~10M de parametros en japones, y las alternativas habituales de esa escala no se detallan en la model card.
 
 ## Limitaciones y advertencias
 
-- El modelo esta etiquetado como "experimental" y "research": no se ha validado para uso en produccion.
-- La licencia no esta disponible, por lo que no se puede confirmar si se permite el uso comercial ni bajo que condiciones.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad y la integracion en pipelines automatizados.
-- No hay informacion sobre sesgos, composicion del dataset ni filtrado de datos, por lo que se desconoce el sesgo potencial del modelo.
-- Riesgo de alucinacion: no evaluado. En modelos pequenos de generacion de texto el riesgo suele ser elevado, pero no hay datos que lo confirmen en este caso.
-- El unico idioma declarado es el japones; el rendimiento en otros idiomas no esta soportado ni documentado.
-- No se ha publicado informacion sobre la longitud de contexto, lo que impide planificar tareas que requieran ventanas amplias.
-- El modelo no registra descargas ni valoraciones, por lo que carece de validacion externa por parte de la comunidad.
-- Las fechas de creacion y actualizacion (8 de octubre de 2026, con un minuto de diferencia) sugieren una publicacion automatica o de prueba, lo que refuerza la cautela sobre su madurez.
-- No se han publicado detalles de entrenamiento, por lo que no es posible auditar el origen de los datos ni el cumplimiento de derechos de autor.
+- Modelo base no terminado: el autor declara que el objetivo de calidad no se alcanzo y que el entrenamiento esta detenido.
+- No es un modelo conversacional: no debe usarse como chatbot ni en atencion al cliente.
+- Problemas documentados de repeticion, consistencia y parada en los checkpoints publicados.
+- Contexto muy limitado (1024 tokens) y vocabulario reducido (4096 tokens), lo que restringe la calidad en textos largos o vocabulario especializado.
+- Solo japones; no se declara soporte de otros idiomas.
+- Licencia no disponible: el autor indica que no ha otorgado una licencia unificada nueva, por lo que el uso comercial no esta garantizado y requiere revision legal.
+- Procedencia de datos: el autor advierte que la licencia de los datos de entrenamiento (FineWeb2, Common Crawl, etc.) no debe interpretarse como garantia de derechos sobre el modelo.
+- No se ha realizado conversion a Transformers, cuantizacion ni SFT en esta version; los formatos nativos requieren el codigo del repositorio.
+- Riesgo de alucinacion y baja fiabilidad en produccion: no apto para despliegues reales sin validacion exhaustiva.
+- El repositorio no incluye datos, shards ni estado del sampler, por lo que no se puede reanudar el entrenamiento exactamente desde el mismo punto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/japanese-data-analyze/JMicro-10M-research-archive
-
-No se han encontrado enlaces tecnicos relevantes (papers, blogs, repositorios o demos) asociados a este modelo en la busqueda web realizada. Los resultados obtenidos corresponden a recursos genericos sobre el idioma japones y no guardan relacion con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/japanese-data-analyze/JMicro-10M-research-archive
+- Modelo SFT de investigacion (2026-10-18): https://huggingface.co/japanese-data-analyze/JMicro-10M-chat-research-20261018
+- Documentacion del proyecto (rutas dentro del repositorio): `project/docs/125_project_retrospective.md`, `project/docs/autonomous_status.md`, `project/docs/123_base_teacher_decay_2b_results.md`, `project/docs/124_base_recovery_plan.md`, `project/docs/README.md`
+- Registros de experimentos: `project/docs/retrospective/experiment_records.json`, `research/evaluation_summary.json`, `research/decision.json`
+- Manifiestos de integridad: `archive_manifest.json`, `SHA256SUMS`
+- Revision de referencia del README original: `853d52d2323653331b610249912fbe25615615fc`

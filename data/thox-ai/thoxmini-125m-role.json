@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/ThoxMini-125M-role",
   "created_at": "2026-08-11T11:29:25.000Z",
-  "updated_at": "2026-12-03T18:38:27.000Z",
+  "updated_at": "2026-12-13T18:29:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 793,
+  "downloads_30d": 787,
   "trending_score": 0,
   "parameters": 123587328,
   "parameters_human": "123.6M",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Thox-ai/ThoxRole-125M",
+  "renamed_at": "2026-12-14T07:46:24.253Z",
   "benchmarks": [],
   "sources": []
 }

@@ -45,29 +45,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Google Maps",
-      "url": "https://maps.google.fr/",
-      "snippet": ""
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.com/",
-      "snippet": "Find local businesses, view maps and get driving directions in Google Maps."
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.com/maps/search/",
-      "snippet": "Map data ©2026 Google Terms 5 km Directions"
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.fr/maps/place?hl=fr",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://www.google.com/maps/search/?channel=mws-visit&hl=fr-FR",
-      "snippet": "Données cartographiques © 2026 Google Conditions d'utilisation 10 km Itinéraire"
+      "title": "Salon Grand Voyageur Le Club TGV INOUI | Gares & Connexions",
+      "url": "https://www.garesetconnexions.sncf/fr/gares-services/paris-gare-lyon/services-commerces/salon-grand-voyageur-tgv-inoui",
+      "snippet": "Profitez d'un espace apaisant avec WIFI ultra performant, large choix de boissons, presse papier, et un portail de divertissement …"
     }
   ]
 }

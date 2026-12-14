@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-DFlux es un modelo borrador (draft model) de decodificacion especulativa desarrollado por SJTU-DAI-Sys para acelerar la inferencia de Qwen/Qwen3.8-27B. No es un modelo generativo autonomo: se acopla al modelo objetivo compartiendo embeddings y cabeza de salida, y propone bloques de tokens candidatos que el modelo grande verifica mediante rejection sampling. Su relevancia radica en que permite reducir el numero de pasos de decodificacion del modelo de 27B sin alterar la distribucion de salida.
+Qwen3.8-27B-DFlux es un modelo borrador (draft model) para decodificacion especulativa, desarrollado por SJTU-DAI-Sys y entrenado con el framework LEGOSpec. No es un modelo generativo autonomo: su funcion es proponer tokens candidatos que el modelo objetivo Qwen/Qwen3.8-27B verifica despues mediante rejection sampling, acelerando asi la inferencia sin alterar la distribucion de salida del modelo grande.
 
-La arquitectura DFlux combina un backbone hibrido SWA-GQA con convolucion local por bloques, un modulo Residual Corrector que opera sobre los 16 candidatos principales conservando los logits completos del vocabulario, y un esquema de supervision jerarquica que optimiza directamente la longitud de aceptacion por bloque. El entrenamiento se realizo con el framework LEGOSpec sobre 1,45 millones de muestras regeneradas por el modelo objetivo.
+La arquitectura DFlux combina un backbone hibrido SWA-GQA (4 capas de sliding-window attention seguidas de 1 capa de GQA full-attention) con una convolucion agrupada de bloque local, un modulo R-Corrector que aplica correcciones residuales predecesor-sucesor sobre los 16 candidatos principales y una supervision jerarquica que optimiza directamente la longitud de aceptacion a nivel de bloque.
 
-El checkpoint pesa 7,9 GB con 1.976.833.280 parametros en safetensors, lo que lo situa muy por debajo del modelo objetivo y lo hace desplegable en una sola GPU. Es la version text-only previa al fine-tuning multimodal posterior.
+El checkpoint publicado es la version original entrenada solo con texto, antes del fine-tuning multimodal posterior. Con 1.976.833.280 parametros de pesos y un repositorio de 7.9 GB, esta pensado para equipos que ya sirven Qwen3.8-27B y quieren reducir la latencia de decodificacion en produccion sin reentrenar el modelo objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlux: backbone hibrido SWA-GQA (4 capas sliding-window attention + 1 capa GQA full-attention) con convolucion local por bloques, mas Residual Corrector |
-| Parametros totales | 1.976.833.280 |
+| Arquitectura | DFlux: backbone hibrido SWA-GQA (4 capas SWA + 1 capa GQA full-attention) con convolucion agrupada de bloque local, R-Corrector y supervision jerarquica |
+| Parametros totales | 1.976.833.280 (segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; evaluado con entradas de 32K-64K tokens en benchmarks de contexto largo |
-| Tipos de cuantizacion | no disponible (entrenado y publicado en bfloat16) |
+| Longitud de contexto | no disponible como valor nominal; evaluado con entradas de 32K-64K tokens en benchmarks de contexto largo |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16 en el ejemplo de carga) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Modelo objetivo | Qwen/Qwen3.8-27B (obligatorio para embeddings compartidos, cabeza de salida y verificacion) |
+| Framework de entrenamiento | LEGOSpec |
+| Tamano del repositorio | 7.9 GB |
+| Descargas en el Hub | 242 |
 
 ## Arquitectura y entrenamiento
 
-DFlux es un draft model para decodificacion especulativa por bloques. El backbone alterna cuatro capas de sliding-window attention con una capa densa de grouped-query attention de atencion completa; cada capa incorpora una convolucion agrupada local por bloques que preserva dependencias dentro del bloque tanto en contexto corto como largo, acotando el crecimiento del KV cache historico. Sobre la salida se aplica un Residual Corrector (R-Corrector) que calcula correcciones residuales paralelas predecesor-sucesor sobre los 16 candidatos principales manteniendo los logits base de todo el vocabulario, lo que preserva la distribucion exacta del modelo objetivo bajo rejection sampling.
+DFlux es un draft model diseñado para decodificacion especulativa por bloques. El backbone alterna capas de sliding-window attention con capas de GQA full-attention en una proporcion 4:1, y cada capa incorpora una convolucion agrupada de bloque local que preserva dependencias dentro del bloque tanto en contextos cortos como largos, acotando el crecimiento del KV cache historico. Sobre la cabeza del modelo, el R-Corrector calcula correcciones residuales paralelas predecesor-sucesor sobre los 16 candidatos principales, manteniendo los logits base de vocabulario completo para preservar la distribucion exacta del modelo objetivo bajo rejection sampling. La supervision es jerarquica: el backbone se entrena con forward KL para cobertura de candidatos y la salida final con la perdida D-PAL para optimizar directamente la longitud de aceptacion a nivel de bloque.
 
-El entrenamiento usa supervision jerarquica: el backbone se entrena con forward KL para cobertura de candidatos y la salida final con perdida D-PAL para optimizar directamente la longitud de aceptacion a nivel de bloque. El dataset suma 1,45M muestras: 900K de Open-PerfectBlend, 300K de Nemotron-Post-Training-Dataset-v2, 200K de WildChat, 150K de LLaVA-Instruct-150K y 20K de EST-VQA. Las respuestas fueron regeneradas por Qwen/Qwen3.8-27B con temperatura 1 y mezcla de esfuerzo de razonamiento medio y alto. Se entreno en 16 GPU NVIDIA H800 con batch global de 128, usando Adam (lr = 6e-4) y Muon (lr = 0.01).
+El entrenamiento uso 1,45 millones de muestras: 900K de Open-PerfectBlend, 300K de Nemotron-Post-Training-Dataset-v2, 200K de WildChat, 150K de LLaVA-Instruct-150K y 20K de EST-VQA (estas dos ultimas multimodales). Los prompts se conservaron y las respuestas se regeneraron con Qwen/Qwen3.8-27B a temperatura 1, mezclando esfuerzo de razonamiento medio y alto. Se entreno en 16 GPU NVIDIA H800 con batch global de 128, usando Adam (lr = 6e-4) y Muon (lr = 0.01).
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa verificada por el modelo objetivo Qwen3.8-27B.
-- Aceleracion de inferencia en tareas de chat, razonamiento, matematicas y codigo, con longitudes de aceptacion medidas entre 3,61 y 6,71 tokens por bloque.
-- Soporte de contexto largo: evaluado en MD-QA, SD-QA, LongICL y SWE-bench con entradas de 32K a 64K tokens.
-- Capacidad multimodal latente: el checkpoint incluye muestras de LLaVA-Instruct-150K y EST-VQA, y se reporta MMBench(en) con longitud de aceptacion 3,81, aunque esta version es la text-only previa al fine-tuning multimodal.
-- No soporta tool calling ni function calling de forma autonoma: hereda las capacidades del modelo objetivo solo en la medida en que este las ejecuta tras la verificacion.
-- No es un modelo de agentes ni de razonamiento multi-paso por si mismo; su funcion es exclusivamente acelerar al modelo objetivo.
+- Generacion de tokens candidatos para decodificacion especulativa por bloques sobre Qwen3.8-27B.
+- Aceleracion de inferencia con preservacion exacta de la distribucion del modelo objetivo gracias al rejection sampling y los logits base de vocabulario completo.
+- Cobertura de dominios diversos: conversacion general (Alpaca, MT-Bench), matematicas (GSM8K, MATH-500), codigo (HumanEval, MBPP, LiveCodeBench) y contexto largo (LongBench-v2 MD-QA, SD-QA, L-ICL, SWE-bench).
+- Soporte de razonamiento con esfuerzo configurable (medium y high) en el modelo objetivo durante la generacion de datos de entrenamiento.
+- Capacidad multimodal latente: el checkpoint incluye muestras de LLaVA-Instruct y EST-VQA, aunque esta version es previa al fine-tuning multimodal.
+- No es un modelo autonomo: no soporta tool calling, agentes ni generacion independiente sin el modelo objetivo.
 
 ## Casos de uso
 
-- Servicio de chat de alta concurrencia: desplegado junto a Qwen3.8-27B en SGLang, el draft model reduce los pasos de decodificacion por respuesta y aumenta el throughput agregado manteniendo la distribucion del modelo grande gracias al rejection sampling.
-- Razonamiento matematico en produccion: con longitudes de aceptacion de 6,71 en GSM8K y 5,45 en MATH-500, es adecuado para pipelines que resuelven problemas paso a paso donde la latencia por token es critica.
-- Generacion de codigo en IDE o CI: aceptaciones de 6,35 en HumanEval y 5,66 en MBPP permiten autocompletado y generacion de parches con menor latencia, integrándose en herramientas de desarrollo asistido.
-- Analisis de repositorios y tareas de ingenieria de software: con 4,94 de aceptacion en SWE-bench y soporte de entradas de 32K-64K tokens, sirve para agentes que navegan codebases extensos y proponen modificaciones.
-- Procesamiento de documentos largos y QA sobre contexto extenso: las metricas MD-QA (4,20), SD-QA (4,179) y LongICL (4,62) lo hacen util en sistemas de recuperacion aumentada con ventanas de decenas de miles de tokens.
-- Evaluacion e investigacion en decodificacion especulativa: sirve como referencia reproducible para comparar estrategias de draft (DFlux frente a otros disenos) sobre un objetivo de 27B con el framework LEGOSpec.
-- Reduccion de coste en inferencia self-hosted: al ocupar 7,9 GB en bfloat16, puede convivir con el modelo objetivo en el mismo nodo o en una GPU auxiliar, disminuyendo el coste por peticion sin reentrenar el modelo grande.
+- Aceleracion de serving de Qwen3.8-27B: desplegar el draft junto al modelo objetivo en SGLang para reducir la latencia por token en produccion manteniendo la calidad intacta, ya que la verificacion garantiza la distribucion original.
+- Reduccion de coste en inferencia a gran escala: al aumentar la longitud de aceptacion (hasta 6.71 en GSM8K con bloque 8), se reducen las llamadas al modelo grande por token generado, bajando el coste computacional en cargas de alto volumen.
+- Generacion de codigo asistida: con longitudes de aceptacion de 6.35 en HumanEval y 5.66 en MBPP, es adecuado para pipelines de autocompletado y generacion de codigo donde la latencia importa.
+- Razonamiento matematico interactivo: los valores de aceptacion en GSM8K (6.71) y MATH-500 (5.45) lo hacen util en entornos de tutoria o resolucion de problemas con respuesta en tiempo real.
+- Procesamiento de documentos largos: los resultados en LongBench-v2 con entradas de 32K-64K tokens (MD-QA 4.20, L-ICL 4.62) permiten acelerar tareas de QA sobre documentos extensos y recuperacion aumentada.
+- Agentes de codigo sobre repositorios: la aceptacion de 4.94 en SWE-bench con contextos de 32K-64K indica utilidad en tareas de ingenieria de software con contexto de repositorio.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: sirve como referencia para investigadores que comparan DFlux frente a MTP en configuraciones 3-1-4 y 7-1-8.
 
 ## Benchmarks y rendimiento
 
-Resultados de longitud de aceptacion (τ) con tamano de bloque 8, longitud maxima de generacion 1.024 tokens y rejection sampling:
+Longitud de aceptacion (τ) con tamano de bloque 8, longitud maxima de generacion 4096 tokens, reasoning_effort=medium y rejection sampling. Los benchmarks de contexto largo usan entradas de 32K-64K tokens.
 
-| Dataset | Accept length τ |
-|---|---|
-| Alpaca | 3,61 |
-| MT-Bench | 4,04 |
-| GSM8K | 6,71 |
-| MATH-500 | 5,45 |
-| HumanEval | 6,35 |
-| MBPP | 5,66 |
-| LiveCodeBench | 3,91 |
-| MD-QA | 4,20 |
-| SD-QA | 4,179 |
-| LongICL | 4,62 |
-| SWE | 4,94 |
-| MMBench(en) | 3,81 |
+| Metodo | Alpaca | MT-Bench | GSM8K | MATH-500 | HumanEval | MBPP | LCB | MD-QA | SD-QA | L-ICL | SWE | MMBench(en) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| MTP 314 | 2.58 | 2.76 | 3.55 | 3.09 | 3.53 | 3.30 | 2.67 | 3.08 | 3.04 | 3.21 | 3.33 | 2.60 |
+| MTP 718 | 3.01 | 3.41 | 5.57 | 4.30 | 5.51 | 4.72 | 3.18 | 4.02 | 4.00 | 4.37 | 4.97 | 3.14 |
+| DFlux | 3.61 | 4.04 | 6.71 | 5.45 | 6.35 | 5.66 | 3.91 | 4.20 | 4.18 | 4.62 | 4.94 | 3.81 |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros draft models ni curvas de speedup o throughput absolutos.
+DFlux supera a MTP en la configuracion estandar 3-1-4 en todos los benchmarks y logra longitudes de aceptacion mayores que la configuracion 7-1-8 en la mayoria de ellos con el mismo presupuesto de tokens de draft. No se han publicado resultados de benchmarks de calidad generativa del modelo objetivo en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4 GB en bfloat16 para los 1.976.833.280 parametros del draft, mas el coste del modelo objetivo Qwen3.8-27B y su KV cache.
-- El draft model cabe holgadamente en GPU de consumo como RTX 4090 (24 GB) o RTX 3090 (24 GB), aunque el modelo objetivo de 27B requiere cuantizacion o multiples GPU para convivir con el.
-- GPU recomendadas para el conjunto draft + objetivo: A100 80 GB, H100 80 GB o H800, que permiten mantener ambos modelos y el KV cache de contexto largo en un solo dispositivo.
-- Entrenado en 16 NVIDIA H800 con batch global 128; el checkpoint publicado esta en bfloat16.
-- Opciones de despliegue: el repositorio LEGOSpec incluye scripts de serving y evaluacion para SGLang; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles de forma absoluta; la ganancia depende de la longitud de aceptacion por bloque (entre 3,61 y 6,71 tokens segun tarea).
+- VRAM estimada para inferencia: los pesos ocupan aproximadamente 3.95 GB en bfloat16 (1.976.833.280 parametros x 2 bytes); en fp16 seria similar. El repositorio de 7.9 GB probablemente incluye pesos en otros formatos o checkpoints adicionales.
+- El draft debe convivir en memoria con Qwen3.8-27B, que domina los requisitos de VRAM; el draft anade una fraccion pequena.
+- GPU recomendadas: el entrenamiento uso 16 NVIDIA H800. Para inferencia, cualquier GPU con capacidad suficiente para el modelo objetivo mas el draft; el draft por si solo cabe en GPU de consumo (RTX 4090, 24 GB) en bfloat16.
+- Despliegue: el autor remite al repositorio LEGOSpec para scripts de serving con SGLang y evaluacion. No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; la mejora se expresa como longitud de aceptacion (τ), que en GSM8K alcanza 6.71 frente a 5.57 de MTP 718.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros draft models comparables en la informacion proporcionada (parametros, contexto, rendimiento, licencia y disponibilidad de alternativas): no disponible.
+| Modelo | Tipo | Parametros | Contexto | Aceptacion GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DFlux (este) | Draft especulativo DFlux | 1.976.833.280 | evaluado 32K-64K | 6.71 | no disponible | Hugging Face, 242 descargas |
+| MTP 314 | Multi-token prediction, 3-1-4 | no disponible | no disponible | 3.55 | no disponible | Referencia en el paper |
+| MTP 718 | Multi-token prediction, 7-1-8 | no disponible | no disponible | 5.57 | no disponible | Referencia en el paper |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-DFlux | 1.976.833.280 | no disponible (evaluado 32K-64K) | τ 3,61-6,71 segun tarea | no disponible | Hugging Face, 145 descargas |
-| Alternativas de draft para Qwen3.8-27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de otros draft models comparables (EAGLE, Medusa u otros) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere Qwen/Qwen3.8-27B para embeddings compartidos, cabeza de salida y verificacion; sin el modelo objetivo no genera texto utilizable.
-- La licencia no esta declarada en la informacion disponible, por lo que el uso comercial no puede confirmarse; debe verificarse antes de desplegarlo en produccion.
-- Los idiomas soportados no estan documentados; el comportamiento multilingue depende del dataset de entrenamiento y del modelo objetivo.
-- Riesgo de alucinacion: aunque el rejection sampling preserva la distribucion del objetivo, una implementacion incorrecta del verificador o del R-Corrector puede degradar la fidelidad de la salida.
-- La longitud de aceptacion cae en tareas de codigo en vivo (LiveCodeBench, 3,91) y en MMBench (3,81), por lo que la aceleracion es menor en esos dominios.
-- El checkpoint es la version text-only previa al fine-tuning multimodal; no debe asumirse el rendimiento multimodal final del proyecto.
-- Dependencia del framework LEGOSpec para carga y serving; no se documentan formatos alternativos como GGUF.
-- El contexto maximo no se declara explicitamente; las evaluaciones usan entradas de 32K-64K tokens, pero no se garantiza un limite formal superior.
+- No es un modelo autonomo: requiere Qwen/Qwen3.8-27B para embeddings compartidos, cabeza de salida y verificacion; no puede usarse de forma independiente.
+- Esta version es previa al fine-tuning multimodal; las capacidades de vision no estan confirmadas en este checkpoint pese a incluir datos multimodales en el entrenamiento.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- Idiomas soportados no documentados; el rendimiento multilingue no esta evaluado.
+- Longitud de contexto nominal no especificada; solo se documentan evaluaciones con entradas de 32K-64K tokens.
+- Los benchmarks reportados miden longitud de aceptacion, no calidad generativa; la calidad final depende del modelo objetivo.
+- Riesgo de sesgos y alucinacion heredado del modelo objetivo y de los datasets de entrenamiento (WildChat, Open-PerfectBlend, Nemotron), no caracterizado en la model card.
+- Dependencia del framework LEGOSpec y de SGLang para el serving; no hay soporte documentado en otros runtimes.
+- El checkpoint esta entrenado con respuestas regeneradas por Qwen3.8-27B a temperatura 1 con esfuerzo medio y alto; puede degradarse con otros ajustes de decoding.
 
 ## Enlaces
 
@@ -107,4 +103,3 @@ No se dispone de datos de otros draft models comparables en la informacion propo
 - Dataset WildChat: https://huggingface.co/datasets/allenai/WildChat
 - Dataset LLaVA-Instruct-150K: https://huggingface.co/datasets/liuhaotian/LLaVA-Instruct-150K
 - Dataset EST-VQA: https://github.com/xinke-wang/EST-VQA
-- Dataset MMBench(en): https://huggingface.co/datasets/lmms-lab-encoder/MMBench

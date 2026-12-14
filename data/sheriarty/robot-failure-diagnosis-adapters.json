@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "sheriarty/robot-failure-diagnosis-adapters",
+  "slug": "sheriarty-robot-failure-diagnosis-adapters",
+  "author": "sheriarty",
+  "url": "https://huggingface.co/sheriarty/robot-failure-diagnosis-adapters",
+  "created_at": "2026-12-14T06:17:27.000Z",
+  "updated_at": "2026-12-14T06:38:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "base_model:sheriarty/inkling2-mini-robot-failure-diagnosis-sft",
+    "base_model:finetune:sheriarty/inkling2-mini-robot-failure-diagnosis-sft",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 154529320,
+  "storage_human": "155 MB",
+  "context_length": null,
+  "base_model": "sheriarty/inkling2-mini-robot-failure-diagnosis-sft",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

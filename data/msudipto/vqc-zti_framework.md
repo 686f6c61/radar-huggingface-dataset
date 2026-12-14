@@ -2,76 +2,84 @@
 
 ## Resumen
 
-VQC-ZTI (Variational Quantum Control for Zero Trust Protection of the Tactile Internet) es un modelo híbrido cuántico-clásico diseñado para la detección de anomalías en tráfico de red cifrado, orientado a arquitecturas de confianza cero (zero-trust) en servicios del Tactile Internet. El modelo combina un clasificador cuántico variacional (VQC) con una red neuronal clásica, procesando telemetría de flujos cifrados para generar una puntuación de anomalía continua. Está desarrollado por Mubassir Serneabat Sudipto (Iowa State University), Shakil Ahmed (Grand Valley State University) y Ashfaq Khokhar (Kansas State University), y ha sido aceptado en IEEE GLOBECOM 2026.
+VQC-ZTI es un modelo híbrido cuántico-clásico para la detección de anomalías en tráfico de red cifrado, desarrollado por Mubassir Serneabat Sudipto (Iowa State University), Shakil Ahmed (Grand Valley State University) y Ashfaq Khokhar (Kansas State University). Se enmarca en una arquitectura de confianza cero (zero trust) de plano dividido para servicios de Internet táctil, donde la generación de evidencia se separa de la aplicación determinista de políticas. El modelo no es un LLM ni un modelo generativo: es un clasificador tabular binario que procesa 12 características numéricas independientes del payload y devuelve una puntuación continua de anomalía entre 0 y 1.
 
-La arquitectura separa la generación de evidencia fuera de la ruta crítica (off-path) de la aplicación de políticas en la ruta (on-path), evitando que la inferencia probabilística del VQC interfiera con la latencia crítica del control. El modelo utiliza 12 qubits, 2 capas variacionales con codificación de características mediante rotaciones Pauli-Y y entrelazamiento CNOT de vecino más cercano, integrado en el grafo computacional de PyTorch y PennyLane. Se evalúa sobre 4.875 registros agregados de tráfico derivados de CESNET, con pseudo-etiquetas estadísticas.
+La implementación combina un embedder clásico entrenable con un circuito variacional de 12 cúbits y 2 capas, codificación por rotaciones RY y entrelazamiento CNOT entre vecinos, medido en dos cúbits de salida mediante valores esperados de Pauli-Z. Todo el grafo se entrena de extremo a extremo con PyTorch y PennyLane. El modelo se ha evaluado sobre 4.875 registros agregados derivados de CESNET, con etiquetas generadas por un procedimiento estadístico de cuantiles robustos.
 
-Este modelo es relevante por explorar la aplicación de computación cuántica a la seguridad de redes, un campo emergente con pocas implementaciones prácticas. Sin embargo, es un prototipo experimental con datos limitados y etiquetas no verificadas, por lo que su uso en producción requiere validación adicional.
+Su relevancia actual es doble: por un lado, ilustra un patrón de despliegue práctico para inferencia cuántica probabilística fuera de la ruta crítica de latencia; por otro, publica un artefacto reproducible (código y pesos) para un caso de ciberseguridad concreto. La licencia MIT y la aceptación en IEEE GLOBECOM 2026 facilitan su reutilización, aunque el alcance experimental es todavía reducido.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Variational Quantum Classifier (VQC) híbrido cuántico-clásico: 12 qubits, 2 capas variacionales, codificación RY, entrelazamiento CNOT, medición Pauli-Z en 2 qubits de salida, cabeza de clasificación clásica |
-| Parametros totales | no disponible (el circuito cuántico tiene parámetros entrenables, pero no se especifica el número) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no procesa secuencias de texto) |
-| Tipos de cuantizacion | no aplica (modelo cuántico, no utiliza cuantización clásica) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Arquitectura | Híbrida cuántico-clásica: embedder clásico + circuito variacional cuántico (VQC/QNN) + cabeza clásica |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular fija de 12 características) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo tabular, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (implementación PyTorch/PennyLane, probablemente .pt, pero no se especifica) |
+| Formato de pesos | no disponible (implementación PyTorch/PennyLane; no se detalla el formato de serialización) |
+
+Parámetros adicionales del circuito: 12 cúbits, 2 capas variacionales, codificación RY, entrelazamiento CNOT vecinal, medición de Pauli-Z en 2 cúbits de salida, 12 características de entrada, salida de 2 logits.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un pipeline de seis etapas: preprocesamiento de características (12 métricas de flujo cifrado, como estadísticas de paquetes y bytes, diversidad de destino, ratios de tráfico, duración media de flujo y TTL medio), un embedding clásico entrenable que mapea el vector de características a una representación de 12 dimensiones, codificación cuántica mediante rotaciones Pauli-Y en 12 qubits, un circuito variacional con 2 capas de rotaciones entrenables y entrelazamiento CNOT de vecino más cercano, medición de valores esperados de Pauli-Z en dos qubits de salida, y una cabeza de clasificación clásica que produce dos logits y una puntuación de anomalía continua entre 0 y 1.
+El pipeline consta de cinco etapas. Primero, un preprocesado robusto de estadísticas de flujo cifrado independientes del payload (12 características: estadísticas de paquetes y bytes, diversidad de destinos, ratios de tráfico, duración media de flujo, TTL medio y agregados relacionados). Segundo, un embedder clásico entrenable que proyecta el vector procesado a una representación de 12 dimensiones. Tercero, codificación cuántica de características sobre 12 cúbits partiendo del estado todo-ceros, mediante rotaciones Pauli-Y. Cuarto, un circuito variacional de 2 capas con rotaciones de un cúbit entrenables y CNOT de entrelazamiento entre vecinos. Quinto, medición de valores esperados de Pauli-Z en dos cúbits, que una cabeza clásica mapea a dos logits de clase; la probabilidad de la clase 1 se usa como puntuación continua de anomalía.
 
-El entrenamiento es end-to-end a través del grafo computacional de PyTorch-PennyLane, lo que permite optimizar conjuntamente los parámetros clásicos y cuánticos. El conjunto de datos utilizado consta de 4.875 registros agregados de tráfico de CESNET, con 12 características independientes de la carga útil. Las etiquetas se generan mediante un procedimiento estadístico controlado basado en normas de características escaladas robustamente y cuantiles empíricos, separando registros normativos, sospechosos y de alta anomalía. Para la evaluación binaria, las clases sospechosa y de alta anomalía se combinan en la clase de anomalía. No se menciona el uso de RLHF, DPO u otras técnicas de alineación; es un entrenamiento supervisado estándar.
+El entrenamiento se realiza de extremo a extremo a través del grafo computacional PyTorch-PennyLane, lo que permite retropropagar gradientes desde la cabeza clásica hasta los parámetros del embedder y del circuito. El conjunto de evaluación son 4.875 registros agregados derivados de CESNET con etiquetas construidas mediante un procedimiento controlado de anomalía estadística basado en normas de características escaladas de forma robusta y cuantiles empíricos, que separa registros normativos, sospechosos y de alta anomalía; para la evaluación binaria, sospechosos y alta anomalía se agrupan en la clase positiva. No se detallan en la información disponible el número de tokens (no aplica), la composición completa del dataset ni si hubo RLHF/DPO (no aplica a este tipo de modelo). La innovación destacable es arquitectónica y de despliegue: separación entre generación de evidencia fuera de ruta y aplicación determinista en ruta mediante PEPs con acciones cacheables de concesión, restricción, escalado o denegación.
 
 ## Capacidades
 
-- Detección de anomalías en tráfico de red cifrado mediante clasificación binaria (normativo vs. anomalía).
-- Generación de una puntuación de anomalía continua en el rango [0, 1], que representa evidencia estadística de desviación respecto al comportamiento normal.
-- Integración con arquitecturas zero-trust de plano dividido: la inferencia se realiza fuera de la ruta crítica (off-path) y los resultados se cachean para la aplicación de políticas deterministas en la ruta (on-path).
-- Manejo de datos tabulares con 12 características numéricas, sin dependencia de la carga útil del tráfico.
-- Entrenamiento híbrido cuántico-clásico end-to-end, permitiendo la optimización conjunta de parámetros clásicos y cuánticos.
-- No es un modelo generativo ni de lenguaje; no soporta tool calling, agentes ni razonamiento multi-paso.
+- Clasificación binaria tabular de flujos de red cifrados a partir de 12 características agregadas independientes del payload.
+- Producción de una puntuación continua de anomalía en el rango [0, 1] a partir de la probabilidad de la clase 1.
+- Detección de anomalías estadísticas en tráfico agregado, orientada a señalar registros sospechosos o de alta anomalía.
+- Integración en arquitecturas zero trust como generador de evidencia para políticas de concesión, restricción, escalado o denegación.
+- Entrenamiento e inferencia diferenciables de extremo a extremo mediante PyTorch y PennyLane.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, generación de texto, código, matemáticas, visión ni audio.
+- No tiene capacidades multilingües: no procesa lenguaje natural.
 
 ## Casos de uso
 
-- Monitoreo de seguridad en redes táctiles: el modelo puede analizar telemetría de flujos cifrados para identificar desviaciones estadísticas que indiquen posibles compromisos, sin inspeccionar el contenido del tráfico, lo que es crítico en entornos con cifrado obligatorio.
-- Control de acceso adaptativo en infraestructuras críticas: la puntuación de anomalía puede alimentar políticas de zero-trust que otorguen, restrinjan, escalen o denieguen el acceso según el nivel de riesgo, con decisiones deterministas en la ruta de control.
-- Detección de tráfico anómalo en entornos cifrados: al ser independiente de la carga útil, el modelo es adecuado para redes donde el cifrado impide la inspección profunda de paquetes, como en VPNs o TLS.
-- Evaluación de riesgo en tiempo real (off-path): la arquitectura de plano dividido permite calcular puntuaciones de riesgo sin añadir latencia al plano de control, lo que es esencial para aplicaciones de Tactile Internet con requisitos de latencia de milisegundos.
-- Investigación en seguridad cuántica: sirve como banco de pruebas para evaluar la viabilidad de clasificadores cuánticos variacionales en problemas de ciberseguridad, comparando su rendimiento con métodos clásicos.
-- Prototipos de políticas zero-trust: el framework puede integrarse en simuladores o entornos de laboratorio para diseñar y validar políticas de acceso adaptativas basadas en evidencia cuántica, antes de un despliegue real.
+- Detección de anomalías en tráfico cifrado empresarial: el modelo consume estadísticas agregadas de flujo (paquetes, bytes, diversidad de destinos, TTL) sin inspección de payload, lo que permite monitorizar tráfico TLS sin romper el cifrado y generar alertas con una puntuación continua.
+- Evidencia para políticas zero trust: la puntuación de anomalía se usa como señal de entrada para que un motor de políticas decida entre conceder, restringir, escalar autenticación o denegar, manteniendo la inferencia cuántica fuera de la ruta crítica de latencia.
+- Protección de servicios de Internet táctil: en escenarios de control háptico y baja latencia, el diseño de plano dividido permite que los PEPs apliquen decisiones cacheadas de forma determinista mientras la evidencia se recalcula fuera de ruta.
+- Investigación en QML aplicado a ciberseguridad: sirve como referencia reproducible (código y pesos con licencia MIT) para comparar circuitos variacionales de 12 cúbits y 2 capas frente a baselines clásicos en clasificación tabular.
+- Filtrado previo en SOC y sistemas SIEM: la puntuación continua permite priorizar alertas y reducir el volumen de eventos que llegan a analistas, usando características agregadas de bajo coste computacional.
+- Monitorización de segmentos de red con recursos limitados: al depender solo de estadísticas agregadas y de un circuito pequeño, el modelo puede ejecutarse en entornos con capacidad de cómputo moderada, incluidos simuladores cuánticos en CPU.
+- Evaluación de arquitecturas de seguridad en entornos de laboratorio: útil para probar pipelines completos de evidencia y aplicación de políticas antes de desplegar sensores en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas como precisión, recall, F1, AUC, ni comparaciones con otros modelos. El único dato experimental es el número de registros (4.875) y el procedimiento de etiquetado estadístico, pero no se reportan valores de rendimiento.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el rendimiento reportado mide la concordancia con un benchmark estadístico construido mediante pseudo-etiquetas, no con anotaciones verificadas de ataques, pero no incluye cifras concretas (accuracy, F1, AUC) en el material proporcionado.
 
 ## Requisitos de hardware
 
-No se especifican requisitos de hardware en la información disponible. Al ser un modelo híbrido cuántico-clásico, la inferencia puede ejecutarse en simuladores cuánticos (por ejemplo, PennyLane con backend de CPU o GPU) o en hardware cuántico real, pero no se detallan recursos mínimos, VRAM, GPUs recomendadas, latencia o throughput. Dado el pequeño tamaño del circuito (12 qubits, 2 capas), es probable que pueda ejecutarse en hardware de consumo, pero esto es una suposición no confirmada.
+- VRAM estimada para inferencia: no disponible. El circuito es pequeño (12 cúbits, 2 capas) y el embedder clásico es de dimensión 12, por lo que la huella debería ser reducida, pero no se publican cifras.
+- GPU recomendadas: no disponible. Para simulación de circuitos cuánticos con PennyLane, una GPU consumer moderna puede ser suficiente, pero no se especifica en la documentación.
+- Cabe en GPU consumer: probablemente sí, dado el tamaño del circuito, aunque no está confirmado en la información disponible.
+- Opciones de despliegue: PyTorch y PennyLane como stack principal; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo tabular de este tipo.
+- Latencia y throughput estimados: no disponibles. El diseño asume que la inferencia cuántica no se sitúa en la ruta crítica de latencia, lo que sugiere latencias no aptas para control en tiempo real estricto.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (clasificadores cuánticos variacionales para detección de anomalías en red). No se mencionan alternativas como QSVM, QNN u otros enfoques híbridos en la documentación proporcionada. Por tanto, la comparativa no está disponible.
+No disponible. La información proporcionada no incluye comparaciones con otros clasificadores tabulares híbridos cuántico-clásicos ni con baselines clásicos (por ejemplo, gradient boosting o redes neuronales tabulares) en términos de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas del conjunto de datos son pseudo-etiquetas estadísticas generadas mediante un procedimiento controlado, no anotaciones verificadas de ataques reales. El rendimiento reportado mide la concordancia con este benchmark estadístico, no la capacidad real de detectar intrusiones.
-- La puntuación de anomalía no debe interpretarse como una probabilidad calibrada de que un flujo sea malicioso; es una medida de desviación estadística.
-- El modelo se evalúa sobre un conjunto de datos limitado (4.875 registros) y no se ha validado en entornos de producción ni con tráfico real diverso.
-- No se proporcionan detalles sobre el número de parámetros entrenables, la función de pérdida, el optimizador, la tasa de aprendizaje ni el número de épocas, lo que dificulta la reproducibilidad completa.
-- La licencia MIT permite uso comercial, pero el modelo es experimental y no debe desplegarse en sistemas críticos sin una validación exhaustiva.
-- No se especifican sesgos conocidos, pero al depender de características estadísticas del tráfico, podría verse afectado por cambios en la distribución de red o por técnicas de evasión que alteren las métricas utilizadas.
-- El modelo no soporta otros tipos de datos (imágenes, texto, audio) y está limitado a la clasificación tabular binaria.
+- Las etiquetas del conjunto de evaluación son pseudo-etiquetas estadísticas, no anotaciones verificadas de ataques; el rendimiento reportado mide concordancia con ese benchmark construido, no capacidad real de detección de intrusiones.
+- La puntuación de anomalía no debe interpretarse como una probabilidad calibrada de que un flujo sea malicioso.
+- El modelo solo acepta 12 características tabulares agregadas; no procesa payload, texto, imágenes ni audio.
+- El conjunto de evaluación es reducido (4.875 registros) y derivado de una única fuente (CESNET), lo que limita la generalización a otras redes y distribuciones de tráfico.
+- No se documentan sesgos específicos, pero al depender de un procedimiento de etiquetado por cuantiles, el modelo hereda los sesgos de ese procedimiento y de la distribución de los datos de origen.
+- Riesgo de deriva (drift): al ser un clasificador estadístico sobre tráfico agregado, cambios en la red o en los patrones de tráfico pueden degradar la calibración de la puntuación.
+- La licencia MIT permite uso comercial, pero no se ofrecen garantías ni soporte; el autor no documenta limitaciones de contexto o idioma porque no aplican.
+- Para producción, es necesario validar el modelo con datos propios y anotaciones reales antes de integrarlo en decisiones de seguridad automatizadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/msudipto/VQC-ZTI_Framework
-- Paper (arXiv): https://arxiv.org/abs/2608.18572
-- PDF del paper: https://arxiv.org/pdf/2608.18572
-- Código fuente: https://github.com/msudipto/VQC-ZTI_Framework
+- Modelo en Hugging Face: https://huggingface.co/msudipto/VQC-ZTI_Framework
+- Paper en arXiv: https://arxiv.org/abs/2608.18572
+- Página del paper en Hugging Face: https://huggingface.co/papers/2608.18572
 - DOI: https://doi.org/10.48550/arXiv.2608.18572
-- Página de paper en Hugging Face: https://huggingface.co/papers/2608.18572
+- Código fuente: https://github.com/msudipto/VQC-ZTI_Framework

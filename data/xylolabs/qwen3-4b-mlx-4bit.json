@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3-4B-MLX-4bit",
   "created_at": "2026-12-01T01:51:04.000Z",
-  "updated_at": "2026-12-08T03:48:43.000Z",
+  "updated_at": "2026-12-14T03:43:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

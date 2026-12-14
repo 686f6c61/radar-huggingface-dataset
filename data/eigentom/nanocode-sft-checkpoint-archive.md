@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`eigentom/nanocode-sft-checkpoint-archive` es un repositorio de archivo de checkpoints, no un modelo individual. Lo mantiene el usuario eigentom y conserva dos repositorios de checkpoints originales junto con cinco modelos finales de la v11, inicializados de forma independiente y entrenados durante una época. El repositorio ocupa 110,7 GB y organiza los pesos bajo `runs/<run>/checkpoints/<checkpoint>/`.
+`eigentom/nanocode-sft-checkpoint-archive` es un repositorio de archivo de checkpoints, no un modelo publicable como tal. Lo mantiene el usuario de Hugging Face `eigentom` y su función es preservar los dos repositorios de checkpoints originales del proyecto "nanocode" junto con cinco modelos finales de la versión v11 (una época de entrenamiento SFT), cada uno inicializado de forma independiente. Los tags declaran `safetensors`, `checkpoint-archive`, `nanocode` y `minicpm`, lo que sugiere que los pesos derivan de la familia MiniCPM, aunque la model card no lo confirma con detalle.
 
-Los checkpoints subyacentes proceden de procesos de SFT sobre MiniCPM5-2B-Midtrain, segun se deduce de los repositorios enlazados: `nanocode-sft-mix-run1-v3` se describe como un SFT completo de una época sobre la mezcla filtrada Run1 v3, y `LingweiGu/nanocode-sft-r01-openswe-success` parte de `nanocode_sft_60b` checkpoint-8900, definido como MiniCPM5-2B-Midtrain tras SFT sobre la mezcla oficial UltraData.
+El repositorio ocupa 262,4 GB, un tamaño coherente con un archivo que acumula múltiples checkpoints intermedios y cinco modelos finales en precisión completa. La estructura interna sitúa cada checkpoint en `runs/<run>/checkpoints/<checkpoint>/`, con un `MANIFEST.json` que registra hashes de bytes, snapshots de origen fijados y bundles de Git. La política de inmutabilidad del contenido histórico y la adición de nuevas ejecuciones mediante un commit padre fijado apuntan a un uso de trazabilidad y reproducibilidad de experimentos, más que a un artefacto listo para producción.
 
-Su relevancia no es el despliegue directo, sino la reproducibilidad: incluye `MANIFEST.json` con hashes por byte, snapshots de origen fijados y bundles de Git, y mantiene inmutable el contenido histórico. La licencia no está declarada en la información disponible.
+No se dispone de información sobre parámetros, contexto, licencia, idiomas ni pipeline. La model card indica explícitamente que los datos de entrenamiento, las trayectorias de evaluación en bruto y las auditorías internas detalladas se conservan en una copia de seguridad privada separada, y que las licencias y restricciones de uso originales siguen siendo aplicables. Cualquier evaluación técnica del modelo subyacente requeriría descargar un checkpoint concreto y consultar su procedencia, algo que esta ficha no puede cubrir con los datos disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No documentada en la información disponible; la carga mediante `AutoModelForCausalLM` indica un modelo de lenguaje causal. Modelo base citado: MiniCPM5-2B-Midtrain |
-| Parámetros totales | No confirmado. El modelo base es MiniCPM5-2B (aprox. 2.000 millones según el nombre). El repositorio `nanocode_sft_60b` incluye «60b» en el nombre, pero la información no aclara a qué se refiere |
-| Parámetros activos | No aplica (no se documenta una arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No se documentan variantes GGUF, AWQ ni GPTQ; los pesos se publican en `safetensors` |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible. La model card indica que las licencias y restricciones de uso de las fuentes originales siguen aplicándose |
-| Formato de pesos | `safetensors`, organizados por subcarpetas de checkpoint |
+| Arquitectura | no disponible (tags apuntan a la familia MiniCPM) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente precision completa) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card remite a las licencias de origen) |
+| Formato de pesos | safetensors (organizados por subcarpetas de checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia: es un contenedor de estados de entrenamiento. Los checkpoints archivados corresponden a ejecuciones de SFT de una época sobre MiniCPM5-2B-Midtrain, con mezclas de datos identificadas como Run1 v3 filtrada y UltraData SFT mixture. Cada ejecución se almacena en `runs/<run>/checkpoints/<checkpoint>/` y se puede cargar con `snapshot_download` usando `allow_patterns` o con el parámetro `subfolder` de Transformers.
+La información disponible no describe la arquitectura interna de los modelos. Los tags del repositorio incluyen `minicpm`, lo que sugiere que los checkpoints se construyen sobre esa familia de modelos, pero no se especifica variante, número de parámetros ni configuración de atención. El sufijo `sft` en el nombre del repositorio indica que los cinco modelos finales de v11 han pasado por un ajuste supervisado (supervised fine-tuning) de una época, aunque no se detalla la composición del dataset, el número de tokens ni si hubo etapas posteriores de alineamiento como RLHF o DPO.
 
-La innovación es de infraestructura, no de modelado: el archivo conserva hashes por byte, snapshots de origen fijados y bundles de Git en `MANIFEST.json`, y añade ejecuciones posteriores mediante un commit padre fijado, manteniendo inmutable el contenido histórico. Los datos de entrenamiento, las trayectorias de evaluación en bruto y las auditorías internas detalladas se guardan en una copia de seguridad privada separada, por lo que no son inspeccionables desde el repositorio público. No se documentan detalles de RLHF, DPO ni de composición exacta del dataset.
+El interés técnico del repositorio reside en su mecánica de archivo: cada ejecución se añade con un commit padre fijado, el contenido histórico es inmutable y un `MANIFEST.json` centraliza hashes de bytes y snapshots de origen. Esto facilita la auditoría de qué pesos se generaron en cada run y desde qué revisión exacta del código o de los datos. No obstante, la model card no aporta detalles sobre innovaciones de arquitectura, técnicas de decodificación ni estrategias de entrenamiento más allá del SFT de una época.
 
 ## Capacidades
 
-- Generación de texto autoregresiva a través de Transformers, usando `AutoModelForCausalLM` y `AutoTokenizer` sobre el checkpoint seleccionado.
-- Reutilización de pesos («weight-only reuse») para inferencia, según se indica explícitamente en `nanocode_sft_60b`.
-- Punto de partida para fine-tuning adicional: el repositorio `LingweiGu/nanocode-sft-r01-openswe-success` lo usa como estado inicial.
-- Archivado y comparación de múltiples ejecuciones de SFT (v11, Run1 v3, UltraData).
-- Capacidades de tool calling, function calling, agentes, visión o audio: no disponibles en la información proporcionada.
-- Soporte multilingüe: no disponible; no se declaran idiomas.
+- No se documentan capacidades específicas del modelo en la información disponible.
+- El nombre del proyecto ("nanocode") sugiere un enfoque en generación de código, pero no se confirma en la model card.
+- No hay mención de soporte de tool calling, function calling ni razonamiento multi-paso.
+- No hay mención de capacidades multimodales (visión, audio) ni de modo de razonamiento explícito.
+- No se especifican capacidades multilingües ni idiomas cubiertos.
+- La única función verificable del repositorio es la preservación y distribución de checkpoints con trazabilidad mediante hashes y bundles de Git.
 
 ## Casos de uso
 
-- Reproducibilidad de experimentos de SFT: descargar un checkpoint concreto con `snapshot_download` y `allow_patterns`, verificar su hash en `MANIFEST.json` y repetir la evaluación sobre exactamente los mismos pesos.
-- Reutilización de pesos para inferencia: cargar un checkpoint final con Transformers en modo `subfolder` para servir un modelo de aproximadamente 2B sin reentrenar.
-- Punto de partida para nuevos ajustes: usar un checkpoint como estado inicial de un SFT posterior, tal como hace `LingweiGu/nanocode-sft-r01-openswe-success` partiendo de `checkpoint-8900`.
-- Auditoría de ejecuciones: comparar los cinco modelos v11 inicializados de forma independiente para estudiar la varianza entre inicializaciones con la misma mezcla de datos.
-- Investigación sobre mezclas de datos: contrastar los checkpoints entrenados con Run1 v3 filtrada frente a los entrenados con UltraData SFT mixture.
-- Archivado a largo plazo: conservar bundles de Git y hashes por byte como registro verificable de un run distribuido, incluso cuando los shards originales ya no estén disponibles.
-- Evaluación de un modelo pequeño en hardware modesto: desplegar un checkpoint de ~2B en una GPU de consumo para tareas de generación de texto, siempre que se valide previamente su calidad.
+- Reproducción de experimentos de ajuste supervisado: descargar un checkpoint concreto mediante `snapshot_download` con `allow_patterns` y verificar su hash contra `MANIFEST.json` para garantizar que los pesos coinciden con los de la ejecución original.
+- Auditoría de linaje de modelos: reconstruir la cadena de commits padre y los snapshots de origen fijados para determinar qué versión del código y de los datos produjo cada checkpoint.
+- Comparación de inicializaciones independientes: los cinco modelos finales de v11 permiten estudiar la varianza entre ejecuciones con distinta semilla o inicialización sobre el mismo esquema de SFT.
+- Archivado a largo plazo de artefactos de investigación: conservar checkpoints intermedios que de otro modo se perderían, con integridad verificable por bytes.
+- Distribución controlada a colaboradores: servir subcarpetas específicas de `runs/<run>/checkpoints/<checkpoint>/` sin exponer el resto del archivo de 262 GB.
+- Base para evaluación posterior: cargar un checkpoint con Transformers usando el parámetro `subfolder` y ejecutar los benchmarks que el equipo considere, dado que el repositorio no publica resultados propios.
 
 ## Benchmarks y rendimiento
 
@@ -52,44 +51,28 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Los requisitos siguientes son estimaciones para un modelo de aproximadamente 2.000 millones de parámetros; no están confirmados en la información del repositorio.
-- VRAM en bf16/fp16: en torno a 4-5 GB solo para pesos, más caché KV; presupuestar 6-8 GB para contextos moderados.
-- VRAM en int8: aproximadamente 2-3 GB de pesos.
-- VRAM en int4: aproximadamente 1,2-2 GB de pesos (requiere conversión propia, ya que no se publican GGUF).
-- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090. En GPUs de 8 GB conviene cuantizar.
-- GPU de数据中心: A100, H100 o L40S son válidas pero sobredimensionadas para un modelo de este tamaño.
-- Despliegue: Transformers es la vía documentada. vLLM, TGI, llama.cpp u Ollama requerirían conversión o soporte no documentado.
-- Almacenamiento: el repositorio completo ocupa 110,7 GB; conviene descargar solo el checkpoint necesario mediante `allow_patterns`.
+- VRAM estimada para inferencia: no disponible, al no conocerse el número de parámetros ni la precisión de los pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable con los datos actuales.
+- Opciones de despliegue: la model card menciona carga mediante `snapshot_download` con `allow_patterns` o el parámetro `subfolder` de Transformers; no se citan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Requisito de almacenamiento: el repositorio completo ocupa 262,4 GB, por lo que conviene descargar solo la subcarpeta del checkpoint de interés.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas son valores públicos de referencia y no se han verificado en esta búsqueda; los del modelo archivado figuran como no disponibles.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| nanocode-sft-checkpoint-archive | ~2B (base MiniCPM5-2B), no confirmado | No disponible | No disponible | Hugging Face, archivo de checkpoints |
-| MiniCPM5-2B-Midtrain | ~2B | No disponible | No disponible | Modelo base citado en los repositorios |
-| Qwen2.5-3B | ~3,1B | 32k nativo | Apache 2.0 | Pesos abiertos |
-| Gemma-2-2B | ~2,6B | 8k | Gemma Terms | Pesos abiertos con condiciones |
-| Phi-3-mini | ~3,8B | 4k (variante 128k) | MIT | Pesos abiertos |
+No disponible. La información proporcionada no identifica la variante concreta de MiniCPM ni el tamaño de los modelos, por lo que no es posible establecer una comparación rigurosa con alternativas de la misma categoría en parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada; no se puede confirmar el uso comercial sin consultar las licencias de las fuentes originales, que la model card indica que siguen aplicándose.
-- Es un archivo de checkpoints, no un modelo único listo para producción: hay que seleccionar explícitamente qué checkpoint cargar.
-- En `nanocode_sft_60b` los shards del estado completo no estaban disponibles al archivar; los ficheros sirven para inferencia y reutilización de pesos, no para continuar exactamente el run distribuido original.
-- Los datos de entrenamiento y las auditorías internas son privados, por lo que no se puede auditar la composición del dataset ni filtrar duplicados o contenido problemático.
-- No se declaran idiomas soportados; el rendimiento fuera del inglés es desconocido.
-- Al derivar de MiniCPM5-2B, hereda los sesgos y el riesgo de alucinación del modelo base, agravados por un SFT del que no se publican evaluaciones.
-- Los checkpoints intermedios o de una sola época pueden estar infraentrenados; no se han publicado métricas que permitan descartarlo.
-- El tamaño del repositorio (110,7 GB) implica un coste de almacenamiento y de ancho de banda considerable si se descarga completo.
+- El repositorio es un archivo de checkpoints, no un modelo con model card de uso; no hay garantías de calidad ni de comportamiento en producción.
+- La licencia no está declarada y la model card remite a las licencias y restricciones de uso originales, que no se detallan; verificar antes de cualquier uso comercial.
+- Los datos de entrenamiento, las trayectorias de evaluación y las auditorías internas son privados, lo que impide auditar la composición del dataset y los posibles sesgos.
+- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de contexto o idioma.
+- El tamaño del repositorio (262,4 GB) y la presencia de múltiples checkpoints hacen fácil descargar por error pesos no deseados; usar `allow_patterns` o `subfolder`.
+- La fecha de creación indicada (2026-10-11) es posterior a la fecha actual en el momento de redactar esta ficha, lo que conviene tener en cuenta al evaluar la madurez del artefacto.
+- No hay descargas ni likes registrados, por lo que no existe validación comunitaria del contenido.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/eigentom/nanocode-sft-checkpoint-archive
-- Checkpoint base SFT: https://huggingface.co/eigentom/nanocode_sft_60b
-- Ejecución Run1 v3: https://huggingface.co/eigentom/nanocode-sft-mix-run1-v3
-- Fine-tuning derivado: https://huggingface.co/LingweiGu/nanocode-sft-r01-openswe-success
-- Dataset de la etapa 1: https://huggingface.co/datasets/eigentom/minicpm5-sft-stage1-910c-pub
-- Repositorio de código y datos: https://github.com/lingwei-gu/nanocode
+- Repositorio en Hugging Face: https://huggingface.co/eigentom/nanocode-sft-checkpoint-archive
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

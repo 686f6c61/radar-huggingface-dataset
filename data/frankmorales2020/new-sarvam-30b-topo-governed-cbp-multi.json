@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Download & use Google Translate",
-      "url": "https://support.google.com/translate/answer/6350850?hl=en&co=GENIE.Platform%3DDesktop",
-      "snippet": "You can translate text, handwriting, photos, and speech in over 200 languages with the Google Translate app. You can also use …"
-    },
-    {
-      "title": "Télécharger et utiliser Google Traduction",
-      "url": "https://support.google.com/translate/answer/6350850?hl=fr&co=GENIE.Platform%3DDesktop",
-      "snippet": "Télécharger et utiliser Google Traduction Vous pouvez traduire du texte saisi au clavier, en écriture manuscrite, sur une photo ou …"
-    },
-    {
-      "title": "Marxism And Feminism In Sweat By Zora Neal Hurston - bartleby",
-      "url": "https://www.bartleby.com/essay/Marxism-And-Feminism-In-Sweat-By-Zora-P3TC2XMUY4P",
-      "snippet": "Analysis of Marxism and Feminism in a literary work The literary element of Marxist feminism focuses on the idea in which women …"
-    },
-    {
-      "title": "Why Girls are Better Than Boys - 718 Words | Bartleby",
-      "url": "https://www.bartleby.com/essay/Girls-Are-Better-Than-Boys-F3JLSS4KVJ",
-      "snippet": "Why girls are better than boys? It seems like girls have always been smarter than boys. Throughout the years girls have proven to …"
-    },
-    {
-      "title": "Google Translate Help",
-      "url": "https://support.google.com/translate/?hl=en",
-      "snippet": "Official Google Translate Help Center where you can find tips and tutorials on using Google Translate and other answers to …"
-    }
-  ]
+  "sources": []
 }

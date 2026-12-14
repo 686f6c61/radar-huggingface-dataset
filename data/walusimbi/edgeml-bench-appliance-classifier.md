@@ -2,92 +2,90 @@
 
 ## Resumen
 
-El modelo `Walusimbi/edgeml-bench-appliance-classifier` es un clasificador tabular de tipo random forest empaquetado en formato NumPy (`model.npz`) que identifica un electrodoméstico de corriente continua (motor, bomba de agua o televisor) a partir del primer segundo de su corriente de arranque. Lo desarrolla Walusimbi en el contexto de un controlador predictivo de admisión de carga para pequeños sistemas solares con batería, construido en la Universidad de Soroti (Uganda). No es un modelo de lenguaje: es una pieza de un sistema embebido de gestión energética que decide si un nuevo aparato puede conectarse (ALLOW), debe esperar (DELAY) o debe rechazarse (REJECT) según el estado de la batería.
+El modelo `Walusimbi/edgeml-bench-appliance-classifier` es un clasificador tabular de appliances (electrodomesticos de corriente continua) desarrollado en la Universidad de Soroti (Uganda). Su funcion es identificar un aparato electrico (motor, bomba de agua o television) a partir del primer segundo de su corriente de arranque, como paso previo a un controlador predictivo de admision de carga en sistemas solares con bateria. El modelo recibe una senal de corriente y tension muestreada a 2000 Hz durante la conexion de un rele y devuelve una probabilidad para cada una de las tres clases.
 
-El modelo resuelve un problema concreto de monitorización no intrusiva de carga (NILM, por sus siglas en inglés) en el borde: un enchufe inteligente deja funcionar un aparato durante un segundo como prueba, se registra la corriente y la tensión de bus a 2000 Hz, se restan las corrientes ya presentes y se extraen diez características numéricas (corriente estacionaria, pico de la media de 10 ms, ratio de inrush, tiempo de asentamiento, rizado relativo y absoluto, frecuencia de rizado, potencia estacionaria, caída de tensión y sobrecorriente respecto a la estacionaria). Con esas diez variables, el clasificador devuelve una probabilidad para cada una de las tres clases.
+Tecnicamente no es un modelo de lenguaje ni una red neuronal: es un conjunto de cinco random forests de 120 arboles cada uno, con calibracion sigmoidea (Platt) por clase, empaquetado como arrays de numpy en un fichero `.npz` legible con `allow_pickle=False`. El autor lo presenta explicitamente como un prototipo de investigacion entrenado sobre una unica maqueta de laboratorio en un solo dia, con 104 grabaciones de arranque.
 
-Es relevante ahora como referencia reproducible y ligera de edge ML aplicado a energía solar doméstica: el paquete solo depende de NumPy, pesa 0,0 GB, se ejecuta en unos 19 ms por grabación en un portátil y sirve como implementación de referencia del paso de reconocimiento de aparatos descrito en el artículo asociado. Su valor no está en el rendimiento bruto (el propio autor advierte que el problema es fácil), sino en la trazabilidad del método, la calibración y el formato seguro de pesos.
+Su relevancia es metodologica mas que de rendimiento: demuestra un pipeline completo de edge ML (extraccion de features, calibracion, exportacion segura de pesos, inferencia en microcontrolador ESP32) para load admission en redes de sensores inalambricos con energia limitada. No es un modelo de proposito general ni un componente listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 5 random forests (120 árboles cada uno) con calibración sigmoide (Platt) por clase, promediados |
-| Parametros totales | no disponible (no es una red neuronal; el modelo se guarda como arrays NumPy) |
+| Arquitectura | Ensemble de 5 random forests (120 arboles cada uno) con calibracion sigmoidea Platt por clase, promediados |
+| Parametros totales | no disponible (modelo basado en arboles de decision, no en pesos neuronales) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada fija de 10 características extraídas de 1 s de señal a 2000 Hz) |
-| Tipos de cuantizacion | no disponible (los arrays se almacenan en el tipo nativo de `model.npz`) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | `model.npz` (arrays NumPy, lectura con `allow_pickle=False`) |
+| Longitud de contexto | no disponible (entrada fija: 1 segundo de senal a 2000 Hz, reducida a 10 features) |
+| Tipos de cuantizacion | no disponible (formato de arrays numpy, sin cuantizacion) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | `model.npz` (arrays numpy, sin pickle) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no es un transformer ni un modelo neuronal: es un ensemble de cinco random forests de 120 árboles cada uno, con tamaño mínimo de hoja 2 y semilla 0, cada uno envuelto en una calibración sigmoide de Platt mediante `CalibratedClassifierCV` con validación cruzada de 5 pliegues, y promediados. La entrada son diez características derivadas de una ventana de un segundo de corriente y tensión muestreadas a 2000 Hz, tras un filtro de mediana de 5 muestras que elimina picos de un solo sample del ADC. La inferencia se implementa en `predict.py` replicando la aritmética de scikit-learn con NumPy puro; se verificó contra el modelo de scikit-learn con la misma clase en los 104 eventos de entrenamiento y en 3000 vectores aleatorios (incluidos fuera del rango de entrenamiento), con una diferencia máxima de probabilidad de 2e-16.
+El modelo no es un transformer ni una red neuronal. El pipeline convierte cada grabacion de un segundo (2000 muestras de corriente y tension) en diez caracteristicas numericas tras aplicar un filtro de mediana de 5 muestras para eliminar picos de ADC: corriente en regimen permanente, pico de la media de 10 ms, ratio de inrush, tiempo de asentamiento, rizado relativo y absoluto, frecuencia de rizado, potencia en regimen permanente, caida de tension y sobrecorriente sobre el valor estable. Sobre esas features se entrena un random forest de 120 arboles con tamano minimo de hoja 2 y semilla 0, calibrado con validacion cruzada de 5 pliegues mediante `CalibratedClassifierCV`.
 
-Los datos de entrenamiento son 104 grabaciones de un segundo de encendido (30 de motor, 44 de televisor y 30 de bomba), registradas el 2026-11-20 en un único banco de pruebas con una batería de plomo-ácido de 12 V y 10 Ah, un sensor de corriente ACS712-05B (185 mV/A) leído por el ADC de 12 bits de un ESP32 y relés conmutando cada aparato. La tensión de 12 V se varió ligeramente conectando y desconectando una bombilla. El conjunto completo (140 grabaciones, incluyendo un piloto con bomba y motor juntos y 5 eventos excluidos) está en Zenodo. El reentrenamiento se hace con `train.py` a partir de esas grabaciones y, con scikit-learn 1.5.0, reproduce un archivo idéntico al distribuido. No hay RLHF ni DPO: es aprendizaje supervisado clásico.
+El entrenamiento usa 104 grabaciones de arranque (30 de motor, 44 de television, 30 de bomba) capturadas el 2026-11-20 en una maqueta con bateria de plomo-acido de 12 V y 10 Ah, sensor de corriente ACS712-05B leido por un ESP32 y reles conmutando cada aparato. La alimentacion de 12 V se vario ligeramente conectando y desconectando una bombilla. El dataset completo (140 grabaciones, incluyendo un piloto con bomba y motor simultaneos y 5 eventos excluidos) esta publicado en Zenodo. El entrenamiento tarda segundos y `train.py` reproduce un fichero byte a byte identico con scikit-learn 1.5.0.
+
+La innovacion destacable no esta en el algoritmo sino en el empaquetado: los pesos se exportan como arrays numpy en `.npz` en lugar de pickle o joblib, de modo que cargarlos no puede ejecutar codigo arbitrario. `predict.py` reimplementa la aritmetica de scikit-learn con numpy y se verifico contra el modelo original con una diferencia maxima de probabilidad de 2e-16 sobre 104 eventos de entrenamiento y 3000 vectores aleatorios, incluidos fuera del rango de entrenamiento. El mismo modelo se reescribio en C para ejecutarse en un nodo de decision ESP32 que recibe cada sonda por Wi-Fi (MQTT).
 
 ## Capacidades
 
-- Clasificación de aparatos de CC en tres clases: `dc_motor`, `dc_tv` y `water_pump`, a partir del primer segundo de corriente de arranque.
-- Extracción de características de la señal de encendido: corriente estacionaria, pico de la media de 10 ms, ratio de inrush, tiempo de asentamiento, rizado relativo y absoluto, frecuencia de rizado, potencia estacionaria, caída de tensión de bus y sobrecorriente.
-- Salida de probabilidad calibrada por clase, con umbral de confianza de 0,6 por debajo del cual el sistema etiqueta como "aparato desconocido".
-- Resta previa de la corriente de los aparatos ya en funcionamiento, lo que permite aislar la firma del nuevo aparato.
-- Inferencia en Python con solo NumPy, sin dependencias de scikit-learn en tiempo de ejecución.
-- Carga segura de pesos sin ejecución de código (`allow_pickle=False`).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües; no es un modelo generativo.
+- Clasificacion de appliances en tres clases (`dc_motor`, `dc_tv`, `water_pump`) a partir de la corriente de arranque.
+- Salida de probabilidad calibrada por clase, con umbral de 0.6 para etiquetar como "aparato desconocido".
+- Extraccion de features de senales de corriente y tension (inrush, rizado, caida de tension, potencia estable).
+- Inferencia en microcontrolador (ESP32) con implementacion en C.
+- Integracion en un controlador de admision de carga que responde ALLOW, DELAY o REJECT segun el estado de la bateria.
+- Funcionamiento con tan solo numpy en el lado Python.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Admisión predictiva de carga en sistemas solares domésticos: un enchufe inteligente deja funcionar un aparato un segundo, el modelo lo identifica y el controlador decide ALLOW, DELAY o REJECT según el estado de la batería; encaja por su latencia baja y su dependencia mínima.
-- Investigación y docencia en NILM: sirve como implementación de referencia reproducible del paso de reconocimiento de aparatos, con datos y código de entrenamiento publicados en Zenodo.
-- Prototipado de edge ML con sensores de bajo coste: el paquete demuestra un pipeline completo (adquisición, filtrado, extracción de características, calibración y clasificación) ejecutable con NumPy en un portátil.
-- Validación de sensores y cadenas de adquisición: las pruebas de robustez frente a nivel de tensión y orden temporal de los eventos permiten evaluar la estabilidad del clasificador ante variaciones controladas del banco.
-- Benchmark de calibración de clasificadores: el modelo documenta explícitamente su error de calibración esperado (0,15 calibrado frente a 0,02 sin calibrar), útil para comparar estrategias de calibración en problemas con separación perfecta de clases.
-- Base para transferencia a nuevos aparatos o instalaciones: el script `train.py` y el conjunto de datos de Zenodo permiten reentrenar con nuevas grabaciones cuando se cambia de sensor, cableado o tensión de suministro.
-- Educación en gestión energética de microrredes: el modelo ilustra el bucle completo de decisión de carga en una batería de 12 V y 10 Ah con relés y un ESP32.
+- Control de admision de carga en sistemas solares de pequena escala: el modelo identifica el aparato que se acaba de conectar y el controlador decide si la bateria puede admitirlo, retrasarlo o rechazarlo; encaja porque la decision debe tomarse en el primer segundo de arranque.
+- Prototipado de non-intrusive load monitoring en redes de sensores inalambricos: sirve como bloque de reconocimiento de eventos de conexion sobre una unica toma de corriente.
+- Investigacion en edge ML para entornos con recursos limitados: el pipeline de features, calibracion y exportacion `.npz` es replicable y el modelo corre en un ESP32, lo que permite estudiar compromisos entre latencia y consumo energetico.
+- Docencia y reproduccion de experimentos: `train.py` reconstruye el modelo de forma determinista desde el dataset de Zenodo, util para cursos de machine learning aplicado a IoT.
+- Validacion de esquemas de calibracion: el modelo documenta ECE de 0.15 calibrado frente a 0.02 sin calibrar, lo que lo hace util como caso de estudio de calibracion en clasificadores con separacion perfecta.
+- Base para un sistema de gestion energetica domestica en corriente continua: el mismo esquema (features de arranque + clasificador ligero) puede extenderse a otros aparatos DC en instalaciones off-grid.
 
 ## Benchmarks y rendimiento
 
 | Prueba | Resultado |
 |---|---|
-| Validación cruzada de 5 pliegues | accuracy 1.000, macro-F1 1.000 |
-| Entrenar con nivel de suministro bajo y probar con el alto | accuracy 1.000 |
-| Entrenar con nivel de suministro alto y probar con el bajo | accuracy 1.000 |
-| Entrenar con eventos tempranos y probar con los tardíos | accuracy 1.000 |
-| Entrenar con eventos tardíos y probar con los tempranos | accuracy 1.000 |
-| Precisión y recall por clase en validación cruzada | 1.000 en las tres clases |
-| Error de calibración esperado (ECE) calibrado | 0,15 |
-| Error de calibración esperado (ECE) sin calibrar | 0,02 |
-| Velocidad de inferencia | ~19 ms por grabación en portátil (features + 5 forests, solo NumPy) |
+| Validacion cruzada de 5 pliegues | accuracy 1.000, macro-F1 1.000 |
+| Entrenar con nivel de alimentacion bajo y probar con el alto (y viceversa) | accuracy 1.000 en ambos sentidos |
+| Entrenar con eventos tempranos y probar con los tardios (y viceversa) | accuracy 1.000 en ambos sentidos |
+| Precision y recall por clase en validacion cruzada | 1.000 en las tres clases |
+| Prueba en vivo (2026-11-21, misma maqueta) | 80/80 peticiones nombradas correctamente (23 television, 32 bomba, 25 motor); confianza 0.64-0.89, mediana 0.86 |
+| Error de calibracion esperado (ECE) en validacion cruzada | 0.15 calibrado frente a 0.02 sin calibrar |
 
-El autor advierte que el problema es fácil: los tres aparatos difieren mucho en su corriente de arranque, por lo que una puntuación perfecta dice poco sobre aparatos similares, otros sensores u otros hogares.
+El autor advierte que se trata de un problema facil: los tres aparatos difieren fuertemente en su corriente de arranque, por lo que una puntuacion perfecta dice poco sobre aparatos similares, otros sensores u otros hogares.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo no usa GPU. Se ejecuta en CPU con NumPy.
-- GPU recomendadas: ninguna; no requiere aceleración por hardware.
-- Cabe en cualquier equipo consumer: portátil convencional, Raspberry Pi o similar; el autor indica que ejecutarlo en el ESP32 es trabajo futuro y no hay medición en microcontrolador.
-- Opciones de despliegue: Python con NumPy (`predict.py`), integrable en el firmware del controlador de admisión de carga; no aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~19 ms por grabación en portátil; no se ha medido throughput en lote ni latencia en el ESP32.
+- Inferencia en CPU: el modelo corre con numpy y ocupa un fichero `.npz` de tamano despreciable (el repo completo mide 0.0 GB).
+- No requiere GPU; no aplica VRAM estimada.
+- Cabe en cualquier consumer GPU o CPU, y tambien en un microcontrolador ESP32 mediante la implementacion en C.
+- Despliegue: script Python con numpy (`predict.py`) o firmware C en el nodo de decision ESP32 que recibe sondas por MQTT.
+- Latencia: no se publican cifras de latencia ni throughput; el entrenamiento tarda segundos y la inferencia es una pasada por cinco bosques de 120 arboles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros clasificadores de aparatos comparables con parámetros, contexto y licencia verificables, y no se han publicado comparaciones con alternativas en la documentación del modelo.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de clasificacion de appliances por corriente de arranque con los que establecer una comparativa de parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Un solo banco de pruebas, un solo día y una sola cadena de sensores (ACS712-05B, 185 mV/A, ADC de 12 bits de un ESP32); otros sensores, frecuencias de muestreo, cableado o tensiones de suministro requieren nuevas grabaciones y un nuevo modelo.
-- Solo tres clases de aparatos, todas de corriente continua y en condiciones muy controladas; no generaliza a otros aparatos ni a corriente alterna.
-- El televisor se registró en standby (sin pulsar su botón de encendido), lo que limita la validez de esa clase para un televisor en funcionamiento.
-- El problema es intrínsecamente fácil: la accuracy perfecta no es indicativa del rendimiento en escenarios reales con aparatos similares.
-- La confianza del modelo calibrado es deliberadamente modesta (0,80 a 0,89 incluso cuando la clase es cierta) y su ECE es peor que el del modelo sin calibrar (0,15 frente a 0,02); debe interpretarse como un orden, no como una probabilidad de acierto.
-- Riesgo de alucinación no aplica (no es generativo), pero sí de clasificación errónea fuera de distribución; el sistema trata confianzas por debajo de 0,6 como "aparato desconocido".
-- Licencia CC-BY-4.0: permite uso comercial con atribución; conviene revisar los términos exactos antes de integrarlo en un producto.
-- Es un prototipo de investigación; no hay validación en campo, ni en el ESP32, ni con múltiples hogares.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de adopción externa.
+- Prototipo de investigacion entrenado con 104 grabaciones de una unica maqueta y un unico dia; no hay evidencia de generalizacion a otros hogares, sensores o instalaciones.
+- La television se grabo en standby (sin pulsar su boton de encendido), lo que puede no representar el arranque real del aparato.
+- La calibracion es deliberadamente conservadora: la confianza se situa entre 0.80 y 0.89 incluso cuando la clase es segura, y el ECE calibrado (0.15) es peor que el no calibrado (0.02); debe tratarse como ordenacion, no como probabilidad de acierto.
+- El umbral de 0.6 para "aparato desconocido" no se ha validado fuera del conjunto de entrenamiento.
+- Riesgo de confusion con aparatos de corriente de arranque similar; el propio autor senala que el problema es facil y que el resultado perfecto no es extrapolable.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero no se ofrece ninguna garantia ni soporte.
+- No procesa texto, imagen ni audio; no dispone de soporte multilingue ni de tool calling.
+- El formato `.npz` evita ejecucion de codigo al cargar, pero el modelo depende de que las features se calculen exactamente igual que en `features.py`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Walusimbi/edgeml-bench-appliance-classifier
-- Conjunto de datos en Zenodo: https://doi.org/10.5281/zenodo.24401724
+- Dataset version 2 (Zenodo): https://doi.org/10.5281/zenodo.24414257
+- Dataset version 1 (Zenodo): https://doi.org/10.5281/zenodo.24401724

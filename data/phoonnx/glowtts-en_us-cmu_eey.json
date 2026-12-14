@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/glowtts-en_us-cmu_eey-gruut",
-  "renamed_at": "2026-11-17T03:59:18.472Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/glowtts-en_us-cmu_eey-gruut",
+  "renamed_at": "2026-12-14T06:22:29.262Z",
   "benchmarks": [],
   "sources": []
 }

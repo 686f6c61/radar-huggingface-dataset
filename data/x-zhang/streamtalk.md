@@ -2,81 +2,99 @@
 
 ## Resumen
 
-StreamTalk es un modelo de generación de gestos co-verbales (co-speech gesture generation) en streaming, desarrollado por X-Zhang (Xiangyue Zhang) y colaboradores. Su objetivo es producir animaciones 3D de un personaje (representado con SMPL-X) en tiempo real, clip a clip, mientras llega el audio del habla. El problema que resuelve es la deriva (drift) acumulativa que sufren los sistemas de streaming de bucle abierto: al no poder corregir la trayectoria generada, los errores pequeños se acumulan y degradan la calidad del movimiento en secuencias largas. StreamTalk introduce un ciclo de generar-recuperar-refinar (generate-retrieve-refine) con anclaje de poses clave, que cierra el bucle y mantiene la coherencia del gesto.
+StreamTalk es un modelo de generación de gestos co-hablados (co-speech gesture generation) en tiempo real y en streaming, desarrollado por Xiangyue Zhang, Jianfang Li, Jiaxu Zhang, Kaixing Yang y Steven Hoi, y presentado en ECCV 2026. El modelo aborda el problema de generar movimiento corporal de acompañamiento al habla de forma continua y de largo horizonte, algo que los enfoques de difusión por ventanas deslizantes suelen resolver con artefactos de discontinuidad y latencia acumulada. La innovación central es el "key-pose anchoring", un mecanismo de anclaje de poses clave que permite generar gestos en bucle cerrado sin depender de una ventana completa de futuro.
 
-La arquitectura se basa en un modelo de difusión tipo transformer (DiffusionDITNetPartsFixedExpressions2PostNormInteraction2) con 71,17 millones de parámetros, entrenado sobre el dataset BEAT2 en inglés con classifier-free guidance (CFG). El repositorio de Hugging Face contiene checkpoints retrained con CFG, seleccionados mediante el protocolo de generación de StreamTalk y la métrica FGD (Fréchet Gesture Distance) de EMAGE/PantoMatrix. El modelo alcanza 76 FPS en tiempo real, lo que lo hace adecuado para aplicaciones interactivas.
+Los checkpoints publicados en este repositorio son los oficiales con entrenamiento de classifier-free guidance (CFG), redistribuidos como state dictionaries FP32 de PyTorch para el módulo `DiffusionDITNetPartsFixedExpressions2PostNormInteraction2`. El generador contiene 71.167.501 parámetros en 407 tensores. El modelo se entrenó sobre BEAT2 en inglés y produce movimiento en formato SMPL-X. No es un modelo de lenguaje: es un generador de movimiento condicionado por audio, por lo que su evaluación se realiza con métricas de calidad de gesto (FGD, BC, DIV) y no con benchmarks de texto.
+
+El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, con un tamaño de 0,6 GB. Su relevancia actual radica en que ofrece una implementación de referencia para generación de gestos en streaming con pesos abiertos bajo licencia MIT, algo poco habitual en este subcampo, donde predominan los modelos offline por ventana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiffusionDITNetPartsFixedExpressions2PostNormInteraction2 (modelo de difusion basado en transformer) |
-| Parametros totales | 71.167.501 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (generacion de movimiento por clips, no texto) |
-| Tipos de cuantizacion | no disponible (checkpoints en FP32) |
-| Idiomas soportados | ingles (entrenado en BEAT2 English) |
+| Arquitectura | DiffusionDiT (Diffusion Transformer) para generación de movimiento, con acondicionamiento por audio y anclaje de poses clave; módulo `DiffusionDITNetPartsFixedExpressions2PostNormInteraction2` |
+| Parametros totales | 71.167.501 (407 tensores) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (generación en streaming, sin ventana de contexto fija documentada) |
+| Tipos de cuantizacion | no disponible (checkpoints publicados en FP32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | inglés (entrenado sobre BEAT2 English) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch state dictionaries (.pt, pickle) |
+| Formato de pesos | state dictionaries de PyTorch (`.pt`, FP32, serializados con pickle) |
 
 ## Arquitectura y entrenamiento
 
-StreamTalk emplea un modelo de difusion con arquitectura basada en transformer (DIT) que procesa secuencias de movimiento y audio. La innovacion principal es el ciclo generate-retrieve-refine: en cada limite de clip, el modelo genera un segmento de movimiento, recupera poses clave de una base de datos (BEAT2 retrieval database) y refina la salida para corregir la deriva. Durante el entrenamiento se aplica Stochastic Anchor Masking (SAM), que oculta aleatoriamente frames de pose y traslacion para que el modelo aprenda a reconstruir el movimiento completo a partir de pistas de contorno escasas. Esto permite que el modelo aproveche eficazmente las poses clave recuperadas.
+StreamTalk se basa en un Diffusion Transformer que genera secuencias de pose SMPL-X condicionadas por representaciones de audio. La entrada de audio se procesa con WavLM Large, y el modelo incorpora un módulo `SimpleSpeechModel` empaquetado, junto con SMPL-X neutral y la base de datos de recuperación de BEAT2 como activos de runtime independientes del checkpoint del generador. El mecanismo de key-pose anchoring sustituye la generación por ventana completa por un esquema de bucle cerrado que ancla la generación en poses clave, lo que permite mantener coherencia temporal en horizontes largos sin recalcular toda la secuencia.
 
-Los checkpoints publicados en Hugging Face son retrained sobre BEAT2 English con classifier-free condition dropout, y se seleccionaron usando el protocolo de generacion de StreamTalk y la metrica FGD acelerada de EMAGE/PantoMatrix. El entrenamiento se realizo con hardware H200, BF16, CUDA Graphs y cuatro GPUs, aunque estas elecciones no estan codificadas en los archivos de pesos. Los checkpoints contienen 407 tensores FP32 en CPU y cargan estrictamente en el esquema original del modelo StreamTalk.
+El entrenamiento se realizó sobre BEAT2 en inglés con classifier-free condition dropout, y los checkpoints publicados se seleccionaron mediante una implementación acelerada en H200 del procedimiento de generación de StreamTalk, evaluada con la métrica FGD AESK oficial de EMAGE/PantoMatrix. La selección combinada usa la puntuación `max(Speaker2 FGD / 0.383, All FGD / 0.293)`. Los checkpoints se entrenaron con infraestructura H200, BF16, CUDA Graphs y ejecución en cuatro GPU, pero esas elecciones no están codificadas en los ficheros: los pesos son FP32 y agnósticos al hardware. No se documenta en la información disponible el número de tokens de audio ni la composición detallada del dataset más allá de BEAT2 English.
 
 ## Capacidades
 
-- Generacion de gestos co-verbales en 3D (SMPL-X) en tiempo real, incluyendo movimiento de cuerpo, manos y expresiones faciales (segun el nombre del modelo, que menciona "FixedExpressions" y "PostNorm").
-- Correccion de deriva en secuencias largas mediante el ciclo generate-retrieve-refine con anclaje de poses clave.
-- Soporte para multiples hablantes: los checkpoints incluyen variantes para "speaker2" (un hablante especifico) y "all speakers" (todos los hablantes del dataset).
-- Generacion en streaming, clip a clip, compatible con entrada de audio incremental.
-- No incluye capacidades de texto, codigo, vision ni tool calling; es un modelo especializado en movimiento.
+- Generación de gestos co-hablados en streaming: produce movimiento corporal sincronizado con audio de forma continua, sin requerir la ventana completa de audio por adelantado.
+- Generación de largo horizonte: el anclaje de poses clave está diseñado para mantener coherencia en secuencias prolongadas, evitando la deriva típica de los esquemas por ventanas deslizantes.
+- Salida en formato SMPL-X: el movimiento generado es compatible con el estándar SMPL-X, lo que facilita su integración en pipelines de animación y avatares.
+- Acondicionamiento por audio con WavLM Large: extrae representaciones del habla para condicionar la generación.
+- Soporte multi-hablante: los checkpoints publicados cubren Speaker2 y el conjunto de todos los hablantes de BEAT2.
+- Inferencia en tiempo real: el método está planteado como generación en streaming, con evaluación acelerada en H200.
+- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente: no es un modelo de lenguaje.
+- No dispone de visión, audio generativo ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Avatares virtuales en videoconferencias: el modelo puede animar un avatar 3D en tiempo real mientras el usuario habla, mejorando la presencia y la comunicacion no verbal en entornos remotos.
-- Produccion de medios y animacion: los creadores pueden generar gestos realistas para personajes 3D a partir de dialogos grabados, reduciendo el trabajo manual de animacion.
-- Robots sociales y asistentes fisicos: integrar StreamTalk en un robot humanoide permite que este acompanie el habla con gestos naturales, mejorando la interaccion humano-robot.
-- Realidad virtual y aumentada: en entornos inmersivos, los avatares controlados por voz pueden gesticular de forma coherente, aumentando la sensacion de presencia.
-- Investigacion en interaccion humano-computadora: el modelo sirve como base para estudiar la relacion entre habla y gesto, y para comparar metricas de calidad de movimiento.
-- Generacion de contenido para videojuegos: los personajes no jugables (NPC) pueden reaccionar con gestos apropiados al dialogo del jugador en tiempo real.
+- Avatares conversacionales en tiempo real: el modelo genera gestos sincronizados con el habla mientras el audio se produce, lo que permite animar un avatar SMPL-X en una videollamada o un asistente virtual sin esperar a que termine la frase.
+- Agentes virtuales en atención al cliente: integrado en un pipeline de TTS más generación de gestos, permite que un agente visual acompañe sus respuestas con movimiento corporal coherente durante conversaciones multi-turno.
+- Producción de vídeo con avatares: para generar clips de un presentador virtual a partir de una pista de audio, con la ventaja de que el streaming evita generar la secuencia completa antes de renderizar.
+- Investigación en generación de movimiento: sirve como referencia reproducible para comparar métodos de streaming frente a métodos offline por ventana, con pesos FP32 y métrica FGD documentada.
+- Telepresencia y realidad virtual: animación de un avatar personal en tiempo real a partir de la voz del usuario, con latencia compatible con la conversación.
+- Doctrina y formación con instructores virtuales: generación de gestos de acompañamiento para explicaciones largas, donde el largo horizonte y la coherencia temporal son críticos.
+- Prototipado de interfaces humano-máquina: evaluación de la percepción de naturalidad de gestos generados en estudios de usuario, usando los checkpoints como línea base.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas FGD aceleradas (EMAGE/PantoMatrix AESK FGD) para los dos checkpoints retrained, con CFG=3:
+Los únicos datos publicados son métricas FGD (Fréchet Gesture Distance) con la implementación AESK de EMAGE/PantoMatrix, medidas en modo acelerado y no como oráculo exacto del paper.
 
-| Checkpoint | Epoch | Speaker2 FGD | All FGD |
-|---|---|---|---|
-| `streamtalk_speaker2_combined_e0946_cfg3.pt` | 946 | 0.378879 | 0.250287 |
-| `streamtalk_speaker_all_e0940_cfg3.pt` | 940 | 0.424477 | 0.217672 |
+| Checkpoint | Epoca | CFG | FGD Speaker2 | FGD All |
+|---|---:|---:|---:|---:|
+| `streamtalk_speaker2_combined_e0946_cfg3.pt` | 946 | 3 | 0.378879 | 0.250287 |
+| `streamtalk_speaker_all_e0940_cfg3.pt` | 940 | 3 | 0.424477 | 0.217672 |
 
-Se indica que son mediciones aceleradas, no exactas del paper, y que se uso una tolerancia de 1e-3 para comparaciones de ingenieria. Los valores finales con CFG=3 no han sido aceptados contra un oraculo directo B=1/M=1/full-window. Las metricas BC (beat consistency) y DIV (diversity) no han sido re-evaluadas para estos checkpoints. No se proporcionan comparaciones con otros modelos en la informacion disponible.
+El re-scoring independiente de los NPZ de inferencia publicados con el scorer oficial (batch de métrica 16) dio Speaker 2 `0.3788789702354345` y todos los hablantes `0.21764184426140076`, con diferencias de aproximadamente `7e-15` y `2.97e-5` respecto a los valores de selección. No se han publicado resultados de BC ni DIV para estos checkpoints reentrenados, ni comparaciones con MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- Los checkpoints del generador son FP32 y ocupan aproximadamente 284 MB (71M parametros × 4 bytes), pero la inferencia completa requiere ademas WavLM Large, el modelo `SimpleSpeechModel`, SMPL-X neutral y la base de datos de recuperacion BEAT2, lo que incrementa sustancialmente los requisitos de memoria.
-- No se especifican requisitos exactos de VRAM en la informacion proporcionada. Dado que el paper reporta 76 FPS en tiempo real, se asume que puede ejecutarse en GPUs de gama alta para consumidores (p. ej., RTX 3090/4090) o en GPUs de datacenter (A100, H200) con suficiente memoria para los modelos auxiliares.
-- El entrenamiento se realizo con H200, BF16, CUDA Graphs y cuatro GPUs, pero esto no es necesario para inferencia.
-- Opciones de despliegue: no se mencionan frameworks especificos (vLLM, llama.cpp, etc.). Al ser un modelo PyTorch, se puede servir con scripts personalizados o con herramientas de inferencia de PyTorch. La inferencia requiere cargar los checkpoints con verificacion SHA256.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 71,2 M de parámetros en FP32, el generador ocupa aproximadamente 285 MB, pero el pipeline completo requiere además WavLM Large, `SimpleSpeechModel`, SMPL-X neutral y la base de datos de recuperación de BEAT2, que dominan el consumo.
+- GPU recomendadas: la evaluación se realizó en H200; no se documentan requisitos mínimos.
+- GPU de consumo: el generador por sí solo cabría en cualquier GPU consumer moderna, pero el pipeline completo (WavLM Large incluido) no está validado en ese entorno en la información disponible.
+- Opciones de despliegue: inferencia con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un generador de movimiento.
+- Latencia y throughput: no disponibles; el método está diseñado para streaming en tiempo real, pero no se publican cifras de latencia por fotograma.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion comparativa con otros modelos de generacion de gestos en la documentacion proporcionada. El paper menciona que StreamTalk supera a los baselines de bucle abierto en FGD y reduce la deriva en secuencias largas, pero no se listan nombres concretos de modelos comparables en los materiales disponibles.
+| Modelo | Parametros | Enfoque | Contexto / horizonte | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| StreamTalk | 71,2 M (generador) | Difusión DiT en streaming con key-pose anchoring | Largo horizonte en bucle cerrado | MIT | Pesos abiertos en HF |
+| EMAGE | no disponible | Generación de gestos con espacio expresivo | Por secuencia | no disponible | Código y pesos según release |
+| PantoMatrix | no disponible | Framework de evaluación y generación de gestos | Por secuencia | no disponible | Código disponible |
+| Modelos de difusión por ventana deslizante | variable | Difusión offline por ventanas | Ventana fija | variable | variable |
+
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; los valores FGD de StreamTalk no se acompañan de resultados de los modelos comparados en este repositorio.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints publicados son retrained, no los originales del paper, y las metricas FGD reportadas son aceleradas, no exactas del oraculo. BC y DIV no han sido re-evaluadas.
-- Los archivos de pesos usan pickle internamente, lo que implica un riesgo de seguridad si se cargan archivos de fuentes no confiables. Se recomienda verificar las descargas con el script `verify_pretrained.py` y los valores SHA256 publicados.
-- El modelo esta entrenado exclusivamente en ingles (BEAT2 English); puede no generalizar bien a otros idiomas o acentos.
-- No se documentan sesgos especificos, pero el dataset BEAT2 puede reflejar sesgos culturales en los gestos.
-- La licencia MIT permite uso comercial, pero el dataset BEAT2 puede tener sus propias restricciones de uso; se debe revisar la licencia del dataset antes de un despliegue en produccion.
-- La inferencia requiere multiples componentes adicionales (WavLM Large, SimpleSpeechModel, SMPL-X, base de datos BEAT2), lo que complica el despliegue y aumenta la latencia total.
+- Entrenado únicamente sobre BEAT2 English: el soporte multilingüe y la generalización a otros idiomas no están documentados.
+- Los valores FGD reportados son mediciones aceleradas, no oráculo exacto del paper; existe una tolerancia de reporte de 1e-3 y los valores finales con CFG=3 no se han aceptado contra un oráculo directo B=1/M=1/ventana completa.
+- BC y DIV no se han reevaluado para estos checkpoints reentrenados, por lo que la evaluación de calidad es parcial.
+- Los checkpoints usan pickle internamente: solo deben cargarse ficheros descargados del release oficial y verificados con los SHA256 publicados.
+- El pipeline completo depende de activos externos (WavLM Large, `SimpleSpeechModel`, SMPL-X neutral, base de datos BEAT2) que no están incluidos en el repositorio.
+- Riesgo de sesgo hacia los hablantes y estilos de gesto presentes en BEAT2; no se documentan análisis de sesgo.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling; cualquier expectativa en ese sentido es un error de uso.
+- Licencia MIT permite uso comercial, pero la licencia de los activos de runtime (WavLM, SMPL-X, BEAT2) debe verificarse por separado.
+- El repositorio tiene 0 descargas y 2 likes: no hay evidencia de validación por terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/X-Zhang/StreamTalk
-- Paper (arXiv): https://arxiv.org/abs/2608.01643
-- PDF del paper: https://arxiv.org/pdf/2608.01643
-- Sitio web del proyecto: https://xiangyuezhang.com/StreamTalk/
-- Semantic Scholar: https://www.semanticscholar.org/paper/7b9fdec2f5d915b72840a7859e4381b67140e8dc
+- Paper en arXiv: https://arxiv.org/abs/2608.01643
+- Página del proyecto: https://xiangyuezhang.com/StreamTalk/
+- Código: https://github.com/Xiangyue-Zhang/StreamTalk
+- Datos de inferencia generados: https://huggingface.co/datasets/X-Zhang/StreamTalk-Inference-Data
+- Dataset BEAT2: https://huggingface.co/datasets/H-Liu1997/BEAT2

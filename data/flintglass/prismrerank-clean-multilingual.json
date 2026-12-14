@@ -5,7 +5,7 @@
   "author": "flintglass",
   "url": "https://huggingface.co/flintglass/PrismRerank-Clean-Multilingual",
   "created_at": "2026-12-12T21:54:51.000Z",
-  "updated_at": "2026-12-12T21:57:13.000Z",
+  "updated_at": "2026-12-13T17:34:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",

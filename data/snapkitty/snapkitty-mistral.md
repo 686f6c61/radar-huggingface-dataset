@@ -2,63 +2,87 @@
 
 ## Resumen
 
-El modelo `Snapkitty/snapkitty-mistral` es un artefacto publicado en Hugging Face por la organización Snapkitty, que se describe a sí misma como un colectivo centrado en sistemas de orquestación agéntica, arquitecturas recursivas de IA y diseño de runtime determinista. Sin embargo, la model card del repositorio está vacía (únicamente contiene el texto "Content coming soon"), por lo que no se dispone de información oficial sobre su arquitectura, tamaño, entrenamiento o capacidades. El modelo está etiquetado con `sovereign-compute` y `region:us`, y su licencia se declara como `other`, lo que implica condiciones de uso no especificadas.
+Snapkitty-mistral es un modelo publicado en Hugging Face por el usuario Snapkitty bajo el identificador `Snapkitty/snapkitty-mistral`. Por el nombre y por las etiquetas asociadas (research, sovereign-compute, python) parece tratarse de un derivado o ajuste del modelo Mistral, orientado a investigación y a entornos de cómputo propio o soberano. Sin embargo, la model card asociada no contiene ninguna descripción técnica: se limita a la frase "Content coming soon", por lo que no es posible confirmar arquitectura, tamaño, contexto ni datos de entrenamiento a partir de la información disponible.
 
-En el momento de la consulta, el modelo registra cero descargas y cero likes, lo que sugiere que es una publicación muy reciente o que aún no ha sido difundida. No se ha encontrado documentación técnica adicional en la web que detalle sus especificaciones. Por tanto, esta ficha se limita a reflejar la ausencia de datos verificables y advierte de que cualquier uso en producción requeriría contactar directamente con el autor para obtener información fiable.
+El repositorio declara la librería `custom`, lo que indica que no se carga con las utilidades estándar de Transformers y que requiere un código de inferencia propio que no está documentado en la ficha. El modelo no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y no se ha publicado información sobre idiomas soportados ni sobre el pipeline de uso.
 
-## Especificaciones técnicas
+La relevancia actual del modelo es, por tanto, limitada y difícil de evaluar: se trata de un artefacto con licencia AGPL-3.0 y con una oferta de licencia comercial paralela por parte de Snapkitty Collective LLC, pero sin documentación técnica que permita verificar su comportamiento. Cualquier evaluación rigurosa exigiría inspeccionar los pesos y el código del repositorio, algo que no se ha hecho en esta ficha.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el nombre sugiere base Mistral, sin confirmar) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (condiciones no especificadas) |
-| Formato de pesos | no disponible |
+| Licencia | AGPL-3.0 (con opcion de licencia comercial propietaria) |
+| Formato de pesos | no disponible (libreria declarada: custom) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo (transformer, MoE, SSM, etc.), el volumen de datos de entrenamiento, la composición del dataset o si se aplicaron técnicas como RLHF o DPO. La model card no incluye detalles técnicos y no se ha encontrado ningún paper, blog o repositorio asociado que describa el proceso de entrenamiento. Tampoco se conocen innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.).
+No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre "snapkitty-mistral" sugiere que parte de la familia Mistral, pero no hay confirmación de si se trata de un fine-tuning, una destilación, una fusión de pesos o un modelo entrenado desde cero. Tampoco se indica el número de parámetros, la longitud de contexto nativa, la composición del dataset de entrenamiento ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT.
+
+La etiqueta `custom` en el campo `library_name` implica que el repositorio incluye código de carga y ejecución propio, no cubierto por las interfaces estándar de Transformers, vLLM o llama.cpp. Sin acceso al código y a los pesos, no es posible determinar innovaciones técnicas como atención lineal, decodificación especulativa o arquitecturas híbridas. Toda esta sección queda, por tanto, como no disponible.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No se puede confirmar si el modelo soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes o capacidades multilingües.
-- No se ha indicado la existencia de modos especiales como thinking mode, visión o audio.
+- Generación de texto: no confirmada por documentación, aunque es esperable en un modelo derivado de Mistral.
+- Razonamiento y matemáticas: no disponible.
+- Generación de código: la etiqueta `python` sugiere algún enfoque hacia código, sin confirmar.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible; no se declaran idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- No se han documentado casos de uso concretos en la información disponible.
-- Dada la ausencia de especificaciones, no es posible recomendar el modelo para ninguna aplicación práctica sin antes obtener datos técnicos del autor.
+- Investigación sobre cómputo soberano: el modelo se etiqueta con `sovereign-compute`, por lo que podría emplearse en experimentos de despliegue en infraestructura propia; sin documentación, requiere validación previa del comportamiento.
+- Experimentación con modelos derivados de Mistral: útil para estudiar fine-tunings o fusiones sobre la familia Mistral en entornos de investigación, siempre que se inspeccionen los pesos y el código de carga.
+- Evaluación comparativa de licencias AGPL: sirve como caso de estudio de modelos publicados bajo AGPL-3.0 con oferta de licencia comercial paralela, relevante para equipos que evalúan implicaciones legales.
+- Prototipado interno con código `custom`: puede integrarse en pipelines propios de Python si el repositorio incluye el código de inferencia necesario, aunque esto no está documentado.
+- Docencia y formación: adecuado como ejemplo de repositorio con documentación incompleta para enseñar buenas prácticas de model cards.
+- Auditoría de artefactos de Hugging Face: útil para practicar la inspección de metadatos, licencias y tags en modelos sin documentación técnica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K u otras evaluaciones estándar para este modelo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No disponible. No se ha indicado VRAM estimada, GPUs recomendadas, ni opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.).
-- No se puede determinar si el modelo cabe en GPUs de consumo (p. ej., RTX 4090) o si requiere hardware de datacenter (A100, H100).
+- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: la librería declarada es `custom`, por lo que no se puede asumir compatibilidad con vLLM, llama.cpp, Ollama o TGI; requeriría el código propio del repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamaño, la arquitectura ni el rendimiento del modelo, no es posible compararlo con alternativas de la misma categoría. El nombre sugiere una posible relación con la familia Mistral, pero no hay evidencia de que sea un fine-tuning o una variante de los modelos de Mistral AI.
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| Snapkitty/snapkitty-mistral | no disponible | no disponible | AGPL-3.0 + comercial | Prácticamente inexistente ("Content coming soon") |
+| Mistral 7B (mistralai) | 7,3 B | 8k–32k según versión | Apache 2.0 | Model card completa y benchmarks publicados |
+| Mistral NeMo (mistralai/NVIDIA) | 12 B | 128k | Apache 2.0 | Model card completa y benchmarks publicados |
+
+La comparación es limitada: los modelos oficiales de Mistral cuentan con documentación, benchmarks y licencias permisivas, mientras que snapkitty-mistral no ofrece ninguno de estos elementos de forma verificable. Cualquier elección entre ellos debería basarse en una inspección directa del repositorio de Snapkitty, no en la información pública disponible.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía, por lo que no se pueden evaluar sesgos, riesgos de alucinación o limitaciones de contexto o idioma.
-- La licencia `other` implica condiciones de uso desconocidas; es imprescindible contactar con el autor antes de cualquier uso comercial o de redistribución.
-- El modelo no tiene descargas ni validación comunitaria, lo que indica que no ha sido probado ni auditado públicamente.
-- No se ha confirmado la procedencia de los pesos ni si el nombre "mistral" implica compatibilidad con la arquitectura de Mistral AI; podría tratarse de un modelo independiente o de un trabajo en progreso.
-- Cualquier integración en producción conlleva un riesgo alto debido a la falta de documentación y soporte.
+- Ausencia total de documentación técnica: la model card indica "Content coming soon", sin arquitectura, tamaño, contexto ni datos de entrenamiento.
+- Imposibilidad de verificar capacidades: no hay benchmarks ni ejemplos de uso publicados.
+- Idiomas no declarados: no se puede asumir soporte multilingüe ni siquiera en inglés.
+- Riesgo de alucinación: desconocido, al no existir evaluaciones publicadas.
+- Sesgos: no evaluados ni documentados.
+- Licencia AGPL-3.0: impone obligaciones de compartir código fuente, incluido el uso en red; para uso comercial propietario es necesario adquirir la licencia comercial de Snapkitty Collective LLC.
+- Librería `custom`: la integración con herramientas estándar (Transformers, vLLM, llama.cpp) no está garantizada y requeriría código propio.
+- Madurez del proyecto: 0 descargas y 0 likes, sin señales de adopción ni mantenimiento comunitario.
+- Fecha de creación futura (2026-07-14) en los metadatos: conviene verificar la coherencia del repositorio antes de confiar en él.
 
 ## Enlaces
 
-- [Hugging Face - Snapkitty/snapkitty-mistral](https://huggingface.co/Snapkitty/snapkitty-mistral)
-- [Mistral AI - sitio oficial](https://mistral.ai/) (no específico del modelo, solo contexto del ecosistema)
-- [Mistral AI - modelos en Hugging Face](https://huggingface.co/mistralai/models) (no específico del modelo)
-- [SnapKitty - Download Center](https://snapkittywest.github.io/download.html) (sitio del colectivo, no contiene información sobre este modelo)
-- [SNAPKITTYWEST - GitHub](https://github.com/SNAPKITTYWEST) (perfil del colectivo, sin repositorios públicos relacionados con el modelo)
+- Hugging Face: https://huggingface.co/Snapkitty/snapkitty-mistral
+- Contacto para licencia comercial: A.parr@belespritdaccord.uk
+- Repositorio de Mistral AI (referencia de la familia base): https://huggingface.co/mistralai
+- Texto de la licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html

@@ -2,96 +2,107 @@
 
 ## Resumen
 
-MotivBot v13 Ultra es un sistema de clasificación de texto clínico multilingüe desarrollado por Amir Rafiq y su equipo, publicado en Hugging Face bajo el identificador `amirbhat/motivbot-multilingual-v13-final`. El modelo aborda la evaluación automatizada de salud mental en narrativas clínicas en turco (tr) y persa (fa), combinando texto libre con puntuaciones psicométricas continuas (PHQ-9 y Rosenberg Self-Esteem) para predecir cinco dimensiones clínicas: ansiedad, afecto negativo, afecto positivo, depresión y autoestima. No es un modelo generativo, sino un clasificador multi-tarea construido sobre `xlm-roberta-base`.
+MotivBot v13 Ultra es un sistema de clasificación de texto clínico multilingüe desarrollado por el equipo MotivBot Research Team y publicado por el usuario amirbhat en Hugging Face. Está diseñado para evaluar dimensiones de salud mental (ansiedad, afecto negativo, afecto positivo, depresión y autoestima) en narrativas clínicas en turco (tr) y persa (fa), fusionando el texto con puntuaciones psicométricas continuas (PHQ-9 y Rosenberg Self-Esteem).
 
-La propuesta técnica se articula como un ensemble de 5 folds con fusión multi-modal tabular, adaptadores específicos por tarea y pooling softmax dinámico sobre las capas 9 a 12 del encoder. El autor reporta métricas sobre pacientes reales no vistos, con validación cruzada estratificada por ID de participante para evitar fugas de datos. El repositorio ocupa 5,7 GB, lo que refleja el peso de los cinco modelos del ensemble y sus adaptadores.
+Técnicamente no es un modelo generativo, sino un ensemble de clasificación multi-tarea construido sobre `xlm-roberta-base` como encoder, con pooling dinámico de capas, adaptadores específicos por tarea y una rama tabular de fusión multimodal. El repositorio ocupa 5,7 GB, lo que sugiere la presencia de múltiples checkpoints de fold y pesos asociados.
 
-El modelo resulta relevante para investigación en NLP clínico aplicado a lenguas de bajos recursos como el turco y el persa, donde escasean sistemas de cribado automatizado. Su licencia MIT facilita la reutilización, aunque las métricas reportadas proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
+Su relevancia radica en el enfoque de evaluación sin fuga de datos (validación cruzada estratificada por ID de participante) y en la combinación de señales textuales con cuestionarios estandarizados, algo poco habitual en modelos de NLP clínico open source. La licencia MIT facilita su reutilización, aunque el dominio de aplicación exige cautela extrema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (`xlm-roberta-base`) con ensemble de 5 folds, pooling softmax dinámico de 4 capas y fusión tabular MLP residual de 128 dimensiones |
-| Parametros totales | No disponible (el repo ocupa 5,7 GB; el backbone base tiene ~278M parámetros, pero el total del ensemble no se especifica) |
+| Arquitectura | Ensemble multi-tarea sobre encoder `xlm-roberta-base` con pooling softmax dinámico de capas 9-12, adaptadores por tarea y MLP tabular residual de 128 dimensiones |
+| Parametros totales | No disponible (repo de 5,7 GB; el backbone `xlm-roberta-base` tiene ~278M, pero el total del ensemble no se especifica) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el backbone `xlm-roberta-base` soporta 512 tokens, pero la model card no lo declara explícitamente) |
+| Longitud de contexto | No disponible (el backbone `xlm-roberta-base` soporta 512 tokens) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Turco (tr) y persa (fa) |
+| Idiomas soportados | Turco (tr), persa (fa) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (repo de 5,7 GB con `predictor.py`; el formato concreto de los checkpoints no se detalla) |
+| Formato de pesos | No disponible (repo de 5,7 GB; probablemente safetensors o bin, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se construye sobre `xlm-roberta-base` y aplica un ensemble de 5 folds entrenados con validación cruzada estratificada por grupo (por ID de participante, manteniendo gemelos en el mismo fold) para eliminar fugas de datos. La arquitectura incorpora cuatro innovaciones declaradas: fusión multi-modal tabular que integra las puntuaciones continuas de PHQ-9 y Rosenberg Self-Esteem mediante un MLP residual de 128 dimensiones; pooling softmax dinámico que pondera las capas 9, 10, 11 y 12 del encoder; entrenamiento adversarial con FGM (Fast Gradient Method) combinado con EMA (Exponential Moving Average) para suavizar las fronteras de decisión frente a variaciones de fraseo; y adaptadores específicos por tarea con cuellos de botella de proyección de 512 dimensiones para cada una de las cinco dimensiones clínicas.
+El sistema se construye sobre `xlm-roberta-base` y aplica un pooling softmax dinámico sobre las capas 9, 10, 11 y 12, ponderando su contribución de forma aprendida. Sobre la representación resultante se añaden adaptadores específicos por tarea con cuellos de botella de proyección de 512 dimensiones, uno por cada una de las cinco dimensiones clínicas evaluadas. Además, una rama tabular residual (MLP de 128 dimensiones) fusiona las puntuaciones continuas de PHQ-9 y Rosenberg Self-Esteem con la representación textual, configurando un esquema multimodal texto-tabular.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no procede en un clasificador, pero tampoco se detalla el proceso de anotación). El modelo se presenta como multi-tarea y multi-modal, aunque la modalidad adicional es tabular (puntuaciones psicométricas), no visión ni audio.
+El entrenamiento emplea validación cruzada estratificada por grupos (5 folds, agrupando por ID de participante para evitar fuga entre gemelos y sujetos relacionados), entrenamiento adversarial FGM y media móvil exponencial (EMA) de pesos para suavizar fronteras de decisión. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO (no aplicable en un clasificador). El ensemble agrega los cinco folds.
 
 ## Capacidades
 
 - Clasificación multi-tarea de cinco dimensiones clínicas: ansiedad/miedo/preocupación, afecto negativo (ira/hostilidad), afecto positivo, depresión/desesperanza/tristeza y autoestima.
-- Predicción ternaria (No, Low, High) por dimensión, con umbrales calibrados específicos por tarea (th entre 0,425 y 0,680).
-- Predicción binaria calibrada con precisión reportada del 85,02%.
-- Fusión de texto libre con variables tabulares: edad, género, puntuación PHQ-9 y puntuación RSES.
+- Clasificación ternaria (No, Low, High) por dimensión, con umbrales calibrados específicos por tarea.
+- Fusión multimodal de texto clínico con puntuaciones psicométricas continuas (PHQ-9 y RSES).
 - Soporte multilingüe limitado a turco y persa.
-- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
-- No se declara capacidad de generación de texto: es un pipeline de `text-classification`.
+- Predicción con metadatos demográficos (edad, género) como entradas auxiliares.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, visión ni audio.
+- Salida de clasificación, no generación de texto libre.
 
 ## Casos de uso
 
-- Cribado automatizado en atención primaria: el modelo puede procesar narrativas clínicas en turco o persa junto con la puntuación PHQ-9 del paciente para generar una evaluación ternaria de depresión y ansiedad, ayudando a priorizar derivaciones a especialistas en entornos con recursos limitados.
-- Triaje en servicios de salud mental telemática: integrado en un formulario de admisión, clasifica el texto libre del paciente en las cinco dimensiones y permite enrutar casos de alta gravedad (categoría High) a intervención inmediata.
-- Investigación epidemiológica en poblaciones turcoparlantes y persoparlantes: el ensemble con validación por grupo facilita el análisis agregado de cohortes clínicas sin fuga de datos entre participantes, útil para estudios longitudinales.
-- Monitorización de evolución terapéutica: comparando las predicciones sobre narrativas sucesivas de un mismo paciente y sus puntuaciones RSES, el sistema puede señalar cambios en autoestima y afecto positivo a lo largo del tratamiento.
-- Sistemas de alerta en plataformas de apoyo psicológico: el clasificador puede marcar mensajes con alta carga de desesperanza o afecto negativo para revisión humana, actuando como filtro previo en chats de soporte.
-- Anotación asistida de corpus clínicos: el modelo puede pre-etiquetar narrativas en turco y persa para acelerar la construcción de datasets anotados por psicólogos, con revisión humana posterior dada la métrica reportada (Macro-F1 ternario de 0,7196).
+- Triaje clínico asistido: el sistema puede clasificar narrativas de pacientes en turco o persa en niveles de riesgo por dimensión (por ejemplo, depresión alta) para priorizar la revisión por parte de profesionales, aprovechando la calibración por umbral específico de cada tarea.
+- Investigación en psicología transcultural: permite etiquetar corpus de narrativas clínicas en turco y persa con cinco dimensiones estandarizadas, facilitando estudios comparativos entre poblaciones.
+- Monitorización longitudinal en estudios de cohorte: al fusionar PHQ-9 y RSES con el texto, puede emplearse para detectar cambios en el afecto positivo o la autoestima entre visitas sucesivas de un mismo participante.
+- Preprocesamiento para pipelines de salud mental digital: como etapa de clasificación previa a sistemas de alerta o derivación, filtrando casos de afecto negativo elevado para revisión humana.
+- Validación de instrumentos psicométricos: la comparación entre la señal textual y las puntuaciones de cuestionario permite analizar la concordancia entre autoinforme y lenguaje espontáneo.
+- Investigación sobre sesgos lingüísticos: al estar entrenado específicamente en turco y persa, sirve como base para estudiar diferencias de expresión emocional entre ambos idiomas en contextos clínicos.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden exclusivamente de la model card del autor, evaluados sobre pacientes reales fuera de fold (out-of-fold) con validación cruzada estratificada por grupo.
+Los datos provienen de la model card y corresponden a pacientes reales fuera de fold (out-of-fold), sin fuga de datos.
 
-| Dimension clinica | Ternary Macro-F1 | Raw Acc | Ultra Acc | Cutoff |
+| Metrica | Valor |
+|---|---|
+| Macro-F1 ternario estandar | 0,7196 |
+| Exactitud binaria bruta | 84,37 % |
+| Exactitud "Ultra" calibrada | 85,02 % |
+| Baseline `flightmaestro` (binario, 2 clases) | 80,34 % |
+| Mejora neta absoluta | +4,68 % |
+
+Desglose por tarea (exactitud calibrada / Macro-F1 ternario / umbral):
+
+| Dimension clinica | Macro-F1 | Exactitud bruta | Exactitud Ultra | Umbral |
 |---|---|---|---|---|
-| Ansiedad, miedo y preocupacion | 0,7669 | 86,73% | 86,83% | 0,500 |
-| Afecto negativo (ira/hostilidad) | 0,7268 | 84,46% | 84,92% | 0,425 |
-| Afecto positivo | 0,6967 | 84,31% | 84,82% | 0,545 |
-| Depresion, desesperanza y tristeza | 0,6990 | 83,71% | 84,31% | 0,560 |
-| Autoestima | 0,7085 | 82,65% | 84,21% | 0,680 |
-| Promedio del sistema | 0,7196 | 84,37% | 85,02% | — |
+| Ansiedad, miedo y preocupacion | 0,7669 | 86,73 % | 86,83 % | 0,500 |
+| Afecto negativo (ira/hostilidad) | 0,7268 | 84,46 % | 84,92 % | 0,425 |
+| Afecto positivo | 0,6967 | 84,31 % | 84,82 % | 0,545 |
+| Depresion, desesperanza y tristeza | 0,6990 | 83,71 % | 84,31 % | 0,560 |
+| Autoestima | 0,7085 | 82,65 % | 84,21 % | 0,680 |
+| Media del sistema | 0,7196 | 84,37 % | 85,02 % | — |
 
-Comparación declarada por el autor frente al modelo base `flightmaestro`: 80,34% de precisión binaria (solo 2 clases) frente al 85,02% binario y 0,7196 ternario de MotivBot v13 Ultra, con una mejora neta de +4,68% de precisión absoluta. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, lo cual es esperable al tratarse de un clasificador clínico y no de un modelo generativo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no son aplicables a un clasificador clínico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Un backbone `xlm-roberta-base` en FP32 ocupa aproximadamente 1,1 GB; el ensemble de 5 folds con adaptadores y cabeceras multiplica esa cifra, y el repo de 5,7 GB sugiere que la inferencia completa requiere varios GB de VRAM (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no especificadas. Por tamaño, una GPU consumer con 8-16 GB (RTX 3060, RTX 4070, RTX 4090) debería poder alojar el ensemble en FP16, aunque no hay confirmación oficial.
-- Cabe en GPU consumer: probablemente sí, en función de la cuantización y de si se carga el ensemble completo o un solo fold, pero no se aporta confirmación.
-- Opciones de despliegue: el autor proporciona `predictor.py` con la clase `MotivBotUltraPredictor`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos generativos, no aplicables directamente a este clasificador).
+- VRAM estimada para inferencia: no disponible de forma explícita; un backbone `xlm-roberta-base` en FP16 requiere aproximadamente 0,6 GB, pero el ensemble de 5 folds y los adaptadores elevan el consumo (el repo de 5,7 GB sugiere varios GB en memoria si se cargan todos los folds).
+- GPU recomendadas: no especificadas. Por tamaño del backbone, una GPU consumer (RTX 3060 12 GB, RTX 4090) sería suficiente para un fold en FP16; para el ensemble completo se recomienda al menos 16-24 GB.
+- Cabe en GPU consumer: probablemente sí para un único fold; el ensemble completo requiere verificación empírica (no confirmado).
+- Opciones de despliegue: el repositorio incluye `predictor.py` con la clase `MotivBotUltraPredictor`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no es un modelo generativo, por lo que estos motores no aplican directamente).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MotivBot v13 Ultra | No disponible (ensemble sobre xlm-roberta-base) | No disponible | Macro-F1 ternario 0,7196; precisión binaria 85,02% | MIT | Hugging Face |
-| `flightmaestro` (baseline citado por el autor) | No disponible | No disponible | 80,34% precisión binaria | No disponible | No disponible |
-| `xlm-roberta-base` (backbone sin fine-tuning) | ~278M | 512 tokens | No disponible para esta tarea | MIT | Hugging Face |
+| MotivBot v13 Ultra | No disponible (ensemble sobre ~278M) | No disponible (backbone 512) | Clasificacion clinica multi-tarea tr/fa | MIT | Hugging Face |
+| `flightmaestro` (baseline citado) | No disponible | No disponible | Clasificacion binaria de salud mental | No disponible | No disponible |
+| `xlm-roberta-base` (backbone) | ~278M | 512 tokens | Representacion multilingue general | MIT | Hugging Face |
 
-No se dispone de información sobre otros clasificadores clínicos multilingües comparables en turco y persa en la documentación proporcionada. La comparativa con `flightmaestro` procede únicamente de la model card del autor y no ha sido verificada de forma independiente.
+No se dispone de información sobre otros clasificadores clínicos comparables en la documentación proporcionada; la comparativa se limita al baseline mencionado por el autor y al backbone subyacente.
 
 ## Limitaciones y advertencias
 
-- Las métricas reportadas (Macro-F1 ternario de 0,7196, precisión del 85,02%) proceden exclusivamente de la model card del autor y no han sido replicadas por terceros.
-- El modelo no es una herramienta diagnóstica: clasifica dimensiones clínicas a partir de narrativas y puntuaciones psicométricas, pero no sustituye la evaluación de un profesional de salud mental.
-- Cobertura lingüística limitada a turco y persa; no se declara soporte para otras lenguas, incluido el castellano.
-- Riesgo de sesgo derivado de la composición del dataset de entrenamiento, que no se detalla en la información disponible (posible infrarrepresentación de ciertos grupos demográficos, edades o géneros).
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en textos ambiguos, irónicos o con vocabulario clínico atípico.
-- El uso de variables tabulares (edad, género, PHQ-9, RSES) como entrada implica que el sistema depende de que esas puntuaciones estén disponibles y sean fiables; su ausencia o error degrada la predicción.
-- Aunque la licencia es MIT, el uso en producción sanitaria exige validación local, cumplimiento normativo (RGPD, normativa sanitaria) y supervisión humana.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- No se especifican los formatos de pesos ni los requisitos de hardware, lo que dificulta la reproducibilidad del despliegue.
+- Modelo de clasificación, no generativo: no puede mantener conversaciones ni generar texto; su uso se restringe a etiquetado.
+- Dominio clínico sensible: las predicciones no constituyen diagnóstico médico y requieren supervisión profesional cualificada.
+- Cobertura lingüística limitada a turco y persa; el rendimiento en otros idiomas no está validado.
+- Riesgo de sesgo demográfico y cultural: el entrenamiento se basa en cohortes clínicas concretas cuya composición no se detalla.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos/negativos en la clasificación, con implicaciones éticas en contextos de triaje.
+- Longitud de contexto limitada por el backbone (512 tokens), lo que puede truncar narrativas largas.
+- El repositorio tiene 0 descargas y 0 likes, sin validación externa independiente; los benchmarks son autoinformados por el autor.
+- La licencia MIT permite uso comercial, pero la naturaleza clínica del modelo exige cumplimiento normativo (RGPD, regulación de dispositivos médicos) que la licencia no cubre.
+- No se documentan formatos de pesos ni procesos de cuantización, lo que dificulta la reproducibilidad del despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/amirbhat/motivbot-multilingual-v13-final
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

@@ -2,93 +2,95 @@
 
 ## Resumen
 
-TEA-ASR-1.1-mlx-q8 es una cuantizacion de 8 bits en formato MLX del modelo de reconocimiento automatico del habla TEA-ASR-1.1, desarrollado originalmente por JacobLinCool. Se trata de una adaptacion al mandarin de Taiwan (con salida en chino tradicional) del modelo Qwen3-ASR-1.7B de Alibaba Cloud. Esta version concreta la publica el usuario Maxkuo para su uso en Apple Silicon mediante la libreria mlx-qwen3-asr, con el objetivo de reducir el peso del checkpoint y permitir inferencia local en equipos Mac.
+TEA-ASR-1.1-mlx-q8 es una conversión cuantizada a 8 bits del modelo de reconocimiento automático del habla TEA-ASR-1.1, adaptado del Qwen3-ASR-1.7B para mandarín de Taiwán y chino tradicional. El autor de esta conversión es Maxkuo, y el modelo base lo desarrollan los contribuyentes de TEA-ASR. Resuelve el problema de transcribir audio en mandarín taiwanés con salida en caracteres tradicionales, algo que el Qwen3-ASR original no cubre de forma nativa.
 
-El modelo resuelve la transcripcion de audio a texto en chino (con enfasis en mandarin de Taiwan y escritura en caracteres tradicionales) e ingles. Frente al Qwen3-ASR original, TEA-ASR incorpora una reescritura de 12.379 tokens de caracteres simplificados a tradicional, lo que lo hace adecuado para flujos de trabajo que requieren salida en chino tradicional sin postprocesado externo.
+La relevancia de esta copia concreta es práctica: está empaquetada en formato MLX para ejecutarse en Apple Silicon mediante la librería mlx-qwen3-asr 0.4.4, con cuantización de 8 bits y group size 64 aplicada tanto al codificador de audio como al decodificador de texto. El repositorio ocupa 2,2 GB y el archivo de pesos ronda los 2,17 GB, lo que permite inferencia local en un Mac sin depender de GPU dedicadas.
 
-Esta variante cuantizada ocupa 2,2 GB en el repositorio y esta pensada para ejecutarse en macOS sobre chips Apple M-series, no para GPU NVIDIA ni para despliegues en servidor convencionales. Su relevancia es practica: permite ASR bilingue chino/ingles en local en un Mac sin depender de servicios en la nube.
+Arquitectura, tamaño exacto de parámetros y longitud de contexto no se detallan en la información disponible; se sabe que deriva de Qwen3-ASR-1.7B, por lo que la variante original ronda los 1.700 millones de parámetros. La licencia es CC BY-SA 4.0, elegida por el conversor para cubrir la lectura estricta del share-alike del dataset ASCEND empleado en el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR (encoder de audio + decoder de texto tipo transformer), adaptada a mandarin de Taiwan |
-| Parametros totales | 1,7 B (heredados de Qwen3-ASR-1.7B; no se detalla el desglose encoder/decoder) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | derivada de Qwen3-ASR-1.7B (codificador de audio + decodificador de texto); detalles no disponibles |
+| Parametros totales | no disponible con exactitud; el modelo base es Qwen3-ASR-1.7B |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits, group size 64, encoder de audio tambien a 8 bits |
-| Idiomas soportados | chino (mandarin de Taiwan, salida en tradicional) e ingles |
-| Licencia | MIT (adaptacion TEA-ASR); pesos base Qwen3-ASR bajo Apache 2.0 |
-| Formato de pesos | safetensors (MLX), mas vocab.json y merges.txt |
-| Libreria de inferencia | mlx-qwen3-asr 0.4.4 sobre mlx 0.32.4 |
-| Tamano del repositorio | 2,2 GB |
-| Revision base | bda08df76d4fd6b487b4a1dd7f0bddf8541696f8 de JacobLinCool/TEA-ASR-1.1 |
+| Tipos de cuantizacion | 8 bits, group size 64, encoder_bits 8 (Linear y Embedding de codificador y decodificador) |
+| Idiomas soportados | zh (mandarín de Taiwán, salida en chino tradicional), en |
+| Licencia | CC BY-SA 4.0 (copia convertida); upstream TEA-ASR MIT; pesos Qwen3-ASR Apache 2.0 |
+| Formato de pesos | safetensors (MLX), con vocab.json y merges.txt |
+| Libreria | mlx |
+| Tamano del repo | 2,2 GB |
+| Revision base fijada | bda08df76d4fd6b487b4a1dd7f0bddf8541696f8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-ASR-1.7B, una arquitectura de reconocimiento del habla compuesta por un encoder de audio y un decoder de texto de tipo transformer. TEA-ASR-1.1 es una adaptacion de ese checkpoint al mandarin de Taiwan: reescribe 12.379 tokens de caracteres simplificados como chino tradicional y marca 1.161 de ellos con un caracter de uso privado (U+E000-U+F8FF) que el tokenizer original elimina en su paso de decodificacion. No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la adaptacion.
+El modelo es una adaptación de Qwen3-ASR-1.7B, un sistema de reconocimiento automático del habla compuesto por un codificador de audio y un decodificador de texto de tipo transformer. TEA-ASR-1.1 reescribe 12.379 tokens de caracteres simplificados como chino tradicional y marca 1.161 de ellos con un carácter de uso privado al final; esa marca se elimina en el decodificador del tokenizer.json original mediante un paso Replace, pero mlx-qwen3-asr decodifica desde vocab.json y no aplica esa limpieza, por lo que el usuario debe filtrar el rango U+E000 a U+F8FF.
 
-Esta variante concreta no reentrena nada: solo cuantiza. Todos los modulos `Linear` y `Embedding` del encoder de audio y del decoder de texto se convierten a 8 bits con group size 64 mediante `mlx_qwen3_asr.convert.quantize_model`, y los pesos se guardan con `mx.save_safetensors`. El `lm_head` esta atado a la embedding de tokens y no se almacena; el loader lo vuelve a atar en tiempo de carga. Los ficheros `vocab.json` y `merges.txt` se generan a partir del `tokenizer.json` propio de TEA-ASR, por lo que no son intercambiables con los del Qwen3-ASR estandar. La receta de conversion es la misma que la de `moona3k/mlx-qwen3-asr-1.7b-8bit`.
+La conversión no modifica el modelo más allá de la cuantización y del formato del tokenizer. Los pesos se cargan con `load_model(dir, dtype=mx.float16)`, se cuantizan con `quantize_model(model, bits=8, group_size=64, encoder_bits=8)` y se guardan con `mx.save_safetensors`; `lm_head` está atado al embedding de tokens y no se almacena, el cargador lo vuelve a atar. El vocabulario y los merges se generan a partir del tokenizer.json de TEA-ASR, por lo que no deben sustituirse por los de Qwen. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; la model card menciona el split de entrenamiento ASCEND entre los datos usados.
 
 ## Capacidades
 
-- Transcripcion de voz a texto (ASR) en mandarin de Taiwan e ingles.
-- Salida en chino tradicional, con reescritura interna de tokens simplificados.
-- Procesamiento de audio con encoder dedicado y decoder de texto autorregresivo.
-- Soporte de seleccion de idioma en la llamada de transcripcion (`language="Chinese"`).
-- Inferencia local en Apple Silicon mediante MLX.
-- No se documentan capacidades de tool calling, agentes, vision, audio generation ni modo thinking.
-- Capacidades multilingues limitadas a los dos idiomas declarados (zh, en).
+- Reconocimiento automático del habla (transcripción de audio a texto).
+- Salida en chino tradicional para mandarín de Taiwán, con reescritura de caracteres simplificados a tradicionales.
+- Transcripción en inglés además de chino.
+- Ejecución local en Apple Silicon mediante MLX y la librería mlx-qwen3-asr.
+- Cuantización de 8 bits que reduce el peso en disco y memoria frente al modelo en punto flotante.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio de salida, modo thinking ni multilingüismo más allá de zh y en.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en mandarin de Taiwan: el modelo genera directamente caracteres tradicionales, lo que evita un paso posterior de conversion simplificado-tradicional en actas y notas.
-- Subtitulado de contenido audiovisual en chino tradicional: al estar cuantizado a 8 bits y ocupar unos 2,2 GB, puede ejecutarse en un Mac portatil para generar subtitulos sin subir el audio a la nube.
-- Dictado local en aplicaciones de escritorio para macOS: la integracion via mlx-qwen3-asr permite invocar la transcripcion desde una app nativa en Apple Silicon con latencia baja y sin conexion.
-- Prototipado de asistentes de voz bilingues chino/ingles: el soporte de ambos idiomas en un mismo checkpoint simplifica pipelines que alternan idioma en una conversacion.
-- Investigacion en ASR para variedades del chino: sirve como referencia cuantizada para comparar el comportamiento de Qwen3-ASR frente a adaptaciones regionales sin necesidad de GPU dedicada.
-- Procesamiento por lotes de archivos de audio en un Mac: el formato MLX y el peso reducido permiten transcribir colecciones de grabaciones en local con un consumo de memoria moderado.
-- Evaluacion de tecnicas de cuantizacion: al publicarse la receta exacta (bits, group size, encoder_bits) y los hashes SHA-256 de cada fichero, es util para reproducir experimentos de cuantizacion MLX sobre modelos ASR.
+- Transcripción de reuniones y entrevistas en mandarín taiwanés: el modelo convierte audio a texto en chino tradicional, adecuado para actas y subtítulos dirigidos a lectores de Taiwán.
+- Subtitulado de vídeo y pódcast: integrado en un flujo local en Mac, genera transcripciones que luego se sincronizan con la pista de audio.
+- Aplicaciones de accesibilidad en macOS: dictado en tiempo real o diferido para usuarios que hablan mandarín de Taiwán, ejecutándose en el propio equipo sin enviar audio a la nube.
+- Archivado y búsqueda de material audiovisual: transcripción por lotes de grabaciones para indexar contenido y permitir búsqueda por texto.
+- Prototipado de asistentes de voz: sirve como capa ASR en un pipeline local de un asistente conversacional en chino tradicional, combinado con un LLM posterior.
+- Investigación en lingüística computacional: corpus de audio en mandarín taiwanés transcrito con salida tradicional para estudios de variación léxica y ortográfica.
+- Evaluación de cuantización: referencia práctica para medir la pérdida de precisión de un ASR de 8 bits frente a su versión completa en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de WER, CER ni comparaciones cuantitativas con otros modelos; remite a la model card del modelo base para precision y limitaciones.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a la del modelo upstream para precisión y limitaciones, pero no incluye cifras de WER ni comparativas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint pesa aproximadamente 2,17 GB (`weights.safetensors`), por lo que se necesita al menos ese espacio mas el overhead de activaciones y del runtime MLX; en la practica, un Mac con 8 GB o mas de memoria unificada deberia poder cargarlo.
-- GPU recomendadas: exclusivamente Apple Silicon (el autor lo convirtio y probo en un Apple M5 con macOS). No esta pensado para CUDA.
-- Cabe en GPU de consumo: si, en equipos Apple M-series; no se ha validado en GPUs NVIDIA consumer.
-- Opciones de despliegue: mlx-qwen3-asr 0.4.4 sobre mlx 0.32.4 con Python 3.12. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: el archivo de pesos ocupa unos 2,17 GB, por lo que la inferencia en 8 bits requiere del orden de 2 a 3 GB de memoria, más el sobrecoste de activaciones y del codificador de audio.
+- Hardware objetivo: Apple Silicon; la conversión se generó y probó en macOS sobre un Apple M5.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por esta conversión MLX; para CUDA habría que usar los pesos originales de TEA-ASR o Qwen3-ASR.
+- Cabe en equipos consumer Apple con memoria unificada de 8 GB o superior, aunque no se especifica un mínimo oficial.
+- Despliegue: librería mlx-qwen3-asr 0.4.4 con mlx 0.32.4 y Python 3.12. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / plataforma |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| TEA-ASR-1.1-mlx-q8 (este) | 1,7 B | no disponible | zh (Taiwan, tradicional), en | MIT (base Apache 2.0) | MLX 8 bits, Apple Silicon |
-| JacobLinCool/TEA-ASR-1.1 | 1,7 B | no disponible | zh (Taiwan, tradicional), en | MIT (base Apache 2.0) | safetensors sin cuantizar |
-| moona3k/mlx-qwen3-asr-1.7b-8bit | 1,7 B | no disponible | zh, en (Qwen3-ASR estandar) | Apache 2.0 | MLX 8 bits, Apple Silicon |
-| Qwen/Qwen3-ASR-1.7B | 1,7 B | no disponible | zh, en y otros segun model card original | Apache 2.0 | safetensors |
+| TEA-ASR-1.1-mlx-q8 (esta ficha) | base 1.7B, cuantizado 8 bits | no disponible | zh (Taiwán), en | CC BY-SA 4.0 | safetensors MLX |
+| JacobLinCool/TEA-ASR-1.1 | base 1.7B, punto flotante | no disponible | zh (Taiwán), en | MIT (adaptación) | safetensors |
+| Qwen/Qwen3-ASR-1.7B | 1.7B | no disponible | no disponible en esta ficha | Apache 2.0 | safetensors |
+| moona3k/mlx-qwen3-asr-1.7b-8bit | 1.7B, 8 bits | no disponible | no disponible | Apache 2.0 (derivada) | safetensors MLX |
 
-La diferencia principal frente a las alternativas es la salida en chino tradicional y la adaptacion al mandarin de Taiwan, ausentes en el Qwen3-ASR estandar. No se dispone de datos de rendimiento comparativo para establecer diferencias de precision entre ellos.
+La diferencia principal frente a las alternativas es la adaptación al mandarín de Taiwán con salida en tradicional y el empaquetado MLX de 8 bits; el resto de datos comparativos no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre chino (mandarin de Taiwan) e ingles; no se declaran otros idiomas.
-- La cuantizacion a 8 bits puede degradar ligeramente la precision respecto al checkpoint original, aunque no se aportan mediciones.
-- El decoder de mlx-qwen3-asr no aplica el paso `Replace` del `tokenizer.json` original, por lo que pueden aparecer caracteres de uso privado (U+E000-U+F8FF) en la salida; es necesario eliminarlos con una expresion regular como se indica en la model card.
-- No se deben sustituir `vocab.json` ni `merges.txt` por los del Qwen3-ASR estandar: son especificos de TEA-ASR.
-- Riesgo de alucinacion y de errores de transcripcion inherente a los modelos ASR; no se documentan tasas de error.
-- Sesgos: no se documentan sesgos conocidos, pero al derivar de un modelo entrenado predominantemente con datos en chino e ingles, el rendimiento fuera de esos registros puede degradarse.
-- Licencia: la adaptacion TEA-ASR es MIT, pero los pesos base Qwen3-ASR de Alibaba Cloud siguen sujetos a Apache 2.0 y a sus terminos de atribucion; conviene revisarlos antes de un uso comercial.
-- Dependencia de plataforma: requiere Apple Silicon y MLX; no es portable a CUDA sin conversion adicional.
-- Modelo de nicho con 25 descargas y sin likes en el momento de la consulta; no hay validacion comunitaria amplia.
+- El texto decodificado puede contener caracteres de uso privado (U+E000 a U+F8FF) que hay que filtrar; si no se limpian, aparecen en la salida.
+- No se deben sustituir vocab.json ni merges.txt por los de Qwen, ya que el vocabulario de TEA-ASR difiere y la transcripción se corrompería.
+- Solo cubre chino (mandarín de Taiwán) e inglés; otros idiomas no están soportados.
+- La cuantización de 8 bits puede degradar la precisión frente al modelo en punto flotante; no hay cifras de WER publicadas para cuantificar la pérdida.
+- Riesgo de alucinación y de errores en audio con ruido, acentos no taiwaneses o solapamiento de hablantes; no se detallan en la información disponible.
+- Licencia CC BY-SA 4.0 en esta copia: impone atribución y compartir bajo la misma licencia las obras derivadas; conviene revisar las implicaciones para uso comercial.
+- La licencia del upstream es MIT y la de los pesos Qwen3-ASR es Apache 2.0; la cadena de licencias debe respetarse en su conjunto.
+- Dependencia estricta de MLX y Apple Silicon; no es portable a CUDA sin reconvertir.
+- Repositorio con muy pocas descargas y sin likes, lo que sugiere poca validación comunitaria; el autor indica que la copia está fijada por revisión para una app personal de Mac.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Maxkuo/TEA-ASR-1.1-mlx-q8
 - Modelo base: https://huggingface.co/JacobLinCool/TEA-ASR-1.1
-- Qwen3-ASR-1.7B original: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Libreria de inferencia mlx-qwen3-asr: https://github.com/moona3k/mlx-qwen3-asr
-- Receta de cuantizacion de referencia: https://huggingface.co/moona3k/mlx-qwen3-asr-1.7b-8bit
+- Pesos originales Qwen3-ASR: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Librería mlx-qwen3-asr: https://github.com/moona3k/mlx-qwen3-asr
+- Cuantización de referencia: https://huggingface.co/moona3k/mlx-qwen3-asr-1.7b-8bit
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,94 +2,80 @@
 
 ## Resumen
 
-`nerdyoutlier/Industrial_Surface_Defect_Inspection` no es un modelo fundacional ni un modelo de lenguaje: es un repositorio que empaqueta un pipeline completo de visión por computador para la detección y localización automática de defectos superficiales en componentes industriales. El autor lo publica como proyecto reproducible (estructura de carpetas, notebook de exploración, módulos de validación, preprocesado, clasificación y localización) sobre la categoría `metal_nut` del conjunto de datos MVTec AD, referencia habitual en la literatura de detección de anomalías industriales.
+Industrial Surface Defect Inspection es un repositorio de Hugging Face publicado por el usuario nerdyoutlier que contiene un pipeline de visión por computador de extremo a extremo para la detección y localización automática de defectos superficiales en componentes industriales. El proyecto se apoya en el conjunto de datos MVTec AD, concretamente en la categoría `metal_nut`, un benchmark estándar de detección de anomalías no supervisada en inspección industrial.
 
-El problema que aborda es el control de calidad visual en línea de producción: decidir si una pieza es correcta o defectuosa y, cuando lo es, señalar en qué región de la imagen se localiza el defecto mediante máscaras. El repositorio incluye además un `app.py` con `sdk: gradio` en los metadatos de la model card, lo que apunta a una demo interactiva desplegable, aunque la información disponible no confirma una URL de Space activa.
+El repositorio no distribuye pesos de un modelo de lenguaje ni de un modelo fundacional preentrenado: su contenido es código fuente (módulos de validación de datos, preprocesado, clasificación y localización), un cuaderno de exploración del dataset y una aplicación Gradio para demostración. El tamaño del repositorio es de aproximadamente 0,2 GB y la licencia declarada es MIT.
 
-Es relevante ahora por dos motivos. Primero, la inspección visual automatizada es uno de los casos de uso industriales donde los enfoques de *anomaly detection* con pocos ejemplos normales evitan la necesidad de etiquetar defectos raros. Segundo, el repositorio se publica bajo licencia MIT, lo que permite reutilización comercial del código, algo poco habitual en herramientas industriales. Ahora bien, la información disponible no incluye arquitectura del detector, número de parámetros, resolución de entrada ni resultados numéricos: cero descargas y cero likes en el momento de la consulta indican un proyecto reciente y sin validación externa.
+Su relevancia radica en que ilustra un flujo completo y reproducible de inspección visual industrial: descarga y validación del dataset, análisis de tipos de defecto y máscaras de verdad terreno, entrenamiento e inferencia de clasificación y localización. No obstante, al tratarse de un proyecto incipiente sin descargas ni likes, la información técnica disponible en la model card es limitada y no incluye detalles sobre la arquitectura concreta del detector ni métricas de rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline de deteccion de anomalias por vision; el detector subyacente no se especifica en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto); resolucion de entrada no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (no es un modelo linguistico); documentacion en ingles |
+| Arquitectura | No disponible (pipeline de detección de anomalías; no se especifica el modelo concreto) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (tarea de visión, no lingüística) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio de 0.2 GB incluye codigo, notebook y utilidades; no se declara publicacion de pesos entrenados) |
-
-Metadatos adicionales: ID `nerdyoutlier/Industrial_Surface_Defect_Inspection`, tamano del repositorio 0.2 GB, creado el 2026-10-26 y actualizado el 2026-10-26, 0 descargas y 0 likes, *pipeline* no declarado en Hugging Face. Etiquetas: `anomaly-detection`, `computer-vision`, `industrial-inspection`, `license:mit`, `region:us`.
+| Formato de pesos | No disponible (el repositorio contiene código y estructura de proyecto, no pesos publicados) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe la organizacion del codigo, no la arquitectura del detector. Los modulos declarados son `src/data_validation.py` (comprobacion de integridad del conjunto de datos), `src/preprocessing.py` (transformaciones previas), `src/classification.py` (decision correcto/defectuoso) y `src/localization.py` (generacion de mapas o mascaras de defecto). El flujo de trabajo propuesto es: exploracion en `notebooks/01_dataset_exploration.ipynb` para analizar tipos de defecto y mascaras de *ground truth*, validacion del dataset y, por ultimo, entrenamiento e inferencia con los modulos de `src/`. Tambien se incluye un `requirements.txt` con dependencias, cuyo contenido no esta disponible en la informacion proporcionada.
+La model card describe un pipeline modular organizado en `src/` con cuatro componentes: `data_validation.py` (comprobación de integridad del dataset), `preprocessing.py` (preprocesado de imágenes), `classification.py` (clasificación de defectos) y `localization.py` (localización mediante máscaras). El flujo de trabajo propuesto incluye exploración del dataset en un cuaderno Jupyter, validación de datos, y entrenamiento e inferencia con los módulos citados.
 
-En cuanto a datos de entrenamiento, el unico conjunto mencionado es MVTec AD, categoria `metal_nut`, con la division estandar `train/good` (solo muestras correctas), `test/good` y `test/<defecto>`, mas `ground_truth/` con mascaras de segmentacion. No se indica el numero de imagenes usadas, la resolucion de entrada, si se aplica aumento de datos, ni si el detector se entrena desde cero o se parte de un *backbone* preentrenado. Tampoco se documentan innovaciones tecnicas concretas (por ejemplo, memoria de caracteristicas tipo PatchCore, modelado de distribucion gaussiana tipo PaDiM o destilacion de caracteristicas tipo FastFlow): la model card es funcional y no entra en detalles de metodo, por lo que cualquier atribucion de tecnica seria especulativa.
+No se especifica en la información disponible qué arquitectura de red se emplea para la clasificación ni para la localización (por ejemplo, autoencoders, modelos basados en embeddings de características preentrenados tipo PatchCore o PaDiM, o segmentadores). Tampoco se detallan el número de imágenes de entrenamiento, la composición exacta del dataset más allá de la categoría `metal_nut` de MVTec AD, ni si se aplican técnicas de aumento de datos, validación cruzada o ajuste de hiperparámetros. No hay información sobre el uso de RLHF, DPO ni innovaciones técnicas destacables.
 
 ## Capacidades
 
-- Deteccion de anomalias binaria por imagen: clasificacion correcto/defectuoso sobre componentes metalicos, segun la estructura `good` / defectos del conjunto de datos.
-- Localizacion del defecto: el modulo `src/localization.py` y la carpeta `ground_truth/` indican generacion y evaluacion de mapas o mascaras de region defectuosa, no solo una etiqueta global.
-- Validacion de datos: `src/data_validation.py` comprueba la integridad del conjunto antes de entrenar o inferir, lo que facilita la reproducibilidad.
-- Preprocesado encapsulado en `src/preprocessing.py`, reutilizable para otras categorias del mismo dataset.
-- Exploracion asistida: notebook para analizar tipos de defecto y visualizar mascaras.
-- Demo interactiva: la model card declara `sdk: gradio` y `app_file: app.py`, lo que permite exponer el pipeline como aplicacion web.
-- Sin soporte de *tool calling*, agentes, razonamiento multi-paso, generacion de texto, vision general (VQA, captioning) ni capacidades multilingues: es un pipeline especializado de vision industrial, no un modelo generativo.
+- Detección de anomalías superficiales en imágenes de componentes industriales (categoría `metal_nut` de MVTec AD).
+- Clasificación de imágenes como correctas o defectuosas mediante el módulo `classification.py`.
+- Localización de defectos mediante mapas o máscaras generadas por `localization.py`.
+- Validación de integridad del dataset de entrada con `data_validation.py`.
+- Preprocesado de imágenes configurable en `preprocessing.py`.
+- Demostración interactiva mediante una aplicación Gradio (`app.py`).
+- Exploración y análisis del dataset a través de un cuaderno Jupyter.
+- Soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües, visión generativa, audio o modo thinking: no disponible (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Control de calidad en linea de fabricacion de tuercas y piezas metalicas: el pipeline clasifica cada imagen capturada por la camara de inspeccion como correcta o defectuosa y puede descartar la pieza mediante un actuador, sustituyendo la revision visual manual en turnos completos.
-- Localizacion del defecto para analisis de causa raiz: al generar mapas de region defectuosa, el equipo de procesos puede correlacionar la posicion del defecto con el utillaje o el paso de mecanizado concreto que lo provoca.
-- Preetiquetado de nuevos lotes de imagenes: usar el detector como primer paso de anotacion y reservar la revision humana para los casos dudosos, reduciendo el coste de construir un dataset propio etiquetado.
-- Transferencia a otras categorias de MVTec AD (tornillos, cables, transistores, cuero): la separacion modular entre preprocesado, clasificacion y localizacion permite sustituir el directorio de datos y reentrenar sin reescribir el codigo.
-- Demo para validacion con stakeholders de planta: el `app.py` con Gradio permite subir una imagen y ver el veredicto y la region marcada, util en reuniones de viabilidad antes de invertir en integracion.
-- Integracion en sistemas MES/SCADA como servicio de inspeccion: el codigo es invocable desde Python, por lo que puede envolverse en una API interna que registre veredictos y estadisticas de defectos por lote.
-- Formacion y prototipado academico: repositorio pequeno (0.2 GB) y licencia MIT que lo hacen apto como base docente para practicas de deteccion de anomalias industriales.
+- Inspección de roscas y tuercas metálicas en línea de producción: el pipeline se entrenaría con imágenes correctas de la categoría `metal_nut` y clasificaría piezas nuevas como conformes o defectuosas, señalando la región del defecto mediante el módulo de localización.
+- Control de calidad previo al ensamblaje: integración del módulo de clasificación en una estación de visión para descartar componentes con abolladuras, arañazos o deformaciones antes de que entren en la cadena de montaje.
+- Prototipado rápido de sistemas de inspección: el repositorio sirve como plantilla reproducible (validación, preprocesado, clasificación y localización) para adaptar el flujo a otras categorías de MVTec AD o a datasets propios.
+- Demostración interactiva para stakeholders: la aplicación Gradio permite cargar imágenes y visualizar el resultado de la inspección sin necesidad de escribir código, útil en presentaciones técnicas o validación con operarios.
+- Investigación en detección de anomalías no supervisada: el cuaderno de exploración y la estructura modular facilitan experimentar con distintos enfoques de clasificación y localización sobre el mismo dataset de referencia.
+- Formación y docencia: el proyecto ejemplifica un caso completo de visión industrial con separación clara de responsabilidades (datos, preprocesado, modelo, localización), adecuado para cursos de visión por computador aplicada.
+- Auditoría de calidad de datos: el módulo `data_validation.py` puede reutilizarse para verificar la integridad de lotes de imágenes antes de reentrenar el sistema en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de deteccion (AUROC por imagen, AUROC por pixel, PRO), ni matrices de confusion, ni comparaciones con lineas base. Tampoco se aportan tiempos de inferencia ni tasas de falsos positivos/negativos, datos criticos en un contexto industrial donde el coste de cada tipo de error es asimetrico.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se han publicado requisitos de hardware ni mediciones de rendimiento en la informacion disponible. Las siguientes indicaciones son orientativas y genericas para pipelines de vision de este tipo, no datos del repositorio:
-
-- VRAM: no disponible. Depende por completo del detector subyacente, que la model card no identifica; un detector ligero basado en caracteristicas de un *backbone* convolucional puede requerir pocos GB, mientras que uno con memoria de caracteristicas densa crece con el numero de imagenes de referencia.
-- GPU recomendadas: no disponible. El repositorio no declara requisitos de CUDA ni GPU objetivo.
-- GPU de consumo: no confirmado; el tamano del repositorio (0.2 GB) sugiere que no se distribuyen pesos de un modelo de gran tamano, lo que es compatible con despliegue en GPU de consumo, pero es una inferencia, no un dato declarado.
-- Opciones de despliegue: Gradio (`app.py`, `sdk_version: 6.30.0` declarado) y ejecucion directa con Python e `pip install -r requirements.txt`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no se especifica el modelo concreto ni su tamaño).
+- GPU recomendadas: no disponible; al tratarse de un pipeline de visión sobre imágenes de tamaño moderado (MVTec AD), es probable que funcione en GPU de gama media, pero no se confirma en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; no se indica si cabe en tarjetas como RTX 3060, RTX 4090 u otras.
+- Opciones de despliegue: aplicación Gradio (`app.py`) incluida en el repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de pipeline).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento del repositorio que permitan una comparacion cuantitativa. La siguiente tabla es orientativa y se limita a aspectos de tipo, licencia y disponibilidad; las celdas de rendimiento se marcan como no disponibles para este proyecto.
-
-| Alternativa | Enfoque | Parametros / contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Este repositorio (`nerdyoutlier`) | Pipeline de deteccion y localizacion sobre MVTec AD `metal_nut` | no disponible | MIT | Codigo y notebook; sin pesos publicados declarados; 0 descargas |
-| Anomalib (Intel) | Biblioteca de deteccion de anomalias con multiples algoritmos | no disponible | Apache-2.0 | Ecosistema amplio, soporte de varias categorias y exportacion |
-| Implementaciones de PatchCore | Deteccion basada en memoria de caracteristicas con *backbone* preentrenado | no disponible | habitualmente MIT/Apache-2.0 segun implementacion | Buena referencia en MVTec AD, requiere gestion de memoria de caracteristicas |
-| Implementaciones de PaDiM | Modelado estadistico por parches con Gaussianas | no disponible | habitualmente MIT/Apache-2.0 segun implementacion | Enfoque mas ligero, sin memoria de caracteristicas |
-| FastFlow | Estimacion de densidad en el espacio de caracteristicas | no disponible | habitualmente Apache-2.0 segun implementacion | Normalizing flows 2D sobre caracteristicas preentrenadas |
-
-No se dispone de datos para afirmar cual de estas alternativas ofrece mejor AUROC en `metal_nut`, ni si este repositorio reutiliza alguna de ellas.
+No disponible. La información proporcionada no incluye detalles sobre la arquitectura ni métricas que permitan comparar este pipeline con alternativas como PatchCore, PaDiM, FastFlow o modelos de segmentación supervisada sobre MVTec AD.
 
 ## Limitaciones y advertencias
 
-- Alcance limitado a una unica categoria: la model card solo menciona `metal_nut` de MVTec AD. No hay evidencia de que el pipeline funcione en otras texturas, iluminaciones o tipos de pieza sin reentrenar.
-- Sin validacion externa: cero descargas y cero likes, sin metricas publicadas ni comparaciones con lineas base. No se puede recomendar para produccion sin una evaluacion propia previa.
-- Arquitectura y detector no documentados: la model card describe estructura de carpetas y flujo de trabajo, no el algoritmo. Esto dificulta la auditoria tecnica, la estimacion de recursos y la reproducibilidad del resultado.
-- Ausencia de pesos: no se declara la publicacion de un modelo entrenado; quien quiera usarlo debe entrenarlo con el dataset, lo que implica descargar MVTec AD y respetar su propia licencia, distinta de la MIT del codigo.
-- Riesgo de falsos negativos y positivos no cuantificado: en inspeccion industrial, un defecto escapado tiene coste distinto a un descarte erroneo; sin matriz de confusion ni umbrales documentados no es posible calibrar el sistema.
-- Sensibilidad esperada a cambios de dominio (iluminacion, angulo de camara, lubricante, variaciones de lote) no evaluada en la informacion disponible.
-- La licencia MIT cubre el codigo del repositorio; no se pronuncia sobre los datos de entrenamiento ni sobre posibles patentes de terceros en los metodos empleados.
-- Sin soporte linguistico ni de texto: no debe evaluarse como modelo conversacional; las secciones de la ficha relativas a contexto, cuantizacion o idiomas no aplican.
-- Fecha de creacion y actualizacion muy proximas (mismo dia), lo que sugiere un estado embrionario del proyecto y posibles cambios en la API de los modulos.
+- El repositorio no publica pesos entrenados; solo contiene código y estructura de proyecto, por lo que no puede usarse directamente como modelo listo para inferencia.
+- La model card no detalla la arquitectura del clasificador ni del localizador, lo que dificulta evaluar su idoneidad técnica y reproducir resultados.
+- El pipeline está diseñado y validado únicamente sobre la categoría `metal_nut` de MVTec AD; su generalización a otras categorías o a imágenes industriales reales no está demostrada.
+- No se han publicado métricas de rendimiento (precisión, recall, AUROC, IoU de localización), por lo que no es posible valorar su calidad frente a alternativas del estado del arte.
+- Riesgo de sobreajuste al dataset de referencia: al no documentarse la estrategia de validación ni el número de imágenes, no puede descartarse un ajuste excesivo a las condiciones de MVTec AD.
+- Sesgos conocidos: no disponibles; en visión industrial, el sesgo vendría determinado por la distribución de imágenes de entrenamiento (iluminación, ángulo de cámara, tipo de pieza), no documentada.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; conviene revisar las licencias de las dependencias de `requirements.txt` y del propio dataset MVTec AD antes de un despliegue comercial.
+- Proyecto sin descargas ni interacción de la comunidad (0 descargas, 0 likes), lo que sugiere ausencia de validación externa y escaso mantenimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nerdyoutlier/Industrial_Surface_Defect_Inspection
-- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios auxiliares ni demos. La model card cita MVTec AD `metal_nut` como origen de datos, pero no incluye el enlace al conjunto de datos ni a la publicacion asociada.
+- Repositorio en Hugging Face: https://huggingface.co/nerdyoutlier/Industrial_Surface_Defect_Inspection
+- Dataset MVTec AD (referencia citada en la model card): no se incluye enlace explícito en la información proporcionada.

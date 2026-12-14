@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Gemma-4-31B-Persona-Voice-W4A16 es una cuantizacion GPTQ de 4 bits (pesos W4, activaciones BF16) del modelo ego-ai/Gemma-4-31B-Persona-Voice, un derivado afinado de google/gemma-4-31B-it orientado a conversacion de voz y agentes telefonicos. Lo publica el usuario ego-ai y esta pensado para ejecutarse en tarjetas NVIDIA de 24 GB como la RTX 4090, la RTX 3090 o la A10, un objetivo que el modelo original en BF16 no alcanza. El repositorio ocupa 19,1 GB y los pesos cuantizados pesan 17,4 GiB.
+Gemma-4-31B-Persona-Voice-W4A16 es una cuantización GPTQ de 4 bits (W4A16) del modelo ego-ai/Gemma-4-31B-Persona-Voice, un derivado afinado de google/gemma-4-31B-it orientado a conversación de voz y agentes telefónicos. Lo publica el usuario ego-ai y su propósito principal es reducir los requisitos de memoria del modelo base para que quepa en tarjetas NVIDIA de 24 GB (RTX 4090, RTX 3090, A10), manteniendo una fidelidad de generación muy alta respecto al original en BF16.
 
-El modelo conserva la arquitectura del Gemma 4 de 31B (transformer multimodal image-text-to-text) con 31.273.088.876 parametros totales, y anade un ajuste fino de "persona" para mantener un estilo conversacional estable en llamadas de voz. Se sirve con vLLM 0.31.0 y el formato compressed-tensors, lo que permite desplegarlo como backend de chat o como motor de dialogo dentro del proyecto open-cascade del mismo autor, combinado con STT y TTS alojados externamente.
+El repositorio ocupa 19,1 GB y los pesos cuantizados pesan 17,4 GiB, lo que permite servirlo con vLLM 0.31.0 ocupando 22,9 GiB de VRAM con 12.966 tokens de contexto y una sola llamada concurrente. La cuantización se generó con llm-compressor 0.14.0.1 en formato GPTQ con grupo de 128 y activaciones en BF16, empaquetada con compressed-tensors para su uso directo en vLLM.
 
-Su relevancia practica es la huella de memoria: con kv-cache en fp8 y una unica secuencia, cabe en 22,9 GiB de VRAM con 12.966 tokens de contexto, manteniendo un 93,3% de coincidencia top-1 con el modelo BF16 en 32 prompts de llamada. La licencia Apache-2.0 facilita el uso comercial, aunque el ecosistema de voces por defecto de open-cascade tiene restricciones que conviene revisar.
+Es relevante porque demuestra que un modelo multimodal de 31B orientado a voz conversacional puede desplegarse en hardware de consumo profesional con una pérdida mínima de calidad: el 93,3% de los tokens siguientes coincide con la salida en BF16 sobre 32 prompts de llamada telefónica. La licencia Apache-2.0 facilita su uso comercial, a diferencia de otros componentes del stack de voz asociado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) Gemma 4, cuantizado GPTQ W4A16 |
-| Parametros totales | 31.273.088.876 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 12.966 tokens medidos en la configuracion de referencia (22,9 GiB); maximo nativo no disponible |
-| Tipos de cuantizacion | GPTQ W4A16: pesos 4 bits, grupo de tamano 128, activaciones BF16; formato compressed-tensors |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors para vLLM); existe build GGUF Q4_K_M separado |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivado de Gemma 4; detalles internos no disponibles |
+| Parámetros totales | 31B (según el nombre del modelo; recuento sin verificar) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 12.966 tokens configurados en el despliegue de referencia (máximo del modelo base no disponible) |
+| Tipos de cuantización | GPTQ W4A16 (pesos 4 bits, grupo 128, activaciones BF16); existe build GGUF Q4_K_M en el repo hermano |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors con compressed-tensors (compatible con vLLM); GGUF disponible en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Gemma 4 de 31B con capacidad image-text-to-text, es decir, acepta entradas de imagen y texto. Sobre esa base, ego-ai aplico un ajuste fino de persona orientado a conversacion de voz y llamadas telefonicas, del que no se detallan en la informacion disponible el volumen de datos, la composicion del dataset ni si hubo RLHF o DPO. Tampoco se especifica la innovacion de atencion ni detalles del preentrenamiento original.
+El modelo es una cuantización del checkpoint ego-ai/Gemma-4-31B-Persona-Voice, que a su vez parte de google/gemma-4-31B-it. La arquitectura subyacente es un transformer multimodal de la familia Gemma 4, con capacidad de entrada image-text-to-text, aunque la model card no detalla la composición exacta de capas, atención ni mecanismos internos. El proceso de cuantización se realizó con llm-compressor 0.14.0.1 aplicando GPTQ con pesos de 4 bits, tamaño de grupo 128 y activaciones en BF16, empaquetado mediante compressed-tensors para integración nativa con vLLM.
 
-La cuantizacion se realizo con llm-compressor 0.14.0.1 en esquema GPTQ W4A16: pesos de 4 bits con grupo de 128 y activaciones en BF16, empaquetados en compressed-tensors para su carga directa en vLLM. El autor reporta una fidelidad del 93,3% en coincidencia top-1 del siguiente token frente al modelo BF16, medida sobre 32 prompts de llamada y 90 posiciones, lo que indica una degradacion acotada pero no despreciable respecto al original.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card tampoco documenta innovaciones arquitectónicas específicas más allá de la propia cuantización. El ajuste "Persona-Voice" del modelo original está orientado a conversación telefónica y agentes de voz, según los tags y la documentación del ecosistema open-cascade.
 
 ## Capacidades
 
-- Generacion de texto conversacional con un estilo de persona estable, pensado para dialogos multi-turno.
-- Entrada multimodal image-text-to-text heredada de Gemma 4 (procesamiento de imagenes junto a texto).
-- Orientacion especifica a voz: el modelo actua como cerebro de dialogo en pipelines de agente telefonico, con STT y TTS externos.
-- Modo de razonamiento controlable mediante el parametro de plantilla `enable_thinking`; la configuracion recomendada lo desactiva para llamadas.
-- Servible como modelo de chat generico mediante vLLM con el nombre `call`.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Generación de texto conversacional multi-turno orientada a llamadas telefónicas y agentes de voz.
+- Procesamiento de entrada image-text-to-text (capacidad multimodal heredada del modelo base).
+- Integración con pipelines de voz mediante STT y TTS externos (arquitectura open-cascade con proveedores de voz alojados o locales).
+- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible.
+- Razonamiento multi-paso y modo agente: no documentado explícitamente; la model card menciona desactivación de modo thinking mediante `enable_thinking: false` en el chat template.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Servicio optimizado con vLLM, incluyendo KV cache en FP8 en tarjetas Ada o superiores.
 
 ## Casos de uso
 
-- Agente telefonico de atencion al cliente: el modelo gestiona conversaciones de voz en tiempo real con una ventana de 12.966 tokens, suficiente para mantener contexto de la llamada y datos del cliente, con una sola secuencia simultanea por GPU de 24 GB.
-- Recepcionista virtual para reservas o triaje: se combina con STT y TTS alojados y el modelo genera respuestas con persona consistente, lo que reduce la varianza de tono entre turnos.
-- Demostraciones y prototipos de voz en local: con una RTX 4090 o 3090 se puede levantar el stack open-cascade completo sin depender de APIs de terceros, usando el script `up.sh` con `GPU_MEM=0.95`.
-- Chat de texto con estilismo definido: al servirse como modelo `call` en vLLM, puede usarse como backend de un chatbot con personalidad concreta en aplicaciones de soporte o compania.
-- Evaluacion de cuantizacion en produccion: sirve como referencia para medir la perdida de calidad de GPTQ W4A16 frente a BF16 (93,3% top-1) en cargas conversacionales reales.
-- Despliegue en hardware de gama profesional: en A10 o L4 permite servir el modelo en entornos cloud de bajo coste con kv-cache fp8, manteniendo 66,3 tok/s de decodificacion en una RTX PRO 6000 como referencia de techo.
+- Agentes telefónicos automatizados: el modelo puede gestionar conversaciones de voz en tiempo real combinado con STT y TTS del stack open-cascade, manteniendo contexto de hasta 12.966 tokens en una sola llamada concurrente, lo que encaja con diálogos telefónicos típicos.
+- Atención al cliente por voz: con 66,3 tok/s de decodificación en una RTX PRO 6000 y baja latencia, es viable para respuestas conversacionales fluidas en inglés.
+- Recepcionista virtual y filtrado de llamadas: el ajuste Persona-Voice y la temperatura recomendada de 0,9 sugieren un uso orientado a naturalidad conversacional más que a precisión factual.
+- Despliegue en hardware de gama prosumer: al caber en 24 GB de VRAM, permite montar un servicio de voz autoalojado en una RTX 4090 o 3090 sin depender de la nube.
+- Prototipado de asistentes conversacionales multimodales: la capacidad image-text-to-text permite experimentar con entradas visuales además de voz y texto.
+- Investigación en cuantización: sirve como referencia para evaluar la degradación de GPTQ W4A16 frente a BF16 en tareas conversacionales (93,3% de coincidencia top-1).
+- Chat de texto general en inglés: puede usarse como modelo de chat convencional servido con vLLM cuando no se necesita el pipeline de voz.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Coincidencia top-1 del siguiente token vs BF16 (32 prompts de llamada, 90 posiciones) | 93,3% |
-| Decodificacion, una secuencia (RTX PRO 6000) | 66,3 tok/s |
-| Memoria GPU contenida | 22,9 GiB (pesos 17,4 GiB, 12.966 tokens de contexto, una llamada simultanea) |
-| Coincidencia top-1 del build GGUF Q4_K_M (referencia) | 98,9% |
+| Coincidencia top-1 del siguiente token frente a BF16 (32 prompts de llamada, 90 posiciones) | 93,3% |
+| Decodificación, un solo stream (RTX PRO 6000) | 66,3 tok/s |
+| Memoria GPU contenida | 22,9 GiB (pesos 17,4 GiB, 12.966 tokens de contexto, una llamada simultánea) |
+| Coincidencia top-1 del build GGUF Q4_K_M (referencia cruzada) | 98,9% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 22,9 GiB en la configuracion de referencia (pesos 17,4 GiB mas kv-cache fp8 y contexto de 12.966 tokens).
-- GPU recomendadas: RTX 4090, RTX 3090, A10 y L4 para el objetivo de 24 GB; RTX PRO 6000 como referencia de rendimiento (66,3 tok/s).
-- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 de 24 GB; el kv-cache en fp8 requiere arquitectura Ada o superior (RTX 4090, L4, L40S) y debe omitirse en Ampere (3090, A10).
-- Opciones de despliegue: vLLM 0.31.0 con compressed-tensors (recomendado); build GGUF Q4_K_M para llama.cpp en 24 GB; el stack open-cascade incluye `serve/vllm.sh` y `up.sh`.
-- Parametros de servicio sugeridos: `--kv-cache-dtype fp8`, `--max-num-seqs 1`, `--max-num-batched-tokens 2048`, `--max-model-len -1`, `enable_thinking` desactivado, temperatura 0.9.
-- Throughput: 66,3 tok/s en decodificacion de una sola secuencia en RTX PRO 6000; latencia por token no disponible para otras GPU.
+- VRAM estimada: 22,9 GiB en la configuración de referencia (pesos 17,4 GiB más KV cache para 12.966 tokens).
+- GPU recomendadas: RTX 4090, RTX 3090, A10 (24 GB) según la model card; RTX PRO 6000 para las cifras de throughput publicadas.
+- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 con 24 GB, limitando contexto y concurrencia.
+- KV cache en FP8: requiere tarjetas Ada o superiores (RTX 4090, L4, L40S); en Ampere (3090, A10) debe omitirse.
+- Opciones de despliegue: vLLM 0.31.0 (recomendado, con compressed-tensors), llama.cpp mediante el build GGUF del modelo base, y el stack open-cascade con `up.sh`.
+- Throughput: 66,3 tok/s en decodificación de un solo stream; `--max-num-seqs 1` en la configuración de referencia implica una llamada concurrente.
+- Ajustes recomendados de vLLM: `--kv-cache-dtype fp8`, `--max-num-batched-tokens 2048`, `--max-model-len -1`, `--language-model-only`, temperatura 0,9.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-31B-Persona-Voice-W4A16 | 31,3B | 12.966 tokens medidos | GPTQ W4A16 | apache-2.0 | Objetivo 24 GB, 93,3% top-1 vs BF16 |
-| Gemma-4-31B-Persona-Voice (BF16) | 31,3B | no disponible | BF16 | apache-2.0 | Referencia de calidad; no cabe en 24 GB |
-| Gemma-4-31B-Persona-Voice-GGUF (Q4_K_M) | 31,3B | no disponible | GGUF Q4_K_M | apache-2.0 | Alternativa para llama.cpp, 98,9% top-1 |
-| google/gemma-4-31B-it | 31B | no disponible | BF16 | Gemma license | Modelo base sin ajuste de persona |
+| Gemma-4-31B-Persona-Voice-W4A16 | 31B | 12.966 tokens (config. referencia) | GPTQ W4A16 | Apache-2.0 | Hugging Face |
+| Gemma-4-31B-Persona-Voice (BF16) | 31B | no disponible | BF16 | Apache-2.0 | Hugging Face |
+| Gemma-4-31B-Persona-Voice-GGUF (Q4_K_M) | 31B | no disponible | GGUF Q4_K_M | Apache-2.0 | Hugging Face |
+
+No se dispone de información sobre modelos alternativos de otros autores con los que comparar parámetros, rendimiento o contexto en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la etiqueta de idioma; no se debe asumir calidad en castellano.
-- La cuantizacion introduce una perdida medible: un 6,7% de divergencia top-1 frente a BF16, que puede acumularse en conversaciones largas.
-- El ajuste de persona puede incrementar la alucinacion en dominios factuales si se usa fuera de su proposito conversacional.
-- La ventana de contexto practica depende de la VRAM: 12.966 tokens es el valor medido con 22,9 GiB, no necesariamente el maximo del modelo.
-- El despliegue de referencia limita a una secuencia simultanea (`--max-num-seqs 1`), lo que restringe el throughput agregado en produccion.
-- El kv-cache fp8 exige GPU Ada o superior; en Ampere hay que desactivarlo y el consumo de memoria cambia.
-- La licencia Apache-2.0 cubre el modelo, pero la voz Breeze por defecto de open-cascade es de investigacion y no comercial; para uso comercial hay que seleccionar `TTS_VOICE=aiden` (Apache-2.0).
-- Las llamadas realizadas en la pagina de prueba son grabadas y conservadas por Ego (audio, palabras y tiempos), lo que plantea implicaciones de privacidad.
-- No hay datos publicados sobre sesgos, tool calling ni rendimiento en benchmarks estandar.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- Riesgo de alucinación inherente a los modelos generativos; la temperatura recomendada de 0,9 favorece la diversidad sobre la precisión.
+- La cuantización W4A16 introduce una degradación medible: el 6,7% de tokens no coinciden con la salida BF16, lo que puede acumularse en generaciones largas.
+- La configuración de referencia limita a una llamada concurrente (`--max-num-seqs 1`), lo que restringe el throughput en producción.
+- El contexto efectivo en el despliegue de 24 GB es de 12.966 tokens; contextos mayores requieren más VRAM.
+- La voz TTS por defecto de open-cascade (Breeze) es de investigación y no comercial; para uso comercial debe seleccionarse `TTS_VOICE=aiden` (Apache-2.0).
+- Las llamadas realizadas en la página de prueba se graban y las conserva Ego (audio, palabras y tiempos), lo que plantea consideraciones de privacidad.
+- El recuento de parámetros (31B) no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
+- La licencia Apache-2.0 se aplica al modelo, pero el ecosistema de voz asociado puede tener restricciones adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-W4A16
-- Modelo base: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice
-- Tarjeta principal y build GGUF: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF
+- Modelo base (Persona-Voice): https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice
+- Build GGUF y model card principal: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF
 - Repositorio open-cascade: https://github.com/egotv/open-cascade
 - Demo en navegador: https://oc.egoai.com/
-- Modelo original de Google: google/gemma-4-31B-it (referenciado en la model card)
+- Discord del proyecto: https://discord.gg/MTSG8Cw72

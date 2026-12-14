@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Gemma-4-31b-Persona-Voice-GGUF es la distribucion en formato GGUF del fine-tune Gemma-4-31b-Persona-Voice, desarrollado por ego-ai sobre la base google/gemma-4-31B-it. El modelo esta especializado en conversaciones telefonicas y actua como el componente de generacion de lenguaje dentro de open-cascade, el motor de llamadas voz-a-voz de codigo abierto del mismo autor. Esta version GGUF esta pensada para su uso con llama.cpp, LM Studio y Ollama, lo que permite desplegar el modelo en infraestructura local sin depender de APIs externas.
+Gemma-4-31B-Persona-Voice es un ajuste fino del modelo Gemma 4 de 31.000 millones de parámetros, desarrollado por ego-ai y orientado específicamente a conversaciones de voz naturales en tiempo real (speech-to-speech). El modelo no procesa audio directamente: actúa como el componente de generación de respuestas dentro de una cascada de voz compuesta por LiveKit (gestión de salas), NVIDIA Parakeet (reconocimiento de voz) y Breeze TTS 2 (síntesis de voz), orquestada por el framework open-cascade del mismo autor.
 
-El modelo cuenta con 30.697.345.596 parametros (aproximadamente 30,7 mil millones) y se distribuye bajo licencia Apache-2.0. La model card reporta que, en una prueba ciega con 21 personas, el sistema completo de open-cascade fue preferido frente a GPT-Live por 12 votos contra 6 (3 empates), y que un juez automatico prefirio las respuestas de este fine-tune sobre GPT-Live en el 72% de los casos (77 respuestas, 10 llamadas) y sobre la base Gemma 4 31B en el 68% (193 respuestas).
+El objetivo del modelo es producir respuestas habladas que suenen a una persona real en una llamada telefónica: turnos cortos, tono natural, registro coloquial y capacidad de mantener un personaje definido mediante un prompt de sistema de una línea. Según la model card, en pruebas ciegas con llamantes humanos el sistema completo fue preferido 17 a 9 frente a GPT-Live, y un juez automático eligió las respuestas de este ajuste sobre GPT-Live el 72 % de las veces.
 
-La relevancia actual del modelo radica en su enfoque practico: no se presenta como un modelo generalista, sino como un componente afinado especificamente para el turno conversacional telefonico, con cuantizaciones optimizadas (Q4_K_M en 18,7 GB) que caben en GPUs de consumo de 24 GB. El repositorio ocupa 115,1 GB e incluye cinco builds GGUF con metricas de fidelidad respecto a BF16.
+La relevancia actual reside en que ofrece una alternativa totalmente local a servicios propietarios de voz conversacional: el GGUF Q4_K_M ocupa 18,7 GB y cabe en una GPU de 24 GB, con una latencia mediana de respuesta de 1,83 s en A100 y 2,02 s en un Mac Studio con 48 GB de memoria unificada. Se distribuye bajo licencia Apache 2.0, aunque solo declara soporte para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de google/gemma-4-31B-it; detalles de atencion no disponibles) |
-| Parametros totales | 30.697.345.596 (~30,7 B) |
+| Arquitectura | Transformer decoder-only (familia Gemma 4); detalles internos no disponibles |
+| Parametros totales | 30.697.345.596 (aproximadamente 30,7 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `-c 16384` |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (y BF16 de referencia) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Longitud de contexto | 16.384 tokens en la configuración de referencia (`-c 16384`); máximo nativo no disponible |
+| Tipos de cuantizacion | GGUF con cuantización por imatrix; Q4_K_M confirmado (18,7 GB); otras variantes disponibles en el repositorio |
+| Idiomas soportados | Inglés (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base también se ofrece en BF16, vLLM y MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de google/gemma-4-31B-it, por lo que hereda la arquitectura transformer del modelo base de Gemma 4. La model card no detalla la composicion del dataset de ajuste fino, el numero de tokens empleados ni si se aplicaron tecnicas de RLHF o DPO. Si se explicita que el modelo fue ajustado con el modo de razonamiento desactivado ("thinking off"), y el ejemplo de despliegue recomienda `--jinja --reasoning off` para usar la plantilla de chat propia del modelo sin etiquetas think.
+El modelo es un ajuste fino del modelo base ego-ai/Gemma-4-31B-Persona-Voice, que a su vez deriva de Gemma 4 de 31.000 millones de parámetros. La model card no detalla la arquitectura interna del transformer ni la composición del dataset de ajuste fino, y tampoco especifica si se emplearon técnicas de RLHF o DPO. Lo que sí se documenta es la intención del ajuste: adaptar el estilo de generación a respuestas habladas de llamada telefónica, con turnos breves, registro conversacional y coherencia de personaje.
 
-La innovacion tecnica principal no reside en la arquitectura sino en el proceso de cuantizacion documentado: los builds GGUF se generaron con llama.cpp (commit `d4adfb47`), convirtiendo primero a BF16 con `convert_hf_to_gguf.py` y aplicando despues `llama-quantize`. Salvo Q8_0, todas las cuantizaciones usan una importance matrix construida con WikiText-2 (128 x 512 tokens) y 32 prompts de llamada. La model card publica metricas de fidelidad frente a BF16 (coincidencia top-1 y divergencia KL) medidas sobre 32 prompts de llamada, con log-probabilidades top-20 en 90 posiciones.
+Un detalle técnico relevante es que el modelo fue ajustado con el modo de razonamiento desactivado ("thinking off"), y la configuración recomendada usa `--jinja --reasoning off` para emplear la plantilla de chat propia del modelo sin etiquetas think. La distribución GGUF se generó con cuantización por imatrix, una técnica que ajusta la precisión de cada tensor según su importancia, lo que permite comprimir a Q4_K_M manteniendo calidad aceptable para conversación. El modelo se integra en una arquitectura de cascada (STT → LLM → TTS) en lugar de ser un modelo de audio extremo a extremo.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a llamadas telefonicas y agentes de voz.
-- Respuestas de turno corto adecuadas para interaccion hablada en tiempo real.
-- Integracion con motores de texto-a-voz y voz-a-texto mediante el pipeline open-cascade (Deepgram STT y voces Cartesia en la configuracion de referencia).
-- Compatibilidad con clientes OpenAI-compatible a traves de llama-server (`/v1`), incluyendo tool calling segun el soporte del modelo base (no confirmado explicitamente en la model card).
-- Plantilla de chat propia con soporte de modo razonamiento, aunque el modelo fue ajustado con thinking desactivado.
-- Capacidades multilingues limitadas al ingles segun el campo `language: [en]`.
-- No se documentan capacidades de vision, audio nativo ni matemáticas avanzadas.
+- Generación de texto conversacional orientada a diálogo hablado: respuestas cortas, naturales y con registro coloquial.
+- Mantenimiento de personajes (roleplay) a partir de un prompt de sistema breve, con consistencia de tono y estilo.
+- Conversaciones multi-turno dentro de una ventana de 16.384 tokens, suficiente para llamadas de varios minutos con historial.
+- Servidor compatible con la API de OpenAI mediante llama.cpp (`llama-server`), lo que facilita la integración con clientes existentes.
+- Soporte de plantilla de chat propia (Jinja) y control explícito del modo de razonamiento (desactivado por recomendación del autor).
+- Integración con el framework open-cascade para llamadas de voz completas con LiveKit, Parakeet y Breeze TTS 2.
+- Capacidades multilingües: solo inglés declarado; no se documenta soporte de otros idiomas.
+- No se documentan capacidades de visión, audio nativo, tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Agentes telefonicos de atencion al cliente: el modelo gestiona conversaciones multi-turno en ingles con respuestas breves y naturales, integrado en open-cascade con STT y TTS para llamadas reales.
-- Recepcionista virtual para pequenos negocios: se configura un prompt que define la persona y el modelo responde llamadas entrantes, derivando o recogiendo informacion segun el guion.
-- Encuestas y sondeos telefonicos automatizados: el ajuste conversacional permite mantener el hilo de una entrevista estructurada sin respuestas excesivamente largas.
-- Pruebas de concepto de voz-a-voz autoalojadas: al caber Q4_K_M en 20,6 GiB de VRAM a 16k de contexto, permite montar un laboratorio completo en una unica GPU de 24 GB.
-- Evaluacion comparativa de modelos conversacionales: el autor publica metodologia de juicio ciego y juicio automatico, reutilizable para comparar variantes de persona o de cuantizacion.
-- Integracion en pipelines de investigacion sobre interaccion hablada: el formato GGUF y la compatibilidad con llama.cpp facilitan reproducir experimentos sin infraestructura propietaria.
-- Despliegue en local para demos y formacion: LM Studio y Ollama permiten cargar el modelo en estaciones de trabajo sin configuracion de servidores.
+- Agentes de voz para atención al cliente: el modelo genera respuestas naturales y breves que se sintetizan con TTS, adecuadas para gestionar consultas rutinarias en llamadas con tono humano y baja latencia (1,8-2,2 s por turno).
+- Recepcionista virtual o centralita telefónica: con un prompt de sistema de una línea se define el rol (por ejemplo, recepcionista de una tienda) y el modelo mantiene el personaje durante toda la llamada dentro de la ventana de 16k tokens.
+- Prácticas de conversación y simulación de entrevistas: el ajuste permite interpretar entrevistadores, clientes o interlocutores con personalidad definida, útil para formación de equipos comerciales.
+- Personajes para experiencias interactivas o videojuegos: el modelo mantiene voces y estilos consistentes (pirata, amigo, etc.) con respuestas cortas que encajan en diálogos en tiempo real.
+- Asistente personal por voz en local: desplegado con llama.cpp en una GPU de 24 GB o en un Mac con 48 GB, permite conversaciones privadas sin enviar audio ni texto a servicios externos.
+- Pruebas de concepto de speech-to-speech: al ser el componente LLM de open-cascade, sirve como base para experimentar con sustituciones de STT y TTS (cada pieza es intercambiable vía `.env`).
+- Evaluación comparativa de modelos conversacionales: útil como referencia de ajuste fino para medir calidad de respuestas habladas frente a modelos generalistas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros). Los datos disponibles son metricas de fidelidad de cuantizacion y de rendimiento de decodificacion, medidas en una RTX PRO 6000 Blackwell de 96 GB con un unico stream de 256 tokens:
+Los datos publicados por el autor son evaluaciones propias de conversación, no benchmarks académicos estándar (MMLU, HumanEval, GSM8K no están disponibles).
 
-| Build | Tamano | Top-1 igual que BF16 | KL | Decodificacion (tok/s) | Memoria GPU (llama-server) |
-|---|---:|---:|---:|---:|---:|
-| Q8_0 | 32,6 GB | 100% | 0,0002 | 41,1 | 33,0 GiB a 8k |
-| Q6_K | 25,2 GB | 97,8% | <0,001 | 50,9 | 26,1 GiB a 8k |
-| Q5_K_M | 21,8 GB | 95,6% | <0,001 | 57,0 | 23,0 GiB a 8k |
-| Q4_K_M | 18,7 GB | 98,9% | 0,012 | 63,7 | 20,6 GiB a 16k |
-| IQ4_XS | 16,7 GB | 92,2% | 0,012 | 71,8 | 18,8 GiB a 16k |
-
-Ademas, la model card reporta dos evaluaciones comparativas del sistema completo: preferencia humana de 12 a 6 frente a GPT-Live en una prueba ciega con 21 personas, y preferencia de un juez automatico del 72% sobre GPT-Live (77 respuestas, 10 llamadas) y del 68% sobre la base Gemma 4 31B (193 respuestas).
+| Metrica | Resultado |
+|---|---|
+| Preferencia en llamadas ciegas humanas (sistema completo vs GPT-Live) | 17 a 9 a favor de open-cascade + voz Cartesia |
+| Puntuación "suena como persona real" (llamantes humanos) | 4,00 vs 3,68 sobre GPT-Live |
+| Preferencia de juez automático vs GPT-Live | 72 % (77 respuestas, 10 llamadas) |
+| Respuestas que pasan como turno real (juez automático) | 82 % vs 32 % de GPT-Live |
+| Preferencia de juez automático vs Gemma 4 31B base | 68 % (193 respuestas, 21 llamadas) |
+| Latencia mediana de respuesta (GPT-Live) | 1,79 s |
+| Latencia mediana de respuesta (A100 80 GB) | 1,83 s |
+| Latencia mediana de respuesta (Mac Studio, totalmente local) | 2,02 s |
+| Latencia mediana de respuesta (A40 48 GB) | 2,17 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 18,8 GiB (IQ4_XS a 16k) y 33,0 GiB (Q8_0 a 8k) segun build y contexto.
-- GPU recomendadas: RTX PRO 6000 Blackwell (mediciones del autor), A100 40 GB o H100 para Q8_0 con contexto amplio.
-- GPU de consumo: Q4_K_M (20,6 GiB a 16k) cabe en una RTX 4090 de 24 GB; IQ4_XS (18,8 GiB) deja mas margen.
-- Opciones de despliegue: llama.cpp (llama-server), LM Studio y Ollama; el autor proporciona el comando exacto con `--jinja --reasoning off -ngl 999 -fa on`.
-- Throughput: 41,1 tok/s con Q8_0 hasta 71,8 tok/s con IQ4_XS en decodificacion de un stream.
-- Latencia: no se publican mediciones de latencia extremo a extremo; el modelo esta pensado para integrarse en un bucle de llamada con STT y TTS.
+- VRAM estimada: el GGUF Q4_K_M ocupa 18,7 GB, por lo que requiere al menos 24 GB de VRAM para inferencia cómoda con contexto de 16k.
+- GPU recomendadas: NVIDIA A100 80 GB y A40 48 GB son las configuraciones medidas por el autor; una RTX 4090 (24 GB) es suficiente para el Q4_K_M, aunque no se publican cifras de latencia para ella.
+- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 3090, RTX 4090) usando Q4_K_M.
+- Mac: el autor indica que 48 GB o más de memoria unificada permiten ejecutar la llamada completa en local (Mac Studio medido).
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja --reasoning off -ngl 999 -fa on -c 16384`), vLLM, MLX y BF16 según la model card; también mediante open-cascade para la pila de voz completa.
+- Latencia y throughput: latencia mediana de respuesta de 1,83 s en A100 y 2,02 s en Mac local; throughput en tokens por segundo no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-31b-Persona-Voice (este) | ~30,7 B | no disponible | Llamadas telefonicas en ingles | Apache-2.0 | GGUF en HF, open-cascade |
-| google/gemma-4-31B-it | ~30,7 B | no disponible | Uso general | Apache-2.0 (segun la model card) | HF |
-| GPT-Live (gpt-live-1) | no disponible | no disponible | Conversacion de voz propietaria | Propietaria | API de OpenAI |
+| Gemma-4-31B-Persona-Voice (este) | 30,7 mil millones | 16.384 tokens (config. recomendada) | Voz conversacional, ajuste fino para llamadas | Apache 2.0 | GGUF, BF16, vLLM, MLX |
+| GPT-Live | no disponible | no disponible | Voz conversacional propietaria | Propietaria | Servicio en la nube |
+| Gemma 4 31B (base) | 31 mil millones | no disponible | Modelo generalista | Licencia Gemma (no disponible en detalle) | Pesos abiertos |
 
-La comparacion con GPT-Live se limita a las preferencias reportadas por el autor; no hay datos publicos de parametros ni de contexto de ese modelo. Frente a la base Gemma 4 31B, la diferencia es el ajuste fino conversacional y el empaquetado GGUF optimizado.
+La comparación con GPT-Live se basa en las evaluaciones del propio autor (preferencia 17 a 9 en llamadas ciegas, 72 % en juicio automático), por lo que debe tomarse como evidencia interna y no como benchmark independiente. Frente al Gemma 4 31B base, el ajuste fue preferido el 68 % de las veces en respuestas conversacionales, lo que indica una especialización clara en estilo hablado a costa, previsiblemente, de rendimiento en tareas generales.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; no se garantiza calidad en castellano ni en otros idiomas.
-- No se documentan sesgos especificos, pero al derivar de un modelo generalista es probable que herede sesgos del corpus original.
-- Riesgo de alucinacion en respuestas conversacionales, especialmente si el prompt de persona no acota el dominio.
-- La model card advierte que las llamadas de la pagina de prueba se graban y se conservan (audio, palabras y tiempos); conviene revisar la privacidad antes de usar el servicio publico.
-- La voz por defecto de open-cascade (Breeze) es de investigacion y no comercial; para uso comercial se debe seleccionar una voz Apache-2.0 como `aiden`.
-- El modelo fue ajustado con thinking desactivado; activar el razonamiento puede degradar la calidad respecto a la configuracion prevista.
-- Las metricas de preferencia proceden del propio autor y no han sido replicadas de forma independiente.
-- El repositorio GGUF ocupa 115,1 GB, lo que exige espacio de almacenamiento considerable aunque solo se descargue un build.
+- Solo inglés declarado: no se documenta soporte de castellano ni de otros idiomas, lo que limita su uso en mercados hispanohablantes sin un ajuste adicional.
+- Riesgo de alucinación inherente a los modelos generativos; en un contexto de llamada telefónica, una respuesta inventada puede afectar a la confianza del usuario.
+- Las métricas de calidad y velocidad provienen del autor del modelo y de evaluaciones internas con muestras pequeñas (10-21 llamadas), sin validación independiente.
+- El modelo fue ajustado con el razonamiento desactivado; activar el modo thinking puede degradar el estilo conversacional para el que fue entrenado.
+- Las llamadas de prueba en la página del autor se graban y se conservan (audio, palabras y tiempos), lo que plantea consideraciones de privacidad si se usa ese servicio alojado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede arrastrar condiciones adicionales de la licencia Gemma; conviene verificar la cadena de licencias antes de desplegar en producción.
+- No se documentan capacidades de tool calling ni function calling, por lo que no es adecuado para agentes que necesiten invocar APIs externas de forma estructurada.
+- El rendimiento en latencia depende de la pila completa (STT + LLM + TTS); la cifra de 1,83 s corresponde al sistema open-cascade, no solo al modelo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ego-ai/Gemma-4-31b-Persona-Voice-GGUF
-- Modelo base (fine-tune): https://huggingface.co/ego-ai/Gemma-4-31b-Persona-Voice
-- Modelo original: https://huggingface.co/google/gemma-4-31B-it
-- Motor open-cascade: https://github.com/egotv/open-cascade
-- Demo en navegador: https://47-131-235-61.sslip.io/
-- Conexion de cliente propio: https://47-131-235-61.sslip.io/#connect
+- Modelo en Hugging Face: https://huggingface.co/ego-ai/Gemma-4-31b-Persona-Voice-GGUF
+- Modelo base: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice
+- Repositorio open-cascade: https://github.com/egotv/open-cascade
+- Demo en navegador: https://oc.egoai.com/
+- Conexión de cliente propio: https://oc.egoai.com/#connect
+- Discord del proyecto: https://discord.gg/MTSG8Cw72
+- Vídeo de ejemplo de llamada: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice/resolve/main/video/one-call.mp4
