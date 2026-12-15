@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/empero-ai-Qwen3.8-2B-Distill-loom",
   "created_at": "2026-12-15T04:31:43.000Z",
-  "updated_at": "2026-12-15T04:31:43.000Z",
+  "updated_at": "2026-12-15T07:51:18.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "loom",
-    "loom-serve",
     "gguf",
     "strix-halo",
     "base_model:empero-ai/Qwen3.8-2B-Distill-GGUF",
@@ -22,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

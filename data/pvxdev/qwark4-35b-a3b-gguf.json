@@ -39,7 +39,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 704,
+  "downloads_30d": 426,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
@@ -56,8 +56,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "pvxdev/Qwen4-35B-A3B-Qwark4-GGUF",
+  "renamed_at": "2026-12-15T18:52:51.524Z",
   "benchmarks": [],
   "sources": []
 }

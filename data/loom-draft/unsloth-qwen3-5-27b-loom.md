@@ -2,93 +2,93 @@
 
 ## Resumen
 
-El paquete `loom-draft/unsloth-Qwen3.5-27B-loom` es una distribucion empaquetada del checkpoint GGUF `Qwen3.5-27B-Q4_K_M.gguf` publicado por Unsloth, adaptada al formato de ejecucion Loom (programas `.loom` y una tarjeta `model.json`). No se trata de un modelo entrenado por el autor del repositorio, sino de un artefacto de despliegue generado con la herramienta `loom-next` (generador sin LLM en el bucle) para acelerar la inferencia del modelo base sobre GPUs AMD concretas: el APU Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la Radeon AI PRO R9700 (gfx1201, 32 GB).
+`loom-draft/unsloth-Qwen3.5-27B-loom` es un paquete de despliegue para el runtime AMD Loom, no un modelo entrenado desde cero. Empaqueta el checkpoint GGUF sin modificar `Qwen3.5-27B-UD-Q4_K_XL.gguf` de `unsloth/Qwen3.5-27B-GGUF` en forma de programas `.loom` y una tarjeta `model.json`, generados con la herramienta `loom-port` sin intervención de un LLM en el bucle. El objetivo es ejecutar Qwen3.5-27B en GPUs AMD, en particular el APU Ryzen AI Max+ 395 "Strix Halo" (gfx1151), a través de la pila ROCm/hrx-system.
 
-El modelo subyacente es Qwen3.5-27B, un transformer multimodal de 27.000 millones de parametros con soporte de entrada de imagen, plantilla de chat con modo de razonamiento ("thinking") activado por defecto y una ventana de contexto de 262.144 tokens por peticion. El paquete expone una API compatible con OpenAI (`/v1/chat/completions`), tool calling, entrada de imagen mediante el proyector `mmproj-BF16.gguf` y hasta 4 peticiones concurrentes.
+El interés del paquete es de infraestructura más que de modelado: ofrece una ruta de servicio compatible con la API de OpenAI (`/v1/chat/completions`), con un contexto de 40.960 tokens por petición, un máximo de 4.096 tokens de salida y una concurrencia de una sola petición. Es un borrador de runtime: las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavía no pueden servirlo, y las mediciones de rendimiento y las puertas de corrección en Strix Halo están pendientes de volver a medirse.
 
-Su relevancia es fundamentalmente practica: permite ejecutar un modelo de 27B en cuantizacion Q4_K_M sobre hardware AMD de consumo y estaciones de trabajo (Strix Halo y R9700), un nicho donde el soporte de herramientas propietarias es limitado. La licencia Apache 2.0 y la ausencia de modificaciones en los pesos facilitan su adopcion en entornos de produccion, aunque el repositorio no incluye mediciones de rendimiento ni resultados de validacion publicados.
+La relevancia actual es acotada pero concreta: permite evaluar el modelo base Qwen3.5-27B en cuantización UD-Q4_K_XL sobre hardware AMD de consumo con memoria unificada, aunque el paquete no aporta todavía evidencia publicada de corrección ni de rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo base Qwen3.5-27B); paquete de ejecucion Loom generado con loom-next |
-| Parametros totales | 27.000 millones (modelo base) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 262.144 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (GGUF); proyector de vision en BF16 |
+| Arquitectura | no disponible (heredada del checkpoint base Qwen3.5-27B; el paquete no la describe) |
+| Parametros totales | 27B (segun el nombre del checkpoint base; no confirmado en la informacion disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 40.960 tokens por peticion |
+| Tipos de cuantizacion | UD-Q4_K_XL (unica variante empaquetada) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`Qwen3.5-27B-Q4_K_M.gguf`) + programas `.loom` y `weights.loom`; proyector `mmproj-BF16.gguf` |
+| Licencia | MIT |
+| Formato de pesos | GGUF (checkpoint base) empaquetado como programas `.loom` y `weights.loom` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-27B es un transformer de 27.000 millones de parametros con capacidad de vision (pipeline `image-text-to-text`) y una plantilla de chat que incorpora razonamiento explicito activado por defecto. El paquete Loom no modifica los pesos: reproduce el checkpoint GGUF original de Unsloth y genera programas de kernel especificos para las arquitecturas AMD gfx1151 y gfx1201, junto con un `model.json` que fija los ficheros fuente mediante verificacion sha256.
+La informacion disponible no describe la arquitectura del modelo base: el paquete declara `base_model: unsloth/Qwen3.5-27B-GGUF` y no incluye detalles sobre tipo de transformer, número de capas, atención, datos de entrenamiento, número de tokens vistos ni si hubo RLHF o DPO. Tampoco se documenta ninguna innovación técnica del modelo en sí.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF, DPO) del modelo base en la documentacion proporcionada. Tampoco se detalla si Qwen3.5-27B emplea innovaciones como atencion lineal o decodificacion especulativa; la tarjeta del paquete indica explicitamente que la decodificacion especulativa no es aplicable en esta configuracion. La innovacion tecnica del artefacto es el propio pipeline de generacion de kernels Loom para GPUs AMD, con puertas de validacion (kernel_tests, golden, compare, vision, consistency, agent, sampling, logits, decision) que en el momento de la publicacion figuran como "not yet re-measured".
+Lo que sí se documenta es la capa de ejecución: `loom-port` (commit `bbb57cca9b`) genera programas `.loom` a partir del GGUF, construidos contra ROCm/hrx-system (`4804a0259e`) con backports de runtime. El paquete incluye `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md` con el detalle de mediciones, comandos y versiones. El esquema de tarjeta es `loom-card/3`. No se menciona decodificación especulativa (marcada como "not applicable") ni effort de razonamiento (también "not applicable").
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo "thinking" activado por defecto; se desactiva con `chat_template_kwargs: {"enable_thinking": false}`.
-- Entrada de imagen mediante partes `image_url` estilo OpenAI, con proyector `mmproj-BF16.gguf`.
-- Tool calling estilo OpenAI (`tools` y `tool_calls`), con validacion de bucles multi-turno en las puertas `agent` y `agent_think_off`.
-- API compatible con OpenAI en `/v1/chat/completions`.
-- Concurrencia de hasta 4 peticiones simultaneas con consistencia verificada entre ejecuciones concurrentes y aisladas.
-- Limite de salida de 4.096 tokens por peticion (preset `max_tokens`).
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Entrada y salida de audio: no soportada.
-- Ajuste de esfuerzo de razonamiento ("reasoning effort"): no aplicable.
-- Muestreo (temperatura, top_k, semilla): estado "not determined" en la tarjeta.
+- Generación de texto y chat mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 40.960 tokens por petición y máximo de 4.096 tokens de salida (preset `max_tokens`).
+- Concurrencia de 1 petición simultánea.
+- Tool calling: estado "not determined" en la tarjeta; no hay evidencia registrada.
+- Razonamiento / modo thinking: estado "not determined"; no hay evidencia registrada.
+- Entrada de imagen: no soportada por Loom, aunque el modelo upstream sí la tiene.
+- Entrada y salida de audio: no aplicable.
+- Muestreo (temperature, top_k, seed y penalizaciones): estado "not determined".
+- Multilingüismo: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: con 262.144 tokens por peticion puede mantener conversaciones multi-turno sobre documentos extensos (manuales, expedientes, bases de codigo) sin truncar el historial, siempre que el hardware objetivo sea Strix Halo o R9700.
-- Analisis de documentos con imagenes: la entrada multimodal permite extraer informacion de capturas, diagramas o formularios escaneados y combinarla con texto en una misma peticion, usando el proyector BF16 incluido.
-- Agente con tool calling en flujos internos: el soporte de `tools` y `tool_calls` estilo OpenAI permite integrar el modelo en orquestadores existentes (LangChain, LlamaIndex) sin adaptadores propietarios, con bucles multi-turno validados por la puerta `agent`.
-- Despliegue en estaciones de trabajo AMD: organizaciones con Radeon AI PRO R9700 (32 GB) pueden servir el modelo en local mediante `loom-serve` sin depender de CUDA ni de servicios en la nube, manteniendo los datos en la infraestructura propia.
-- Prototipado en equipos de sobremesa con APU: el preset para Ryzen AI Max+ 395 permite ejecutar un 27B cuantizado en un equipo compacto, util para demos, evaluacion interna y desarrollo de aplicaciones antes de escalar a GPU dedicada.
-- Generacion de codigo asistida: el modelo base Qwen3.5-27B incluye capacidades de codigo (segun la categoria del modelo base), y el paquete permite servirlo con una API compatible con OpenAI para integrarlo en asistentes de IDE o pipelines de revision.
-- Razonamiento con modo thinking para tareas de analisis: activado por defecto, adecuado para problemas que requieren cadena de razonamiento explicita; puede desactivarse para reducir latencia en tareas simples.
+- Servicio de chat local en Strix Halo: desplegar el paquete con `loom-serve` o Lemonade y exponer un endpoint compatible con OpenAI para un asistente de texto en una máquina con Ryzen AI Max+ 395, aprovechando la memoria unificada del APU para cargar el GGUF Q4_K_XL.
+- Procesamiento de documentos largos: el contexto de 40.960 tokens permite pasar informes, contratos o ficheros de código extensos en una sola petición, siempre que la salida se mantenga por debajo de 4.096 tokens.
+- Evaluación de la pila Loom frente a llama.cpp: usar las puertas de corrección (`golden`, `compare`, `kl`, `sampling`) para comparar la salida greedy y las probabilidades del siguiente token contra la referencia de llama.cpp sobre el mismo GGUF.
+- Integración en pipelines internos con clientes OpenAI: al exponer `/v1/chat/completions`, se puede apuntar un SDK existente al endpoint local sin reescribir el cliente, útil para prototipos y pruebas de integración.
+- Banco de pruebas de cuantización: comparar la variante UD-Q4_K_XL con otras cuantizaciones del mismo checkpoint base para medir el impacto en calidad y en memoria en GPUs AMD.
+- Uso como base para portar otros GGUF a Loom: el paquete sirve de referencia reproducible (`model.json`, `REPORT.md`, versiones fijadas) para generar y validar nuevos paquetes con `loom-port`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta del paquete indica que las mediciones de rendimiento frente a llama.cpp para Strix Halo (gfx1151) y Radeon AI PRO R9700 (gfx1201) "no se han vuelto a medir" ("not yet re-measured"), y todas las puertas de correccion figuran sin ejecucion registrada.
+No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta indica explícitamente que los resultados para Strix Halo (gfx1151) "not yet re-measured", y todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured", sin evidencia registrada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint Q4_K_M de un modelo de 27B ocupa aproximadamente 16-17 GB en pesos, mas el proyector BF16 y el pool de memoria fijado con `--pool_backing=fixed`; no se proporcionan cifras exactas en la documentacion.
-- GPU objetivo declaradas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
-- Compatibilidad con GPUs NVIDIA: no disponible; el paquete esta generado para arquitecturas AMD.
-- Despliegue: `pipx install "hrx-loom[hf]==0.2.0"`, seguido de `loom-fetch` y `loom-serve` con `--device=amdgpu://?completion_spin_ns=4294967295`, `--pool_backing=fixed` y `--parameter_mode=preload`.
-- Alternativas de despliegue (llama.cpp, vLLM, Ollama, TGI): no documentadas para este paquete; la tarjeta solo menciona llama.cpp como referencia de comparacion.
-- Latencia y throughput: no disponibles; las mediciones no se han vuelto a realizar.
+- VRAM estimada: no disponible de forma explícita. El checkpoint es de 27B en cuantización UD-Q4_K_XL (4 bits), lo que sitúa el peso en el orden de decenas de GB, pero la tarjeta no publica una cifra medida.
+- GPU objetivo documentada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con memoria unificada.
+- Compatibilidad con GPU de consumo NVIDIA: no documentada; el paquete está generado para el runtime AMD Loom sobre ROCm/hrx-system.
+- Opciones de despliegue: `loom-serve` (pipx `hrx-loom[hf]==0.3.0`) y Lemonade (`lemonade pull loom-draft/unsloth-Qwen3.5-27B-loom`). Las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir el paquete; es necesario compilar `loom-serve` desde el commit `bbb57cca9b` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
+- Parámetros de ejecución recomendados en la tarjeta: `--device=amdgpu://?completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva el pool de memoria por adelantado).
+- Latencia y throughput: no disponibles; las mediciones en Strix Halo están pendientes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-27B (paquete Loom) | 27B | 262.144 tokens | Si | Apache 2.0 | Hugging Face (este repo) |
-| unsloth/Qwen3.5-27B-GGUF | 27B | no disponible | Si (modelo base) | Apache 2.0 (segun modelo base) | Hugging Face |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| loom-draft/unsloth-Qwen3.5-27B-loom | 27B (segun nombre del checkpoint base) | 40.960 tokens | Sin mediciones publicadas | MIT | Paquete `.loom` en Hugging Face; requiere runtime en borrador |
+| unsloth/Qwen3.5-27B-GGUF (checkpoint base) | 27B (segun nombre) | no disponible | no disponible | no disponible en la informacion proporcionada | GGUF en Hugging Face; ejecutable con llama.cpp |
+| Otras cuantizaciones del mismo checkpoint | 27B (segun nombre) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado con otros modelos en la informacion proporcionada; la unica comparacion mencionada es frente a llama.cpp, sin resultados publicados.
+No hay datos suficientes en la informacion proporcionada para comparar con alternativas de otros desarrolladores; la única comparación documentada es frente a llama.cpp como referencia de corrección, sin resultados registrados todavía.
 
 ## Limitaciones y advertencias
 
-- Sin mediciones de rendimiento ni validacion de correccion publicadas: todas las puertas (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `agent`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured", por lo que no hay evidencia registrada de que la salida coincida con la referencia de llama.cpp.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de repo de 0.0 GB; conviene verificar la integridad de los ficheros antes de usarlo en produccion.
-- Limitado a hardware AMD especifico (gfx1151 y gfx1201); no es portable a NVIDIA sin regenerar el paquete.
-- Limite de 4.096 tokens de salida por peticion y 4 peticiones concurrentes, insuficiente para cargas de alta concurrencia.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
-- El modo thinking esta activado por defecto, lo que incrementa la latencia y el consumo de tokens si no se desactiva explicitamente.
-- Riesgo de alucinacion inherente al modelo base; no se documentan sesgos conocidos en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el autor del paquete no ofrece garantias sobre el artefacto generado.
-- El muestreo figura como "not determined", lo que impide garantizar reproducibilidad con temperatura y semilla.
+- Runtime en borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no sirven el paquete; hay que compilar `loom-serve` desde un commit concreto.
+- Sin evidencia de corrección: todas las puertas (`golden`, `compare`, `kl`, `agent`, `sampling`, etc.) están sin re-medir en Strix Halo.
+- Sin datos de rendimiento ni de latencia en el hardware objetivo.
+- Tool calling y modo de razonamiento sin determinar; no apto para flujos de agentes en producción sin validación previa.
+- Entrada de imagen no soportada por Loom, pese a que el modelo upstream sí la tiene.
+- Concurrencia limitada a 1 petición simultánea.
+- Máximo de 4.096 tokens de salida por petición, lo que restringe respuestas largas.
+- Idiomas soportados no documentados.
+- Licencia MIT declarada en la tarjeta; conviene verificar las condiciones del checkpoint base y de los componentes de runtime antes de uso comercial.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un empaquetado sin fine-tuning, hereda el comportamiento del checkpoint base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-draft/unsloth-Qwen3.5-27B-loom
-- Modelo base GGUF: https://huggingface.co/unsloth/Qwen3.5-27B-GGUF
-- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
-- Generador loom-next: https://github.com/loom-fun/loom-next
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/unsloth-Qwen3.5-27B-loom
+- Checkpoint base: https://huggingface.co/unsloth/Qwen3.5-27B-GGUF
+- Repositorio de loom-port (commit usado): https://github.com/loom-fun/loom-port/tree/bbb57cca9bfc4f265a3c8a32208d6b870b5eb941
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/

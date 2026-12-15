@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`inkling2-mini-tuned-lens` es un modelo publicado en Hugging Face por el usuario `achu-mohith` bajo licencia MIT. La model card asociada es practicamente vacia: unicamente declara la licencia, sin descripcion, sin especificaciones tecnicas, sin datos de entrenamiento ni informacion sobre el pipeline. El nombre sugiere un modelo de la familia "Inkling2" en su variante "mini", con algun tipo de ajuste fino ("tuned") y posiblemente orientado a "lens" (interpretabilidad o analisis de representaciones internas), pero esta interpretacion no puede confirmarse con la informacion disponible.
+Inkling 2 Mini tuned lens v0.4 es un conjunto de traductores afines (affine translators) de rango 256 entrenados sobre el modelo base `thinkingmachines/Inkling-2-Mini`. No es un modelo de lenguaje independiente, sino un artefacto de interpretabilidad: una "lente ajustada" (tuned lens) que permite proyectar los estados ocultos intermedios del modelo base hacia el espacio de distribuciones de siguiente token, aproximando lo que el modelo "piensa" en cada visita (capa) concreta.
 
-El repositorio no registra descargas ni likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (24 de noviembre de 2026), lo que apunta a una publicacion reciente y sin traccion comunitaria. No hay informacion sobre arquitectura, tamano de parametros, longitud de contexto, idiomas soportados ni formato de pesos.
+El paquete contiene traductores para las visitas 12, 24, 34, 35, 36, 43, 44, 45, 46 y 47. Cada traductor aplica la transformación `h + (h @ down) @ up + bias` al estado que entra en su visita, y después se aplica la normalización final y la cabeza de salida de Inkling. Se entrenaron con divergencia KL sobre el vocabulario completo respecto a la distribución final de siguiente token del modelo base.
 
-Dado que la model card no aporta ningun dato tecnico, esta ficha refleja exclusivamente lo verificable: el identificador, el autor, la licencia MIT y la ausencia de metadatos. Cualquier evaluacion de capacidades o rendimiento requeriria inspeccionar directamente los archivos del repositorio, que no se han proporcionado.
+El interés actual radica en que este tipo de lentes ajustadas son herramientas clave para interpretabilidad mecanística y para el seguimiento de representaciones internas en modelos de razonamiento. El autor lo publica en el contexto de la Looped Lens Challenge de NDIF, con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Traductores afines (rank-256) sobre estados ocultos de un transformer; no es un modelo generativo independiente |
+| Parametros totales | No disponible (depende de la dimensión oculta del modelo base; no se especifica) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no especificada) |
+| Tipos de cuantizacion | No disponible; los pesos se publican en bfloat16 safetensors |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante.
+Cada traductor es una transformación afín de rango 256 con la forma `h + (h @ down) @ up + bias`, donde `down` y `up` son matrices de proyección de bajo rango y `bias` es un término aditivo. La lente toma el estado oculto `h` que entra en una visita concreta, lo transforma y aplica después la normalización final y la cabeza de salida del modelo `Inkling-2-Mini` para obtener una distribución sobre el vocabulario. Se incluyen traductores para diez visitas: 12, 24, 34, 35, 36, 43, 44, 45, 46 y 47.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El sufijo "tuned" del nombre podria indicar un ajuste fino sobre un modelo base, y "lens" podria referirse a tecnicas de interpretabilidad (como logit lens o tuned lens), pero ninguna de estas hipotesis esta confirmada por el autor.
+El entrenamiento se realizó localmente con divergencia KL sobre el vocabulario completo frente a la distribución final de siguiente token de Inkling. NDIF capturó todas las posiciones de token en 160 pasajes de entrenamiento y 40 pasajes de validación del conjunto WikiText-2 raw (`Salesforce/wikitext`). Una cuarta parte de los pasajes de cada partición utiliza la plantilla de chat de Inkling con la respuesta del asistente iniciada, de modo que la lente se ajusta tanto a texto plano como a formato conversacional.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica del modelo en la informacion disponible.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues.
-- No hay confirmacion de modos especiales (thinking mode, vision, audio).
+- Proyección interpretativa de estados ocultos intermedios a distribuciones de siguiente token en diez visitas concretas.
+- Aproximación de la distribución final del modelo base mediante divergencia KL de vocabulario completo.
+- Funciona sobre texto plano y sobre secuencias con plantilla de chat (respuesta del asistente iniciada).
+- No genera texto por sí misma: requiere el modelo base `thinkingmachines/Inkling-2-Mini` y su cabeza de salida.
+- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento propios.
+- Capacidades multilingües: no disponibles (dependen del modelo base y no se documentan).
 
 ## Casos de uso
 
-- No es posible recomendar casos de uso concretos sin informacion sobre arquitectura, tamano, contexto o capacidades. Cualquier aplicacion practica requeriria primero una evaluacion directa del modelo.
-- Si el sufijo "lens" hace referencia a tecnicas de interpretabilidad, un posible uso seria el analisis de representaciones internas, pero esto no esta confirmado por el autor.
-- Si el sufijo "tuned" indica un ajuste fino sobre un modelo base, podria emplearse en la tarea especifica para la que fue ajustado, pero se desconoce cual es.
-- Para atencion al cliente, generacion de codigo, analisis de documentos, traduccion, resumen o cualquier otra aplicacion practica, no hay evidencia que permita justificar su idoneidad.
-- Cualquier integracion en produccion deberia ir precedida de una evaluacion empirica del repositorio y de los pesos reales.
-- No se recomienda su uso en entornos criticos sin documentacion adicional del autor.
+- Interpretabilidad mecanística: inspeccionar qué distribución de siguiente token predice el modelo en capas intermedias (por ejemplo, visitas 34-36) para estudiar cómo se forma la decisión final y detectar circuitos o representaciones latentes.
+- Análisis de trayectorias de razonamiento: aplicar la lente en las visitas 43-47 para observar cómo evoluciona la distribución candidata a lo largo de las capas finales en tareas de razonamiento multi-paso.
+- Detección de "puntos de decisión": comparar la distribución de la lente en visitas tempranas (12, 24) con la final para localizar en qué capa el modelo fija la respuesta, útil en estudios de calibración y confianza.
+- Investigación sobre alineación y seguridad: monitorizar distribuciones intermedias para identificar representaciones asociadas a contenido no deseado antes de que se materialicen en la salida final.
+- Evaluación comparativa de lentes: servir como referencia reproducible (con particiones de entrenamiento y validación documentadas sobre WikiText-2) en el marco de la Looped Lens Challenge de NDIF.
+- Estudio de formato conversacional: analizar cómo cambia la distribución interna cuando la entrada usa la plantilla de chat con la respuesta del asistente iniciada frente a texto plano, gracias a que el entrenamiento incluyó ambos regímenes.
+- Docencia y divulgación: ilustrar con un caso real y ligero (safetensors en bfloat16, rango 256) cómo funcionan las lentes ajustadas y la proyección de estados ocultos.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se ha especificado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0.0 GB y los traductores son de rango 256 en bfloat16, por lo que el coste adicional sobre el modelo base es pequeño. El requisito dominante es el del modelo base `thinkingmachines/Inkling-2-Mini`, cuyas dimensiones no se especifican.
+- GPU recomendadas: no disponibles; dependen del modelo base. Para el artefacto de lente en sí, cualquier GPU capaz de ejecutar el modelo base en bfloat16 es suficiente.
+- Cabe en GPU de consumo: no disponible (depende del modelo base; el artefacto de lente por sí solo es ligero).
+- Opciones de despliegue: carga directa de safetensors en PyTorch/Transformers junto con el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos sobre parametros, contexto, arquitectura o rendimiento, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| achu-mohith/inkling2-mini-tuned-lens (v0.4) | Tuned lens (traductores afines rank-256) sobre Inkling-2-Mini | No disponible | No disponible | MIT | Hugging Face |
+| achu-mohith/inkling2-mini-tuned-lens (v0.3) | Versión anterior de la misma lente | No disponible | No disponible | MIT | Hugging Face (tag v0.3) |
+| Lentes ajustadas genéricas (p. ej. tuned-lens de Belrose et al.) | Metodología de lentes ajustadas | Depende del modelo base | Depende del modelo base | MIT/Apache según implementación | Repositorios públicos |
+
+No se dispone de datos suficientes para comparar rendimiento numérico con alternativas concretas; la comparativa se limita a tipo de artefacto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay descripcion, ni especificaciones, ni instrucciones de uso.
-- Se desconoce el origen de los datos de entrenamiento y, por tanto, los sesgos potenciales del modelo.
-- No hay informacion sobre tasas de alucinacion ni sobre evaluaciones de fidelidad.
-- Se desconocen los idiomas soportados y las limitaciones de contexto.
-- La licencia MIT permite uso comercial, pero al no haber documentacion tecnica, el usuario asume todo el riesgo de validacion.
-- El repositorio no registra descargas ni likes, lo que sugiere ausencia de validacion por parte de la comunidad.
-- No se debe asumir que el modelo funciona correctamente solo por estar publicado; es necesaria una evaluacion empirica previa a cualquier uso en produccion.
+- No es un modelo generativo: no puede usarse de forma autónoma para producir texto, código ni respuestas; requiere el modelo base `thinkingmachines/Inkling-2-Mini`.
+- Solo cubre diez visitas concretas (12, 24, 34, 35, 36, 43, 44, 45, 46 y 47); las predicciones en otras capas no están soportadas por esta release.
+- La lente aproxima la distribución final del modelo base; no garantiza fidelidad perfecta y puede introducir sesgo de aproximación, especialmente en visitas tempranas.
+- Entrenada sobre WikiText-2 raw (160 pasajes de entrenamiento, 40 de validación) con una cuarta parte en formato de chat; su generalización a dominios muy alejados (código, matemáticas, multilingüe) no está documentada.
+- Idiomas soportados no disponibles; el comportamiento fuera del inglés no está evaluado.
+- Licencia MIT: permite uso comercial y modificación, pero el modelo base puede tener sus propias condiciones que deben respetarse.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; se trata de un artefacto de investigación sin validación comunitaria extensa.
+- No se documentan requisitos de hardware ni latencias; en producción habría que medirlos sobre el modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/achu-mohith/inkling2-mini-tuned-lens
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Versión v0.3: https://huggingface.co/achu-mohith/inkling2-mini-tuned-lens/tree/56c538ed670e3cbbdbf264c1c2ab633b8f254ae4
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Dataset de entrenamiento: https://huggingface.co/datasets/Salesforce/wikitext
+- Looped Lens Challenge (NDIF): https://ndif.us/looped-lens-challenge/#competition

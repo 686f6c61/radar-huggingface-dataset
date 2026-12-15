@@ -5,7 +5,7 @@
   "author": "tnsystems",
   "url": "https://huggingface.co/tnsystems/pii-mask",
   "created_at": "2026-12-14T13:07:15.000Z",
-  "updated_at": "2026-12-14T13:08:00.000Z",
+  "updated_at": "2026-12-14T20:02:40.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 307551003,
   "parameters_human": "307.6M",

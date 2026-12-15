@@ -2,93 +2,115 @@
 
 ## Resumen
 
-`loom-draft/bartowski-Qwen2.5-14B-Instruct-loom` es un paquete de despliegue para el modelo Qwen2.5-14B-Instruct en su cuantizacion Q4_K_M, empaquetado en el formato `.loom` que consume el runtime Loom (herramienta `loom-serve`, del ecosistema HRX/ROCm). No se trata de un modelo nuevo ni de un fine-tune: los pesos subyacentes son el checkpoint GGUF sin modificar de `bartowski/Qwen2.5-14B-Instruct-GGUF`, concretamente el fichero `Qwen2.5-14B-Instruct-Q4_K_M.gguf`. El autor del paquete es `loom-draft` y el contenido se ha generado con la herramienta `loom-next`, un generador de programas Loom que no emplea un LLM en el proceso.
+`loom-draft/bartowski-Qwen2.5-14B-Instruct-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `bartowski/Qwen2.5-14B-Instruct-GGUF`, en concreto la cuantizacion `Qwen2.5-14B-Instruct-Q4_K_M.gguf`. Lo publica el usuario `loom-draft` y esta pensado para el runtime Loom sobre GPUs AMD, con foco explicito en Strix Halo. No es un modelo nuevo: no hay reentrenamiento ni ajuste fino, sino una portabilidad del mismo GGUF a un runtime alternativo a llama.cpp.
 
-El interes de esta ficha no esta en las capacidades del modelo Qwen2.5-14B-Instruct (ampliamente conocido), sino en el formato de empaquetado y en el soporte de hardware objetivo: las GPU integradas AMD Ryzen AI Max+ 395 "Strix Halo" (arquitectura gfx1151) y la GPU de escritorio AMD Radeon AI PRO R9700 (gfx1201, 32 GB). El paquete incluye programas `.loom` generados, un tokenizer, un fichero de configuracion (`llm_config.json`) y una tarjeta `model.json` con metadatos y evidencia de validacion.
+La relevancia es de infraestructura, no de capacidades del modelo: el paquete permite servir Qwen2.5-14B-Instruct con una API compatible con OpenAI (`/v1/chat/completions`) sobre el stack ROCm/hrx-system, y publica mediciones comparativas frente a llama.cpp ROCm en runners AMD DevLab Dispatch Strix Halo a 85 W. La generacion se hizo con `loom-port` (solo el generador, sin LLM en el bucle).
 
-La relevancia actual es acotada: se publica como borrador (`loom-draft`), con cero descargas y cero likes en el momento de la consulta, y sin mediciones de rendimiento ni resultados de las puertas de correccion registrados ("not yet re-measured" en todas las filas). Es util como artefacto de evaluacion del runtime Loom sobre hardware AMD, no como sustituto del GGUF original para despliegues en produccion con llama.cpp u otros motores.
+El estado es de borrador: los programas provienen de un commit concreto de `loom-port` y requieren compilar `loom-serve` desde ese mismo commit, ya que las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servirlos. La licencia declarada es MIT y el modelo base es Qwen2.5-14B-Instruct de Alibaba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), empaquetado en formato Loom `.loom` |
-| Parametros totales | 14B (heredados del checkpoint base Qwen2.5-14B-Instruct) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-14B-Instruct; no se detalla en la model card) |
+| Parametros totales | 14B (denominacion del modelo base; no se da cifra exacta en la ficha) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens por peticion (segun la model card del paquete) |
-| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
-| Idiomas soportados | no disponible (la model card del paquete no los declara; Qwen2.5 soporta multilingue, pero no se especifica en la informacion proporcionada) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.loom` (programas generados) + GGUF Q4_K_M de origen; incluye `tokenizer.json`, `llm_config.json`, `info.json`, `model.json` |
+| Longitud de contexto | 32.768 tokens por peticion (segun la tabla de features del paquete) |
+| Tipos de cuantizacion | Q4_K_M (unico checkpoint empaquetado) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` + `model.json` |
 
 ## Arquitectura y entrenamiento
 
-El paquete no define una arquitectura propia: reutiliza el checkpoint Qwen2.5-14B-Instruct de Alibaba, un transformer decoder-only denso de 14.000 millones de parametros, en su version Instruct (ajustada por instrucciones). Sobre ese checkpoint, la herramienta `loom-next` genera programas `.loom` que implementan el grafo de computo para las GPU AMD objetivo (gfx1151 y gfx1201), junto con un fichero `weights.loom` que referencia los pesos. No hay entrenamiento adicional, ni RLHF, ni DPO en este paquete: es puramente un artefacto de compilacion y empaquetado.
+El paquete no aporta informacion sobre la arquitectura interna ni sobre el entrenamiento del modelo base: la model card se limita a describir el empaquetado y el rendimiento del runtime. Por herencia del checkpoint `Qwen2.5-14B-Instruct-GGUF`, se trata de un transformer decoder-only de la familia Qwen2.5 en su variante Instruct, cuantizado a Q4_K_M por bartowski. No hay datos en la informacion proporcionada sobre numero de tokens de entrenamiento, composicion del dataset, ni sobre si hubo RLHF, DPO u otras etapas de alineamiento.
 
-El paquete declara soporte de atencion con contexto de 32.768 tokens por peticion y concurrencia de 4 peticiones simultaneas, con un maximo de 4.096 tokens de salida por preset (`max_tokens`). Las innovaciones tecnicas del runtime Loom que se mencionan en la model card incluyen el modo de espera activa de finalizacion en GPU (`completion_spin_ns=4294967295`), el pool de memoria fijo (`--pool_backing=fixed`) y la precarga de parametros en host (`--parameter_mode=preload`). No se documentan en la informacion disponible datos sobre el dataset de entrenamiento del modelo base, ni sobre decodificacion especulativa (marcada como "not applicable" en la tabla de caracteristicas), ni sobre modos de razonamiento o thinking.
+La innovacion tecnica relevante esta en el runtime, no en el modelo: Loom ejecuta el GGUF mediante kernels generados por `loom-port` y expone una API estilo OpenAI. El paquete fija dos opciones de servido relevantes para el rendimiento medido: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva por adelantado el pool de memoria del preset en lugar de usar backing elastico). No hay decodificacion especulativa: el GGUF no incluye cabeza MTP y no hay drafter publicado para este modelo exacto.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de instrucciones, heredada de Qwen2.5-14B-Instruct en cuantizacion Q4_K_M.
-- Tool calling / function calling en estilo OpenAI: la tabla de caracteristicas marca `tool calling` como soportado, con `tools` y `tool_calls` compatibles con la API de OpenAI.
-- API compatible con OpenAI: endpoint `/v1/chat/completions` servido por `loom-serve`.
-- Concurrencia de 4 peticiones simultaneas, con contexto de 32.768 tokens por peticion.
-- Salida maxima de 4.096 tokens por peticion (preset `max_tokens`).
-- Razonamiento / thinking mode: no aplicable en este paquete (marcado como "—").
-- Decodificacion especulativa: no aplicable en este paquete.
-- Entrada de imagen: no aplicable.
-- Entrada o salida de audio: no aplicable.
-- Muestreo (sampling): estado "no determinado" en la tabla de caracteristicas del paquete.
-- Capacidades multilingues: no disponibles en la informacion proporcionada para este paquete.
+- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de hasta 32.768 tokens por peticion.
+- Salida maxima de 4.096 tokens (valor `max_tokens` del preset).
+- Concurrencia de 1 peticion simultanea.
+- Tool calling / function calling: no determinado en la ficha del paquete.
+- Muestreo (sampling): no determinado.
+- Razonamiento o modo thinking: no aplicable segun la tabla de features.
+- Vision: no aplicable. Audio: no aplicable.
+- Decodificacion especulativa: no aplicable.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion del runtime Loom sobre Strix Halo: usar `loom-fetch` y `loom-serve` con el preset `chat` para medir latencia y throughput reales del runtime en la iGPU Ryzen AI Max+ 395 (gfx1151), comparando despues con llama.cpp sobre el mismo GGUF.
-- Evaluacion del runtime Loom sobre Radeon AI PRO R9700: mismo flujo sobre gfx1201 con 32 GB de VRAM, donde el modelo Q4_K_M (aproximadamente 9 GB de pesos) deja margen amplio para el pool de memoria fijo y la concurrencia de 4 peticiones.
-- Pruebas de compatibilidad de tool calling: ejercitar el bucle multi-turno de llamadas a herramientas a traves de la API OpenAI-style del runtime, validando el renderizado exacto del prompt y la reutilizacion de historial con la puerta `agent` de loom-benchmark.
-- Validacion de correccion frente a llama.cpp: usar las puertas `golden`, `compare` y `logits` para verificar que la salida greedy del runtime coincide token a token con la referencia de llama.cpp sobre el mismo GGUF, incluyendo documentos de 1k a 32k tokens.
-- Pruebas de concurrencia: lanzar 4 peticiones simultaneas y comprobar con la puerta `consistency` que la salida coincide con la de las mismas peticiones ejecutadas de forma aislada.
-- Prototipado de asistentes conversacionales con contexto largo: aprovechar los 32.768 tokens por peticion para conversaciones multi-turno o analisis de documentos de hasta ese tamano, con la salvedad de que el estado de las puertas de correccion no esta registrado.
-- Referencia de empaquetado: usar el paquete como ejemplo de como `loom-next` genera programas `.loom` a partir de un GGUF de terceros, para replicar el flujo con otros checkpoints.
+- Servicio local de chat sobre GPU AMD: el paquete permite levantar un endpoint `/v1/chat/completions` en una maquina con Strix Halo usando `loom-serve`, util para prototipos y demos en hardware AMD sin depender de llama.cpp.
+- Evaluacion comparativa de runtimes: al publicar mediciones frente a llama.cpp ROCm con el mismo GGUF, el mismo runner y los mismos prompts, sirve para decidir que motor usar en cargas con contexto largo, donde Loom reporta ventaja en decode a 32k.
+- Procesamiento de documentos largos en local: con 32.768 tokens de contexto y un prefill medido de 198,7 tok/s a 32k, es viable resumir o extraer informacion de documentos extensos en un equipo de escritorio con GPU AMD.
+- Integracion con Lemonade: el flujo `lemonade pull loom-draft/bartowski-Qwen2.5-14B-Instruct-loom` esta previsto para gestores de modelos locales, aunque en el estado actual requiere el `loom-serve` compilado desde el commit indicado.
+- Banco de pruebas de kernels generados: el paquete incluye gates de correctitud (`kernel_tests`, `golden`, `compare`, `kl`) pensados para validar los kernels generados frente a implementaciones de referencia y frente a llama.cpp.
+- Entornos de investigacion en ROCm: util para equipos que quieran medir el comportamiento de un runtime nuevo sobre un modelo conocido de 14B sin cambiar el checkpoint ni el prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del paquete indica explicitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) y en Radeon AI PRO R9700 (gfx1201) "no se han vuelto a medir todavia" ("the results for this package are not yet re-measured"). Del mismo modo, todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured" en ambas plataformas, por lo que no hay evidencia registrada de su cumplimiento.
+Mediciones publicadas en la model card, en AMD DevLab Dispatch Strix Halo a 85 W, frente a llama.cpp ROCm `llamacpp-rocm/b1408` con el mismo GGUF, runner y prompts (mediana de 3 sesiones; margen dentro de +-3 % se considera empate):
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 24,2 | -1 % |
+| Decode tok/s, contexto 2k | 22,6 | +3 % |
+| Decode tok/s, contexto 32k | 12,7 | +90 % |
+| Prefill tok/s, documento 1k | 313,5 | -57 % |
+| Prefill tok/s, documento 2k | 215,9 | -70 % |
+| Prefill tok/s, documento 8k | 269,8 | -56 % |
+| Prefill tok/s, documento 16k | 233,9 | -53 % |
+| Prefill tok/s, documento 32k | 198,7 | -46 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+
+Notas de metodologia: llama.cpp se ejecuto con `-ngl 99 -cram 0 -c 65536 -np 1`; Loom con el preset del paquete y espera activa. No hubo barrido de ajuste en ninguno de los dos motores. El techo roofline no se calculo. Medicion realizada el 2026-12-15 en el runner X2-LA03-S04-D04, Linux, con `loom-serve` de `loom-port 40c6eb6cf9` (hrx-system `4804a02`).
+
+Los gates de correctitud (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "no evidence" en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q4_K_M de un modelo de 14B ocupa del orden de 9 GB; el paquete no publica una cifra oficial de VRAM ni de memoria del pool.
-- GPU objetivo declaradas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
-- Compatibilidad con GPU consumer: no disponible; el paquete solo declara soporte para las dos plataformas AMD anteriores.
-- Opciones de despliegue: `loom-serve` del paquete `hrx-loom[hf]==0.2.0`, instalado via `pipx`, con `loom-fetch` para descargar el paquete desde Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en este artefacto.
-- Parametros de servicio relevantes: `--device=amdgpu://?completion_spin_ns=4294967295`, `--pool_backing=fixed`, `--parameter_mode=preload`.
-- Latencia y throughput: no disponibles; las filas de rendimiento no se han vuelto a medir.
+- VRAM estimada: no disponible en la informacion proporcionada. Como referencia, un GGUF Q4_K_M de 14B ocupa del orden de 9-10 GB de pesos, pero la ficha no da cifra oficial.
+- GPU objetivo declarada: AMD Strix Halo (APU con memoria unificada), en runners DevLab Dispatch a 85 W.
+- Otras GPU: no disponible. El paquete esta orientado a `amdgpu://` mediante ROCm/hrx-system.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el foco es Strix Halo, no tarjetas discretas.
+- Despliegue: `loom-serve` (compilado desde `loom-port` commit `40c6eb6cf9`), `loom-fetch` para descarga, y Lemonade como gestor (con la salvedad de que las versiones publicadas aun no sirven estos programas).
+- Throughput medido: decode 24,2 tok/s en prompt corto, 22,6 tok/s a 2k y 12,7 tok/s a 32k; prefill entre 198,7 y 313,5 tok/s segun longitud del documento.
+- Concurrencia: 1 peticion simultanea; no hay medicion de 4 streams.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `loom-draft/bartowski-Qwen2.5-14B-Instruct-loom` | 14B | 32.768 tokens por peticion | `.loom` + GGUF Q4_K_M | apache-2.0 | Paquete de despliegue para Loom en GPU AMD gfx1151 y gfx1201; sin mediciones ni puertas de correccion registradas |
-| `bartowski/Qwen2.5-14B-Instruct-GGUF` | 14B | no disponible en la informacion proporcionada | GGUF (multiples cuantizaciones) | apache-2.0 | Checkpoint de origen; sirve como referencia de correccion en las puertas `golden` y `compare` del paquete Loom |
-| Qwen2.5-14B-Instruct (oficial) | 14B | no disponible en la informacion proporcionada | safetensors | apache-2.0 | Modelo base original de Alibaba; no se detallan en la informacion proporcionada sus especificaciones completas |
+| loom-draft/bartowski-Qwen2.5-14B-Instruct-loom | 14B | 32.768 | Loom (ROCm) | MIT | Publicado en HF, runtime en borrador |
+| bartowski/Qwen2.5-14B-Instruct-GGUF | 14B | 32.768 (segun Qwen2.5) | llama.cpp, Ollama, etc. | MIT | Ampliamente disponible |
+| Qwen2.5-14B-Instruct (original) | 14B | 32.768 | Transformers, vLLM, TGI | Qwen license (no confirmada aqui) | Disponible en HF |
+
+La comparativa de rendimiento frente a llama.cpp ROCm esta en la seccion de benchmarks; no hay datos frente a vLLM ni a otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto en estado de borrador: publicado bajo el espacio `loom-draft`, con cero descargas y cero likes en el momento de la consulta; no debe tratarse como una version estable.
-- Sin evidencia de correccion registrada: todas las puertas de `loom-benchmark` figuran como "not yet re-measured" en ambas plataformas, por lo que no hay prueba publicada de que la salida coincida con la referencia de llama.cpp.
-- Sin mediciones de rendimiento: no hay datos de latencia ni de throughput frente a llama.cpp en Strix Halo ni en Radeon AI PRO R9700.
-- Restriccion de hardware: el paquete solo declara soporte para AMD Ryzen AI Max+ 395 (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB); no se documenta compatibilidad con otras GPU.
-- Dependencia de un runtime especifico: requiere `hrx-loom[hf]==0.2.0` y el flujo `loom-fetch` / `loom-serve`; no es un GGUF generico que se pueda cargar en llama.cpp, Ollama o vLLM.
-- Capacidades ausentes: sin vision, sin audio, sin modo thinking, sin decodificacion especulativa; el estado del muestreo figura como "no determinado".
-- Cuantizacion unica: solo se ofrece Q4_K_M, con la perdida de precision asociada frente al checkpoint en safetensors.
-- Idiomas no declarados: la model card del paquete no especifica los idiomas soportados.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada para este paquete; se heredan los del modelo base Qwen2.5-14B-Instruct, no descritos aqui.
-- Licencia: apache-2.0, que permite uso comercial, pero conviene verificar las condiciones del checkpoint base y del GGUF de origen antes de desplegar en produccion.
+- Estado de borrador: los programas requieren un `loom-serve` compilado desde `loom-port` commit `40c6eb6cf9`; hrx-loom 0.3.0 y Lemonade publicados no pueden servirlos todavia.
+- Correctitud sin evidencia: los gates `kernel_tests`, `golden`, `compare` y `kl` figuran como "no evidence", por lo que no hay validacion publicada de que la salida coincida token a token con llama.cpp ni con la matematica exacta del modelo.
+- Concurrencia limitada a 1 peticion simultanea y salida maxima de 4.096 tokens por preset.
+- Sin decodificacion especulativa (no hay cabeza MTP en el GGUF ni drafter publicado), lo que limita el throughput en generacion larga.
+- Prefill mas lento que llama.cpp en todos los tamanos medidos (entre -46 % y -70 %), lo que penaliza cargas con documentos largos y poca generacion.
+- Rendimiento medido en un unico tipo de hardware (Strix Halo a 85 W) y con la espera activa activada, que consume CPU; los runners varian entre sesiones.
+- Tool calling y muestreo no determinados en la ficha del paquete.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingue a partir de esta ficha.
+- Sesgos y riesgo de alucinacion del modelo base: no documentados en la informacion proporcionada.
+- Licencia MIT declarada en el paquete; la licencia del modelo base Qwen2.5-14B-Instruct no se detalla aqui y conviene verificarla antes de uso comercial.
 
 ## Enlaces
 
 - Paquete en Hugging Face: https://huggingface.co/loom-draft/bartowski-Qwen2.5-14B-Instruct-loom
-- Checkpoint GGUF de origen: https://huggingface.co/bartowski/Qwen2.5-14B-Instruct-GGUF
-- Repositorio del runtime Loom (HRX/ROCm): https://github.com/ROCm/hrx-system
-- Generador `loom-next`: https://github.com/loom-fun/loom-next
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Modelo base GGUF: https://huggingface.co/bartowski/Qwen2.5-14B-Instruct-GGUF
+- Repositorio Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit concreto de loom-port: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de referencia DevLab Dispatch: https://github.com/loom-fun/loom-port/actions/runs/49469363634
+- `info.json` con throughput y fuentes de medicion: https://huggingface.co/loom-draft/bartowski-Qwen2.5-14B-Instruct-loom/blob/main/info.json

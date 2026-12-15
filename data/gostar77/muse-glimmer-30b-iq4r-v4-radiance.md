@@ -2,103 +2,110 @@
 
 ## Resumen
 
-Muse Glimmer 30B IQ4R-V4 — Radiance es una cuantización del modelo Meta Muse Glimmer 30B empaquetada en el formato propietario `.rad` de Radiance, un motor de inferencia alternativo a llama.cpp o vLLM. El autor del contenedor es el usuario de Hugging Face `gostar77`, y el modelo base es `meta-models/Muse-Glimmer-30B`, un transformer de 30.000 millones de parámetros con una torre de visión y un cabezal de salida de 202.048 tokens. La relevancia de esta ficha radica en que no se trata de un checkpoint estándar: es un contenedor de inferencia con decodificación especulativa integrada (DFlash2) y kernels optimizados para GPUs AMD RDNA4.
+Muse Glimmer 30B IQ4R-V4 Radiance es una cuantizacion derivada del modelo base Meta Muse Glimmer 30B, publicada por el usuario gostar77 en Hugging Face. Se distribuye como contenedor de inferencia nativo de Radiance (`.rad`), no como checkpoint de Transformers, GGUF ni safetensors, y esta pensada para ejecutarse con el runtime Radiance 2.1.0 o superior usando la arquitectura `museglimmer_ct` y los kernels `libr4d`.
 
-El contenedor incluye 1.261 pesos, de los cuales 395 están cuantizados y 866 se mantienen en su forma original (BF16). La cuantización combina trellises computados `fwht128` con GPTQ para las capas MLP, dejando en BF16 la torre de visión, las normas, los embeddings y el cabezal de salida. El tamaño final del repositorio es de 26,2 GB (24,40 GiB), lo que lo hace viable en GPUs de consumo alto y en aceleradores profesionales de AMD.
+El contenedor ocupa 26.207.633.408 bytes (24,40 GiB) e incluye 1.261 tensores, de los cuales 395 estan cuantizados y 866 se mantienen en su forma original. La cuantizacion combina trellises calculados `fwht128` con `tcq=16` y act-order: U4 para Q/K/V/gate y las lineales gate/up/down del MLP, y U5 para la salida de atencion. Ademas incorpora un drafter DFlash2 local para decodificacion especulativa, con atencion y lineales FC en U4 y MLP en U3.
 
-La propuesta técnica es interesante porque demuestra un pipeline de cuantización específico para hardware AMD RDNA4 con un drafter especulativo acoplado, algo poco habitual en el ecosistema abierto, dominado por CUDA y GGUF. No obstante, la licencia Apache-2.0 del modelo base se mantiene, y el autor advierte explícitamente de que este repositorio no otorga derechos adicionales sobre los términos upstream.
+Su relevancia radica en que ofrece una via de despliegue de bajo nivel de memoria para un modelo de 30B en una unica GPU AMD RDNA4 (Radeon AI PRO R9700), con soporte de cache KV en i8 y una perdida de fidelidad medida frente a BF16 de solo un 0,45% en perplejidad sobre el corpus de validacion del autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con torre de visión y decodificación especulativa DFlash2 (arquitectura Radiance `museglimmer_ct`) |
-| Parámetros totales | 30.000 millones (modelo base) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (`max-model-len`) |
-| Tipos de cuantización | IQ4R-V4: U4 en Q/K/V/gate y MLP gate/up/down, U5 en salida de atención, U3 en MLP del drafter, U4 en atención y FC del drafter; BF16 en cabezal de salida, embeddings, normas, torre de visión y convoluciones |
+| Arquitectura | Transformer derivado de Meta Muse Glimmer 30B (`museglimmer_ct` en Radiance), con drafter DFlash2 para decodificacion especulativa |
+| Parametros totales | 30B (segun el nombre del modelo base; no se detalla el desglose exacto) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131.072 tokens (configurado como `max-model-len` en el ejemplo de serving) |
+| Tipos de cuantizacion | IQ4R-V4: trellises `fwht128` con `tcq=16`, U4 para Q/K/V/gate y MLP gate/up/down, U5 para salida de atencion; DFlash2 en U4 (atencion y FC) y U3 (MLP); cabeza de salida, embeddings, normas, torre de vision, selector/codebooks y convoluciones en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Contenedor `.rad` propietario de Radiance (no es safetensors ni GGUF) |
+| Licencia | Apache-2.0 (heredada del modelo base; el repositorio no concede derechos adicionales) |
+| Formato de pesos | Contenedor `.rad` nativo de Radiance (no es Transformers, GGUF ni safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 30.000 millones de parámetros con una torre de visión integrada, un vocabulario de 202.048 tokens y un cabezal de salida que se mantiene en BF16 en esta cuantización. La innovación principal del contenedor es la incorporación de un drafter DFlash2 (decodificación especulativa) empaquetado junto al modelo principal, lo que permite generar borradores de tokens y verificarlos con el modelo grande, reduciendo la latencia de decodificación.
+El modelo base es Meta Muse Glimmer 30B, un transformer de 30.000 millones de parametros con torre de vision y un vocabulario de 202.048 tokens. La cuantizacion IQ4R-V4 aplica trellises calculados `fwht128` con `tcq=16` y act-order donde esta configurado. Las lineales gate/up y down del MLP se ajustaron con GPTQ usando las Hessianas RADGRAM2 de Muse TP2 correspondientes; las Hessianas de atencion no se capturaron, por lo que esas reglas de receta usan el fallback de redondeo mas cercano sin Gram.
 
-La cuantización se realizó con el recetario `museglimmer-30b-iq4r-v4.recipe` de Radiance. Las capas lineales del tronco Muse usan trellises computados `fwht128` con `tcq=16` y act-order donde está configurado. Las capas MLP gate/up y down se ajustaron con GPTQ usando las matrices Hessian RADGRAM2 correspondientes a la configuración TP2 de Muse; las Hessian de atención no se capturaron, por lo que esas reglas usan el fallback de redondeo más cercano sin Gram. El drafter DFlash2 usa U4 en atención y FC, U3 en MLP, y mantiene su cabezal de salida en BF16 porque el vocabulario de 202.048 tokens no está servido por los kernels de cabezal cuantizado rotado. No se dispone de información sobre el dataset de entrenamiento original del modelo base ni sobre si hubo RLHF o DPO.
+El contenedor incorpora un drafter DFlash2 local para decodificacion especulativa. Sus lineales de atencion y FC usan U4 y las del MLP usan U3, todas con el fallback sin Gram. La cabeza de salida del DFlash2 permanece en BF16 porque el vocabulario de 202.048 tokens no esta soportado por los kernels de cabeza cuantizada rotada. La cabeza de salida del modelo objetivo, los embeddings, las normas, la torre de vision, el selector/codebooks y los pesos de convolucion se mantienen en BF16 o en su forma original.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con contexto largo de hasta 131.072 tokens.
-- Procesamiento de imágenes mediante torre de visión (aunque el autor indica que las mediciones no cubren el servicio de imágenes y recomienda `mm-max-patches: 0` para texto).
-- Decodificación especulativa con drafter DFlash2 integrado, con aceptación de borradores del 37,3% en la prueba publicada.
-- Soporte de caché KV en i8 (E4M3/fp8 no soportado por el plugin de este contenedor).
-- Razonamiento multi-turno y conversación con plantilla de chat (`chat_template.jinja`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de pensamiento explícito: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva con ventana de contexto de hasta 131.072 tokens.
+- Decodificacion especulativa mediante drafter DFlash2 con ventana adaptativa (`draft-window: adaptive`) y numero de tokens especulativos en modo `auto`.
+- Soporte de cache KV en i8 (E4M3/fp8 no esta soportado por el plugin de este contenedor).
+- Capacidad multimodal de vision heredada del modelo base (torre de vision en BF16), aunque el autor indica que el serving de imagenes no esta cubierto por las mediciones publicadas y recomienda `mm-max-patches: 0` para serving solo de texto.
+- Serving con batching limitado: el ejemplo de configuracion usa `max-num-seqs: 1` y `max-num-batched-tokens: 4096`.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes o modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Inferencia de texto en GPUs AMD RDNA4: el contenedor está optimizado para kernels `libr4d` y se ha validado en una Radeon AI PRO R9700, por lo que encaja en estaciones de trabajo con hardware AMD que no pueden usar CUDA.
-- Generación de texto con contexto largo: con 131.072 tokens de ventana, es adecuado para resumir documentos extensos, analizar contratos o mantener conversaciones con historial amplio en una sola pasada.
-- Despliegue en un solo acelerador: el ejemplo de configuración usa `tp: 1` y 30.000 MiB de VRAM, lo que permite servir el modelo en una única GPU profesional sin necesidad de tensor parallelism.
-- Prototipado de decodificación especulativa: el drafter DFlash2 integrado permite evaluar el impacto de la generación especulativa en latencia y throughput sin montar un pipeline externo.
-- Investigación en cuantización: el recetario y el dataset de calibración RADGRAM2 permiten reproducir la conversión y estudiar el efecto de U3/U4/U5 en la fidelidad respecto a BF16.
-- Evaluación de fidelidad de cuantización: las métricas de KL y acuerdo top-1 publicadas (0,012134 de KL media y 96,099% de acuerdo top-1) sirven como referencia para comparar otras cuantizaciones del mismo modelo base.
-- Servicio de chat multi-turno con caché i8: la configuración de ejemplo con `max-num-seqs: 1` y `max-num-batched-tokens: 4096` está pensada para cargas de baja concurrencia y contexto largo.
+- Serving de texto de un solo flujo en GPU AMD RDNA4: el contenedor esta validado en una Radeon AI PRO R9700 con TP1, lo que permite desplegar un modelo de 30B en una unica tarjeta de gama profesional con 30.000 MiB de memoria asignada.
+- Generacion de texto con contexto largo: la configuracion admite `max-model-len: 131072`, adecuada para tareas de resumen de documentos extensos o analisis de codigo de gran tamano en una sola pasada.
+- Decodificacion de baja latencia con especulacion: el drafter DFlash2 con ventana adaptativa acelera la fase de decode; en la medicion del autor se aceptaron 1.587 de 4.259 borradores (37,3%) y se alcanzaron 70,24 tok/s en decode tras un prefill de 32.495 tokens.
+- Evaluacion de cuantizaciones en pipelines de investigacion: el repositorio incluye la receta exacta de conversion (`data/recipes/museglimmer-30b-iq4r-v4.recipe`) y el dataset de calibracion, lo que permite reproducir la conversion desde el modelo BF16 y comparar fidelidad frente a la referencia.
+- Despliegue en entornos con restricciones de memoria: el contenedor de 24,40 GiB es una alternativa al BF16 completo para maquinas con 30 GB de VRAM, manteniendo una perplejidad solo un 0,45% superior a la referencia BF16 en el corpus de validacion.
+- Integracion en servicios de inferencia basados en Radiance: el ejemplo de YAML de configuracion facilita el arranque con `radiance --config FILE`, con parametros de memoria, cache KV y batching ya definidos.
+- Uso como base para variantes mas agresivas: el autor publica variantes IQ4R-S-V4 de 17,84-19,60 GiB en un repositorio hermano, utiles cuando la VRAM disponible es menor que la requerida por este contenedor.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
+El autor publica mediciones de rendimiento y fidelidad, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K, etc.).
+
+Rendimiento en TP1 sobre Radeon AI PRO R9700 (dispositivo fisico 2), con cache KV i8, sin prefix cache, DFlash2 adaptativo y prompt de registros numerados unicos:
+
+| Test | Resultado |
 |---|---:|
 | Prefill de 32.495 tokens | 2.295 tok/s |
 | Decode posterior de 2.048 tokens | 70,24 tok/s |
 | Borradores DFlash2 aceptados | 1.587 / 4.259 (37,3%) |
 | Tiempo total | 43,3 s |
-| KL media (BF16 ‖ candidato) | 0,012134 |
-| Acuerdo top-1 | 96,099% |
-| PPL del candidato | 4,2289 |
-| PPL de referencia BF16 | 4,2099 |
 
-Las mediciones se realizaron en TP1 sobre una Radeon AI PRO R9700 (dispositivo físico 2), con caché KV i8, sin prefix cache y con DFlash2 adaptativo. La fidelidad se midió con teacher forcing sobre 271.810 posiciones de 568 documentos con plantilla Muse. El autor advierte de que estas métricas son específicas del corpus y no constituyen benchmarks de tareas amplios, y que el resultado de velocidad no es comparable con mediciones previas con KV en FP8. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Fidelidad con teacher forcing sobre 271.810 posiciones de 568 documentos con plantilla de Muse, frente a la referencia BF16 (512 tokens top de referencia mas cola), con cache KV i8:
+
+| Metrica | Valor |
+|---|---:|
+| KL media (BF16 vs. candidato) | 0,012134 |
+| Acuerdo top-1 | 96,099% |
+| Perplejidad del candidato | 4,2289 |
+| Perplejidad de referencia BF16 | 4,2099 |
+
+La perplejidad del candidato es un 0,45% superior a la de la referencia BF16. El autor advierte que estas mediciones de fidelidad son especificas del corpus y no constituyen afirmaciones sobre benchmarks de tareas generales, y que el resultado de velocidad corresponde a esta configuracion exacta de una tarjeta y no es una comparacion equivalente con mediciones previas con cache KV en FP8.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 30.000 MiB según la configuración de ejemplo (`gpu-memory-mib: 30000`), con caché KV i8.
-- GPU validadas: Radeon AI PRO R9700 (AMD RDNA4). No se han publicado pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: no hay datos que confirmen su funcionamiento en GPUs consumer; el contenedor requiere kernels `libr4d` y la arquitectura `museglimmer_ct` de Radiance.
-- Despliegue: exclusivamente mediante Radiance 2.1.0 o superior con `radiance --config FILE`; no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser safetensors ni GGUF.
-- Throughput medido: 2.295 tok/s en prefill de 32.495 tokens y 70,24 tok/s en decode de 2.048 tokens en la configuración indicada.
-- Concurrencia: la configuración de ejemplo usa `max-num-seqs: 1`, pensada para una sola secuencia simultánea.
+- VRAM estimada: el ejemplo de configuracion de Radiance asigna `gpu-memory-mib: 30000` (aproximadamente 30 GB) para el contenedor de 24,40 GiB con cache KV i8 y contexto de 131.072 tokens.
+- GPU recomendadas: el autor valida el contenedor en una AMD Radeon AI PRO R9700 (RDNA4) con TP1. No se documentan validaciones en A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no hay datos publicados. El tag `amd-rdna4` sugiere soporte para la arquitectura RDNA4, pero no se especifica que modelos concretos de consumo estan soportados.
+- Opciones de despliegue: runtime Radiance 2.1.0 o superior con arquitectura `museglimmer_ct` y kernels `libr4d`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.rad` no es GGUF ni safetensors.
+- Latencia y throughput: 2.295 tok/s en prefill de 32.495 tokens y 70,24 tok/s en decode de 2.048 tokens, medidos en TP1 sobre una Radeon AI PRO R9700 con cache KV i8 y DFlash2 adaptativo.
+- Restricciones de configuracion: `max-num-seqs: 1`, `max-num-batched-tokens: 4096`, `kv-cache-dtype: i8` (E4M3/fp8 no soportado por el plugin); para serving solo de texto se recomienda `mm-max-patches: 0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Muse Glimmer 30B IQ4R-V4 (este) | 30.000 M | 131.072 | `.rad` (Radiance) | Apache-2.0 | Hugging Face, requiere Radiance 2.1.0+ |
-| Meta Muse Glimmer 30B (base) | 30.000 M | no disponible | safetensors (BF16) | Apache-2.0 | Hugging Face |
-| Otras cuantizaciones del mismo base | 30.000 M | no disponible | no disponible | Apache-2.0 (heredada) | no disponible |
+| Muse Glimmer 30B IQ4R-V4 Radiance (este) | 30B | 131.072 tokens | `.rad` (Radiance) | Apache-2.0 | 24,40 GiB, drafter DFlash2, validado en RDNA4 |
+| Muse Glimmer 30B IQ4R-S-V4 Radiance (`gostar77/muse-glimmer-30b-iq4r-s-v4-radiance`) | 30B | no disponible | `.rad` (Radiance) | Apache-2.0 | Variante mas agresiva: `bf16vision/` 19,60 GiB e `i8vision/` 17,84 GiB (requiere Radiance 2.3.0+) |
+| Meta Muse Glimmer 30B (modelo base) | 30B | no disponible | BF16 (Transformers) | Apache-2.0 | Referencia de fidelidad; requiere mucha mas memoria que el contenedor cuantizado |
 
-No se dispone de información sobre cuantizaciones alternativas del mismo modelo base ni sobre modelos comparables de otros autores en la información proporcionada.
+No se dispone de datos de benchmarks de tareas que permitan comparar el rendimiento de este contenedor con el modelo base u otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El contenedor no es un checkpoint estándar: no funciona con Transformers, llama.cpp, vLLM ni Ollama; requiere Radiance 2.1.0 o superior y kernels `libr4d`.
-- La cuantización IQ4R-V4 introduce una degradación medible: la perplejidad es un 0,45% superior a la referencia BF16 y el acuerdo top-1 es del 96,099%, con una KL media de 0,012134.
-- Las Hessian de atención no se capturaron, por lo que esas capas usan el fallback de redondeo más cercano sin Gram, lo que puede afectar a la fidelidad en atención.
-- El cabezal de salida del drafter DFlash2 se mantiene en BF16 por limitaciones de los kernels de cabezal cuantizado rotado, lo que incrementa el uso de memoria.
-- El plugin de este contenedor solo soporta caché KV en i8; E4M3/fp8 no está soportado.
-- Las mediciones de velocidad y fidelidad son específicas de una Radeon AI PRO R9700 y de un corpus concreto; no deben extrapolarse a otras GPUs ni a benchmarks de tareas generales.
-- El autor no cubre el servicio de imágenes en las mediciones y recomienda `mm-max-patches: 0` para texto, por lo que el rendimiento multimodal no está validado.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo base.
-- La licencia Apache-2.0 del modelo base se mantiene, pero el repositorio no otorga derechos adicionales sobre los términos upstream; debe consultarse `USAGE_POLICY.md`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- El contenedor no es un checkpoint de Transformers, GGUF ni safetensors; solo puede ejecutarse con Radiance 2.1.0 o superior y los kernels `libr4d`. No es utilizable en vLLM, llama.cpp, Ollama ni TGI.
+- La cache KV en i8 es la unica soportada por el plugin; E4M3/fp8 no esta soportado.
+- El serving de imagenes no esta cubierto por las mediciones publicadas; el autor recomienda `mm-max-patches: 0` para serving solo de texto.
+- Las mediciones de fidelidad (KL media 0,012134, perplejidad 4,2289 frente a 4,2099) son especificas del corpus de 568 documentos con plantilla de Muse y no constituyen una evaluacion de tareas generales.
+- Las mediciones de velocidad corresponden a una configuracion exacta de una tarjeta (Radeon AI PRO R9700, dispositivo fisico 2, TP1, cache KV i8, sin prefix cache, DFlash2 adaptativo) y no son comparables de forma equivalente con mediciones previas con cache KV en FP8.
+- El modelo base puede presentar sesgos y riesgo de alucinacion propios de los modelos de lenguaje de su clase; no se documentan analisis especificos de sesgo en la informacion disponible.
+- La licencia Apache-2.0 se hereda del modelo base; el repositorio no concede derechos adicionales y remite a `LICENSE` y `USAGE_POLICY.md` del lanzamiento upstream de Muse Glimmer.
+- El dataset de calibracion asociado contiene solo los ficheros RADGRAM2 finales y no incluye los prompts de calibracion en bruto, lo que limita la reproducibilidad completa de la calibracion.
+- El repositorio tiene 28 descargas y 0 likes en el momento de la consulta, por lo que la validacion independiente por parte de la comunidad es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gostar77/muse-glimmer-30b-iq4r-v4-radiance
+- Repositorio Hugging Face: https://huggingface.co/gostar77/muse-glimmer-30b-iq4r-v4-radiance
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Dataset de calibración: https://huggingface.co/datasets/gostar77/muse-glimmer-30b-iq4r-v4-calibration
-- Repositorio Radiance: no disponible en la información proporcionada
-- Paper o blog del modelo base: no disponible en la información proporcionada
+- Variante IQ4R-S-V4: https://huggingface.co/gostar77/muse-glimmer-30b-iq4r-s-v4-radiance
+- Dataset de calibracion: https://huggingface.co/datasets/gostar77/muse-glimmer-30b-iq4r-v4-calibration

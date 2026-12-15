@@ -2,101 +2,112 @@
 
 ## Resumen
 
-Summerwise-27B-SuperRoc-GGUF es una compilación cuantizada en formato GGUF del modelo multimodal Pleochroic-Ltd/Summerwise-27B, publicada por el usuario kingjones777. El objetivo no es ofrecer un modelo nuevo, sino una versión optimizada para ejecutarse en hardware AMD Strix Halo (concretamente el Ryzen AI Max+ 395 con iGPU gfx1151) mediante el motor de inferencia Super Roc, que implementa los formatos ROCm-FP4. El pipeline declarado es image-text-to-text, por lo que el modelo acepta entradas de imagen y texto y genera texto.
+Summerwise-27B-SuperRoc-GGUF es una cuantización en formato GGUF del modelo multimodal Pleochroic-Ltd/Summerwise-27B, publicada por el usuario kingjones777. Se trata de un build específicamente optimizado para Super Roc, un motor de inferencia local orientado al APU Strix Halo de AMD (Ryzen AI Max+ 395, arquitectura gfx1151), que emplea formatos ROCm-FP4 y decodificación especulativa mediante MTP (multi-token prediction).
 
-La relevancia de esta ficha es acotada y muy específica: se trata de un artefacto de despliegue para un ecosistema concreto (ROCm + Strix Halo + Super Roc), no de un modelo con benchmarks públicos ni con una model card técnica detallada. La información disponible se limita a la model card del autor de la cuantización, que incluye métricas de rendimiento medidas en el hardware objetivo (velocidad de prompt, velocidad de generación, latencia de carga) y una comparación de perplejidad frente a un Q4_K_M estándar.
+El modelo resuelve el problema de ejecutar un modelo de unos 27.000 millones de parámetros con capacidades de visión (pipeline image-text-to-text) en hardware de consumo con memoria unificada, sin necesidad de GPU dedicada de gran VRAM. La cuantización Q4_0 en formato ROCm-FP4 reduce el peso principal a aproximadamente 15,3 GB, lo que permite cargarlo en configuraciones de 128 GB de memoria unificada con contexto de hasta 131.072 tokens.
 
-El dato de parámetros totales que reporta Hugging Face para los safetensors es de 460.730.096, lo que resulta inconsistente con la denominación "27B" del modelo base. Esta discrepancia debe tratarse con cautela: no hay información en la model card que explique el número de parámetros reales del modelo base, por lo que en esta ficha se indica la cifra reportada y se advierte de la inconsistencia.
+Su relevancia radica en que demuestra que es viable obtener velocidades de generación utilizables (26-51 tok/s según el tamaño del prompt) en un APU, con soporte de tool calling, modo thinking conmutable y visión, todo bajo licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; no se detalla transformer, MoE u otra) |
-| Parámetros totales | 460.730.096 según safetensors reportados por Hugging Face; la denominación comercial es 27B (dato inconsistente, ver limitaciones) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 131.072 tokens cargados en la medición del autor (contexto configurado en Super Roc) |
-| Tipos de cuantización | Q4_0 con formato ROCm-FP4 (archivo principal); proyector multimodal en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (archivo principal Summerwise-27B-MTP-Q4_0-ROCmFP4-FAST-imatrix.gguf de 15.309.796.896 bytes; mmproj-Summerwise-27B-BF16.gguf de 931.145.760 bytes) |
+| Arquitectura | No disponible (modelo base transformer multimodal; el nombre indica 27B) |
+| Parametros totales | 27B (según el nombre del modelo; no verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens (cargado y medido en Super Roc) |
+| Tipos de cuantizacion | Q4_0 en formato ROCm-FP4 (imatrix); proyector multimodal en BF16 |
+| Idiomas soportados | No disponible (la model card no los detalla) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (peso principal) + mmproj GGUF BF16 para visión |
+
+Archivos del repositorio:
+
+| Archivo | Bytes | SHA256 |
+|---|---|---|
+| Summerwise-27B-MTP-Q4_0-ROCmFP4-FAST-imatrix.gguf | 15.309.796.896 | 18b9f81c20c790441fd41fe4180191c5b5e4b069356068585b3a579b193a16dd |
+| mmproj-Summerwise-27B-BF16.gguf | 931.145.760 | e22e85064b019f9cddbcaa8316ca672d3d76e688120ae31c33cc27102f8c62a |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Pleochroic-Ltd/Summerwise-27B en la documentación proporcionada. La model card de esta cuantización no describe la arquitectura (transformer denso, MoE, híbrido, SSM), ni los datos de entrenamiento, ni si hubo fases de RLHF, DPO o ajuste por preferencias. Tampoco se detalla la composición del dataset ni el número de tokens de entrenamiento.
+No se dispone de información detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base Pleochroic-Ltd/Summerwise-27B en la documentación proporcionada. El pipeline declarado es image-text-to-text, lo que confirma que el modelo acepta entradas de imagen y texto y genera texto, mediante un proyector multimodal separado (mmproj en BF16).
 
-Lo que sí documenta la model card es el proceso de cuantización: se genera un GGUF Q4_0 con formato ROCm-FP4, calibrado con imatrix ("FAST-imatrix"), y se acompaña de un proyector multimodal separado en BF16 (mmproj) que habilita la entrada de imágenes. El nombre del archivo incluye "MTP", lo que sugiere soporte de multi-token prediction como mecanismo de decodificación especulativa (el autor indica `--speculative mtp` y `--min-draft-tokens 1` en el comando de ejemplo). La innovación técnica destacable es, por tanto, la integración de los formatos ROCm-FP4 en el ecosistema llama.cpp/ggml a través del motor Super Roc, orientada a hardware AMD con memoria unificada.
+La innovación técnica destacable de esta publicación no está en el entrenamiento, sino en la cuantización y el motor de ejecución: el build emplea formatos ROCm-FP4 desarrollados por el equipo ROCmFPX sobre llama.cpp/ggml, e incluye un drafter MTP (multi-token prediction) para decodificación especulativa. La cuantización se generó con imatrix y mantiene una perplejidad de 5,29 frente a 5,25 del Q4_K_M estándar del mismo modelo sobre un documento técnico en inglés de 11.000 tokens con contexto de 4096, es decir, una degradación mínima.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el pipeline image-text-to-text implica capacidad de responder a instrucciones en lenguaje natural.
-- Procesamiento de imágenes: el archivo mmproj en BF16 habilita la entrada visual; el autor reporta "Vision: pass" en sus pruebas.
-- Tool calling / function calling: el autor mide 7/8 en llamadas requeridas y 7/8 en modo automático, lo que indica soporte funcional aunque no perfecto.
-- Modo thinking: desactivado por defecto en el comando de ejemplo, pero activable por petición mediante `chat_template_kwargs.enable_thinking`.
-- Decodificación especulativa: soporte de drafter MTP para acelerar la generación.
-- Prompt lookup y caché de prompt: el motor soporta reutilización de contexto (6961 de 6986 tokens cacheados en el segundo turno según la medición).
-- Capacidades multilingües: no disponible.
-- Capacidades de agente multi-paso: no documentadas explícitamente; el soporte de tool calling es un indicio, pero no hay evidencia de evaluación de agentes.
+- Generación de texto y razonamiento con modo thinking conmutable por petición (chat_template_kwargs.enable_thinking); en el comando de ejemplo se desactiva con --think off.
+- Comprensión de imágenes: pipeline image-text-to-text con proyector multimodal BF16; la medición del autor indica "vision: pass".
+- Tool calling / function calling: medido 7/8 en modo required y 7/8 en modo auto.
+- Generación de código: velocidad medida de 32,7 tok/s (media de dos prompts de código).
+- Contexto largo: 131.072 tokens cargados, con caché de prompt (turno 2: 6.961 de 6.986 tokens en caché).
+- Decodificación especulativa con drafter MTP (--speculative mtp -d 2 --min-draft-tokens 1).
+- Prompt lookup para acelerar la reutilización de contexto.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente local con entrada de imágenes en un equipo Strix Halo: el modelo puede recibir capturas de pantalla o fotografías junto a una pregunta de texto y responder, aprovechando el proyector multimodal BF16 y el contexto de 131.072 tokens configurado. Es adecuado porque el artefacto está empaquetado específicamente para ese hardware.
-- Automatización de extracción de información de documentos técnicos: la perplejidad medida sobre un documento técnico en inglés de 11K tokens (5,29) sugiere un comportamiento razonable en ese dominio; se usaría con contexto de 4K o superior según la ventana disponible.
-- Integración en pipelines con tool calling: con una tasa de 7/8 en llamadas requeridas, puede emplearse para orquestar funciones en flujos controlados donde se valide la salida y se reintente en caso de fallo.
-- Chat multi-turno con caché de prompt: el motor reutiliza 6961 de 6986 tokens en el segundo turno, lo que abarata conversaciones largas sobre el mismo documento o imagen; útil en atención al usuario con contexto persistente.
-- Generación de código asistida en local: el autor mide 32,7 tok/s en generación de código (media de dos prompts), suficiente para autocompletado interactivo en un entorno de desarrollo sobre el mismo equipo.
-- Prototipado de aplicaciones multimodales sin GPU dedicada: al ejecutarse en una iGPU con memoria unificada de 128 GB, permite probar aplicaciones image-text-to-text en un portátil o mini-PC sin depender de una A100 o H100.
-- Despliegue servido vía Lemonade: el autor documenta `lemonade pull` y `lemonade chat` para consumir el modelo desde el ecosistema Lemonade, útil para entornos de demostración y pruebas de integración.
+- Asistente local de programación en un APU Strix Halo: con 32,7 tok/s en generación de código y 131.072 tokens de contexto, el modelo puede mantener sesiones de refactorización sobre repositorios medianos sin salir del equipo, usando el modo thinking para tareas de diseño y desactivándolo para autocompletado rápido.
+- Atención al cliente con imágenes: al aceptar entradas image-text-to-text, puede gestionar conversaciones multi-turno donde el usuario adjunta capturas de pantallas o documentos, con caché de prompt que reutiliza casi todo el contexto entre turnos (6.961 de 6.986 tokens).
+- Agentes con tool calling: la tasa medida de 7/8 en llamadas a herramientas lo hace adecuado para flujos agénticos de varios pasos (consulta de APIs, ejecución de búsquedas, encadenamiento de funciones) en entornos locales con requisitos de privacidad.
+- Análisis de documentación técnica extensa: con 131.072 tokens de contexto y perplejidad de 5,29 en documentos técnicos, sirve para resumir, extraer y responder preguntas sobre manuales, papers o expedientes largos en una sola pasada.
+- Despliegue en estaciones de trabajo con memoria unificada: integrable mediante Lemonade (lemonade pull / lemonade chat) o el servidor Super Roc con API compatible con OpenAI en localhost, útil en equipos sin GPU dedicada.
+- Prototipado multimodal offline: para desarrolladores que necesitan probar pipelines de visión-lenguaje (descripción de imágenes, OCR asistido, moderación de contenido visual) sin depender de servicios en la nube.
+- Evaluación comparativa de cuantizaciones: el repositorio documenta perplejidad frente a Q4_K_M y velocidades medidas, lo que lo convierte en referencia práctica para medir el impacto de ROCm-FP4 en hardware AMD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor únicamente reporta métricas de despliegue y una comparación de perplejidad:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de inferencia y una medida de perplejidad:
 
-| Métrica | Valor | Contexto |
-|---|---|---|
-| Perplejidad (documento técnico en inglés, 11K tokens, contexto 4096) | 5,29 | Frente a 5,25 del Q4_K_M estándar del mismo modelo |
-| Tiempo de carga | 14 s | Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.1 |
-| Prompt tok/s (p1k) | 587,6 | Una petición a la vez |
-| Prompt tok/s (p8k) | 611,9 | Una petición a la vez |
-| Generación tok/s (p1k) | 26,12 | Una petición a la vez |
-| Generación tok/s (p8k) | 50,98 | Una petición a la vez |
-| Generación de código tok/s | 32,7 | Media de dos prompts de código |
-| Tool calls (requeridas / automáticas) | 7/8 / 7/8 | Pruebas del autor |
-| Caché de prompt, turno 2 | 6961 / 6986 tokens | Reutilización de contexto |
-| Contexto cargado | 131.072 tokens | Configuración del comando de ejemplo |
-| Visión | pass | Prueba del autor |
+| Metrica | Valor |
+|---|---|
+| Perplejidad (documento técnico inglés de 11K tokens, contexto 4096) | 5,29 |
+| Perplejidad de referencia (Q4_K_M estándar del mismo modelo) | 5,25 |
+| Tiempo de carga | 14 s |
+| Prompt tok/s (p1k) | 587,6 |
+| Prompt tok/s (p8k) | 611,9 |
+| Generación tok/s (p1k) | 26,12 |
+| Generación tok/s (p8k) | 50,98 |
+| Generación de código tok/s | 32,7 |
+| Tool calls (required / auto) | 7/8 / 7/8 |
+| Caché de prompt turno 2 (cached / prompt tokens) | 6.961 / 6.986 |
+| Contexto cargado | 131.072 tokens |
+| Visión | pass |
+| Drafter | mtp |
+
+Condiciones de medida: Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.1, una petición a la vez, medido el 2026-11-23.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el archivo principal ocupa 15,31 GB y el proyector multimodal 0,93 GB, por lo que se necesita al menos ~16,3 GB de memoria disponible para los pesos, más el espacio para el contexto KV (que a 131.072 tokens puede ser considerable). El autor lo ejecuta en un Ryzen AI Max+ 395 con 128 GB de memoria unificada.
-- GPU recomendadas: el artefacto está diseñado y probado para AMD Strix Halo (Ryzen AI Max+ 395, gfx1151) con ROCm. No hay datos de ejecución en A100, H100 ni RTX 4090 en la información disponible.
-- GPU de consumo: al tratarse de un formato ROCm-FP4 y un motor específico (Super Roc), no se documenta compatibilidad con GPU de consumo NVIDIA. El tamaño de pesos (~16 GB) encajaría teóricamente en GPUs con 24 GB, pero no hay evidencia de que el formato funcione fuera de ROCm/Strix Halo.
-- Opciones de despliegue: Super Roc (motor del autor, `superroc serve`), Lemonade (con `llamacpp.rocm_bin` apuntando a los binarios de Super Roc). No se documenta vLLM, TGI ni Ollama.
-- Latencia y throughput: ver tabla de benchmarks; generación entre 26 y 51 tok/s según longitud de prompt, prompt processing en torno a 590-612 tok/s, con una sola petición concurrente.
+- VRAM/memoria estimada para inferencia: el peso principal Q4_0 ROCm-FP4 ocupa aproximadamente 15,3 GB y el proyector multimodal BF16 unos 0,93 GB; el total en disco es de 16,2 GB. En memoria unificada hay que añadir la caché KV para 131.072 tokens, cuyo tamaño exacto no se detalla.
+- Hardware objetivo: APU Strix Halo (Ryzen AI Max+ 395, gfx1151) con 128 GB de memoria unificada, configuración en la que se midieron las cifras anteriores.
+- GPU dedicadas: no se documentan pruebas en A100, H100 ni RTX 4090; los formatos ROCm-FP4 están orientados a AMD y al motor Super Roc.
+- Opciones de despliegue: Super Roc (servidor local compatible con API en localhost:8080), Lemonade (llamacpp.rocm_bin configurado a /opt/superroc/lemonade) y, por ser GGUF, cualquier runtime basado en llama.cpp/ggml que soporte los formatos ROCm-FP4; el drafter MTP y las banderas de decodificación especulativa son específicas de Super Roc.
+- Latencia y throughput estimados: según las medidas del autor, 587,6-611,9 tok/s de procesamiento de prompt y 26,12-50,98 tok/s de generación (según el tamaño del prompt), con 32,7 tok/s en código.
+- Cabe en GPU de consumo: no hay datos publicados para GPUs de consumo individuales; el diseño apunta a APUs con memoria unificada grande, no a GPUs discretas de 24 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento del modelo con alternativas de la misma categoría. La única comparación documentada es interna, frente a una cuantización Q4_K_M estándar del mismo modelo base:
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Summerwise-27B-SuperRoc-GGUF | 27B (según nombre) | 131.072 tokens | GGUF ROCm-FP4 | Apache 2.0 | Optimizado para Strix Halo y Super Roc; multimodal |
+| Pleochroic-Ltd/Summerwise-27B | 27B (según nombre) | No disponible | Pesos originales del modelo base | No disponible | Modelo base del que deriva esta cuantización |
+| Q4_K_M estándar de Summerwise-27B | 27B (según nombre) | No disponible | GGUF Q4_K_M | No disponible | Referencia de perplejidad 5,25 frente a 5,29 de este build |
 
-| Modelo | Cuantización | Perplejidad (11K tokens, ctx 4096) | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Summerwise-27B-SuperRoc-GGUF | Q4_0 ROCm-FP4 + imatrix | 5,29 | apache-2.0 | Hugging Face (este repo) |
-| Summerwise-27B (stock) | Q4_K_M | 5,25 | apache-2.0 | Repo del modelo base |
-
-Comparativa con otros modelos multimodales de tamaño similar: no disponible en la información proporcionada.
+No se conocen en la información proporcionada otros modelos comparables de la misma categoría (multimodales de ~27B cuantizados para APU). Indíquese como no disponible cualquier comparación adicional.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia en el número de parámetros: Hugging Face reporta 460.730.096 parámetros en safetensors, mientras que el nombre del modelo indica 27B. No hay explicación en la model card; conviene verificar el modelo base antes de asumir capacidades asociadas a un tamaño de 27B.
-- Ausencia de benchmarks estándar: no hay resultados de MMLU, HumanEval, GSM8K ni evaluaciones de visión publicadas, por lo que el rendimiento en tareas reales no está caracterizado más allá de la perplejidad y las métricas de velocidad.
-- Tool calling imperfecto: 7/8 en llamadas requeridas y 7/8 en automáticas implica una tasa de fallo no despreciable; en producción conviene validar y reintentar.
-- Dependencia de hardware y software muy específicos: el artefacto está pensado para Super Roc sobre Strix Halo con ROCm; fuera de ese entorno la compatibilidad no está garantizada.
-- Idiomas no declarados: no se especifica qué idiomas soporta el modelo base; no se debe asumir calidad en castellano sin evaluación previa.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluación específica de factualidad en la información disponible.
-- Sesgos: no se documentan sesgos conocidos en la model card; al no haber información sobre el dataset de entrenamiento, no es posible evaluarlos.
-- Licencia: apache-2.0 permite uso comercial, pero al ser una cuantización de un modelo base de terceros, conviene revisar también la licencia y condiciones del modelo base Pleochroic-Ltd/Summerwise-27B.
-- Repositorio con muy baja adopción (128 descargas, 0 likes) y creado y actualizado el mismo día (23 de noviembre de 2026), lo que reduce la evidencia de validación por la comunidad.
-- El comando de ejemplo desactiva el modo thinking; el rendimiento reportado corresponde a esa configuración y podría no extrapolarse con thinking activado.
+- El recuento de parámetros (27B) procede del nombre del modelo y no está verificado; no debe usarse para inferir tamaño de pesos ni VRAM.
+- Las métricas de rendimiento se midieron en un único hardware (Ryzen AI Max+ 395, 128 GB) con una sola petición simultánea; no hay datos de concurrencia ni de otros equipos.
+- Los formatos ROCm-FP4 y el drafter MTP requieren Super Roc; en otros runtimes GGUF las velocidades y la decodificación especulativa pueden no estar disponibles.
+- La perplejidad se midió sobre un único documento técnico en inglés de 11K tokens con contexto de 4096; no hay evaluación multilingüe ni de otros dominios.
+- Idiomas soportados no disponibles: no se puede garantizar calidad fuera del inglés.
+- Riesgo de alucinación: no hay benchmarks de fiabilidad ni de tasas de error; como todo modelo generativo, requiere verificación en producción.
+- Tool calling con tasa de éxito 7/8: una de cada ocho llamadas falló en las pruebas del autor, por lo que conviene implementar reintentos y validación de argumentos.
+- Licencia Apache 2.0 en esta cuantización, pero la licencia y condiciones del modelo base Pleochroic-Ltd/Summerwise-27B no se detallan en la información disponible; conviene verificarlas antes de uso comercial.
+- El modo thinking está desactivado por defecto en el comando de ejemplo; debe activarse por petición y puede aumentar la latencia y el consumo de tokens.
+- El repositorio tiene 0 likes y 912 descargas en el momento de la consulta: es una publicación reciente con poca validación comunitaria.
 
 ## Enlaces
 
@@ -104,4 +115,4 @@ Comparativa con otros modelos multimodales de tamaño similar: no disponible en 
 - Modelo base: https://huggingface.co/Pleochroic-Ltd/Summerwise-27B
 - Motor Super Roc: https://github.com/kingjones30/superroc
 - Documentación de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Proyecto ROCmFPX (formatos ROCm-FP4): https://github.com/charlie12345/ROCmFPX
+- Formatos ROCm-FP4 (ROCmFPX): https://github.com/charlie12345/ROCmFPX

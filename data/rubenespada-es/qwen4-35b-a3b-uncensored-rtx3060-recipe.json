@@ -5,7 +5,7 @@
   "author": "rubenespada-es",
   "url": "https://huggingface.co/rubenespada-es/Qwen4-35B-A3B-Uncensored-RTX3060-Recipe",
   "created_at": "2026-12-12T01:06:10.000Z",
-  "updated_at": "2026-12-12T01:09:27.000Z",
+  "updated_at": "2026-12-14T20:22:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

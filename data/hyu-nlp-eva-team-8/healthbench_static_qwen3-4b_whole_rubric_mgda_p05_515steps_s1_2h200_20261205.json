@@ -33,8 +33,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "hyu-nlp-eva-team-8/20261205_static-grpo-mgda-p0.5_lr1e-6_healthbench4500_qwen3-4b_s1_0to515",
+  "renamed_at": "2026-12-15T14:25:19.113Z",
   "benchmarks": [],
   "sources": []
 }

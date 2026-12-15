@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR es un merge experimental publicado por el usuario firelzrd sobre el modelo comunitario Qwen4-35B-A3B-Unbound de nokeep, que a su vez deriva del Qwen4-35B-A3B de Alibaba Cloud. El resultado combina dos intervenciones: la fusión de la LoRA Ungarbled-v2 de Cold-Serve Labs, orientada a reducir la fuga de caracteres de otros idiomas (formas simplificadas chinas dentro de texto japones) en las respuestas, y una ablación de cabezas de atención denominada RR (Repetition-Reduced) que pone a cero 1.048.576 pesos de la capa 39.
+Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR es un merge experimental del modelo MoE Qwen4-35B-A3B (Alibaba Cloud) publicado por el usuario firelzrd. Combina dos linajes: la variante Unbound de nokeep (orientada a reducir bucles de repetición en razonamiento) y el LoRA Ungarbled-v2 de Cold-Serve Labs (que reduce fugas de caracteres de otros idiomas, como formas simplificadas chinas en texto japonés). Sobre esa base se aplica una modificación propia llamada RR (Repetition-Reduced) que pone a cero 1.048.576 pesos de dos cabezas de atención en la última capa.
 
-El modelo es un transformer MoE con 56.823.261.843 parámetros totales en safetensors y una designación comercial de 35B-A3B (35.000 millones de parámetros totales y 3.000 millones activos según la nomenclatura de la familia, aunque el dato de parámetros activos no se detalla en la información disponible). Su interés radica en atacar dos problemas prácticos recurrentes en modelos con modo de razonamiento: los bucles de repetición durante el pensamiento y la contaminación lingüística cruzada.
+El modelo resuelve un problema concreto y muy practico en modelos con modo de razonamiento: los bucles de repeticion durante el pensamiento y la contaminacion linguistica cruzada. Segun las mediciones del autor (sobre una release anterior), la tasa de bucles en conversaciones agenticas de programacion baja del 67% al 8%, y las fugas de caracteres de otros idiomas pasan del 38% al 12,5%.
 
-El autor lo marca explícitamente como candidato y no como modelo listo para producción: las mediciones se realizaron sobre una build INT4 que no es idéntica byte a byte al repositorio, no se han ejecutado benchmarks generales de calidad ni experimentos de control, y las muestras son pequeñas. Es, por tanto, un artefacto de investigación reproducible más que un modelo desplegable sin validación adicional.
+Es relevante para desarrolladores que despliegan modelos MoE de razonamiento en produccion y necesitan fiabilidad en tareas agenticas largas. La arquitectura es exactamente la del Qwen4-35B-A3B original (no es un modelo con capas en bucle), con 56.823.261.843 parametros totales y una licencia Apache-2.0 con obligacion de atribucion a nokeep en servicios alojados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag qwen4_moe), sin capas en bucle; estructura idéntica al original |
-| Parametros totales | 56.823.261.843 (safetensors) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmación en la información) |
+| Arquitectura | Transformer MoE (qwen4_moe), con atencion completa y atencion lineal; 40 capas segun la referencia a la capa 39 |
+| Parametros totales | 56.823.261.843 (metadatos del Hub) |
+| Parametros activos | no disponible (el nombre indica 3B activos, sin confirmacion en la ficha) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos publicados en BF16; existe una build INT4 de QEngine usada para las mediciones; no se documentan otros formatos |
-| Idiomas soportados | no disponible (la LoRA Ungarbled-v2 se orienta a japones, aleman, frances y polaco; el modelo base es multilingue) |
-| Licencia | Apache-2.0, con obligacion de atribucion a nokeep en servicios alojados |
-| Formato de pesos | safetensors (libreria transformers) |
-| Tamano del repositorio | 113,7 GB |
+| Tipos de cuantizacion | no disponible en la ficha; el autor menciona un build INT4 de QEngine en sus mediciones |
+| Idiomas soportados | no disponibles oficialmente; el LoRA integrado apunta a japones, aleman, frances y polaco |
+| Licencia | Apache-2.0 (con NOTICE de atribucion a "Qwen4-35B-A3B-Unbound by nokeep") |
+| Formato de pesos | safetensors (BF16), libreria transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Qwen4-35B-A3B original: un transformer con mezcla de expertos que incluye modulos de atencion completa y de atencion lineal, expertos compartidos y una cabeza de lenguaje (lm_head). El autor insiste en que no se ha modificado la topologia ni se han introducido capas en bucle; los cambios son exclusivamente de pesos.
+El modelo es un merge de pesos, no un entrenamiento nuevo. La base es nokeepai/Qwen4-35B-A3B-Unbound (version v1.4, commit 51d1db6), derivada a su vez de Qwen/Qwen4-35B-A3B de Alibaba Cloud. Sobre ella se integran los 311 modulos LoRA de Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-LoRA (atencion, atencion lineal, expertos compartidos y lm_head) mediante W += (alpha/r) * B @ A en float32, redondeado a BF16; segun el autor, sobrevive de media el 96,8% del delta tras el redondeo. Ese LoRA fue entrenado para el Qwen4-35B-A3B original, no para Unbound, y el autor advierte de que aplicarlo aqui no ha sido validado por sus creadores.
 
-Sobre esa base se aplican dos transformaciones. Primero, la LoRA Ungarbled-v2 de Cold-Serve Labs, compuesta por 311 modulos (atencion, atencion lineal, expertos compartidos y lm_head), se fusiona como W += (alpha/r) · B @ A en float32 y se redondea a BF16, conservando de media el 96,8 % del delta. Conviene notar que esa LoRA fue entrenada para el Qwen4-35B-A3B original, no para Unbound, por lo que su aplicacion aqui no esta validada por sus autores. Segundo, la intervencion RR pone a cero las columnas de `self_attn.o_proj.weight` de la capa 39 (atencion completa) asociadas a las cabezas 9 y 12, 256 columnas por cabeza en los rangos [2304, 2560) y [3072, 3328); las columnas correspondientes de la LoRA se anularon antes de la fusion para que los ceros permanezcan. La idea procede de la discusion #130 del repositorio oficial de Qwen4-35B-A3B, que la reportaba sin cifras. No se documentan datos de entrenamiento adicionales, numero de tokens, composicion del dataset ni fases de RLHF o DPO para este merge.
+La innovacion propia es RR: en la capa 39 (ultima, atencion completa), se ponen a cero las columnas de self_attn.o_proj.weight (matriz [2048, 4096] en BF16) que leen de las cabezas de atencion 9 y 12 (rangos [2304, 2560) y [3072, 3328), 256 columnas cada una). Antes del merge tambien se ponen a cero las columnas correspondientes del LoRA para que los ceros permanezcan. La idea procede de la discusion #130 del repositorio Qwen/Qwen4-35B-A3B ("Fixing thinking loops"). No hay datos de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto multilingue, con enfasis declarado en japones y cobertura de aleman, frances y polaco por la LoRA Ungarbled-v2.
-- Razonamiento con modo de pensamiento (etiquetas think), heredado del modelo base.
-- Generacion de codigo, incluyendo conversaciones agenticas largas de programacion, que es el escenario donde se midio la reduccion de bucles.
-- Reduccion de bucles de repeticion durante el razonamiento: 67 % de bucles en Unbound original frente a 8 % con RR + Ungarbled-v2 en la muestra medida.
-- Reduccion de fuga de caracteres de otros idiomas en respuestas japonesas: de 38 % a 12,5 % en la muestra medida.
-- Procesamiento image-text-to-text segun los tags del repositorio, aunque no se detalla la implementacion.
+- Generacion de texto multimodal: el pipeline declarado es image-text-to-text, por lo que acepta entradas de imagen y texto.
+- Razonamiento con modo de pensamiento (etiquetas think), con mitigacion especifica de bucles de repeticion durante el razonamiento.
+- Generacion de codigo y tareas agenticas de programacion de varios pasos; las mediciones del autor se hicieron sobre conversaciones agenticas de programacion.
+- Matematicas y prosa en las pruebas de velocidad del autor.
+- Multilingue: el LoRA integrado reduce fugas de caracteres de otros idiomas en respuestas en japones; se mencionan japones, aleman, frances y polaco.
+- Arquitectura MoE con expertos compartidos y atencion lineal combinada con atencion completa.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre bucles de repeticion en modelos con razonamiento: sirve como punto de partida reproducible para estudiar la ablacion de cabezas de atencion como mecanismo de mitigacion, ya que el autor documenta los indices exactos y los hashes de los tensores.
-- Generacion creativa en japones: la fusion Ungarbled-v2 reduce la aparicion de formas simplificadas chinas en texto japones, lo que resulta util en pipelines de contenido editorial donde la deteccion automatica de caracteres fuera de JIS X 0208/0212 es costosa.
-- Agentes de programacion de larga duracion: la reduccion de bucles en conversaciones agenticas de coding es el caso donde se observo la mayor mejora, adecuado para prototipos de asistentes que encadenan muchos pasos.
-- Evaluacion comparativa de merges comunitarios: como artefacto de referencia para medir el impacto de LoRAs de correccion linguistica sobre modelos derivados no oficiales.
-- Traduccion y localizacion multilingue hacia japones, aleman, frances y polaco: la LoRA cubre esos idiomas, aunque sin benchmarks publicados que cuantifiquen la calidad.
-- Pruebas de inferencia con decodificacion especulativa: el autor reporta 446-482 tokens/s en codigo y 665-678 en matematicas con el drafter DFlash2 sobre 2x RTX 3090, lo que permite validar stacks de aceleracion.
+- Agentes de programacion de larga duracion: el modelo esta disenado para evitar bucles de repeticion en conversaciones agenticas extensas; segun el autor, la tasa de bucles baja del 67% al 8% en 12 conversaciones propensas a bucles, lo que lo hace adecuado para pipelines de edicion de codigo multi-paso.
+- Generacion de texto en japones con calidad linguistica: el LoRA Ungarbled-v2 reduce las fugas de formas simplificadas chinas al 12,5% (8/64) en prompts de cuentos, frente al 38% sin el, lo que lo hace util para productos orientados al mercado japones.
+- Traduccion y contenido multilingue europeo: el LoRA cubre aleman, frances y polaco, por lo que sirve para generacion de contenido en esos idiomas con menor contaminacion cruzada.
+- Razonamiento con modo de pensamiento en produccion: la modificacion RR reduce los bucles durante el pensamiento, lo que resulta util en tareas de razonamiento donde los bucles inflan coste y latencia.
+- Atencion al cliente automatizada multilingue: el modelo acepta imagenes y texto y tiene capacidades multilingues; la reduccion de bucles ayuda en conversaciones multi-turno largas.
+- Despliegue con decodificacion especulativa en GPUs de consumo: el autor reporta 412-678 tokens/s en 2x RTX 3090 con el drafter DFlash2, lo que permite servir el modelo en hardware no datacenter.
+- Evaluacion de tecnicas de ablacion de cabezas: el modelo sirve como caso de estudio reproducible de la tecnica de poner a cero cabezas de atencion para eliminar bucles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica explicitamente que no se ejecutaron benchmarks de calidad ni experimentos de control. Las unicas metricas son las siguientes, obtenidas sobre muestras pequenas y con detectores heuristicos:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no hay benchmarks generales y que las mediciones de bucles y velocidad provienen de una release anterior (no de Unbound v1.4).
 
-| Metrica | Condicion | Resultado |
+| Metrica | Resultado | Contexto |
 |---|---|---|
-| Fuga de otros idiomas (japones) | Unbound + RR, 8 prompts x 8 muestras | 24/64 (38 %) |
-| Fuga de otros idiomas (japones) | Con Ungarbled-v2 | 8/64 (12,5 %), p = 0,002 |
-| Fuga en texto de pensamiento | Unbound + RR | 29/64 |
-| Fuga en texto de pensamiento | Con Ungarbled-v2 | 14/64, p = 0,008 |
-| Bucles de repeticion | Unbound original, 12 conversaciones x 2 | 67 % |
-| Bucles de repeticion | Solo RR | 29 % |
-| Bucles de repeticion | RR + Ungarbled-v2 | 8 % (2/24), p = 0,14 frente a RR solo |
-| Throughput (QEngine, 2x RTX 3090, thinking off) | Codigo | 446-482 tokens/s |
-| Throughput | Prosa | 412-422 tokens/s |
-| Throughput | Matematicas | 665-678 tokens/s |
-| Longitud de aceptacion del drafter | Con LoRA | 3,08 (3,20 sin LoRA) |
+| Fugas de otros idiomas (japones, 8 prompts x 8 muestras) | 24/64 (38%) -> 8/64 (12,5%), p = 0,002 | Unbound + RR frente a Unbound + RR + Ungarbled-v2 |
+| Fugas en texto de pensamiento | 29/64 -> 14/64, p = 0,008 | Mismo experimento |
+| Fugas en prompts creativos largos | 8/16 -> 4/16 (no significativo) | Mismo experimento |
+| Bucles de repeticion (12 conversaciones agenticas x 2) | 67% (Unbound) -> 29% (RR) -> 8% (RR + Ungarbled-v2) | p = 0,14 frente a RR solo |
+| Bucles en prompts que antes no lo hacian | 0/8 | Mismo experimento |
+| Velocidad (QEngine, 2x RTX 3090, thinking off, 256 tokens) | Codigo 446-482 tok/s; prosa 412-422 tok/s; matematicas 665-678 tok/s | Con drafter DFlash2 |
+| Longitud de aceptacion del draft | 3,08 (3,20 sin el LoRA) | Mismo experimento |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 113,7 GB en BF16, por lo que la inferencia sin cuantizar requiere al menos dos GPU de 80 GB o cuatro de 48 GB. En INT4 el requisito baja aproximadamente a 30-35 GB, lo que permite ejecucion en una unica GPU de 48 GB o en configuraciones de 2x 24 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para BF16; para INT4, RTX 4090 (24 GB) en pares o A6000 (48 GB) en solitario.
-- Cabe en GPU de consumo: si, en cuantizacion INT4 y repartido entre dos RTX 3090 o dos RTX 4090; el autor reporta mediciones con 2x RTX 3090.
-- Opciones de despliegue: transformers como libreria principal declarada; el autor menciona QEngine para la build INT4 y el drafter DFlash2 para decodificacion especulativa. No se documenta soporte verificado de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 446-482 tokens/s en codigo, 412-422 en prosa y 665-678 en matematicas sobre 2x RTX 3090 con QEngine INT4, pensamiento desactivado y 256 tokens de salida.
+- VRAM estimada para inferencia: no disponible en la ficha. Como referencia, el repo pesa 188,9 GB en BF16; en INT4 el autor uso un build de QEngine, pero no publica el consumo de VRAM.
+- El autor midio el rendimiento en 2x RTX 3090 (24 GB cada una) con un build INT4 de QEngine y decodificacion especulativa DFlash2, por lo que el modelo cabe en dos GPUs de consumo en cuantizacion INT4.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Para el peso BF16 completo (188,9 GB) haria falta un nodo multi-GPU; no se especifican modelos como A100 o H100.
+- Opciones de despliegue: transformers (libreria declarada); el autor menciona QEngine como motor de inferencia propio de sus pruebas. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 412-678 tokens/s en 2x RTX 3090 con QEngine y DFlash2, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR | 56,8B | no disponible | Apache-2.0 + atribucion a nokeep | Merge experimental con RR y Ungarbled-v2 |
-| nokeepai/Qwen4-35B-A3B-Unbound | no disponible | no disponible | Apache-2.0 + atribucion a nokeep | Base directa; 67 % de bucles en la muestra del autor |
-| Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-LoRA | no disponible (es una LoRA) | no disponible | Apache-2.0 | Correccion linguistica para japones, aleman, frances y polaco |
-| Qwen/Qwen4-35B-A3B | no disponible (designacion 35B-A3B) | no disponible | Apache-2.0 | Modelo original de Alibaba Cloud; sin las correcciones comunitarias |
-
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada, salvo las tasas de bucles y fugas linguisticas ya citadas.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| firelzrd/Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR | 56.823.261.843 totales | no disponible | Sin benchmarks generales; 8% de bucles y 12,5% de fugas en pruebas del autor | Apache-2.0 + NOTICE de nokeep | Hub de Hugging Face, 94 descargas |
+| nokeepai/Qwen4-35B-A3B-Unbound | no disponible | no disponible | 67% de bucles en la misma prueba | no disponible | Hub de Hugging Face |
+| Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-LoRA | LoRA sobre Qwen4-35B-A3B | no disponible | Reduce fugas linguisticas; entrenado sobre el Qwen4-35B-A3B original | Apache-2.0 | Hub de Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B A3B (segun nombre) | no disponible | no disponible | Apache-2.0 | Hub de Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Estado de candidato: el autor advierte que las mediciones se hicieron sobre una build INT4 no identica byte a byte al repositorio, que los pesos BF16 incluyen la parte de expertos compartidos de la LoRA no ejecutada, y que no hay benchmarks generales ni experimentos de control.
-- Muestras pequenas y detectores heuristicos: 8 prompts x 8 muestras para fugas y 12 conversaciones x 2 para bucles; la mejora frente a RR solo no es estadisticamente significativa (p = 0,14).
-- La LoRA Ungarbled-v2 fue entrenada para el Qwen4-35B-A3B original, no para Unbound, y su aplicacion sobre este ultimo no esta validada por sus autores.
-- La ablacion RR elimina por completo dos cabezas de atencion de la ultima capa, lo que puede degradar capacidades no medidas; no se ha evaluado el impacto en tareas generales.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; es un riesgo inherente a los modelos generativos y no se han ejecutado evaluaciones de veracidad.
-- Sesgos conocidos: no documentados.
-- Restricciones de licencia: aunque la licencia es Apache-2.0, el NOTICE de nokeep obliga a que cualquiera que ofrezca el modelo o un derivado como servicio alojado, API o parte de un producto atribuya "Qwen4-35B-A3B-Unbound by nokeep" con enlace a https://nokeep.ai.
-- Sin datos de contexto maximo ni de idiomas soportados oficialmente, lo que impide garantizar su comportamiento en ventanas largas o en idiomas distintos de los cubiertos por la LoRA.
-- Cero descargas y cero likes en el momento de la consulta: no existe validacion independiente de la comunidad.
+- Estado experimental: el autor advierte de que la tasa de bucles y la calidad no se han medido sobre Unbound v1.4; las cifras citadas provienen de una release anterior.
+- Las mediciones se hicieron sobre un build INT4 de QEngine donde el LoRA solo se fusiono en los modulos BF16 (atencion, atencion lineal, lm_head); los pesos BF16 de este repo incluyen ademas la parte de expertos compartidos del LoRA, que no se ha ejecutado.
+- El LoRA Ungarbled-v2 fue entrenado para el Qwen4-35B-A3B original y no para Unbound; aplicarlo aqui no esta validado por sus autores.
+- Metodologia limitada: una unica fuente de sesiones con bucles, muestras pequenas, detectores heuristicos de bucles y fugas, y ausencia de benchmarks generales.
+- Riesgo de alucinacion y sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache-2.0, pero el NOTICE de nokeep obliga a que cualquiera que ofrezca el modelo o un derivado como servicio alojado, API o parte de un producto acredite "Qwen4-35B-A3B-Unbound by nokeep" con enlace a https://nokeep.ai.
+- Longitud de contexto e idiomas oficiales no disponibles; el soporte multilingue documentado se limita a las pruebas del LoRA (japones, aleman, frances, polaco).
+- Los ceros en las cabezas 9 y 12 de la capa 39 son una ablacion manual sin evaluacion de impacto general en calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR
+- Revision anterior de los archivos: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR/tree/f7438d04f2f762009b95cfe446e5d4c64e99374c
 - Modelo base Unbound: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
 - LoRA Ungarbled-v2: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-LoRA
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Discusion sobre bucles de pensamiento: https://huggingface.co/Qwen/Qwen4-35B-A3B/discussions/130
-- Variante RR previa: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR
+- Metodologia RR: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR
 - nokeep: https://nokeep.ai
 - Cold-Serve Labs: https://huggingface.co/Cold-ServeLabs
 - Max77788990 (LoRA German-Fix): https://huggingface.co/Max77788990

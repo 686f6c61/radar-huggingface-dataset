@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "ericlewis/herb-r-150m",
+  "slug": "ericlewis-herb-r-150m",
+  "author": "ericlewis",
+  "url": "https://huggingface.co/ericlewis/herb-r-150m",
+  "created_at": "2026-12-15T14:58:39.000Z",
+  "updated_at": "2026-12-15T14:58:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en",
+    "ar"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "ultrabert",
+    "decision-index",
+    "system-one",
+    "herb-r",
+    "classification",
+    "routing",
+    "en",
+    "ar",
+    "base_model:vllm-sr/vela3.1-pico-150m",
+    "base_model:finetune:vllm-sr/vela3.1-pico-150m",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 157551376,
+  "parameters_human": "157.6M",
+  "storage_bytes": 630345909,
+  "storage_human": "630 MB",
+  "context_length": null,
+  "base_model": "vllm-sr/vela3.1-pico-150m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "‏Ahmed ElSherbini MBA‏ - ‏Eli Lilly and Company‏ | LinkedIn",
+      "url": "https://sa.linkedin.com/in/a-elsherbini",
+      "snippet": "‏ MARKETING LEADER with 10+ years of experience promoting specialty pharma products… ‏ · الخبرة: ‏Eli Lilly and Company‏ · التعليم: …"
+    },
+    {
+      "title": "Ahmed ElSherbini - Global Strategy Marketing Leader - Pirtobrutinib ...",
+      "url": "https://wiza.co/d/eli-lilly-and-company/6fb8/ahmed-elsherbini",
+      "snippet": "View Ahmed ElSherbini's email address (e*****@lill***.com) and phone number. Ahmed works at Eli Lilly And Company as Global …"
+    },
+    {
+      "title": "Ahmed El Sherbini - LinkedIn",
+      "url": "https://ae.linkedin.com/in/ahmed-el-sherbini",
+      "snippet": "الموقع: ‏دبي‏ · أكثر من ٥٠٠ زميل على LinkedIn. عرض ملف ‏Ahmed El Sherbini‏ ‏‏ الشخصي على LinkedIn، وهو مجتمع احترافي يضم مليار عضو."
+    },
+    {
+      "title": "30+ \"Ahmed El-sherbini\" profiles | LinkedIn",
+      "url": "https://www.linkedin.com/pub/dir/Ahmed/El-Sherbini",
+      "snippet": "View the profiles of professionals named \"Ahmed El-sherbini\" on LinkedIn. There are 30+ professionals named \"Ahmed El …"
+    },
+    {
+      "title": "Ahmed Elsherbini — Senior Director at Eli Lilly and Company in ...",
+      "url": "https://unifers.ai/person/a-elsherbini/ahmed-elsherbini-eli-lilly-and-company-indianapolis",
+      "snippet": "View the professional profile of Ahmed Elsherbini, Senior Director at Eli Lilly and Company in Indianapolis, IN, US — work history, …"
+    }
+  ]
+}

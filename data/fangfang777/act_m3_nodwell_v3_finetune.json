@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "fangfang777/act_M3_nodwell_v3_finetune",
+  "slug": "fangfang777-act_m3_nodwell_v3_finetune",
+  "author": "fangfang777",
+  "url": "https://huggingface.co/fangfang777/act_M3_nodwell_v3_finetune",
+  "created_at": "2026-12-15T14:39:39.000Z",
+  "updated_at": "2026-12-15T14:39:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "act",
+    "robotics",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 51673736,
+  "parameters_human": "51.7M",
+  "storage_bytes": 206734720,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

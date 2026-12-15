@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/UI-Mate-27B-ROCmFP4-STRIX-GGUF",
   "created_at": "2026-11-07T06:16:22.000Z",
-  "updated_at": "2026-11-07T06:20:16.000Z",
+  "updated_at": "2026-12-14T17:38:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -40,7 +40,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 608,
+  "downloads_30d": 951,
   "trending_score": 0,
   "parameters": 1924404480,
   "parameters_human": "1.92B",
@@ -60,16 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF",
-      "url": "https://huggingface.co/kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF/blob/main/mtp-Qwen3.8-27B-Q4_0.gguf",
-      "snippet": "kingjones777 / Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF like 1 Text Generation GGUF llama.cpp rocm amd rocmfp4 rocmfpx strix-halo gfx1151 uncensored abliterated mtp speculative-decoding conversational License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF at main",
-      "url": "https://huggingface.co/kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF/tree/main",
-      "snippet": "kingjones777 / Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF like 1 Text Generation GGUF llama.cpp rocm amd rocmfp4 rocmfpx strix-halo gfx1151 uncensored abliterated mtp speculative-decoding conversational License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    }
-  ]
+  "sources": []
 }

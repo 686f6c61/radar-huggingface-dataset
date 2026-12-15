@@ -5,7 +5,7 @@
   "author": "nvidia",
   "url": "https://huggingface.co/nvidia/Cosmos3-Nano",
   "created_at": "2026-03-10T23:01:40.000Z",
-  "updated_at": "2026-11-12T23:42:25.000Z",
+  "updated_at": "2026-12-15T03:04:46.000Z",
   "license": "openmdw1.1-license",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 432,
-  "downloads_30d": 471565,
+  "downloads_30d": 318275,
   "trending_score": 10,
   "parameters": 15750057456,
   "parameters_human": "15.75B",

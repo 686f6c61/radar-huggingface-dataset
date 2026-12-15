@@ -2,102 +2,96 @@
 
 ## Resumen
 
-Inkling-2-Mini-oQ6e-mtp es una cuantización mixta del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario robrrrrt. El checkpoint se ha generado con oQ, el cuantizador de precisión mixta de oMLX v0.8.6rc1, ejecutado sobre Linux con backend CUDA de MLX en una NVIDIA H200. El resultado es un checkpoint de 26.388B parámetros lógicos almacenados en 17,23 GB (16,05 GiB), con un promedio efectivo de 5,224 bits por peso, pensado para ejecutarse con MLX en Apple silicon.
+Inkling-2-Mini-oQ6e-mtp es una cuantización mixta de precisión del modelo thinkingmachines/Inkling-2-Mini, publicada por el usuario robrrrrt. Se ha generado con la herramienta oQ (oMLX v0.8.6rc1) mediante su cuantizador afín oQe, ejecutado en Linux con CUDA sobre una NVIDIA H200 (140 GiB), partiendo de los pesos en bfloat16 del modelo base en la revisión `5703cc202c340ac1bfcaa761345d5fd4cfc1d21c`. El resultado es un checkpoint de 16,047 GiB (17,230 GB en disco) con una media efectiva de 5,224 bits por peso y 26,388B de parámetros lógicos repartidos en formatos NVFP4, afín 6-bit, afín 8-bit, BF16 y FP32.
 
-El modelo conserva la arquitectura del base (inkling2_loop), que combina rutas de expertos enrutados y un cabezal MTP (DSpark) para decodificación especulativa. La cuantización mantiene los expertos enrutados en NVFP4 (grupo 16) y aplica cuantización afín de 6 y 8 bits a otras capas, dejando en BF16 y FP32 los componentes sensibles. Se elimina la torre de visión, por lo que el resultado es un modelo exclusivamente de texto.
+El modelo conserva la arquitectura del original (etiquetada como `inkling2_loop`, con expertos enrutados y una cabeza MTP/DSpark para decodificación especulativa) y está pensado para ejecutarse con la librería MLX en Apple silicon, aunque se construyó en CUDA. Según el autor, en un Apple M5 Max de 48 GB carga en 16,94 GB y decodifica a 110–115 tokens/s con una tasa de aceptación del borrador del 76 %. Es relevante porque demuestra que es posible cuantizar checkpoints MLX desde Linux/CUDA y porque conserva el contexto nativo de 1024K tokens del modelo base, algo poco habitual en cuantizaciones de este tamaño.
 
-Su relevancia práctica es que permite ejecutar un modelo de 26B parámetros en Macs de 48 GB o más con velocidades de decodificación de 110-115 tokens/s y contextos de hasta 1024K tokens en máquinas de 96 GB o más. Es un checkpoint en estado beta, sin benchmarks de calidad publicados, orientado a experimentación y despliegue local en hardware Apple.
+Se trata de una publicación en estado beta, sin benchmarks de calidad publicados y con una única verificación de carga y generación. No incluye la torre de visión del modelo original: es un checkpoint solo de texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | inkling2_loop (transformer con expertos enrutados y cabezal MTP DSpark) |
-| Parámetros totales | 26.388B lógicos (26.070.390.272 según safetensors) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 1024K (límite del modelo); contexto efectivo según RAM del Mac |
-| Tipos de cuantización | Mixta: NVFP4 grupo 16, afín 6-bit grupo 64, afín 8-bit grupo 64, BF16 y FP32; promedio 5,224 bits/peso |
+| Arquitectura | Inkling-2 (`inkling2_loop`), transformer con expertos enrutados (MoE) y cabeza MTP/DSpark |
+| Parametros totales | 26,388B lógicos (según desglose de la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1024K tokens (límite del modelo); en Apple silicon depende de la RAM (ver requisitos) |
+| Tipos de cuantizacion | Mixta: NVFP4 grupo 16 (77,248 %), afín 6-bit grupo 64 (15,450 %), afín 8-bit grupo 64 (5,958 %), BF16 (1,209 %), FP32 (0,135 %); media 5,224 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con mtp.safetensors para el cabezal DSpark |
+| Formato de pesos | safetensors (MLX), más `mtp.safetensors` para el borrador especulativo |
+| Libreria | mlx |
+| Tamano del repo | 17,3 GB |
+| Tamano cargado | 16,94 GB (medido en M5 Max con oMLX) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva de thinkingmachines/Inkling-2-Mini en bfloat16 (revisión 5703cc202c340ac1bfcaa761345d5fd4cfc1d21c). La arquitectura inkling2_loop incluye expertos enrutados que, en el modelo fuente, están almacenados en NVFP4 vía modelopt; la cuantización oQ6e los mantiene en NVFP4, tal como hace oMLX en Mac. El resto de pesos se distribuye en cuantización afín de 6 bits (4.077B parámetros, 3,085 GiB), afín de 8 bits (1.572B, 1,556 GiB), BF16 (0.319B, 0,594 GiB) y FP32 (0.036B, 0,133 GiB).
+La model card describe el modelo base como `inkling2_loop`, una arquitectura con expertos enrutados (routed experts) que concentran el 85,8 % del almacenamiento (14,779 GB) y una cabeza MTP/DSpark de decodificación especulativa (0,636 GB, 3,7 %). El resto se reparte entre atención, expertos compartidos y otras capas (0,831 GB) y embeddings más cabeza de salida (0,984 GB). Los expertos enrutados provienen de NVFP4 (modelopt) y se mantienen en NVFP4 tras la cuantización.
 
-El proceso de cuantización se ejecutó con oMLX v0.8.6rc1 (commit 84f847b3, rama feat/standalone-cuda-oqh) sobre 19 parches que adaptan el cuantizador a CUDA, incluyendo correcciones para Grams de expertos que desbordaban segmented_mm, factorización triangular de la inversa y reanudación de rangos de expertos tras interrupciones. La calibración usó 128 muestras de 512 tokens con MLX_ENABLE_TF32=0, por lo que las matmuls en float32 se ejecutaron a precisión completa, no idénticas a una conversión en Mac (que usa TF32 en GPUs M5). No se aplicó refinamiento oQe porque oMLX no lo soporta para inkling2_loop. El cabezal MTP DSpark se copia sin cambios junto con su mtp_config. No se dispone de información sobre el dataset de entrenamiento original ni sobre si hubo RLHF o DPO.
+No hay datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información disponible. Respecto al proceso de cuantización: se ejecutó el cuantizador oQe (afín) de oMLX con 128 muestras de calibración de 512 tokens, con `MLX_ENABLE_TF32=0` para que las matmuls float32 se ejecutaran a precisión completa. El autor indica que oMLX no tiene refinamiento oQe para `inkling2_loop`, por lo que no se aplicó ninguno. La cabeza MTP se copió sin cambios junto con su `mtp_config`, y la torre de visión se excluyó.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento y generación de código: en la prueba de carga generó un parser de duraciones ISO-8601 funcional con cinco tests superados.
-- Decodificación especulativa mediante el cabezal MTP DSpark incluido, con una tasa de aceptación de aproximadamente el 76% de tokens redactados.
-- Contexto largo de hasta 1024K tokens (sujeto a la memoria disponible en el hardware).
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Visión: no soportada; la torre de visión del modelo base se excluyó deliberadamente.
-- Modo thinking: no disponible en la información proporcionada.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y código: en la prueba del autor, con temperatura 1,0, escribió un parser de duraciones ISO-8601 funcional cuyas cinco pruebas pasaron.
+- Decodificación especulativa mediante la cabeza MTP/DSpark incluida, con aproximadamente el 76 % de tokens aceptados en la prueba en Apple silicon.
+- Contexto largo: el modelo base admite hasta 1024K tokens, aunque el contexto efectivo depende de la memoria disponible.
+- Solo texto: la torre de visión del modelo base no está incluida en este checkpoint.
+- Soporte de tool calling, agentes, razonamiento multi-paso y capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en local para desarrolladores con Mac: el modelo genera código funcional (verificado con un parser ISO-8601) y se ejecuta a 110-115 tokens/s en un M5 Max de 48 GB, suficiente para autocompletado interactivo y generación de tests.
-- Análisis de documentos largos: con contextos de hasta 499K tokens en 48 GB y 1024K en 96 GB, permite resumir o consultar corpus extensos (informes, bases de código, expedientes) sin trocear.
-- Procesamiento por lotes de texto en estaciones de trabajo Apple: el checkpoint de 17,2 GB cabe en Macs de 48 GB o más, lo que facilita pipelines de generación y clasificación sin GPU dedicada.
-- Prototipado de agentes conversacionales: la ventana de contexto amplia y la decodificación especulativa reducen la latencia en diálogos multi-turno con historial largo.
-- Evaluación de cuantizaciones mixtas: útil para investigadores que comparan el comportamiento de NVFP4 frente a afín 6/8 bits en un mismo modelo, dado el desglose detallado por formato.
-- Inferencia en el borde con MLX: al ser un formato MLX nativo con licencia Apache 2.0, se puede integrar en aplicaciones macOS/iOS que usen mlx-lm sin dependencias de CUDA.
-- Experimentación con decodificación especulativa: el cabezal MTP incluido permite medir la tasa de aceptación y el speedup en distintos prompts.
+- Asistentes conversacionales de contexto largo: el modelo puede mantener conversaciones con hasta cientos de miles de tokens de historial en equipos con 48 GB o más (499K en 48 GB, 852K en 64 GB, 1024K en 96 GB), lo que permite resumir o consultar documentos extensos sin truncar.
+- Generación de código en local sobre Apple silicon: con 110–115 tokens/s en un M5 Max y una tasa de aceptación del 76 % del borrador especulativo, es viable un asistente de autocompletado o refactorización interactivo sin depender de la nube.
+- Procesamiento de documentos técnicos: el contexto de 1024K permite ingerir manuales, normativa o repositorios completos y hacer preguntas sobre ellos en una sola pasada, siempre que la memoria del equipo lo permita.
+- Prototipado de pipelines de decodificación especulativa: al incluir la cabeza MTP/DSpark y su configuración, sirve para investigar y medir tasas de aceptación de borradores en MLX.
+- Evaluación de cuantizaciones mixtas: el desglose por formato (NVFP4, afín 6-bit, afín 8-bit, BF16, FP32) lo convierte en un caso de estudio para comparar precisión frente a tamaño en modelos MoE.
+- Despliegue en estaciones de trabajo con memoria unificada: en Macs de 48–96 GB se puede servir como modelo local de propósito general con oMLX, con el guard de memoria equilibrado ajustando el contexto máximo según la RAM.
+- Referencia para conversiones CUDA→MLX: el repositorio documenta el proceso de construcción con el conversor standalone de oMLX en Linux/CUDA, útil para reproducir la cuantización de otros checkpoints MLX desde máquinas NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad en la información disponible. El autor indica explícitamente "No quality benchmarks yet". Los únicos datos medidos son de carga y generación:
-
-| Métrica | Valor | Hardware |
-|---|---|---|
-| Tamaño cargado | 16,94 GB | Apple M5 Max 48 GB |
-| Velocidad de decodificación | 110-115 tokens/s | Apple M5 Max 48 GB |
-| Aceptación del drafter MTP | ~76% | Apple M5 Max 48 GB |
-| KV cache | ~4,0 GiB por 128K tokens (fp16) | — |
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no hay benchmarks de calidad; la única medición es una prueba de carga y generación en un Apple M5 Max (48 GB, macOS 27.2.1): tamaño cargado de 16,94 GB, decodificación de aproximadamente 110–115 tokens/s con batch 1 y una tasa de aceptación del borrador MTP del 76 %.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 17,2 GB de archivo; el modelo cargado ocupa 16,94 GB. El KV cache consume aproximadamente 4,0 GiB por cada 128K tokens en fp16.
-- Memoria mínima en Apple silicon: 36 GB permite 146K tokens de contexto (límite 2/3) o 234K (límite 75%); 48 GB permite 499K; 64 GB permite 852K; 96 GB y 128 GB alcanzan los 1024K completos. Con 24 GB no cabe.
-- GPU recomendadas: Apple M5 Max (probado); cualquier Apple silicon con memoria unificada suficiente. En el lado CUDA solo se usó una NVIDIA H200 para la conversión, no para inferencia.
-- ¿Cabe en GPU de consumo? En el ecosistema Apple sí (Macs de 48 GB o más). Para GPUs NVIDIA de consumo no hay datos de despliegue.
-- Opciones de despliegue: oMLX (probado con la versión upstream 5872dbca, mlx 0.32.5, mlx-lm 0.32.3.dev8, mlx-vlm 0.8.1, guard de memoria balanced, batch 1). Al ser formato MLX, no es directamente compatible con vLLM, llama.cpp, Ollama o TGI sin conversión.
-- Latencia y throughput: 110-115 tokens/s de decodificación en M5 Max de 48 GB con batch 1. No hay datos de throughput con lotes mayores.
+- VRAM/RAM estimada para inferencia: 16,94 GB de pesos cargados; la caché KV consume aproximadamente 4,0 GiB por cada 128K tokens en fp16.
+- GPU recomendadas: el autor la probó en Apple M5 Max (48 GB). La cuantización se generó en una NVIDIA H200 (140 GiB), pero no se documenta ejecución en GPU NVIDIA.
+- Encaje en consumer GPU: no disponible; el formato MLX está orientado a Apple silicon con memoria unificada. En Macs, según la tabla del autor con el guard de memoria equilibrado: 24 GB no cabe; 36 GB admite 146K (límite 2/3) o 234K (límite 75 %); 48 GB admite 499K; 64 GB admite 852K; 96 GB y 128 GB admiten los 1024K completos.
+- Opciones de despliegue: oMLX (probado con la versión upstream `5872dbca`, mlx 0.32.5, mlx-lm 0.32.3.dev8, mlx-vlm 0.8.1). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 110–115 tokens/s en Apple M5 Max con batch 1; el resto de configuraciones no está medido.
+- Nota: subir `iogpu.wired_limit_mb` en macOS amplía el contexto disponible por encima de los límites por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-oQ6e-mtp | 26,388B lógicos | 1024K | Apache 2.0 | MLX safetensors | Cuantización mixta 5,224 bits/peso; solo texto; beta |
-| thinkingmachines/Inkling-2-Mini (base) | 26,388B (bfloat16) | 1024K | no disponible en la información | safetensors | Modelo fuente, incluye torre de visión; requiere ~52 GB en bf16 |
-| Otras cuantizaciones del mismo base (oQ en Mac) | 26,388B | 1024K | Apache 2.0 | MLX safetensors | Producidas en Mac con TF32; no byte-idénticas a esta |
+| Inkling-2-Mini-oQ6e-mtp | 26,388B lógicos (5,224 bits/peso) | 1024K (limitado por RAM) | MLX safetensors, mixta NVFP4/afín 6/8-bit/BF16/FP32 | Apache 2.0 | Beta, sin benchmarks |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | 1024K | bfloat16 | Apache 2.0 | Modelo original |
+| Otras cuantizaciones de Inkling-2-Mini | no disponible | 1024K | no disponible | Apache 2.0 | no disponible |
 
-No se dispone de información sobre modelos comparables de otros autores con el mismo tamaño y contexto en la documentación proporcionada.
+La única alternativa documentada en la información disponible es el modelo base en bfloat16, del que este checkpoint deriva y cuya licencia Apache 2.0 hereda. No hay datos de otros modelos comparables ni de sus rendimientos.
 
 ## Limitaciones y advertencias
 
-- Estado beta: el conversor CUDA independiente de oMLX no es una release oficial; solo se ha verificado carga y generación, sin benchmarks de calidad.
-- Sin datos de benchmarks: no se puede afirmar paridad de calidad con el modelo base en bf16.
-- Solo texto: la torre de visión se excluyó, por lo que no admite entradas de imagen.
-- Idiomas no documentados: no hay información sobre cobertura multilingüe.
-- Diferencias numéricas frente a conversiones en Mac: las matmuls en float32 a precisión completa (MLX_ENABLE_TF32=0) hacen que el checkpoint no sea byte-idéntico a una conversión con TF32 en GPUs M5.
-- Sin refinamiento oQe: oMLX no soporta refinamiento oQe para inkling2_loop, por lo que no se aplicó ninguna pasada de refinamiento.
-- Dependencia de MLX: no es desplegable directamente en vLLM, llama.cpp, Ollama o TGI sin conversión adicional.
-- Contexto limitado por RAM: aunque el modelo soporta 1024K, en Macs de 36-64 GB el contexto efectivo es menor (146K a 852K).
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; aplican los del modelo base, no evaluados aquí.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un checkpoint derivado conviene verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta; soporte comunitario limitado.
+- Estado beta: construido con el conversor standalone Linux/CUDA de oMLX, que no es una release oficial; solo se ha probado carga y generación en Apple silicon.
+- Sin benchmarks de calidad: no hay evaluación de la pérdida de precisión frente al modelo base en bfloat16.
+- Solo texto: la torre de visión del modelo original se ha excluido, por lo que no admite entradas de imagen.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe.
+- La cuantización no es byte-idéntica a una conversión en Mac: las matmuls float32 se ejecutaron sin TF32, a diferencia de las conversiones en GPU M5.
+- No se aplicó refinamiento oQe a `inkling2_loop` porque oMLX no lo soporta para esa arquitectura.
+- El contexto efectivo está limitado por la RAM del equipo: en Macs de 24 GB no cabe y en 36 GB el contexto máximo es de 146K–234K tokens según el límite de GPU configurado.
+- La tasa de aceptación del 76 % del borrador MTP corresponde a una única prueba y puede variar según la tarea.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de las herramientas de cuantización empleadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/robrrrrt/Inkling-2-Mini-oQ6e-mtp
+- Repositorio Hugging Face: https://huggingface.co/robrrrrt/Inkling-2-Mini-oQ6e-mtp
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio oMLX: https://github.com/jundot/omlx
+- oQ / oMLX: https://github.com/jundot/omlx
 - Commit de oMLX usado: https://github.com/robrrrrt/omlx/commit/84f847b3d3785837fda26c4b6931ecb78d5dbcba
-- Contenedor CUDA helper: jundot/omlx-cuda-helper@sha256:512b97ed88b56b5e58881e329330e1184e3ec863059622b61d181bdbb4637599
-- Revisión del modelo base: 5703cc202c340ac1bfcaa761345d5fd4cfc1d21c
+- Rama de trabajo CUDA standalone: rama `feat/standalone-cuda-oqh` en robrrrrt/omlx
+- Fichero de construcción: `oq_build.json` en el repositorio
+- Contenedor utilizado: `jundot/omlx-cuda-helper@sha256:512b97ed88b56b5e58881e329330e1184e3ec863059622b61d181bdbb4637599`

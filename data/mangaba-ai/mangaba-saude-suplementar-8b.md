@@ -2,54 +2,53 @@
 
 ## Resumen
 
-Mangaba Saúde Suplementar 8B es un adaptador LoRA desarrollado por Mangaba AI sobre el modelo base Qwen/Qwen3-8B, especializado en legislación brasileña de salud suplementaria. El modelo responde en portugués de Brasil sobre planes de salud, ANS (Agencia Nacional de Saúde Suplementar), contratualización con prestadores, rol de procedimientos y SUS, citando el artículo y la norma exacta a partir de fragmentos recuperados mediante búsqueda. Está pensado para operadoras de planes de salud, hospitales, auditores de cuentas médicas y equipos de facturación.
+Mangaba Saúde Suplementar 8B es un adaptador LoRA sobre Qwen3-8B desarrollado por Mangaba AI (Brasil) y especializado en legislación brasileña de salud suplementaria: planes de salud, ANS, contratualización con prestadores, rol de procedimientos y SUS. El modelo está diseñado para responder en portugués de Brasil a partir de fragmentos recuperados mediante RAG, citando el artículo y la norma exactos. La versión v5, publicada en diciembre de 2026, se entrena sobre una base de 9B (Qwen3.5-9B) y con preguntas acompañadas de fragmentos recuperados por búsqueda.
 
-La relevancia del modelo reside en su enfoque RAG (retrieval-augmented generation) combinado con ajuste fino en dos etapas: no pretende memorizar la legislación, sino aprender a responder citando correctamente los fragmentos recuperados de un corpus de normas vigentes. El adaptador ocupa solo 0,4 GB y se aplica sobre Qwen3-8B (8 mil millones de parámetros, licencia Apache-2.0), lo que permite desplegarlo con vLLM sobre GPU de consumo profesional.
+El adaptador cubre el texto vigente de la Lei 9.656/1998 (planes de salud), Lei 9.961/2000 (ANS), Lei 13.003/2014 (contratualización) y Lei 8.080/1990 (Lei Orgánica da Saúde), recopilado del Planalto el 19/10/2026. Su relevancia radica en que combina un modelo base de propósito general con un ajuste específico de dominio y una base de búsqueda (bge-m3 + bge-reranker-v2-m3), lo que permite que operadoras, hospitales y auditores obtengan respuestas con cita normativa verificable.
 
-El acceso a los pesos está restringido mediante un formulario de registro (gated model) gestionado por Mangaba AI, con campos sobre uso previsto, empresa y consentimiento LGPD. La evaluación reportada por el autor se realizó sobre 60 preguntas fuera del conjunto de entrenamiento, con un juez automático (Mangaba Titan 122B).
+El repositorio tiene un tamaño de 0,6 GB (solo pesos del adaptador LoRA, no el modelo base completo), está bajo licencia Apache-2.0 y requiere registro previo (gated) para acceder a los archivos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only Qwen3-8B |
-| Parámetros totales | 8B (modelo base Qwen3-8B); adaptador LoRA de rango 32 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen3-8B) |
-| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizaciones estándar de Qwen3) |
-| Idiomas soportados | portugués de Brasil (pt-BR) |
+| Arquitectura | Transformer (Qwen3-8B / Qwen3.5-9B en v5) con adaptador LoRA |
+| Parámetros totales | No disponible (adaptador LoRA sobre base de 8B; v5 sobre base de 9B) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Portugués (pt) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3-8B |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA con rango r=32 y alpha=64 aplicado sobre todas las proyecciones lineales del transformer Qwen3-8B. El entrenamiento se realizó en dos etapas: la primera, durante 3 épocas, con pares de pregunta y respuesta generados por artículo y recuperación del texto de cada artículo por su número; la segunda, durante 1 época, con la pregunta acompañada de fragmentos recuperados (mezclando el fragmento correcto con fragmentos similares) para enseñar al modelo a responder a partir de los fragmentos y citar la etiqueta exacta del artículo. El entrenamiento se ejecutó en 2× NVIDIA L40S en servidores de Mangaba AI en Brasil.
+El modelo es un adaptador LoRA (PEFT) sobre Qwen3-8B, con rango r=32 y alpha=64 aplicado a las proyecciones de atención y MLP de la torre de lenguaje. El entrenamiento se realizó en dos etapas: la primera, con LoRA r=32/α=64 en todas las proyecciones lineales durante 3 épocas, usando preguntas y respuestas generadas por artículo y recuperación del texto de cada artículo por su número; la segunda, durante 1 época, con la pregunta acompañada de fragmentos recuperados (el dispositivo correcto mezclado con fragmentos similares), enseñando al modelo a responder a partir de los fragmentos y citar la etiqueta exacta.
 
-Las normas cubiertas son el texto vigente del Planalto (recopilado el 19 de octubre de 2026): Lei dos Planos de Saúde (Lei 9.656/1998), Lei da ANS (Lei 9.961/2000), Lei 13.003/2014 (contratualización) y Lei Orgânica da Saúde (Lei 8.080/1990). El sistema de búsqueda asociado usa el corpus `busca/corpus/` con artículos y embeddings bge-m3, más bge-reranker-v2-m3 (BAAI) para el reordenamiento. No se menciona RLHF ni DPO en la información disponible.
+El entrenamiento se ejecutó en 2× NVIDIA L40S en servidores de Mangaba en Brasil. La versión v5 se entrenó con ~4.000 ejemplos con fragmentos recuperados, 2 épocas, LoRA r=32/α=64 en atención y MLP. La base de búsqueda usa embeddings bge-m3 y reranker bge-reranker-v2-m3 de BAAI. No se menciona uso de RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto en portugués de Brasil especializada en salud suplementaria.
-- Respuesta con citación de artículo y norma exacta a partir de fragmentos recuperados (RAG).
-- Razonamiento sobre legislación: planes de salud, ANS, contratualización, rol de procedimientos y SUS.
-- Integración con pipelines de búsqueda vectorial (bge-m3) y reordenamiento (bge-reranker-v2-m3).
-- Soporte de despliegue como módulo LoRA en vLLM (`--enable-lora --max-lora-rank 32`).
-- Modo de pensamiento desactivable mediante `chat_template_kwargs={"enable_thinking": false}`.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo más allá del portugués.
+- Generación de texto en portugués de Brasil especializada en legislación de salud suplementaria.
+- Respuesta basada en fragmentos recuperados por RAG, citando artículo y norma.
+- Cita del artículo exacto y de la norma correcta (según la evaluación del autor).
+- Integración con búsqueda vectorial (bge-m3) y reranking (bge-reranker-v2-m3).
+- Modo thinking desactivable mediante `chat_template_kwargs={"enable_thinking": false}`.
+- No se mencionan capacidades de visión, audio, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
 
-- Auditoría de cuentas médicas: el modelo puede revisar glosas y facturación contrastando cada ítem con el artículo de la Lei 9.656/1998 o el rol de procedimientos, citando la norma exacta recuperada por búsqueda.
-- Atención a operadoras de planes de salud: resolución de consultas internas sobre cobertura, plazos y obligaciones regulatorias, con respuesta trazable al artículo vigente.
-- Contratualización con prestadores: apoyo en la redacción y revisión de cláusulas contractuales conforme a la Lei 13.003/2014, recuperando los fragmentos aplicables del corpus.
-- Formación y capacitación de equipos de facturación: generación de explicaciones didácticas sobre por qué un procedimiento está cubierto o no, citando la norma.
-- Asistencia a equipos jurídicos: primer borrador de memorandos internos sobre salud suplementaria, siempre con revisión humana, dado que no sustituye un dictamen profesional.
-- Integración en asistentes RAG de producción: desplegado con vLLM como módulo LoRA sobre Qwen3-8B, sirviendo respuestas citadas a partir del corpus `busca/corpus/` con reranking bge.
-- Investigación académica sobre normativa sanitaria brasileña: extracción de referencias cruzadas entre las cuatro leyes cubiertas.
+- Atención al cliente en operadoras de planes de salud: el modelo puede responder consultas sobre cobertura, plazos y obligaciones normativas citando el artículo de la Lei 9.656/1998 o la Lei 9.961/2000, siempre que la búsqueda recupere el fragmento correcto.
+- Auditoría de cuentas médicas: apoyo a auditores para verificar si un procedimiento está cubierto según el rol de procedimientos de la ANS, con cita normativa que respalda la decisión.
+- Facturación hospitalaria: consulta de reglas de contratualización (Lei 13.003/2014) para validar glosas y requisitos contractuales con prestadores.
+- Asistencia jurídica interna: redacción de borradores de respuestas a notificaciones o recursos administrativos ante la ANS, con referencia al artículo aplicable.
+- Formación de equipos: explicación de conceptos normativos (SUS, rol, contratualización) a personal administrativo y comercial, con respaldo textual.
+- Sistemas de RAG en producción: integración en pipelines de recuperación aumentada donde el modelo actúa como generador final que cita la fuente, reduciendo alucinaciones cuando la búsqueda funciona correctamente.
+- Análisis de cumplimiento: verificación de que políticas internas de una operadora se alinean con la legislación vigente, citando los artículos relevantes.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 60 preguntas fuera del conjunto de entrenamiento; juez: Mangaba Titan 122B.
+Evaluación del autor con 60 preguntas fuera del entrenamiento, juez Mangaba Titan 122B:
 
 | Métrica | Qwen3-8B sin búsqueda | Qwen3-8B + búsqueda | Mangaba Saúde Suplementar 8B + búsqueda |
 |---|---|---|---|
@@ -59,41 +58,38 @@ Evaluación sobre 60 preguntas fuera del conjunto de entrenamiento; juez: Mangab
 | Cita la norma correcta | 63% | 100% | 98% |
 | Nota media de contenido (1–5) | 1,13 | 3,63 | 4,03 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Evaluación de la versión v5 (mismas 60 preguntas, misma búsqueda, juiz Mangaba Titan; respuesta correcta = nota de contenido 4 o 5):
+
+| Métrica | Base 9B + búsqueda | Mangaba Saúde Suplementar 8B + búsqueda | Mangaba Saúde Suplementar v5 + búsqueda |
+|---|---|---|---|
+| Respuesta correcta | 58% | 60% | 78% |
+| Cita el artículo correcto | 90% | 87% | 85% |
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,4 GB; requiere cargar además el modelo base Qwen3-8B (aproximadamente 16 GB en fp16, 8-10 GB en cuantización de 8 bits, 5-6 GB en 4 bits).
-- GPU recomendadas para el despliegue con vLLM: NVIDIA L40S (usada en el entrenamiento), A100, H100; también viable en RTX 4090 (24 GB) en fp16 con contexto moderado.
-- Cabe en GPU de consumo: RTX 4090, RTX 3090 (24 GB) y, con cuantización, en GPUs de 12-16 GB.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules saude=mangaba-ai/Mangaba-Saude-Suplementar-8B`; requiere el corpus de búsqueda `busca/corpus/` con embeddings bge-m3 y reranker bge-reranker-v2-m3.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible en la información proporcionada. Al ser un adaptador LoRA sobre Qwen3-8B (o Qwen3.5-9B en v5), los requisitos de VRAM dependen del modelo base y de la cuantización elegida, no del adaptador (0,6 GB).
+- GPU recomendadas: el autor entrenó en 2× NVIDIA L40S. Para inferencia se indica despliegue con vLLM sobre GPU, sin especificar modelo concreto de GPU.
+- GPU de consumo: no se especifica compatibilidad con GPU de consumo en la información disponible.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules saude=...` y `chat_template_kwargs={"enable_thinking": false}`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Acceso |
-|---|---|---|---|---|---|
-| Mangaba Saúde Suplementar 8B | 8B (LoRA sobre Qwen3-8B) | no disponible | Legislación de salud suplementaria brasileña + RAG | Apache-2.0 | Gated (formulario) |
-| Qwen3-8B (base) | 8B | no disponible | Propósito general | Apache-2.0 | Abierto |
-| Qwen3-8B + búsqueda (sin ajuste) | 8B | no disponible | RAG genérico sobre el mismo corpus | Apache-2.0 | Abierto |
-
-La comparación con otros adaptadores especializados en legislación sanitaria brasileña no está disponible en la información proporcionada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La única comparación disponible es frente al modelo base Qwen3-8B (sin ajuste) y a la base 9B (v5), recogida en la sección de benchmarks. No se han identificado alternativas especializadas en legislación brasileña de salud suplementaria en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sin el fragmento correcto en la búsqueda, la calidad cae mucho; el modelo depende críticamente del corpus y del reranker.
-- Las normas infralegales y la jurisprudencia no forman parte de la base; solo cubre las cuatro leyes indicadas.
-- No sustituye un dictamen profesional; el propio autor lo advierte.
-- Solo responde en portugués de Brasil; no se documenta soporte multilingüe.
-- El acceso está restringido mediante formulario (gated) y requiere aceptar el tratamiento de datos conforme a la LGPD.
-- Riesgo de alucinación en citas si el fragmento recuperado no es el adecuado o si el artículo ha sido modificado tras la recopilación (19/10/2026).
-- Sesgos conocidos: no documentados en la información disponible.
-- La titularidad del ajuste está registrada a nombre del fundador (Dheiver Santos) hasta la constitución de la empresa; conviene verificar la cesión antes de un uso comercial a gran escala.
-- El modelo base Qwen3-8B mantiene su licencia Apache-2.0, pero el adaptador y los pesos resultantes se declaran propiedad intelectual de Mangaba AI.
+- Sin el fragmento correcto en la búsqueda, la calidad cae mucho (según el propio autor).
+- Las normas infralegales y la jurisprudencia no forman parte de la base de conocimiento.
+- El modelo no sustituye un parecer profesional; su uso debe acompañarse de revisión humana.
+- Repositorio con acceso restringido (gated): requiere registro y aprobación del equipo de Mangaba AI.
+- Idioma limitado a portugués; no se declara soporte multilingüe.
+- Riesgo de alucinación cuando la búsqueda no recupera el dispositivo correcto; la evaluación muestra que la cita del artículo correcto es del 85–87%, no del 100%.
+- La propiedad intelectual del ajuste y los pesos es de Mangaba AI, aunque la licencia declarada es Apache-2.0; conviene verificar las condiciones de uso comercial del adaptador.
+- La licencia Apache-2.0 del modelo base Qwen3-8B corresponde a sus autores originales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Saude-Suplementar-8B
+- Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Saude-Suplementar-8B
 - Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
 - Sitio de Mangaba AI: https://mangaba.ia.br
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios o demos adicionales.

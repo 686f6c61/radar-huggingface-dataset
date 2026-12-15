@@ -2,99 +2,95 @@
 
 ## Resumen
 
-`halo-ws-f-materialized-gptoss20b` es un artefacto experimental publicado por el usuario Tonic en Hugging Face, no un modelo entrenado de propósito general. Se trata de una reconstrucción completa de Qwen/Qwen3-4B-Instruct-2507 en la que 24 bloques de pesos muestreados (256 valores float32 cada uno, con carga cuantizada a 4 bits) fueron emitidos por un modelo "bit-writer" denominado F y posteriormente decodificados y materializados de vuelta en la matriz de pesos original. El resto de los pesos permanece intacto respecto al modelo base.
+`Tonic/halo-ws-f-materialized-gptoss20b` es un checkpoint derivado de `openai/gpt-oss-20b` obtenido mediante una tecnicа experimental de "weight-space writing": un adaptador LoRA entrenado para emitir los bits crudos de bloques de pesos cuantizados en formato mxfp4, que luego se materializan en un checkpoint completo. El autor lo publica como parte de la coleccion EuskalQuant y de la competicion Halo, en la pista "ft-hf weight-space".
 
-El interés del artefacto es metodológico: forma parte de la White Circle Halo Competition (pista `ft-hf`, modelo Qwen/Qwen3-4B-Instruct-2507, fecha de corte 10 de diciembre de 2026), un certamen centrado en el espacio de pesos (*weight-space*). El objetivo declarado es evaluar si un modelo auxiliar puede emitir bits que, al decodificarse, reconstruyan fielmente pesos de un transformer. Los propios autores reportan `mean_rel_err` y `max_rel_err` infinitos y `pass_5pct` de 0.0, es decir, la materialización no superó el umbral de tolerancia del 5 % en la métrica de error relativo.
+El resultado es un modelo con la misma arquitectura que el original (24 capas, dimension oculta 2880) pero con un fichero de pesos de 13,761 GB frente a los 41,274 GB del checkpoint de origen (3,0x mas pequeno), manteniendo una perplejidad identica de 1,6748 en la evaluacion head-to-head del autor. No es un modelo nuevo entrenado desde cero: es una reescritura cuantizada del checkpoint original generada por un modelo escritor de pesos.
 
-Aunque el repositorio pesa 13,8 GB y declara 20.914.757.184 parámetros en safetensors, la model card indica que el modelo subyacente es Qwen3-4B-Instruct-2507 y que solo se modificaron 24 bloques pequeños. La discrepancia entre el recuento de parámetros del archivo y el tamaño del modelo base, junto con la falta de documentación sobre el pipeline de evaluación, obliga a tratar este artefacto como material de investigación reproducible, no como un modelo listo para producción.
+Su relevancia es metodologica: demuestra que un adaptador SFT puede generar bloques de pesos cuantizados bien formados y materializarlos en un checkpoint funcional con degradacion nula segun la metrica reportada. El campo "modelo base" del repositorio apunta a `Qwen/Qwen3-4B-Instruct-2507`, lo que contradice la model card (que describe `openai/gpt-oss-20b` como base); esta discrepancia debe tenerse en cuenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507); pesos parcialmente reescritos vía materialización de bits |
-| Parametros totales | 20.914.757.184 (según safetensors del repo); modelo base declarado: Qwen3-4B-Instruct-2507 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada del base Qwen3-4B-Instruct-2507, no confirmada) |
-| Tipos de cuantizacion | 8-bit y mxfp4 (según tags); payloads de pesos muestreados cuantizados a 4 bits |
+| Arquitectura | Transformer MoE (gpt-oss-20b): 24 capas x 2880 de dimension oculta |
+| Parametros totales | no disponible (el recuento del repositorio no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | mxfp4 (bloques cuantizados de 8 bits generados y materializados) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena un modelo desde cero: parte de Qwen/Qwen3-4B-Instruct-2507 y sustituye 24 bloques de pesos muestreados (256 valores float32 cada uno) por los valores decodificados a partir de las emisiones de un modelo "bit-writer" llamado F. Según la model card, los payloads se cuantizaron a 4 bits y se decodificaron con la variante `with_scale` mediante el script `competition/daytona_materialize.py materialize`, ejecutado en una Daytona RTX 4090 con las filas fuente `ab_f_v2_gptoss20b_emitted.jsonl` del repositorio `Tonic/halo-ws-f-ab`. Todos los demás pesos son los del base sin tocar.
+El checkpoint hereda la arquitectura MoE de `openai/gpt-oss-20b` (24 capas, 2880 de dimension oculta). El proceso de creacion no es un entrenamiento clasico del modelo completo, sino un pipeline en dos fases: primero se entrena un adaptador LoRA "F" (weight-bit-writer) con SFT sobre trayectorias generadas, pidiendole que emita los bits crudos de un bloque de pesos a partir de sus coordenadas y estadisticas (modo "stats-prompt", con ~100 % de tasa de parseo segun la model card); despues esos bloques se parsean y se materializan en un checkpoint completo. Existe tambien un adaptador "W" (kernel-writer) orientado a generar kernels CUDA, pero no es el que produce este checkpoint.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF/DPO, porque no se entrenó un modelo nuevo. La innovación técnica es el propio protocolo de materialización weight-space: emitir bits desde un modelo auxiliar y reconstruir tensores del transformer. Las métricas reportadas en la model card (`n_blocks: 2`, `mean_rel_err: Infinity`, `max_rel_err: Infinity`, `pass_5pct: 0.0`, `ppl_base` y `ppl_materialized` idénticos en 1.516245583430603, `sanity_generation_ok: true`) indican que la evaluación de fidelidad falló en la métrica de error relativo, aunque la generación de sanidad funciona.
+No se documentan datos de entrenamiento del modelo base, numero de tokens, composicion del dataset ni si hubo RLHF o DPO; la model card solo describe el SFT del adaptador escritor sobre trayectorias generadas. La innovacion tecnica destacable es precisamente el mecanismo de materializacion de pesos cuantizados generados por un modelo, que reduce el fichero de pesos de 41,274 GB a 13,761 GB sin cambio observable en perplejidad (ratio 1,0000) bajo el mismo harness y conjunto de semillas.
 
 ## Capacidades
 
-- Generación de texto conversacional heredada del base Qwen3-4B-Instruct-2507.
-- Razonamiento y código: capacidades del base, no verificadas de forma independiente en este artefacto.
-- Tool calling / function calling: presumiblemente heredado del base; no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la model card.
-- Capacidades multilingües: no documentadas; los idiomas figuran como "no disponibles".
-- Capacidad especial: artefacto de investigación en espacio de pesos, no una capacidad funcional adicional.
-- `sanity_generation_ok: true` según la model card, lo que sugiere que el modelo genera texto coherente pese a los errores de materialización.
+- Generacion de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y generacion de codigo heredados del modelo base gpt-oss-20b, aunque no se documentan evaluaciones especificas en este repositorio.
+- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas del repositorio).
+- Capacidad de escritura de pesos como artefacto: el adaptador asociado puede materializar variantes cuantizadas mediante el Space EuskalQuant.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Reproducción de experimentos weight-space: sirve para replicar el pipeline `daytona_materialize.py` y verificar si la decodificación de bits desde el modelo F reconstruye pesos dentro de tolerancia.
-- Investigación sobre compresión extrema: los payloads a 4 bits y la métrica `pass_5pct` permiten estudiar límites de cuantización en bloques muestreados de un transformer.
-- Auditoría de artefactos de competición: útil para equipos que participan en la White Circle Halo Competition y necesitan comparar su materialización con esta referencia.
-- Estudio de robustez del base: al modificar solo 24 bloques, permite medir cuánto afecta al comportamiento del Qwen3-4B-Instruct-2507 la perturbación localizada de pesos.
-- Docencia sobre espacio de pesos: ejemplo práctico de cómo un modelo auxiliar puede emitir bits y cómo se materializan en tensores reales.
-- Evaluación de pipelines de decodificación: el par de perplejidades idénticas (`ppl_base` = `ppl_materialized` = 1.516245583430603) sirve como caso de control para detectar fallos en scripts de evaluación.
+- Despliegue de bajo coste de un MoE de ~20B: al ocupar 13,761 GB en disco frente a 41,274 GB del original, el checkpoint cabe en GPUs de menor VRAM y reduce el coste de almacenamiento y de carga en frio en entornos de inferencia.
+- Investigacion en cuantizacion generativa: sirve como referencia reproducible para estudiar si un adaptador SFT puede emitir bloques de pesos cuantizados validos y si la materializacion degrada la perplejidad, comparando contra el ancestro con el mismo harness.
+- Evaluacion de pipelines de materializacion: util para validar herramientas como `daytona_materialize.py` y `daytona_eval_h2h.py` del repositorio halo-1 sobre un caso real de 20B.
+- Prototipado de asistentes conversacionales: el pipeline `text-generation` y la etiqueta `conversational` permiten usarlo como base para demos de chat en entornos con presupuesto de memoria limitado.
+- Experimentos de compresion extrema: como punto de partida para comparar mxfp4 generado frente a cuantizaciones clasicas (GPTQ, AWQ, GGUF) en terminos de perplejidad y tamano.
+- Reproduccion academica: el checkpoint y los JSON de evaluacion publicados en `Tonic/halo-demo-v1` permiten replicar la comparacion head-to-head contra `openai/gpt-oss-20b` con las mismas semillas.
 
 ## Benchmarks y rendimiento
 
-La model card reporta métricas internas de materialización, no benchmarks estándar:
+| Metrica | Materializado (este repo) | Origen (openai/gpt-oss-20b) | Ratio |
+|---|---|---|---|
+| Perplejidad | 1,6748 | 1,6748 | 1,0000 |
+| Tamano de fichero de pesos | 13,761 GB | 41,274 GB | 3,0x menor |
+| MMLU val QA | ejecucion `h2h-mat-gptoss20b` (ver RESULTS.md) | no disponible | no disponible |
 
-| Metrica | Valor |
-|---|---|
-| n_blocks | 2 |
-| mean_rel_err | Infinity |
-| max_rel_err | Infinity |
-| pass_5pct | 0.0 |
-| ppl_base | 1.516245583430603 |
-| ppl_materialized | 1.516245583430603 |
-| sanity_generation_ok | true |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K u otros benchmarks con cifras concretas; la unica metrica numerica completa es la perplejidad head-to-head. Los JSON de evaluacion estan en el dataset `Tonic/halo-demo-v1`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 13,8 GB en safetensors; en 8-bit se puede estimar en torno a 10-12 GB, y en mxfp4 alrededor de 6-7 GB, aunque no hay mediciones publicadas.
-- GPU recomendadas: RTX 4090 (usada en la materialización según la model card), A100 o H100 para evaluación a mayor escala.
-- Compatibilidad con GPU de consumo: sí, previsiblemente en RTX 4090 y GPUs con 12-16 GB o más, dado el tamaño del repo.
-- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama o TGI no están documentados para este artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada; el repositorio ocupa 13,8 GB en disco y la model card indica que el recuento de parametros no esta verificado, por lo que no se debe inferir VRAM a partir de el.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible; el tamano de pesos (13,761 GB) sugiere que requeriria GPUs con al menos 16 GB en cuantizacion mxfp4, pero no hay confirmacion del autor.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `device_map="auto"` (unico metodo documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| halo-ws-f-materialized-gptoss20b | 20.914.757.184 (safetensors) / base 4B | no disponible | apache-2.0 | Hugging Face, 0 descargas | Artefacto de competición weight-space |
-| Qwen/Qwen3-4B-Instruct-2507 | ~4B | no disponible en esta ficha | apache-2.0 | Hugging Face | Modelo base original, funcional |
-| Alternativas de 4B tipo Llama 3.2 3B / Gemma 2 2B | 2-4B | 8K-128K según modelo | licencias variables | Hugging Face | No comparables directamente por falta de datos de benchmark del artefacto |
+| Tonic/halo-ws-f-materialized-gptoss20b | no disponible (MoE 24x2880) | no disponible | ppl 1,6748 | apache-2.0 | Hugging Face, 212 descargas |
+| openai/gpt-oss-20b (ancestro) | ~20B (MoE) | no disponible | ppl 1,6748 | no disponible en la informacion | checkpoint de origen |
+| Qwen/Qwen3-4B-Instruct-2507 (campo "modelo base" del repo) | 4B | no disponible | no disponible | no disponible | Hugging Face |
 
-No hay datos de benchmark del artefacto que permitan una comparación de rendimiento fiable con alternativas.
+La comparativa relevante es contra el ancestro `openai/gpt-oss-20b`: misma arquitectura y misma perplejidad, con un fichero de pesos 3,0x menor. La discrepancia entre el campo "modelo base" (`Qwen/Qwen3-4B-Instruct-2507`) y la model card (`openai/gpt-oss-20b`) impide una comparacion fiable con modelos Qwen3 de 4B.
 
 ## Limitaciones y advertencias
 
-- La materialización falló la métrica de error relativo (`mean_rel_err` y `max_rel_err` infinitos, `pass_5pct` = 0.0): los pesos reconstruidos no son fieles a los originales en los bloques muestreados.
-- Discrepancia entre el recuento de parámetros del safetensors (20,9 mil millones) y el modelo base declarado (Qwen3-4B-Instruct-2507): conviene verificar la integridad del repo antes de usarlo.
-- No es un modelo entrenado ni ajustado para producción; es un artefacto de investigación de una competición con fecha de corte en diciembre de 2026.
-- Idiomas soportados no documentados; no se puede garantizar comportamiento multilingüe.
-- Riesgo de alucinación y sesgos: heredados del base, no evaluados en este artefacto.
-- Sin datos de benchmarks estándar ni de latencia/throughput; no apto para decisiones de despliegue en producción.
-- Los resultados de la competición figuran como "training/eval in progress" en la model card; las métricas pueden cambiar.
-- La licencia apache-2.0 permite uso comercial, pero el estado experimental del artefacto desaconseja su uso en producción.
+- Discrepancia de procedencia: el campo "modelo base" del repositorio apunta a `Qwen/Qwen3-4B-Instruct-2507` mientras la model card describe `openai/gpt-oss-20b` como base; conviene verificar el linaje antes de usarlo en produccion.
+- Recuento de parametros sin verificar: la propia plataforma advierte que no se infiera tamano de pesos ni VRAM a partir de el.
+- Evaluacion limitada: solo se reporta perplejidad head-to-head; no hay MMLU, HumanEval ni GSM8K con cifras, por lo que el rendimiento en tareas reales no esta demostrado.
+- Riesgo de alucinacion: heredado del modelo base; no se documentan mitigaciones.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingue.
+- Contexto no disponible: no se conoce la ventana maxima, lo que limita el diseno de aplicaciones con contexto largo.
+- Restricciones de licencia: apache-2.0 en este repositorio, pero la licencia del modelo base gpt-oss-20b no se detalla en la informacion proporcionada; verificar antes de uso comercial.
+- Naturaleza experimental: el checkpoint procede de una competicion (Halo) y de un pipeline de materializacion de pesos; no hay evidencia de validacion en produccion.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tonic/halo-ws-f-materialized-gptoss20b
-- Repositorio de resultados de materialización: https://huggingface.co/Tonic/halo-ws-f-ab
-- Demo de la competición: https://huggingface.co/Tonic/halo-demo-v1
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo (los resultados devueltos corresponden a la aplicación médica Tonic y a la bebida tónica, sin relación con este artefacto).
+- Repositorio Hugging Face: https://huggingface.co/Tonic/halo-ws-f-materialized-gptoss20b
+- Dataset de evaluacion: https://huggingface.co/datasets/Tonic/halo-demo-v1
+- Coleccion EuskalQuant: https://huggingface.co/collections/Tonic/euskalquant-halo-weight-space-assets
+- Space EuskalQuant: https://huggingface.co/spaces/Tonic/euskalquant
+- Codigo y explicacion (repositorio halo-1): https://github.com/Josephrp/halo-1/tree/submission
+- Narrativa completa (EXPLAINER.md): https://github.com/Josephrp/halo-1/tree/submission/EXPLAINER.md
+- Adaptador escritor F: Tonic/halo-ws-f-sft-gptoss20b (referenciado en la model card, sin URL directa en la informacion disponible)

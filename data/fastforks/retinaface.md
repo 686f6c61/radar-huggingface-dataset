@@ -2,110 +2,120 @@
 
 ## Resumen
 
-RetinaFace es un detector de caras de una sola etapa que, además de localizar rostros, predice cinco puntos clave faciales (ojos, nariz y comisuras de la boca). El modelo original procede de Deng et al. (CVPR 2020) y esta ficha corresponde a la versión empaquetada por el proyecto fastforks, derivada de la implementación de facexlib (versión 0.3.0) sin dependencias externas de facexlib ni torchvision. Es el detector utilizado en los pipelines de restauración facial CodeFormer y GFPGAN, por lo que su relevancia práctica es alta: alimenta con cajas y landmarks a los modelos de restauración posteriores.
+RetinaFace es un detector de caras de una sola etapa que, además de las cajas delimitadoras, predice cinco puntos clave faciales (ojos, nariz y comisuras de la boca). Este repositorio de `fastforks` empaqueta la implementación de `facexlib` / `Pytorch_Retinaface` (Deng et al., CVPR 2020) como un módulo portátil sin dependencias de `facexlib` ni `torchvision`, con dos variantes de backbone: MobileNet-0.25 y ResNet-50.
 
-El repositorio de Hugging Face no contiene pesos, sino únicamente la model card y los metadatos de verificación (SHA-256 de los ficheros oficiales). fastforks descarga los pesos de los enlaces del autor y comprueba su integridad. Existen dos variantes: `retinaface-mobilenet0.25` (backbone MobileNet-0.25, orientada a velocidad) y `retinaface-resnet50` (backbone ResNet-50, orientada a precisión).
+El modelo resuelve la detección y localización facial en imágenes de tamaño arbitrario (sin redimensionado previo), lo que lo convierte en el detector habitual de las pipelines de restauración facial CodeFormer y GFPGAN. Su relevancia actual radica en que se ofrece como un componente autocontenido con kernels optimizados y benchmarks reproducibles, manteniendo la precisión del código original.
 
-La tarea declarada es `keypoint-detection` dentro del dominio pose, con salidas de `keypoints`, `keypoint_scores`, `boxes` y `scores`. El modelo acepta la imagen a su tamaño original (sin redimensionado, como hace facexlib por defecto con `use_origin_size=True`), lo que condiciona directamente su coste computacional en función de los píxeles de entrada.
+Es importante señalar que este repositorio es únicamente una model card: no aloja pesos. `fastforks` descarga los pesos de los autores originales y los verifica mediante SHA-256.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de caras de una sola etapa (RetinaFace): backbone ResNet-50 o MobileNet-0.25 + FPN + módulos SSH + cabezas por anchor (cara, caja y landmarks) sobre mapas de stride 8/16/32 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se documenta ejecución en fp32 y fp16) |
-| Idiomas soportados | no disponible (modelo de visión, independiente del idioma) |
-| Licencia | MIT (código y pesos) |
-| Formato de pesos | `.pth` (PyTorch); exportable a ONNX y TensorRT según la documentación de benchmarks |
+| Arquitectura | CNN de una etapa: backbone ResNet-50 o MobileNet-0.25, FPN, módulos de contexto SSH y cabezas por ancla (cara, caja, landmarks) en mapas de stride 8/16/32 |
+| Parametros totales | No disponible (dos variantes: MobileNet-0.25 y ResNet-50; número exacto no publicado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada de cualquier H x W >= 32, con padding a múltiplo de 32) |
+| Tipos de cuantizacion | fp32 y fp16 (soportado con torch.compile y TensorRT en fp16) |
+| Idiomas soportados | No aplica (modelo de visión) |
+| Licencia | MIT (código y pesos; el paquete original se registra como research-use, revisar antes de otros usos) |
+| Formato de pesos | Checkpoints `.pth` (PyTorch) de los autores originales, no alojados en este repo |
+
+Variantes disponibles:
+
+| Variante | Pesos (enlace autor) | SHA-256 (12 hex) | Licencia pesos | Uso comercial |
+|---|---|---|---|---|
+| `retinaface-mobilenet0.25@1` | `detection_mobilenet0.25_Final.pth` | `2979b33ffafd` | MIT | Sí |
+| `retinaface-resnet50@1` | `detection_Resnet50_Final.pth` | `6d1de9c2944f` | MIT | Sí |
 
 ## Arquitectura y entrenamiento
 
-RetinaFace es un detector single-stage con estructura tipo RetinaNet adaptada a detección facial. Sobre el backbone (ResNet-50 o MobileNet-0.25) se aplica una FPN que produce mapas de características en tres niveles (stride 8, 16 y 32), a los que se añaden los módulos SSH (Single Stage Headless) para ampliar el contexto receptivo. Cada nivel alimenta tres cabezas independientes por anchor: clasificación de cara, regresión de caja y regresión de cinco landmarks faciales. El modelo procesa la imagen completa sin redimensionar, y el tamaño de entrada debe ser cualquier H x W ≥ 32, con padding hasta un múltiplo de 32.
+RetinaFace es un detector single-stage basado en una red troncal convolucional (ResNet-50 o MobileNet-0.25) seguida de una Feature Pyramid Network (FPN), módulos de contexto SSH (Single Stage Headless) y cabezas independientes por ancla para clasificación de cara, regresión de caja y regresión de landmarks, operando sobre mapas de características con strides 8, 16 y 32. El modelo procesa la imagen completa a su tamaño original (sin redimensionar, como hace `facexlib` por defecto con `use_origin_size=True`), de modo que la entrada puede ser cualquier H x W >= 32 con padding a múltiplo de 32.
 
-El entrenamiento se realizó sobre WIDER FACE (32.000 imágenes, 394.000 caras etiquetadas) con las anotaciones de cinco landmarks de RetinaFace; el backbone ResNet-50 parte de pesos de clasificación ImageNet. No se documentan en la información disponible detalles sobre fases de refinamiento, función de pérdida concreta ni datos adicionales de entrenamiento.
-
-La innovación técnica destacable en el empaquetado de fastforks es la separación entre el grafo exportado y la lógica de post-proceso: `module()` devuelve los mapas de cabezas en bruto, mientras que la decodificación de anchors y la NMS quedan fuera del grafo. Además, se ofrecen dos backends (`portable` y `kernels`) con mejoras de velocidad medidas: el backend `kernels` acelera 27,7x frente al código original en MobileNet-0.25 y 6,8x en ResNet-50 (a 1080x1920). También se documentan rutas de optimización con `torch.compile` y TensorRT fp16.
+El entrenamiento se realizó sobre WIDER FACE (32.000 imágenes, 394.000 caras etiquetadas) con las anotaciones de cinco landmarks de RetinaFace; el backbone ResNet-50 parte de pesos de clasificación de ImageNet. No se especifica en la información disponible el número exacto de tokens ni detalles de RLHF/DPO (no aplica a un detector). La innovación técnica destacable en este empaquetado es la portabilidad: `module()` expone los mapas crudos de las cabezas (la decodificación de anclas y el NMS quedan fuera), con backends `portable` y `kernels` optimizados.
 
 ## Capacidades
 
-- Detección de caras en imágenes RGB, devolviendo cajas delimitadoras con puntuación de confianza.
-- Predicción de cinco landmarks faciales por cara: ojos (2), nariz (1) y comisuras de la boca (2), con coordenadas en píxeles de la imagen de entrada.
-- Salida de `keypoint_scores` por persona; cabe señalar que la puntuación de cada landmark repite la puntuación de la cara (no hay confianza por landmark individual).
-- Procesado a tamaño original de la imagen, sin redimensionado interno.
-- Entrada de una caja por persona (o un resultado de detección de fastforks) para guiar el recorte sobre el que se predicen los landmarks.
-- Dos backends de ejecución: `portable` (PyTorch) y `kernels`, con selección automática del preferido según mediciones registradas.
-- Compatibilidad con exportación a ONNX y TensorRT, y con `torch.compile`.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni agentes; es exclusivamente un modelo de visión para detección facial y keypoints.
+- Detección de caras en imágenes de tamaño arbitrario (cualquier H x W >= 32, con padding a múltiplo de 32).
+- Predicción de caja delimitadora y puntuación de confianza por cara.
+- Predicción de cinco puntos clave faciales (ojos, nariz, comisuras de la boca) con puntuaciones de confianza.
+- Salidas: `keypoints`, `keypoint_scores`, `boxes`, `scores`.
+- Entrada: una imagen RGB y una caja por persona.
+- Backends: `portable` y `kernels` (este último con kernels CUDA optimizados).
+- Soporte de `torch.compile` y exportación a TensorRT (fp16).
+- No dispone de generación de texto, tool calling, agentes ni capacidades multilingües (es un modelo puramente de visión).
 
 ## Casos de uso
 
-- Preprocesado en pipelines de restauración facial: RetinaFace es el detector de CodeFormer y GFPGAN; se usa para localizar caras y sus landmarks antes de aplicar el modelo de restauración, garantizando recortes y alineaciones correctas.
-- Alineación facial para reconocimiento: los cinco landmarks permiten calcular transformaciones de similitud (rotación, escala, traslación) para normalizar rostros antes de pasarlos a un modelo de verificación de identidad.
-- Anonimización y desenfoque automático de caras: en vídeo o lotes de imágenes, el modelo detecta todas las caras y devuelve cajas que se pueden usar para aplicar desenfoque o pixelado, con la ventaja de que MobileNet-0.25 procesa 1080x1920 en 2,74 ms con el backend `kernels` en RTX 5060 Ti.
-- Etiquetado y anonimización de datasets: generación automática de anotaciones de cajas y landmarks sobre grandes colecciones de imágenes para entrenar modelos posteriores, con verificación de paridad frente al código original (error absoluto medio ≤ 0,016 en fp16 en GPU).
-- Análisis de atención y expresión en investigación: la posición de ojos, nariz y boca permite estimar orientación de la cabeza y apertura de la boca, útil en estudios de comportamiento o interfaces de usuario.
-- Control de calidad en captura de documentos con foto: detección de caras y landmarks para verificar que la foto de identidad cumple requisitos de encuadre y orientación en aplicaciones de onboarding.
-- Integración en aplicaciones de edición fotográfica: selección automática de rostros para aplicar retoques localizados, con la variante ResNet-50 cuando prima la precisión sobre la latencia (11,7 ms en 1080x1920 con `kernels`).
+- Pipelines de restauración facial (CodeFormer / GFPGAN): RetinaFace actúa como detector previo que localiza las caras y sus landmarks, alimentando el recorte alineado que necesita el modelo de restauración.
+- Anonimización y privacidad en vídeo: detección de caras en frames de vídeo para aplicar desenfoque o pixelado antes de publicar material, usando la variante MobileNet-0.25 por su baja latencia.
+- Análisis de audiencia y métricas de aforo: conteo y localización de caras en imágenes de eventos o retails, aprovechando la salida de cajas y puntuaciones.
+- Control de calidad en aplicaciones de foto: verificación de que existe una cara bien encuadrada y con landmarks visibles antes de aplicar filtros o recortes automáticos.
+- Etiquetado automático de datasets: generación de anotaciones preliminares de caras y landmarks sobre grandes volúmenes de imágenes para su posterior revisión humana.
+- Sistemas de alineación facial para reconocimiento: los cinco landmarks permiten calcular la transformación afín para alinear la cara antes de pasarla a un modelo de reconocimiento o verificación.
+- Procesamiento en tiempo real en GPU de consumo: la variante MobileNet-0.25 procesa 1080x1920 en 2,74 ms con el backend `kernels`, apta para flujos de vídeo a alta tasa de fotogramas.
 
 ## Benchmarks y rendimiento
 
-La información disponible no incluye métricas estándar de detección facial (WIDER FACE AP, mAP, recall) ni resultados de MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo. Sí se documentan mediciones de velocidad, memoria y paridad numérica:
+Precisión en WIDER FACE val (cada 4ª imagen, 807 imágenes; umbral de score 0,02 y NMS IoU 0,45; AP a IoU 0,5 en easy / medium / hard):
 
-| Modelo | Entrada | Tiempo portable | Tiempo compile | TensorRT fp16 | Tiempo kernels | Memoria pico portable (MiB) |
+| Variante | Original fp32 | Portable | Portable fp32 | Kernels |
+|---|---|---|---|---|
+| `retinaface-resnet50` | 0,954 / 0,939 / 0,841 | 0,954 / 0,939 / 0,840 | 0,954 / 0,940 / 0,841 | 0,954 / 0,939 / 0,840 |
+| `retinaface-mobilenet0.25` | 0,905 / 0,882 / 0,741 | 0,905 / 0,882 / 0,740 | 0,905 / 0,882 / 0,741 | 0,905 / 0,883 / 0,741 |
+
+Velocidad y memoria (pose sintético, 1080x1920, RTX 5060 Ti 16 GB):
+
+| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB alloc/reserved) |
 |---|---|---|---|---|---|---|
-| retinaface-mobilenet0.25 | 1080x1920 | 3,44 ms | 2,16 ms | 0,982 ms (solo red) | 2,74 ms | 86 / 108 |
-| retinaface-resnet50 | 1080x1920 | 24,3 ms | 16,5 ms | 9,10 ms (solo red) | 11,7 ms | 405 / 504 |
+| `retinaface-mobilenet0.25` | 75,9 | 77,4 | 3,44 | 2,74 | 27,7x | 86 / 108 |
+| `retinaface-resnet50` | 81,0 | 79,4 | 24,3 | 11,7 | 6,8x | 405 / 504 |
 
-| Modelo | Tiempo original fp32 (1080x1920) | Aceleración kernels vs original | Memoria pico original (MiB) |
-|---|---|---|---|
-| retinaface-mobilenet0.25 | 75,9 ms | 27,7x | 87 / 110 |
-| retinaface-resnet50 | 81,0 ms | 6,8x | 371 / 490 |
+`torch.compile` y TensorRT (1080x1920):
 
-Paridad con el código original: en CPU y float32, diferencia absoluta máxima ≤ 0,001; en GPU y float16 (por defecto), error absoluto medio ≤ 0,016 y p99 ≤ 0,04 sobre los `keypoints` de salida.
+| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms, solo red) | Kernels (ms) |
+|---|---|---|---|---|
+| `retinaface-mobilenet0.25` | 3,44 | 2,16 | 0,982 | 2,74 |
+| `retinaface-resnet50` | 24,3 | 16,5 | 9,10 | 11,7 |
+
+Tamaño de entrada máximo probado (portable, fp16, RTX 5060 Ti 16 GB): 3000x4000 con 0,5 GiB pico asignado para MobileNet-0.25 y 1,6 GiB pico asignado (1,8 reservado) para ResNet-50.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en fp16 con el backend portable, MobileNet-0.25 consume 86 MiB asignados / 108 MiB reservados a 1080x1920; ResNet-50 consume 405 MiB / 504 MiB. Con `kernels`, 105/128 MiB y 379/464 MiB respectivamente.
-- Entradas grandes: probado hasta 3000x4000 en RTX 5060 Ti 16 GB, con 0,5 GiB de pico para MobileNet-0.25 y 1,6 GiB para ResNet-50.
-- GPU recomendadas: cualquier GPU con soporte CUDA y suficiente memoria; las mediciones se realizaron en RTX 5060 Ti 16 GB (sm_120). Para producción de alta concurrencia, A100 o H100 permiten mayor paralelismo, aunque no se documentan cifras específicas en esas GPU.
-- Cabe en GPU de consumo: sí, ambas variantes caben holgadamente en GPU de consumo con 8 GB o más; el coste depende del tamaño de imagen, no del modelo.
-- Opciones de despliegue: `pip install fastforks` con los backends `portable` y `kernels`; exportación a ONNX y TensorRT documentada; `torch.compile` disponible. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: 2,74 ms (MobileNet-0.25, kernels) y 11,7 ms (ResNet-50, kernels) a 1080x1920 en RTX 5060 Ti; el tiempo de primera llamada con `kernels` es de 0,06 s y 0,10 s respectivamente, y la carga del modelo de 1,49 s y 1,55 s. No se documenta throughput agregado por lote.
+- VRAM estimada: 86 MiB (MobileNet-0.25) y 405 MiB (ResNet-50) en memoria pico asignada para 1080x1920 en fp16; hasta 0,5 GiB y 1,6 GiB respectivamente para imágenes de 3000x4000.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA; los benchmarks se midieron en RTX 5060 Ti 16 GB (sm_120). No se publican datos para A100, H100 u otras.
+- Cabe en GPU de consumo: sí, ambas variantes caben ampliamente en GPUs de consumo (el pico asignado es inferior a 0,5 GiB en resolución 1080x1920 para MobileNet-0.25 y de ~0,4 GiB para ResNet-50).
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (kernels CUDA de fastforks), `torch.compile` y exportación a ONNX + TensorRT. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI (no aplica a un detector de visión).
+- Latencia y throughput: 2,74 ms (MobileNet-0.25, kernels) y 11,7 ms (ResNet-50, kernels) por imagen 1080x1920 en RTX 5060 Ti. Tiempos de carga: 0,71 s (portable) y 1,49-1,55 s (kernels); primera llamada: 0,06-0,10 s (kernels) y 0,11-0,68 s (portable).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de entrada | Landmarks | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RetinaFace (fastforks) | no disponible (ResNet-50 o MobileNet-0.25) | cualquier H x W ≥ 32, sin redimensionado | 5 por cara | MIT | pesos vía enlaces del autor, verificados por SHA-256 |
-| RetinaFace original (facexlib) | mismas variantes | mismo comportamiento (`use_origin_size=True`) | 5 por cara | MIT | repositorio facexlib |
-| MTCNN | no disponible | imagen redimensionada en pirámide | 5 por cara | MIT | ampliamente disponible |
-| BlazeFace (MediaPipe) | no disponible | entrada fija (típicamente 128x128 o 256x256) | 6 por cara | Apache 2.0 | disponible en MediaPipe |
+| Modelo | Tipo | Backbone | Contexto/entrada | Precisión WIDER FACE (easy/medium/hard) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| RetinaFace (fastforks) MobileNet-0.25 | Detector de caras + 5 landmarks | MobileNet-0.25 | Cualquier H x W >= 32 | 0,905 / 0,882 / 0,741 | MIT | Pesos en facexlib releases |
+| RetinaFace (fastforks) ResNet-50 | Detector de caras + 5 landmarks | ResNet-50 | Cualquier H x W >= 32 | 0,954 / 0,939 / 0,841 | MIT | Pesos en facexlib releases |
+| Otras alternativas (p. ej. MTCNN, SCRFD, YOLO-face) | Detectores de caras | No disponible | No disponible | No disponible en la información proporcionada | No disponible | No disponible |
 
-No se dispone de datos de precisión (AP en WIDER FACE) para ninguno de los modelos comparados en la información proporcionada, por lo que la comparación se limita a arquitectura, licencia y disponibilidad.
+No se han publicado en la información disponible datos de benchmarks comparativos frente a otros detectores de caras como MTCNN, SCRFD o YOLO-face; la única comparación disponible es contra el código original de RetinaFace (paridad de precisión y aceleración de velocidad).
 
 ## Limitaciones y advertencias
 
-- `module()` exporta únicamente los mapas de cabezas en bruto: la decodificación de anchors y la NMS deben implementarse fuera del grafo exportado, lo que añade complejidad si se despliega el modelo sin la librería fastforks.
-- No hay confianza por landmark: `keypoint_scores` repite la puntuación de la cara, por lo que no se puede filtrar la calidad de un punto clave concreto.
-- La imagen no se redimensiona: las fotos grandes cuestan tiempo y memoria proporcionales a sus píxeles; conviene reducir la escala antes de procesar imágenes con caras grandes o de alta resolución.
-- Riesgo de falsos positivos y negativos en caras pequeñas, muy ocluidas o en ángulos extremos; no se documentan métricas de recall/precisión en la información disponible.
-- Sesgos: el entrenamiento se limita a WIDER FACE, con posible desequilibrio demográfico no cuantificado en la información disponible; no se documentan evaluaciones por género, edad o tono de piel.
-- Licencia MIT tanto en código como en pesos, con uso comercial permitido según la tabla de variantes; aun así, la model card advierte que el paquete original es de uso de investigación y recomienda revisar las licencias antes de otros usos.
-- El repositorio de Hugging Face no aloja pesos: la disponibilidad depende de que los enlaces del autor (GitHub releases de facexlib) permanezcan accesibles y de la verificación SHA-256.
-- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni razonamiento multi-paso; cualquier caso de uso debe plantearse como componente de un pipeline de visión.
+- Este repositorio no contiene pesos: es solo una model card y requiere descargar los checkpoints de los enlaces de los autores y verificar el SHA-256.
+- El paquete original (`facexlib`) se registra como research-use; aunque la licencia del código y los pesos es MIT, conviene revisar las cadenas de licencia originales antes de usos distintos.
+- Riesgo de falsos positivos y negativos en caras pequeñas, ocluidas o en condiciones de baja iluminación; la precisión cae notablemente en el subconjunto hard de WIDER FACE (0,741 en MobileNet-0.25).
+- La decodificación de anclas y el NMS quedan fuera del módulo `module()`, por lo que el usuario debe implementarlos o usar la pipeline completa.
+- No es un modelo generativo: no tiene capacidades de texto, tool calling ni agentes; su uso está limitado a visión.
+- Los benchmarks de velocidad se midieron exclusivamente en una RTX 5060 Ti 16 GB; el rendimiento en otras GPUs puede variar.
+- El modelo está entrenado principalmente con caras humanas frontales o semi-frontales; no se documenta comportamiento en perfiles extremos ni en otros dominios.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/retinaface
+- Hugging Face: https://huggingface.co/fastforks/retinaface
 - Repositorio de código fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Metadatos de variantes y SHA-256: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/pose/models/retinaface/card.toml
-- Código original (facexlib, commit 260620ae9399): https://github.com/xinntao/facexlib
-- Evidencia de licencia: https://github.com/xinntao/facexlib/blob/260620ae93990a300f4b16448df9bb459f1caba9/README.md
+- Kernels de fastforks: https://huggingface.co/fastforks/kernels
+- Código original facexlib (commit `260620ae9399`): https://github.com/xinntao/facexlib
 - Pesos MobileNet-0.25: https://github.com/xinntao/facexlib/releases/download/v0.1.0/detection_mobilenet0.25_Final.pth
 - Pesos ResNet-50: https://github.com/xinntao/facexlib/releases/download/v0.1.0/detection_Resnet50_Final.pth
-- Paper RetinaFace (Deng et al., CVPR 2020): no disponible en la información proporcionada
+- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/pose/models/retinaface/card.toml
+- Evidencia de licencia: https://github.com/xinntao/facexlib/blob/260620ae93990a300f4b16448df9bb459f1caba9/README.md

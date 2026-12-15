@@ -1,96 +1,87 @@
 # sauceyy909/Scout
 
 ## Resumen
+Scout es un ajuste fino (fine-tuning) del modelo multimodal google/gemma-4-12B-it, publicado por el usuario sauceyy909 bajo licencia Apache 2.0. Se presenta como un asistente de escritorio con capacidades agénticas: búsqueda web, ejecución de comandos y manejo de ficheros, además de especialización declarada en física cuántica, diagramas de Feynman y calibración de confianza (etiqueta "grdu"). El repositorio incluye pesos en safetensors y GGUF, y el autor distribuye una aplicación de escritorio para Windows y Linux que consume el modelo a través de una API propia con GPU dedicada y vLLM.
 
-Scout es un modelo de lenguaje multimodal de tipo image-text-to-text desarrollado por el usuario sauceyy909, obtenido mediante un ajuste fino con QLoRA y PEFT (herramientas de Unsloth) sobre el modelo base google/gemma-4-12B-it. Con 11.959.730.224 parámetros totales (aproximadamente 12B), hereda la arquitectura Gemma 4 y añade capacidades orientadas a tareas científicas (física cuántica, diagramas de Feynman, física de partículas) y a la calibración de confianza mediante el esquema que el autor denomina GRDU (separación de afirmaciones establecidas, dependientes del modelo y especulativas).
+El modelo se apoya en la arquitectura multimodal de Gemma 4 (pipeline image-text-to-text, con soporte declarado de audio y "any-to-any") y en un ajuste realizado con QLoRA/PEFT y Unsloth sobre el modelo base de 12B. La ventana de contexto declarada en las etiquetas es de 262 000 tokens, orientada a tareas de contexto largo, agentes de código y razonamiento científico. El idioma declarado en la model card es únicamente inglés.
 
-El modelo se distribuye con licencia Apache 2.0 y pesos en safetensors y GGUF, lo que facilita su despliegue tanto en transformers como en llama.cpp u Ollama. Está pensado como motor de un asistente de escritorio (Scout Desktop) con capacidades agénticas: ejecución de comandos, lectura y escritura de ficheros, búsqueda web y razonamiento multi-paso. Su ventana de contexto declarada es de 262k tokens, lo que lo sitúa en la categoría de contexto largo.
-
-La relevancia actual del modelo radica en su combinación de un backbone multimodal de 12B con un ajuste fino especializado en rigor científico y en el uso como agente autónomo dentro de una aplicación de escritorio para Windows y Linux. No obstante, la información pública disponible es limitada: no se han publicado resultados de benchmarks ni detalles exhaustivos del dataset de entrenamiento.
+La relevancia actual radica en su enfoque de producto: no es solo un checkpoint, sino un paquete con aplicación de escritorio, ejecución local de comandos y un modelo secundario ("Scout Cyan") para razonamiento extendido. No obstante, la información técnica publicada es escasa: no hay detalles del dataset de ajuste, hiperparámetros, resultados de benchmarks ni métricas de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4), ajuste fino con QLoRA/PEFT |
-| Parametros totales | 11.959.730.224 (~12B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262k tokens (declarado en tags) |
-| Tipos de cuantizacion | GGUF (disponible en el repo); otras no disponibles |
+| Arquitectura | Multimodal basada en Gemma 4 (pipeline image-text-to-text; etiquetas "any-to-any" y audio); detalles internos no disponibles |
+| Parametros totales | 12B (según nombre del modelo base google/gemma-4-12B-it; recuento no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262 000 tokens (según etiqueta "262k") |
+| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles); safetensors en el repo |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF, LoRA |
+| Formato de pesos | safetensors, GGUF, LoRA (PEFT) |
 
 ## Arquitectura y entrenamiento
+Scout parte de google/gemma-4-12B-it, un modelo multimodal de 12 000 millones de parámetros con pipeline image-text-to-text. El ajuste se realizó mediante QLoRA con las librerías PEFT y Unsloth, según las etiquetas de la model card. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO adicionales.
 
-Scout se construye sobre google/gemma-4-12B-it, un transformer multimodal de tipo image-text-to-text. El ajuste fino se realizó con QLoRA y PEFT usando Unsloth, lo que implica cuantización de 4 bits durante el entrenamiento y adaptadores de bajo rango sobre el modelo base. El pipeline declarado es image-text-to-text, y los tags incluyen "any-to-any" y "audio", aunque no se detalla en la información disponible qué modalidades de entrada y salida están realmente activas tras el ajuste.
-
-No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Los tags sugieren un énfasis en datos de física cuántica, diagramas de Feynman, física de partículas y calibración de confianza (GRDU), pero se desconoce el volumen y la procedencia de esos datos. Tampoco se documentan innovaciones técnicas propias más allá del ajuste fino y la integración agéntica en la aplicación de escritorio.
+Las etiquetas indican especialización en física cuántica, diagramas de Feynman, física de partículas, calibración de confianza y un mecanismo denominado "grdu" (separación de afirmaciones establecidas, dependientes del modelo y especulativas, según los ejemplos del widget). No se documenta la innovación técnica concreta de ese mecanismo ni su implementación. Tampoco se detallan técnicas de decodificación especulativa, atención lineal u otras optimizaciones.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso, con modo de pensamiento visible ("thinking mode") en la aplicación de escritorio.
-- Procesamiento de imagen y texto (pipeline image-text-to-text); los tags mencionan audio y "any-to-any", aunque no se detalla su alcance.
-- Razonamiento científico especializado: física cuántica, diagramas de Feynman y física de partículas.
-- Calibración de confianza mediante el esquema GRDU: separación de afirmaciones establecidas, dependientes del modelo y especulativas.
-- Ejecución de código y comandos de shell (PowerShell en Windows, bash en Linux) dentro de la aplicación Scout Desktop.
-- Lectura y escritura de ficheros en el sistema local, con confirmación del usuario.
+- Generación de texto conversacional en inglés, con soporte de razonamiento multi-paso y modo de "pensamiento" visible en la aplicación de escritorio (niveles de esfuerzo de SuperSpeed a Ultra).
+- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text); las etiquetas mencionan también audio y "any-to-any", aunque no hay documentación técnica que lo respalde.
+- Tool calling y ejecución de comandos: PowerShell en Windows y bash en Linux, lectura y escritura de ficheros, con encadenamiento de pasos (escribir, ejecutar, leer error, corregir, reejecutar).
 - Búsqueda web con citación de fuentes.
-- Soporte de agentes y razonamiento multi-paso encadenado (escribir, ejecutar, leer el error, corregir, reintentar).
-- Capacidades multilingües limitadas al inglés según el campo `language`.
-- Generación de arte vectorial (mencionado en la model card como caso de uso de la app).
+- Generación de código y agentes de programación (etiquetas "coding-agent", "agentic").
+- Especialización declarada en física cuántica y diagramas de Feynman, con ejemplos de QED (e+e- → mu+mu-) y QCD (desdoblamiento gluón → quark-antiquark).
+- Separación de afirmaciones por nivel de confianza (establecido / dependiente del modelo / especulativo) mediante el mecanismo "grdu".
+- Generación de arte vectorial (según la tabla de casos de uso de la model card).
 
 ## Casos de uso
-
-- Asistente de escritorio agéntico: Scout Desktop utiliza el modelo para interpretar peticiones del usuario, escribir scripts, ejecutarlos en un entorno controlado y reportar resultados, con confirmación previa de cada comando y fichero.
-- Automatización de tareas locales: renombrado de fotos por fecha, conversión de CSV en informes, corrección de errores a partir de trazas de ejecución; el modelo encadena escritura de código, ejecución y verificación.
-- Razonamiento científico asistido: explicación de procesos de física de partículas (por ejemplo, producción de pares e+e- → μ+μ-) y lectura de diagramas de Feynman con identificación de vértices y acoplamientos.
-- Evaluación crítica de afirmaciones científicas: separación de lo establecido, lo dependiente del modelo y lo especulativo en temas como la radiación de Hawking, útil en divulgación y revisión.
-- Búsqueda web aumentada: consultas sobre versiones recientes de software, precios o noticias, con recuperación de fuentes y respuesta citada.
-- Generación de código en pipelines de desarrollo: el modelo puede integrarse en flujos de CI/CD para proponer parches, ejecutar pruebas y corregir errores de forma iterativa.
-- Creación de arte vectorial: generación de logotipos e ilustraciones escalables a partir de una descripción textual.
+- Asistente de escritorio agéntico: el modelo encadena escritura de scripts, ejecución en shell y corrección de errores hasta completar la tarea, con aprobación del usuario antes de cada comando. Adecuado por su soporte nativo de tool calling y ejecución de comandos en Windows y Linux.
+- Automatización de tareas de ficheros: renombrado de fotos por fecha, conversión de CSV a informes, lectura y guardado de ficheros en Documents/Scout. El contexto de 262 000 tokens permite manejar ficheros y trazas largas en una sola sesión.
+- Depuración de código en producción: ante un traceback, el modelo abre el fichero, localiza el error, lo reescribe y reejecuta el programa. Su orientación a "coding-agent" y el bucle de ejecución lo hacen apto para este flujo.
+- Búsqueda y verificación de información actual: consultas sobre versiones de software, precios o noticias con búsqueda web y citación de fuentes, útil para tareas que requieren datos recientes fuera del corpus de entrenamiento.
+- Razonamiento científico asistido: explicación de procesos de QED/QCD, lectura de diagramas de Feynman y separación de afirmaciones por nivel de confianza, orientado a investigadores que necesitan distinguir lo establecido de lo especulativo.
+- Generación de activos gráficos: creación de logotipos en arte vectorial escalable, según los casos de uso declarados por el autor.
+- Evaluación de calibración de confianza: el mecanismo "grdu" puede emplearse para auditar respuestas y marcar afirmaciones no verificadas en flujos de revisión.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~12B en FP16 se requieren aproximadamente 24 GB, y en cuantizaciones de 4 bits del orden de 7-8 GB, aunque estas cifras son estimaciones generales y no datos publicados por el autor.
-- GPU recomendadas: no especificadas; el servicio en la nube del autor emplea vLLM sobre GPU dedicada.
-- Compatibilidad con GPU de consumo: probable en cuantización GGUF de 4 bits en GPUs con 8-12 GB de VRAM, si bien no se confirma en la información disponible.
-- Opciones de despliegue: transformers, llama.cpp, Ollama (según tags), vLLM (usado por el servicio del autor).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de 12B, las estimaciones habituales serían aproximadamente 24 GB en fp16, 12-14 GB en 8 bits y 7-9 GB en cuantizaciones GGUF de 4 bits; son estimaciones genéricas, no datos publicados por el autor.
+- GPU recomendadas: no especificadas. El autor indica que el servicio en la nube usa vLLM sobre una GPU dedicada, sin detallar el modelo de GPU.
+- Compatibilidad con GPU de consumo: no confirmada; por tamaño, cabría en RTX 4090 (24 GB) en fp16 o en GPUs de 8-12 GB con cuantización GGUF de 4-8 bits, pero no hay verificación publicada.
+- Opciones de despliegue: transformers, llama.cpp, Ollama (según etiquetas) y vLLM (usado por el servicio del autor). También se distribuyen pesos LoRA/PEFT.
+- Latencia y throughput: no disponibles. La aplicación de escritorio ofrece niveles de esfuerzo (SuperSpeed a Ultra) y factura por segundos de generación, pero no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Modalidad | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Scout (sauceyy909) | ~12B | 262k | Apache 2.0 | image-text-to-text | Hugging Face (safetensors, GGUF, LoRA) |
-| google/gemma-4-12B-it | ~12B | no disponible | no disponible | image-text-to-text | Hugging Face |
-| Alternativas de ~12B multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Scout (sauceyy909) | 12B | 262k | Sí (image-text-to-text; audio por etiqueta) | Apache 2.0 | HF + app de escritorio |
+| google/gemma-4-12B-it (base) | 12B | No disponible en la información | Sí (image-text-to-text) | No disponible en la información | HF |
+| Scout Cyan (sauceyy909) | No disponible | No disponible | No disponible | No disponible | HF |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Scout con alternativas de la misma categoría.
+La comparación con otros modelos de 12B multimodales no puede completarse con los datos disponibles; el único par claro es el modelo base google/gemma-4-12B-it, del que Scout hereda arquitectura y tamaño.
 
 ## Limitaciones y advertencias
-
-- Idiomas: el campo `language` solo declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar afirmaciones plausibles pero falsas, especialmente en dominios científicos especializados; el esquema GRDU mitiga pero no elimina este riesgo.
-- Datos de entrenamiento no documentados: se desconoce la composición y el volumen del dataset, lo que dificulta evaluar sesgos y cobertura.
-- Ausencia de benchmarks: no hay métricas publicadas que permitan validar el rendimiento frente al modelo base.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base google/gemma-4-12B-it, cuya licencia no se detalla en la información disponible.
-- Ejecución de comandos: la capacidad agéntica de ejecutar shell y modificar ficheros introduce riesgos de seguridad; la aplicación mitiga con confirmaciones, pero en despliegues propios deben implementarse sandboxing y controles.
-- Modalidades: aunque los tags mencionan audio y "any-to-any", no se confirma su funcionamiento real tras el ajuste fino.
-- Madurez: el modelo se publicó en diciembre de 2026 y cuenta con 0 likes y 1165 descargas, lo que sugiere una adopción y validación comunitaria aún limitadas.
+- Idioma: solo inglés declarado; el rendimiento en castellano no está documentado.
+- Sesgos conocidos: no disponibles; no hay evaluación de sesgos publicada.
+- Riesgo de alucinación: no cuantificado. El mecanismo "grdu" pretende separar afirmaciones especulativas, pero no hay métricas que lo validen.
+- Licencia: Apache 2.0 para los pesos, lo que permite uso comercial; la aplicación de escritorio tiene su propia licencia (desktop/LICENSE.md) que debe revisarse por separado.
+- El modelo base google/gemma-4-12B-it puede tener términos de uso adicionales que conviene verificar antes de un despliegue comercial.
+- La model card está orientada a la promoción de la aplicación de escritorio y el servicio de pago; la documentación técnica del ajuste (dataset, hiperparámetros, evaluación) es muy escasa.
+- El recuento de parámetros no está verificado y no debe inferirse de él el tamaño de los pesos ni la VRAM.
+- La aplicación de escritorio no está firmada digitalmente en Windows, lo que puede activar avisos del sistema.
+- Las capacidades de audio y "any-to-any" solo aparecen como etiquetas, sin documentación que las respalde.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/sauceyy909/Scout
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Modelo Scout Cyan (variante de razonamiento prolongado): https://huggingface.co/sauceyy909/Scout-Cyan
-- Consola de gestión de cuenta y tiempo: https://scoutconsole.surge.sh
+- Scout Cyan: https://huggingface.co/sauceyy909/Scout-Cyan
+- Consola de cuenta: https://scoutconsole.surge.sh
 - Política de privacidad: https://scoutconsole.surge.sh/privacy/
 - Eliminación de cuenta: https://scoutconsole.surge.sh/delete/
-- Descarga Scout Desktop para Windows: https://huggingface.co/sauceyy909/Scout/resolve/main/desktop/Scout-Setup-1.0.0.exe?download=true
-- Descarga Scout Desktop para Linux (.deb): https://huggingface.co/sauceyy909/Scout/resolve/main/desktop/Scout-1.0.0-amd64.deb?download=true
-- Sumas de verificación: https://huggingface.co/sauceyy909/Scout/tree/main/desktop/SHA256SUMS.txt
+- Descarga Windows: https://prizm-scout-api.airwave-api.workers.dev/v1/t/dl/Scout-Setup-1.0.0.exe?from=hf
+- Descarga Linux: https://prizm-scout-api.airwave-api.workers.dev/v1/t/dl/Scout-1.0.0-amd64.deb?from=hf
+- Sumas de verificación: desktop/SHA256SUMS.txt (en el repositorio)

@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Dflash2-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo borrador (draft model) oficial DFlash 2 de Nanbeige, diseñado para decodificación especulativa sobre el modelo objetivo Nanbeige4.3-3B. No se trata de un modelo de lenguaje autónomo, sino de un componente auxiliar de 5 capas y 872 millones de parámetros que acelera la inferencia del modelo principal mediante decodificación especulativa con verificación en paralelo. La conversión la firma el usuario barozp y mantiene la licencia Apache 2.0 del modelo original.
+Nanbeige4.3-3B-Dflash2-MLX-4bit es una conversion a 4 bits en formato MLX del modelo borrador (draft model) oficial Nanbeige/Nanbeige4.3-3B-Dflash2, publicado por el usuario barozp. No es un modelo generativo autonomo: se trata de un draft model de decodificacion especulativa basado en difusion por bloques (DFlash2) que debe emparejarse con el modelo objetivo Nanbeige/Nanbeige4.3-3B para acelerar la inferencia en Apple Silicon. El archivo pesa 683,0 MiB y se distribuye en safetensors con cuantizacion afina de 4 bits.
 
-El modelo emplea una arquitectura de difusión por bloques (block-diffusion) con un tamaño de bloque de 8 tokens, capturando estados ocultos de cinco capas concretas del modelo objetivo (capas 1, 10, 22, 32 y 40 sobre las 44 capas en bucle del modelo base) para proponer múltiples tokens candidatos por paso. Estos candidatos se verifican después contra el modelo objetivo, lo que reduce el número de pasos de decodificación necesarios.
-
-Su relevancia es práctica: en pruebas sobre Apple M5 Pro con 24 GB de memoria unificada, emparejado con la versión MLX 4-bit del modelo objetivo, ofrece una aceleración agregada de 1,69× en decodificación (hasta 2,34× en razonamiento matemático), con un coste adicional de solo 0,669 GiB de memoria. Es, por tanto, una pieza de infraestructura para quien despliegue Nanbeige4.3-3B en hardware Apple Silicon.
+Su relevancia radica en que el draft oficial solo se publica en BF16 para SGLang y vLLM, por lo que esta build cubre el hueco de los runtimes MLX en macOS. Segun las mediciones del autor en un Apple M5 Pro con 24 GB de memoria unificada, el emparejamiento con el objetivo tambien cuantizado a 4 bits eleva la decodificacion de 50,28 a 85,00 tokens/s (1,69x) con 2,91 tokens por paso y un coste adicional de 0,669 GiB de memoria Metal en pico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 5 capas con difusión por bloques (DFlash 2) para decodificación especulativa; `model_type: nanbeige` |
-| Parametros totales | 872.445.184 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo objetivo Nanbeige4.3-3B) |
-| Tipos de cuantizacion | MLX affine 4-bit, `group_size=64`; 35 proyecciones lineales cuantizadas y 46 tensores preservados en BF16 |
+| Arquitectura | DFlash2 block-diffusion draft model (config declara `model_type: qwen3`, arquitectura `DFlash2DraftModel`, 5 capas de draft) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit affine con `group_size=64` en 35 proyecciones lineales; 46 tensores restantes en BF16 |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), checkpoint de 683,0 MiB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 683,0 MiB; existe variante MLX 8-bit y builds GGUF de terceros |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificación especulativa basado en difusión por bloques. En lugar de generar tokens de uno en uno, propone bloques de hasta 8 tokens candidatos que el modelo objetivo verifica en paralelo. Para condicionar sus propuestas, captura los estados ocultos de cinco capas del modelo objetivo (`target_layer_ids=[1, 10, 22, 32, 40]` sobre las 44 capas en bucle de Nanbeige4.3-3B, que opera con `num_loops=2`). Incorpora además un proyector de fusión (`fc`), convoluciones causales dinámicas agrupadas y un selector de candidatos de bajo rango con `selector_rank=256` y `selector_top_k=16`, junto con un `mask_token_id=166143` para el enmascaramiento de difusión.
+El modelo es un draft model de decodificacion especulativa que emplea difusion por bloques DFlash2 sobre un objetivo con arquitectura de capas desenrolladas (22 capas x 2 bucles = 44 capas). La configuracion conservada en `config.json` incluye `block_size=8`, `target_layer_ids=[1, 10, 22, 32, 40]`, `mask_token_id=166143`, `selector_rank=256` y `selector_top_k=16`. El draft consta de 5 capas con proyecciones de atencion y MLP, un proyector de fusion `fc` bidimensional, convoluciones causales agrupadas y un selector de candidatos de bajo rango.
 
-La cuantización realizada por barozp afecta a 35 proyecciones lineales (`q/k/v/o_proj` y `gate/up/down_proj` de las 5 capas) y preserva en BF16 los 46 tensores sensibles: normalizaciones, proyector de fusión, convoluciones y selector de bajo rango. Se conservan los metadatos DFlash2 originales (`block_size=8`, `mask_token_id`, `selector_rank`, `selector_top_k`). No se dispone de información sobre el dataset de entrenamiento, el número de tokens utilizados ni si hubo fases de RLHF o DPO en la información proporcionada.
+La conversion se realizo el 9 de diciembre de 2026 en Google Colab con una A100 usando `mlx 0.32.5`. Se aplico cuantizacion afina round-to-nearest de MLX a las 35 proyecciones lineales (`q/k/v/o_proj`, `gate/up/down_proj`), mientras que normas, proyector `fc`, kernels de convolucion y proyecciones del selector se copiaron sin cambios en BF16. No se uso datos de calibracion. No se dispone de informacion sobre el entrenamiento original del draft (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de tokens candidatos para decodificación especulativa sobre Nanbeige4.3-3B; no genera texto de forma autónoma.
-- Aceleración de decodificación verificada en tres tipos de carga: razonamiento matemático (2,34×), código Python (1,70×) y prosa técnica (1,31×).
-- Producción de una media de 2,91 tokens aceptados por paso en el agregado de las tres cargas (4,10 en matemáticas, 2,94 en código, 2,24 en prosa).
-- Soporte de verificación en paralelo de bloques de 8 tokens con el modelo objetivo.
-- Idiomas: inglés y chino, heredados del modelo base.
-- Integración con oMLX 0.8.6rc1 o superior, que requiere soporte de captura de estados ocultos para `model_type: "nanbeige"` con `num_loops=2`.
-- No soporta tool calling, agentes ni visión por sí mismo; esas capacidades, si existen, residen en el modelo objetivo.
+- No genera texto de forma autonoma: actua exclusivamente como borrador para decodificacion especulativa junto a un objetivo Nanbeige4.3-3B.
+- Propone bloques de hasta 8 tokens por paso que el modelo objetivo verifica en paralelo.
+- Soporte de tool calling: no disponible (depende del modelo objetivo).
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad propia; heredada del objetivo.
+- Capacidades multilingues: limitadas a ingles y chino segun los metadatos del modelo.
+- Capacidad especial: decodificacion especulativa por difusion de bloques (DFlash2), con captura de estados ocultos a traves de ambos bucles del objetivo.
 
 ## Casos de uso
 
-- Aceleración de inferencia local en Apple Silicon: emparejar este borrador con `barozp/Nanbeige4.3-3B-MLX-4bit` en oMLX permite pasar de unos 50 tok/s a 85 tok/s agregados en un M5 Pro de 24 GB, con un sobrecoste de memoria de 0,669 GiB.
-- Asistentes de razonamiento matemático en local: la carga de matemáticas es la que más se beneficia (2,34×), por lo que es adecuada para aplicaciones de resolución paso a paso en dispositivos con memoria unificada.
-- Generación de código en estaciones de trabajo Mac: con 1,70× de aceleración y 2,94 tokens aceptados por paso, mejora la latencia percibida en autocompletado y generación de funciones Python.
-- Redacción técnica interactiva: para prosa técnica el incremento es más modesto (1,31×), pero sigue reduciendo el tiempo hasta el primer token (de 89,5 a 82,3 ms) y el tiempo total de generación.
-- Despliegue de bajo consumo en portátiles: el par objetivo+borrador en 4 bits ocupa unos 3,989 GiB de memoria Metal en pico, lo que permite ejecutarlo en equipos con 16-24 GB de memoria unificada.
-- Evaluación de pipelines de decodificación especulativa: sirve como referencia reproducible para medir la tasa de aceptación y el speedup de DFlash 2 frente a decodificación autorregresiva estándar.
-- Prototipado de aplicaciones bilingües inglés-chino: al heredar los idiomas del modelo base, el par puede usarse en herramientas de traducción o atención al cliente en esos dos idiomas con la aceleración indicada.
+- Aceleracion de inferencia local en Mac: emparejado con barozp/Nanbeige4.3-3B-MLX-4bit en un Apple M5 Pro, reduce el tiempo de decodificacion de 50,28 a 85,00 tokens/s en tres prompts, lo que hace viable la generacion interactiva en equipos de consumo con memoria unificada.
+- Asistentes de codigo en local para Apple Silicon: en el prompt de programacion en Python medido, la decodificacion pasa de 50,55 a 86,05 tokens/s con 2,94 tokens por paso, adecuado para autocompletado y generacion de scripts sin conexion.
+- Razonamiento matematico interactivo: el prompt de razonamiento matematico alcanza 115,39 tokens/s frente a 49,36 sin draft (4,10 tokens por paso), util para tutoria o resolucion de problemas paso a paso en local.
+- Generacion de prosa tecnica en lotes: con 66,63 tokens/s frente a 50,96 en prosa tecnica, sirve para redactar documentacion o resumenes en entornos sin GPU dedicada.
+- Evaluacion y prototipado de decodificacion especulativa: permite a investigadores medir tasas de aceptacion y tokens por paso con distintos objetivos MLX (4-bit, 8-bit) antes de desplegar en produccion.
+- Despliegue en portatiles con memoria limitada: el coste adicional de 0,669 GiB de memoria Metal en pico (3,989 GiB totales con el objetivo 4-bit) encaja en equipos de 16-24 GB de memoria unificada.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Apple M5 Pro, 24 GB de memoria unificada, macOS 27.2.1, oMLX 0.8.6rc1 y mlx 0.32.5, con `temperature=0.0`, `max_tokens=512` y caché de prefijo desactivada:
+Mediciones del autor en Apple M5 Pro (24 GB de memoria unificada), macOS 27.2.1, oMLX 0.8.6rc1 con parche local para DFlash2, `mlx 0.32.5`, objetivo barozp/Nanbeige4.3-3B-MLX-4bit, `block_size=8`, greedy (`temperature=0.0`), 512 tokens nuevos por prompt, sin cache de prefijo:
 
-| Carga de trabajo | Decodificación base (tok/s) | Decodificación con DFlash2 (tok/s) | Aceleración | TTFT off → on (ms) | Tokens medios por paso |
-|---|---:|---:|---:|---:|---:|
-| Razonamiento matemático (512 tok) | 49,36 | 115,39 | 2,34× | 99,2 → 93,3 | 4,10 |
-| Código Python (512 tok) | 50,55 | 86,05 | 1,70× | 75,0 → 69,2 | 2,94 |
-| Prosa técnica (512 tok) | 50,96 | 66,63 | 1,31× | 89,5 → 82,3 | 2,24 |
-| Agregado (1.536 tok) | 50,28 | 85,00 | 1,69× | 87,9 → 81,6 | 2,91 |
+| Prompt | Tokens de prompt | Tokens nuevos | Decode tok/s sin draft | Decode tok/s con DFlash2 | Tokens por paso | TTFT ms (sin draft → DFlash2) |
+|---|---:|---:|---:|---:|---:|---:|
+| Razonamiento matematico | 105 | 512 | 49,36 | 115,39 | 4,10 | 99,2 → 93,3 |
+| Programacion Python | 62 | 512 | 50,55 | 86,05 | 2,94 | 75,0 → 69,2 |
+| Prosa tecnica | 66 | 512 | 50,96 | 66,63 | 2,24 | 89,5 → 82,3 |
+| **Los tres** | 233 | 1.536 | 50,28 | 85,00 | 2,91 | 87,9 → 81,6 |
 
-Memoria Metal en pico: 3,320 GiB con DFlash2 desactivado frente a 3,989 GiB activado (+0,669 GiB por el borrador en 4 bits). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) para este borrador en la información disponible, ya que su función es acelerar, no responder directamente.
+Memoria Metal en pico: 3,320 GiB sin el draft y 3,989 GiB con el. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el checkpoint ocupa 683,0 MiB; en ejecución el borrador añade 0,669 GiB de memoria Metal al par completo (3,989 GiB en pico con el objetivo 4-bit).
-- Hardware medido: Apple M5 Pro con 24 GB de memoria unificada. No hay datos publicados para otras GPU.
-- GPU consumer: al ser un formato MLX, está pensado para Apple Silicon (M1/M2/M3/M4/M5). No es directamente compatible con CUDA sin reconversión.
-- Despliegue: requiere oMLX 0.8.6rc1 o superior con soporte de `model_type: "nanbeige"` y `num_loops=2`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia: TTFT de 81,6 ms en agregado con DFlash2 activado (frente a 87,9 ms sin él); throughput agregado de 85,00 tok/s.
-- Modelo objetivo emparejado: `barozp/Nanbeige4.3-3B-MLX-4bit` o `barozp/Nanbeige4.3-3B-MLX-8bit` (las velocidades en 8 bits no se midieron).
+- VRAM/memoria: 683,0 MiB de pesos en disco; 0,669 GiB adicionales de memoria Metal en pico respecto al objetivo solo (3,989 GiB totales con el objetivo 4-bit).
+- GPU recomendadas: Apple Silicon con memoria unificada; el autor midio en Apple M5 Pro con 24 GB. No hay datos para A100, H100 ni RTX 4090, ya que el formato MLX es especifico de Apple Silicon.
+- Cabe en GPU de consumo: si, en Mac con chip Apple Silicon; no es ejecutable en GPU NVIDIA/AMD con MLX.
+- Opciones de despliegue: oMLX 0.8.6rc1 con parche local para DFlash2 en objetivos `nanbeige` (no incluido en upstream a 14 de diciembre de 2026). El objetivo solo funciona con mlx-lm. mlx-lm y LM Studio no han sido probados con este draft. Existen builds GGUF de terceros para llama.cpp (aj9o9/Nanbeige4.3-3B-Dflash2-GGUF), no comparadas.
+- Latencia y throughput: 85,00 tokens/s de decodificacion agregados (1,69x sobre 50,28), TTFT de 81,6 ms frente a 87,9 ms, 2,91 tokens por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Formato | Tamano | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-Dflash2-MLX-4bit (este) | 872 M | No disponible | Borrador especulativo MLX 4-bit | Apache 2.0 | Hugging Face |
-| Nanbeige/Nanbeige4.3-3B-Dflash2 | No disponible | No disponible | Borrador especulativo oficial (formato original) | Apache 2.0 | Hugging Face |
-| barozp/Nanbeige4.3-3B-MLX-4bit | No disponible | No disponible | Modelo objetivo cuantizado MLX 4-bit | Apache 2.0 | Hugging Face |
-| barozp/Nanbeige4.3-3B-MLX-8bit | No disponible | No disponible | Modelo objetivo cuantizado MLX 8-bit | Apache 2.0 | Hugging Face |
+| barozp/Nanbeige4.3-3B-Dflash2-MLX-4bit | MLX 4-bit | 683,0 MiB | apache-2.0 | Hugging Face | Medido: 85,00 tok/s con objetivo 4-bit en M5 Pro |
+| barozp/Nanbeige4.3-3B-Dflash2-MLX-8bit | MLX 8-bit | no disponible | apache-2.0 | Hugging Face | No medido |
+| Nanbeige/Nanbeige4.3-3B-Dflash2 (oficial) | BF16 | no disponible | no disponible | Hugging Face | Para SGLang y vLLM; fidelidad del 4-bit frente a este no medida |
+| aj9o9/Nanbeige4.3-3B-Dflash2-GGUF | GGUF | no disponible | no disponible | Hugging Face | Para llama.cpp; no comparado |
 
-No se dispone de información sobre otros borradores de decodificación especulativa comparables (por ejemplo, EAGLE o Medusa) en los datos proporcionados, por lo que la comparación se limita a las variantes del mismo ecosistema Nanbeige.
+No se encontro otra build MLX de Nanbeige4.3-3B-Dflash2 en Hugging Face a 14 de diciembre de 2026.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje autónomo: no puede generar respuestas por sí solo ni sustituir al modelo objetivo.
-- Solo funciona con Nanbeige4.3-3B (y su variante Dflash2) como objetivo; los metadatos `target_layer_ids` están fijados a esa arquitectura concreta.
-- Requiere oMLX 0.8.6rc1 o superior con soporte específico para `model_type: "nanbeige"`; otras herramientas no están validadas.
-- Formato MLX: no es portable directamente a CUDA ni a otros runtimes sin conversión.
-- La verificación en paralelo altera el orden de acumulación en coma flotante; los prefijos coinciden pero los hashes SHA de fin de secuencia difieren del decodificado token a token.
-- Solo se han medido velocidades con el par 4-bit + 4-bit; el comportamiento con el objetivo en 8 bits no está documentado.
-- Idiomas limitados a inglés y chino; no hay datos sobre otros idiomas.
-- Riesgo de alucinación y sesgos: heredados del modelo objetivo, no evaluados de forma independiente para este borrador.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Nanbeige4.3-3B antes de desplegarlo en producción.
-- Los benchmarks de velocidad provienen de un único equipo (M5 Pro, 24 GB); el rendimiento en otros chips Apple puede variar.
+- No genera texto por si solo: requiere un runtime con soporte DFlash2 para objetivos `nanbeige` con estados ocultos capturados en ambos bucles.
+- El parche de oMLX necesario no esta en upstream (v0.8.6rc2 ni main a 14 de diciembre de 2026), por lo que no existe un comando publico para ejecutar el par.
+- Fidelidad no medida: no se evaluo la KLD ni la longitud de aceptacion de este draft 4-bit frente al draft BF16.
+- Las salidas greedy con draft no son identicas a la decodificacion simple: los hashes difieren en los tres prompts y la salida matematica diverge ya en las primeras frases; el efecto sobre la calidad no se midio.
+- Aceptacion desconocida en objetivos abliterated (Uncensored-MLX-4bit/8bit), ya que el draft se entreno para el modelo original.
+- Idiomas limitados a ingles y chino segun los metadatos; el rendimiento en castellano no esta documentado.
+- La revision concreta del modelo fuente BF16 utilizada en la conversion no quedo registrada.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de soporte upstream en oMLX limita el despliegue en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/barozp/Nanbeige4.3-3B-Dflash2-MLX-4bit
-- Colección del autor: https://huggingface.co/collections/barozp/nanbeige43-3b
-- Modelo base DFlash2: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-Dflash2
-- Modelo objetivo original: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Repo Hugging Face: https://huggingface.co/barozp/Nanbeige4.3-3B-Dflash2-MLX-4bit
+- Draft oficial BF16: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-Dflash2
+- Modelo objetivo: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
 - Objetivo MLX 4-bit: https://huggingface.co/barozp/Nanbeige4.3-3B-MLX-4bit
 - Objetivo MLX 8-bit: https://huggingface.co/barozp/Nanbeige4.3-3B-MLX-8bit
+- Hermano MLX 8-bit del draft: https://huggingface.co/barozp/Nanbeige4.3-3B-Dflash2-MLX-8bit
+- Objetivos Uncensored MLX 4-bit: https://huggingface.co/barozp/Nanbeige4.3-3B-Uncensored-MLX-4bit
+- Objetivos Uncensored MLX 8-bit: https://huggingface.co/barozp/Nanbeige4.3-3B-Uncensored-MLX-8bit
+- Build GGUF de terceros: https://huggingface.co/aj9o9/Nanbeige4.3-3B-Dflash2-GGUF
+- mlx-lm: https://github.com/ml-explore/mlx-lm

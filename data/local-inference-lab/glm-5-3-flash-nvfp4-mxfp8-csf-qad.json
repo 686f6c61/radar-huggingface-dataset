@@ -31,12 +31,12 @@
     "region:us"
   ],
   "likes": 13,
-  "downloads_30d": 499,
+  "downloads_30d": 471,
   "trending_score": 0,
-  "parameters": 174939049131,
-  "parameters_human": "174.94B",
-  "storage_bytes": 915684075179,
-  "storage_human": "915.7 GB",
+  "parameters": 340973184454,
+  "parameters_human": "340.97B",
+  "storage_bytes": 737185787958,
+  "storage_human": "737.2 GB",
   "context_length": null,
   "base_model": "local-inference-lab/GLM-5.3-Flash-NVFP4-MXFP8-CSF-QAD",
   "formats": [

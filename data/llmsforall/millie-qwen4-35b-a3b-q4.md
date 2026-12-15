@@ -2,83 +2,102 @@
 
 ## Resumen
 
-Millie-Qwen4-35B-A3B-Q4 es un modelo publicado en Hugging Face por el usuario llmsforall. Por su nombre, se trata de un modelo derivado de la familia Qwen, con una arquitectura de mezcla de expertos (MoE) de aproximadamente 35 mil millones de parametros totales y 3 mil millones de parametros activos, cuantizado a 4 bits (sufijo Q4). El repositorio se creo el 11 de diciembre de 2026 y no registra descargas.
+Millie-Qwen4-35B-A3B-Q4 es una cuantización post-entrenada del modelo Qwen4-35B-A3B, publicada por el usuario llmsforall y empaquetada en formato GGUF para su ejecución con Millie Runtime, un motor de inferencia orientado a dispositivos locales (on-device). El modelo conserva la arquitectura MoE (Mixture of Experts) del checkpoint original, con 41.437.750.400 parámetros totales en los metadatos del Hub y aproximadamente 3B parámetros activos por token según la nomenclatura A3B.
 
-No se dispone de model card, pipeline declarado, licencia ni idiomas soportados en la informacion proporcionada. El unico tag disponible es region:us, que indica la region de alojamiento del repositorio y no aporta informacion tecnica sobre el modelo.
+La relevancia de esta versión radica en su enfoque en inferencia local: emplea pesos de expertos cuantizados en Q4_0 con agrupación de 32, hiperconexiones en Q8_0 y un embedding n-gram empaquetado en Q2, lo que reduce el tamaño del repositorio a 26,4 GB. El autor reporta una velocidad de decodificación de 51,1 tokens/s en un iPhone 18 Pro usando decodificación especulativa DFlash, lo que sitúa al modelo en el terreno de la inferencia móvil de alta capacidad.
 
-Dado que el repositorio no incluye documentacion, los datos tecnicos que se presentan a continuacion se infieren del nombre del modelo y de las convenciones habituales de la familia Qwen, y se marcan explicitamente como no disponibles cuando no pueden confirmarse. Se recomienda tratar esta ficha como una evaluacion preliminar y verificar cualquier dato directamente en el repositorio antes de usarlo en produccion.
+La ficha se basa únicamente en la información disponible en el Hub y la model card; los datos no publicados se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), inferida del sufijo A3B; no confirmada |
-| Parametros totales | ~35B (inferido del nombre) |
-| Parametros activos | ~3B (inferido del sufijo A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4 (4 bits), segun el sufijo del nombre; esquema exacto no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (probablemente GGUF por el sufijo Q4, sin confirmar) |
+| Arquitectura | MoE (Mixture of Experts) basada en transformer; detalles internos no disponibles |
+| Parametros totales | 41.437.750.400 (metadatos del Hub) |
+| Parametros activos | Aproximadamente 3B (según nomenclatura A3B; no confirmado en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_0 (expertos, group-32), Q8_0 (hyperconnections), Q2 (n-gram embedding empaquetado) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (librería millie-runtime) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del modelo sugiere una arquitectura transformer con mezcla de expertos (MoE), con aproximadamente 35B parametros totales y 3B activos por token, lo que en teoria reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. El sufijo Q4 indica que los pesos se han cuantizado a 4 bits, presumiblemente para reducir requisitos de memoria y facilitar el despliegue en hardware mas modesto.
+El modelo parte de Qwen4-35B-A3B, un modelo MoE con 41,4B parámetros totales y aproximadamente 3B activos por token. Millie-Qwen4-35B-A3B-Q4 es una versión post-entrenada y cuantizada específicamente para inferencia on-device con Millie Runtime. La cuantización emplea pesos de expertos Q4_0 con agrupación de 32, hiperconexiones en Q8_0 y un embedding n-gram empaquetado en Q2, una combinación diseñada para reducir el tamaño en disco y memoria sin degradar excesivamente la calidad.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, el proceso de alineacion (RLHF, DPO u otros) ni innovaciones tecnicas especificas. Tampoco se confirma si el modelo base es un Qwen oficial, un fine-tune de la comunidad sobre Qwen, o un modelo entrenado desde cero con esa denominacion. Toda la informacion de entrenamiento debe considerarse no disponible.
+El autor menciona el uso de expert-streaming routing con 64 expertos residentes por capa, un sesgo de enrutamiento de +0,5 hacia expertos residentes, un router lookahead de rango 8 y cero excepciones de expertos fríos. También se emplea decodificación especulativa DFlash con hasta cuatro tokens de borrador por ronda. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el post-entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: capacidad esperable en un modelo de ~35B parametros, aunque no verificada.
-- Codigo y matematicas: probable herencia de la familia Qwen, sin confirmar.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento de alto nivel: la evaluación usa modo de razonamiento `xhigh`, lo que indica soporte de razonamiento extendido.
+- Generación de código: evaluado en HumanEval, HumanEval+, LiveCodeBench v6 y SWE-bench Verified.
+- Resolución de tareas de ingeniería de software en entornos agénticos (SWE-bench Verified con harness de agente).
+- Razonamiento científico y de sentido común: evaluado en GPQA Diamond y MuSR.
+- Seguimiento de instrucciones estrictas: evaluado en IFBench.
+- Inferencia on-device con Millie Runtime en escritorio (comando `millie-chat`) y en iOS (ejemplo para iPhone).
+- Decodificación especulativa DFlash para acelerar la generación.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: la cuantizacion a 4 bits de un MoE de 35B con 3B activos permite, en principio, ejecutar el modelo en una GPU de consumo con suficiente VRAM, lo que lo hace util para experimentar con un asistente antes de pasar a un despliegue mayor.
-- Evaluacion comparativa de modelos Qwen cuantizados: util para medir el impacto de la cuantizacion Q4 en calidad frente al modelo original, siempre que se disponga del modelo base para comparar.
-- Generacion de codigo en entornos con recursos limitados: si el modelo conserva las capacidades de codigo de la familia Qwen, podria integrarse en editores o pipelines locales sin depender de APIs externas.
-- Procesamiento por lotes de textos en servidores modestos: el bajo numero de parametros activos reduce el coste por token, lo que favorece tareas de clasificacion, resumen o extraccion a gran escala.
-- Investigacion sobre eficiencia de MoE cuantizados: sirve como objeto de estudio para analizar latencia y throughput de un MoE 35B-A3B en 4 bits en distintas GPUs.
-- Despliegue en entornos aislados o sin conexion: al ser un modelo local, puede usarse en escenarios donde no se permite enviar datos a servicios en la nube, previa verificacion de la licencia.
+- Asistente conversacional local en escritorio: el modelo puede ejecutarse con Millie Runtime mediante `millie-chat` en un equipo de sobremesa, ofreciendo generación de texto de alta calidad sin depender de la nube, gracias a su formato GGUF optimizado para inferencia local.
+- Asistente en dispositivo móvil (iOS): con el ejemplo de Millie Runtime para iPhone, el modelo permite conversaciones en el dispositivo a velocidades reportadas de 51,1 tokens/s, adecuado para aplicaciones de asistente personal sin conexión.
+- Generación y revisión de código en local: con un 96,34% en HumanEval y 89,63% en HumanEval+, el modelo es apto para autocompletado, generación de funciones y revisión de código en entornos de desarrollo con requisitos de privacidad.
+- Resolución de incidencias de software en flujos agénticos: su 73,20% en SWE-bench Verified lo hace utilizable en pipelines que resuelven issues de repositorios con un harness de agente, siempre que el entorno de ejecución soporte el modelo.
+- Razonamiento científico y técnico: con un 84,85% en GPQA Diamond, puede emplearse en asistencia a investigación, explicación de conceptos avanzados y resolución de problemas de dominio científico en local.
+- Seguimiento de instrucciones complejas: su 44,67% en IFBench (por encima del modelo FP8 original) lo hace adecuado para tareas de extracción estructurada y cumplimiento estricto de formatos en aplicaciones de automatización.
+- Razonamiento multi-paso con contexto narrativo: con un 64,15% en MuSR, puede apoyar tareas de análisis de documentos largos y razonamiento sobre múltiples entidades, aunque se desconoce la longitud de contexto soportada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Qwen4-35B-A3B original (FP8) | Millie-Qwen4-35B-A3B-Q4 |
+|---|---:|---:|
+| GPQA Diamond | 86,36% (171/198) | 84,85% (168/198) |
+| IFBench (strict prompt accuracy) | 42,00% (126/300) | 44,67% (134/300) |
+| HumanEval | 96,95% (159/164) | 96,34% (158/164) |
+| HumanEval+ | 91,46% (150/164) | 89,63% (147/164) |
+| LiveCodeBench v6 (pass@1) | 79,91% (843/1055) | 75,73% (799/1055) |
+| MuSR (overall accuracy) | 67,20% (508/756) | 64,15% (485/756) |
+| SWE-bench Verified (resolved) | 74,60% (373/500) | 73,20% (366/500) |
+
+Configuración de evaluación: suite general con razonamiento `xhigh`, temperatura 1,0, top-p 0,95 y top-k 20. SWE-bench Verified usó un harness de agente separado. Los resultados de Millie reflejan la cuantización publicada con expert-streaming routing activado, 64 expertos residentes por capa, sesgo de enrutamiento de +0,5 hacia expertos residentes, router lookahead de rango 8 y cero excepciones de expertos fríos.
+
+Rendimiento en dispositivo: 51,1 tokens/s de media en un iPhone 18 Pro, con siete prompts cortos y dos semillas de muestreo por prompt (rango individual de 37,3 a 79,1 tokens/s), usando decodificación especulativa DFlash con hasta cuatro tokens de borrador y midiendo tras el primer token.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~35B parametros en Q4, el peso de los pesos ronda los 18-20 GB, por lo que se necesitan al menos 20-24 GB de VRAM para cargar el modelo completo en GPU, mas margen para el contexto KV. Cifra estimada, no confirmada.
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para carga completa; GPUs con 16 GB podrian requerir offloading parcial a CPU.
-- Cabe en GPU de consumo: probablemente si en RTX 4090 (24 GB) y modelos con 24 GB o mas; en GPUs de 12-16 GB requeriria offloading.
-- Opciones de despliegue: no disponible; si el formato es GGUF, seria compatible con llama.cpp y Ollama; si es safetensors cuantizado, con vLLM o TGI, aunque no se confirma.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia: el repositorio ocupa 26,4 GB, por lo que se necesita al menos esa cantidad de memoria disponible para cargar los pesos completos; la memoria efectiva puede ser menor con streaming de expertos.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño de 26,4 GB supera la VRAM de muchas GPU de consumo, aunque el streaming de expertos podría reducir el requisito.
+- Opciones de despliegue: Millie Runtime en escritorio (comando `millie-chat`) y en iOS; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 51,1 tokens/s de media en iPhone 18 Pro con decodificación especulativa DFlash; no hay datos para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Millie-Qwen4-35B-A3B-Q4 | ~35B | ~3B | no disponible | no disponible | Hugging Face |
-| Qwen1.5-MoE-A2.7B | 14.3B | 2.7B | 32K | Apache 2.0 | Hugging Face |
-| Qwen2-57B-A14B | 57B | 14B | 32K-128K | Apache 2.0 | Hugging Face |
-| Mixtral 8x7B | 46.7B | 12.9B | 32K | Apache 2.0 | Hugging Face |
+| Millie-Qwen4-35B-A3B-Q4 | 41,4B totales (~3B activos) | No disponible | Apache 2.0 | GGUF (millie-runtime) | Hugging Face, 461 descargas |
+| Qwen4-35B-A3B (FP8) | 41,4B totales (~3B activos) | No disponible | Apache 2.0 | FP8 | Referenciado en la model card; disponibilidad no confirmada |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa es orientativa: los datos de los modelos Qwen y Mixtral corresponden a sus versiones oficiales, mientras que los de Millie-Qwen4 son inferidos del nombre y no estan confirmados. No se dispone de informacion sobre rendimiento comparado.
+La única comparación directa disponible es frente al Qwen4-35B-A3B original en FP8, con los resultados de la tabla de benchmarks. No se dispone de datos sobre otros modelos MoE comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion sobre entrenamiento, datos, sesgos o uso previsto, lo que impide evaluar el modelo con rigor.
-- Licencia no disponible: no puede confirmarse si se permite uso comercial; usarlo en produccion sin verificar la licencia es un riesgo legal.
-- Procedencia incierta: el autor (llmsforall) no es el desarrollador oficial de Qwen, por lo que el modelo podria ser un fine-tune no verificado o un derivado con cambios desconocidos.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin evaluacion publicada no puede acotarse.
-- Cuantizacion Q4: puede degradar la calidad respecto al modelo original, especialmente en tareas de razonamiento y codigo.
-- Idiomas no declarados: no se puede garantizar un buen rendimiento en castellano ni en otros idiomas distintos del ingles.
-- Cero descargas y un solo like: no hay evidencia de uso comunitario ni de validacion por terceros.
-- Fecha de creacion futura (diciembre de 2026): conviene verificar la autenticidad y el estado del repositorio antes de confiar en el.
+- La cuantización Q4_0/Q2 introduce degradación medible frente al FP8 original: LiveCodeBench v6 baja de 79,91% a 75,73% y MuSR de 67,20% a 64,15%.
+- Los benchmarks de Millie se obtuvieron con configuración específica de enrutamiento (64 expertos residentes, sesgo +0,5, router lookahead de rango 8); el rendimiento puede variar con otra configuración de runtime.
+- No se dispone de información sobre sesgos conocidos, idiomas soportados ni longitud de contexto, lo que limita la evaluación de riesgos en producción.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, requiere validación en aplicaciones críticas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del checkpoint original Qwen4-35B-A3B.
+- El formato GGUF está orientado a Millie Runtime; la compatibilidad con otros motores de inferencia no está confirmada.
+- El modelo está etiquetado como on-device; su despliegue en servidores con motores estándar no está documentado.
+- La fecha de creación (2026-12-11) y la referencia a un iPhone 18 Pro indican que parte de los datos de la model card son futuros o no verificables en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/llmsforall/Millie-Qwen4-35B-A3B-Q4
+- Hugging Face: https://huggingface.co/llmsforall/Millie-Qwen4-35B-A3B-Q4
+- Guía de configuración de Millie-Qwen4 (escritorio): https://github.com/llmsforall/millie-runtime/blob/main/tools/millie2/README.md#millie-qwen4
+- Ejemplo de Millie Runtime para iPhone: https://github.com/llmsforall/millie-runtime/blob/main/tools/millie2/apple/tutorial/README.md

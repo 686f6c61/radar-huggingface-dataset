@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "m-prabhu/aisecbrain-qwen3.5-9b-atlas",
+  "slug": "m-prabhu-aisecbrain-qwen3-5-9b-atlas",
+  "author": "m-prabhu",
+  "url": "https://huggingface.co/m-prabhu/aisecbrain-qwen3.5-9b-atlas",
+  "created_at": "2026-12-15T03:10:30.000Z",
+  "updated_at": "2026-12-15T06:32:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3_5",
+    "ai-security",
+    "mitre-atlas",
+    "lora",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 252811229,
+  "storage_human": "253 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

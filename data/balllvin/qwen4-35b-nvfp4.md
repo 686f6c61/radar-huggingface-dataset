@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-NVFP4 es una cuantizacion de precisión reducida del modelo OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, un transformer de mezcla de expertos (MoE) de la familia Qwen4 con 35B parametros totales y 3B activos por token. La publica el usuario balllvin bajo licencia Apache 2.0, con el objetivo de hacer viable la inferencia de un modelo de este tamano en hardware de consumo: Macs con Apple Silicon de 32-48 GB y GPUs NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200). El formato de pesos es W4A16_NVFP4 (E2M1, group_size=16), una cuantizacion de 4 bits en pesos con activaciones en 16 bits.
+Qwen4-35B-NVFP4 es una cuantizacion en formato NVFP4 (W4A16, E2M1, group_size=16) del modelo OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, un modelo MoE de 35.000 millones de parametros totales con 3.000 millones activos por token. Lo publica el usuario balllvin en Hugging Face y esta disenado especificamente para Macs Apple Silicon con memoria ajustada y GPU NVIDIA Blackwell (SM100/SM120).
 
-El modelo resuelve el problema de la huella de memoria: el bundle completo ocupa 44 GB en disco y unos 20,5 GiB de RAM residente cuando se hace streaming de n-gramas PLE desde SSD. Ademas incluye soporte para cache KV cuantizada en NVFP4, que reduce el consumo de memoria de atencion 3,3 veces frente a BF16, permitiendo contextos de hasta 1M de tokens en maquinas de 32-48 GB.
+El modelo resuelve el problema de ejecutar un MoE de 35B con contexto muy largo (hasta 1 millon de tokens) en hardware de consumo o estaciones de trabajo con 32-48 GB de RAM/VRAM. La cuantizacion NVFP4 reduce el peso en disco a unos 43,1 GB (44,0 GB con los extras opcionales) y, combinada con una KV cache en NVFP4, permite mantener 1M de contexto con solo 26,8 GiB de RAM total.
 
-Es relevante ahora porque combina tres piezas poco habituales en un mismo repositorio: cuantizacion NVFP4 con entrenamiento de cuantizacion (QAD) de 3 pasadas, adaptadores LoRA opcionales orientados a tool calling multi-turno y agentes, y un borrador especulativo (dflash2) para decodificacion especulativa. Todo ello empaquetado para ejecutarse en Metal 4 en Apple Silicon y en GPUs Blackwell.
+Es relevante porque incluye adaptadores LoRA opcionales (BS v2.2, 6,88M de parametros) para tool calling multi-turno, routing de subagentes y un drafter especulativo (dflash2), con mejoras documentadas de hasta +23,2 puntos porcentuales en pass@1 sobre tareas de codigo y terminal. La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con capas DeltaNet y atencion; pipeline image-text-to-text |
-| Parametros totales | 55.964.637.075 (segun safetensors) |
-| Parametros activos | 3B (segun model card; el nombre indica 35B-A3B) |
-| Longitud de contexto | Hasta 1M tokens (256K, 512K y 1M soportados) |
-| Tipos de cuantizacion | W4A16_NVFP4 (E2M1, group_size=16); cache KV en NVFP4, INT8/FP8 o BF16 |
+| Arquitectura | MoE (qwen4_moe) con capas DeltaNet y atencion; cuantizacion NVFP4 W4A16 |
+| Parametros totales | 35B (segun nombre del modelo y model card) |
+| Parametros activos | 3B (segun nombre del modelo y model card) |
+| Longitud de contexto | Hasta 1M tokens (256K, 512K y 1M documentados) |
+| Tipos de cuantizacion | NVFP4 (E2M1, group_size=16, W4A16); KV cache en NVFP4, INT8 o FP8; PLE en FP8 o BF16 nativo |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (transformers); adaptadores PEFT y MLX; dflash2 |
+| Formato de pesos | safetensors; adaptadores PEFT y MLX; drafter dflash2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 35B parametros totales y 3B activos, e incorpora capas DeltaNet cuyo estado es fijo independientemente de la longitud de contexto, lo que reduce el coste de memoria en ventanas largas. El pipeline declarado es image-text-to-text, por lo que el modelo acepta entradas multimodales de imagen y texto. La cuantizacion se realizo con un proceso de 3 pasadas STE-NVFP4 QAD (quantization-aware distillation), sin fallbacks BF16 en la FFN, lo que preserva la calidad en 4 bits.
+El modelo base es un MoE de 35B con 3B de parametros activos, con capas DeltaNet (que mantienen estado fijo independiente de la longitud de contexto) combinadas con atencion. Sobre ese base, balllvin aplica una cuantizacion NVFP4 pura W4A16 con group_size=16, pesos atados (ws2) y sin fallbacks BF16 en las capas FFN, mediante un proceso de 3 pasadas STE-NVFP4 QAD (quantization-aware distillation). El modelo base OBLITERATUS/Qwen4-35B-A3B-OBLITERATED esta marcado como "abliterated", lo que indica que se han eliminado direcciones de rechazo del modelo original.
 
-El repositorio incluye ademas dos componentes opcionales: adaptadores LoRA (PEFT y MLX) de 6,88M parametros entrenados para tool calling multi-turno, fondo de pantalla virtual y subagentes en paralelo (version BS v2.2), y un borrador especulativo dflash2-BS-r4 para decodificacion especulativa. La model card reporta que el adaptador mejora notablemente el rendimiento en tareas de codigo y terminal, y que el modelo mantiene una coincidencia del 96,79% con BF16 en pruebas de horizonte largo (72 sondas, turnos 101-200+), con KL=0,0387 y 99,83% en top-5. El modelo base es una version "abliterated", es decir, con el comportamiento de rechazo eliminado.
+El repositorio incluye ademas un adaptador LoRA opcional BS v2.2 (6,88M de parametros) entrenado para tool calling multi-turno, pantalla de fondo virtual y subagentes paralelos, y un drafter especulativo dflash2-BS-r4 para decodificacion especulativa. Se documenta tambien un benchmark A/B entre PLE en FP8 y PLE en BF16 nativo: el BF16 nativo anade 42 GiB de almacenamiento SSD y ralentiza la suite un 20,4%, con ganancias de rubrica marginales (+0,0023 de media en 64 tareas), por lo que el autor recomienda FP8 PLE por defecto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text).
-- Tool calling y function calling, reforzado por el adaptador BS v2.2 opcional.
-- Razonamiento multi-paso y operacion como agente, con soporte de subagentes en paralelo.
-- Tareas de codigo y terminal (evaluado en 46 tareas de coding/terminal y UltraTerminal-Hard).
-- Modo de razonamiento configurable (high y low effort).
-- Contexto largo de hasta 1M tokens con cache KV cuantizada.
-- Decodificacion especulativa mediante el borrador dflash2 opcional.
-- Capacidades multilingues limitadas al ingles segun la model card.
+- Generacion de texto y razonamiento en modo conversacional.
+- Procesamiento de imagen y texto (pipeline image-text-to-text declarado).
+- Tool calling y function calling multi-turno, potenciado por el adaptador BS v2.2 opcional.
+- Razonamiento multi-paso y agentes, con routing de subagentes paralelos mediante LoRA.
+- Modos de esfuerzo de razonamiento "high" y "low" evaluados en benchmarks.
+- Decodificacion especulativa con el drafter dflash2-BS-r4.
+- Capacidades de codigo y terminal (evaluado en tareas de coding/terminal y UltraTerminal-Hard).
+- Soporte de contexto largo hasta 1M tokens con KV cache cuantizada.
+- Modelo "abliterated": tasa de rechazo documentada de 0/40 en prompts de seguridad.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores con Mac: el modelo cabe en 32-48 GB de RAM con cuantizacion NVFP4 y cache KV NVFP4, permitiendo autocompletado, refactorizacion y explicacion de codigo sin depender de la nube.
-- Agente de terminal automatizado: con el adaptador BS v2.2 alcanza 77,8% de pass@1 en UltraTerminal (high effort), adecuado para tareas de shell, gestion de ficheros y pipelines de CI/CD.
-- Tool calling en produccion: el adaptador multi-turno y el soporte de function calling permiten integrarlo en flujos que consultan APIs externas, bases de datos o servicios internos.
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto a texto en un mismo contexto.
-- Subagentes en paralelo: el adaptador incluye soporte de subagentes y fondo de pantalla virtual, util para orquestacion de tareas divididas en varios hilos.
-- Prototipado de agentes de horizonte largo: con 1M de contexto y cache KV NVFP4 (6,25 GiB a 1M), permite mantener conversaciones o trayectorias de agente muy extensas en hardware de consumo.
-- Despliegue en GPU Blackwell para inferencia de baja latencia: con dflash2 y cache KV NVFP4, orientado a entornos con RTX 5090 o B200 donde se prioriza throughput.
+- Asistente de codigo en terminal: el modelo puede ejecutar tareas de coding y terminal con pass@1 del 84,8% con el adaptador BS v2 en modo high effort, integrándose en flujos de trabajo de desarrollo local en Mac o GPU Blackwell.
+- Agente autonomo multi-paso: con contexto de hasta 1M tokens y routing de subagentes paralelos, es adecuado para tareas de larga duracion (se documentan turnos 101-200+ con 97,57% de coincidencia con BF16).
+- Atencion al cliente automatizada multi-turno: el adaptador BS v2.2 esta entrenado especificamente para tool calling multi-turno y conversaciones con pantalla de fondo virtual.
+- Generacion de interfaz grafica (GenUI): el benchmark A/B muestra mejoras de rubrica de +0,090 en tareas genui_hard con PLE BF16 nativo.
+- Routing de agentes: el modelo soporta routing de subagentes paralelos con una mejora de rubrica de +0,054 en agent_routing_hard.
+- Codigo legal y financiero: el benchmark documenta tareas legal_coding_hard con mejora de +0,034 con PLE BF16.
+- Despliegue en Mac Apple Silicon: con 32-48 GB de RAM y streaming de PLE desde SSD (--ple-memory 2G), el modelo cabe en un Mac de gama alta con 20,5 GiB residentes mas KV cache.
+- Servicio multi-LoRA: mediante Splash Multi-LoRA Routing se pueden servir varios adaptadores PEFT sobre una sola imagen base Qwen4-35B-NVFP4.
 
 ## Benchmarks y rendimiento
 
-Evaluado sobre 46 tareas de codigo/terminal retenidas (high y low effort) y UltraTerminal-Hard (dev75), comparando el release base frente al adaptador PEFT BS v2 opcional:
-
-| Metrica | Base | Base + adaptador BS v2 |
+| Metrica | Base | Base + BS v2 (opcional) |
 |---|---:|---:|
-| pass@1 retenidas (high, 46 tareas) | 61,6% | 84,8% (+23,2 pp) |
-| pass@1 retenidas (low, 46 tareas) | 61,6% | 82,6% (+21,0 pp) |
-| UltraTerminal pass@1 (high, 18 tareas) | 20,4% | 77,8% (3,8x, 2.829 tok med) |
-| Trabajo multiagente pass@1 (high/low) | 46,3% | 79,2% |
+| Held-out pass@1 (high effort, 46 tareas) | 61,6% | 84,8% (+23,2 pp) |
+| Held-out pass@1 (low effort, 46 tareas) | 61,6% | 82,6% (+21,0 pp) |
+| UltraTerminal pass@1 (high, 18 tareas) | 20,4% | 77,8% (3,8x) |
+| Multi-agent teamwork pass@1 (high/low) | 46,3% | 79,2% |
 | UltraTerminal-Hard dev75 (high/low) | 29,3% / 29,3% | 33,3% / 30,7% |
-| Calidad de trayectoria (BSD-1.0-Flash, 0-4, sealed/dev75) | 2,64 / 1,57 | 3,20 / 1,98 |
-| Tasa de rechazo (40 prompts seguridad / gate 20 prompts v2.2) | 0/40 (0,0%) | 0/20 (0,0%, v2.2) |
-| Calidad/eficiencia screen + subagente (BS v2 -> v2.2) | 2,44 / 3,07 (v2) | 2,65 / 3,22 (3,3x menos prob. de bucle) |
-| Coincidencia BF16 horizonte largo (72 sondas, turnos 101-200+) | 96,79% (PTQ) | 97,57% / 98,70% (KL=0,0387, 99,83% top-5) |
+| Trajectory quality (BSD-1.0-Flash, 0-4) | 2,64 / 1,57 | 3,20 / 1,98 |
+| Refusal rate (40 prompts seguridad / 20 gate v2.2) | 0/40 (0,0%) | 0/20 (0,0%) |
+| Screen + parallel subagent quality/efficiency | 2,44 / 3,07 (v2) | 2,65 / 3,22 (v2.2) |
+| Long-horizon BF16 match (72 probes) | 96,79% (PTQ) | 97,57% / 98,70% (KL=0,0387, top-5 99,83%) |
+
+Benchmark A/B PLE FP8 vs BF16 nativo (suite Hard v2, 64 tareas, Apple M5 Pro):
+
+| Metrica | FP8 PLE | BF16 PLE nativo | Delta |
+|---|---:|---:|---:|
+| RAM residente (--ple-memory 512M) | baseline | +4,69 MiB | 25 GiB total |
+| Almacenamiento SSD incremental | baseline | +42 GiB | tablas sin cuantizar |
+| Hard v2 Avg Rubric | 0,6296 | 0,6319 | +0,0023 |
+| Hard v2 Strict Pass | 21/64 (32,8%) | 19/64 (29,7%) | -2 |
+| Wall clock 64 tareas | 449,5 s | 541,4 s | +20,4% |
+| Velocidad decode (DFlash2) | 128,6-132,3 tok/s | 128,6-132,3 tok/s | plano |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 20,5 GiB residentes con streaming PLE (`--ple-memory 2G`) y cache KV NVFP4; el bundle completo ocupa 44 GB en disco (43,1 GB solo pesos).
-- RAM total segun contexto y cache KV: 22,1 GiB a 256K, 23,6 GiB a 512K y 26,8 GiB a 1M con NVFP4; 23,2/25,8/31,1 GiB con INT8/FP8; 25,7/30,8/41,1 GiB con BF16.
-- GPU recomendadas: NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200 con SM100/SM120), 1x 48 GB o mas.
-- Apple Silicon: Mac de 32-48 GB o mas; en Macs de 64 GB con FP8 y concurrencia multicarril se recomienda `--ple-memory 1G --expert-memory 23G --max-concurrent-requests 12`.
-- Cabe en GPU de consumo: si, en RTX 5090 (Blackwell) y en Macs de 32 GB o mas.
-- Opciones de despliegue: runtime propio Balllvin/qwen4-mac con Metal 4 (`./splash serve` o `python3 -m install.launcher serve`), adaptadores PEFT y MLX; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: la model card indica TTFT en caliente por debajo del segundo y reutilizacion de cache del 97%-99% con cache de prefijo persistente en SSD; no se ofrecen cifras absolutas de tokens por segundo.
+- VRAM/RAM estimada: 20,5 GiB residentes en streaming de PLE desde SSD (--ple-memory 2G) mas KV cache; 22,1 GiB totales a 256K con KV NVFP4, 23,6 GiB a 512K y 26,8 GiB a 1M.
+- GPU recomendadas: NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200) con 48 GB+; Apple Silicon Mac con 32-48 GB+ de RAM unificada.
+- Cabe en consumer GPU: si, en RTX 5090 (32 GB) con cuantizacion NVFP4 y KV cache NVFP4; no en GPUs de 24 GB sin streaming.
+- Opciones de despliegue: Balllvin/qwen4-mac (Splash serve, con --lora-adapters y --draft-model), transformers (library_name declarado), adaptadores PEFT y MLX.
+- Latencia y throughput: 128,6-132,3 tok/s en decode con DFlash2 en Apple M5 Pro; 449,5 s de wall clock para 64 tareas en la suite Hard v2 con FP8 PLE.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-NVFP4 | 55,96B totales / 3B activos | hasta 1M | Apache 2.0 | Hugging Face |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED (base) | 35B / 3B activos | no disponible | no disponible | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-NVFP4 (este) | 35B MoE (3B activos) | hasta 1M | Apache 2.0 | Hugging Face (255 descargas) |
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B MoE (3B activos) | no disponible | no disponible | Hugging Face (base del modelo) |
+| Qwen4-35B-A3B (base original) | 35B MoE (3B activos) | no disponible | no disponible | no disponible en la informacion |
+
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": el comportamiento de rechazo ha sido eliminado, lo que implica un riesgo elevado de generar contenido inapropiado o inseguro sin las salvaguardas habituales.
-- La tasa de rechazo reportada es 0/40 y 0/20, es decir, el modelo practicamente no rechaza peticiones, lo que exige filtros externos en produccion.
-- Idiomas: solo se declara soporte de ingles; el rendimiento en castellano u otras lenguas no esta garantizado.
-- Riesgo de alucinacion inherente a los modelos generativos; los datos de coincidencia con BF16 (96,79%-98,70%) indican degradacion por cuantizacion, aunque moderada.
-- La cuantizacion NVFP4 puede degradar ligeramente la calidad frente al modelo base en tareas sensibles; se recomienda validar en el dominio de uso.
-- El rendimiento en benchmarks depende en gran medida del adaptador BS v2.2 opcional; sin el, el pass@1 en tareas de codigo cae a 61,6%.
-- El hardware objetivo es especifico (Apple Silicon con Metal 4 o NVIDIA Blackwell); no se documenta soporte para otras plataformas o runtimes.
-- Aunque la licencia es Apache 2.0, el modelo base y los adaptadores pueden tener condiciones adicionales no detalladas en la informacion disponible.
-- El repositorio incluye componentes opcionales (adaptadores y dflash2) que deben excluirse explicitamente con `--exclude` si no se desean.
+- Solo soporta ingles; no se documentan capacidades multilingues.
+- Modelo "abliterated": se ha eliminado el comportamiento de rechazo, lo que puede incrementar el riesgo de generar contenido no deseado en produccion.
+- La cuantizacion NVFP4 W4A16 introduce perdida de precision respecto al BF16 original; el autor documenta 96,79% de coincidencia con BF16 en long-horizon.
+- Requiere hardware especifico: GPU NVIDIA Blackwell (SM100/SM120) o Apple Silicon; no es un modelo portable a GPUs Ampere o anteriores sin conversiones adicionales.
+- El adaptador BS v2.2 y el drafter dflash2 son opcionales y anaden complejidad de despliegue; los benchmarks con adaptador no reflejan el rendimiento del modelo base.
+- El modelo base es un modelo "obliterated" de terceros; la trazabilidad del entrenamiento original no esta disponible en la informacion proporcionada.
+- La longitud de contexto de 1M requiere KV cache cuantizada en NVFP4 para caber en 32-48 GB; con BF16 KV se necesitan 41,1 GiB.
+- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/Qwen4-35B-NVFP4
+- Hugging Face: https://huggingface.co/balllvin/Qwen4-35B-NVFP4
 - Modelo base: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Repositorio del runtime: https://github.com/Balllvin/qwen4-mac
-- Adaptadores PEFT: https://huggingface.co/balllvin/Qwen4-35B-NVFP4/tree/main/adapters/peft
-- Adaptadores MLX: https://huggingface.co/balllvin/Qwen4-35B-NVFP4/tree/main/adapters/mlx
-- Borrador especulativo dflash2: https://huggingface.co/balllvin/Qwen4-35B-NVFP4/tree/main/dflash2
+- Repositorio de inferencia: https://github.com/Balllvin/qwen4-mac

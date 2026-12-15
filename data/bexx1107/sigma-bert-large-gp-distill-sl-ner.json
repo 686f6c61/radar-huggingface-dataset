@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Bexx1107/SIGMA-BERT-large-GP-Distill-sl-ner",
+  "slug": "bexx1107-sigma-bert-large-gp-distill-sl-ner",
+  "author": "Bexx1107",
+  "url": "https://huggingface.co/Bexx1107/SIGMA-BERT-large-GP-Distill-sl-ner",
+  "created_at": "2026-12-15T18:22:18.000Z",
+  "updated_at": "2026-12-15T18:37:15.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "sl"
+  ],
+  "tags": [
+    "safetensors",
+    "modernbert",
+    "ner",
+    "slovenian",
+    "globalpointer",
+    "knowledge-distillation",
+    "slobench",
+    "token-classification",
+    "sl",
+    "base_model:LHRS-UM-FERI/SIGMA-BERT-large",
+    "base_model:finetune:LHRS-UM-FERI/SIGMA-BERT-large",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 394404864,
+  "parameters_human": "394.4M",
+  "storage_bytes": 1580307977,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "LHRS-UM-FERI/SIGMA-BERT-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

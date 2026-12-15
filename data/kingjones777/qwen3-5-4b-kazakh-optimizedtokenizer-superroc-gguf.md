@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Qwen3.5-4B-Kazakh-OptimizedTokenizer-SuperRoc-GGUF es una cuantización GGUF en formato ROCm-FP4 del modelo base issai/Qwen3.5-4B-Kazakh-OptimizedTokenizer, publicada por el usuario kingjones777. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue: un único fichero de pesos de 2,47 GB optimizado para ejecutarse en hardware AMD Strix Halo (concretamente el Ryzen AI Max+ 395, arquitectura gfx1151) mediante el motor de inferencia local Super Roc, construido sobre llama.cpp/ggml.
+Qwen3.5-4B-Kazakh-OptimizedTokenizer-SuperRoc-GGUF es una cuantización en formato GGUF del modelo issai/Qwen3.5-4B-Kazakh-OptimizedTokenizer, publicada por el usuario kingjones777. El modelo base es un Qwen3.5 de 4B de parámetros con un tokenizador optimizado para kazajo, y esta variante concreta emplea el formato ROCm-FP4 (denominado Super Roc) para ejecutarse sobre GPUs integradas Strix Halo de AMD (Ryzen AI Max+ 395, arquitectura gfx1151).
 
-El modelo subyacente es un transformer denso de 4.246.383.616 parámetros (aproximadamente 4,25 mil millones) derivado de la familia Qwen3.5, con un tokenizador ajustado específicamente para kazajo. El artefacto resulta relevante para desarrolladores que trabajan con hardware AMD de gama integrada y necesitan ejecutar un modelo conversacional de ~4B en local con contexto largo (hasta 131.072 tokens cargados según las mediciones del autor) sin depender de GPUs NVIDIA ni de servicios en la nube.
+El problema que resuelve esta publicación es el despliegue eficiente del modelo base en hardware AMD Strix Halo con memoria unificada de 128 GB, ofreciendo una cuantización Q4_0-ROCmFP4 con calibración imatrix y un motor de inferencia específico (Super Roc 0.20.3). La relevancia actual radica en que permite ejecutar un modelo de 4B con contexto de hasta 131.072 tokens en un equipo local sin GPU discreta, con velocidades de generación de 66-96 tok/s y procesamiento de prompt superior a 3.000 tok/s.
 
-La ficha del autor documenta métricas de rendimiento medidas en un equipo concreto (Ryzen AI Max+ 395, 128 GB de RAM, Super Roc 0.20.3), así como una comparación de perplejidad frente a una cuantización Q4_K_M convencional del mismo modelo. La licencia declarada es Apache 2.0.
+El repositorio ocupa 2,5 GB y contiene un único archivo GGUF de aproximadamente 2.469 MB. El modelo está etiquetado como conversacional, es compatible con endpoints y se distribuye bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.5); detalles internos no disponibles |
-| Parametros totales | 4.246.383.616 (~4,25 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens cargados en la configuración medida; contexto de entrenamiento del modelo base no disponible |
-| Tipos de cuantizacion | Q4_0 en formato ROCm-FP4 (fichero único: Q4_0-ROCmFP4-FAST-imatrix.gguf) |
-| Idiomas soportados | No disponible (el tokenizador está optimizado para kazajo; el modelo base es de la familia Qwen, multilingüe, pero la model card no declara lista de idiomas) |
+| Arquitectura | No disponible (modelo base Qwen3.5, familia transformer; detalles no especificados en la información proporcionada) |
+| Parámetros totales | 4.246.383.616 (aproximadamente 4,25B) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens (según el comando de ejemplo de Super Roc) |
+| Tipos de cuantización | Q4_0-ROCmFP4-FAST-imatrix (formato ROCm-FP4) |
+| Idiomas soportados | No disponible (el modelo base está optimizado para kazajo según su nombre) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (ROCm-FP4) |
-| Tamano del fichero | 2.468.916.448 bytes (~2,47 GB) |
-| SHA256 | 90d52de9afcc91ecc72b54ed11362e24e01d3bdf979bf43c369f93ff393f36da |
-| Modelo base | issai/Qwen3.5-4B-Kazakh-OptimizedTokenizer |
-| Motor de inferencia objetivo | Super Roc (Strix Halo, gfx1151) |
-| Fecha de publicacion | 2026-11-24 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un entrenamiento propio: es una cuantización del modelo issai/Qwen3.5-4B-Kazakh-OptimizedTokenizer, que a su vez pertenece a la familia Qwen3.5 de ~4B parámetros con un tokenizador adaptado al kazajo. La model card no proporciona detalles sobre la arquitectura interna (número de capas, dimensiones de atención, tipo de positional encoding), el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. Toda esa información debe consultarse en la ficha del modelo base, que no forma parte de la información disponible.
+No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Por el nombre y la familia (Qwen3.5-4B), se trata presumiblemente de un transformer denso de 4B parámetros, pero no se confirman detalles como número de capas, dimensiones de atención o mecanismos específicos. Tampoco se especifican datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) ni innovaciones técnicas del modelo base.
 
-La innovación técnica de este artefacto es el formato ROCm-FP4 y la cuantización Q4_0 con matriz de importancia (imatrix), desarrollados por el equipo ROCmFPX y empaquetados para el motor Super Roc. Según el autor, el modelo soporta un modo de razonamiento ("thinking") que se puede activar por petición mediante `chat_template_kwargs.enable_thinking`, y el motor admite decodificación especulativa con drafter (desactivada en las mediciones publicadas), caché de prompt y prompt lookup.
+Lo que sí está documentado es el proceso de cuantización: se ha generado un GGUF con cuantización Q4_0 combinada con el formato ROCm-FP4 y calibración mediante imatrix, orientado al motor Super Roc (release 0.20.3) sobre Strix Halo. La perplejidad medida sobre un documento técnico en inglés de 11.000 tokens con contexto de 4096 es de 9,29, ligeramente superior a la del Q4_K_M estándar del mismo modelo (9,11). El modelo soporta un modo de razonamiento ("thinking") que puede activarse por petición mediante `chat_template_kwargs.enable_thinking`, y el comando de ejemplo lo desactiva por defecto.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Modo de razonamiento activable por petición mediante `enable_thinking` en el chat template.
-- Tool calling / function calling: el autor reporta 7/8 llamadas correctas en modo requerido y 6/8 en modo automático.
-- Soporte de contexto largo: 131.072 tokens cargados en la configuración medida, con caché de prompt (6.961 de 6.986 tokens reutilizados en el segundo turno).
-- Generación de código: se midió un throughput específico con dos prompts de código (67,1 tok/s de media).
-- Capacidades multilingües: no documentadas en esta ficha; el tokenizador está optimizado para kazajo.
-- Compatibilidad con endpoints tipo OpenAI (`endpoints_compatible` en las etiquetas).
+- Generación de texto conversacional en formato chat (pipeline text-generation, etiqueta conversational).
+- Modo de razonamiento opcional (thinking), activable por petición con `chat_template_kwargs.enable_thinking`.
+- Soporte de tool calling / function calling: se reportan 7/8 llamadas correctas en modo requerido y 6/8 en modo automático.
+- Generación de código: se midió una velocidad de 67,1 tok/s en una media de dos prompts de código.
+- Contexto largo de hasta 131.072 tokens, con caché de prompt eficiente (en el segundo turno se reutilizaron 6.961 de 6.986 tokens).
+- Capacidad multilingüe presumible por el modelo base, con optimización específica del tokenizador para kazajo; no se detallan los idiomas soportados.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- No se documentan capacidades de visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Asistente conversacional local en hardware AMD Strix Halo: el modelo se ejecuta íntegramente en un Ryzen AI Max+ 395 con 128 GB de memoria unificada, lo que permite desplegar un asistente privado sin GPU dedicada ni conexión a la nube.
-- Procesamiento de documentos técnicos largos: con 131.072 tokens de contexto cargados y caché de prompt, es adecuado para resumir o consultar manuales y bases de código extensas en una sola sesión.
-- Automatización con tool calling: los resultados reportados (7/8 en modo requerido) lo hacen viable para flujos de agente que invocan funciones externas, como consultas a APIs o ejecución de comandos, siempre con validación adicional.
-- Generación de código en entornos de desarrollo locales: el throughput medido (67,1 tok/s en prompts de código) permite usarlo como asistente de autocompletado o generación de fragmentos en un IDE sobre hardware integrado.
-- Prototipado de aplicaciones en kazajo: al estar el tokenizador optimizado para ese idioma, es un candidato para experimentos de NLP en kazajo, aunque la calidad por idioma no está documentada.
-- Despliegue vía Lemonade: la model card documenta la integración con Lemonade (`lemonade pull` / `lemonade chat`), lo que facilita probar el modelo en un flujo de chat local sin configurar manualmente el motor.
-- Evaluación de cuantizaciones ROCm-FP4: sirve como referencia para comparar perplejidad y velocidad frente a Q4_K_M en hardware AMD (9,29 frente a 9,11 de perplejidad en el documento de prueba).
+- Asistente conversacional local en kazajo: el modelo base incorpora un tokenizador optimizado para kazajo, lo que lo hace adecuado para atención al usuario o generación de contenido en ese idioma en un equipo Strix Halo sin conexión a la nube.
+- Generación de código en estación de trabajo: con 67,1 tok/s en prompts de código y soporte de tool calling, puede integrarse en asistentes de programación locales que invoquen herramientas (ejecución de tests, lectura de archivos) mediante function calling.
+- Procesamiento de documentos largos: la ventana de 131.072 tokens y la caché de prompt (reutilización de casi 7.000 tokens en el segundo turno) permiten analizar informes técnicos, contratos o bases de código extensas en una sola pasada.
+- Agentes multi-paso con herramientas: el modo de tool calling (7/8 en modo requerido) habilita flujos de agente que encadenan llamadas a funciones, aunque con una tasa de acierto no perfecta que exige validación.
+- Razonamiento con modo thinking bajo demanda: para tareas que requieren cadena de razonamiento (matemáticas, depuración lógica), se puede activar el modo thinking por petición sin penalizar el resto de interacciones.
+- Despliegue en infraestructura AMD integrada: gracias al formato ROCm-FP4 y al motor Super Roc, es una opción para servidores o estaciones con Ryzen AI Max+ 395 que quieran servir un modelo de 4B con contexto largo sin GPU dedicada.
+- Integración con Lemonade: el repositorio documenta el flujo `lemonade pull` / `lemonade chat`, lo que facilita su uso en entornos de desarrollo local con esa herramienta.
 
 ## Benchmarks y rendimiento
 
-El autor publica una medición de perplejidad y métricas de inferencia, pero no resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
+Los datos disponibles son mediciones de inferencia del autor sobre Ryzen AI Max+ 395 con 128 GB y Super Roc 0.20.3, una petición a la vez, medidas el 2026-11-24:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Perplejidad (documento técnico en inglés de 11K tokens, contexto 4096) | 9,29 |
-| Perplejidad de referencia (Q4_K_M del mismo modelo) | 9,11 |
 | Tiempo de carga | 2 s |
 | Prompt tok/s (p1k) | 3.198,9 |
 | Prompt tok/s (p8k) | 3.262,9 |
 | Generación tok/s (p1k) | 66,45 |
 | Generación tok/s (p8k) | 96,67 |
-| Generación de código tok/s (media de 2 prompts) | 67,1 |
+| Generación de código tok/s | 67,1 (media de 2 prompts) |
 | Tool calls (requerido / automático) | 7/8 / 6/8 |
-| Caché de prompt, turno 2 (tokens cacheados / prompt) | 6.961 / 6.986 |
+| Caché de prompt turno 2 (cacheados / total) | 6.961 / 6.986 |
 | Contexto cargado | 131.072 tokens |
-| Drafter (decodificación especulativa) | Desactivado |
+| Drafter | desactivado |
+| Perplejidad (documento inglés 11K tokens, contexto 4096) | 9,29 (Q4_K_M estándar: 9,11) |
 
-Condiciones: Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.3, una petición simultánea, medido el 2026-11-24.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el fichero GGUF ocupa ~2,47 GB; con 131.072 tokens de contexto cargados se necesita memoria adicional para la caché KV, no cuantificada en la model card. El sistema medido dispone de 128 GB de memoria unificada.
-- GPU recomendada: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151), el único hardware validado por el autor.
-- GPU de consumo: no hay datos de funcionamiento en GPUs NVIDIA (RTX 4090, etc.) ni en otras AMD; el formato ROCm-FP4 está pensado para el motor Super Roc sobre gfx1151.
-- Opciones de despliegue: Super Roc (`superroc serve ... llm --model ...`) y Lemonade con el binario ROCm configurado (`lemonade config set llamacpp.rocm_bin=/opt/superroc/lemonade`). No se documenta compatibilidad con vLLM, TGI, Ollama o llama.cpp estándar.
-- Latencia y throughput: 3.198,9–3.262,9 tok/s de prompt y 66,45–96,67 tok/s de generación según el tamaño de prompt, con una sola petición concurrente.
+- VRAM/memoria estimada: el archivo GGUF ocupa aproximadamente 2,47 GB (2.468.916.448 bytes); con memoria unificada de 128 GB en Strix Halo se cargó el contexto de 131.072 tokens sin problemas.
+- GPU recomendadas: Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB es el hardware de referencia y el único validado en la documentación. No se reportan pruebas en A100, H100 ni RTX 4090.
+- GPU de consumo: no se documenta compatibilidad con GPUs de consumo NVIDIA; el formato ROCm-FP4 está orientado a AMD ROCm.
+- Opciones de despliegue: Super Roc 0.20.3 (motor propio para Strix Halo), integración con Lemonade (`lemonade pull` / `lemonade chat`). Al ser GGUF, podría ser compatible con llama.cpp en general, pero no se confirma en la documentación.
+- Latencia y throughput: 66,45 tok/s de generación a p1k y 96,67 tok/s a p8k; procesamiento de prompt de 3.198,9 tok/s (p1k) y 3.262,9 tok/s (p8k); carga del modelo en 2 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Este modelo (Qwen3.5-4B Kazakh SuperRoc GGUF) | ~4,25 B | 131.072 (cargado) | Q4_0 ROCm-FP4 | Apache 2.0 | Perplejidad 9,29; optimizado para Strix Halo |
-| issai/Qwen3.5-4B-Kazakh-OptimizedTokenizer (base) | ~4,25 B | No disponible | Pesos originales | No disponible en esta ficha | Modelo de referencia sin cuantizar |
-| Q4_K_M del mismo modelo base | ~4,25 B | No disponible | Q4_K_M | Apache 2.0 (presumible) | Perplejidad 9,11 según el autor; sin datos de velocidad |
+| Qwen3.5-4B-Kazakh-OptimizedTokenizer-SuperRoc-GGUF | 4,25B | 131.072 tokens | Q4_0-ROCmFP4 | Apache 2.0 | Strix Halo (ROCm) |
+| issai/Qwen3.5-4B-Kazakh-OptimizedTokenizer (modelo base) | 4,25B | No disponible | No disponible (pesos originales) | No disponible | Genérico |
+| Q4_K_M estándar del mismo modelo (referenciado en la model card) | 4,25B | No disponible | Q4_K_M | Apache 2.0 (presumible) | Genérico (llama.cpp) |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La comparativa se limita al modelo base y a la cuantización Q4_K_M de referencia, ya que no se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización Q4_0: la perplejidad medida (9,29) es ligeramente superior a la de Q4_K_M (9,11), lo que implica una pérdida de calidad respecto al modelo sin cuantizar.
-- El artefacto está validado únicamente en Super Roc sobre Ryzen AI Max+ 395 (gfx1151); no hay evidencia de funcionamiento en otros motores o GPUs.
-- Las métricas de tool calling (7/8 y 6/8) indican que una de cada ocho llamadas puede fallar; no es adecuado para agentes autónomos sin validación.
-- La model card no documenta sesgos, riesgos de alucinación ni comportamiento por idioma; el tokenizador está optimizado para kazajo, pero no se aportan evaluaciones de calidad en kazajo ni en otros idiomas.
-- El contexto de entrenamiento del modelo base no está disponible; los 131.072 tokens son el contexto cargado por el motor, no necesariamente el contexto efectivo del modelo.
-- Licencia Apache 2.0 declarada, lo que permite uso comercial, pero conviene verificar la licencia del modelo base y de los componentes de terceros (ROCmFPX, llama.cpp/ggml bajo MIT).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide los resultados publicados.
+- El formato ROCm-FP4 y el motor Super Roc están orientados específicamente a Strix Halo (gfx1151); no se garantiza su funcionamiento en otras GPUs AMD o NVIDIA.
+- La perplejidad del Q4_0-ROCmFP4 (9,29) es ligeramente peor que la del Q4_K_M estándar (9,11), lo que implica una pequeña pérdida de calidad por la cuantización más agresiva.
+- La tasa de acierto en tool calling es de 7/8 en modo requerido y 6/8 en modo automático, por lo que en producción conviene validar las llamadas generadas.
+- No se detallan los idiomas soportados ni sesgos conocidos del modelo base; la optimización del tokenizador para kazajo no implica que el modelo tenga un rendimiento garantizado en ese idioma.
+- Riesgo de alucinación no cuantificado en la documentación proporcionada.
+- El modelo base no documenta su licencia en esta ficha; la variante GGUF se distribuye bajo Apache 2.0, pero conviene verificar la licencia del modelo original antes de uso comercial.
+- Los datos de rendimiento proceden de una única medición con una petición a la vez; el throughput en concurrencia no está documentado.
+- El repositorio tiene 466 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
@@ -107,4 +103,4 @@ No se dispone de información sobre otros modelos comparables de la misma catego
 - Modelo base: https://huggingface.co/issai/Qwen3.5-4B-Kazakh-OptimizedTokenizer
 - Motor Super Roc: https://github.com/kingjones30/superroc
 - Documentación de integración con Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- ROCmFPX (formatos ROCm-FP4): https://github.com/charlie12345/ROCmFPX
+- Proyecto ROCmFPX: https://github.com/charlie12345/ROCmFPX

@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/MiniCPM-V-4.7-35B-A3B-ROCmFP4-GGUF",
   "created_at": "2026-10-14T15:49:28.000Z",
-  "updated_at": "2026-12-13T03:31:07.000Z",
+  "updated_at": "2026-12-14T17:36:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1104,
+  "downloads_30d": 1866,
   "trending_score": 0,
   "parameters": 34659889792,
   "parameters_human": "34.66B",

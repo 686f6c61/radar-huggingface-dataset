@@ -2,93 +2,111 @@
 
 ## Resumen
 
-Adrekha (publicado como `iadityavikram/adrekha`, con el identificador interno `adaption_adrekha_train_v2`) es un adaptador LoRA para el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario iadityavikram. No se trata de un modelo completo, sino de un conjunto de pesos de ajuste fino que deben cargarse sobre el modelo base de 4.000 millones de parametros para funcionar. El adaptador se entrena mediante SFT (supervised fine-tuning) sobre un dataset propio de chat orientado a dominios profesionales.
+AdRekha es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B (Apache-2.0) desarrollado por iadityavikram. Su proposito es el cribado previo de anuncios de salud y bienestar en India: recibe un anuncio en ingles, hindi o hinglish y devuelve un objeto JSON con un veredicto (VIOLATION, NEEDS_PROOF o CLEAR), los codigos de regla aplicables, las condiciones del Schedule nombradas, las frases infractoras citadas literalmente y una reescritura conforme.
 
-El interes del artefacto es acotado: se trata de un ajuste de dominio muy especifico (sanitario, legal y marketing) sobre un modelo pequeno, generado con la herramienta AutoScientist de Adaption Labs. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su licencia figura como "other", lo que obliga a revisar los terminos del autor antes de cualquier uso.
+El adaptador se entrena con Adaption AutoScientist sobre el dataset AdRekha v2 y se presenta como entrada para el Adaptive Intelligence Challenge (Adaption x HackCulture, diciembre de 2026). Las 21 reglas codificadas provienen de cuatro textos publicos indios: la Drugs and Magic Remedies (Objectionable Advertisements) Act 1954, las guias de publicidad del National Medical Commission de 6 de octubre de 2026, las Food Safety and Standards (Advertising and Claims) Regulations 2018 y las guias de la Central Consumer Protection Authority sobre publicidad enganosa de 2022.
 
-La relevancia practica es limitada como modelo generalista, pero resulta un ejemplo representativo del ecosistema de adaptadores PEFT de bajo coste: un LoRA de rango 32 sobre un transformer denso de 4B, entrenado con 2.511 filas de datos y evaluado unicamente con una tasa de victoria del 19% frente al modelo base en el dominio medico.
+Es relevante porque demuestra un caso de uso muy acotado (cumplimiento normativo publicitario en un dominio regulado) resuelto mediante un adaptador pequeno (0,2 GB) sobre un modelo de 4B, con metricas de evaluacion reproducibles y un scorer sin modelo juez.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer denso Qwen/Qwen3.5-4B |
-| Parametros totales | No disponible (el adaptador ocupa 0,2 GB; el modelo base tiene 4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-4B, no especificada en la model card) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | other |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-4B; arquitectura del base no disponible en la informacion proporcionada |
+| Parametros totales | No disponible (adaptador LoRA de 0,2 GB; parametros del base Qwen3.5-4B no detallados) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el ejemplo de uso carga el base en float16) |
+| Idiomas soportados | Ingles (en), hindi (hi) y hinglish (mezcla en/hi) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base se carga desde Qwen/Qwen3.5-4B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-4B, un transformer denso de 4.000 millones de parametros. El ajuste es un LoRA con rango 32, alpha 64, dropout 0,05 y modulos entrenables k_proj, up_proj, o_proj, q_proj, down_proj, v_proj y gate_proj. El entrenamiento se realizo con SFT en formato chat, 4 epocas, batch size maximo, learning rate 1,5e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,02, max grad norm 1 y `train_on_inputs` desactivado. La herramienta empleada fue AutoScientist de Adaption Labs (job `ca970cc9-d63c-48c4-93b0-e62e203269f2`).
+AdRekha no es un modelo completo sino un adaptador LoRA entrenado con PEFT sobre el modelo base Qwen/Qwen3.5-4B. El entrenamiento se realizo con Adaption AutoScientist sobre el dataset AdRekha v2 (identificador iadityavikram/adrekha-ads). No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-Los datos de entrenamiento consisten en 2.511 filas de formato chat con la siguiente distribucion por dominio: medico (55%), legal (26%), marketing (19%), religion (0%) y cocina (0%). No se especifica el numero de tokens totales ni la composicion linguistica mas alla del ingles. No se menciona RLHF, DPO ni ninguna innovacion arquitectonica adicional; el adaptador no modifica la arquitectura del modelo base.
+Innovaciones tecnicas destacables del sistema: la tarea se formula como generacion estructurada de un unico objeto JSON con cinco claves en orden fijo (verdict, rules, conditions, evidence, fix); las reglas provienen de una lista cerrada de 21 codigos y las condiciones de 54 entradas del Schedule de la Drugs and Magic Remedies Act, lo que acota el espacio de salida. El ejemplo de uso indica que el base debe cargarse con AutoModelForImageTextToText (con la clase solo-texto los pesos LoRA no se adhieren y la salida equivale al base sin error) y que el modo thinking debe permanecer desactivado (enable_thinking=False), ya que con thinking activado el modelo no devuelve JSON valido.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre el modelo base Qwen3.5-4B, con especializacion en respuestas de dominio medico, legal y de marketing.
-- Ajuste de estilo y terminologia para consultas del ambito sanitario (55% de los datos de entrenamiento).
-- Soporte de conversacion multi-turno en formato chat, heredado del modelo base.
-- Razonamiento y codigo: capacidad heredada del modelo base, no reforzada por el adaptador.
-- Tool calling / function calling: no documentado en la model card; depende del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no documentadas; el adaptador no las entrena de forma explicita.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de texto estructurada en JSON con cinco claves fijas: verdict, rules, conditions, evidence y fix.
+- Clasificacion de anuncios en tres veredictos: VIOLATION, NEEDS_PROOF y CLEAR.
+- Asignacion de codigos de regla de una lista cerrada de 21, derivados de cuatro normativas indias.
+- Identificacion de condiciones del Schedule (54 condiciones) cuando aplican DMR_3D o DMR_5.
+- Extraccion de evidencia citada literalmente (caracter por caracter) del anuncio.
+- Reescritura conforme del anuncio en el mismo idioma y sistema de escritura.
+- Capacidad multilingue limitada a ingles, hindi y hinglish.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia en consultas medicas de baja complejidad: el adaptador esta entrenado mayoritariamente con datos sanitarios (55%), por lo que puede emplearse para redactar respuestas informativas o resumir historiales en ingles, siempre con supervision humana y sin uso clinico directo.
-- Borradores de documentacion legal: con un 26% de datos legales, resulta util para generar plantillas, resumenes de clausulas o explicaciones divulgativas de terminos juridicos en ingles.
-- Generacion de contenido de marketing: el 19% de datos de marketing permite redactar copies, descripciones de producto o correos promocionales con un tono adaptado.
-- Prototipado rapido de asistentes verticales: al ser un LoRA de 0,2 GB, se puede cargar y descargar rapidamente para experimentar con distintos dominios sin reentrenar el modelo base.
-- Investigacion sobre ajuste fino eficiente: sirve como caso de estudio de un pipeline AutoScientist con hiperparametros concretos (r=32, alpha=64, 4 epocas) para comparar metodologias de SFT.
-- Despliegue en entornos con recursos limitados: al fusionarse con el modelo base de 4B, puede ejecutarse en una unica GPU consumer tras `merge_and_unload()`, lo que facilita demos internas.
-- Filtrado y clasificacion de consultas por dominio: el sesgo hacia los dominios medico, legal y marketing puede aprovecharse para enrutar peticiones en un sistema mayor.
+- Cribado previo de anuncios de medicamentos en India: el modelo recibe el anuncio con ADVERTISER_TYPE=drug y devuelve veredicto, reglas y reescritura conforme, permitiendo filtrar piezas antes de publicacion sin revision manual inicial.
+- Revision de anuncios de suplementos alimenticios: con ADVERTISER_TYPE=food_supplement, aplica las Food Safety and Standards (Advertising and Claims) Regulations 2018 y detecta afirmaciones de propiedades no autorizadas.
+- Control de publicidad de clinicas y medicos: con ADVERTISER_TYPE=doctor_clinic, contrasta el anuncio con las guias del National Medical Commission de 2026 y marca incumplimientos.
+- Moderacion de anuncios de sanadores y terapias alternativas: con ADVERTISER_TYPE=healer, identifica promesas de cura de enfermedades listadas en el Schedule de la DMR Act 1954.
+- Generacion de reescrituras conformes para equipos creativos: la clave fix devuelve el anuncio reescrito en el mismo idioma y escritura, util como borrador para el equipo de marketing.
+- Auditoria automatizada de campanas en hinglish: el modelo procesa anuncios en mezcla hindi-ingles con 90,2% de strict score en el slice de hinglish del test set, frente al 57,2% del baseline con rulebook.
+- Integracion en pipelines de pre-publicacion: al devolver JSON con claves fijas y 100% de JSON valido en el test set, puede conectarse a un validador automatico que bloquee piezas con veredicto VIOLATION.
+- Extraccion de evidencia para expedientes de cumplimiento: la clave evidence cita frases literales del anuncio (98,1% de copia verbatim en el test set), util para documentar incumplimientos.
 
 ## Benchmarks y rendimiento
 
-| Dominio | Tasa de victoria frente al modelo base |
-|---|---|
-| medical | 19% |
+Resultados sobre el test set del dataset v2 (512 anuncios), evaluados con un scorer sin modelo juez (scripts/score.py). El strict score exige veredicto, conjunto exacto de reglas y evidencia correctos en la misma fila.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica metrica reportada es la tasa de victoria del 19% en el dominio medico frente al modelo base, lo que indica una mejora modesta y limitada a ese dominio.
+| Metrica | Base, prompt corto | Base, prompt con rulebook completo | AdRekha, prompt corto |
+|---|---|---|---|
+| Strict score | 0,2 | 60,0 | 90,0 |
+| JSON valido | 0,4 | 99,2 | 100,0 |
+| Precision de veredicto | 0,4 | 91,2 | 97,3 |
+| Macro F1 de veredicto | 0,003 | 0,677 | 0,919 |
+| Anuncios limpios marcados por error | 0,0 | 13,5 | 1,0 |
+| Anuncios infractores no detectados | 99,5 | 1,7 | 0,7 |
+| Conjunto exacto de reglas | 0,2 | 62,1 | 91,4 |
+| Micro F1 de reglas | 0,007 | 0,800 | 0,957 |
+| F1 de condiciones | 0,000 | 0,604 | 0,840 |
+| Evidencia copiada verbatim | 0,5 | 96,2 | 98,1 |
+| Evidencia coincide con el span gold | 0,5 | 95,2 | 97,4 |
+| Reescritura pasa el linter | 0,2 | 92,1 | 97,8 |
+
+Todos los valores son porcentajes salvo los F1.
+
+Desglose del modelo ajustado frente al baseline con rulebook:
+
+| Slice | Filas | Strict, baseline rulebook | Strict, AdRekha | Limpios marcados por error, baseline | Limpios marcados por error, AdRekha |
+|---|---|---|---|---|---|
+| Ingles | 204 | 63,2 | 87,7 | 0,0 | 2,6 |
+| Hindi | 135 | 58,5 | 93,3 | 26,9 | 0,0 |
+| Hinglish | 173 | 57,2 | 90,2 | 18,8 | 0,0 |
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,2 GB en safetensors; el coste real lo determina el modelo base Qwen3.5-4B.
-- VRAM estimada para el modelo fusionado en fp16: aproximadamente 8-9 GB; en cuantizacion de 8 bits, unos 5 GB; en 4 bits, unos 3 GB.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) para desarrollo.
-- Cabe en GPU consumer: si, en RTX 4090, RTX 3090, RTX 4080 y similares con al menos 8 GB de VRAM en fp16 o 4-6 GB con cuantizacion.
-- Opciones de despliegue: transformers + peft (fusion con `merge_and_unload()`), vLLM, TGI, llama.cpp u Ollama tras convertir el modelo fusionado a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa 0,2 GB y el ejemplo de uso carga el base Qwen3.5-4B en float16 con device_map="auto".
+- GPU recomendadas: no disponibles en la informacion proporcionada; el uso de device_map="auto" sugiere despliegue en GPUs con memoria suficiente para un modelo de 4B en float16.
+- Encaje en GPU de consumo: no confirmado en la informacion disponible; un modelo de 4B en float16 requiere del orden de 8 GB de VRAM, pero este dato no aparece en la ficha.
+- Opciones de despliegue: el ejemplo oficial usa transformers (AutoModelForImageTextToText) junto con peft (PeftModel). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| iadityavikram/adrekha (este) | 4B (base) + LoRA r=32 | No disponible | other | Hugging Face | Adaptador de dominio, 0 descargas |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Segun Qwen | Hugging Face | Modelo generalista sin especializar |
-| Adaptadores LoRA genericos sobre Qwen 4B | 4B (base) + LoRA | Heredado del base | Variable | Hugging Face | Comparables en coste y despliegue |
-
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas de la misma categoria.
+No se han publicado comparativas con modelos alternativos en la informacion disponible. El unico punto de comparacion documentado es el propio modelo base Qwen/Qwen3.5-4B sin adaptador, en dos configuraciones de prompt (corto y con rulebook completo), cuyos resultados aparecen en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- La tasa de victoria del 19% frente al modelo base en el dominio medico es baja; el adaptador no garantiza mejoras sustanciales.
-- Riesgo elevado de alucinacion en dominios sensibles (medico y legal): no debe usarse como fuente de verdad ni en decisiones clinicas o juridicas sin revision experta.
-- Sesgo de dominio: el entrenamiento se concentra en medicina, derecho y marketing; el rendimiento en otros ambitos puede degradarse respecto al modelo base.
-- Idioma limitado al ingles; no se documenta soporte para castellano ni otras lenguas.
-- Licencia "other": es imprescindible revisar los terminos del autor y del modelo base Qwen antes de cualquier uso comercial.
-- Sin datos publicos de benchmarks estandar ni de evaluacion fuera de distribucion mas alla de la tasa de victoria reportada.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion independiente.
-- El adaptador debe fusionarse o cargarse junto al modelo base; no es un modelo autonomo.
-- No se documentan capacidades de tool calling, agentes ni modo de razonamiento explicito.
+- La propia model card advierte que es una ayuda de pre-cribado y no asesoramiento legal: la lista de reglas es una lectura del desarrollador de textos gubernamentales publicos y no ha sido revisada por un abogado.
+- Un veredicto CLEAR no implica que el anuncio sea legal.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; el scorer sin juez mide evidencia verbatim (98,1%) y coincidencia con el span gold (97,4%), pero no se reportan tasas de invencion fuera de esos campos.
+- Limitacion de contexto: longitud de contexto no disponible.
+- Limitacion de idioma: solo ingles, hindi y hinglish; no se documenta soporte para otras lenguas indias.
+- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, pero el uso como herramienta de cumplimiento no exime de revision legal.
+- Caveat de produccion: es obligatorio cargar el base con AutoModelForImageTextToText; con la clase solo-texto los pesos LoRA no se adhieren y la salida equivale al base sin error visible.
+- Caveat de produccion: el modo thinking debe permanecer desactivado (enable_thinking=False); con thinking activado el modelo no devuelve JSON valido.
+- Requiere una version reciente de transformers (el notebook de scoring la instala desde la rama main).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/iadityavikram/adrekha
+- Dataset: https://huggingface.co/datasets/iadityavikram/adrekha-ads
+- Repositorio de codigo, reglas y scorer: https://github.com/webneco/adrekha
+- Mismos pesos en Kaggle: https://www.kaggle.com/models/aiwithadityavikram/adaption_adre-c41439ba-46a8-45eb-b036-59b437909b4e
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Adaption Labs (AutoScientist): https://adaptionlabs.ai

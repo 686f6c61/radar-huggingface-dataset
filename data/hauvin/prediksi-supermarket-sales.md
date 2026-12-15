@@ -2,80 +2,94 @@
 
 ## Resumen
 
-`hauvin/Prediksi-Supermarket-Sales` es un artefacto publicado en Hugging Face que, por su identificador y por el tag `joblib`, corresponde a un modelo de aprendizaje automatico serializado con la libreria scikit-learn (o compatible con su API de persistencia), orientado a la prediccion de ventas en supermercados. No se trata de un modelo de lenguaje ni de un modelo fundacional: es un binario de pesos entrenado para una tarea tabular de regresion o clasificacion sobre datos de ventas minoristas. El autor es el usuario `hauvin` y el repositorio no presenta descargas ni documentacion tecnica asociada.
+Prediksi-Supermarket-Sales es un modelo de clasificación binaria desarrollado por el usuario hauvin que intenta predecir si una transacción de supermercado se corresponde con un cliente satisfecho (rating igual o superior a 7 en una escala de 4 a 10). El modelo se construye como un pipeline de scikit-learn que combina preprocesamiento y un clasificador Random Forest, entrenado sobre el conjunto de datos público Supermarket Sales de Kaggle (1.000 transacciones de tres sucursales en Myanmar, enero a marzo de 2019).
 
-La relevancia de este tipo de artefactos es acotada: sirve como ejemplo de publicacion de modelos clasicos de ML en el ecosistema Hugging Face, pero carece de ficha de modelo, de licencia declarada, de idiomas soportados y de pipeline definido en el Hub. El tamano del repositorio (0.0 GB, es decir, por debajo del umbral de redondeo) sugiere un fichero `joblib` de pocos megabytes, coherente con un modelo tabular de arboles o lineal.
+El proyecto tiene un interés limitado desde el punto de vista de IA generativa: no es un modelo de lenguaje, sino un clasificador tabular empaquetado con joblib. Su relevancia radica en que constituye un caso de estudio honesto sobre rendimiento: el propio autor documenta que el modelo no supera el azar (accuracy 0,475 y ROC-AUC 0,49 en el conjunto de prueba), por lo que su valor es metodológico y educativo, no operativo.
 
-No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto ni datos de entrenamiento. Todo lo que sigue se limita a lo verificable en los metadatos publicos del repositorio, marcando explicitamente como "no disponible" cualquier dato ausente.
+El repositorio ocupa 0,0 GB y no declara licencia, idiomas ni pipeline de Hugging Face. El modelo se distribuye como artefacto `model.pkl` acompañado de scripts de entrenamiento y predicción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefacto `joblib`, presumiblemente scikit-learn; no confirmado) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no generativo) |
-| Tipos de cuantizacion | no disponible (no se publican variantes GGUF, AWQ, GPTQ ni similares) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | no disponible (no declarada en el repositorio) |
-| Formato de pesos | `joblib` (serializacion Python) |
+| Arquitectura | Random Forest de scikit-learn dentro de un pipeline con preprocesamiento |
+| Parametros totales | no disponible (no se especifica numero de arboles ni profundidad) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificacion tabular, no secuencial) |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | joblib (`model.pkl`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. El tag `joblib` indica que los pesos se serializaron con la libreria `joblib`, habitual en pipelines de scikit-learn para persistir estimadores como `RandomForestRegressor`, `GradientBoostingRegressor`, `LinearRegression` o pipelines con `ColumnTransformer`. Sin acceso al fichero ni a la model card, no es posible confirmar el algoritmo concreto, el numero de estimadores, la profundidad de los arboles ni las features de entrada.
+El modelo es un clasificador tabular Random Forest de scikit-learn integrado en un pipeline que incluye las transformaciones de preprocesamiento. No emplea arquitecturas de tipo transformer, MoE ni SSM, ni técnicas de ajuste por refuerzo. La tarea es clasificación binaria sobre el objetivo `Satisfied`, definido como 1 cuando el rating es mayor o igual a 7 y 0 en caso contrario; la proporción de clase positiva es del 50,1%, prácticamente equilibrada.
 
-Tampoco se documenta el conjunto de entrenamiento: se desconoce el numero de filas, las variables predictoras (fecha, tienda, producto, precio, promociones, etc.), el horizonte temporal de las ventas objetivo ni si se aplicaron tecnicas de validacion temporal, regularizacion o ajuste de hiperparametros. No hay evidencia de uso de RLHF, DPO ni tecnicas equivalentes, algo por otra parte esperable en un modelo tabular supervisado.
+El conjunto de datos de origen es `supermarket_sales.csv` de Kaggle, con 1.000 transacciones y 17 columnas originales de tres sucursales en Myanmar (Yangon, Mandalay y Naypyitaw) entre enero y marzo de 2019. Se emplean 10 características: cinco numéricas (`Unit price`, `Quantity`, `Hour`, `Month`, `Weekday`) y cinco categóricas (`Branch`, `Customer type`, `Gender`, `Product line`, `Payment`). Las columnas `Tax 5%`, `Total`, `cogs` y `gross margin percentage` se descartan por problemas de formato numérico y redundancia, y `Invoice ID` y `City` por ser identificadores o duplicados de `Branch`. La partición es de 800 filas de entrenamiento y 200 de prueba, estratificada con `random_state=42`. El CSV emplea punto y coma como separador (`sep=";"`).
 
 ## Capacidades
 
-- Prediccion de ventas: la unica capacidad inferible del nombre del repositorio es la estimacion de ventas de supermercado a partir de variables de entrada, presumiblemente tabulares.
-- Inferencia por lotes: al tratarse de un artefacto `joblib`, su uso natural es la carga en Python con `joblib.load()` y la llamada a `.predict()` sobre un `DataFrame` o matriz de features.
-- Integracion en pipelines de scikit-learn: compatible con `Pipeline`, `StandardScaler`, `OneHotEncoder` y el resto del ecosistema, siempre que el artefacto se haya serializado con esas dependencias.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Clasificación binaria tabular: predice si una transacción corresponde a un cliente satisfecho (rating mayor o igual a 7).
+- Salida de probabilidad mediante `predict_proba`, aunque el autor advierte que es prácticamente no informativa.
+- Entrada de 10 características mixtas (numéricas y categóricas) con preprocesamiento integrado en el pipeline.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
+- No soporta tool calling, function calling ni flujos de agentes.
+- No tiene capacidades multilingües ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prevision de demanda semanal por tienda: cargar el artefacto con `joblib.load()` y alimentarlo con las features historicas de cada punto de venta para generar estimaciones de ventas que alimenten la planificacion de compras. Adecuado por su bajo coste computacional en inferencia.
-- Reposicion de inventario: usar las predicciones como senal de entrada en un sistema de reabastecimiento, comparando la prevision con el stock actual para disparar ordenes de compra.
-- Planificacion de personal: proyectar la carga de caja y reposicion por franja horaria o dia de la semana a partir de las ventas estimadas, ajustando turnos en funcion del pico previsto.
-- Analisis de promociones: simular escenarios con y sin descuento modificando las features de entrada y observar el impacto estimado en ventas, siempre que el modelo haya sido entrenado con variables de promocion.
-- Baseline en proyectos de ciencia de datos: servir como referencia inicial (modelo sencillo) contra la que comparar modelos mas complejos en un entorno de experimentacion con datos de retail.
-- Prototipado educativo: ejemplo reproducible para ensenar el ciclo completo de serializacion y despliegue de un modelo scikit-learn en el Hub, util en cursos de ML aplicado.
-- Integracion en un servicio REST: envolver el artefacto en una API con FastAPI o Flask para exponer un endpoint `/predict` que devuelva la previsión en JSON.
+- Estudio metodológico de evaluación de modelos: sirve como ejemplo documentado de un clasificador que no supera la línea base, útil para enseñar a detectar modelos sin señal predictiva.
+- Docencia en ciencia de datos: el pipeline completo (carga, preprocesamiento, partición estratificada, validación cruzada de 5 pliegues y comparación con regresión logística y línea base) es un caso práctico reproducible.
+- Exploración de factores de satisfacción en retail: el autor lo plantea como material de exploración para analistas o gerentes de retail, nunca para decisión automática.
+- Prueba de infraestructura de despliegue de artefactos joblib: permite validar flujos de carga de `model.pkl` con la versión correcta de scikit-learn.
+- Referencia de comparación de algoritmos: la tabla de métricas con línea base, regresión logística y Random Forest sirve para ilustrar la selección por ROC-AUC de validación cruzada.
+- Análisis de correlación frente a causalidad: el caso ilustra que las relaciones entre atributos de transacción y rating son correlaciones y no causas, con implicaciones para el diseño de experimentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye model card, metricas de validacion (MAE, RMSE, R2) ni comparaciones con lineas base.
+Resultados sobre el conjunto de prueba de 200 filas, tal como los publica el autor:
+
+| Modelo | Accuracy | Precision | Recall | F1 | ROC-AUC (prueba) | CV ROC-AUC |
+|---|---|---|---|---|---|---|
+| Baseline (siempre clase mayoritaria) | 0,500 | 0,500 | 1,000 | 0,667 | 0,500 | 0,500 |
+| Logistic Regression | 0,475 | 0,474 | 0,460 | 0,467 | 0,475 | 0,494 |
+| Random Forest (modelo final) | 0,475 | 0,476 | 0,500 | 0,488 | 0,490 | 0,515 |
+
+En la matriz de confusión del modelo final, 45 de 100 clientes insatisfechos y 50 de 100 clientes satisfechos se predicen correctamente. El Random Forest se elige como modelo final por tener el ROC-AUC de validación cruzada de 5 pliegues más alto en entrenamiento (0,515), aunque en prueba queda ligeramente por debajo de 0,5.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamano del repositorio (0.0 GB) es previsible que el modelo quepa en memoria RAM convencional, sin necesidad de GPU.
-- GPU recomendadas: no aplica en principio; un modelo tabular serializado con `joblib` se ejecuta en CPU. Cualquier GPU consumer (RTX 3060 o superior) solo tendria sentido si el pipeline incluyera componentes de deep learning, lo cual no se ha confirmado.
-- Compatibilidad con GPU consumer: previsiblemente si, aunque irrelevante para la carga de trabajo.
-- Opciones de despliegue: carga directa con `joblib.load()` en Python; servicio con FastAPI, Flask o BentoML; contenedor Docker con el entorno de scikit-learn fijado por version.
-- Latencia y throughput estimados: no disponibles. En modelos tabulares de este tipo es habitual obtener latencias de milisegundos por lote en CPU, pero no se ha publicado ninguna medicion.
+- VRAM estimada para inferencia: no aplica; el modelo es un artefacto joblib de clasificación tabular que se ejecuta en CPU.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier equipo convencional, incluido un portátil sin acelerador gráfico.
+- Opciones de despliegue: carga directa con `joblib.load` en Python, integración en scripts propios (`train.py`, `predict_example.py`) y servicio dentro de cualquier aplicación que use scikit-learn.
+- Latencia y throughput estimados: no disponibles; para un Random Forest sobre 10 características y predicción por fila, la inferencia es de milisegundos o menos en CPU.
+- Requisito crítico de compatibilidad: debe usarse la misma versión de scikit-learn que figura en `requirements.txt` para poder cargar `model.pkl`.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (prediccion de ventas de supermercado) publicados en Hugging Face con los que establecer una comparacion de parametros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento (prueba) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Prediksi-Supermarket-Sales (Random Forest) | Clasificador tabular | no disponible | no aplica | Accuracy 0,475; ROC-AUC 0,490 | no disponible | Hugging Face (joblib) |
+| Logistic Regression (mismo proyecto) | Clasificador tabular | no disponible | no aplica | Accuracy 0,475; ROC-AUC 0,475 | no disponible | Incluido en el proyecto |
+| Baseline (clase mayoritaria) | Regla trivial | 0 | no aplica | Accuracy 0,500; ROC-AUC 0,500 | no disponible | Incluido en el proyecto |
+
+No se dispone de comparación con modelos externos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia: el repositorio no declara licencia, lo que impide determinar si el uso comercial esta permitido. En la practica, esto bloquea su adopcion en produccion sin contacto previo con el autor.
-- Falta de documentacion: no hay model card, descripcion de features, esquema de entrada ni metricas, por lo que la integracion requiere ingenieria inversa del artefacto.
-- Riesgo de sobreajuste y deriva: sin informacion sobre validacion temporal, es probable que el modelo no generalice a periodos o tiendas no vistos; la deriva de distribucion en retail (estacionalidad, inflacion, cambios de surtido) es un riesgo alto.
-- Dependencia de versiones: los artefactos `joblib` son sensibles a la version de scikit-learn y de las librerias usadas en el entrenamiento; una carga con una version distinta puede fallar o producir resultados silenciosamente incorrectos.
-- Sesgos desconocidos: al no documentarse el dataset, no es posible evaluar sesgos por tienda, region o segmento de producto.
-- Riesgo de alucinacion: no aplica en el sentido de modelos generativos, pero si existe riesgo de predicciones fuera de rango si las features de entrada se salen de la distribucion de entrenamiento.
-- Ausencia de soporte: cero descargas y un unico like sugieren un proyecto personal sin mantenimiento; no cabe esperar actualizaciones ni correcciones.
+- El modelo no debe usarse para ninguna decisión: su rendimiento es equivalente al azar (accuracy 47,5% y ROC-AUC 0,49 en prueba) y sus probabilidades son prácticamente no informativas.
+- Recall imperfecto: solo captura alrededor del 50% de los clientes satisfechos, y 55 de 100 clientes insatisfechos se clasifican erróneamente como satisfechos.
+- Validez restringida a la población y periodo de entrenamiento: tres sucursales de supermercado en Myanmar entre enero y marzo de 2019; sin garantía para otras tiendas, países o estaciones.
+- Tamaño de datos pequeño (1.000 filas, 200 de prueba): la evaluación es muy incierta y diferencias de pocos puntos porcentuales pueden ser casualidad.
+- Las relaciones entre características y rating son correlaciones, no relaciones causales.
+- El rating es subjetivo y apenas correlaciona con los atributos de transacción disponibles; el patrón de los datos se parece a datos sintéticos y no refleja comportamiento real de clientes.
+- Faltan factores que probablemente influyen en la satisfacción, como calidad del servicio, tiempo de espera en cola e historial del cliente.
+- Licencia no declarada: no hay autorización explícita para uso comercial; debe consultarse al autor antes de cualquier uso en producción.
+- No es apto para decisiones de alto riesgo ni para decisiones que afecten a individuos sin revisión humana.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de interpretar como señal predictiva una salida que es esencialmente ruido.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/hauvin/Prediksi-Supermarket-Sales
-- Perfil del autor: https://huggingface.co/hauvin
-- Documentacion de `joblib` (persistencia): https://joblib.readthedocs.io/
-- Documentacion de scikit-learn (model persistence): https://scikit-learn.org/stable/model_persistence.html
+- Dataset de origen en Kaggle: https://www.kaggle.com/datasets/aungpyaeap/supermarket-sales

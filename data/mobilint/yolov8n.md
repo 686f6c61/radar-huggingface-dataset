@@ -2,93 +2,90 @@
 
 ## Resumen
 
-YOLOv8n es la variante "nano" de la familia YOLOv8 de Ultralytics, un detector de objetos de una sola etapa basado en una red neuronal convolucional (CNN) con arquitectura CSPDarknet como backbone y un cabezal de deteccion desacoplado (decoupled head) con asignacion dinamica de etiquetas. Este repositorio concreto, publicado por mobilint, no contiene los pesos originales en PyTorch, sino una reproduccion compilada y cuantizada del modelo en formato MXQv7 para su despliegue sobre el runtime propietario qbruntime y el compilador qbcompiler de mobilint, orientado a aceleradores de inferencia (NPU) de esa plataforma.
+`mobilint/YOLOv8n` es una versión cuantizada y compilada del detector de objetos YOLOv8n de Ultralytics, publicada por Mobilint para su plataforma de aceleración `aries-rb`. No es un modelo de lenguaje: es un modelo de visión por computador para detección de objetos, empaquetado en el formato propietario MXQv7 (5.282.914 bytes) en lugar de los pesos originales de Ultralytics.
 
-El modelo resuelve la tarea de deteccion de objetos en tiempo real: localiza y clasifica instancias de 80 categorias COCO en una imagen, devolviendo cajas delimitadoras y puntuaciones de confianza. Su interes practico radica en que es un artefacto de despliegue listo para produccion en hardware mobilint, con metricas de evaluacion reproducibles y verificacion criptografica de integridad (SHA-256), lo que facilita la trazabilidad en pipelines de inferencia embebida o de borde.
+La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue específico para el hardware y el toolchain de Mobilint, con una validación de release concreta (release check 1.5.1, ejecución `20261205T101707Z-aad8bb31`, toolchain `2ce0bc8a4676`) sobre COCO val2017 con 5000 muestras. El resultado reportado es mAP50-95 de 0,36872, con una retención del 98,76 % respecto al modelo de referencia.
 
-La relevancia de esta ficha es acotada: no es un modelo de lenguaje ni un modelo fundacional, sino un detector convolucional pequeno (del orden de 3,2 millones de parametros en su version original YOLOv8n) empaquetado para un runtime especifico. Su utilidad depende completamente de disponer de la plataforma mobilint; fuera de ella, el formato MXQv7 no es directamente ejecutable con herramientas estandar como ONNX Runtime, TensorRT o llama.cpp.
+El interés práctico está en que documenta un pipeline de cuantización GPTQ (variante `c0923-gptq`) con modos de ejecución `single`, `multi`, `global4` y `global8`, y con verificación de integridad mediante SHA-256. Para quien no use el runtime de Mobilint, el artefacto no es directamente utilizable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de deteccion de una etapa (YOLOv8, backbone CSPDarknet y cabezal desacoplado), compilada a MXQv7 |
-| Parametros totales | no disponible en la informacion proporcionada (YOLOv8n original: aproximadamente 3,2 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | cuantizacion propia del pipeline qbcompiler 1.4.0; variante declarada "c0923-gptq"; no se detallan esquemas (int8, etc.) en la informacion disponible |
-| Idiomas soportados | no aplica (modelo de vision); etiquetas de clase en ingles (COCO) |
+| Arquitectura | YOLOv8n (detector de objetos de una etapa, familia YOLOv8 de Ultralytics); detalles internos de capas no disponibles |
+| Parametros totales | no disponible (el modelo base YOLOv8n se describe habitualmente como el de menor tamaño de la familia, pero no se da cifra en la informacion) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | Cuantizacion GPTQ, variante `c0923-gptq`; formato empaquetado MXQv7; modos de ejecucion `single`, `multi`, `global4`, `global8` |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | MXQv7 (archivo .mxq, 5.649.818 bytes), compilado con qbcompiler 1.4.0; el repositorio tambien incluye artefactos ONNX segun los tags |
+| Formato de pesos | MXQv7 (artefacto compilado para `aries-rb`); etiqueta `onnx` en los metadatos del repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es YOLOv8n de Ultralytics: una red convolucional de una etapa con backbone CSPDarknet, cuello de tipo PAN-FPN y cabezal de deteccion desacoplado que predice simultaneamente regresion de cajas y clasificacion. Es un modelo anchor-free con asignacion dinamica de etiquetas durante el entrenamiento, disenado para inferencia de baja latencia en dispositivos con recursos limitados.
+El modelo deriva de `Ultralytics/YOLOv8`, un detector de objetos de una etapa orientado a inferencia en tiempo real. La model card no describe la arquitectura interna ni el proceso de entrenamiento del modelo base: no hay datos sobre número de tokens, composición del dataset de entrenamiento, ni uso de técnicas de alineación como RLHF o DPO (no aplicables en un detector supervisado).
 
-Este repositorio no documenta el proceso de entrenamiento original (numero de tokens o imagenes, composicion del dataset, tecnicas de aumento de datos ni si hubo destilacion). Lo que si documenta es el proceso de compilacion y cuantizacion: el modelo se reprodujo desde la carpeta publica de arXiv de mobilint y se compilo con qbcompiler 1.4.0 en la imagen `mobilint/qbcompiler:1.4-cuda12.8.1-ubuntu22.04` (digest sha256:7910f1661605b82eb9616f6ac99fd6461dbb865dcadaa810cce22c638ceffd44) usando `--inference-scheme all`, lo que habilita los modos de nucleo `single`, `multi`, `global4` y `global8`. La evaluacion se realizo con qbruntime 1.5.0 en modo `async` sobre las 5000 imagenes de COCO, con auditoria de identidad de datos verificada (hashes de anotaciones y de lista de muestras incluidos en los metadatos).
+La innovación relevante de esta publicación no está en la arquitectura, sino en el pipeline de cuantización y compilación: cuantización GPTQ de la variante `c0923-gptq`, compilación con `inference_scheme: "all"` y generación de un artefacto MXQv7 con SHA-256 verificable (`8f54ed5bc5bea6b3cb95c2e5dedff12dd94c4e5876302e1011e15be27edd07a0`). El modelo se evalúa sobre `coco/val2017/all` con protocolo `coco/coco-bbox-map@1` y 5000 muestras, con hashes de anotaciones y de lista de muestras registrados para reproducibilidad.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: localiza y clasifica instancias de las 80 categorias del dataset COCO, devolviendo cajas delimitadoras y puntuaciones de confianza.
-- Inferencia en modos de nucleo multiples: soporta los modos `single`, `multi`, `global4` y `global8`, lo que permite ajustar el esquema de ejecucion al hardware movilint disponible.
-- Ejecucion asincrona: el runtime qbruntime 1.5.0 admite el modo `async`, util para solapar inferencia con otras tareas del pipeline.
-- Verificabilidad: el artefacto incluye SHA-256 y metadatos de compilacion y evaluacion, lo que permite auditar la integridad del binario descargado.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas ni vision multimodal mas alla de la deteccion de objetos.
-- Capacidades multilingues: no aplica; las etiquetas de clase son las del dataset COCO en ingles.
+- Detección de objetos en imágenes (bounding boxes) sobre las clases de COCO.
+- Inferencia en cuatro modos de ejecución: `single`, `multi`, `global4` y `global8`, según el esquema de compilación `all`.
+- Ejecución sobre la plataforma `aries-rb` de Mobilint mediante la librería `mobilint`.
+- Verificación de integridad del artefacto por SHA-256 y tamaño en bytes.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión descriptiva, tool calling, agentes ni capacidades multilingües: es exclusivamente un detector.
 
 ## Casos de uso
 
-- Deteccion de objetos en tiempo real en dispositivos de borde: el modelo es la variante nano de YOLOv8, pensada para baja latencia y bajo consumo, por lo que encaja en camaras inteligentes, drones o unidades de vigilancia que ejecuten el runtime mobilint.
-- Control de aforo y conteo de personas: sobre imagenes o secuencias de video, el detector permite contar instancias de la clase "person" y derivar metricas de ocupacion en espacios publicos.
-- Inspeccion visual industrial: deteccion de defectos o piezas fuera de posicion en lineas de produccion, siempre que las clases de interes esten cubiertas por COCO o se reentrene el modelo base.
-- Analisis de trafico y aparcamiento: deteccion de vehiculos, senales de trafico y peatones en imagenes de camaras de vigilancia, con integracion en sistemas de gestion de movilidad.
-- Preprocesado en pipelines de vision por computador: uso como etapa de deteccion previa a un clasificador o a un modelo de reconocimiento, reduciendo el area de analisis a las regiones de interes.
-- Prototipado rapido de aplicaciones de deteccion: gracias a su tamano reducido y a las metricas de evaluacion publicadas, sirve para validar la viabilidad de un producto antes de invertir en modelos mayores.
-- Verificacion de integridad en despliegues regulados: el SHA-256 y los metadatos de compilacion permiten demostrar que el binario desplegado es el evaluado, util en entornos con requisitos de trazabilidad.
+- Detección de objetos en tiempo real en dispositivos con acelerador `aries-rb`: el modelo está compilado para ese hardware con modos `single`/`multi`/`global4`/`global8`, lo que permite elegir el esquema de ejecución según el compromiso entre latencia y rendimiento.
+- Validación de pipelines de cuantización: sirve como caso de referencia para comprobar que una cuantización GPTQ mantiene la precisión, dado que la model card reporta una retención de mAP50-95 del 98,76 % frente al modelo base.
+- Control de calidad en líneas de producción industrial: detección de piezas o defectos visibles en imágenes de cámara, aprovechando el tamaño reducido del artefacto (5,28 MB).
+- Sistemas de videovigilancia y conteo de personas u objetos: el modelo base YOLOv8n está pensado para inferencia rápida; en este caso, la ejecución queda supeditada al runtime de Mobilint.
+- Reproducibilidad de benchmarks: el artefacto incluye hashes de anotaciones y de lista de muestras, lo que permite auditar la evaluación sobre COCO val2017 (5000 muestras) en un entorno de CI.
+- Integración en flujos de visión embebida donde el formato MXQv7 y el toolchain `2ce0bc8a4676` ya forman parte de la infraestructura de despliegue.
+- Referencia para desarrolladores que quieran comparar el rendimiento de YOLOv8n cuantizado con GPTQ frente al modelo original de Ultralytics en su propio conjunto de datos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Dataset | Protocolo |
+| Metrica | Valor | Conjunto | Muestras |
 |---|---|---|---|
-| mAP50-95 | 0,36927 | COCO (5000 muestras) | qbruntime 1.5.0, modo `async` |
-| mAP50 | 0,52181 | COCO (5000 muestras) | qbruntime 1.5.0, modo `async` |
-| Retencion de mAP50-95 | 98,91 % | COCO | respecto al modelo de referencia |
+| mAP50-95 | 0,36872 | COCO val2017 (`coco/val2017/all`) | 5000 |
+| Retencion de mAP50-95 | 98,76 % | COCO val2017 | 5000 |
 
-Los datos anteriores son los unicos publicados en la model card. No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+Datos de la release check 1.5.1, ejecución `20261205T101707Z-aad8bb31`, toolchain `2ce0bc8a4676`. No se han publicado en la información disponible resultados de otros benchmarks (mAP50, latencia, throughput) ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el artefacto es un binario compilado para hardware mobilint, no para GPU de proposito general.
-- GPU recomendadas: no se especifican GPU convencionales; el modelo esta compilado para la plataforma mobilint (runtime qbruntime 1.5.0). La compilacion se realizo en un contenedor con CUDA 12.8.1, pero la ejecucion depende del acelerador movilint.
-- Compatibilidad con GPU de consumo: no confirmada; el formato MXQv7 no es ejecutable directamente con CUDA, ROCm ni Metal sin el runtime propietario.
-- Opciones de despliegue: qbruntime 1.5.0 (runtime oficial de mobilint); el repositorio incluye artefactos ONNX segun los tags, pero la model card no documenta su uso independiente.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Nota de compatibilidad: la carpeta legacy `aries/` fue eliminada; mblt-model-zoo version 2.12 o anterior debe fijar una revision antigua del repositorio.
+- El artefacto está compilado para la plataforma `aries-rb` de Mobilint; no se indica que sea ejecutable en GPU convencionales.
+- VRAM estimada: no disponible.
+- GPU recomendadas: no disponible; el destino es el acelerador `aries-rb`.
+- Compatibilidad con GPU de consumo: no disponible (no consta soporte para CUDA, ROCm ni inferencia en CPU).
+- Opciones de despliegue: librería `mobilint` con el formato MXQv7 y los modos `single`, `multi`, `global4` y `global8`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector).
+- Latencia y throughput: no disponibles.
+- Tamaño del artefacto: 5.282.914 bytes (aproximadamente 5,28 MB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | mAP50-95 (COCO) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLOv8n (este repositorio, mobilint) | aprox. 3,2 M (original) | imagen (640 px tipico) | 0,36927 | AGPL-3.0 | MXQv7 |
-| YOLOv8n (Ultralytics, original) | aprox. 3,2 M | imagen | no disponible en esta ficha | AGPL-3.0 | PyTorch, ONNX, etc. |
-| YOLOv5n (Ultralytics) | no disponible | imagen | no disponible en esta ficha | GPL-3.0 / AGPL-3.0 | PyTorch, ONNX |
-| YOLOv8s (Ultralytics) | no disponible | imagen | no disponible en esta ficha | AGPL-3.0 | PyTorch, ONNX |
+| mobilint/YOLOv8n (esta ficha) | no disponible | no aplica | mAP50-95 0,36872 en COCO val2017 (5000 muestras) | AGPL-3.0 | Hugging Face, formato MXQv7 para `aries-rb` |
+| Ultralytics/YOLOv8 (modelo base) | no disponible | no aplica | no disponible en la informacion | AGPL-3.0 | Repositorio de Ultralytics |
+| Otras variantes YOLOv8 (s, m, l, x) | no disponible | no aplica | no disponible en la informacion | AGPL-3.0 | Repositorio de Ultralytics |
 
-La comparativa se limita a la categoria de detectores de objetos ligeros; los datos de los modelos alternativos no se han verificado en la informacion proporcionada y se indican como no disponibles.
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa con alternativas como YOLOv5, YOLOv9 o RT-DETR.
 
 ## Limitaciones y advertencias
 
-- Dependencia de plataforma: el binario MXQv7 solo se ejecuta con qbruntime de mobilint; no es portable a ONNX Runtime, TensorRT ni otras herramientas estandar.
-- Sesgos: al entrenarse sobre COCO, hereda los sesgos de representacion de ese dataset (predominio de escenas urbanas occidentales, desequilibrio entre clases, etc.).
-- Riesgo de falsos positivos y negativos: como todo detector de una etapa, puede fallar en objetos pequenos, ocluidos o en condiciones de iluminacion adversas; el mAP50-95 de 0,369 no es alto y debe validarse en el dominio de despliegue.
-- Limitaciones de idioma: no aplica, pero las etiquetas de clase estan en ingles y limitadas a las 80 categorias de COCO.
-- Licencia AGPL-3.0: el uso comercial en servicios en red puede obligar a liberar el codigo fuente derivado; conviene revisar las implicaciones antes de integrarlo en productos propietarios.
-- Versionado: la eliminacion de la carpeta `aries/` rompe la compatibilidad con mblt-model-zoo 2.12 o anterior, que debe fijar una revision antigua.
-- Trazabilidad: el archivo `aries-rb/best_result.json` contiene valores de compilacion heredados y se conserva solo por compatibilidad con los valores por defecto de mblt-vision-python; no debe tomarse como fuente de metricas actuales.
+- Dependencia total del runtime de Mobilint y del hardware `aries-rb`: el formato MXQv7 no es portable a otros entornos sin el toolchain correspondiente.
+- La licencia AGPL-3.0 impone obligaciones de copyleft en caso de distribución o de ofrecer el modelo como servicio en red; conviene revisar el cumplimiento antes de uso comercial.
+- La model card no documenta sesgos, tasas de alucinación (no aplica) ni limitaciones por clase o dominio; el rendimiento solo está verificado sobre COCO val2017.
+- La cuantización GPTQ introduce una pérdida de precisión medida del 1,24 % en mAP50-95 respecto al modelo de referencia; en dominios distintos de COCO la degradación podría ser mayor.
+- No se especifican requisitos de memoria, latencia ni compatibilidad con versiones concretas del runtime, lo que dificulta planificar despliegues en producción.
+- El repositorio tiene un tamaño de 0,0 GB en los metadatos de Hugging Face y muy pocas descargas (83), lo que sugiere un uso limitado y poca validación comunitaria.
+- No hay información sobre el número de parámetros del modelo ni sobre la arquitectura exacta de la variante `c0923-gptq`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mobilint/YOLOv8n
-- Codigo fuente de Ultralytics: https://github.com/ultralytics/ultralytics
-- Carpeta de referencia en mblt-model-arxiv: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/object_detection/YOLOv8n
-- Modelo base en Hugging Face: https://huggingface.co/Ultralytics/YOLOv8
+- Modelo en Hugging Face: https://huggingface.co/mobilint/YOLOv8n
+- Repositorio del modelo base: https://github.com/ultralytics/ultralytics
+- Carpeta de archivo del modelo en Mobilint: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/object_detection/YOLOv8n

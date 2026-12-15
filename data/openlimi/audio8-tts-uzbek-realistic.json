@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "openlimiuzz/audio8-tts-uzbek-realistic",
+  "renamed_at": "2026-12-15T18:26:21.630Z",
   "benchmarks": [],
   "sources": []
 }

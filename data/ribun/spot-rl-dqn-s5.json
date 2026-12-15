@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "RiBun/spot-rl-dqn-s5",
+  "slug": "ribun-spot-rl-dqn-s5",
+  "author": "RiBun",
+  "url": "https://huggingface.co/RiBun/spot-rl-dqn-s5",
+  "created_at": "2026-12-15T15:52:57.000Z",
+  "updated_at": "2026-12-15T15:54:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "spot-rl-poolwise-dueling-dqn",
+    "reinforcement-learning",
+    "deep-reinforcement-learning",
+    "dqn",
+    "double-dqn",
+    "dueling-dqn",
+    "pytorch",
+    "aws",
+    "ec2",
+    "spot-instances",
+    "cloud-cost-optimization",
+    "autoscaling",
+    "finops",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 232074,
+  "parameters_human": "232074",
+  "storage_bytes": 2143704,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "SpotOrchestrator sim, realistic interruptions (30 ep x 4 scenarios)",
+      "metric": "Mean fleet cost ($/week)",
+      "value": 163.5
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "SpotOrchestrator sim, realistic interruptions (30 ep x 4 scenarios)",
+      "metric": "Mean SLA (%)",
+      "value": 98.8
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "SpotOrchestrator sim, realistic interruptions (30 ep x 4 scenarios)",
+      "metric": "Savings vs on-demand autoscaler (%)",
+      "value": 56.8
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "SpotOrchestrator sim, stress (~1 reclaim/instance/day, 30 ep x 4 scenarios)",
+      "metric": "Mean fleet cost ($/week)",
+      "value": 163
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "SpotOrchestrator sim, stress (~1 reclaim/instance/day, 30 ep x 4 scenarios)",
+      "metric": "Mean SLA (%)",
+      "value": 96.1
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "SpotOrchestrator sim, stress (~1 reclaim/instance/day, 30 ep x 4 scenarios)",
+      "metric": "Savings vs on-demand autoscaler (%)",
+      "value": 57
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Ling-3.2-air-ROCmFP4-STRIX-GGUF",
   "created_at": "2026-12-14T13:07:28.000Z",
-  "updated_at": "2026-12-14T14:56:27.000Z",
+  "updated_at": "2026-12-14T17:36:13.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 412,
   "trending_score": 0,
   "parameters": 127486405600,
   "parameters_human": "127.49B",

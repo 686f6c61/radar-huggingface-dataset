@@ -2,96 +2,96 @@
 
 ## Resumen
 
-`gector-bert-pt-pt` es un modelo de corrección gramatical para portugués europeo desarrollado por Proofbird, el equipo detrás de la aplicación de asistencia de escritura del mismo nombre. Se trata de un etiquetador de secuencias de estilo GECToR construido sobre el encoder BERTimbau (`neuralmind/bert-base-portuguese-cased`) y exportado a ONNX en fp32 para ejecutarse en CPU, lo que lo hace apto para inferencia en dispositivo sin GPU.
+`gector-bert-pt-pt` es un modelo de corrección gramatical (GEC) para portugués europeo desarrollado por Proofbird, un asistente de escritura que funciona en local. Se trata de un etiquetador de secuencias al estilo GECToR construido sobre el encoder `neuralmind/bert-base-portuguese-cased` (BERTimbau), exportado a ONNX en fp32 para ejecutarse en CPU sin GPU ni clave de API. Es el modelo de gramática on-device de la aplicación Proofbird y se publica para que cualquiera pueda inspeccionar lo que se ejecuta en su máquina.
 
-El modelo no reescribe texto: para cada token predice una etiqueta de edición (mantener, borrar, reemplazar, añadir, cambiar mayúsculas, cambiar la forma verbal, restaurar un acento) y aplica las ediciones de forma iterativa hasta cinco pasadas. Esta aproximación conservadora evita la paráfrasis y produce sugerencias localizadas con posición de carácter, longitud, texto original y reemplazo, lo que facilita integrarlo en interfaces de corrección subrayada.
+A diferencia de los modelos generativos, GECToR no reescribe texto: para cada token predice una etiqueta de edición (mantener, borrar, sustituir por una palabra, añadir una palabra, cambiar mayúsculas, cambiar la forma verbal, restaurar un acento) y las ediciones se aplican y se re-etiqueta la frase hasta cinco iteraciones. El modelo solo propone ediciones locales y nunca parafrasea. La versión actual es la 2.2.2 (run `2026-11-29-2135`), con un head de etiquetado de 890 etiquetas de edición y un head de detección de errores.
 
-Su relevancia radica en la especialización: está entrenado exclusivamente con datos sintéticos de portugués europeo (Wikipedia lusófona, Europarl y Tatoeba, 2,7 millones de frases) y respeta convenciones lusitanas como `estar a` + infinitivo, enclisis (`Dá-me`), `facto`, `equipa` o las formas de `tu`, sin alterar el portugués de Brasil. La versión 2.2.1 está etiquetada y fijada para la app de Proofbird, y el modelo se publica con licencia Apache 2.0.
+Su relevancia radica en que cubre específicamente portugués europeo (normas como `estar a` + infinitivo, enclisis, `facto`, `equipa`, `autocarro`, formas de `tu`), dejando intacta la ortografía y usos brasileños, y acepta tanto la grafía anterior como la posterior al Acuerdo Ortográfico de 1990. El repositorio ocupa 0,9 GB y tiene 196 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (BERTimbau base) con cabeza de etiquetado GECToR (890 etiquetas de edición) y cabeza de detección de errores |
-| Parametros totales | no disponible (base BERTimbau base, ~110 M en el encoder; el total con cabezas no se especifica) |
+| Arquitectura | Encoder BERT (BERTimbau, `bert-base-portuguese-cased`) con heads de etiquetado GECToR (890 etiquetas de edición) y detección de errores |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (BERT base, típicamente 512 tokens; no confirmado en la model card) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | ONNX fp32 (única exportación publicada) |
-| Idiomas soportados | portugués europeo (pt-PT); acepta también ortografía anterior y posterior al Acuerdo Ortográfico de 1990 |
+| Idiomas soportados | Portugués (variante europea, `pt-PT`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la receta GECToR: un encoder BERT que produce representaciones por token y dos cabezas, una de detección de errores y otra de etiquetado de ediciones con 890 etiquetas posibles. En inferencia, el texto se etiqueta, se aplican las ediciones propuestas y la frase resultante se vuelve a etiquetar hasta un máximo de cinco iteraciones. El encoder base es BERTimbau (`neuralmind/bert-base-portuguese-cased`, MIT), preentrenado sobre texto brasileño; la señal europea proviene íntegramente del ajuste fino.
+El modelo sigue el paradigma GECToR: un etiquetador de secuencias que, en lugar de generar texto corregido, asigna a cada token una etiqueta de edición entre 890 posibles (keep, delete, replace, append, cambio de mayúsculas, cambio de forma verbal, restauración de acentos). Las ediciones propuestas se aplican sobre la frase y el resultado se vuelve a etiquetar hasta un máximo de cinco iteraciones. Sobre el encoder BERTimbau se añaden dos heads: uno de etiquetado de ediciones y otro de detección de errores. El encoder base fue preentrenado con texto brasileño; la señal de portugués europeo proviene del ajuste fino.
 
-El entrenamiento es exclusivamente sintético, con 2.708.380 frases de tres fuentes: 1.261.510 de Wikipedia en portugués (solo artículos marcados como europeos), 1.200.000 de los procedimientos del Parlamento Europeo (Europarl v10, sesiones de 1996 a mayo de 2011) y 250.000 de Tatoeba (europeas o sin marca). La corrupción se generó con reglas escritas a mano para errores típicos del portugués, en su mayoría un error por frase y con cerca del 10% de frases dejadas limpias para que el modelo aprenda a no tocar texto correcto. Las reglas se validaron sobre texto real y se comprobó la consistencia del corpus para evitar contradicciones; además se añadieron frases reales que contienen los patrones que el modelo debe reconocer.
+El entrenamiento es exclusivamente sintético, con 2 708 380 frases de tres fuentes: 1 261 510 frases de Wikipedia en portugués (`wikimedia/wikipedia`, `20231101.pt`), filtrando solo artículos cuya ortografía y uso los identifican como europeos; 1 200 000 frases de los procedimientos del Parlamento Europeo (Europarl v10, sesiones de 1996 a mayo de 2011), que aportan primera y segunda persona, preguntas y argumentación; y 250 000 frases de Tatoeba, europeas o sin marca. El texto se corrompió con reglas de error escritas a mano, normalmente un error por frase independientemente de su longitud, y aproximadamente un 10 % queda limpio para que el modelo aprenda a no tocar texto correcto. Cada regla se ejecutó sobre texto real y se revisó en frases reales antes de usarse.
 
 ## Capacidades
 
-- Corrección de concordancia de género y número en artículos, adjetivos, participios y nombres tras determinantes.
+- Corrección de concordancia de género y número (artículos, adjetivos, participios, nombres tras determinantes).
 - Concordancia sujeto-verbo en presente y pasado (`Os meus filhos está a brincar` → `estão`, `Eles tem` → `têm`, `A equipa ganharam` → `ganhou`).
-- Corrección del género del artículo (`um casa` → `uma casa`).
-- Resolución de contracciones (`de o` → `do`, `em a` → `na`) y preposiciones duplicadas.
-- Uso de la crase (`Vou a praia` → `à praia`).
-- Restauración de acentos y diacríticos (`esta cansada` → `está cansada`, `politica` → `política`).
-- Formación del plural de nombres en `-ão` (`informaçãos` → `informações`).
-- Detección de palabras repetidas y mayúscula inicial de frase.
-- Corrección de errores de registro coloquial en preguntas, imperativos y primera y segunda persona.
-- Salida estructurada con posición de carácter, longitud, original y reemplazo, apta para subrayado e interfaz de usuario.
-- No soporta tool calling, agentes ni multimodalidad: es un etiquetador de tokens especializado.
+- Género del artículo (`um casa` → `uma casa`).
+- Contracciones (`de o` → `do`, `em a` → `na`) y preposiciones escritas dos veces.
+- Crase (`Vou a praia` → `à praia`).
+- Acentos y diacríticos (`esta cansada` → `está cansada`, `politica` → `política`).
+- Plural de nombres en `-ão` (`informaçãos` → `informações`).
+- Palabras repetidas y capitalización al inicio de frase.
+- Errores de registro coloquial en preguntas, imperativos y primera y segunda persona.
+- Devuelve sugerencias con posición de carácter (`start`, `length`), texto original y reemplazo, aptas para subrayar y ofrecer la corrección en una interfaz.
+- No soporta tool calling, agentes, visión ni audio; no es un modelo generativo.
 
 ## Casos de uso
 
-- Asistente de escritura integrado en el navegador o en el sistema operativo: el modelo corre en CPU vía ONNX Runtime y devuelve sugerencias con posición de carácter, por lo que puede subrayar errores en un editor de texto sin enviar datos a un servidor.
-- Corrección de textos administrativos y periodísticos en portugués europeo: la concordancia sujeto-verbo y las contracciones son los errores más frecuentes en este registro, y el modelo los cubre con reglas validadas sobre Europarl.
-- Revisión de correos y comunicaciones profesionales: detecta acentos ausentes, mayúsculas iniciales y palabras duplicadas, que son los fallos más habituales en escritura rápida.
-- Pretratamiento de corpus para PLN: al no parafrasear y aplicar solo ediciones locales, es adecuado para normalizar texto antes de alimentar pipelines de análisis o traducción sin alterar el contenido semántico.
-- Herramientas de aprendizaje de portugués europeo: las sugerencias explican el cambio (original frente a reemplazo), lo que permite mostrar al estudiante la forma correcta de concordancia o de contracción.
-- Edición en dispositivos con recursos limitados: el formato ONNX fp32 y la ausencia de dependencia de GPU permiten desplegarlo en portátiles, entornos de escritorio o aplicaciones web del lado del cliente.
-- Filtrado de calidad en plataformas de contenido generado por usuarios: puede marcar errores gramaticales frecuentes en portugués europeo antes de la publicación, con bajo coste computacional.
+- Asistente de escritura integrado en el navegador o en el editor: el modelo se ejecuta en CPU vía ONNX Runtime y devuelve sugerencias con posición de carácter, lo que permite subrayar el error y ofrecer el reemplazo sin enviar el texto a un servidor.
+- Corrección de textos administrativos y académicos en portugués europeo: al estar entrenado con Europarl y Wikipedia, maneja registro formal, concordancia y acentuación en documentos largos procesados frase a frase.
+- Revisión de contenido editorial portugués: distingue y respeta las grafías anteriores y posteriores al Acuerdo Ortográfico de 1990 (`acção`/`ação`, `objectivo`/`objetivo`), útil en publicaciones con normas de estilo propias.
+- Normalización de textos de usuarios en formularios y chats: corrige errores de registro coloquial en preguntas e imperativos y concordancia laxa sin reescribir ni parafrasear el mensaje original.
+- Herramienta de línea de comandos para desarrolladores: `python quickstart.py "A casa são muito bonito."` imprime cada paso del proceso, útil para depurar pipelines de corrección o generar conjuntos de datos corregidos.
+- Filtrado previo en pipelines de anotación lingüística: la detección de errores y las etiquetas de edición permiten marcar frases sospechosas antes de un procesamiento posterior.
+- Aplicaciones de privacidad estricta: al ser on-device y de código abierto bajo Apache 2.0, encaja en entornos donde no se permite enviar texto a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo se distribuye como ONNX fp32 y está diseñado para ejecutarse sin GPU con ONNX Runtime.
-- VRAM estimada: no aplica en el caso de uso previsto (CPU); en GPU, el encoder BERT base en fp32 ocupa aproximadamente 0,4-0,5 GB, aunque no se documenta un despliegue en GPU.
-- GPU recomendadas: no disponibles; el modelo no requiere GPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~1 GB de memoria si se quisiera ejecutar en GPU, aunque el diseño es para CPU.
-- Opciones de despliegue: ONNX Runtime (documentado en la model card con `quickstart.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en CPU: el modelo se exporta a ONNX fp32 precisamente para ejecutarse en CPU sin GPU.
+- VRAM estimada: no aplica en el modo CPU previsto; el repositorio ocupa 0,9 GB en disco.
+- GPU recomendadas: no disponibles; no se documenta uso de GPU.
+- Cabe en consumer GPU: no disponible (el diseño apunta a CPU).
+- Opciones de despliegue: ONNX Runtime (`pip install onnxruntime tokenizers huggingface_hub`), con el script `quickstart.py` incluido en el repositorio; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Variante | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `proofbird/gector-bert-pt-pt` | no disponible (~110 M encoder) | no disponible | GEC pt-PT, ONNX CPU | Apache 2.0 | Hugging Face |
-| `proofbird/gector-bert-pt-br` | no disponible | no disponible | GEC pt-BR | no disponible en la información | Hugging Face |
-| Modelos GECToR originales (inglés) | ~110 M (BERT base) | 512 tokens | GEC en inglés | MIT (repo original) | GitHub / Hugging Face |
+| `proofbird/gector-bert-pt-pt` | Portugués europeo | no disponible | no disponible | Apache 2.0 | Hugging Face (ONNX fp32) |
+| `proofbird/gector-bert-pt-br` | Portugués brasileño | no disponible | no disponible | no disponible | Hugging Face |
+| `neuralmind/bert-base-portuguese-cased` | Portugués (BR) | no disponible | no disponible | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de estos modelos entre sí.
+El modelo brasileño `gector-bert-pt-br` es el equivalente del mismo autor para portugués de Brasil; el modelo base BERTimbau es el encoder sobre el que se construye y no es un corrector gramatical por sí mismo.
 
 ## Limitaciones y advertencias
 
-- Solo propone ediciones locales: no reescribe ni parafrasea, por lo que no corrige errores que requieran reestructurar la frase.
-- Entrenado exclusivamente con datos sintéticos: la distribución de errores cubierta depende de las reglas escritas a mano y puede no reflejar errores reales poco frecuentes.
-- El encoder base se preentrenó con texto brasileño; la señal europea proviene solo del ajuste fino, lo que puede dejar lagunas en usos muy marcados del portugués de Portugal.
-- No modifica el portugués de Brasil (`fato`, `ônibus`, `está estudando`): si se usa sobre texto brasileño, no corrige sus convenciones.
-- Riesgo de falsos positivos en construcciones ambiguas, aunque el entrenamiento incluyó comprobaciones de consistencia y un 10% de frases limpias.
-- No soporta tool calling, agentes, visión ni audio; su ámbito es la corrección gramatical de token.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se publica como instantánea de la app de Proofbird y las versiones se gestionan por etiquetas (`v2.2.1`); conviene fijar la revisión en producción.
-- No se documentan límites de longitud de contexto ni comportamiento con textos muy largos.
+- Retraining planificado: una comprobación más amplia sobre texto no visto mostró que esta versión falla en confusiones de palabras pequeñas no vistas en entrenamiento: cuantificadores, demostrativos o posesivos que no concuerdan con su nombre, preposiciones unidas al artículo equivocado (`no`/`na`, `do`/`da`, `pelo`/`pela`, `ao`/`à`, `num`/`numa`), `há` escrito por `a` y `é` escrito por `e`.
+- También maneja peor de lo debido una palabra escrita dos veces al inicio de frase (`O o`).
+- Entrenamiento exclusivamente sintético: los errores provienen de reglas escritas a mano, por lo que los fenómenos no cubiertos por esas reglas quedan fuera del alcance del modelo.
+- Solo propone ediciones locales; no reescribe ni parafrasea, por lo que no corrige problemas de estilo o estructura de discurso.
+- Diseñado para portugués europeo: deja intacta la ortografía y usos brasileños en lugar de cambiarlos, lo que puede ser una limitación si se espera normalización hacia otra variante.
+- El encoder base fue preentrenado con texto brasileño; la señal europea depende del ajuste fino.
+- Licencia Apache 2.0: permite uso comercial con atribución, sin restricciones adicionales documentadas.
+- No se han publicado métricas de evaluación (precisión, recall, F1) en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/proofbird/gector-bert-pt-pt
-- Versión fijada v2.2.1: https://huggingface.co/proofbird/gector-bert-pt-pt/tree/v2.2.1
+- Hugging Face: https://huggingface.co/proofbird/gector-bert-pt-pt
+- Versión fijada v2.2.2: https://huggingface.co/proofbird/gector-bert-pt-pt/tree/v2.2.2
 - Modelo hermano para portugués de Brasil: https://huggingface.co/proofbird/gector-bert-pt-br
-- Aplicación Proofbird: https://proofbird.app
 - Modelo base BERTimbau: https://huggingface.co/neuralmind/bert-base-portuguese-cased
-- Dataset Wikipedia en portugués: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset de entrenamiento: https://huggingface.co/datasets/wikimedia/wikipedia
+- Aplicación Proofbird: https://proofbird.app
 - Tatoeba: https://tatoeba.org
-- Cuaderno de inicio rápido (Colab): https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-pt-pt/blob/main/quickstart.ipynb
+- Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-pt-pt/blob/main/quickstart.ipynb

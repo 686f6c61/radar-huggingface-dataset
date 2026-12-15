@@ -5,7 +5,7 @@
   "author": "llamaindex",
   "url": "https://huggingface.co/llamaindex/OCRia-nano-1",
   "created_at": "2026-11-03T21:44:40.000Z",
-  "updated_at": "2026-12-10T17:08:56.000Z",
+  "updated_at": "2026-12-14T18:08:45.000Z",
   "license": "ocria-nano-license",
   "license_family": "unknown",
   "pipeline_tag": "image-to-text",
@@ -30,13 +30,13 @@
     "license:other",
     "region:us"
   ],
-  "likes": 712,
-  "downloads_30d": 49857,
+  "likes": 755,
+  "downloads_30d": 55372,
   "trending_score": 38.5,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 135220927,
-  "storage_human": "135 MB",
+  "storage_bytes": 156540216,
+  "storage_human": "157 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -51,5 +51,31 @@
   "renamed_to": "llamaindex/OCRia-nano",
   "renamed_at": "2026-12-08T09:45:05.374Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "LlamaIndex – Turn documents into AI-ready context",
+      "url": "https://www.llamaindex.ai/",
+      "snippet": "Turn documents into AI-ready context LlamaIndex is an applied AI lab pioneering the frontier in price-performance for document …Read more"
+    },
+    {
+      "title": "LlamaIndex Framework, by the makers of LlamaParse",
+      "url": "https://developers.llamaindex.ai/python/framework/",
+      "snippet": "LlamaIndex is the company behind LlamaParse, the document parsing platform for AI agents. The LlamaIndex framework is our …Read more"
+    },
+    {
+      "title": "LlamaIndex - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/LlamaIndex",
+      "snippet": "LlamaIndex specializes in agentic optical character recognition (OCR) and document intelligence infrastructure, developing tools and …Read more"
+    },
+    {
+      "title": "LlamaParse platform – LlamaIndex",
+      "url": "https://www.llamaindex.ai/llamaparse",
+      "snippet": "“When we tested 10 different solutions … LlamaIndex came out on top.” Joshua Carter, Principal AI Product Manager All customer …Read more"
+    },
+    {
+      "title": "Qu’est-ce que LlamaIndex - IBM",
+      "url": "https://www.ibm.com/fr-fr/think/topics/llamaindex",
+      "snippet": "LlamaIndex est un cadre d’harmonisation des données open source pour la production d’applications de grands modèles de langage …Read more"
+    }
+  ]
 }

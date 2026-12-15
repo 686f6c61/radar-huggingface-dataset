@@ -5,7 +5,7 @@
   "author": "msvishnu",
   "url": "https://huggingface.co/msvishnu/ettin-setnet-48m",
   "created_at": "2026-12-03T17:38:06.000Z",
-  "updated_at": "2026-12-05T18:43:00.000Z",
+  "updated_at": "2026-12-15T03:14:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "pytorch",
+    "onnx",
     "safetensors",
     "decision-model",
     "decision-index",
@@ -27,15 +28,16 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 61,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": 48009335,
   "parameters_human": "48.0M",
-  "storage_bytes": 192055164,
-  "storage_human": "192 MB",
+  "storage_bytes": 289232459,
+  "storage_human": "289 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

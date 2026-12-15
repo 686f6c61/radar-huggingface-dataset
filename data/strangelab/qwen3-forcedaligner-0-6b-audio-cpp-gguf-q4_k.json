@@ -1,0 +1,163 @@
+{
+  "schema": 2,
+  "id": "strangelab/Qwen3-ForcedAligner-0.6B-audio.cpp-GGUF-Q4_K",
+  "slug": "strangelab-qwen3-forcedaligner-0-6b-audio-cpp-gguf-q4_k",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Qwen3-ForcedAligner-0.6B-audio.cpp-GGUF-Q4_K",
+  "created_at": "2026-12-15T17:28:49.000Z",
+  "updated_at": "2026-12-15T17:44:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "audio.cpp",
+  "languages": [
+    "en",
+    "ja",
+    "ko"
+  ],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "qwen3",
+    "q4_k",
+    "forced-alignment",
+    "word-timestamps",
+    "subtitles",
+    "offline",
+    "audio",
+    "automatic-speech-recognition",
+    "en",
+    "ja",
+    "ko",
+    "base_model:Qwen/Qwen3-ForcedAligner-0.6B",
+    "base_model:quantized:Qwen/Qwen3-ForcedAligner-0.6B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 763885600,
+  "storage_human": "764 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-ForcedAligner-0.6B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "Q4_K package (bytes)",
+      "value": 763885600
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "Q8_0 package (bytes)",
+      "value": 1142622368
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "Download saved versus stock (%)",
+      "value": 33.15
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "ICSI Q8 within 50 ms (of 576)",
+      "value": 349
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "ICSI Q8 over 200 ms or missing (of 576)",
+      "value": 37
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "ICSI Q8 positive intervals inside audio (of 288)",
+      "value": 287
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "ICSI Q4 within 50 ms (of 576)",
+      "value": 349
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "ICSI Q4 over 200 ms or missing (of 576)",
+      "value": 32
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "ICSI Q4 positive intervals inside audio (of 288)",
+      "value": 288
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "AMI Q8 within 50 ms (of 496)",
+      "value": 383
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "AMI Q8 over 200 ms or missing (of 496)",
+      "value": 30
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "AMI Q8 positive intervals inside audio (of 248)",
+      "value": 247
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "AMI Q4 within 50 ms (of 496)",
+      "value": 385
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "AMI Q4 over 200 ms or missing (of 496)",
+      "value": 31
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "AMI Q4 positive intervals inside audio (of 248)",
+      "value": 247
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "Japanese units matching Q8 on 5 clips (of 138)",
+      "value": 138
+    },
+    {
+      "task": "Forced alignment with supplied text",
+      "dataset": "ICSI room (36 excerpts) and AMI headset (31 excerpts), 8 English words each. FLEURS ja/ko segmentation only. Apple M4 CPU.",
+      "metric": "Korean units matching Q8 on 5 clips (of 102)",
+      "value": 102
+    }
+  ],
+  "sources": []
+}

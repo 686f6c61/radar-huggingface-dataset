@@ -5,7 +5,7 @@
   "author": "sharah",
   "url": "https://huggingface.co/sharah/local-reference-assistant",
   "created_at": "2026-12-15T08:09:47.000Z",
-  "updated_at": "2026-12-15T08:12:11.000Z",
+  "updated_at": "2026-12-15T14:46:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "altslate/english-grammar-corrector-base",
+  "slug": "altslate-english-grammar-corrector-base",
+  "author": "altslate",
+  "url": "https://huggingface.co/altslate/english-grammar-corrector-base",
+  "created_at": "2026-12-15T15:46:32.000Z",
+  "updated_at": "2026-12-15T15:48:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "t5",
+    "grammar-correction",
+    "gec",
+    "text2text-generation",
+    "en",
+    "base_model:google/flan-t5-base",
+    "base_model:finetune:google/flan-t5-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 247577856,
+  "parameters_human": "247.6M",
+  "storage_bytes": 990345064,
+  "storage_human": "990 MB",
+  "context_length": null,
+  "base_model": "google/flan-t5-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

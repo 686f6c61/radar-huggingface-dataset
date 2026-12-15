@@ -2,84 +2,91 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Flashbang es un repositorio de distribución de pesos cuantizados del modelo DeepSeek-V4.1-Flash-1017, empaquetados específicamente para el motor de inferencia Flashbang. No se trata de un modelo entrenado desde cero ni de un fine-tuning con datos nuevos: el autor, StuartRiffle, publica los bytes de tensor de los GGUF cuantizados existentes (procedentes de ISTA-DASLab y unsloth) dentro de archivos ZIP sin compresión, junto con la capa MTP (el drafter DSpark de DeepSeek), el codificador de visión, el tokenizer y la plantilla de chat. El objetivo es que la aplicación Flashbang pueda descargar estos paquetes de forma directa y verificable mediante torrents cuyo web seed es este mismo repositorio.
+DeepSeek-V4.1-Flash-1017-Flashbang es un paquete de pesos cuantizados del modelo DeepSeek-V4.1-Flash-1017 de DeepSeek, empaquetado por StuartRiffle especificamente para el motor de inferencia Flashbang, un servidor local compatible con la API de OpenAI disenado para maximizar el throughput con muchos agentes concurrentes sobre GPUs NVIDIA. No se trata de un GGUF estandar: cada paquete es un ZIP sin compresion que contiene los bytes de los tensores del GGUF original, la capa MTP (un drafter DSpark en Q2_K), el codificador de vision, el tokenizador y la plantilla de chat.
 
-El modelo subyacente, DeepSeek-V4.1-Flash-1017, es un modelo multimodal de DeepSeek que, por el tamaño del repositorio (257,8 GB) y la presencia de un codificador de visión y una capa MTP de decodificación especulativa, se sitúa en la categoría de modelos de gran escala con capacidades de razonamiento y visión. La ficha del repositorio no aporta, sin embargo, especificaciones detalladas del modelo base: ni número de parámetros, ni longitud de contexto, ni composición del dataset de entrenamiento.
-
-La relevancia de este repositorio es logística más que algorítmica: facilita el despliegue de un modelo grande en el motor Flashbang con tres niveles de cuantización (Q2, Q3 y Q4) y distribución P2P. Para desarrolladores que ya utilicen Flashbang, es un canal de obtención de pesos; para el resto, conviene acudir directamente a los repositorios de origen del modelo base y de los GGUF.
+El paquete es relevante porque ofrece tres niveles de cuantizacion (Q2, Q3 y Q4) que reempaquetan cuantizaciones GGUF ya existentes de ISTA-DASLab y unsloth, y anade de forma opcional una ablacion comunitaria (AtomicChat) que elimina la direccion de rechazo del modelo. Su tamano de repositorio es de 2300,7 GB, coherente con pesos de un modelo de gran escala en varios niveles de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash-1017; incluye capa MTP DSpark y codificador de visión) |
+| Arquitectura | no disponible (el modelo base es DeepSeek-V4.1-Flash-1017; el paquete incluye capa MTP/DSpark drafter) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2 (IQ2_XXS), Q3 (UD-IQ3_S), Q4 (UD-Q4_K_XL) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF empaquetado en ZIP sin compresión (.flashbang.zip), con .torrent asociado |
+| Formato de pesos | Paquete propietario Flashbang (.flashbang.zip, ZIP sin compresion con tensores GGUF, drafter, encoder de vision, tokenizer y chat template) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base DeepSeek-V4.1-Flash-1017 en la documentación proporcionada. La model card del repositorio únicamente indica que los paquetes incluyen la capa MTP (Multi-Token Prediction) de DeepSeek, identificada como su drafter DSpark y marcada como "not run yet", lo que sugiere que la decodificación especulativa está prevista pero no activada en el momento de la publicación. También se incluye un codificador de visión, lo que confirma que el modelo base es multimodal.
+No se dispone de informacion sobre la arquitectura interna del modelo base DeepSeek-V4.1-Flash-1017 en la documentacion proporcionada. El paquete Flashbang incluye la capa MTP (Multi-Token Prediction) como drafter DSpark en Q2_K, lo que sugiere decodificacion especulativa para acelerar la generacion. Tambien incorpora un codificador de vision, lo que indica capacidades multimodales de entrada de imagen.
 
-Respecto al entrenamiento, no hay datos sobre número de tokens, composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Este repositorio no entrena ni modifica pesos: se limita a reempaquetar los GGUF cuantizados de ISTA-DASLab (Q2, cuantización GSQ-RCO-IQ2_XXS) y de unsloth (Q3 y Q4, cuantizaciones UD-IQ3_S y UD-Q4_K_XL). La innovación técnica del paquete es el formato de distribución: ZIP sin compresión con los bytes de tensor tal cual, lo que permite acceso aleatorio y verificación por torrent con el repositorio como web seed.
+Las cuantizaciones reempaquetadas proceden de ISTA-DASLab (Q2, GSQ-RCO-IQ2_XXS) y unsloth (Q3 UD-IQ3_S y Q4 UD-Q4_K_XL). No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
+
+La ablacion opcional de AtomicChat proyecta fuera la direccion de rechazo de la salida de atencion de cada capa, del experto compartido y de los valores Engram, dejando intactos los expertos enrutados. Segun la model card, con la ablacion activada el modelo Q2 rechazo 6 de 100 peticiones daninas del split de test de mlabonne/harmful_behaviors (thinking desactivado), frente a 97 rechazos con la ablacion desactivada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base DeepSeek-V4.1-Flash-1017; no se detallan en la model card.
-- Procesamiento de visión: el paquete incluye el codificador de visión del modelo base, por lo que se espera soporte de entrada de imágenes.
-- Decodificación especulativa: incluye la capa MTP DSpark, aunque la model card indica que aún no se ejecuta.
-- Tokenizer y plantilla de chat incluidas en el paquete, necesarias para la inferencia con Flashbang.
-- Tool calling, function calling y comportamiento agente: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking u otras capacidades especiales: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento (el modelo base pertenece a la familia DeepSeek).
+- Capacidades multimodales de vision: el paquete incluye el codificador de vision.
+- Decodificacion especulativa mediante capa MTP con drafter DSpark en Q2_K.
+- Modo de razonamiento con etiquetas think (mencionado en la model card al describir la evaluacion con thinking off).
+- Ablacion opcional que elimina los rechazos del modelo (sin guardrails integrados cuando esta activada).
+- Soporte de agentes concurrentes: el motor Flashbang esta disenado para throughput con muchos agentes simultaneos y es compatible con la API de OpenAI.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Despliegue local con Flashbang: el caso de uso principal del repositorio es alimentar la aplicación Flashbang con pesos listos para usar en tres niveles de cuantización, sin necesidad de convertir ni reempaquetar GGUF manualmente.
-- Distribución P2P de pesos en equipos: los archivos .torrent con el repositorio como web seed permiten compartir los paquetes entre varios nodos o investigadores, reduciendo la dependencia de la descarga directa desde Hugging Face.
-- Evaluación de cuantizaciones en hardware limitado: la disponibilidad de Q2, Q3 y Q4 permite comparar la degradación de calidad frente al ahorro de memoria en un mismo entorno de inferencia.
-- Investigación sobre decodificación especulativa: al incluir la capa MTP DSpark, el paquete sirve como base para experimentar con decodificación especulativa una vez que el motor la active.
-- Pruebas de pipelines multimodales: la inclusión del codificador de visión permite validar flujos de imagen a texto con el modelo base en el motor Flashbang.
-- Archivado y replicación de artefactos: el empaquetado ZIP sin compresión con torrent facilita la verificación de integridad y la conservación a largo plazo de los pesos cuantizados.
+- Servidor local compatible con OpenAI para agentes multiples: desplegar el paquete en Flashbang permite exponer un endpoint compatible con la API de OpenAI en GPUs NVIDIA, pensado para cargas con muchos agentes concurrentes gracias al diseno de throughput del motor.
+- Inferencia acelerada con decodificacion especulativa: la capa MTP con drafter DSpark en Q2_K reduce la latencia de generacion en escenarios de produccion donde se necesita throughput alto.
+- Procesamiento de imagenes y texto: el codificador de vision incluido permite tareas que combinan entrada visual con generacion de texto, como descripcion de imagenes o extraccion de informacion de capturas.
+- Entornos con restricciones de VRAM: la cuantizacion Q2 (IQ2_XXS) permite ejecutar el modelo en GPUs con menos memoria que las necesarias para Q4, a costa de precision.
+- Investigacion sobre alineacion y seguridad: la ablacion opcional permite estudiar el comportamiento del modelo sin direccion de rechazo, util en experimentos de interpretabilidad y evaluacion de sesgos.
+- Despliegue de codigo abierto con licencia permisiva: la licencia MIT facilita integrar el paquete en productos comerciales y pipelines internos sin restricciones de copyleft.
+- Evaluacion comparativa de cuantizaciones: los tres niveles Q2, Q3 y Q4 permiten medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo es la evaluacion de rechazos de la model card: con la ablacion desactivada el Q2 rechazo 97 de 100 peticiones daninas; con la ablacion activada, 6 de 100 (thinking desactivado, split de test de mlabonne/harmful_behaviors).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio completo ocupa 257,8 GB y contiene tres cuantizaciones, por lo que el peso individual de cada paquete no se detalla en la model card.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Viabilidad en GPU de consumo: no disponible; depende del tamaño real de cada cuantización, que no se especifica.
-- Opciones de despliegue: motor Flashbang (el destino previsto de estos paquetes); los GGUF de origen (ISTA-DASLab y unsloth) son compatibles con el ecosistema GGUF habitual, aunque este repositorio no lo documenta.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 2300,7 GB en total, lo que corresponde a la suma de los tres paquetes de cuantizacion; cada paquete individual requiere una fraccion de esa cifra.
+- GPU recomendadas: NVIDIA (el motor Flashbang esta disenado para GPUs NVIDIA). Modelos concretos no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: exclusivamente el motor Flashbang (instalador en Windows disponible en su pagina de releases; la aplicacion descarga el paquete desde la pagina de modelos). No es compatible con llama.cpp ni con otros motores que cargan GGUF, porque los paquetes no son GGUFs.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-Flashbang | no disponible | no disponible | MIT | GGUF en ZIP (.flashbang) | Repositorio de distribución para el motor Flashbang |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | no disponible | no disponible | Modelo base original de DeepSeek |
-| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | GGUF (IQ2_XXS) | Origen de la cuantización Q2 |
-| unsloth/DeepSeek-V4.1-Flash-1017-GGUF | no disponible | no disponible | no disponible | GGUF (UD-IQ3_S, UD-Q4_K_XL) | Origen de las cuantizaciones Q3 y Q4 |
+| DeepSeek-V4.1-Flash-1017-Flashbang | no disponible | no disponible | Paquete Flashbang | MIT | Reempaqueta GGUF de ISTA-DASLab y unsloth; solo para Flashbang |
+| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | no disponible | no disponible | GGUF | no disponible | Fuente del Q2 (GSQ-RCO-IQ2_XXS) |
+| unsloth/DeepSeek-V4.1-Flash-1017-GGUF | no disponible | no disponible | GGUF | no disponible | Fuente del Q3 (UD-IQ3_S) y Q4 (UD-Q4_K_XL) |
+| AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GGUF | no disponible | no disponible | GGUF | no disponible | Ablacion comunitaria incluida como edicion opcional |
 
 ## Limitaciones y advertencias
 
-- Este repositorio no es un modelo original: redistribuye pesos cuantizados de terceros, por lo que cualquier limitación del modelo base se hereda íntegramente.
-- La licencia MIT declarada en este repositorio puede no coincidir con la del modelo base; la model card indica que los pesos quedan bajo la licencia del modelo base (LICENSE incluida en el paquete), por lo que conviene verificar las condiciones reales antes de uso comercial.
-- La capa MTP DSpark está incluida pero "not run yet": no debe asumirse que la decodificación especulativa funcione en el estado actual.
-- No hay información sobre sesgos, tasas de alucinación ni rendimiento multilingüe del modelo base en la documentación proporcionada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
-- La ausencia de especificaciones del modelo base (parámetros, contexto, idiomas) impide dimensionar correctamente los requisitos de hardware y evaluar su idoneidad para producción.
-- El uso está condicionado al motor Flashbang; fuera de ese ecosistema, el formato .flashbang.zip no es directamente consumible sin extraer y reconvertir los GGUF.
+- El paquete no es un GGUF estandar: llama.cpp y otros motores no pueden cargarlo. Solo funciona con Flashbang.
+- La ablacion elimina los guardrails integrados cuando esta activada: el modelo responde a la mayoria de peticiones que el modelo stock rechaza (6 rechazos de 100 frente a 97). Debe usarse solo con moderacion propia.
+- La ablacion esta desactivada por defecto y requiere Flashbang posterior a la version 0.11.0.
+- Los datos de arquitectura, parametros, contexto, idiomas y benchmarks del modelo base no estan disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no disponible de forma especifica; aplica el comportamiento generico de modelos de lenguaje.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: MIT, permisiva para uso comercial; los pesos subyacentes heredan la licencia del modelo base.
+- El repositorio es muy grande (2300,7 GB), lo que puede dificultar su descarga y almacenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/StuartRiffle/DeepSeek-V4.1-Flash-1017-Flashbang
+- Hugging Face: https://huggingface.co/StuartRiffle/DeepSeek-V4.1-Flash-1017-Flashbang
+- Repositorio Flashbang: https://github.com/StuartRiffle/Flashbang
+- Pagina de releases de Flashbang: https://github.com/StuartRiffle/Flashbang/releases
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- GGUF de origen Q2 (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
-- GGUF de origen Q3 y Q4 (unsloth): https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+- Cuantizacion Q2 (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
+- Cuantizaciones Q3/Q4 (unsloth): https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+- Ablacion (AtomicChat): https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GGUF
+- Dataset de evaluacion de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors

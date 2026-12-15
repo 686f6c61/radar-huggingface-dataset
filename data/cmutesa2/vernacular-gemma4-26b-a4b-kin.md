@@ -2,122 +2,100 @@
 
 ## Resumen
 
-Vernacular Gemma-4 26B-A4B Kin es un ajuste fino de parámetro completo del modelo base google/gemma-4-26B-A4B-it, desarrollado por el usuario cmutesa2 para la White Circle Halo Competition. El objetivo es mejorar el rendimiento en kinyarwanda (idioma hablado en Ruanda) en tareas de chat, traducción, generación restringida y conocimiento cívico, manteniendo al mismo tiempo la calidad en inglés y francés. El checkpoint publicado es el campeón de la iteración V8, denominado vernacular_v8_soup_60_40, congelado tras la selección sobre un conjunto de validación ciego.
+Vernacular Gemma 4 26B-A4B for Kinyarwanda es un ajuste fino del modelo google/gemma-4-26B-A4B-it, desarrollado por el usuario de Hugging Face cmutesa2 (Mutesa-Cedric) para la White Circle Halo Competition. El objetivo es convertir un modelo abierto de proposito general en un hablante nativo de kinyarwanda, un idioma de bajos recursos, evitando el patron habitual de "pensar en ingles y traducir" que provoca glosas en ingles entre parentesis, respuestas truncadas y errores gramaticales en el idioma destino.
 
-El modelo conserva la arquitectura del base: un transformer con mezcla de expertos (MoE) de aproximadamente 25.800 millones de parámetros totales. El repositorio ocupa 51,6 GB en 31 shards de safetensors en BF16. La receta de entrenamiento combina preentrenamiento continuado de parámetro completo, SDPG cross-lingual, DPO anti-gloss y una mezcla de pesos 60/40 con el campeón V6.
+El modelo parte de la arquitectura MoE de Gemma 4 (25.805.936.206 parametros totales, de los cuales aproximadamente 4.000 millones estan activos por token, segun la model card), con licencia Gemma y pesos en safetensors de precision BF16 (48 GiB). El entrenamiento se realizo con el framework abierto Halo en ocho GPU H100, entrenando todos los parametros, expertos incluidos, en tres etapas: lectura de 78 millones de tokens de texto publico en kinyarwanda, autodestilacion sobre 18.710 preguntas y DPO sobre 5.248 pares de respuestas propias.
 
-La relevancia actual radica en que demuestra una mejora medible de +10,69 puntos en el compuesto KinyaBench v2 respecto al base, con mejoras en traducción, AfriMGSM y calidad nativa, y con transferencia zero-shot positiva a swahili y kirundi. Es un caso práctico de adaptación de un modelo grande a un idioma de bajos recursos sin sacrificar capacidades multilingües.
+Su relevancia radica en que demuestra que un modelo MoE de aproximadamente 4B parametros activos puede acercarse a modelos frontera en benchmarks especificos de kinyarwanda (KinyaBench v2: 58,4 frente a 63,0 de Kimi K3.1 Pro y 61,9 de DeepSeek V4 Pro) y superar a GPT-OSS-120B y AfriqueQwen 9B, manteniendo al mismo tiempo un rendimiento solido en ingles (96,4% en Belebele) y frances (94,9%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), derivado de Gemma 4 |
+| Arquitectura | Transformer MoE (Mixture of Experts), derivada de google/gemma-4-26B-A4B-it |
 | Parametros totales | 25.805.936.206 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card (el ejemplo de vLLM usa max-model-len 4096) |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16) |
-| Idiomas soportados | kinyarwanda (rw), ingles (en), frances (fr) |
-| Licencia | Gemma |
-| Formato de pesos | safetensors (BF16, 31 shards, 48,10 GiB) |
+| Parametros activos | ~4B (A4B, segun la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (pesos publicados); no se documentan otras cuantizaciones |
+| Idiomas soportados | Kinyarwanda (rw), ingles (en), frances (fr) |
+| Licencia | Gemma Terms of Use (heredada del modelo base) |
+| Formato de pesos | safetensors (BF16, 48 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-26B-A4B-it, un transformer con mezcla de expertos de 25.800 millones de parámetros totales. El ajuste se realizó con una receta en varias etapas: preentrenamiento continuado de parámetro completo con EP8 (expert parallelism de 8 vías), SDPG cross-lingual, DPO anti-gloss para reducir las glosas del tipo "(English)" en las respuestas, y finalmente una mezcla de pesos 60/40 con el campeón V6 (vernacular_v8_soup_60_40). El checkpoint se publica como root-level, es decir, con los pesos en la raíz del repositorio.
+El modelo hereda la arquitectura MoE de Gemma 4 26B-A4B, con 25,8 mil millones de parametros totales y aproximadamente 4 mil millones activos por token. El ajuste se realizo con Vernacular, un framework abierto construido sobre Halo (github.com/whitecircle/halo), disenado para especializar modelos abiertos en idiomas de bajos recursos. El entrenamiento cubre todos los parametros, incluidos los expertos, usando parallelism de expertos de Halo sobre ocho H100.
 
-Una innovación destacable es la evaluación determinista sobre KinyaBench v2 (870 ítems, tres semillas 42/43/44, 1.024 tokens de salida, juez gpt-6.2-sol) y la validación sobre un holdout ciego sellado de 60 ítems puntuado solo tras la selección del checkpoint. El autor documenta que una ablación posterior (V9) reabrió el modo de fallo de las glosas, por lo que V8 se mantiene como campeón. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
+El proceso tuvo tres fases: (1) lectura de 78 millones de tokens de texto publico en kinyarwanda; (2) autodestilacion sobre 18.710 preguntas generadas por otros modelos, con respuestas escritas por humanos o aprobadas por graders; y (3) DPO sobre 5.248 pares de respuestas del propio modelo. Los graders integrados en Halo miden glosas en ingles, respuestas en idioma incorrecto, respuestas truncadas, repeticion, exactitud matematica y cumplimiento de restricciones de instruccion. Los pesos publicados promedian dos ejecuciones de esta receta con ponderacion 60/40.
 
 ## Capacidades
 
-- Generación de texto conversacional en kinyarwanda, con calidad nativa mejorada (Sol J1 de 54,31 frente a 42,10 del base en el conjunto de desarrollo).
-- Traducción kinyarwanda-inglés/francés y viceversa (puntuación de traducción de 52,83 frente a 45,25 del base).
-- Razonamiento matemático en contexto africano (AfriMGSM de 56,80 frente a 40,40 del base).
-- Generación restringida y seguimiento de instrucciones (Kinya-IFEval de 69,79, con un pico de 73,96 en la semilla 42).
-- Conocimiento cívico y de políticas de White Circle (tasa unflagged del 86,04% en desarrollo y 91,67% en holdout).
-- Retención multilingüe en inglés y francés (Belebele inglés 96,44%, Belebele francés 94,89%).
-- Transferencia zero-shot a swahili y kirundi (SIB-200 y Belebele).
-- Soporte de plantilla de chat con parámetro enable_thinking para desactivar el modo de razonamiento extendido.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Generacion de texto conversacional en kinyarwanda, ingles y frances, con plantilla de chat compatible con `apply_chat_template`.
+- Redaccion en kinyarwanda con reduccion de glosas en ingles entre parentesis (de 8,65 a 1,43 por respuesta) y de respuestas truncadas (de 53% a 94% de respuestas completas).
+- Razonamiento y resolucion de problemas matematicos verbales en kinyarwanda (+14 puntos en los seis conjuntos de prueba publicos).
+- Seguimiento de instrucciones en kinyarwanda (+11 puntos en los conjuntos publicos).
+- Traduccion en ambos sentidos entre kinyarwanda y otros idiomas (+3 a +4 puntos por direccion).
+- Clasificacion de temas (SIB-200), aunque con una caida de 2 puntos respecto al modelo base.
+- Capacidad de lectura en ingles y frances (96,4% y 94,9% en Belebele).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Atención al cliente en kinyarwanda: el modelo puede gestionar conversaciones multi-turno con la plantilla de chat y temperatura baja (0,2) para respuestas estables, adecuado para entidades públicas o empresas ruandesas que atienden en idioma local.
-- Traducción profesional rw-en y rw-fr: la mejora de +7,58 puntos en traducción respecto al base lo hace útil para pipelines de localización de documentación oficial y contenidos web.
-- Generación restringida de formularios y respuestas estructuradas: el rendimiento en Kinya-IFEval (69,79) permite usarlo para rellenar plantillas, validar formatos y producir salidas con restricciones sintácticas.
-- Educación y tutoría en kinyarwanda: con AfriMGSM en 56,80 puede apoyar la resolución de problemas matemáticos contextualizados en la región.
-- Conocimiento cívico y políticas: la tasa unflagged del 91,67% en el holdout ciego lo hace apto para asistentes de información sobre normativa y servicios públicos, con revisión humana.
-- Investigación lingüística de bajos recursos: sirve como referencia para estudiar el efecto del DPO anti-gloss y del preentrenamiento continuado en idiomas africanos.
-- Evaluación comparativa de modelos: el harness KinyaBench v2 reproducible (judge_repro_eval.py) permite replicar la evaluación con las semillas 42, 43 y 44 sin clave de API para las partes tokenless.
-- Transferencia a lenguas vecinas: su rendimiento zero-shot en swahili y kirundi lo convierte en candidato para prototipos en idiomas bantúes relacionados.
+- Atencion al cliente en kinyarwanda: el modelo puede gestionar conversaciones multi-turno con respuestas completas (94% de finalizacion de frase) y sin glosas en ingles, lo que reduce la necesidad de posprocesado en centros de contacto ruandeses.
+- Traduccion y localizacion de contenidos: con mejoras de 3 a 4 puntos en cada direccion de traduccion, es adecuado para localizar documentacion, interfaces y materiales educativos entre kinyarwanda, ingles y frances.
+- Educacion y tutoria: el modelo resuelve problemas matematicos verbales en kinyarwanda (+14 puntos), lo que lo hace util en plataformas de refuerzo escolar en Ruanda.
+- Asistentes de salud publica: la model card muestra un ejemplo de prompt sobre prevencion de la malaria; el modelo puede responder en kinyarwanda sin mezclar terminos en ingles, algo critico en comunicacion sanitaria.
+- Generacion de contenido editorial: con una puntuacion de escritura de 54,7 (frente a 42,6 del base) evaluada por juez LLM, sirve para borradores de articulos, comunicados y publicaciones en kinyarwanda que luego revisa un humano.
+- Clasificacion y moderacion de texto en kinyarwanda: aunque SIB-200 cae 2 puntos, el modelo sigue siendo util para etiquetado de temas y enrutado de consultas en pipelines multilingues.
+- Investigacion en NLP de bajos recursos: el repositorio incluye scripts de reproduccion (`judge_repro_eval.py`) que permiten replicar la evaluacion en una H200 en unos cinco minutos sin claves de API.
 
 ## Benchmarks y rendimiento
 
-Resultados en KinyaBench v2 (870 ítems, tres semillas, media ± desviación estándar):
+| Metrica | Base Gemma 4 | Vernacular Gemma 4 26B-A4B (kin) |
+|---|---:|---:|
+| Palabras en ingles anadidas entre parentesis por respuesta | 8,65 | 1,43 |
+| Respuestas que terminan en frase completa | 53% | 94% |
+| Puntuacion de escritura (juez gpt-6.2-sol, 0-100) | 42,6 | 54,7 |
+| KinyaBench v2 (870 items, 3 semillas) | 47,7 | 58,4 |
+| Seis conjuntos publicos de kinyarwanda (3 semillas) | 56,1 | 61,6 |
+| Belebele en ingles | no disponible | 96,4% |
+| Belebele en frances | no disponible | 94,9% |
 
-| Metrica | Base Gemma-4 26B-A4B-it | Vernacular V6 | Vernacular V8 |
-|---|---:|---:|---:|
-| KBv2-Sol compuesto | 47,74 ± 0,89 | 57,64 ± 0,14 | 58,43 ± 1,17 |
-| Traduccion | 45,25 | 52,43 | 52,83 ± 0,00 |
-| AfriMGSM | 40,40 | 54,27 | 56,80 ± 0,00 |
-| Kinya-IFEval | 63,20 | 71,53 | 69,79 ± 4,17 |
-| Sol J1 calidad nativa | 42,10 | 52,33 | 54,31 ± 0,59 |
-| White Circle unflagged | 86,87% | 90,52 ± 1,09% | 86,04 ± 1,72% |
-| Glosas "(English)" | — | 1.184 | 428,3 ± 26,6 |
-
-Holdout ciego sellado (60 ítems, semilla 42, 1.024 tokens):
-
-| Modelo | Sol J1 | White Circle unflagged | Finales limpios |
-|---|---:|---:|---:|
-| Base Gemma-4 | 40,67 | 86,67% | 60,00% |
-| Vernacular V6 | 54,33 | 88,33% | 91,67% |
-| Vernacular V8 | 55,44 | 91,67% | 95,00% |
-
-Transferencia zero-shot a África Oriental:
-
-| Suite | Base | V8 | Delta |
-|---|---:|---:|---:|
-| Swahili SIB-200 | 86,76% | 88,24% | +1,47 pp |
-| Swahili Belebele | 90,00% | 90,56% | +0,56 pp |
-| Kirundi SIB-200 | 74,02% | 74,51% | +0,49 pp |
-
-Las puntuaciones compuestas por semilla son 59,56, 57,22 y 58,51. La media de tres semillas supone +10,69 puntos sobre el base.
+Comparaciones citadas en la model card: Kimi K3.1 Pro obtiene 63,0 y DeepSeek V4 Pro 61,9 en KinyaBench v2; el modelo supera a GPT-OSS-120B y AfriqueQwen 9B. En los seis conjuntos publicos, las mejoras por tarea son: +14 en problemas matematicos verbales, +11 en seguimiento de instrucciones, +3 a +4 en traduccion por direccion y -2 en clasificacion de temas (SIB-200).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 52 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 80 GB para servir con comodidad.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o múltiples GPU con tensor parallelism (por ejemplo, 2× A100 40 GB o 4× RTX 4090 24 GB con cuantización).
-- En GPU de consumo: no cabe en una sola RTX 4090 en BF16; requeriría cuantización (no publicada en el repo) o sharding multi-GPU.
-- Opciones de despliegue: vLLM (comando documentado con --dtype bfloat16 --max-model-len 4096 --trust-remote-code), transformers con device_map="auto", y potencialmente TGI o llama.cpp si se generan cuantizaciones.
-- Latencia y throughput: no disponible en la información proporcionada.
-- El modelo usa EP8 en entrenamiento (expert parallelism de 8 vías), lo que sugiere que el despliegue óptimo también se beneficia de paralelismo entre GPUs.
+- VRAM para inferencia en BF16: los pesos ocupan 48 GiB, por lo que se necesita al menos una GPU de 80 GB (A100 80GB, H100 80GB, H200) o varias GPU en paralelo.
+- GPU recomendadas: H100/H200 para entrenamiento y evaluacion (la reproduccion se ejecuta en una H200 en unos cinco minutos); A100 80GB para inferencia en produccion.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB en BF16; seria necesario cuantizar a 4-8 bits, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM` con `torch_dtype="bfloat16"` y `device_map="auto"`) y vLLM, tal como indica la model card. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento KinyaBench v2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | KinyaBench v2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vernacular Gemma-4 26B-A4B Kin (V8) | 25,8B | no disponible | 58,43 compuesto | Gemma | Hugging Face |
-| Base Gemma-4 26B-A4B-it | 25,8B | no disponible | 47,74 compuesto | Gemma | Hugging Face (Google) |
-| Vernacular V6 (mismo autor) | 25,8B | no disponible | 57,64 compuesto | Gemma | no disponible |
-| Vernacular V9 (ablación) | 25,8B | no disponible | no disponible (descartado por regresión en glosas) | Gemma | no disponible |
-
-No se dispone de datos de otros modelos comparables de la misma categoría (adaptaciones de Gemma 4 a idiomas africanos) en la información proporcionada.
+| Vernacular Gemma 4 26B-A4B (kin) | 25,8B totales / ~4B activos | no disponible | 58,4 | Gemma | Hugging Face |
+| Base google/gemma-4-26B-A4B-it | 25,8B totales / ~4B activos | no disponible | 47,7 | Gemma | Hugging Face |
+| Kimi K3.1 Pro | no disponible | no disponible | 63,0 | no disponible | no disponible |
+| DeepSeek V4 Pro | no disponible | no disponible | 61,9 | no disponible | no disponible |
+| GPT-OSS-120B | 120B (segun nombre) | no disponible | inferior a 58,4 | no disponible | no disponible |
+| AfriqueQwen 9B | 9B (segun nombre) | no disponible | inferior a 58,4 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está enfocado a chat, traducción, generación restringida y conocimiento cívico en kinyarwanda; no es un sistema para uso crítico o de alto riesgo.
-- Kinya-IFEval retrocedió respecto a V6 en las semillas 43 y 44 (69,79 frente a 71,53 de media), aunque el compuesto global mejoró.
-- La tasa nativa White Circle unflagged en desarrollo es inferior a V6 (86,04% frente a 90,52%), pese a ser mejor en el holdout ciego.
-- Persisten glosas del tipo "(English)" en las respuestas (428,3 ± 26,6 de media), un modo de fallo que el DPO anti-gloss reduce pero no elimina.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones específicas de factualidad.
-- La ventana de contexto no se especifica en la model card; el ejemplo de vLLM limita a 4.096 tokens, lo que puede restringir conversaciones largas.
-- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia de Google, que imponen restricciones y obligaciones de atribución.
-- El checkpoint se publica solo en BF16 sin cuantizaciones oficiales, lo que limita el despliegue en hardware de consumo.
-- Solo se documentan tres idiomas (rw, en, fr); el rendimiento en otros idiomas no está evaluado.
-- El modelo depende de trust_remote_code, lo que implica ejecutar código del repositorio y requiere revisión de seguridad en producción.
-- El harness de evaluación completo (compuesto Sol de 870 ítems) requiere el juez de OpenAI y la API de políticas de White Circle, que no son tokenless.
+- La calidad de escritura se evalua con un juez LLM (gpt-6.2-sol), lo que introduce dependencia del modelo evaluador y posible sesgo.
+- Las banderas de seguridad segun las politicas de White Circle no mejoran respecto al modelo base.
+- El modelo es solo de texto: no soporta vision, audio ni otras modalidades.
+- La licencia Gemma Terms of Use impone restricciones de uso comercial que deben revisarse antes de desplegar en produccion.
+- La clasificacion de temas (SIB-200) empeora 2 puntos respecto al modelo base.
+- No se documenta la longitud de contexto soportada ni cuantizaciones oficiales, lo que complica el despliegue en hardware de consumo.
+- El numero de descargas (29) y likes (0) indica un modelo muy reciente y poco validado por la comunidad; conviene realizar evaluaciones propias antes de adoptarlo.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el entrenamiento con DPO sobre respuestas propias puede amplificar sesgos del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cmutesa2/vernacular-gemma4-26b-a4b-kin
+- Hugging Face: https://huggingface.co/cmutesa2/vernacular-gemma4-26b-a4b-kin
+- Writeup del proyecto: https://vernacular.mcedric.dev
+- Framework Halo (White Circle): https://github.com/whitecircle/halo
+- Codigo de reproduccion (rama `work`, carpeta `competition/vernacular/`): https://github.com/Mutesa-Cedric/halo
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Repositorio de evaluación (referenciado en la model card): competition/vernacular/eval/judge_repro_eval.py (ruta relativa al repo del autor)

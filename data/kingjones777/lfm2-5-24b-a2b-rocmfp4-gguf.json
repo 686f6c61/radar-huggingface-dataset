@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/LFM2.5-24B-A2B-ROCmFP4-GGUF",
   "created_at": "2026-10-25T20:57:47.000Z",
-  "updated_at": "2026-12-13T03:30:30.000Z",
+  "updated_at": "2026-12-14T17:35:59.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 186,
+  "downloads_30d": 344,
   "trending_score": 0,
   "parameters": 23971587712,
   "parameters_human": "23.97B",

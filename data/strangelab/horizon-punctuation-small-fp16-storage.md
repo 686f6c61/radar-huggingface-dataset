@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Horizon punctuation small fp16 storage es una conversión de pesos del checkpoint Horizon-Labs/punctuation-restoration-small, publicada por el usuario strangelab. Se trata de un modelo de clasificación de tokens (token-classification) basado en arquitectura ModernBERT, especializado en restaurar la puntuación en transcripciones generadas por sistemas de reconocimiento automático del habla (ASR). El problema que resuelve es concreto: los transcriptores ASR suelen producir texto sin mayúsculas ni signos de puntuación, lo que dificulta su lectura y su procesamiento posterior.
+`strangelab/horizon-punctuation-small-fp16-storage` es una conversión de solo pesos (weight-only) del checkpoint `Horizon-Labs/punctuation-restoration-small`, un modelo de etiquetado de tokens (token classification) basado en ModernBERT y orientado a la restauración de puntuación en transcripciones de ASR. Lo publica el usuario `strangelab` con licencia Apache 2.0 y mantiene la misma arquitectura, tokenizador y etiquetas que el modelo original, de modo que es un reemplazo directo en los wrappers estándar de Transformers.
 
-La relevancia de esta variante es puramente práctica: reduce el peso de descarga de los pesos de 562,6 MB a 281,3 MB almacenando las matrices en FP16, manteniendo los mismos identificadores de etiquetas y el mismo tokenizador que el checkpoint original. Según la model card, conserva los signos de puntuación de fin de frase del modelo original en las 88 muestras de transcripción evaluadas (24 llamadas de Earnings-21 en inglés y 64 extractos de VoxPopuli en alemán, francés, español e italiano).
+El cambio principal es el almacenamiento de las matrices de pesos en FP16: el archivo de pesos pasa de 562,6 MB a 281,3 MB, aproximadamente la mitad. Según las mediciones del autor, el modelo conserva las marcas de puntuación final de oración del checkpoint original en 24 de 24 extractos de llamadas de resultados en inglés (Earnings-21) y en 64 de 64 extractos de VoxPopuli en alemán, francés, español e italiano.
 
-El modelo cuenta con 140.643.846 parámetros y un repositorio de 0,3 GB. Está pensado para integrarse en el wrapper estándar de Transformers para puntuación, en concreto la librería deepmultilingualpunctuation, y en pipelines de Whisper-diarization. La licencia es Apache-2.0, heredada del checkpoint original.
+Su relevancia práctica es de despliegue: reduce el coste de descarga y almacenamiento sin cambiar la interfaz de uso, algo útil en pipelines de transcripción y diarización que necesitan un modelo de puntuación ligero y multilingüe. El modelo tiene 140.643.846 parámetros y el repositorio ocupa 0,3 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder, token-classification) |
+| Arquitectura | ModernBERT (encoder transformer, token classification) |
 | Parametros totales | 140.643.846 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos en FP16 (conversión weight-only); el runtime probado por defecto computa en FP32 |
-| Idiomas soportados | no disponible de forma oficial; evaluado en inglés, alemán, francés, español e italiano |
-| Licencia | Apache-2.0 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos en FP16; la inferencia por defecto se ejecuta en FP32 |
+| Idiomas soportados | No disponible en metadatos; evaluado en inglés, alemán, francés, español e italiano |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder tipo ModernBERT configurado para clasificación de tokens, es decir, asigna una etiqueta de puntuación a cada token de entrada. La conversión publicada por strangelab no reentrena ni modifica la arquitectura: es una conversión weight-only del checkpoint Horizon-Labs/punctuation-restoration-small, en la que las matrices de pesos se almacenan en FP16. La model card indica explícitamente que el runtime probado por defecto sigue computando en FP32, por lo que la reducción de tamaño afecta al almacenamiento y a la descarga, no necesariamente a la precisión de cálculo en inferencia.
+El modelo es un encoder ModernBERT configurado como tarea de token classification, con la etiqueta de pipeline `token-classification` y el tag `punctuation-restoration`. Hereda del checkpoint base `Horizon-Labs/punctuation-restoration-small` la arquitectura, el tokenizador y el conjunto de etiquetas; esta versión es una conversión de pesos que almacena las matrices en FP16, sin cambios en la estructura ni en la salida de etiquetas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card remite a las atribuciones de datos de entrenamiento y al aviso del checkpoint original, que no se detallan en la información proporcionada. La evaluación de paridad se realizó sobre transcripciones de referencia humana con los signos terminales ocultos, comparando los signos de fin de frase generados por la variante compacta frente al modelo original.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor indica que las atribuciones de datos de entrenamiento y la licencia del modelo original siguen aplicándose, y referencia Earnings-21 y VoxPopuli como conjuntos empleados en la verificación. La innovación técnica destacable es la reducción a la mitad del tamaño de descarga de pesos manteniendo la paridad de puntuación final de oración con el checkpoint original.
 
 ## Capacidades
 
-- Restauración de puntuación en transcripciones ASR: inserta signos de puntuación de fin de frase sobre texto sin puntuar.
-- Clasificación de tokens a nivel de etiqueta de puntuación, con el mismo conjunto de etiquetas y tokenizador que el checkpoint original.
-- Procesamiento multilingüe evaluado en inglés, alemán, francés, español e italiano sobre el corpus VoxPopuli y Earnings-21.
-- Integración con la librería deepmultilingualpunctuation mediante la clase PunctuationModel.
-- Integración en el runner paralelo de Whisper-diarization seleccionando el identificador del modelo en la llamada local a PunctuationModel.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de razonamiento extendido; es un modelo discriminativo de etiquetado, no generativo.
+- Restauración de puntuación en transcripciones de ASR: inserta marcas de puntuación final de oración sobre texto sin puntuar.
+- Etiquetado de tokens a nivel de secuencia mediante ModernBERT, con salida de etiquetas compatible con el modelo base.
+- Uso multilingüe verificado en inglés, alemán, francés, español e italiano sobre extractos de VoxPopuli y Earnings-21.
+- Compatibilidad directa con el wrapper `PunctuationModel` de `deepmultilingualpunctuation`.
+- Integración en runners de diarización, como el runner paralelo de Whisper-diarization.
+- No dispone de generación de texto libre, razonamiento, código, matemáticas, visión, audio, tool calling ni modo de pensamiento: es un modelo discriminativo de etiquetado.
 
 ## Casos de uso
 
-- Postprocesado de transcripciones de reuniones: tras un pipeline ASR, el modelo recibe el texto sin puntuar y devuelve el mismo texto con signos de fin de frase, mejorando la legibilidad de las actas generadas automáticamente.
-- Subtitulado y transcripción de llamadas de negocios: la evaluación sobre Earnings-21 en inglés respalda su uso en transcripciones de llamadas de resultados, donde la puntuación correcta facilita la lectura y el análisis posterior.
-- Pipelines de diarización con Whisper: se puede seleccionar este identificador en la llamada local a PunctuationModel del runner de Whisper-diarization para obtener transcripciones diarizadas y puntuadas en una sola pasada.
-- Preparación de corpus para NLP: textos ASR sin puntuar se normalizan antes de tareas de análisis sintáctico, segmentación de frases o indexación de documentos, ya que los signos de fin de frase permiten dividir correctamente en oraciones.
-- Despliegue con restricciones de ancho de banda o almacenamiento: al ocupar 281,3 MB frente a 562,6 MB del original, encaja en entornos con cuotas de descarga ajustadas o en contenedores donde el tamaño de la imagen importa.
-- Procesamiento multilingüe en Europa: la paridad verificada en alemán, francés, español e italiano sobre VoxPopuli lo hace adecuado para transcripciones de audio parlamentario o institucional en esos idiomas.
-- Servicio de transcripción como API: al ser un modelo de 140 millones de parámetros y 0,3 GB de repositorio, se puede servir en una sola GPU consumer con latencia baja para volúmenes moderados de texto.
+- Puntuación de transcripciones ASR en producción: se aplica sobre la salida de un sistema de reconocimiento de voz para insertar marcas de fin de oración antes de entregar el texto al usuario o almacenarlo.
+- Pipelines de diarización y transcripción con Whisper: se selecciona este ID en la llamada local a `PunctuationModel(model=...)` del runner paralelo para puntuar segmentos por hablante.
+- Procesamiento de llamadas de resultados financieros en inglés: los extractos de Earnings-21 verificados muestran paridad con el modelo original en este dominio.
+- Subtitulado y actas multilingües: la verificación en alemán, francés, español e italiano lo hace adecuado para transcripciones de VoxPopuli y contenidos parlamentarios o de dominio público.
+- Despliegue con restricciones de ancho de banda o almacenamiento: al ocupar 281,3 MB de pesos frente a 562,6 MB del original, reduce el coste de descarga en entornos con muchos nodos o contenedores.
+- Sustitución directa en sistemas existentes: al conservar tokenizador y etiquetas, se puede cambiar el checkpoint sin modificar el código de integración.
+- Normalización de texto previa a indexación o búsqueda: mejora la legibilidad y la segmentación en oraciones de corpus transcritos antes de almacenarlos.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas estándar de benchmarks (MMLU, HumanEval, GSM8K u otras). El único dato de evaluación disponible es una comprobación de paridad de puntuación frente al modelo original:
+Resultados declarados por el autor (no verificados, `verified: false`) en el conjunto `strangelab-horizon-endings`, que mide la concordancia de puntuación final de oración con el checkpoint original:
 
-| Prueba de paridad | Resultado |
+| Metrica | Valor |
 |---|---|
-| Mismos signos de fin de frase, Earnings-21 (inglés) | 24/24 extractos |
-| Mismos signos de fin de frase, VoxPopuli (alemán, francés, español, italiano) | 64/64 extractos |
-| Tamano del archivo de pesos | 281,3 MB frente a 562,6 MB del original |
+| Descarga de pesos (MB) | 281,3 |
+| Descarga de pesos de referencia (MB) | 562,6 |
+| Extractos de llamadas de resultados en inglés con marcas coincidentes | 24 / 24 |
+| Extractos de VoxPopuli en alemán, francés, español e italiano con marcas coincidentes | 64 / 64 |
 
-No se han publicado resultados de benchmarks estándar en la información disponible. La evaluación mide paridad de texto y de checkpoint, no calidad absoluta de puntuación ni comportamiento de extremo a extremo sobre audio.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, F1 de puntuación, etc.) en la información disponible. Las métricas anteriores miden paridad de texto con el modelo original, no calidad absoluta de puntuación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 140,6 millones de parámetros, los pesos en FP16 ocupan aproximadamente 281 MB; en FP32, unos 562 MB. Con activaciones y overhead del runtime, la inferencia cabe holgadamente en menos de 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente. Funciona en tarjetas consumer como RTX 3060, RTX 4060, RTX 4090, así como en A100 y H100 sin aprovechar su capacidad.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: Transformers con la librería deepmultilingualpunctuation, según la model card (transformers 4.57.6, torch >= 2.8). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: alrededor de 0,6 GB en FP32 (140,6 M de parámetros) y aproximadamente 0,3 GB si se ejecuta en FP16; el autor indica que el runtime probado por defecto computa en FP32.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090, y también en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna y en CPU.
+- Opciones de despliegue: Transformers (`transformers==4.57.6`, `torch>=2.8`), wrapper `deepmultilingualpunctuation`, y endpoints compatibles según el tag `endpoints_compatible`; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| strangelab/horizon-punctuation-small-fp16-storage | 140,6 M | no disponible | Restauración de puntuación | Apache-2.0 | Hugging Face |
-| Horizon-Labs/punctuation-restoration-small | no disponible | no disponible | Restauración de puntuación | Apache-2.0 | Hugging Face |
-| Modelos de puntuación multilingüe de deepmultilingualpunctuation | no disponible | no disponible | Restauración de puntuación | no disponible | GitHub / Hugging Face |
+| `strangelab/horizon-punctuation-small-fp16-storage` | 140,6 M | No disponible | Paridad con el original en 88/88 extractos (autor) | Apache 2.0 | Hugging Face, 66 descargas |
+| `Horizon-Labs/punctuation-restoration-small` (original) | No disponible | No disponible | Referencia de paridad | Apache 2.0 | Hugging Face |
+| Otros modelos de restauración de puntuación basados en `deepmultilingualpunctuation` | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa más relevante es con el checkpoint original Horizon-Labs/punctuation-restoration-small, del que esta variante es una conversión de pesos: misma arquitectura, mismos parámetros y mismas etiquetas, con la mitad de tamaño de descarga. No se dispone de datos de benchmarks comparativos con otras alternativas en la información proporcionada.
+La única comparación documentada es frente al checkpoint original de Horizon Labs: misma arquitectura y etiquetas, con la mitad de tamaño de descarga de pesos y paridad declarada en las pruebas de puntuación final de oración.
 
 ## Limitaciones y advertencias
 
-- La evaluación de paridad cubre únicamente signos de fin de frase; no se evaluaron otros signos (comas, interrogaciones internas, etc.) ni el comportamiento de extremo a extremo sobre audio.
-- La cobertura de idiomas del modelo original más allá de los cinco evaluados no está documentada; no se debe asumir soporte para otros idiomas sin verificación.
-- La conversión es weight-only en FP16, pero el runtime probado computa en FP32; no hay garantía de que la inferencia en FP16 puro mantenga la misma paridad.
-- Riesgo de alucinación de puntuación: al ser un clasificador de tokens, puede insertar o omitir signos en textos ambiguos o con ruido de ASR, lo que altera la segmentación de frases.
-- Sesgos: no se documentan sesgos específicos, pero al derivar de un checkpoint entrenado sobre corpus concretos (Earnings-21, VoxPopuli y otros no detallados) puede reflejar los dominios y estilos de esos datos.
-- Licencia Apache-2.0: permite uso comercial, pero se deben respetar el aviso de licencia y las atribuciones de datos de entrenamiento del checkpoint original.
-- El modelo no genera texto ni razona; no debe emplearse para tareas generativas, de tool calling o de agentes.
-- El tamaño del repositorio (0,3 GB) y la madurez del proyecto (50 descargas, 0 likes en el momento de la consulta) sugieren que es una conversión comunitaria sin validación extensa más allá de las 88 muestras reportadas.
+- La evaluación se limita a marcas de puntuación final de oración en 88 extractos; no cubre el resto de la cobertura lingüística del modelo original ni el comportamiento extremo a extremo sobre audio.
+- Los resultados de benchmarks están marcados como no verificados por el autor.
+- El runtime probado por defecto computa en FP32, por lo que la ventaja de FP16 es de almacenamiento y descarga, no necesariamente de velocidad de inferencia.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede insertar o omitir marcas de puntuación incorrectas en textos con estructura atípica.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; se mantienen las atribuciones de datos de entrenamiento y el aviso del modelo original.
+- En Whisper-diarization el checkpoint por defecto se fija en código, por lo que hay que seleccionar este ID explícitamente en la llamada local a `PunctuationModel(model=...)`.
+- No se documentan longitudes máximas de contexto ni límites de idioma más allá de los evaluados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/strangelab/horizon-punctuation-small-fp16-storage
-- Checkpoint original: https://huggingface.co/Horizon-Labs/punctuation-restoration-small/tree/23399c0377ed6202a3b8a79265087db6f92bafc8
-- Librería deepmultilingualpunctuation: https://github.com/oliverguhr/deepmultilingualpunctuation
+- Modelo base: https://huggingface.co/Horizon-Labs/punctuation-restoration-small/tree/23399c0377ed6202a3b8a79265087db6f92bafc8
+- Medidas y limitaciones del autor: https://huggingface.co/strangelab/horizon-punctuation-small-fp16-storage/blob/4adbb1cbdba759b03e725140d2373c68e221efe5/README.md
+- Librería `deepmultilingualpunctuation`: https://github.com/oliverguhr/deepmultilingualpunctuation.git
 - Dataset Earnings-21: https://github.com/revdotcom/speech-datasets/tree/main/earnings21
 - Dataset VoxPopuli: https://github.com/facebookresearch/voxpopuli

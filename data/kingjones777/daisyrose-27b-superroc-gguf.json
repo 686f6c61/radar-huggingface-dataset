@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/DaisyRose-27B-SuperRoc-GGUF",
   "created_at": "2026-11-23T10:57:16.000Z",
-  "updated_at": "2026-11-23T20:52:25.000Z",
+  "updated_at": "2026-12-14T17:35:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 332,
+  "downloads_30d": 369,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "CK0607/sob-checkpoints-r16",
+  "slug": "ck0607-sob-checkpoints-r16",
+  "author": "CK0607",
+  "url": "https://huggingface.co/CK0607/sob-checkpoints-r16",
+  "created_at": "2026-12-15T16:13:44.000Z",
+  "updated_at": "2026-12-15T16:15:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 41535477383,
+  "storage_human": "41.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

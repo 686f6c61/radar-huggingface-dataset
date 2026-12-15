@@ -2,117 +2,123 @@
 
 ## Resumen
 
-µSEM-1M-en es un modelo de embeddings estaticos en ingles desarrollado por veeso, disenado especificamente para ejecutarse en microcontroladores como el ESP32-S3. Se basa en la arquitectura model2vec (embeddings estaticos sin transformer) y se ha afinado a partir de minishlab/potion-base-2M. Su proposito es convertir texto en vectores de 64 valores para que un dispositivo empotrado pueda emparejar comandos y buscar en manuales de forma totalmente offline, sin dependencia de runtime ni libreria alguna.
+µSEM-1M-en es un modelo de embeddings estaticos en ingles disenado especificamente para microcontroladores, desarrollado por veeso. Se basa en la arquitectura Model2Vec (destilacion de sentence transformers a tablas de embeddings estaticos) y parte del modelo base minishlab/potion-base-2M. Convierte texto en vectores de 64 valores, lo que permite a dispositivos con recursos muy limitados realizar coincidencia de comandos y busqueda en manuales de forma totalmente offline.
 
-El modelo cuenta con 1.024.000 parametros (16.000 entradas de vocabulario por 64 dimensiones), se empaqueta en INT8 con una escala por fila y ocupa 1.336.616 bytes en disco. Esta pensado para cinco dominios concretos: domus inteligente, mantenimiento industrial, robotica, diagnostico en el borde y configuracion de dispositivos.
+El modelo cuenta con 1.024.000 parametros (16.000 entradas de vocabulario por 64 dimensiones), cuantizados a INT8 con una escala por fila, ocupando 1.336.624 bytes empaquetados. Su ventana maxima de entrada es de 512 tokens. Esta orientado a cinco dominios concretos: domotica, mantenimiento industrial, robotica, diagnostico en el borde y configuracion de dispositivos.
 
-Es relevante porque demuestra que es viable llevar busqueda semantica y enrutado de intenciones a hardware con recursos muy limitados (unos 1,3 MB de flash), a costa de una precision de enrutado baja (19,86% en test) que obliga a anadir ejemplos propios por cada intencion. No es un modelo de proposito general.
+Su relevancia radica en que demuestra que es posible ejecutar busqueda semantica en un ESP32-S3 sin dependencias de runtime ni conexion de red, con tiempos de busqueda de 522 µs en caliente y cero asignaciones de memoria en busqueda calida. La licencia MIT facilita su integracion en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | model2vec (embeddings estaticos, sin transformer) |
-| Parametros totales | 1.024.000 (16.000 entradas x 64 dimensiones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens de entrada maxima |
-| Tipos de cuantizacion | INT8 con una escala por fila |
+| Arquitectura | Model2Vec (embeddings estaticos destilados de sentence transformer) |
+| Parametros totales | 1.024.000 (16.000 entradas × 64 dimensiones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (entrada maxima) |
+| Tipos de cuantizacion | INT8, una escala por fila |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors; empaquetado binario `packed.bin` (1.336.616 bytes) |
+| Formato de pesos | safetensors (libreria model2vec); fichero empaquetado `packed.bin` de 1.336.624 bytes |
+| Dimension del embedding | 64 |
+| Tamano empaquetado | 1.336.624 bytes |
+| SHA-256 de packed.bin | d5b7672879954582dbf9fd99132f9fd1cfb14654b3c5c0361935595f505c71fc |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo de embeddings estaticos de tipo model2vec: cada token del vocabulario tiene asociado un vector fijo de 64 dimensiones y la representacion de una secuencia se obtiene por agregacion de los vectores de sus tokens, sin atencion ni capas transformer. El modelo parte de minishlab/potion-base-2M y se ha afinado sobre el dataset veeso/usem-lab-en-splits, orientado a comandos y consultas de manual en los cinco dominios mencionados. Los pesos se almacenan en INT8 con una escala por fila para reducir el tamano.
+µSEM-1M-en es un modelo Model2Vec, una familia de modelos de embeddings estaticos que sustituyen el encoder transformer por una tabla de lookup de vectores por token, seguida de una operacion de pooling. El modelo se obtiene por destilacion a partir de minishlab/potion-base-2M, un sentence transformer de 2M de parametros. El resultado es una tabla de 16.000 entradas por 64 dimensiones, cuantizada a INT8 con una escala por fila para reducir el espacio de almacenamiento.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un modelo de embeddings estaticos de este tipo). La model card indica que la calidad procede de una unica ejecucion de entrenamiento (una sola semilla) y que las metricas provienen de los informes de experimentos #88 y #87, sin re-evaluacion para esta release.
+El entrenamiento se realizo sobre el corpus veeso/usem-corpus-en, un dataset orientado a los cinco dominios mencionados (domotica, mantenimiento industrial, robotica, diagnostico en el borde y configuracion de dispositivos). Segun la model card, los resultados provienen de un unico entrenamiento (una sola semilla) y los datos de rendimiento en placa se midieron en una unica sesion sobre una unica placa ESP32-S3. No se detalla el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a un modelo de embeddings estaticos). El vector de 64 dimensiones se selecciono a partir de los experimentos #87 y #88 del proyecto, orientados a encontrar dimensiones compactas que retengan calidad de busqueda util.
 
 ## Capacidades
 
-- Generacion de embeddings de texto de 64 dimensiones para similitud semantica y busqueda por vecino mas cercano.
-- Enrutado de comandos a intenciones (intent routing) en dominios de domus, mantenimiento, robotica, diagnostico y configuracion.
-- Busqueda en manuales offline (recuperacion de pasajes; Hit@3 del 65,84% en test).
-- Ejecucion en microcontroladores sin runtime ni libreria: inferencia directamente sobre los pesos empaquetados.
-- Funcionamiento totalmente offline tras la descarga y verificacion del modelo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- Capacidad multilingue limitada al ingles; no recomendado para texto general en ingles ni para otros idiomas.
+- Generacion de embeddings estaticos de 64 dimensiones para texto en ingles, sin necesidad de runtime ni librerias en el dispositivo.
+- Coincidencia de comandos por intencion (routing de comandos a intents predefinidos).
+- Busqueda semantica en manuales y documentacion tecnica (metrica Hit@3).
+- Ejecucion completamente offline en microcontroladores, con fichero empaquetado de 1,3 MB.
+- Carga tambien en ordenador mediante la libreria model2vec (Python: `StaticModel.from_pretrained`).
+- Sin dependencias de red tras la descarga; verificacion por SHA-256.
+- Capacidad multilingue: no disponible (solo ingles).
+- Tool calling / function calling: no disponible (es un modelo de embeddings, no generativo).
+- Razonamiento multi-paso o agentes: no disponible por si mismo; la model card menciona que se puntuo con la politica de decision de esp-agent, pero el modelo solo produce vectores.
 
 ## Casos de uso
 
-- Enrutado de comandos en domotica empotrada: el dispositivo clasifica una frase del usuario contra un conjunto de intenciones predefinidas (encender luz, subir persiana) usando similitud de embeddings, con busqueda en 522 µs en caliente sobre ESP32-S3.
-- Busqueda en manuales de mantenimiento industrial offline: el operario consulta un manual almacenado en el dispositivo y el modelo recupera el pasaje mas relevante mediante Hit@3, sin conexion de red.
-- Diagnostico en el borde: el firmware compara sintomas descritos por el usuario con descripciones de fallos conocidos y sugiere el procedimiento adecuado, siempre con confirmacion humana antes de actuar.
-- Configuracion de dispositivos por voz o texto: el modelo mapea ordenes de configuracion a parametros del dispositivo en entornos sin conectividad.
-- Robotica de bajo consumo: seleccion de la rutina o skill adecuada a partir de una instruccion corta, con requisitos de memoria minimos (pico de heap de 4.000 bytes).
-- Clasificacion de tickets o mensajes en pasarelas IoT: el modelo actua como primer filtro de intencion en un gateway con recursos limitados antes de reenviar a un modelo mayor en la nube.
-- Prototipado rapido en Python: al cargarse tambien como StaticModel de model2vec en un ordenador, permite validar el conjunto de intenciones y ejemplos antes de desplegar en el microcontrolador.
+- Domotica embebida: el modelo permite a un microcontrolador ESP32-S3 clasificar comandos de voz o texto transcritos hacia intents (encender luz, ajustar temperatura) comparando el embedding del comando con prototipos almacenados en flash, con busqueda en 522 µs en caliente y cero asignaciones de memoria.
+- Busqueda offline en manuales de mantenimiento industrial: tecnicos sin conectividad pueden consultar documentacion tecnica en un dispositivo portatil; el modelo devuelve el pasaje mas relevante entre los tres primeros con un Hit@3 del 65,84% en test.
+- Diagnostico en el borde: un dispositivo autonomo puede emparejar sintomas o mensajes de error con entradas de una base de conocimiento local, sin enviar datos a la nube.
+- Configuracion de dispositivos por comandos: interfaces de linea de comandos o asistentes locales que mapean frases del usuario a opciones de configuracion predefinidas.
+- Robotica de bajo consumo: seleccion de rutinas o modos de operacion a partir de instrucciones textuales en un robot con recursos computacionales minimos.
+- Clasificacion de texto en el borde para pre-filtrado: descartar o enrutar mensajes antes de enviarlos a un modelo mayor en la nube, reduciendo trafico y latencia.
+- Prototipado rapido en Python: gracias a la libreria model2vec, el mismo fichero de pesos puede cargarse en un portatil para desarrollar y validar los prototipos de intents antes de desplegar en la placa.
 
 ## Benchmarks y rendimiento
 
-Metricas de calidad segun la model card (conjuntos de test y validacion de veeso/usem-lab-en-splits):
+Resultados publicados en la model card, medidos sobre los casos held-out de µSEM-Corpus-en:
 
-| Medida | Test | Validacion |
-|---|---:|---:|
-| Precision de enrutado | 19,86% | 18,93% |
+| Medida | Test | Validation |
+|---|---|---|
+| Precision de routing | 19,86% | 18,93% |
 | Hit@3 en manuales | 65,84% | 62,59% |
 | Hit@3 en ingles general | 59,57% | 53,85% |
-| Acciones erroneas (comandos negativos enrutados) | 10 de 745 | 10 de 767 |
+| Acciones erroneas | 10 de 745 | 10 de 767 |
 
-Mediciones de firmware en un ESP32-S3 (rev. v0.2, 16 MB flash, 240 MHz, sin PSRAM):
+El conjunto de test contiene 438 comandos, 745 comandos negativos, 442 consultas de manual y 141 preguntas generales. El de validacion contiene 523, 767, 278 y 182 respectivamente.
+
+Rendimiento en placa ESP32-S3 (rev v0.2, 16 MB flash, 240 MHz, sin PSRAM), una sesion, rustc 1.100.0-nightly, espup esp 1.100.0.0, espflash 4.7.0, perfil release:
 
 | Medida | µSEM-1M-en |
-|---|---:|
+|---|---|
 | Imagen de firmware | 1.610.800 bytes |
-| Pico de heap | 4.000 de 73.744 bytes |
+| Heap pico | 4.000 de 73.744 bytes |
 | Pila usada | 4.144 de 322.636 bytes |
 | Busqueda en caliente | 522 µs |
 | Busqueda en frio | 1.153 µs |
 | Turno en caliente | 2.943 µs |
 | Turno en frio | 2.017 µs |
-| Asignaciones en busqueda en caliente | 0 |
+| Asignaciones en busqueda calida | 0 |
 | Casos de busqueda superados | 11 de 12 |
 | Casos de turno superados | 12 de 12 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El caso de busqueda fallido es `motor-overheat`. La diferencia maxima entre la imagen en placa y los vectores de `reference.json` es de 8,9e-08 por componente, dentro del limite de 1e-05.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en GPU: practicamente despreciable; el modelo completo ocupa 1,3 MB en INT8 y cabe en cualquier GPU, CPU o microcontrolador.
-- GPU recomendadas: no aplica; el modelo esta disenado para ejecucion en CPU y microcontroladores. Cualquier GPU moderna (A100, H100, RTX 4090) lo ejecutaria sin problema pero es sobredimensionada para su proposito.
-- Cabe en GPU de consumo: si, en cualquiera, aunque su destino natural es hardware empotrado.
-- Microcontroladores objetivo: ESP32-S3 con al menos 1,3 MB de flash libre; requiere unos 4 KB de heap en pico.
-- Opciones de despliegue: carga directa de `packed.bin` en firmware Rust (esp-agent), o bien `StaticModel` de la libreria model2vec en Python.
-- Latencia medida en ESP32-S3: busqueda en 522 µs en caliente y 1.153 µs en frio; turno completo en 2.943 µs en caliente.
-- Throughput: no disponible.
+- VRAM para inferencia: no aplica en el sentido habitual; el modelo ocupa 1.336.624 bytes en flash y 4.000 bytes de heap pico en ESP32-S3.
+- GPU recomendadas: no aplica; el modelo no requiere GPU. En ordenador funciona en CPU.
+- Cabe en microcontrolador: si, en ESP32-S3 con 16 MB de flash (imagen de firmware de 1.610.800 bytes). Para presupuestos de unos 700 KB existe la variante µSEM-500K-en, con peores resultados.
+- Opciones de despliegue: firmware Rust sobre ESP32-S3 (espup/espflash, ejemplo esp-agent), y en Python mediante la libreria model2vec (`StaticModel.from_pretrained`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a embeddings estaticos).
+- Latencia y throughput: busqueda en caliente 522 µs, en frio 1.153 µs; turno en caliente 2.943 µs, en frio 2.017 µs, medidos en una placa ESP32-S3 a 240 MHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Dimension | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| µSEM-1M-en | 1.024.000 | 64 | 512 tokens | MIT | Embeddings estaticos para microcontroladores |
-| µSEM-500K-en | no disponible | no disponible | no disponible | MIT | Version reducida (~700 KB) del mismo autor, con peores puntuaciones |
-| minishlab/potion-base-2M | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva µSEM-1M-en |
+| µSEM-1M-en | 1.024.000 | 64 | 512 tokens | MIT | Orientado a microcontroladores, 5 dominios, INT8 empaquetado en 1,3 MB |
+| µSEM-500K-en | no disponible (aprox. mitad) | no disponible | no disponible | MIT | Variante para ~700 KB de flash, con peores resultados de test |
+| minishlab/potion-base-2M | 2M (modelo base) | no disponible | no disponible | no disponible | Sentence transformer del que se destila µSEM-1M-en; no orientado a microcontroladores |
 
-No se dispone de datos de rendimiento comparativo con otros modelos de embeddings estaticos (por ejemplo, variantes de potion o modelos model2vec de mayor tamano) en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de embeddings estaticos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precision de enrutado muy baja: solo el 19,86% de los comandos de test llegan a la intencion correcta; es imprescindible anadir ejemplos propios por cada intencion y probarlos.
-- Acciones erroneas: 10 de 745 comandos negativos (que no encajan en ninguna intencion) se enrutan a una intencion de todos modos; nunca debe ejecutarse una accion sin confirmacion.
-- Ingles general debil: Hit@3 del 59,57% en test y 53,85% en validacion; el modelo no es para texto general en ingles.
-- Nombres e identificadores problematicos: el enrutado de comandos con nombres no vistos en entrenamiento es del 5%, igual que con identificadores; hay que incluir los nombres reales como ejemplos.
-- El caso de busqueda `motor-overheat` falla su comprobacion de ranking en la placa.
-- Una sola semilla de entrenamiento y una sola placa: la calidad y las mediciones de firmware provienen de una unica ejecucion y sesion.
-- Nunca reutilizar vectores o prototipos almacenados de otro modelo: un prototipo de igual anchura se acepta sin error y compara vectores no relacionados; hay que re-embeder tras cada cambio de modelo o etiqueta.
-- No soporta otros idiomas distintos del ingles.
-- Licencia MIT: permite uso comercial, pero el autor advierte explicitamente contra acciones no confirmadas en produccion.
+- Precision de routing baja: 19,86% en test; aproximadamente uno de cada cinco comandos llega al intent correcto.
+- 10 de 745 comandos negativos se envian a un intent de todos modos, lo que supone un riesgo si se ejecutan acciones sin confirmacion.
+- Ingles general debil: Hit@3 de 59,57% en test y 53,85% en validacion. No esta pensado para texto general en ingles.
+- El caso de busqueda `motor-overheat` falla la comprobacion de ranking en placa.
+- Nombres e identificadores no vistos en entrenamiento: solo un 5% de routing correcto en comandos con nombres nuevos y un 5% con identificadores. Es necesario anadir los nombres reales como ejemplos.
+- Un unico entrenamiento (una semilla) y una unica placa/sesion de medida; la variabilidad no esta caracterizada.
+- No reutilizar vectores almacenados o prototipos de otro modelo: un prototipo de igual anchura puede aceptarse sin error y comparar vectores no relacionados. Hay que re-embeder tras cada cambio de modelo o tag.
+- Solo ingles; no soporta otros idiomas.
+- No debe usarse para acciones sin confirmacion: un comando mal enrutado nunca debe ejecutar algo inseguro por si solo.
+- Restricciones de licencia: MIT, permite uso comercial sin restricciones relevantes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/veeso/usem-1m-en
-- Modelo reducido µSEM-500K-en: https://huggingface.co/veeso/usem-500k-en
-- Dataset de evaluacion: https://huggingface.co/datasets/veeso/usem-lab-en-splits
-- Modelo base: https://huggingface.co/minishlab/potion-base-2M
-- Sitio del proyecto: https://usem.veeso.dev/
-- Informe de experimento #88: https://usem.veeso.dev/experiments/2026-12-11-train-the-first-esp-focused-embedding-model-starting-from-potion-2m.html
-- Informe de experimento #87: https://usem.veeso.dev/experiments/2026-12-12-find-compact-embedding-dimensions-that-retain-useful-search-quality.html
+- Variante µSEM-500K-en: https://huggingface.co/veeso/usem-500k-en
+- Dataset µSEM-Corpus-en: https://huggingface.co/datasets/veeso/usem-corpus-en
+- Modelo base minishlab/potion-base-2M: https://huggingface.co/minishlab/potion-base-2M
+- Sitio del proyecto: https://usem.veeso.dev
+- Experimento #88 (entrenamiento del primer modelo de embeddings enfocado a ESP): https://usem.veeso.dev/experiments/2026-12-11-train-the-first-esp-focused-embedding-model-starting-from-potion-2m.html
+- Experimento #87 (dimensiones compactas de embedding): https://usem.veeso.dev/experiments/2026-12-12-find-compact-embedding-dimensions-that-retain-useful-search-quality.html

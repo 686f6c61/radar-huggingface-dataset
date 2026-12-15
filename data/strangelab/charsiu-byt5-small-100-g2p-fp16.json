@@ -56,6 +56,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — M4 CPU in FP32. Three reference inputs, 55 dictionary words and 256 WikiPron entries across English, French and German.",
+      "metric": "Weight download (MB)",
+      "value": 599
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — M4 CPU in FP32. Three reference inputs, 55 dictionary words and 256 WikiPron entries across English, French and German.",
+      "metric": "Outputs identical to the original pronunciation model (count out of 314)",
+      "value": 314
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — M4 CPU in FP32. Three reference inputs, 55 dictionary words and 256 WikiPron entries across English, French and German.",
+      "metric": "Denominator for outputs identical to the original pronunciation model",
+      "value": 314
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — M4 CPU in FP32. Three reference inputs, 55 dictionary words and 256 WikiPron entries across English, French and German.",
+      "metric": "Reference Weight download (MB)",
+      "value": 1199
+    }
+  ],
   "sources": []
 }

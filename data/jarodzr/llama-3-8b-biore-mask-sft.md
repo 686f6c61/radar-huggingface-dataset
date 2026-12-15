@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Llama-3-8B-BioRE-MASK-SFT es un adaptador LoRA (PEFT) publicado por el usuario jarodzr sobre el modelo base meta-llama/Meta-Llama-3-8B-Instruct. Su propósito declarado, según las etiquetas del repositorio, es la extracción de relaciones (relation extraction) en el dominio biomédico, una tarea de procesamiento de lenguaje natural que consiste en identificar y clasificar las relaciones semánticas entre entidades mencionadas en un texto (por ejemplo, fármaco-enfermedad o gen-proteína). El sufijo MASK del nombre sugiere el uso de enmascaramiento de entidades durante el ajuste fino, aunque la model card no lo documenta explícitamente.
+Llama-3-8B-BioRE-MASK-SFT es un adaptador LoRA sobre Meta-Llama-3-8B-Instruct desarrollado por el usuario jarodzr, orientado a la extraccion de relaciones causales dirigidas entre entidades biomoleculares en texto biomedico. La tarea concreta, denominada MASK_RE dentro del conjunto BioCausal-SFT, consiste en inferir si existe una relacion causal dirigida (activacion, inhibicion, degradacion, etc.) entre dos menciones de entidades que han sido sustituidas por tokens anonimizados `@MASK1` y `@MASK2`.
 
-El modelo se distribuye como un adaptador LoRA de aproximadamente 3,2 GB de tamaño de repositorio, lo que implica que requiere descargar por separado el modelo base Llama-3-8B-Instruct (8.000 millones de parámetros, licencia Llama 3 Community License) y cargar el adaptador mediante la librería PEFT. No se trata, por tanto, de un modelo autónomo, sino de un artefacto de ajuste fino que hereda la arquitectura, el tokenizador y la ventana de contexto del modelo base.
+La particularidad del enfoque es que el modelo debe deducir la relacion a partir de patrones contextuales y no de caracteristicas lexicas de las entidades, lo que reduce el sesgo por memorizacion de nombres de genes o proteinas. El adaptador se entreno con LoRA de rango 8 sobre todas las capas lineales, con aproximadamente un 0,1 % de parametros entrenables, durante 3 epocas en una unica RTX 4090 de 24 GB, usando el framework LLaMA-Factory en bf16 y 3.265 instancias de instruccion.
 
-La relevancia de esta ficha es limitada: el repositorio no presenta descargas ni interacciones, la model card es prácticamente vacía (sin datos de entrenamiento, hiperparámetros, métricas ni ejemplos de uso) y no se especifica licencia propia. Se trata de un experimento de ajuste fino de dominio que debe evaluarse con cautela antes de cualquier uso en producción.
+El modelo es relevante como ejemplo de adaptacion ligera de un LLM generalista a una tarea de NLP biomedico muy especifica, con un coste de entrenamiento reducido y un formato de salida estrictamente estructurado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base Llama-3-8B-Instruct); adaptador LoRA sobre capas lineales |
-| Parametros totales | 8.000 millones (modelo base); el adaptador LoRA añade un número no disponible de parámetros entrenables |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 8.192 tokens (valor estándar de Llama-3-8B-Instruct; no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en precisión de entrenamiento; el modelo base admite cuantización a 8 y 4 bits mediante herramientas externas) |
-| Idiomas soportados | no disponible (el modelo base Llama-3 soporta oficialmente inglés, alemán, francés, italiano, portugués, hindi, español y tailandés) |
-| Licencia | no disponible en el repositorio; el modelo base se rige por la Llama 3 Community License |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en safetensors |
+| Arquitectura | Transformer causal decoder-only (Llama 3), adaptado mediante LoRA |
+| Parametros totales | No disponible en la ficha; modelo base Llama-3-8B-Instruct (8.000 millones) mas adaptador LoRA |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la ficha; hereda la del modelo base (8.192 tokens en Llama 3 8B) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (el modelo base soporta principalmente ingles) |
+| Licencia | CC BY 4.0, coherente con la licencia de la fuente SIGNOR |
+| Formato de pesos | Adaptador PEFT/LoRA (libreria `peft`); tamano del repo 6,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Meta-Llama-3-8B-Instruct, un transformer decoder-only con 8.000 millones de parámetros, atención por grupos (GQA) con 32 cabezas de consulta y 8 de clave/valor, y una ventana de contexto de 8.192 tokens. El ajuste se realiza mediante LoRA (Low-Rank Adaptation), técnica que congela los pesos del modelo base e inserta matrices de bajo rango entrenables en determinadas capas, lo que reduce drásticamente el coste de entrenamiento y el tamaño del artefacto resultante.
+El modelo es un adaptador LoRA de rango 8 aplicado sobre todas las capas lineales de Meta-Llama-3-8B-Instruct, con aproximadamente un 0,1 % de parametros entrenables. El entrenamiento se realizo con LLaMA-Factory en precision bf16, durante 3 epocas, sobre una unica NVIDIA RTX 4090 de 24 GB. Los datos provienen del subconjunto MASK_RE del dataset BioCausal-SFT, con 3.265 instancias de instruccion.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens utilizados, la composición del corpus biomédico, los hiperparámetros de LoRA (rango, alpha, dropout, capas objetivo) ni sobre si se aplicaron técnicas de alineación adicionales como RLHF o DPO. El sufijo MASK del nombre sugiere que el entrenamiento pudo emplear enmascaramiento de menciones de entidades para forzar al modelo a predecir relaciones a partir del contexto restante, pero esta hipótesis no está confirmada por la documentación disponible.
+La tarea MASK_RE sustituye las menciones de entidades por tokens anonimizados (`@MASK1`, `@MASK2`), forzando al modelo a inferir la relacion causal dirigida a partir del contexto. El formato de salida esperado es `@MASK1--up->@MASK2` para activacion, upregulation o fosforilacion, `@MASK1--down->@MASK2` para inhibicion, downregulation o degradacion, y `null` cuando no existe relacion causal directa. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto autoregresiva heredada de Llama-3-8B-Instruct.
-- Extracción de relaciones biomédicas: identificación de vínculos semánticos entre entidades (fármacos, enfermedades, genes, proteínas) según las etiquetas del repositorio.
-- Razonamiento en lenguaje natural e instrucciones multi-turno, gracias al ajuste instructivo del modelo base.
-- Generación de código y matemáticas básicas, capacidades heredadas del modelo base no específicamente optimizadas por el adaptador.
-- Soporte de tool calling y function calling: no confirmado para el adaptador; el modelo base Llama-3-Instruct incluye plantillas para ello, pero el ajuste fino puede haber degradado esta capacidad.
-- Capacidades multilingües: no confirmadas para el adaptador; el modelo base soporta ocho idiomas.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto con formato estructurado restringido a tres posibles salidas (`up`, `down`, `null`).
+- Inferencia de relaciones causales dirigidas entre entidades biomoleculares anonimizadas.
+- Razonamiento contextual sobre patrones linguisticos sin depender de caracteristicas lexicas de las entidades.
+- Clasificacion de relaciones en tres categorias: activacion/upregulation/fosforilacion, inhibicion/downregulation/degradacion y ausencia de relacion.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documentan capacidades multilingues especificas; hereda las del modelo base.
+- No se documentan modos especiales como thinking mode, vision o audio.
 
 ## Casos de uso
 
-- Extracción de relaciones en literatura biomédica: procesar resúmenes de PubMed para identificar pares entidad-relación (por ejemplo, interacciones fármaco-diana) y poblar bases de conocimiento farmacológicas. El adaptador está etiquetado específicamente para esta tarea.
-- Anotación asistida de corpus clínicos: generar propuestas de relaciones que un revisor humano valide, reduciendo el coste de anotación manual en proyectos de extracción de información.
-- Construcción de grafos de conocimiento biomédicos: extraer tripletas sujeto-predicado-objeto de textos científicos para alimentar bases como UMLS o DrugBank.
-- Vigilancia farmacovigilante: detectar menciones de eventos adversos y su relación con fármacos concretos en informes y artículos, siempre con revisión humana dado el riesgo de alucinación.
-- Preprocesamiento en pipelines de recuperación aumentada (RAG) biomédica: enriquecer fragmentos documentales con relaciones estructuradas antes de indexarlos.
-- Investigación académica sobre ajuste fino con LoRA: servir como punto de partida reproducible para experimentos de adaptación de dominio en NLP biomédico, dado su reducido tamaño (3,2 GB).
+- Extraccion de relaciones causales en literatura biomedica: el modelo recibe frases con menciones anonimizadas y devuelve la direccion de la relacion causal, util para construir grafos de conocimiento a partir de articulos cientificos.
+- Anonimizacion y evaluacion ciega de modelos: al sustituir entidades por `@MASK1`/`@MASK2`, se puede medir si el modelo razona por contexto o por memorizacion de nombres de genes, util en auditorias de sesgo.
+- Construccion de grafos de regulacion genica: las salidas `up`/`down` se pueden mapear directamente a aristas dirigidas en redes de interaccion molecular.
+- Etiquetado asistido de corpus SIGNOR: el adaptador puede pre-anotar relaciones causales en textos que luego se revisan manualmente, acelerando la curacion de bases de datos.
+- Filtrado de pares de entidades en pipelines de mineria de texto: dado un par de menciones, el modelo descarta rapidamente los pares sin relacion causal (`null`), reduciendo el coste de etapas posteriores.
+- Prototipado de tareas de relation extraction con presupuesto reducido: el adaptador se entrena en una unica RTX 4090, lo que permite iterar rapidamente sobre nuevas taxonomias de relaciones.
+- Investigacion en NLP biomedico: como referencia reproducible para comparar estrategias de anonimizacion de entidades frente a enfoques basados en nombres reales.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia del modelo base en FP16: aproximadamente 16 GB, más overhead del adaptador (inferior a 1 GB).
-- VRAM en cuantización de 8 bits: aproximadamente 9-10 GB; en 4 bits (GPTQ/AWQ/GGUF Q4): aproximadamente 5-6 GB.
-- GPU recomendadas para FP16: NVIDIA A100 40 GB, H100 80 GB, L40S 48 GB; para cuantización 4 bits: RTX 4090 24 GB, RTX 3090 24 GB, RTX 4080 16 GB.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización 4 u 8 bits; en FP16 requiere al menos 16 GB, ajustado en RTX 4080.
-- Opciones de despliegue: vLLM y TGI (con soporte de adaptadores LoRA), llama.cpp y Ollama (requieren fusionar el adaptador con el modelo base y convertir a GGUF), transformers + PEFT para prototipado.
-- Latencia y throughput: no disponibles; dependen del hardware y de la cuantización elegida.
+- VRAM estimada para inferencia: no disponible en la ficha. El modelo base Llama-3-8B-Instruct en bf16 requiere aproximadamente 16 GB de VRAM; en cuantizacion de 4 bits, alrededor de 5-6 GB, aunque el adaptador LoRA debe fusionarse o cargarse junto al modelo base.
+- GPU recomendadas: el entrenamiento se realizo en una NVIDIA RTX 4090 de 24 GB; para inferencia son adecuadas GPUs consumer de 24 GB o superiores, asi como A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU consumer: si, en tarjetas de 24 GB (RTX 3090, RTX 4090) con el modelo base en bf16, o en tarjetas de 8-12 GB si se cuantiza el modelo base.
+- Opciones de despliegue: el adaptador es compatible con `peft`; puede servirse con vLLM, TGI o llama.cpp tras fusionar el adaptador con el modelo base y, si procede, convertir a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Llama-3-8B-BioRE-MASK-SFT | 8B (base) + LoRA | 8.192 (base) | Biomédico (RE) | no disponible | Hugging Face, 0 descargas |
-| Meta-Llama-3-8B-Instruct | 8B | 8.192 | General | Llama 3 Community License | Hugging Face, ampliamente usado |
-| BioMistral-7B | 7B | 2.048-32.768 según variante | Biomédico | Apache 2.0 (según variante) | Hugging Face, con benchmarks publicados |
-| Meditron-7B | 7B | 4.096 | Biomédico | Llama 2 License | Hugging Face, con benchmarks publicados |
-
-La comparativa es estructural: el adaptador de jarodzr no publica métricas, por lo que no puede contrastarse su rendimiento con alternativas consolidadas como BioMistral o Meditron, que sí documentan evaluación en tareas biomédicas.
+No se dispone de datos de rendimiento ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo se apoya en Meta-Llama-3-8B-Instruct (8.000 millones de parametros, contexto de 8.192 tokens, licencia Llama 3 Community License), pero no se han publicado metricas que permitan compararlo con alternativas de relation extraction biomedica.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe datos de entrenamiento, hiperparámetros, métricas ni ejemplos, lo que impide evaluar su calidad de forma objetiva.
-- Licencia no especificada en el repositorio; el uso comercial queda sujeto a la Llama 3 Community License del modelo base, que impone restricciones (por ejemplo, denominación "Built with Llama" y límite de 700 millones de usuarios mensuales para ciertos usos).
-- Riesgo elevado de alucinación en un dominio sensible como el biomédico; cualquier extracción de relaciones debe validarse por expertos antes de uso clínico o regulatorio.
-- Posible degradación de capacidades generales del modelo base (tool calling, multilingüismo, instrucciones) tras el ajuste fino de dominio, no evaluada por el autor.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no puede evaluarse el sesgo de dominio ni la cobertura de subáreas biomédicas.
-- Sin descargas ni validación comunitaria: no existen señales de uso real que respalden su robustez.
-- El adaptador no es autónomo: requiere descargar el modelo base (aproximadamente 16 GB en FP16) y gestionar la carga PEFT correctamente.
+- Sesgos conocidos: no documentados; al anonimizar entidades se reduce el sesgo lexico, pero el modelo hereda los sesgos del corpus de entrenamiento y del modelo base.
+- Riesgo de alucinacion: el formato de salida esta restringido a tres etiquetas, lo que limita la generacion libre, pero el modelo podria producir formatos invalidos si la entrada se aleja de la distribucion de entrenamiento.
+- Limitaciones de contexto o idioma: no se documentan; el modelo base esta orientado principalmente al ingles y el dataset procede de SIGNOR, por lo que el rendimiento fuera de dominio biomedico en ingles es incierto.
+- Restricciones de licencia: el adaptador se publica bajo CC BY 4.0, pero el modelo base Llama-3-8B-Instruct tiene su propia licencia (Llama 3 Community License) que impone condiciones adicionales para uso comercial.
+- Caveats para produccion: el adaptador tiene un unico proposito (MASK_RE) y no es un modelo generalista; requiere fusionarse con el modelo base para su despliegue; no se han publicado evaluaciones independientes ni metricas de calidad.
+- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jarodzr/Llama-3-8B-BioRE-MASK-SFT
-- Modelo base en ModelScope (referenciado en la model card): https://www.modelscope.cn/models/LLM-Research/Meta-Llama-3-8B-Instruct
-- Modelo base en Hugging Face: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
-- Librería PEFT: https://github.com/huggingface/peft
-- Documentación de Llama 3: https://ai.meta.com/blog/meta-llama-3/
+- Modelo en Hugging Face: https://huggingface.co/jarodzr/Llama-3-8B-BioRE-MASK-SFT
+- Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
+- Dataset BioCausal-SFT: https://huggingface.co/datasets/jarodzr/BioCausal-SFT
+- Archivo del dataset en Zenodo: https://doi.org/10.5281/zenodo.24419977
+- Paper BioCausal-SFT (Database, Oxford; en preparacion): no disponible como enlace directo

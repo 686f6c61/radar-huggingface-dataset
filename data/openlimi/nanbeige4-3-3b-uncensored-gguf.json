@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "openlimiuzz/Nanbeige4.3-3B-Uncensored-GGUF",
+  "renamed_at": "2026-12-15T18:26:19.267Z",
   "benchmarks": [],
   "sources": []
 }

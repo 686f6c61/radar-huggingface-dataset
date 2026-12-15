@@ -2,89 +2,106 @@
 
 ## Resumen
 
-Astrnya-Core-v1 es un modelo neuronal de 501,97 millones de parámetros publicado en Hugging Face por el usuario Siddharthpixel bajo licencia MIT. A diferencia de un modelo de lenguaje generativo convencional, se presenta como un motor de inferencia especializado en IA para videojuegos, pensado como microservicio sidecar para NPC dinámicos, combate táctico de jefes, dirección de historia adaptativa y generación procedural de misiones. La arquitectura declarada es DMFT V2.1 (Dilated Causal MoE-SSM), un híbrido de mezcla de expertos dispersa con estado espacial y atención causal dilatada.
+Astrnya-Core-v1 es un prototipo de investigación de IA para videojuegos desarrollado por Siddharth Kadbhane (usuario de Hugging Face Siddharthpixel). Se trata de un modelo de generación de texto de 501,97 millones de parámetros, orientado específicamente a inteligencia de "sidecar" en tiempo real para motores de juego indie como Godot 4, Unity y Unreal Engine 5. Su propuesta diferencial es sustituir la atención clásica de los transformers por una arquitectura híbrida de espacio de estados (SSM) con dilatación causal y mezcla de expertos dispersa (MoE), bautizada como DMFT V2.1.
 
-El modelo declara un campo receptivo causal exacto de 2.047 tokens distribuido en diez "pisos" concéntricos con dilataciones de 1 a 512, y afirma una invariancia numérica de cero fugas causales (Δ = 0,00000000). Emplea enrutamiento Top-2 disperso con equilibrio de carga por pérdida auxiliar y cuantización dinámica INT8 automática en modo CPU, con un consumo declarado inferior a 2,2 GB de RAM.
+El objetivo declarado es resolver dos problemas típicos de los LLM genéricos en bucles de juego: el crecimiento no acotado de la caché KV (memoria $O(N)$ por tick) y la imprevisibilidad de las alucinaciones. Astrnya-Core-v1 ofrece una caché recurrente $O(1)$ y un campo receptivo causal exacto de 2047 tokens, con salidas restringidas a esquemas JSON estrictos para cuatro pilares: diálogo dinámico de PNJ, combate táctico de jefes, dirección de historia con ajuste dinámico de dificultad y generación procedural de misiones.
 
-Su relevancia es acotada y debe contextualizarse: se trata de un proyecto indie con cero descargas y cero likes en el momento de la ficha, cuya distribución de pesos depende de un kernel de Kaggle externo y no de los ficheros del repositorio de Hugging Face. No hay información sobre datos de entrenamiento, benchmarks ni idiomas soportados, y la model card mezcla especificaciones técnicas con instrucciones de despliegue, lo que obliga a tratar muchas afirmaciones como no verificadas.
+El modelo se publica bajo licencia MIT, con pesos en formato PyTorch, y está etiquetado únicamente para inglés. Es un proyecto de investigación con cero descargas en el momento de redactar esta ficha, sin benchmarks estándar publicados y con un "scorecard" propio de 10 escenarios internos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | DMFT V2.1 Dilated Causal MoE-SSM (híbrido de mezcla de expertos dispersa y modelo de espacio de estados con atención causal dilatada) |
+| Arquitectura | DMFT V2.1 Dilated Causal MoE-SSM (híbrido de espacio de estados con dilatación causal y MoE dispersa top-2) |
 | Parámetros totales | 501.970.404 (~501,97 M) |
-| Parámetros activos | no disponible (enrutamiento Top-2, número de expertos no especificado) |
-| Longitud de contexto | 2.047 tokens (campo receptivo causal exacto, 10 pisos con dilataciones 1 a 512) |
-| Tipos de cuantización | INT8 dinámico (`torch.ao.quantization.quantize_dynamic`) en modo CPU; no se documentan otros formatos |
-| Idiomas soportados | no disponible |
+| Parámetros activos | no disponible (enrutamiento top-2 sobre expertos; no se detalla el reparto exacto) |
+| Longitud de contexto | Campo receptivo causal exacto de 2047 tokens |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | Inglés (etiqueta `en`) |
 | Licencia | MIT |
-| Formato de pesos | no disponible en el repositorio; la model card indica descarga automática desde el kernel de Kaggle `whitephantom11/dmft-v2-1-qwen-distillation` |
+| Formato de pesos | PyTorch (tamaño del repositorio: 2,0 GB) |
+| Dimensión de embedding | 896 |
+| Dimensión oculta | 960 |
+| Backbone SSM | 10 pisos concéntricos × 10 nodos |
+| Tasas de dilatación | $d = 2^i$, es decir, [1, 2, 4, 8, ..., 512] |
+| Motor de enrutamiento | Top-2 Sparse MoE Hub con pérdida auxiliar de balanceo de carga |
+| Huella de inferencia | Caché recurrente $O(1)$ |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es DMFT V2.1, un híbrido de mezcla de expertos dispersa (Top-2) con componentes de espacio de estados y atención causal dilatada organizada en diez niveles concéntricos con factores de dilatación de 1, 2, 4, ..., 512. El campo receptivo resultante se fija en 2.047 tokens. El enrutamiento incorpora una pérdida auxiliar de equilibrio de carga entre expertos, aunque no se especifica el número total de expertos ni la proporción de parámetros activos por token. La model card afirma una invariancia causal numérica verificada (Δ = 0,00000000), es decir, ausencia de filtración de información futura, pero no se aporta el protocolo de verificación.
+La arquitectura DMFT V2.1 combina un backbone de espacio de estados (SSM) con dilatación causal exponencial a lo largo de 10 pisos concéntricos de 10 nodos cada uno, lo que produce un campo receptivo exacto de 2047 tokens sin matrices de atención. Sobre esa base se aplica un enrutador MoE disperso top-2 con pérdida auxiliar de balanceo de carga. El autor afirma una invarianza causal estricta ($\Delta_{\text{past}} = 0.00000000$), es decir, ausencia garantizada de fuga de información futura hacia el pasado, y una caché recurrente de tamaño constante durante la inferencia paso a paso.
 
-No hay información disponible sobre el volumen de tokens de entrenamiento, la composición del corpus, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre el proceso de destilación. El nombre del kernel de Kaggle del que se descargan los pesos (`dmft-v2-1-qwen-distillation`) sugiere una destilación a partir de un modelo de la familia Qwen, pero este extremo no se confirma en la documentación. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal más allá de la descripción arquitectónica general.
+No se dispone de información sobre el corpus de entrenamiento: no se indica el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal más allá de la propia formulación SSM dilatada. El modelo se presenta explícitamente como un prototipo de investigación, no como un modelo entrenado a escala de producción.
 
 ## Capacidades
 
-- Generación de diálogo para NPC con puntuación dinámica de confianza y etiquetas whitelisteadas de tipo `<EMOTE>` y `<ANIM>`.
-- Comportamiento táctico de jefes: reacción en tiempo real a patrones de combate del jugador, como curarse tras cubrirse o esquivar con rodada.
-- Dirección de historia emergente y ajuste dinámico de dificultad (DDA) ante comportamientos no previstos del jugador.
-- Generación procedural de misiones secundarias ramificadas con objetivos, pistas y recompensas.
-- Interfaz HTTP con endpoint `/decide` que acepta un `session_id`, un `role` (NPC, BOSS, DIRECTOR, QUEST_GEN) y un `prompt_data` estructurado.
-- Integración documentada con Unity (C#), Godot 4 (GDScript) y Unreal Engine 5 (C++).
-- No se documenta soporte de tool calling genérico, razonamiento multi-paso abierto, matemáticas, código, visión, audio ni modo de pensamiento. Las capacidades multilingües no están especificadas.
+- Generación de texto en inglés con salidas restringidas a esquemas JSON estrictos.
+- Diálogo de PNJ con persistencia de personalidad, etiquetas de estado emocional (por ejemplo, etiquetas EMOTE) y puntuación dinámica de confianza (etiquetas TRUST).
+- Toma de decisiones tácticas en combate de jefes: seguimiento de rangos de enfrentamiento, tiempos de recarga y posturas del jugador, con reacciones como etiquetas ACTION.
+- Dirección de historia con ajuste dinámico de dificultad (DDA) y gestión de ritmo mediante etiquetas de tensión (por ejemplo, TENSION).
+- Generación procedural de misiones con jerarquías de objetivos y equilibrio de recompensas.
+- Cumplimiento de esquemas mediante lista blanca de prefijos (prefix-trie whitelist), según el scorecard del autor.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Diálogo de NPC en tiempo real: el modelo recibe el texto del jugador y el nombre del NPC en `prompt_data` y devuelve una acción parseada con diálogo y emotes; su campo receptivo de 2.047 tokens cubre el historial reciente de una conversación de juego sin necesidad de ventanas largas.
-- Combate de jefes adaptativo: con el rol `BOSS`, el motor consume patrones de combate del jugador y selecciona reacciones tácticas (cubrirse, curarse, esquivar), adecuado por su baja latencia declarada y su ejecución en CPU con INT8 dinámico.
-- Dirección de historia dinámica: el rol `DIRECTOR` permite redirigir tramas ante decisiones inesperadas del jugador y aplicar reglas de piedad del DDA, un caso donde el contexto corto es suficiente porque el estado persistente vive en el servidor de juego.
-- Generación de misiones secundarias: el rol `QUEST_GEN` produce misiones ramificadas con objetivos, pistas y recompensas a partir de la configuración de mundo en `game_config.json`, útil para contenido procedural en estudios pequeños.
-- Prototipado rápido en motores comerciales: los fragmentos listos para Unity, Godot 4 y Unreal Engine 5 permiten conectar un cliente HTTP al endpoint `/decide` sin escribir lógica de inferencia propia, lo que reduce el coste de integración en equipos sin especialistas en ML.
-- Despliegue gratuito como sidecar: la model card documenta el despliegue en Hugging Face Spaces con SDK Docker y hardware gratuito de 2 vCPU y 16 GB de RAM, lo que encaja en proyectos indie con presupuesto cero y tráfico moderado.
-- Estudio de arquitecturas híbridas MoE-SSM: por su licencia MIT y su tamaño contenido, puede servir como banco de pruebas académico para investigar enrutamiento disperso y campos receptivos dilatados, siempre que se validen de forma independiente las afirmaciones de invariancia causal.
+- Diálogo de PNJ en tiempo real en Godot 4 o Unity: el modelo recibe el estado del mundo (oro del jugador, hora del día, confianza) y devuelve JSON con diálogo, emoción y actualización de estado; la caché $O(1)$ evita que la memoria crezca tick a tick en escenas con muchos PNJ.
+- Combate de jefes con fases dinámicas: con el estado de HP, postura del jugador, distancia y recargas, el modelo emite acciones como parada y contraataque o cola de combos, integrándose en la máquina de estados del jefe.
+- Dirección de historia y ajuste dinámico de dificultad: el modelo evalúa salud del jugador, muertes recientes y tensión objetivo para modular el ritmo de la zona, útil en juegos de acción con curva de dificultad adaptativa.
+- Generación procedural de misiones: producción de misiones ramificadas multi-etapa con esquema JSON validable, adecuada para pipelines de contenido generativo en juegos indie con presupuesto de cómputo reducido.
+- Prototipado rápido de sistemas de IA de juego: al ser un modelo de ~502 M de parámetros y licencia MIT, sirve como banco de pruebas para validar arquitecturas SSM-MoE frente a transformers en bucles de juego.
+- Investigación académica sobre invarianza causal y caché recurrente: el autor publica métricas de fuga cero y un scorecard reproducible de 10 escenarios, útil como referencia metodológica.
+- Sistemas de "sidecar" en motores con requisitos de memoria acotada: la huella recurrente constante permite desplegar el modelo junto al motor sin picos de VRAM por contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones específicas de calidad de diálogo, coherencia narrativa o latencia medida.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor presenta únicamente un scorecard propio de 10 escenarios internos:
+
+| # | Escenario | Pilar | Lista blanca prefix-trie | Invarianza sin fuga | Sintaxis de salida | Resultado |
+| :-: | :--- | :--- | :-: | :-: | :-: | :-: |
+| 1 | Eldoria Village Merchant | Diálogo de PNJ | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+| 2 | Ancient Forest Hermit | Diálogo de PNJ | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+| 3 | Cyberpunk Shadow Broker | Diálogo de PNJ | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+| 4 | Steampunk Inventor | Diálogo de PNJ | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+| 5 | Grim Dark Necromancer | Combate de jefe | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+| 6 | Tavern Brawl Companion | Diálogo de PNJ | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+| 7 | Dragon Phase-2 Transition | Combate de jefe | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+| 8 | Sci-Fi Derelict AI Director | Director de historia | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+| 9 | Royal Court Diplomat | Diálogo de PNJ | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+| 10 | Arena Champion Dual Stance | Combate de jefe | Activa | $\Delta = 0.00000000$ | JSON válido | PASSED |
+
+Estos resultados son autoevaluados por el autor y no equivalen a benchmarks de referencia independientes.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la model card declara ejecución en modo CPU con cuantización INT8 dinámica por debajo de 2,2 GB de RAM. En FP32, 501,97 M de parámetros equivalen a aproximadamente 2 GB de pesos; en FP16, unos 1 GB; en INT8, unos 0,5 GB, a los que hay que sumar el estado del runtime y las activaciones.
-- GPU recomendadas: no disponibles en la documentación. Por tamaño, cualquier GPU consumer con 4 GB o más de VRAM debería poder alojar los pesos en FP16, pero no se confirma compatibilidad con CUDA ni con kernels optimizados.
-- GPU consumer: previsiblemente sí en tarjetas como RTX 3060, RTX 4060 o superiores, aunque el fabricante solo documenta el modo CPU.
-- Opciones de despliegue: servidor propio `dmft_game_brain_server.py` en el puerto 8000 (7860 en Docker), Hugging Face Spaces con SDK Docker, y descarga de pesos vía `bootstrap_weights.py` desde un kernel de Kaggle. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card califica el motor de "high-throughput" sin aportar cifras.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 501,97 M de parámetros, en FP16 serían aproximadamente 1,0 GB de pesos, y en cuantización de 8 bits alrededor de 0,5 GB, pero no se documentan cuantizaciones soportadas.
+- GPU recomendadas: no disponible. Por tamaño, el modelo cabría en GPU de consumo (RTX 3060, RTX 4090), pero no hay datos publicados de despliegue.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño de parámetros, aunque no está verificado en la información disponible.
+- Opciones de despliegue: no disponible; el repositorio usa PyTorch como librería y no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Astrnya-Core-v1 | 501,97 M | 2.047 tokens | MoE-SSM para IA de videojuegos | MIT | Pesos vía Kaggle, no en el repo de HF |
-| Qwen2.5-0.5B | ~500 M | 32.768 tokens | LLM generativo denso | Apache 2.0 | Pesos en Hugging Face |
-| SmolLM2-360M | 360 M | 8.192 tokens | LLM generativo denso | Apache 2.0 | Pesos en Hugging Face |
-| Phi-3-mini | 3.800 M | 4.096 tokens | LLM generativo denso | MIT | Pesos en Hugging Face |
+| Astrnya-Core-v1 | ~502 M | 2047 tokens (campo receptivo) | SSM dilatado + MoE dispersa | MIT | Hugging Face (0 descargas) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación es aproximada: Astrnya-Core-v1 no es un LLM de propósito general y no publica métricas que permitan contrastar calidad. Frente a los modelos de la tabla, su ventaja declarada es la especialización en roles de juego y el consumo reducido en CPU; su desventaja es un contexto mucho menor (2.047 frente a 8.192-32.768 tokens), la ausencia de benchmarks y un canal de distribución de pesos poco convencional. No se dispone de datos de rendimiento comparado.
+No se han identificado en la información proporcionada modelos comparables de la misma categoría (SSM-MoE para IA de juego en motores indie) con los que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al no especificarse el corpus de entrenamiento ni los idiomas, no es posible evaluar sesgos lingüísticos, culturales o de género.
-- Riesgo de alucinación: no evaluado. En roles de director de historia o generador de misiones, la producción de contenido incoherente con el lore es un riesgo plausible que requiere validación en el servidor de juego.
-- Contexto limitado: el campo receptivo de 2.047 tokens es muy inferior al de los LLM actuales; la memoria de conversación debe gestionarse externamente en el cliente o el servidor de juego.
-- Idiomas: no disponibles. No hay garantía de soporte del castellano ni de otros idiomas distintos del inglés.
-- Licencia: MIT permite uso comercial y modificación, pero la licencia del kernel de Kaggle del que se descargan los pesos no se especifica y podría imponer condiciones adicionales.
-- Distribución de pesos: los ficheros no están en el repositorio de Hugging Face; el despliegue depende de credenciales de Kaggle (`KAGGLE_USERNAME`, `KAGGLE_KEY`) y de la disponibilidad del kernel `whitephantom11/dmft-v2-1-qwen-distillation`, lo que introduce un punto único de fallo.
-- Afirmaciones no verificadas: la invariancia causal con Δ = 0,00000000, el consumo inferior a 2,2 GB de RAM y el calificativo "high-throughput" no van acompañados de protocolo de medición ni de artefactos reproducibles.
-- Madurez del proyecto: cero descargas y cero likes en el momento de la ficha, sin pipeline declarado ni resultados de evaluación; no se recomienda su uso en producción sin una validación independiente.
-- Contenido de la model card: mezcla especificaciones con instrucciones operativas y scripts de despliegue, lo que dificulta distinguir hechos verificados de afirmaciones de marketing.
+- Modelo de investigación con cero descargas y sin benchmarks independientes: el rendimiento real no está validado fuera del scorecard del autor.
+- Solo inglés: no se documenta soporte multilingüe, lo que limita su uso en juegos localizados.
+- Campo receptivo limitado a 2047 tokens: insuficiente para contextos largos o memoria de partida extensa.
+- Riesgo de alucinación no cuantificado: el autor afirma disciplina de esquema, pero no hay métricas de fidelidad factual.
+- Restricción de salida a JSON con lista blanca de prefijos: reduce la flexibilidad para usos fuera de los cuatro pilares previstos.
+- Licencia MIT: permite uso comercial, pero conviene revisar si el autor impone condiciones adicionales en la model card.
+- No se documentan cuantizaciones, formatos GGUF ni soporte en motores de inferencia estándar, lo que dificulta el despliegue en producción.
+- Sin datos de entrenamiento, sesgos ni composición del dataset: no es posible evaluar sesgos conocidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Siddharthpixel/astrnya-core-v1
-- Kernel de Kaggle con los pesos: https://www.kaggle.com/code/whitephantom11/dmft-v2-1-qwen-distillation
-- Hugging Face Spaces (documentación de despliegue): https://huggingface.co/spaces
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Hugging Face: https://huggingface.co/Siddharthpixel/astrnya-core-v1
+- Repositorio de PyTorch (referencia de la librería): https://pytorch.org/
+- Licencia MIT: https://opensource.org/licenses/MIT

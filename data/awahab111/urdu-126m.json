@@ -48,6 +48,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Urdu language modelling",
+      "dataset": "Held-out Urdu Wikipedia (3,000 docs, excluded from training)",
+      "metric": "Bits per byte (lower is better)",
+      "value": 0.6953
+    },
+    {
+      "task": "Urdu language modelling",
+      "dataset": "Held-out Urdu Wikipedia (3,000 docs, excluded from training)",
+      "metric": "HellaSwag-ur, 4-way continuation",
+      "value": 57.05
+    },
+    {
+      "task": "Urdu language modelling",
+      "dataset": "Held-out Urdu Wikipedia (3,000 docs, excluded from training)",
+      "metric": "Final-word top-1",
+      "value": 24.25
+    }
+  ],
   "sources": []
 }

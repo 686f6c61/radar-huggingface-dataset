@@ -2,92 +2,86 @@
 
 ## Resumen
 
-El repositorio identificado como `SchoolOfFreelancing/School-Of-Freelancing` no contiene un modelo de inteligencia artificial. Se trata de un Space estático de Hugging Face (`sdk: static`) que aloja la base de conocimiento y el catálogo de servicios de SOF (School Of Freelancing), un instituto de formación online fundado el 1 de mayo de 2015 por Karim (Masum) que imparte cursos en directo 1 a 1 sobre Linux, VoIP, DevOps y herramientas de IA para freelancers, además de ofrecer soporte técnico remoto a precio fijo.
+La entrada `SchoolOfFreelancing/School-Of-Freelancing` de Hugging Face no contiene un modelo de inteligencia artificial: es un repositorio estático (sdk: static) que aloja la base de conocimiento y el catálogo de servicios de SOF (School Of Freelancing), un instituto de formación online fundado el 2 de febrero de 2015 por Karim (Masum) que imparte cursos en directo 1 a 1 sobre Linux, VoIP, DevOps e IA aplicada al freelancing, además de servicios de soporte de infraestructura a precio fijo.
 
-El contenido del repositorio es una página informativa: lista 21 cursos de formación (desde administración de CentOS, Debian y Ubuntu hasta entrenamiento en OpenAI, Claude, LocalAI, Docker, GitLab o pasarelas SMS como Jasmin y Twilio) y 23 servicios de soporte con precios y SLA propios. El tamaño del repositorio es de 0,0 GB, no hay pesos, no hay pipeline declarado y el número de descargas y likes es cero.
+El repositorio tiene un tamaño de 0,0 GB y cero descargas, lo que confirma que no incluye pesos, tokenizador ni código de inferencia. Su contenido es una model card con enlaces a la web oficial, el catálogo de 21 cursos y 24 servicios de soporte, y datos de contacto.
 
-Por tanto, esta ficha documenta un artefacto de tipo página web alojada en Hugging Face, no un modelo con arquitectura, parámetros o contexto. Todos los campos técnicos propios de un modelo (arquitectura, parámetros, contexto, cuantización, benchmarks) se marcan como no disponibles porque no existen en la información proporcionada.
+Es relevante únicamente como caso de uso de Hugging Face como plataforma de publicación de sitios estáticos, no como recurso para evaluar capacidades de un modelo. Cualquier ficha técnica de arquitectura, parámetros o rendimiento no aplica en este caso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es un Space estático) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; es un sitio estático) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible (sin pesos; contenido estático HTML) |
+| Formato de pesos | no disponible (tamaño del repo: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El artefacto es un Space de Hugging Face configurado con `sdk: static`, es decir, sirve contenido web estático (HTML/CSS/JS) sin ejecutar inferencia. No hay arquitectura de red neuronal, no hay dataset de entrenamiento, no hay fases de preentrenamiento, ajuste supervisado, RLHF ni DPO, y no se documenta ninguna innovación técnica de modelado.
+No existe arquitectura de red neuronal ni proceso de entrenamiento asociado. El repositorio se publica con el SDK `static` de Hugging Face Spaces, es decir, sirve contenido HTML y recursos estáticos. La model card describe la actividad de SOF: formación online en directo 1 a 1 mediante compartición de pantalla sobre servidores Linux en la nube, con un catálogo de 21 cursos (Linux, Docker, GitLab, GitHub, FusionPBX, GOautodial, Jasmin SMS Gateway, Twilio, Telnyx, LocalAI, OpenAI, Claude, Hermes Agent, OpenClaw, ZeroClaw, entre otros) y 24 servicios de soporte de proyectos a precio fijo con SLA propio por servicio.
 
-La información disponible describe únicamente la estructura del sitio: páginas principales (homepage, catálogo de formación, catálogo de servicios, hubs por país, centro de recursos, about, contacto y legal), un catálogo de 21 cursos y otro de 23 servicios de soporte. Cualquier afirmación sobre arquitectura o entrenamiento sería inventada.
+No se documenta ningún conjunto de datos, técnica de alineación (RLHF, DPO) ni innovación técnica de inferencia, porque el artefacto no es un modelo.
 
 ## Capacidades
 
-- No es un modelo generativo: no produce texto, código, matemáticas ni visión.
+- No ofrece capacidades de generación de texto, razonamiento, código, matemáticas ni visión: no hay pesos ni pipeline de inferencia.
 - No soporta tool calling ni function calling.
-- No implementa razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingües propias más allá del idioma en que esté redactado el contenido estático del sitio.
-- Su función es servir como base de conocimiento pública y catálogo de servicios de SOF: cursos de formación 1 a 1 y servicios de soporte técnico con precios fijos.
-- El contenido enumera cursos sobre Linux (CentOS, Debian, Ubuntu), Docker, GitHub, GitLab, VoIP (FusionPBX, GOautodial), SMS (Jasmin, Twilio, Telnyx, Bulk SMS), call centers y plataformas de IA (OpenAI, Claude, LocalAI, Hermes Agent, Odysseus AI, OpenClaw, ZeroClaw).
-- El contenido enumera servicios de soporte para Linux, DigitalOcean, Docker, FusionPBX, GitHub, GitLab, GOAutoDial, Hermes Agent, Hummingbot, Jasmin SMS Gateway, LocalAI, Odysseus, OpenAI, OpenClaw, Telnyx y Twilio.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües evaluables.
+- Su función real es servir como base de conocimiento y catálogo enlazado de la web de SOF: páginas de cursos, servicios, sedes por país (20), centro de recursos (9) y sección legal y de cumplimiento (5).
+- Incluye datos de contacto y soporte: correo `support@schooloffreelancing.com`, WhatsApp `+8801748973769` y atención 24/7 de lunes a domingo.
+- La model card declara una valoración de 5,0 sobre 5,0 en 36 reseñas de Google, dato aportado por el autor y no verificado de forma independiente.
 
 ## Casos de uso
 
-- Consulta del catálogo formativo: un visitante puede revisar los 21 cursos disponibles y sus páginas individuales para decidir qué formación contratar; el Space actúa como escaparate estático sin lógica de negocio.
-- Consulta del catálogo de soporte: empresas pueden localizar los 23 servicios de soporte a precio fijo, cada uno con su propia página de precio y SLA, para contratar intervenciones puntuales sobre infraestructura Linux, VoIP o pasarelas SMS.
-- Verificación de credenciales del mentor: la página enlaza a `schooloffreelancing.com/legal/credential-verification`, útil para que un cliente potencial compruebe la identidad y credenciales del formador antes de contratar.
-- Localización por país: los 20 hubs de país permiten a un usuario filtrar la oferta según su región geográfica, aunque la entrega del servicio sea online.
-- Prueba social: la sección de testimonios enlazada (36 reseñas de Google con valoración 5,0/5,0) sirve como material de evaluación para potenciales clientes.
-- Contacto y soporte comercial: los datos de correo (`support@schooloffreelancing.com`) y WhatsApp permiten iniciar una conversación comercial; el Space no automatiza esa conversación, solo publica los canales.
-- Referencia para integradores: un desarrollador que busque formación o soporte sobre LocalAI, Hermes Agent u Odysseus AI puede usar el catálogo como índice de servicios disponibles.
+- Publicación de un sitio estático en Hugging Face Spaces: el repositorio puede desplegarse con el SDK `static` para servir el catálogo de cursos y servicios sin backend ni GPU.
+- Catálogo enlazado para formación: un desarrollador que quiera localizar formación 1 a 1 sobre Linux, Docker o gateways VoIP puede usar la model card como índice de los 21 cursos disponibles.
+- Directorio de servicios de soporte de infraestructura: las 24 entradas de soporte a precio fijo (Linux Server Support, Docker, GitLab, FusionPBX, Jasmin SMS Gateway, LocalAI, etc.) sirven como referencia para contratar asistencia con SLA declarado.
+- Punto de entrada para soporte 24/7: los datos de contacto permiten derivar consultas a correo o WhatsApp sin intermediación técnica.
+- Material de referencia para evaluar proveedores de formación: la sección legal y de cumplimiento (5 páginas) y la verificación de credenciales del mentor permiten comprobar la identidad del instructor.
+- Ejemplo didáctico de estructura de model card: el README ilustra el uso de front matter YAML (`title`, `emoji`, `sdk`, `license`) para configurar un Space estático, útil como plantilla para otros repositorios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artefacto no es un modelo evaluable y no existen métricas de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable, por lo que no existen métricas de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; no hay pesos ni ejecución de modelo.
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Despliegue: al ser un Space estático, se sirve como contenido web desde la infraestructura de Hugging Face; puede replicarse en cualquier servidor web estático (Nginx, Apache, CDN) sin requisitos de cómputo especiales.
-- Latencia y throughput: dependen exclusivamente del hosting estático; no hay cifras publicadas.
+- VRAM para inferencia: no aplica; no hay pesos ni pipeline de ejecución.
+- GPU recomendadas: no aplica; el Space es estático y no requiere acelerador.
+- Ejecución en GPU de consumo: no aplica.
+- Despliegue: Hugging Face Spaces con SDK `static`; también puede servirse como sitio HTML en cualquier servidor web estático.
+- Latencia y throughput: no disponibles; no hay inferencia que medir.
+- Almacenamiento: el tamaño del repositorio es de 0,0 GB, por lo que el requisito de disco es despreciable.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque el artefacto no es un modelo de IA. Como referencia de categoría, podría compararse con otros Spaces estáticos de Hugging Face, pero la información proporcionada no incluye ninguno con el que establecer una comparación técnica significativa.
+No disponible. No existe un modelo comparable porque el artefacto no es un modelo de lenguaje, sino un sitio estático con fines de catálogo y formación. Compararlo con modelos de la misma categoría (LLM de tamaño similar) no tendría sentido técnico.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no debe citarse como modelo de IA en artículos técnicos ni evaluarse con benchmarks de modelos.
-- Ausencia total de pesos: el repositorio es de 0,0 GB; no hay safetensors, GGUF ni ningún otro formato.
-- Sin pipeline declarado: no se puede invocar mediante la Inference API de Hugging Face.
-- Cero descargas y cero likes en el momento de la consulta, lo que indica nula tracción en la comunidad de Hugging Face.
-- Contenido promocional: la model card es material de marketing de un negocio privado; las afirmaciones sobre valoraciones (5,0/5,0 con 36 reseñas) o garantías de ingresos mínimos (GMI) deben verificarse en las páginas enlazadas y en las reglas de formación (`/legal/training-rules`).
-- Licencia GPL-3.0 sobre contenido web: conviene revisar si el autor pretende licenciar el texto, las imágenes o ambos, ya que GPL es una licencia pensada para software y su aplicación a contenido estático puede generar ambigüedad legal.
-- Idiomas no declarados en los metadatos de Hugging Face, aunque el contenido está en inglés.
-- Riesgo de confusión de nombre: el identificador del repositorio puede llevar a error a quien busque un modelo llamado "School of Freelancing"; no existe tal modelo.
-- No hay información sobre sesgos, alucinación ni límites de contexto porque no hay modelo subyacente.
+- No es un modelo de IA: no debe etiquetarse ni evaluarse como tal en pipelines de selección de modelos.
+- La licencia GPL-3.0 es copyleft y puede imponer obligaciones de distribución de código fuente si se reutiliza contenido del repositorio en obras derivadas; conviene revisar su compatibilidad antes de un uso comercial.
+- Los datos de la model card (fundación en 2015, valoración 5,0/5,0 con 36 reseñas, catálogo de 21 cursos y 24 servicios) proceden del propio autor y no están verificados de forma independiente.
+- El repositorio registra 0 descargas y 1 like, lo que indica una adopción mínima y ausencia de validación por parte de la comunidad.
+- No hay información sobre idiomas soportados ni sobre el contenido efectivo de las páginas enlazadas.
+- Riesgo de alucinación: no aplica al no haber generación de texto; el riesgo se traslada a la exactitud de los precios y SLA enlazados, que la model card indica que varían por servicio y deben consultarse en cada página.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SchoolOfFreelancing/School-Of-Freelancing
-- Sitio oficial: https://schooloffreelancing.com/
-- Catálogo de formación (21 cursos): https://schooloffreelancing.com/freelancing-training
-- Catálogo de servicios de soporte (23 servicios): https://schooloffreelancing.com/client-support
-- Hubs por país (20): https://schooloffreelancing.com/locations
+- Web oficial: https://schooloffreelancing.com/
+- Cursos de formación (21): https://schooloffreelancing.com/freelancing-training
+- Servicios de soporte de proyectos (24): https://schooloffreelancing.com/project-support
+- Sedes por país (20): https://schooloffreelancing.com/locations
 - Centro de recursos (9): https://schooloffreelancing.com/resource-center
 - Sobre nosotros: https://schooloffreelancing.com/about-us
 - Contacto: https://schooloffreelancing.com/contact-us
 - Legal y cumplimiento (5): https://schooloffreelancing.com/legal
-- Reglas de formación: https://schooloffreelancing.com/legal/training-rules
-- Verificación de credenciales: https://schooloffreelancing.com/legal/credential-verification
-- Testimonios: https://schooloffreelancing.com/resource-center/testimonials
-- Correo de soporte: support@schooloffreelancing.com
-- WhatsApp: +8801748973769
+- Verificación de credenciales del mentor: https://schooloffreelancing.com/legal/credential-verification
+- Testimonios y reseñas: https://schooloffreelancing.com/resource-center/testimonials

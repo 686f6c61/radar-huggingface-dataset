@@ -2,86 +2,95 @@
 
 ## Resumen
 
-`Superstar111/pour_v2` es una política de visión-lenguaje-acción (VLA) construida sobre la base π0.5 y ajustada con el framework openpi de Physical Intelligence. El modelo resuelve una tarea robótica de manipulación en tres etapas encadenadas: coger una cuchara, recoger garbanzos y verterlos en una olla. Está entrenado exclusivamente en simulación (Isaac Lab, simulador dextool) para un brazo YAM Ultra 2 con mano Sharpa Wave de 28 articulaciones, y no se ha ejecutado todavía en el robot real.
+Superstar111/pour_v2 es una política de visión-lenguaje-acción (VLA) basada en π0.5, entrenada con el framework openpi del Physical Intelligence Institute para una tarea robótica concreta: coger una cuchara, llenarla de garbanzos y verterlos en una olla. El modelo controla un brazo YAM Ultra 2 equipado con una mano Sharpa Wave de 28 articulaciones, y se ha entrenado íntegramente en simulación (Isaac Lab), sin validación en el robot físico.
 
-La particularidad del modelo es que se controla con un comando de lenguaje distinto por etapa, conmutado a lo largo de un episodio de 47,9 s (479 observaciones a 10 Hz): "pick up the spoon" hasta la observación 150, "scoop the beans" hasta la 329 y "pour the beans into the pot" hasta el final. Su gemelo `Superstar111/pour_v2_1cmd` se entrenó con las mismas demostraciones pero con un único comando.
-
-El interés técnico reside en la fuente de los datos: el profesor no es un humano ni un planificador scriptado, sino un controlador escrito por un agente de código (Codex, "Astra") que superó 25 de 25 arranques reservados antes de la recolección. Se aceptaron 390 de 390 episodios, lo que da un dataset de 300 episodios de entrenamiento con cobertura verificada de layouts. La evaluación en bucle cerrado está en curso y el autor no ha publicado cifras de éxito.
+La particularidad del modelo es que ejecuta un episodio de 47,9 segundos (479 observaciones a 10 Hz) dividido en tres etapas con un comando distinto por etapa: "pick up the spoon", "scoop the beans" y "pour the beans into the pot", con cambios de instrucción en mitad del episodio. El autor publica un gemelo (`Superstar111/pour_v2_1cmd`) entrenado con un único comando. El repositorio ocupa 12,4 GB y no declara licencia ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) derivada de π0.5 (openpi, config `pi05_maggie_2skill_hcw_nojit`) |
+| Arquitectura | Vision-language-action (VLA) basada en π0.5 (openpi, config `pi05_maggie_2skill_hcw_nojit`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible (episodios de 479 observaciones a 10 Hz) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (comandos de entrenamiento en inglés) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 12,4 GB con checkpoint y bundle de serving) |
+| Formato de pesos | no disponible (checkpoint de openpi; el repo ocupa 12,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la base π0.5 y se ajusta con openpi (commit eca022d) bajo la configuración `pi05_maggie_2skill_hcw_nojit`, semilla 43. La salida es una política que mapea observaciones visuales y comandos de lenguaje a acciones de 28 articulaciones. Las vistas de entrada son tres cámaras (head, wrist y cam1) renderizadas a 284 x 160 en simulación.
+El modelo parte de la base π0.5 y se afina con openpi (commit eca022d, config `pi05_maggie_2skill_hcw_nojit`, semilla 43) sobre el pack de datos `astra_sa_n300`: 900 segmentos y 143.700 filas (35.875 de pickup, 62.825 de scoop y 45.000 de pour), con tres vistas de cámara (head, wrist y cam1) renderizadas a 284 x 160 píxeles. El entrenamiento se realizó en una NVIDIA RTX PRO 6000 Blackwell Server Edition y se detuvo en el paso 9249, guardando los pesos EMA. Se aplicó una regla de "passes": 9250 pasos equivalen a 2,060 pasadas sobre 143.700 filas con batch 32, replicando la proporción de la referencia (6000 pasos sobre 93.600 filas = 2,051 pasadas).
 
-El dataset, empaquetado como `astra_sa_n300`, contiene 900 segmentos y 143.700 filas (35.875 de pickup, 62.825 de scoop y 45.000 de pour) procedentes de 300 episodios aceptados, con 25 arranques de validación separados. El entrenamiento se ejecutó en una NVIDIA RTX PRO 6000 Blackwell Server Edition durante 9.250 pasos (2,060 pasadas con batch 32), y los pesos publicados son los pesos EMA del paso 9.249. La recolección de datos se validó con criterios geométricos estrictos: agarre de potencia cerrado sobre el mango en al menos el 80 % de los fotogramas, 5 a 20 mm de holgura en el extremo del mango, mano al menos 30 mm sobre la mesa, y ausencia de solapamientos entre eslabones no adyacentes superiores a 1,0 mm. La cobertura de layouts (posición del mango, giro de la cuchara, altura del lecho de garbanzos y desplazamiento de la olla) fue del 100 % en todos los bins verificados.
+Las demostraciones provienen de un controlador profesor escrito por un agente de código (Codex, "Astra"), no de vídeo humano ni de un planificador programado. El profesor se afinó durante 100 rollouts y pasó 25 de 25 arranques de validación antes de la recolección; después se aceptaron 390 de 390 episodios (340 de 340 en arranques de entrenamiento). El escenario simulado (dextool simulator, commit e90e6f5) varía la altura del lecho de garbanzos (4,5 a 6,0 capas), la posición y orientación de la cuchara, la bandeja y el quemador con la olla (hasta 20 mm y 5 grados por objeto), y activa la autocolisión entre eslabones del robot.
 
 ## Capacidades
 
-- Manipulación robótica de tres etapas encadenadas (pickup, scoop, pour) en un único episodio de 479 observaciones.
-- Control por comandos de lenguaje conmutados por etapa, lo que permite cambiar de objetivo a mitad de episodio sin reiniciar la política.
-- Percepción visual multi-cámara (tres vistas: head, wrist, cam1) a resolución 284 x 160.
-- Control de una mano antropomórfica de 28 articulaciones (Sharpa Wave) sobre brazo YAM Ultra 2.
-- Generalización a variaciones de escena: altura del lecho de garbanzos de 4,5 a 6,0 capas, 12 a 36 garbanzos sueltos, desplazamientos de hasta 20 mm y giros de hasta 5 grados de los objetos.
-- No se documentan capacidades de tool calling, agentes multi-paso fuera del episodio, ni procesamiento de audio.
+- Generación de acciones robóticas de 28 articulaciones (mano Sharpa Wave) a partir de observaciones visuales y comandos de texto.
+- Ejecución de tareas de manipulación de cadena larga: pickup, scoop y pour en un único episodio de 479 observaciones.
+- Cambio de instrucción en mitad del episodio: el comando se conmuta en la observación 150 (o antes, si se cumple la comprobación de pickup) y en la 329.
+- Cumplimiento de restricciones físicas estrictas: agarre cerrado sobre el mango en al menos el 80 % de los fotogramas, 5 a 20 mm de extremo libre, mano a 30 mm o más sobre la mesa, sin solapamiento entre eslabones no vecinos mayor de 1,0 mm, y fuerza sobre la olla de 5 N como máximo.
+- Generalización a variaciones de layout: el autor reporta 100 % de aceptación en todos los bins de posición de mango, giro de cuchara, altura de lecho y desplazamiento de olla.
+- No se declaran capacidades de tool calling, agentes de texto, visión general, audio ni multilingüismo fuera del ámbito robótico.
 
 ## Casos de uso
 
-- Investigación en VLA: servir de referencia reproducible para estudiar políticas π0.5 ajustadas con openpi sobre tareas de manipulación diestra con mano de 28 articulaciones.
-- Generación de datos sintéticos: el pipeline profesor-en-simulación (controlador escrito por agente de código, 390 de 390 episodios aceptados) es un patrón reutilizable para crear datasets de imitación sin teleoperación humana.
-- Evaluación de robustez a variaciones de layout: los bins de cobertura documentados permiten diseñar experimentos controlados sobre altura de lecho, orientación de la cuchara y desplazamiento de la olla.
-- Benchmarking de manos antropomórficas: la tarea exige agarre de potencia cerrado con holguras milimétricas, útil para comparar controladores de mano Sharpa Wave frente a otras.
-- Estudio de comandos por etapa frente a comando único: el gemelo `pour_v2_1cmd` permite un experimento A/B directo sobre el efecto de la conmutación de instrucciones.
-- Prototipado de tareas de cocina en simulación: la secuencia coger-recoger-verter es un banco de pruebas para planificación de contacto y control de fuerza (límite de 5 N sobre la olla).
+- Automatización de tareas de cocina en simulación: el modelo sirve para validar políticas de manipulación de utensilios y alimentos antes de transferirlas a un robot real, gracias a su entrenamiento con variaciones de layout y altura de lecho.
+- Investigación en VLA de cadena larga: es un caso de estudio de políticas π0.5 que cambian de instrucción en mitad del episodio, útil para estudiar cómo maneja el modelo transiciones de comando.
+- Generación de datos sintéticos para entrenamiento: el profesor y el estudiante pueden usarse para producir demostraciones adicionales en el simulador dextool con arranques aleatorios.
+- Evaluación de restricciones físicas en políticas: las métricas del evaluador `evaluate_chain_pour_tray` (fuerza sobre la olla, distancia a la bandeja, colisiones) permiten comparar políticas con criterios cuantitativos reproducibles.
+- Benchmarking de configuraciones openpi: el autor documenta la regla de passes y la configuración exacta, lo que facilita reproducir el entrenamiento con otras semillas o packs de datos.
+- Desarrollo de gemelos de un solo comando: comparar `pour_v2` con `pour_v2_1cmd` permite medir el impacto de segmentar la instrucción frente a usar un único comando en tareas de tres etapas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica que la evaluación en bucle cerrado está en curso y que las cifras se añadirán en una versión futura de la model card. Los únicos datos cuantitativos publicados son de recolección y validación del profesor: 390 de 390 episodios aceptados, 25 de 25 arranques reservados superados, mano a 73,1 mm de media sobre la mesa en el pickup (mínimo 69,6 mm) y solapamiento máximo entre eslabones no adyacentes de 0,56 mm.
+No se han publicado resultados de benchmarks en la información disponible. El autor sí reporta métricas del profesor y de la cobertura del dataset:
+
+| Métrica | Valor |
+|---|---|
+| Episodios de recolección aceptados | 390 de 390 (340 de 340 en entrenamiento) |
+| Validación del profesor antes de recolectar | 25 de 25 arranques |
+| Altura media de la mano en pickup | 73,1 mm (mínimo 69,6 mm) |
+| Solapamiento máximo entre eslabones no vecinos | 0,56 mm |
+| Cobertura por bin de layout | 100 % en todos los bins reportados |
+| Episodios con un eslabón sobre la bandeja | 0 de 390 |
+
+No hay datos de éxito del estudiante en el robot real ni en simulación posteriores al entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repo ocupa 12,4 GB, lo que da una cota inferior del espacio en disco necesario para el checkpoint.
-- GPU de entrenamiento documentada: NVIDIA RTX PRO 6000 Blackwell Server Edition.
-- GPU recomendadas para inferencia: no disponible; al derivar de π0.5, se espera que requiera GPU de datacenter, pero el autor no lo especifica.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: openpi (commit eca022d) con el bundle de serving incluido en el repo; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a políticas VLA de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 12,4 GB, lo que da una cota inferior del espacio en disco necesario.
+- GPU de entrenamiento utilizada: NVIDIA RTX PRO 6000 Blackwell Server Edition.
+- GPU recomendadas para inferencia: no disponible; por el tamaño del checkpoint, se necesita una GPU con al menos 16 GB de VRAM, aunque el dato no está confirmado.
+- Cabe en GPU de consumo: no confirmado.
+- Opciones de despliegue: openpi (framework de referencia); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el episodio se ejecuta a 10 Hz (479 observaciones en 47,9 s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Superstar111/pour_v2` | π0.5 (openpi) | Pickup + scoop + pour con 3 comandos | 479 obs. por episodio | no disponible | Hugging Face, 0 descargas |
-| `Superstar111/pour_v2_1cmd` | π0.5 (openpi) | Misma tarea con un único comando | 479 obs. por episodio | no disponible | Hugging Face |
-| `Superstar111/b1_v2` | π0.5 (openpi) | Tarea previa del mismo profesor (sesión tray-a-11-21) | no disponible | no disponible | Hugging Face |
-| π0.5 (base, Physical Intelligence) | — | Política VLA generalista | no disponible | no disponible en la información | Repo openpi |
+| Superstar111/pour_v2 | no disponible | 479 observaciones | sin benchmarks publicados | no disponible | Hugging Face |
+| Superstar111/pour_v2_1cmd | no disponible | 479 observaciones | sin benchmarks publicados | no disponible | Hugging Face (gemelo con un solo comando) |
+| π0.5 base (Physical Intelligence) | no disponible | no disponible | no disponible en esta ficha | no disponible | openpi |
+
+La comparativa se limita a los modelos mencionados en la información proporcionada; no se dispone de datos de parámetros, contexto ni rendimiento de las alternativas.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en simulación (Isaac Lab); no se ha ejecutado en el robot real, por lo que existe una brecha sim-a-real no cuantificada.
-- La evaluación en bucle cerrado no está publicada: no hay tasas de éxito verificadas para el estudiante.
-- El montaje de la mano y la articulación 6 presentan advertencias del autor antes de ejecutar en el rig (la model card se corta en ese punto).
-- El control depende de la conmutación manual de comandos en observaciones concretas (150 y 329); un cambio de ritmo en el robot real puede desalinear las etapas.
-- Sesgos conocidos: no documentados; al entrenarse solo en simulación, hereda las simplificaciones físicas del simulador dextool (colisiones, fricción, iluminación fija).
-- Riesgo de alucinación: no aplica en el sentido textual, pero la política puede generar acciones plausibles que incumplan las restricciones físicas (límite de 5 N, distancia a la bandeja) fuera de la distribución de entrenamiento.
-- Restricciones de licencia: la licencia no está indicada, por lo que no se puede asumir uso comercial.
-- Idiomas: los comandos de entrenamiento están en inglés; no se documenta soporte multilingüe.
-- Cobertura limitada: poses de cámara, iluminación, posición inicial del brazo y mesa no se variaron durante la recolección.
+- Entrenado solo en simulación (Isaac Lab); no se ha ejecutado en el robot físico.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
+- Montaje de la mano y articulación 6: el modelo se entrenó con el montaje girado como en los modelos principales; no se debe aplicar la conversión de la articulación 6 de los cinco checkpoints anteriores. En simulación la articulación 6 lee +7,9° en la postura de reposo con la palma hacia abajo, sin offset.
+- Cámaras, iluminación, posición inicial del brazo y mesa no se variaron durante el entrenamiento, lo que limita la generalización fuera de esas condiciones.
+- El cambio de comando depende de una comprobación de pickup y de un número de observación fijo (329), no de una señal aprendida de transición.
+- Riesgo de alucinación en el sentido de acciones no válidas físicamente: el evaluador impone restricciones de fuerza, colisión y límites articulares que el modelo debe respetar; no hay datos de tasa de fallo del estudiante.
+- El profesor fue generado por un agente de código, con lo que los sesgos de esa política quedan heredados en las demostraciones.
+- No se declaran idiomas soportados ni capacidades fuera del dominio robótico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Superstar111/pour_v2
+- Hugging Face: https://huggingface.co/Superstar111/pour_v2
 - Gemelo con un solo comando: https://huggingface.co/Superstar111/pour_v2_1cmd
-- Modelo previo del mismo profesor: https://huggingface.co/Superstar111/b1_v2
-- Repositorio openpi: https://github.com/Physical-Intelligence/openpi
+- openpi (Physical Intelligence): https://github.com/Physical-Intelligence/openpi
+- Modelo relacionado del mismo autor: https://huggingface.co/Superstar111/b1_v2

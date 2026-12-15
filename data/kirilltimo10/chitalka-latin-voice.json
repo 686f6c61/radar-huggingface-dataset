@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "KirillTimo10/chitalka-latin-voice",
+  "slug": "kirilltimo10-chitalka-latin-voice",
+  "author": "KirillTimo10",
+  "url": "https://huggingface.co/KirillTimo10/chitalka-latin-voice",
+  "created_at": "2026-12-15T16:33:28.000Z",
+  "updated_at": "2026-12-15T16:35:54.000Z",
+  "license": "chitalka-latin-voice",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "la"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "styletts2",
+    "la",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 239122438,
+  "storage_human": "239 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

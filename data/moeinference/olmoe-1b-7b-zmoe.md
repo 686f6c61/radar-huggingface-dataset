@@ -2,109 +2,104 @@
 
 ## Resumen
 
-OLMoE-1B-7B-zmoe es una cuantización pre-calibrada del modelo OLMoE-1B-7B-0125-Instruct de Allen AI, publicada por moeinference para el motor de inferencia ZeroMoE. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 16 capas, 64 expertos por capa y enrutamiento top-8, lo que da 7.000 millones de parámetros totales de los que solo 1.000 millones se activan por token. Esta versión no empaqueta un único tensor de 4 bits, sino que divide cada experto en dos ficheros de planos de bits alineados a 4 KB, ordenados por frecuencia de enrutamiento Zipf, de modo que un mismo directorio sirve para cuatro perfiles de ejecución con distinta precisión y colocación de memoria.
+OLMoE-1B-7B-zmoe es un checkpoint cuantizado del modelo MoE allenai/OLMoE-1B-7B-0125-Instruct, publicado por el usuario moeinference bajo el formato propietario `.zmoe v2` de su runtime ZeroMoE v1.0.0. El modelo conserva la arquitectura del original: 16 capas con 64 expertos por capa y enrutamiento top-8, lo que da 6.9 mil millones de parametros totales de los que aproximadamente 1.3 mil millones se activan por token.
 
-La propuesta resuelve el problema de desplegar un MoE de 7B en hardware de consumo (24 GB) sin renunciar a la calidad de 4 bits cuando se necesita. El perfil N reconstruye el valor exacto de 4 bits combinando el plano alto (2,50 bits/peso) residente en HBM con el plano bajo (2,00 bits/peso) en memoria unificada, y el motor usa decodificación especulativa auto-generada leyendo solo el plano alto, con una tasa de aceptación del 96,15 % en NVIDIA L4.
+La innovacion principal es el almacenamiento por planos de bits (bit-plane slab) con alineacion de 4 KB: cada experto enrutado se reparte entre tres ficheros (`experts_hi.bin` a 2.50 bits/peso, `experts_mid.bin` a 1.00 bit/peso y `experts_lo1.bin` a 1.00 bit/peso), mientras que las columnas outlier top-8 se guardan en FP16 (`outliers.safetensors`) y los pesos densos sensibles a KLD en INT8. Ademas, los expertos se ordenan fisicamente en disco por frecuencia de enrutamiento calibrada offline, de modo que el indice 0 es siempre el experto mas caliente de cada capa. Esto permite ejecutar un unico checkpoint descargado con distintos perfiles de precision (de 4.50 a 2.50 bits/peso) sin recuantizar.
 
-Es relevante ahora porque demuestra una vía práctica de cuantización progresiva para MoE con throughput superior a mlx-lm 4-bit y llama.cpp Q4_K_M en Apple M5, manteniendo licencia Apache-2.0 y compatibilidad con la API de OpenAI mediante el servidor integrado de ZeroMoE.
+Es relevante porque demuestra una via practica para servir modelos MoE en hardware de consumo (Apple M5 de 24 GB, RTX 3090) con velocidades superiores a las de `llama.cpp` Q4_K_M y `mlx-lm` 4-bit, manteniendo paridad greedy verificada en 5 de 5 prompts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE (16 capas, 64 expertos por capa, enrutamiento top-8) |
-| Parametros totales | 7.000 millones (modelo base OLMoE-1B-7B) |
-| Parametros activos | 1.000 millones por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Bit-plane 2+2 (perfiles L, N, M, S); 4,50 bits/peso en L y N, 3,00 en M, 2,50 en S |
-| Idiomas soportados | no disponible |
+| Parametros totales | 6.9 mil millones (modelo base OLMoE-1B-7B) |
+| Parametros activos | Aproximadamente 1.3 mil millones por token (8 de 64 expertos) |
+| Longitud de contexto | No disponible en la informacion proporcionada (benchmarks a ctx=512) |
+| Tipos de cuantizacion | Bit-plane `.zmoe v2`: perfiles L (4.50 bits/peso), M3 (3.75), M (3.00), S (2.50); outliers FP16; densos sensibles a KLD en INT8 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.zmoe` (ficheros `experts_hi.bin` y `experts_lo.bin` con planos de bits alineados a 4 KB) |
+| Formato de pesos | `.zmoe v2` (ficheros binarios por planos de bits + `outliers.safetensors`); tamano del repo 7.8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base OLMoE-1B-7B-0125-Instruct es un transformer decoder-only con mezcla de expertos: 16 capas, cada una con 64 expertos y enrutamiento top-8, lo que activa 1B de los 7B parámetros por token. La versión publicada aquí no reentrena el modelo, sino que aplica una cuantización post-entrenamiento en formato de planos de bits progresivos. Cada experto se descompone en un plano alto (`experts_hi.bin`) a 2,50 bits/peso que contiene los 2 bits superiores más metadatos de escala y cero por grupo de 64, y un plano bajo (`experts_lo.bin`) a 2,00 bits/peso con los 2 bits de refinamiento inferiores. Los expertos se ordenan por frecuencia de enrutamiento Zipf calculada offline antes de la división.
+El checkpoint parte de `allenai/OLMoE-1B-7B-0125-Instruct`, un transformer de mezcla de expertos con 16 capas, 64 expertos por capa y enrutamiento top-8. ZeroMoE no modifica la arquitectura ni reentrena los pesos: actua sobre el almacenamiento y el runtime. Cada experto enrutado se descompone en tres planos de bits alineados a 4 KB (`experts_hi.bin` a 2.50 bits/peso, `experts_mid.bin` a 1.00 bit/peso, `experts_lo1.bin` a 1.00 bit/peso), con columnas outlier top-8 en FP16 y pesos densos sensibles a KLD en INT8.
 
-La innovación técnica clave es la decodificación especulativa auto-generada sobre el plano alto: durante el borrador se leen solo los pesos `Hi-2.5b` residentes, sin tráfico PCIe y sin descartar expertos enrutados, y en la verificación el kernel reconstruye `(q_hi << 2) | q_lo` para igualar la perplejidad del perfil 4-bit completo. El diseño se apoya en trabajos previos: Any-Precision LLM (Park et al., ICML 2024), D2MoE (Wang et al., MobiCom 2025), BitNest (arXiv:2610.02800), Eliseev & Mazur (arXiv:2312.17238) y MC-MoE (ICLR 2025). No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO en esta publicación.
+La calibracion offline de frecuencias de enrutamiento permite ordenar fisicamente los expertos en disco (indice 0 = experto mas caliente de cada capa) y definir perfiles de precision sin recuantizar: `L` (100% 4-bit, 4.50 bits/peso), `M3` (top 25% Zipf en 4-bit y 75% cola en 3-bit, 3.75 bits/peso), `M` (top 25% en 4-bit y 75% plano `Hi-2.5b` con LUT gaussiana, 3.00 bits/peso) y `S` (solo plano `Hi-2.5b`, 2.50 bits/peso). El runtime incluye kernels Triton de alta ocupacion para MoE, `CUDAGraph` y decodificacion especulativa. El trabajo se apoya en Any-Precision LLM (Park et al., ICML 2024), D2MoE (Wang et al., MobiCom 2025), BitNest (arXiv:2610.02800), Eliseev & Mazur (arXiv:2312.17238), GSQ-RCO (ISTA-DASLab) y MonoMoE (arXiv:2609.04244).
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y respuesta a instrucciones, heredados del modelo base Instruct.
-- Generación de código, evaluada en el benchmark HumanEval por el autor.
-- Cuantización progresiva en tiempo de carga: el mismo directorio `.zmoe` sirve para los perfiles L, N, M y S sin re-descarga.
-- Decodificación especulativa auto-generada con el plano alto como modelo borrador.
-- Servidor HTTP compatible con la API `/v1` de OpenAI mediante `zmoe run olmoe --serve --port 8000`.
-- Soporte de tool calling, agentes o modos de razonamiento extendido: no disponible en la información proporcionada.
+- Generacion de texto conversacional: el modelo base es la variante Instruct de OLMoE-1B-7B.
+- Razonamiento y codigo: heredados del modelo base (no se detallan capacidades especificas en la informacion disponible).
+- Tool calling / function calling: no se documenta explicitamente en la informacion proporcionada.
+- Agentes y razonamiento multi-paso: no se documenta explicitamente.
+- Capacidades multilingues: los idiomas soportados figuran como "no disponibles".
+- Servido compatible con APIs: `zmoe run olmoe --serve --port 8000` expone endpoints OpenAI `/v1` y Anthropic `/v1/messages`.
+- Decodificacion especulativa integrada en el runtime.
+- Perfiles de precision intercambiables sin recuantizar (`L`, `N`, `N-FAST`, `M3`, `M`, `S`).
+- Paridad greedy verificada: coincidencia 1-token en 5 de 5 prompts frente a la referencia.
 
 ## Casos de uso
 
-- Despliegue en portátil de 24 GB: con el perfil M (3,00 bits/peso, 25 % de expertos Zipf en 4 bits y el resto en 2,5 bits) el modelo cabe en memoria unificada de un Apple M5 y ofrece 183,53 tok/s, adecuado para asistentes locales de código y chat.
-- Servicio de inferencia en GPU de gama media: en una NVIDIA L4 de 24 GB, el perfil N con especulación sobre el plano alto alcanza 136,64 tok/s con paridad greedy 128/128 frente a 4 bits de 1 token, útil para APIs internas de generación.
-- Generación de código en pipelines de CI/CD: el modelo base está evaluado en HumanEval y el motor expone un endpoint compatible con OpenAI, lo que permite integrarlo en herramientas de revisión o autocompletado sin cambiar el cliente.
-- Evaluación de técnicas de cuantización: investigadores pueden comparar los cuatro perfiles sobre el mismo checkpoint y medir el impacto en perplejidad WikiText-2 (11,7901 en L frente a 16,7065 en M) sin recalibrar.
-- Prototipado de asistentes conversacionales con presupuesto de VRAM ajustado: el perfil S (2,50 bits/peso, solo `experts_hi.bin`) reduce la huella para entornos con menos de 24 GB, a costa de calidad.
-- Despliegue en clústeres heterogéneos: al separar plano alto en HBM y plano bajo en memoria unificada, el perfil N permite usar GPU con VRAM limitada manteniendo la calidad exacta de 4 bits.
-- Investigación en decodificación especulativa para MoE: la tasa de aceptación del 96,15 % y el `tpv=4,70` documentados sirven como referencia para comparar estrategias de borrador.
+- Servicio de chat en estacion de trabajo con GPU de consumo: con `zmoe run olmoe --serve --port 8000` se levanta un endpoint compatible con OpenAI y Anthropic sobre una RTX 3090 de 24 GB, con 591.653 tok/s en Profile L a ctx=512.
+- Despliegue en portatil Apple Silicon: en un M5 de 24 GB el Profile L alcanza 249.14 tok/s con 4595.49 MiB de pico en Metal, lo que permite asistencia conversacional local sin GPU dedicada.
+- Entornos con VRAM limitada: el Profile S (solo `experts_hi.bin`, 2.50 bits/peso) reduce el footprint para streaming en equipos con menos de 8 GB disponibles.
+- Ajuste de calidad frente a memoria: el Profile M3 mantiene el top 25% de expertos Zipf en 4-bit y la cola en 3-bit, con KLD de 0.162464 nats/token respecto a L, adecuado cuando se necesita un equilibrio entre huella y fidelidad.
+- Evaluacion comparativa de tecnicas de cuantizacion MoE: el checkpoint sirve como referencia reproducible para medir PPL en WikiText-2 (102K tokens) y KLD frente a baselines como `llama.cpp` Q4_K_M o `mlx-lm` 4-bit.
+- Investigacion en decodificacion especulativa y kernels MoE: los resultados de `zmoe bench run` (JSON en `benchmarks/v100/`) permiten reproducir comparativas de throughput en M5 y RTX 3090.
+- Integracion en pipelines que ya hablan la API de Anthropic: el endpoint `/v1/messages` facilita sustituir proveedores externos por inferencia local en prototipos.
 
 ## Benchmarks y rendimiento
 
-Perplejidad en WikiText-2 (`wikitext-2-raw-v1` test, `seq_len=1024`, 102.300 tokens, chunks no solapados con teacher forcing):
+| Entorno | Perfil / baseline | Throughput (tok/s) | Memoria pico | Notas |
+|---|---|---:|---:|---|
+| Apple M5 24 GB (ctx=512) | Profile L | 249.14 | 4595.49 MiB (Metal) | 5/5 paridad greedy |
+| Apple M5 24 GB (ctx=512) | Profile M | 255.97 | 3475.2 MiB | — |
+| Apple M5 24 GB (ctx=512) | `mlx-lm` 4-bit | 96.73 | no disponible | baseline |
+| Apple M5 24 GB (ctx=512) | `llama.cpp` Metal Q4_K_M | 85.97 | no disponible | baseline |
+| NVIDIA RTX 3090 24 GB (ctx=512) | Profile L | 591.653 | no disponible | Triton MoE + CUDAGraph, 5/5 paridad en M3/M |
+| NVIDIA RTX 3090 24 GB (ctx=512) | Profile M3 | 473.56 | no disponible | — |
+| NVIDIA RTX 3090 24 GB (ctx=512) | `llama-bench` CUDA Q4_K_M (`-ngl 99 -fa 1`) | 584.52 | no disponible | baseline |
 
-| Perfil | Precisión y colocación | Bits/peso MoE | PPL WikiText-2 |
-|---|---|---:|---:|
-| L | 100 % 4-bit (`Hi + Lo` fusionados en HBM/memoria unificada) | 4,50 | 11,7901 |
-| N | 2+2 anidado exacto 4-bit (`Hi-2.5b` en HBM + `Lo-2.0b` en UVA) | 4,50 | 11,7916 |
-| M | 25 % expertos Zipf en 4-bit + 75 % cola en `Hi-2.5b` | 3,00 | 16,7065 |
-| S | 100 % `Hi-2.5b` (solo `experts_hi.bin`) | 2,50 | no disponible (tier compacto) |
-
-Throughput en HumanEval (decodificación greedy, `temperature=0`, `max_new_tokens=128`):
-
-| Hardware | Motor / perfil | tok/s |
-|---|---|---:|
-| Apple M5 24 GB | ZeroMoE perfil M | 183,53 |
-| Apple M5 24 GB | ZeroMoE perfil L | 99,23 |
-| Apple M5 24 GB | mlx-lm 4-bit | 96,73 |
-| Apple M5 24 GB | llama.cpp Q4_K_M | 85,97 |
-| NVIDIA L4 24 GB | ZeroMoE perfil N con especulación `BitPlane-Hi` | 136,64 |
-
-En NVIDIA L4 el perfil N registra 96,15 % de aceptación de borrador, `tpv=4,70` y paridad greedy 128/128 frente a 4 bits de 1 token. Los resultados brutos están en `benchmarks/v100/` del repositorio del motor.
+Calidad de referencia: WikiText-2 PPL de 11.7901 (102K tokens) en Profile L; KLD de 0.162464 nats/token de Profile M3 frente a L. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 3,9 GB; el perfil S (2,50 bits/peso) es el más ligero, el perfil M (3,00 bits/peso) intermedio y los perfiles L y N (4,50 bits/peso) los más exigentes en memoria rápida.
-- GPU recomendadas: NVIDIA L4 24 GB validada por el autor; Apple M5 con 24 GB de memoria unificada validada.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB como la L4 o en equipos Apple con 24 GB de memoria unificada. Para GPUs de 16 GB o menos no hay datos publicados.
-- Opciones de despliegue: motor ZeroMoE (`pip install zeromoe`, comando `zmoe run olmoe`), con perfiles L, N, M y S y servidor HTTP compatible con `/v1` (`--serve --port 8000`). También se compara con mlx-lm 4-bit y llama.cpp Q4_K_M, pero el formato `.zmoe` requiere el motor ZeroMoE.
-- Latencia y throughput: 183,53 tok/s (M5, perfil M), 99,23 tok/s (M5, perfil L), 136,64 tok/s (L4, perfil N). No se publican latencias de primer token.
+- VRAM estimada: el repo pesa 7.8 GB; el pico medido en Metal es de 4595.49 MiB (Profile L) y 3475.2 MiB (Profile M) a ctx=512. Para Profile M3 y S el consumo es menor, aunque no se publican cifras exactas.
+- GPU recomendadas: NVIDIA RTX 3090 24 GB (591.653 tok/s en Profile L); Apple M5 con 24 GB unificados (249.14 tok/s en Profile L).
+- Cabe en GPU de consumo: si, en RTX 3090 y en Apple Silicon de 24 GB; para GPUs con menos VRAM se recomienda Profile M3 o S.
+- Opciones de despliegue: runtime ZeroMoE (`pip install zeromoe`, `zmoe run olmoe`, `zmoe run olmoe --serve --port 8000`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI con este formato.
+- Latencia y throughput: ver tabla de benchmarks; mediciones con `temperature=0` y 3 ejecuciones por longitud de contexto tras warmup de grafo y shaders.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OLMoE-1B-7B-zmoe | 7B totales / 1B activos | no disponible | Bit-plane 2+2 (2,50–4,50 bits/peso) | Apache-2.0 | Hugging Face, motor ZeroMoE |
-| allenai/OLMoE-1B-7B-0125-Instruct (base) | 7B totales / 1B activos | no disponible | BF16 original | Apache-2.0 | Hugging Face |
-| OLMoE-1B-7B en mlx-lm 4-bit | 7B totales / 1B activos | no disponible | 4-bit | Apache-2.0 | Hugging Face, mlx-lm |
-| OLMoE-1B-7B en llama.cpp Q4_K_M | 7B totales / 1B activos | no disponible | 4-bit Q4_K_M | Apache-2.0 | Hugging Face, llama.cpp |
-
-En throughput sobre Apple M5, ZeroMoE perfil M (183,53 tok/s) supera a mlx-lm 4-bit (96,73 tok/s) y a llama.cpp Q4_K_M (85,97 tok/s) según los datos del autor. No se dispone de comparación de benchmarks de calidad (MMLU, GSM8K) frente a estos motores en la información proporcionada.
+| OLMoE-1B-7B-zmoe (este) | 6.9B totales / ~1.3B activos | no disponible | PPL WikiText-2 11.7901 (Profile L); 591.653 tok/s en RTX 3090 | Apache-2.0 | Hugging Face + runtime ZeroMoE |
+| allenai/OLMoE-1B-7B-0125-Instruct | 6.9B totales / ~1.3B activos | no disponible | referencia del modelo base | Apache-2.0 | Hugging Face |
+| `llama.cpp` Q4_K_M sobre OLMoE | misma arquitectura | no disponible | 584.52 tok/s en RTX 3090 (baseline) | Apache-2.0 (base) | llama.cpp |
+| `mlx-lm` 4-bit sobre OLMoE | misma arquitectura | no disponible | 96.73 tok/s en M5 (baseline) | Apache-2.0 (base) | mlx-lm |
 
 ## Limitaciones y advertencias
 
-- La perplejidad se degrada notablemente en el perfil M (16,7065 frente a 11,7901 en L): usar M o S solo cuando el presupuesto de memoria lo exija.
-- El perfil S no publica valor de perplejidad, solo se describe como "tier compacto"; no hay garantía cuantificada de calidad.
-- El formato `.zmoe` requiere el motor ZeroMoE; no es directamente cargable en vLLM, TGI, llama.cpp u Ollama.
-- No se especifican los idiomas soportados ni la longitud de contexto en la información disponible.
-- El modelo base puede presentar sesgos y alucinaciones propios de un modelo Instruct de 7B; la cuantización agresiva puede amplificarlos.
-- El repositorio no registra descargas ni likes y fue creado en diciembre de 2026; la madurez y el soporte del ecosistema ZeroMoE son limitados.
-- Los benchmarks de throughput proceden del propio autor; conviene replicarlos antes de usarlos en decisiones de producción.
-- Licencia Apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias de las técnicas citadas (Any-Precision LLM, D2MoE, BitNest, MC-MoE) si se reimplementa el formato.
+- Sesgos conocidos: no se documentan en la informacion disponible; hereda los del modelo base OLMoE-1B-7B-0125-Instruct.
+- Riesgo de alucinacion: no se cuantifica; al ser un modelo de ~1.3B parametros activos, la fiabilidad factual es limitada frente a modelos densos de mayor tamano.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y los benchmarks solo cubren ctx=512; los idiomas soportados figuran como "no disponibles".
+- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, pero el formato `.zmoe v2` y el runtime ZeroMoE son propietarios y su soporte depende del proyecto `moeinference/zeromoe`.
+- Dependencia de runtime: el checkpoint no es directamente consumible por vLLM, llama.cpp ni TGI; requiere `zeromoe` v1.0.0.
+- Perfiles de menor precision (M, S) degradan la calidad; solo se publica KLD para M3 frente a L, no para M ni S.
+- El modelo tiene 59 descargas y 0 likes en Hugging Face, lo que indica una validacion comunitaria muy limitada.
+- Los pesos densos sensibles a KLD se almacenan en INT8, por lo que la fidelidad numerica no es identica a la del modelo base en FP16/BF16.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/moeinference/OLMoE-1B-7B-zmoe
+- Hugging Face: https://huggingface.co/moeinference/OLMoE-1B-7B-zmoe
 - Modelo base: https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct
-- Repositorio del motor ZeroMoE: https://github.com/moeinference/zeromoe
-- Benchmarks del motor: https://github.com/moeinference/zeromoe/tree/main/benchmarks/v100
-- Paper BitNest: arXiv:2610.02800
-- Paper Eliseev & Mazur: arXiv:2312.17238
+- Repositorio ZeroMoE: https://github.com/moeinference/zeromoe
+- Benchmarks v100: https://github.com/moeinference/zeromoe/tree/main/benchmarks/v100
+- BitNest: arXiv:2610.02800
+- Eliseev & Mazur: arXiv:2312.17238
+- MonoMoE: arXiv:2609.04244
+- Any-Precision LLM (Park et al., ICML 2024): no disponible como enlace directo en la informacion proporcionada
+- D2MoE (Wang et al., MobiCom 2025): no disponible como enlace directo en la informacion proporcionada
+- GSQ-RCO (ISTA-DASLab): no disponible como enlace directo en la informacion proporcionada

@@ -30,12 +30,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 14,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 5721278611,
-  "storage_human": "5.7 GB",
+  "storage_bytes": 11422567883,
+  "storage_human": "11.4 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.8-Flash-Next",
   "formats": [

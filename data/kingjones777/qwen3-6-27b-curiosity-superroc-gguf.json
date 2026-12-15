@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen3.6-27B-Curiosity-SuperRoc-GGUF",
   "created_at": "2026-11-24T04:33:59.000Z",
-  "updated_at": "2026-11-24T04:41:18.000Z",
+  "updated_at": "2026-12-14T17:37:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 389,
+  "downloads_30d": 431,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

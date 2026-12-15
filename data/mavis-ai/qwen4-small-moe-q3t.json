@@ -5,7 +5,7 @@
   "author": "mavis-ai",
   "url": "https://huggingface.co/mavis-ai/Qwen4-Small-MoE-Q3T",
   "created_at": "2026-12-08T23:14:53.000Z",
-  "updated_at": "2026-12-12T04:29:20.000Z",
+  "updated_at": "2026-12-15T15:29:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1114,
+  "downloads_30d": 1115,
   "trending_score": 0,
   "parameters": 12173285267,
   "parameters_human": "12.17B",

@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/BTL-4-ROCmFP4-STRIX_LEAN-GGUF",
   "created_at": "2026-08-07T20:34:37.000Z",
-  "updated_at": "2026-11-23T09:35:03.000Z",
+  "updated_at": "2026-12-14T17:35:22.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 154,
+  "downloads_30d": 166,
   "trending_score": 0,
   "parameters": 34660610688,
   "parameters_human": "34.66B",

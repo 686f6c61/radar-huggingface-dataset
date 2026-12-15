@@ -2,97 +2,109 @@
 
 ## Resumen
 
-Ornith-1.0-9B es un modelo de lenguaje multimodal (texto e imagen) de 9.000 millones de parámetros, distribuido originalmente por el usuario `unsloth` como checkpoint GGUF cuantizado en Q4_K_M. El repositorio analizado, `loom-draft/unsloth-Ornith-1.0-9B-loom`, no contiene pesos nuevos ni un fine-tuning: es un paquete de despliegue generado automáticamente con la herramienta `loom-next` para ejecutar el GGUF original sobre GPUs AMD mediante el runtime Loom (basado en ROCm).
+Ornith-1.0-9B (UD-Q4_K_XL) para AMD Loom es un paquete de despliegue en formato `.loom` que empaqueta el checkpoint GGUF no modificado `Ornith-1.0-9B-UD-Q4_K_XL.gguf` de Unsloth, generado con la herramienta loom-port (sin LLM en el bucle) y publicado por el usuario loom-draft. No es un modelo nuevo ni un fine-tuning: es una conversión del GGUF original a programas Loom y una tarjeta `model.json` para ejecutarlo sobre el runtime ROCm/hrx-system, orientado a GPUs AMD (en concreto Strix Halo, gfx1151).
 
-El paquete está pensado para dos aceleradores concretos: el SoC AMD Ryzen AI Max+ 395 «Strix Halo» (arquitectura gfx1151) y la GPU AMD Radeon AI PRO R9700 (gfx1201, 32 GB de VRAM). Incluye programas `.loom` generados, un `model.json` con los ficheros fuente fijados por hash, el tokenizador y el proyector multimodal `mmproj-BF16.gguf` para la entrada de imágenes.
+El modelo subyacente es un multimodal de 9.000 millones de parámetros con pipeline `image-text-to-text`, licencia MIT y una ventana de contexto de 40.960 tokens por petición según la configuración del paquete. Su relevancia es de infraestructura más que de investigación: demuestra que un checkpoint GGUF de un modelo multimodal puede servirse con una API compatible con OpenAI (`/v1/chat/completions`) sobre hardware AMD mediante Loom, una alternativa a llama.cpp en ese ecosistema.
 
-Su relevancia es de nicho: demuestra el flujo de empaquetado de Loom para servir modelos GGUF con API compatible con OpenAI sobre hardware AMD, incluyendo tool calling, modo de razonamiento e imágenes. No aporta mejoras de calidad sobre el modelo base y, en el momento de la publicación, ninguna de las puertas de corrección ni las mediciones de rendimiento habían sido re-medidas.
+Advertencia importante: se trata de un runtime en borrador. Los programas se generaron contra una revisión concreta de ROCm/hrx-system y las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavía no pueden servirlos; además, las mediciones de rendimiento y las puertas de corrección de Strix Halo aún no se han vuelto a medir.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer multimodal; el paquete no la documenta) |
-| Parametros totales | 9B (según el nombre del checkpoint base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens por petición |
-| Tipos de cuantizacion | Q4_K_M (único peso incluido); proyector de visión en BF16 |
+| Arquitectura | no disponible (modelo base multimodal `image-text-to-text`; el paquete no detalla la arquitectura interna) |
+| Parametros totales | 9B (según el nombre del checkpoint `Ornith-1.0-9B`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens por petición |
+| Tipos de cuantizacion | UD-Q4_K_XL (GGUF); el paquete Loom es una conversión de ese checkpoint |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (`Ornith-1.0-9B-Q4_K_M.gguf`) + `mmproj-BF16.gguf`; artefactos adicionales `program/*.loom`, `weights.loom`, `tokenizer.json`, `model.json` |
-| Salida maxima | 4.096 tokens (preset `max_tokens`) |
-| Concurrencia | 4 peticiones simultáneas |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB) |
-| Runtime | `hrx-loom[hf]==0.2.0` (ROCm) |
+| Formato de pesos | GGUF en el origen (`Ornith-1.0-9B-UD-Q4_K_XL.gguf`); empaquetado como programas `.loom` y `weights.loom` |
+| Salida máxima | 4.096 tokens (preset `max_tokens`) |
+| Concurrencia | 1 petición concurrente |
+| API | OpenAI-style `/v1/chat/completions` |
+| Entrada de imagen | no soportada por Loom (el modelo upstream sí la tiene) |
+| Tool calling | no determinado |
+| Modo razonamiento / thinking | no determinado |
+| Decodificación especulativa | no aplicable |
+| Entrada/salida de audio | no aplicable |
+| Tamaño del repo | 0,0 GB (según metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Ornith-1.0-9B ni sobre su proceso de entrenamiento (número de tokens, composición del dataset, RLHF/DPO). La model card del paquete no la incluye y el repositorio no contiene pesos propios: referencia el GGUF de `unsloth/Ornith-1.0-9B-GGUF` sin modificarlo.
+La información disponible no describe la arquitectura interna del modelo base Ornith-1.0-9B: solo se sabe que es un modelo de 9B con pipeline `image-text-to-text` y que el checkpoint publicado por Unsloth está en GGUF con cuantización dinámica UD-Q4_K_XL. No hay datos sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicó RLHF o DPO.
 
-Lo que sí documenta el paquete es la capa de ejecución: `loom-next` genera programas `.loom` (kernels y grafo de ejecución) a partir del GGUF, sin LLM en el bucle de generación. El paquete declara soporte de decodificación con proyector multimodal separado (`mmproj-BF16.gguf`), modo de razonamiento activado por defecto y desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`, y tool calling en formato OpenAI. La decodificación especulativa y el ajuste de esfuerzo de razonamiento figuran como no aplicables. El muestreo aparece como «no determinado».
+Lo que sí documenta la tarjeta es la capa de despliegue: loom-port genera, a partir del GGUF sin modificar, kernels y programas Loom compilados contra ROCm/hrx-system. El paquete incluye `tokenizer.json`, `llm_config.json`, `model.json` con hashes sha256 de los ficheros fuente, `info.json` con mediciones y evidencias de gates, y `REPORT.md` con la metodología. El servidor `loom-serve` expone una API compatible con OpenAI y permite ajustes como `completion_spin_ns=4294967295` (espera activa de finalizaciones en GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elástico).
 
 ## Capacidades
 
-- Generación de texto conversacional vía `/v1/chat/completions` con esquema compatible con OpenAI.
-- Entrada de imágenes mediante partes `image_url` en el mensaje, procesadas por el proyector `mmproj-BF16.gguf` (pipeline `image-text-to-text`).
-- Tool calling con campos `tools` y `tool_calls` en formato OpenAI.
-- Modo de razonamiento (thinking) activado por defecto, desactivable por petición.
-- Conversaciones multi-turno con historial reutilizado (según la puerta de corrección `agent`).
-- Contexto largo de hasta 262.144 tokens por petición.
-- Hasta 4 peticiones concurrentes por instancia.
-- Sin soporte de audio ni de salida de audio.
-- Sin decodificación especulativa ni control de esfuerzo de razonamiento.
-- Idiomas soportados: no disponible.
+- Generación de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 40.960 tokens por petición, suficiente para documentos largos y conversaciones multi-turno extensas.
+- Capacidad multimodal de imagen en el modelo upstream (pipeline `image-text-to-text`), pero **no soportada** en este paquete Loom.
+- Tool calling: no determinado en la tarjeta.
+- Modo razonamiento / thinking: no determinado.
+- Decodificación especulativa: no aplicable en este paquete.
+- Audio: no aplicable.
+- Capacidades multilingües: no disponibles (no se listan idiomas).
+- Muestreo (temperature, top_k, seed, penalizaciones): no determinado; existe una puerta de corrección `sampling` definida pero sin medición registrada.
+- Concurrencia: 1 petición simultánea.
 
 ## Casos de uso
 
-- Asistente conversacional sobre GPU AMD de escritorio o estación de trabajo: el paquete se sirve con `loom-serve` y expone una API compatible con OpenAI, lo que permite conectar clientes existentes sin adaptadores. Adecuado para entornos donde no hay CUDA disponible.
-- Análisis de documentos largos con imágenes intercaladas: la ventana de 262.144 tokens permite introducir contratos, informes o manuales completos junto con capturas o diagramas y formular preguntas sobre el conjunto.
-- Automatización de soporte técnico con capturas de pantalla: el modelo acepta `image_url` y puede describir errores mostrados en una imagen y proponer pasos de resolución en una misma conversación multi-turno.
-- Agentes con herramientas en local: el soporte de `tools`/`tool_calls` y el bucle multi-turno permiten construir agentes que consulten APIs internas o bases de datos sin salir del hardware del usuario.
-- Extracción de datos de formularios y facturas escaneadas: combinando entrada de imagen y contexto largo se pueden procesar lotes documentales y devolver campos estructurados vía tool calling.
-- Prototipado y evaluación de modelos GGUF en hardware AMD: el paquete incluye puertas de corrección (`golden`, `compare`, `vision`, `agent`) que permiten verificar la fidelidad frente a la referencia de llama.cpp sobre el mismo GGUF.
-- Despliegue en el borde con Strix Halo: al ejecutarse en un SoC con memoria unificada, sirve para asistentes locales con requisitos de privacidad estrictos y sin GPU dedicada.
+- Asistente conversacional local sobre GPU AMD: desplegar el modelo con `loom-serve` o Lemonade y exponer un endpoint compatible con OpenAI para integrarlo en aplicaciones existentes sin cambiar el cliente.
+- Procesamiento de documentos largos en local: la ventana de 40.960 tokens permite resumir, extraer información o responder preguntas sobre contratos, informes o expedientes que no caben en modelos con contexto de 8k o 16k.
+- Evaluación de la pila Loom sobre Strix Halo: usar este paquete como banco de pruebas para comparar latencia, throughput y corrección frente a llama.cpp en la misma GPU (gfx1151), una vez se publiquen las mediciones pendientes.
+- Prototipado de agentes y tool calling: la puerta `agent` y `agent_think_off` están definidas para validar bucles multi-turno con llamadas a herramientas, aunque el estado actual es "no determinado"; es un caso a explorar cuando se complete la evidencia.
+- Generación de código y texto técnico en estaciones de trabajo con Ryzen AI Max+ 395: el modelo de 9B en Q4_K_XL cabe en la memoria unificada de Strix Halo y permite asistencia de código sin depender de la nube.
+- Chat de atención al cliente con contexto largo: 40.960 tokens permiten arrastrar historial de conversación e información de producto en una sola petición, con la limitación de una única petición concurrente.
+- Integración en pipelines de CI/CD o herramientas internas: al exponer una API OpenAI-compatible, se puede sustituir un endpoint remoto por uno local en scripts de documentación, revisión de textos o generación de changelogs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las mediciones de rendimiento frente a llama.cpp para ambas GPUs «no se han vuelto a medir» y que todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como no re-medidas, por lo que no hay evidencia registrada de fidelidad numérica ni de throughput.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La tarjeta indica explícitamente que los resultados de rendimiento frente a llama.cpp en Strix Halo (gfx1151) **no se han vuelto a medir**, y que todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) aparecen como "not yet re-measured". No hay datos de MMLU, HumanEval, GSM8K ni de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: un checkpoint de 9B en Q4_K_M ocupa aproximadamente 5-6 GB de pesos, más el proyector de visión en BF16 y las cachés KV para 262.144 tokens de contexto, que pueden dominar el consumo en secuencias largas. No se han publicado cifras exactas de memoria del preset.
-- GPU soportadas explícitamente: AMD Radeon AI PRO R9700 (32 GB, gfx1201) y AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151, memoria unificada).
-- No se documenta compatibilidad con GPUs NVIDIA ni con hardware consumer de AMD distinto de los anteriores.
-- Despliegue: `pipx install "hrx-loom[hf]==0.2.0"`, seguido de `loom-fetch` para materializar el paquete y `loom-serve` para servir. Opciones relevantes: `--materialize=copy`, `--pool_backing=fixed`, `--parameter_mode=preload` y `completion_spin_ns=4294967295` para espera activa de finalizaciones de GPU.
-- No se mencionan vLLM, llama.cpp, Ollama ni TGI como vías de despliegue de este paquete; llama.cpp aparece únicamente como referencia de corrección.
-- Latencia y throughput: no disponibles (no re-medidos).
+- VRAM estimada: no disponible en la tarjeta. Como referencia del checkpoint, un modelo de 9B en Q4_K_XL ocupa aproximadamente 5-6 GB de pesos, pero el paquete no publica el consumo real de memoria del runtime Loom.
+- GPU objetivo: AMD Strix Halo (gfx1151), es decir, Ryzen AI Max+ 395. El runtime es ROCm/hrx-system, por lo que no está pensado para GPUs NVIDIA.
+- Cabe en GPU de consumo: sí, en el sentido de que Strix Halo es un APU con memoria unificada; no hay datos para GPUs discretas de consumo.
+- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`, aunque la tarjeta advierte de que la versión 0.3.0 publicada no sirve estos programas y hay que compilar `loom-serve` desde el commit `bbb57cca9bfc4f265a3c8a32208d6b870b5eb941` de loom-port con Bazel) y Lemonade (`lemonade pull loom-draft/unsloth-Ornith-1.0-9B-loom`), con la misma advertencia de compatibilidad.
+- Latencia y throughput: no disponibles; las mediciones están pendientes de repetir.
+- Ajustes relevantes: `--device=amdgpu://?completion_spin_ns=4294967295` para espera activa y `--pool_backing=fixed` para reserva fija de memoria.
+- Concurrencia: 1 petición simultánea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ornith-1.0-9B (paquete Loom) | 9B | 262.144 | MIT | GGUF Q4_K_M + `.loom` | Solo AMD gfx1151/gfx1201; tool calling, visión y thinking; sin benchmarks publicados |
-| unsloth/Ornith-1.0-9B-GGUF (base) | 9B | no disponible en la información | no disponible en la información | GGUF | Checkpoint de origen; el paquete Loom lo referencia sin modificar |
-| Alternativas de 9B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+| Ornith-1.0-9B (paquete Loom, este) | 9B | 40.960 tokens | `.loom` sobre ROCm/hrx-system | MIT | Runtime en borrador; sin mediciones publicadas; sin visión en Loom |
+| Ornith-1.0-9B-GGUF (Unsloth) | 9B | no disponible | GGUF (llama.cpp y derivados) | MIT | Checkpoint de origen; soporta imagen según el pipeline upstream |
+| Alternativas de 9B en GGUF (p. ej. familias Qwen/Llama de 8-9B) | ~8-9B | variable, típicamente 32k-128k | GGUF | variable | No hay datos comparativos en la información proporcionada |
+
+No se dispone de benchmarks ni de comparativas publicadas en la información disponible para establecer diferencias de rendimiento con modelos de la misma categoría. La comparación relevante aquí es de formato y runtime: este paquete es una reempaquetado del GGUF de Unsloth para Loom, por lo que su calidad de salida depende del checkpoint original, no del empaquetado.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos propios ni un modelo nuevo: es un artefacto de despliegue generado automáticamente. Cualquier limitación del modelo base Ornith-1.0-9B se hereda sin cambios.
-- Ausencia total de evidencia de corrección: las once puertas de la tabla de correctness figuran como no re-medidas, por lo que no hay verificación publicada de que la salida coincida con la referencia de llama.cpp.
-- Sin mediciones de rendimiento: no se puede estimar throughput ni latencia para ninguna de las dos GPUs objetivo.
-- Compatibilidad de hardware muy restringida: solo se documentan gfx1151 y gfx1201; no hay soporte declarado para CUDA ni para otras GPUs AMD.
-- Idiomas soportados no disponibles: no se puede garantizar calidad en castellano ni en otros idiomas sin evaluación previa.
-- Riesgo de alucinación: inherente a los modelos de 9B; no hay datos de evaluación que permitan acotarlo.
-- Sesgos: no documentados por el autor del paquete ni por la información disponible.
-- Concurrencia limitada a 4 peticiones y salida máxima de 4.096 tokens por respuesta, lo que restringe escenarios de alta carga o generaciones muy largas.
-- El muestreo figura como «no determinado», lo que impide conocer el comportamiento exacto de temperatura, top_k y semilla sin pruebas propias.
-- Licencia MIT declarada en el paquete, pero la licencia del checkpoint base no se detalla en la información disponible; conviene verificarla antes de un uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad.
+- Runtime en borrador: los programas se generaron contra ROCm/hrx-system `4804a0259e` con backports de loom-port; hrx-loom 0.3.0 y Lemonade publicados no pueden servirlos todavía. Es necesario compilar `loom-serve` desde el commit indicado.
+- Sin mediciones: todas las puertas de corrección y las cifras de rendimiento en Strix Halo están marcadas como "not yet re-measured"; no hay evidencia registrada de que la salida coincida con llama.cpp.
+- Sin visión: aunque el modelo upstream acepta imagen, Loom no la soporta en este paquete.
+- Tool calling y modo razonamiento sin determinar: no se ha verificado su funcionamiento.
+- Concurrencia limitada a 1 petición: no es adecuado para servir a varios usuarios simultáneos sin escalado horizontal.
+- Salida máxima de 4.096 tokens por petición, inferior al contexto total de 40.960.
+- Idiomas no declarados: no se puede asumir un buen rendimiento multilingüe sin evaluarlo.
+- Riesgo de alucinación: no hay datos específicos del modelo; aplican las precauciones habituales de un modelo de 9B cuantizado a 4 bits.
+- Licencia MIT: permisiva para uso comercial, pero conviene revisar las condiciones del checkpoint de origen y de las dependencias de ROCm/hrx-system.
+- Hardware restringido: orientado a AMD Strix Halo (gfx1151); no hay soporte documentado para NVIDIA ni para otras GPUs AMD.
+- Repositorio con 3 descargas y 0 likes: ecosistema muy incipiente, sin validación comunitaria.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/loom-draft/unsloth-Ornith-1.0-9B-loom
-- Checkpoint base en GGUF: https://huggingface.co/unsloth/Ornith-1.0-9B-GGUF
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Generador loom-next: https://github.com/loom-fun/loom-next
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Página en Hugging Face: https://huggingface.co/loom-draft/unsloth-Ornith-1.0-9B-loom
+- Checkpoint de origen (Unsloth): https://huggingface.co/unsloth/Ornith-1.0-9B-GGUF
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/bbb57cca9bfc4f265a3c8a32208d6b870b5eb941
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/

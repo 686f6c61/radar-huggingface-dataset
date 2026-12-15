@@ -2,101 +2,106 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-ExpertsFirst-GGUF es una cuantizacion experimental en formato GGUF del modelo MiniCPM5-15B-A2.5B desarrollado por OpenBMB. Se trata de una arquitectura de mezcla de expertos (MoE) con 15.002.556.640 parametros totales y aproximadamente 2.500 millones de parametros activos por token, disenada para generacion de texto en ingles y chino. Esta version concreta la publica el usuario gerlanss bajo licencia Apache 2.0.
+MiniCPM5-15B-A2.5B-ExpertsFirst-GGUF es una cuantizacion GGUF de precision mixta, de caracter experimental, del modelo MiniCPM5-15B-A2.5B de OpenBMB. La publica el usuario gerlanss y su rasgo distintivo es la reorganizacion de los tensores de expertos al principio del archivo ("ExpertsFirst"), pensada para favorecer el cacheado de expertos en implementaciones MoE. Se distribuye en dos shards que suman 4.977.162.752 bytes (4,64 GiB) y se carga desde el primer shard.
 
-La particularidad de esta publicacion es el reordenamiento de tensores denominado ExpertsFirst, que coloca los tensores de expertos al principio del archivo para favorecer su cacheo en memoria, ademas de una cuantizacion mixta agresiva de precision que combina IQ2_XS, IQ2_S y Q5_K, con un promedio reportado de 2,6513 bits por peso. El resultado son dos shards que suman 4.977.162.752 bytes (4,64 GiB), lo que permite ejecutar un modelo de 15B parametros totales en GPUs de consumo.
-
-Es relevante porque demuestra que un MoE de este tamano puede desplegarse en hardware modesto (el autor lo prueba en una RTX 3060 de 12 GiB) manteniendo velocidades de generacion de tres cifras en prompts cortos. No obstante, se trata de una cuantizacion de baja precision sin evaluacion formal de calidad frente al modelo original en BF16.
+El modelo subyacente es un transformer de mezcla de expertos (MoE) con 15.002.556.640 parametros totales segun los metadatos del Hub y aproximadamente 2,5B de parametros activos por token, segun indica el propio nombre del checkpoint. Soporta ingles y chino, se publica bajo licencia Apache 2.0 y esta orientado a generacion de texto conversacional con soporte de tool calling. Su relevancia practica es que comprime un MoE de 15B hasta unos 2,65 bits por peso, lo que permite ejecutarlo en una GPU de consumo de 12 GiB con contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer |
-| Parametros totales | 15.002.556.640 |
-| Parametros activos | Aproximadamente 2.500 millones (segun denominacion A2.5B) |
-| Longitud de contexto | Hasta 122.880 tokens asignados en la prueba del autor; contexto nativo del modelo base no verificado en esta ejecucion |
-| Tipos de cuantizacion | Mixta: IQ2_XS (gate/up de expertos), IQ2_S (down de expertos), Q5_K (embeddings y salida); 2,6513 bits por peso |
+| Arquitectura | Transformer de mezcla de expertos (MoE); orden de tensores de expertos primero ("ExpertsFirst") |
+| Parametros totales | 15.002.556.640 (segun metadatos del Hub) |
+| Parametros activos | ~2,5B (indicado en el nombre del checkpoint; no confirmado en la model card) |
+| Longitud de contexto | Hasta 122.880 tokens asignados en la configuracion de ejemplo de RustingStrata; el modelo base anuncia un contexto nativo mayor, no validado en esta release. En llama.cpp el ejemplo usa 65.536 |
+| Tipos de cuantizacion | GGUF de precision mixta: IQ2_XS en tensores gate/up de expertos, IQ2_S en tensores down de expertos, Q5_K en embeddings de tokens y salida; 2,6513 bits por peso segun el cuantizador |
 | Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos shards) |
+| Licencia | Apache 2.0 (se mantienen los terminos del modelo original) |
+| Formato de pesos | GGUF en dos shards (00001-of-00002 y 00002-of-00002) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de OpenBMB, con 15.000 millones de parametros totales y aproximadamente 2.500 millones activos por token. Esta publicacion no entrena el modelo: parte del GGUF oficial en BF16 de OpenBMB (SHA-256 `46fafffe4cfa5349e07837399509bcf513628f97df231a13f6815ed9ffceb018`) y aplica una receta de cuantizacion derivada de Q4_K_M, sustituyendo los tensores de expertos por variantes IQ2_XS e IQ2_S y manteniendo embeddings y capa de salida en Q5_K.
+La arquitectura del modelo base es un transformer de mezcla de expertos con 15B de parametros totales y aproximadamente 2,5B activos, segun la nomenclatura del checkpoint. Esta release no reentrena ni modifica la arquitectura: solo cuantiza el GGUF oficial en BF16 de OpenBMB (SHA-256 `46fafffe4cfa5349e07837399509bcf513628f97df231a13f6815ed9ffceb018`) partiendo de una receta Q4_K_M y aplicando precision mixta agresiva a los expertos.
 
-La matriz de importancia (imatrix) empleada proviene de la cuantizacion de bartowski (SHA-256 `2028773b15ab6750ecae6d08be7c8ec1cf7d714b833db027c99093b2b41387b5`); el autor aclara que su calibracion no fue realizada en esta release. La innovacion del empaquetado ExpertsFirst consiste en ordenar los tensores de expertos al inicio del archivo para facilitar el cacheo de expertos durante la inferencia; no altera la arquitectura original. La model card no detalla la composicion del dataset de entrenamiento ni si hubo RLHF o DPO.
+La matriz de importancia (imatrix) empleada proviene de la cuantizacion de bartowski (`bartowski/MiniCPM5-15B-A2.5B-GGUF`, SHA-256 `2028773b15ab6750ecae6d08be7c8ec1cf7d714b833db027c99093b2b41387b5`); el autor de esta release no realizo la calibracion. El perfil exacto de cuantizacion se incluye en el repositorio. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Razonamiento y generacion de codigo, al tratarse de un modelo de proposito general de la familia MiniCPM.
-- Soporte de tool calling / function calling: la PR de RustingStrata asociada verifica llamadas a herramientas con streaming y sin streaming sobre este archivo y sobre el Q4_K_M oficial.
-- Soporte de peticiones concurrentes: el fork de RustingStrata valida seis peticiones simultaneas con estado de slot separado.
-- Compatibilidad con endpoints estilo OpenAI a traves del servidor de inferencia.
-- No se documentan capacidades de vision ni audio en esta publicacion; la model card lo describe explicitamente como modelo de texto.
+- Soporte de tool calling / function calling, verificado en streaming y sin streaming tanto sobre el Q4_K_M oficial como sobre esta cuantizacion ExpertsFirst.
+- Compatibilidad con servidores de API compatible con OpenAI (RustingStrata expone `/v1`; llama-server con `--jinja`).
+- Ejecucion con contexto largo: la configuracion de ejemplo asigna 122.880 tokens de contexto con cache KV Q8.
+- Capacidad de paralelismo de peticiones: en la validacion del PR #285 de RustingStrata se probaron seis peticiones concurrentes sobre el Q4_K_M oficial.
+- No se documentan capacidades de vision, audio, modo de razonamiento explicito ni agentes multi-paso mas alla del tool calling.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo: con 4,64 GiB de pesos en disco, el modelo cabe en tarjetas de 8-12 GiB y permite ejecutar un MoE de 15B en equipos de gama media como la RTX 3060 del autor.
-- Asistente conversacional local: el modelo gestiona dialogos multi-turno con contexto amplio (el autor asigna hasta 122.880 tokens de capacidad) en ingles y chino, adecuado para prototipos de atencion al cliente en esos idiomas.
-- Servicio con API compatible con OpenAI: mediante `rustingstrata serve` o `llama-server` se expone en `/v1`, lo que facilita integrarlo en aplicaciones existentes sin reescribir clientes.
-- Agentes con tool calling: las llamadas a funciones verificadas con streaming permiten construir agentes que consulten APIs externas o ejecuten acciones estructuradas.
-- Procesamiento por lotes en hardware limitado: velocidades de procesamiento de prompt superiores a 1.300 tokens/s en prompts de 32.768 tokens permiten resumir o clasificar documentos largos en equipos modestos.
-- Experimentacion con tecnicas de cuantizacion: el repositorio incluye el perfil exacto de cuantizacion y sirve como referencia para investigadores que estudien el impacto de precisiones mixtas en MoE.
-- Inferencia concurrente en servidor: el soporte de multiples slots del fork permite atender varias sesiones simultaneas en una sola GPU.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno en ingles y chino con contexto de hasta 122.880 tokens en la configuracion recomendada, lo que permite incluir historial extenso y documentacion de producto en la misma ventana.
+- Asistentes con acceso a herramientas: el soporte de tool calling en streaming y sin streaming permite integrarlo en agentes que consultan APIs externas, bases de datos o sistemas de tickets.
+- Despliegue en estaciones de trabajo con GPU de consumo: con 4,64 GiB de pesos en dos shards, cabe en una RTX 3060 de 12 GiB junto con cache KV Q8 y contexto largo, segun la medicion local del autor.
+- Generacion de codigo asistida en entornos con recursos limitados: el modelo acepta prompts largos (32.768 tokens procesados a 1.372,5 tokens/s en la medicion local), adecuado para incluir varios archivos como contexto.
+- Procesamiento por lotes de documentos en chino e ingles: el throughput de generacion medido (71,7 a 125,6 tokens/s segun la longitud del prompt) permite tareas de resumen o extraccion en servidores modestos.
+- Servidores locales compatibles con OpenAI: RustingStrata y llama.cpp exponen APIs compatibles, lo que facilita sustituir un endpoint en desarrollo o prototipado sin cambiar el codigo cliente.
+- Experimentacion con caching de expertos: el orden ExpertsFirst esta disenado para evaluar el rendimiento de estrategias de cacheo de expertos en implementaciones MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor indica que no se ha completado una comparacion formal de calidad frente a BF16.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica explicitamente que no se ha completado ninguna comparacion formal de calidad frente al BF16.
 
-Rendimiento local medido por el autor (Windows, i7-9700F, 32 GiB de RAM, RTX 3060 12 GiB, build CUDA de RustingStrata, 4 hilos, limite del 60% de CPU, contexto de 122.880 tokens, cache KV Q8, chunk 4.096, un slot, MTP desactivado, 128 tokens generados):
+Si se documentan mediciones locales de velocidad en Windows con i7-9700F, 32 GiB de RAM y RTX 3060 de 12 GiB, con RustingStrata CUDA (base 1.7.0), 4 hilos, limite del 60% de CPU, contexto de 122.880 tokens, cache KV Q8, chunk de 4.096, un slot y MTP desactivado, generando 128 tokens:
 
-| Tokens de prompt sintetico | Procesamiento medio de prompt | Generacion media |
+| Tokens de prompt sintetico | Procesamiento medio del prompt | Generacion media |
 |---:|---:|---:|
 | 512 | 2.125,2 tokens/s | 125,6 tokens/s |
 | 8.192 | 2.297,1 tokens/s | 108,1 tokens/s |
 | 32.768 | 1.372,5 tokens/s | 71,7 tokens/s |
 
-El autor advierte que son mediciones locales pequenas, no garantias generales, y que los 4.320 expertos residieron en GPU sin ejercitar el intercambio con host.
+En esa ejecucion los 4.320 expertos residian en GPU; no se ejercieron el host-share ni el intercambio de expertos. El autor advierte que son mediciones locales pequenas y no una garantia general de velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan 4,64 GiB; con cache KV Q8 y contexto amplio, el autor ejecuta con exito en 12 GiB. Contextos de 122.880 tokens requieren margen adicional para cache KV.
-- GPU recomendadas: RTX 3060 12 GiB (verificada por el autor), RTX 4060 Ti 16 GiB, RTX 4070/4080, A100 y H100 para mayor concurrencia y contexto.
-- Cabe en GPU de consumo: si, al menos en tarjetas de 12 GiB con la configuracion probada.
-- Opciones de despliegue: RustingStrata (build con soporte MiniCPM5, PR #285, no incluido en la version 1.7.0 estandar) y llama.cpp (soporte documentado por OpenBMB desde b12847; prueba local con b12973).
-- Latencia y throughput: segun la tabla anterior, entre 71,7 y 125,6 tokens/s de generacion en RTX 3060 con limite de CPU del 60%.
+- VRAM estimada para los pesos: 4,64 GiB (4.977.162.752 bytes) en dos shards; hay que mantener ambos juntos y cargar el primero.
+- VRAM adicional para cache KV: con contexto de 122.880 tokens y cache Q8, la medicion de referencia se realizo en una GPU de 12 GiB con todos los expertos en GPU.
+- GPU recomendadas: el autor valida en RTX 3060 de 12 GiB; GPUs con 12 GiB o mas deberian ser suficientes para pesos y cache KV Q8. No hay datos publicados para A100, H100 u otras.
+- Cabe en GPU de consumo: si, validado en RTX 3060 12 GiB; no hay datos para GPUs de 8 GiB.
+- Opciones de despliegue: RustingStrata 1.8.3 o superior (soporte MiniCPM5 MoE anadido en el PR #285; release oficial 1.8.4) y llama.cpp con soporte MiniCPM5 desde b12847 (probado localmente con b12973).
+- Latencia y throughput: segun la tabla de mediciones locales anterior (71,7 a 125,6 tokens/s de generacion; 1.372,5 a 2.297,1 tokens/s de procesamiento de prompt).
+- CPU y RAM: la medicion de referencia uso 32 GiB de RAM y un i7-9700F con 4 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-ExpertsFirst (esta ficha) | 15B totales, ~2,5B activos | Hasta 122.880 asignados en prueba | Mixta IQ2/Q5_K, 2,65 bits/peso | Apache 2.0 | GGUF en Hugging Face |
-| MiniCPM5-15B-A2.5B (OpenBMB, BF16) | 15B totales, ~2,5B activos | Contexto nativo superior segun el autor, no verificado | BF16 | Apache 2.0 | GGUF oficial en Hugging Face |
-| MiniCPM5-15B-A2.5B-GGUF de bartowski | 15B totales, ~2,5B activos | No disponible | Cuantizaciones GGUF estandar (fuente de la imatrix) | Apache 2.0 | GGUF en Hugging Face |
+| gerlanss/MiniCPM5-15B-A2.5B-ExpertsFirst-GGUF | 15B totales, ~2,5B activos | Hasta 122.880 asignados en ejemplo; nativo mayor no validado | GGUF mixto IQ2_XS/IQ2_S/Q5_K, 2,6513 bpw | Apache 2.0 | Orden ExpertsFirst para cacheo de expertos; cuantizacion experimental |
+| openbmb/MiniCPM5-15B-A2.5B | 15B totales, ~2,5B activos | Contexto nativo anunciado por el modelo base | BF16 (pesos originales) | Apache 2.0 | Modelo base oficial; mayor calidad esperada, mayor huella de memoria |
+| openbmb/MiniCPM5-15B-A2.5B-GGUF | 15B totales, ~2,5B activos | Igual que el modelo base | GGUF oficial (incluye Q4_K_M) | Apache 2.0 | Referencia oficial en GGUF; validado con seis peticiones concurrentes en RustingStrata |
+| bartowski/MiniCPM5-15B-A2.5B-GGUF | 15B totales, ~2,5B activos | Igual que el modelo base | GGUF (varias cuantizaciones) | Apache 2.0 | Fuente de la imatrix usada en esta release |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento de calidad entre estas variantes.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva y experimental: 2,65 bits por peso con expertos en IQ2 puede degradar la calidad frente a BF16; no se ha realizado comparacion formal.
-- La matriz de importancia no fue calibrada por el autor de esta release, lo que puede afectar a la fidelidad de la cuantizacion.
-- Soporte limitado en herramientas: RustingStrata 1.7.0 estandar no incluye MiniCPM5; se requiere un fork o un build de llama.cpp desde b12847.
-- Contexto nativo no validado: la prueba solo cubrio prompts de hasta 32.768 tokens pese a asignar 122.880.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no mitigado de forma especifica en esta publicacion.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero se mantienen los terminos del modelo original de OpenBMB.
-- Verificar la integridad de los archivos con `SHA256SUMS` antes de desplegar; los dos shards deben mantenerse juntos y cargarse desde el primero.
+- Cuantizacion agresiva y experimental: 2,6513 bits por peso con IQ2_XS e IQ2_S en los expertos; no se ha completado ninguna comparacion formal de calidad frente al BF16, por lo que la degradacion es desconocida.
+- La imatrix proviene de una cuantizacion de terceros (bartowski) y su calibracion no fue realizada por el autor de esta release.
+- El orden ExpertsFirst no cambia la arquitectura original; solo reordena tensores de expertos, por lo que el rendimiento depende del soporte de cacheo de expertos del motor de inferencia.
+- Las mediciones de velocidad son locales y limitadas (RTX 3060 12 GiB, 128 tokens generados, dos repeticiones por longitud); no constituyen una garantia general.
+- El contexto de 122.880 tokens fue capacidad asignada, no validada: el prompt sintetico mas largo probado fue de 32.768 tokens.
+- Solo se declaran ingles y chino; no hay garantia de calidad en otros idiomas.
+- Riesgo de alucinacion y sesgos: no hay informacion publicada en la model card; deben asumirse los riesgos habituales de un modelo de 15B cuantizado a baja precision.
+- Licencia Apache 2.0 con los terminos de uso del modelo original de OpenBMB, que siguen aplicandose.
+- Hay que mantener los dos shards juntos y cargar el primero; verificar la integridad con `SHA256SUMS`.
+- El soporte en llama.cpp requiere una build compatible con MiniCPM5 (desde b12847).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/gerlanss/MiniCPM5-15B-A2.5B-ExpertsFirst-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- GGUF oficial BF16: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/tree/9f0e57b2c67d789c4d746ea10090653fa37886c9
-- GGUF de bartowski (fuente de la imatrix): https://huggingface.co/bartowski/MiniCPM5-15B-A2.5B-GGUF/tree/8af4eab0f09d09d81cfcaaa5b6e6b85be3ee128a
-- PR de RustingStrata #285: https://github.com/RustingStudio/RustingStrata/pull/285
-- Fork de RustingStrata con soporte MiniCPM5: https://github.com/gerlanss/RustingStrata/tree/feat/minicpm5-upstream
-- Guia de despliegue con llama.cpp de OpenBMB: https://github.com/OpenBMB/MiniCPM/blob/main/docs/deployment/minicpm5-15b-a2.5b/llama_cpp.md
-- Apoyo al autor: https://ko-fi.com/otimitare
+- GGUF oficial BF16 de OpenBMB: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/tree/9f0e57b2c67d789c4d746ea10090653fa37886c9
+- Cuantizacion de bartowski (fuente de la imatrix): https://huggingface.co/bartowski/MiniCPM5-15B-A2.5B-GGUF/tree/8af4eab0f09d09d81cfcaaa5b6e6b85be3ee128a
+- RustingStrata 1.8.3 (soporte MiniCPM5 MoE): https://github.com/RustingStudio/RustingStrata/releases/tag/v1.8.3
+- RustingStrata PR #285: https://github.com/RustingStudio/RustingStrata/pull/285
+- RustingStrata 1.8.4: https://github.com/RustingStudio/RustingStrata/releases/tag/v1.8.4
+- Instrucciones de compilacion y CUDA de RustingStrata: https://github.com/RustingStudio/RustingStrata/blob/v1.8.4/README.md#install
+- Notas del modelo MiniCPM5 en RustingStrata: https://github.com/RustingStudio/RustingStrata/blob/v1.8.4/docs/MODELS.md#minicpm5-15b-a25b
+- Guia oficial de despliegue con llama.cpp: https://github.com/OpenBMB/MiniCPM/blob/main/docs/deployment/minicpm5-15b-a2.5b/llama_cpp.md
+- Apoyo al autor (Ko-fi): https://ko-fi.com/otimitare

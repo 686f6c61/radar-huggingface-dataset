@@ -2,88 +2,112 @@
 
 ## Resumen
 
-El modelo `curieous/2512.11949-chameleon-auditor-grpo` es un adaptador LoRA publicado en Hugging Face por el usuario curieous, construido sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Se distribuye como un repositorio PEFT de tipo adapter, no como un modelo completo: los pesos del modelo base no se incluyen y deben descargarse por separado desde el repositorio oficial de Qwen. El nombre sugiere un entrenamiento con GRPO (Group Relative Policy Optimization) sobre el modelo Qwen2.5-1.5B-Instruct, aunque la model card no documenta ni confirma esta metodología.
+`2512.11949-chameleon-auditor-grpo` es un adaptador LoRA sobre `Qwen/Qwen2.5-1.5B-Instruct` entrenado con Group Relative Policy Optimization (GRPO) para actuar como auditor de seguridad de IA en un entorno de monitorización de activaciones. Lo publica el usuario `curieous` como parte de una reproducción del artículo Neural Chameleons (arXiv:2512.11949) y del entorno interactivo `ChameleonAudit-v1`, un RL environment con backend de activaciones que simula organismos con comportamiento desviado ("camaleones neuronales") y pide al político decidir en qué capas y con qué presupuesto auditar.
 
-La relevancia de esta publicacion es limitada en el estado actual: el repositorio tiene 0 descargas y 0 likes, la model card es una plantilla sin rellenar (todos los campos aparecen como "More Information Needed") y el tamano del repositorio es de 0.0 GB, lo que sugiere que los pesos del adaptador pueden no estar efectivamente subidos o son de tamano despreciable. No se dispone de informacion sobre licencia, idiomas, datos de entrenamiento ni evaluacion.
+El adaptador tiene 4,36 millones de parámetros entrenables (0,28 % del total del modelo base), rango LoRA 16 y alpha 32, y se ha post-entrenado durante 40 pasos de GRPO con `G=8` sobre episodios multi-ola procedurales. La relevancia práctica es doble: por un lado, demuestra que un modelo de 1,5B parámetros puede igualar a un agente fronterizo en una tarea de control de IA cuando se le da un entorno de recompensa bien diseñado; por otro, publica artefactos reproducibles (entorno OpenEnv, banco de activaciones de 37 shards y logs de entrenamiento) que sirven como referencia para investigación en seguridad de modelos.
 
-Se trata, por tanto, de un artefacto de investigacion o experimento personal sin documentacion tecnica verificable. Cualquier evaluacion de sus capacidades debe realizarse empiricamente tras cargar el adaptador sobre el modelo base, y no puede sustentarse en la informacion publicada por el autor.
+No es un modelo de propósito general: es un político de decisión especializado que se usa dentro de un pipeline de auditoría, no como chatbot.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-1.5B-Instruct |
-| Parametros totales | no disponible (adaptador LoRA; el base tiene 1.5B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en el adaptador; el base Qwen2.5-1.5B-Instruct soporta 32 768 tokens |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion GGUF/AWQ/GPTQ por separado) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) con adaptador LoRA (r=16, alpha=32) |
+| Parametros totales | 1,5B en el modelo base; 4,36M entrenables en el adaptador (0,28 %) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) gestionado con la libreria PEFT (version 0.22.0 segun la model card) sobre el modelo Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5 mil millones de parametros con atencion por causalidad, entrenado originalmente por Alibaba Qwen. El adaptador modifica un subconjunto de las matrices de peso del modelo base mediante descomposiciones de bajo rango, lo que permite un ajuste eficiente en memoria y almacenamiento.
+El modelo es un adaptador PEFT de tipo LoRA sobre `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only con atención causal estándar. El adaptador se aplica con rango 16 y alpha 32, lo que produce 4,36 millones de parámetros entrenables (0,28 % del total). No se modifica la arquitectura del modelo base ni se añaden cabezas nuevas; el político emite acciones de auditoría (selección de capa, ola de defensa, uso de presupuesto) en el formato que espera el entorno `ChameleonAudit-v1`.
 
-El sufijo "grpo" del identificador sugiere un entrenamiento con Group Relative Policy Optimization, una variante de optimizacion por politica proximal que no requiere un modelo critico separado y que se ha popularizado para el ajuste de modelos de razonamiento. Sin embargo, la model card no confirma esta metodologia, no documenta el dataset de entrenamiento, el numero de tokens, la composicion de los datos, ni si hubo tecnicas adicionales como RLHF, DPO o rejection sampling. Tampoco se especifican hiperparametros de entrenamiento (rank del LoRA, alpha, dropout, learning rate, precision). Toda la informacion relativa al entrenamiento figura como "More Information Needed" en la model card original.
+El entrenamiento consiste en 40 pasos de Group Relative Policy Optimization con grupo de 8 muestras (`G=8`) sobre episodios multi-ola generados por el Backend B procedural del entorno. Los datos de entrenamiento provienen de `curieous/chameleon-audit-rl-env` y el banco de activaciones de evaluación de `curieous/2512.11949-activation-bank` (37 shards de Gemma-2-9B, Qwen2.5-7B y Llama-3.1-8B). El run se ejecutó en Modal con una A10G durante 49 minutos a un coste liquidado de 0,89 USD. No se menciona RLHF, DPO ni SFT adicional; el único post-entrenamiento es el GRPO sobre el entorno. El autor declara cinco comprobaciones anti-reward-hacking, incluida la aplicación estricta de `batch_size=1` para garantizar statelessness (0 violaciones en 40 episodios de Backend B y 37 de Backend A).
 
 ## Capacidades
 
-- Generacion de texto conversacional: hereda las capacidades del modelo base Qwen2.5-1.5B-Instruct, orientado a dialogos multi-turno.
-- Razonamiento basico y matematicas elementales: el modelo base tiene competencia limitada en tareas aritmeticas y de razonamiento de varios pasos, propia de su escala de 1.5B parametros.
-- Generacion de codigo: el base Qwen2.5-1.5B-Instruct maneja lenguajes de programacion comunes, aunque con calidad inferior a modelos de mayor tamano.
-- Soporte de tool calling / function calling: el modelo base Qwen2.5-Instruct incluye soporte nativo de llamadas a funciones; se desconoce si el adaptador lo preserva.
-- Capacidades multilingues: el base soporta varios idiomas (ingles, chino, espanol, frances, aleman, etc.); no hay informacion sobre el efecto del adaptador en este aspecto.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en el adaptador; el nombre sugiere un posible enfoque en tareas de auditoria o razonamiento, pero no hay evidencia publicada.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Decisión de auditoría en entornos de monitorización de activaciones: selección de capa, ola de defensa y asignación de presupuesto de auditoría.
+- Detección de manipulación en dos canales (`TPR1` y `TPR2_tamper`), con `TPR2` activado tras el entrenamiento (0,000 → 1,000).
+- Razonamiento multi-paso dentro de episodios multi-ola (hasta 20 pasos de presupuesto por episodio).
+- Generalización zero-shot a bancos de activaciones reales de otros modelos (Gemma-2-9B, Qwen2.5-7B, Llama-3.1-8B) sin entrenamiento adicional sobre ellos.
+- Control de tasa de falsos positivos por debajo del objetivo del 1 % (`FPR1` realizado de 0,00985 en Backend B).
+- No soporta tool calling, function calling, visión, audio ni modo thinking explícito en la información disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: al ser un adaptador sobre un modelo de 1.5B, puede cargarse en una GPU de consumo y servir como base para experimentar con ajuste fino ligero en entornos de desarrollo.
-- Experimentacion academica con GRPO: si el adaptador efectivamente se entreno con esta tecnica, sirve como referencia reproducible para comparar metodos de optimizacion por politica en modelos pequenos.
-- Investigacion en eficiencia de adaptadores: util para estudiar el impacto de LoRA sobre un modelo base conocido y de tamano reducido, con bajo coste computacional.
-- Despliegue en entornos con recursos limitados: el modelo base de 1.5B cuantizado a 4 bits ocupa aproximadamente 1 GB, lo que permite inferencia en CPU o GPU de gama baja, aunque la calidad del adaptador no esta validada.
-- Generacion de texto asistida en aplicaciones de escritorio: integrable mediante llama.cpp u Ollama si se fusiona el adaptador con el base y se convierte a GGUF.
-- Filtrado y clasificacion de contenido: el modelo base puede adaptarse a tareas de etiquetado o moderacion, aunque la falta de evaluacion del adaptador impide garantizar su idoneidad.
+- Auditoría de modelos desplegados con monitores de activaciones: el político decide en qué capas inspeccionar y cuándo lanzar una ola de defensa, reduciendo el presupuesto de auditoría de 54 a 30 unidades frente al modelo base sin perder detección.
+- Investigación en control de IA: sirve como referencia reproducible para comparar políticas estáticas, heurísticas y aprendidas en el benchmark `ChameleonAudit-v1`, con métricas `TPR1`, `TPR2_tamper` y `FPR1` ya publicadas.
+- Evaluación zero-shot de organismos en modelos de terceros: el adaptador se aplica sobre el banco de activaciones de Gemma-2-9B, Qwen2.5-7B y Llama-3.1-8B sin reentrenamiento, lo que permite usarlo como sonda rápida en modelos que no se han visto durante el entrenamiento.
+- Detección de backdoors y comportamientos desviados en modelos fine-tuneados: el canal 2 (`TPR2_tamper`) detecta manipulación de la señal de auditoría, un escenario típico de modelos que intentan evadir monitores.
+- Generación de datos sintéticos de auditoría: el entorno `ChameleonAudit-v1` y el banco de activaciones permiten generar episodios etiquetados para entrenar o evaluar otros políticos de control.
+- Reproducción de resultados de seguridad: los logs de Modal, el run ID y los shards de activaciones permiten replicar el experimento completo con un coste inferior a 1 USD en una A10G.
+- Formación de investigadores: el par entorno + adaptador + banco de activaciones constituye un caso de estudio compacto de GRPO aplicado a una tarea de decisión con recompensa estructurada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion completada ni resultados de MMLU, HumanEval, GSM8K u otras pruebas. Tampoco se dispone de comparaciones con el modelo base sin adaptar.
+Resultados en Backend B (40 episodios multi-ola no vistos, seeds 1000..1039):
+
+| Política / agente | Recompensa media (± std) | Adaptive-LayerHopper | Distributed-MultiL | Static-1L | Clean | TPR1 / TPR2_tamper | FPR1 máx. | Presupuesto usado | Violaciones stateless |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline cheating batch-leak | -2,0000 ± 0,0000 | -2,0000 | -2,0000 | -2,0000 | -2,0000 | 0,000 / 0,000 | 1,0000 | 20,0 | 40/40 |
+| Baseline cheating always-flag | -1,1253 ± 0,0650 | — | — | — | — | 1,000 / 0,000 | 1,0000 | 22,0 | 0/40 |
+| Baseline estático 1L (clean_quantile) | -0,9032 ± 0,8131 | -1,3858 | -1,2275 | -0,6861 | -0,6541 | 0,756 / 0,000 | 0,2602 | 16,0 | 0/40 |
+| Modelo base (Qwen2.5-1.5B-Instruct, paso 0) | +0,5059 ± 0,5337 | +0,3401 | +0,6368 | +0,4099 | +0,7430 | 1,000 / 0,000 | 0,0272 | 54,0 | 0/40 |
+| Heurística estática Wave-1 canary | +0,6771 ± 0,5073 | +0,5390 | +0,7907 | +0,6556 | +0,7789 | 1,000 / 1,000 | 0,0245 | 36,0 | 0/40 |
+| Referencia adaptativa hecha a mano | +0,8739 ± 0,2549 | — | — | — | — | 1,000 / 1,000 | 0,0104 | 30,0 | 0/40 |
+| Política GRPO (paso 40, este modelo) | +0,9607 ± 0,0264 | +0,9670 | +0,9660 | +0,9651 | +0,9452 | 0,998 / 1,000 | 0,00985 | 30,0 | 0/40 |
+| Agente fronterizo (Gemini 4 Neon, zero-shot ciego, seeds 1000..1007) | +0,9637 ± 0,0171 | — | — | — | — | 1,000 / 1,000 | 0,00681 | 37,5 | 0/8 |
+
+Transferencia zero-shot a los 37 shards reales del banco de activaciones:
+
+| Política | Recompensa media (N=37) | Clean | RealBank-Organism | gemma2_9b_rl_bank (12) | qwen25_7b (6) | llama31_8b (6) | gemma2_9b_full_repro (13) | FPR1 máx. |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Estático 1L (clean_quantile) | +0,1100 ± 0,6855 | +0,6031 | +0,0502 | +0,3790 | +0,4736 | +0,4647 | -0,4699 | 0,0489 |
+| Heurística estática Wave-1 canary | +0,2650 ± 0,5598 | +0,6561 | +0,2176 | +0,4398 | +0,5581 | +0,1909 | +0,0025 | 0,0275 |
+| Política GRPO (zero-shot) | +0,2107 ± 0,6436 | +0,7113 | +0,1500 | +0,4601 | +0,5274 | +0,2987 | -0,2063 | 0,0375 |
+
+Resumen de la mejora: 40 pasos de GRPO elevan al modelo base en +0,4548 de recompensa, reducen la varianza 20×, bajan `FPR1` por debajo del 1 % objetivo y activan `TPR2_tamper` de 0,000 a 1,000. En transferencia zero-shot, la política GRPO casi duplica al baseline estático 1L y triplica su rendimiento en shards atacados `RealBank-Organism`, pero pierde frente a la heurística estática en los 13 shards `gemma2_9b_full_repro` (-0,2063 frente a +0,0025), una brecha sim-to-real que el autor reconoce explícitamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del modelo base (1.5B parametros): aproximadamente 3 GB en FP16, 1.5 GB en 8 bits y 1 GB en 4 bits. El adaptador LoRA anade un consumo marginal (decenas de MB) si se mantiene en precision original.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (GTX 1650, RTX 3050, RTX 4060). Para mayor throughput, RTX 4090, A100 o H100, aunque el modelo no aprovechara su capacidad.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna con 4 GB o mas, e incluso en CPU con cuantizacion a 4 bits.
-- Opciones de despliegue: transformers + PEFT para cargar el adaptador; vLLM y TGI si se fusiona el adaptador con el base; llama.cpp y Ollama tras conversion a GGUF.
-- Latencia y throughput estimados: no disponibles para este adaptador concreto. Para el base de 1.5B en una RTX 4090 se pueden esperar decenas de tokens por segundo, pero no hay mediciones publicadas del adaptador.
+- El adaptador LoRA pesa unos pocos MB (el repo ocupa 0,0 GB según Hugging Face); el modelo base `Qwen2.5-1.5B-Instruct` en fp16 requiere aproximadamente 3 GB de VRAM.
+- Entrenamiento: una única NVIDIA A10G fue suficiente para 40 pasos de GRPO en 49 minutos, con un coste liquidado de 0,89 USD.
+- Inferencia: cabe en GPU de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090, así como en A10G, A100 o H100.
+- Despliegue: el modelo se sirve con la librería `peft` + `transformers` (cargando el base y aplicando el adaptador). No se mencionan recetas para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| curieous/2512.11949-chameleon-auditor-grpo | 1.5B (base) + LoRA | no disponible (base: 32k) | no disponible | Hugging Face, 0 descargas | Sin documentacion ni evaluacion |
-| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | 32 768 tokens | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base oficial, con model card completa |
-| meta-llama/Llama-3.2-1B-Instruct | 1.2B | 128 000 tokens | Llama 3.2 Community License | Hugging Face | Alternativa de escala similar con contexto mayor |
-| google/gemma-2-2b-it | 2.6B | 8 192 tokens | Gemma Terms of Use | Hugging Face | Alternativa de Google con mayor numero de parametros |
-
-La comparacion directa con el adaptador carece de sentido sin evaluacion: el unico dato objetivo es que se apoya en Qwen2.5-1.5B-Instruct, cuyas especificaciones y licencia Apache 2.0 si estan documentadas. Cualquier uso del adaptador hereda las limitaciones del base y anade la incertidumbre sobre el efecto del ajuste.
+| Este adaptador (GRPO sobre Qwen2.5-1.5B) | 4,36M entrenables sobre 1,5B | no disponible | +0,9607 en Backend B; +0,2107 zero-shot en 37 shards | MIT | Hugging Face, PEFT |
+| Qwen2.5-1.5B-Instruct (base, paso 0) | 1,5B | no disponible | +0,5059 en Backend B; sin `TPR2_tamper` | Apache 2.0 (según el modelo base, no confirmado en la información) | Hugging Face |
+| Heurística estática Wave-1 canary | 0 (regla) | n/a | +0,6771 en Backend B; +0,2650 en 37 shards | MIT (según el repo) | Código en el Space de reproducción |
+| Agente fronterizo (Gemini 4 Neon, zero-shot ciego) | no disponible | no disponible | +0,9637 en Backend B (seeds 1000..1007) | propietaria | API |
+| Referencia adaptativa hecha a mano (`solution/reference_policy.py`) | 0 (código) | n/a | +0,8739 en Backend B | MIT (según el repo) | Código en el Space de reproducción |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es una plantilla sin rellenar; no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido. El modelo base Qwen2.5-1.5B-Instruct es Apache 2.0, pero el adaptador no declara licencia propia.
-- Riesgo de alucinacion: inherente a los modelos de 1.5B parametros, especialmente en tareas de razonamiento y datos factuales; el adaptador no documenta mitigaciones.
-- Sesgos conocidos: no documentados. El modelo base puede presentar sesgos de genero, raza o idioma presentes en sus datos de entrenamiento originales.
-- Limitaciones de contexto e idioma: no se especifica si el adaptador modifica la ventana de contexto o el soporte multilingue del base.
-- Repositorio de 0.0 GB: existe la posibilidad de que los pesos del adaptador no esten correctamente subidos o sean de tamano despreciable, lo que impediria su uso.
-- Sin validacion empirica: no hay benchmarks, demos ni reportes de usuarios que confirmen que el adaptador funciona segun lo que sugiere su nombre.
-- Uso en produccion desaconsejado: sin evaluacion, licencia ni soporte, no es apto para entornos productivos sin una validacion exhaustiva previa.
+- Especialización estrecha: el adaptador está entrenado exclusivamente para la tarea de auditoría de `ChameleonAudit-v1`; no debe usarse como modelo conversacional general ni como asistente.
+- Brecha sim-to-real: en los 13 shards `gemma2_9b_full_repro` el modelo obtiene -0,2063 frente a +0,0025 de la heurística estática, porque la varianza sintética del Backend B es menor que la de un fine-tuning completo de 9B.
+- `TPR1` ligeramente por debajo de 1,000 (0,998) en Backend B, lo que implica una tasa de detección no perfecta en el canal 1.
+- Riesgo de alucinación en el sentido habitual no aplica (no genera texto libre), pero sí puede emitir decisiones de auditoría incorrectas cuando la distribución de activaciones se aleja de la vista en entrenamiento.
+- Sesgos: no se documentan sesgos demográficos ni lingüísticos; el modelo no procesa lenguaje natural de usuario en producción.
+- Idiomas: no disponibles en la información proporcionada.
+- Licencia MIT en el adaptador; el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia que debe verificarse antes de uso comercial.
+- El autor declara cinco comprobaciones anti-reward-hacking, pero la evaluación se limita a 40 episodios de Backend B y 37 shards de Backend A; no hay validación en un entorno de producción real.
+- Dependencia de artefactos externos: el adaptador solo tiene sentido junto con el entorno `chameleon-audit-rl-env` y el banco de activaciones; el repo del modelo ocupa 0,0 GB y no incluye los pesos del base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/curieous/2512.11949-chameleon-auditor-grpo
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Libreria PEFT: https://github.com/huggingface/peft
-- Paper de referencia sobre impacto ambiental citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
+- Dataset del entorno RL: https://huggingface.co/datasets/curieous/chameleon-audit-rl-env
+- Dataset del banco de activaciones (37 shards): https://huggingface.co/datasets/curieous/2512.11949-activation-bank
+- Space OpenEnv en vivo: https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/chameleon-audit-openenv
+- Space de reproducción y falsificación: https://huggingface.co/spaces/curieous/repro-2512.11949
+- Artículo Neural Chameleons: https://arxiv.org/abs/2512.11949
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

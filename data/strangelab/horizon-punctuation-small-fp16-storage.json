@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 65,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 140643846,
   "parameters_human": "140.6M",
@@ -47,6 +47,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Sentence-ending punctuation agreement with stock.",
+      "metric": "Weight download (MB)",
+      "value": 281.3
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Sentence-ending punctuation agreement with stock.",
+      "metric": "Matching English earnings call excerpts (count out of 24)",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Sentence-ending punctuation agreement with stock.",
+      "metric": "Denominator for matching english earnings call excerpts",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Sentence-ending punctuation agreement with stock.",
+      "metric": "Matching German, French, Spanish and Italian VoxPopuli excerpts (count out of 64)",
+      "value": 64
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Sentence-ending punctuation agreement with stock.",
+      "metric": "Denominator for matching german, french, spanish and italian voxpopuli excerpts",
+      "value": 64
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Sentence-ending punctuation agreement with stock.",
+      "metric": "Reference Weight download (MB)",
+      "value": 562.6
+    }
+  ],
   "sources": []
 }

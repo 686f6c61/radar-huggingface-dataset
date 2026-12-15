@@ -2,95 +2,105 @@
 
 ## Resumen
 
-RDTChess es un modelo de red neuronal convolucional residual (ResNet) de 10,92 millones de parámetros diseñado exclusivamente para jugar al ajedrez mediante una única pasada hacia adelante, sin búsqueda de árbol, sin MCTS y sin libro de aperturas. Lo desarrolla el autor independiente RDTvlokip, que lo entrenó desde cero por imitación supervisada (behavioral cloning) sobre 5 497 103 partidas humanas de Lichess con jugadores de 1800+ Elo, lo que supone aproximadamente 400,6 millones de posiciones. El entrenamiento se realizó en una única GPU GTX 1080 Ti, lo que demuestra que un modelo compacto puede aprender a jugar a nivel decente sin recurrir a búsqueda explícita.
+RDTChess es una familia de redes neuronales para ajedrez desarrollada por el usuario RDTvlokip, publicada en Hugging Face bajo licencia Apache 2.0. A diferencia de los motores clasicos basados en busqueda alfa-beta, se trata de un modelo "searchless": una red de politica y valor que juega sin arbol de busqueda, apoyandose en una arquitectura ResNet con profundidad recurrente, memoria con compuertas, bloques de squeeze-excitation e "imaginacion latente" (look-ahead en el espacio latente mediante un world model). El repositorio incluye tres generaciones de la familia: RDTChess (base, entrenada con clonado de conducta sobre partidas humanas de Lichess), RDTChess2 y RDTChess3.
 
-El modelo se publica bajo licencia Apache-2.0 en formato PyTorch, y su principal interés radica en su tamaño reducido, su rapidez de inferencia y su capacidad para predecir movimientos humanos con una precisión notable (51,7 % de acuerdo top-1). Aunque no es un modelo de lenguaje, su arquitectura de doble cabeza (política y valor) lo hace útil para tareas de análisis posicional, resolución táctica y generación de partidas sintéticas. El autor advierte explícitamente que los resultados provienen de una única ejecución con una sola semilla, por lo que deben interpretarse como un cuaderno de laboratorio más que como un benchmark consolidado.
+El modelo resuelve el problema de jugar al ajedrez y predecir movimientos humanos sin recurrir a motores de busqueda, lo que reduce drasticamente el coste computacional por jugada y permite estilos mas humanos. Es relevante ahora porque explora tecnicas de razonamiento interno (recurrent depth, latent look-ahead, self-distillation) aplicadas a un dominio de reglas estrictas y verificables, un banco de pruebas habitual para investigar razonamiento en modelos pequenos.
 
-## Especificaciones técnicas
+El tamano del repositorio es de 0,2 GB, lo que sugiere un modelo compacto (el comparable Maia-3 citado en la evaluacion tiene 23M de parametros). No se especifica el numero exacto de parametros de RDTChess en la informacion disponible.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red residual (ResNet) con cabezas de política y valor |
-| Parametros totales | 10,92 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (procesa posiciones de ajedrez, no texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | En (aunque el modelo no es lingüístico) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch checkpoint (fichero .pt) |
+| Arquitectura | ResNet con profundidad recurrente, memoria con compuertas, squeeze-excitation y world model latente (politica + valor) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de tablero, no texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (etiqueta de la model card; el modelo opera sobre posiciones de ajedrez) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | pesos PyTorch (libreria pytorch); repo de 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-RDTChess es una red residual (ResNet) con dos salidas: una cabeza de política que produce una distribución de probabilidad sobre los movimientos legales y una cabeza de valor que estima la evaluación posicional. La entrada es una representación de la posición de ajedrez (presumiblemente un tensor de características, aunque la model card no detalla el encoding exacto). El modelo se entrena mediante imitación supervisada (behavioral cloning) sobre partidas humanas de Lichess con rating 1800+ Elo, usando como objetivo los movimientos reales jugados por los humanos. No se emplea refuerzo, búsqueda ni auto-juego; el aprendizaje es puramente por imitación.
+RDTChess es una red de politica y valor de tipo ResNet entrenada desde cero ("from-scratch"). Incorpora profundidad recurrente (recurrent depth), memoria con compuertas (gated memory), bloques de squeeze-excitation, un world model latente que habilita "imaginacion latente" y "look-ahead latente", y una fase de self-distillation. El objetivo es que el modelo razone sobre la posicion internamente en lugar de delegar en un arbol de busqueda externo.
 
-El entrenamiento se realizó desde cero en una única GPU NVIDIA GTX 1080 Ti, con un total de aproximadamente 400,6 millones de posiciones extraídas de 5,5 millones de partidas. El autor indica que se trata de una única ejecución con una sola semilla, y que aunque las direcciones de los resultados son consistentes entre tres métricas independientes, las magnitudes no están validadas con múltiples semillas. No se menciona el uso de RLHF, DPO ni otras técnicas de ajuste fino; el modelo es el resultado directo del behavioral cloning.
+El entrenamiento de la generacion base RDTChess emplea clonado de conducta (behavioral cloning) sobre partidas humanas de Lichess (partidas estandar de julio de 2026, ambos jugadores con 1800+ Elo, con split de validacion reservado). Las generaciones posteriores (RDTChess2 y RDTChess3) se evaluan mediante duelos de autojuego y partidas contra otros motores, con aperturas reservadas para evitar fuga de informacion. No se dispone del numero de tokens, composicion exacta del dataset ni detalles de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de movimientos de ajedrez en una sola pasada hacia adelante, sin búsqueda ni MCTS.
-- Predicción de movimientos humanos: acuerdo top-1 del 51,7 % en partidas de Lichess con jugadores 1800+ Elo (split de validación).
-- Resolución táctica de puzzles: acierta el primer movimiento de la solución en el 57,8 % de los casos y la línea completa en el 38,3 %.
-- Evaluación posicional mediante la cabeza de valor (aunque no se publican métricas específicas de precisión de valor).
-- Juego contra motores alpha-beta: obtiene un 88,7 % de victorias contra minimax de profundidad 1 y un 59,5 % contra minimax de profundidad 2 (300 partidas por oponente, seed 4242, límite de 300 movimientos).
-- Rapidez de inferencia: al no requerir búsqueda, el modelo produce un movimiento en una única pasada, lo que lo hace adecuado para aplicaciones en tiempo real.
-- No soporta tool calling, agentes ni razonamiento multi-paso fuera del contexto ajedrecístico; no es un modelo de lenguaje.
+- Prediccion de movimientos en ajedrez a partir de una posicion (red de politica).
+- Evaluacion de posicion mediante red de valor.
+- Juego sin busqueda ("searchless"): una unica pasada hacia delante produce la jugada.
+- Razonamiento interno mediante profundidad recurrente y look-ahead latente sobre un world model.
+- Imitacion de estilo humano (clonado de conducta sobre partidas de jugadores 1800+ Elo).
+- Resolucion de puzzles tacticos de Lichess (primer movimiento y linea completa).
+- Autojuego y self-distillation para mejora iterativa.
+- No soporta tool calling, agentes genericos, vision ni audio; es un modelo especifico de dominio ajedrez.
 
 ## Casos de uso
 
-- Motor de análisis en tiempo real para plataformas de ajedrez: gracias a su inferencia de una sola pasada, puede evaluar posiciones y sugerir movimientos al instante, incluso en hardware modesto. Es adecuado para integrarse en aplicaciones de entrenamiento o análisis de partidas.
-- Entrenamiento de jugadores humanos: el modelo, al imitar el estilo de jugadores de 1800+ Elo, puede generar explicaciones de movimientos típicos y ayudar a los estudiantes a comprender patrones posicionales y tácticos.
-- Componente de un motor híbrido: combinado con un algoritmo de búsqueda (por ejemplo, alpha-beta o MCTS), RDTChess puede usarse como red de política o valor para guiar la poda y la evaluación, reduciendo la profundidad de búsqueda necesaria.
-- Generación de partidas sintéticas para datasets: su capacidad para producir movimientos plausibles permite crear colecciones de partidas con estilo humano, útiles para entrenar otros modelos o para aumentar datos de entrenamiento.
-- Bot para plataformas de ajedrez en línea: el autor ya ha desplegado un bot en Lichess (RDTChessBot), lo que demuestra su uso práctico como oponente automatizado en partidas rápidas.
-- Investigación en imitación de comportamiento humano en juegos: al ser un modelo pequeño y entrenado solo con clonación de comportamiento, sirve como banco de pruebas para estudiar la transferencia de estilos de juego, la influencia del nivel de Elo y los límites de los modelos sin búsqueda.
+- Analisis de posiciones sin motor de busqueda: el modelo evalua y propone jugadas en una sola pasada, util en entornos con presupuesto de computo muy limitado o latencia estricta.
+- Entrenamiento de jugadores humanos: al imitar el estilo de jugadores 1800+ Elo, sirve como sparring o generador de sugerencias mas "humanas" que un motor clasico.
+- Investigacion en razonamiento latente: el world model y el look-ahead latente permiten estudiar como un modelo pequeno aprende a "pensar" sin arbol de busqueda explicito.
+- Generacion de datos de entrenamiento: el autojuego y la self-distillation producen partidas y etiquetas para entrenar o destilar otros modelos de ajedrez.
+- Evaluacion de tactica: se puede usar para medir la capacidad de resolver puzzles de Lichess por bandas de rating, como banco de pruebas reproducible.
+- Integracion en aplicaciones de ajedrez educativas: al ser Apache 2.0 y compacto (repo de 0,2 GB), puede desplegarse en local para analisis de partidas y explicaciones de jugadas.
+- Comparativa de arquitecturas: sirve como referencia para comparar ResNet recurrente con memoria frente a arquitecturas planas en un dominio de reglas deterministas.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son los declarados por el autor en la model card (model-index). No se han verificado de forma independiente y provienen de una única ejecución con una sola semilla.
+Datos declarados por el autor (no verificados, `verified: false`):
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Predicción de movimiento humano (behavioral cloning) | Lichess julio 2026, partidas estándar, ambos jugadores 1800+ Elo, split held-out | Acuerdo top-1 | 51,7 % |
-| Resolución táctica (una sola pasada, sin búsqueda) | Base de puzzles de Lichess, 23 845 puzzles muestreados por longitud de solución y banda de rating | Primer movimiento de la solución | 57,8 % |
-| Resolución táctica (una sola pasada, sin búsqueda) | Ídem | Línea completa de la solución | 38,3 % |
-| Resolución táctica (una sola pasada, sin búsqueda) | Ídem | Movimiento tranquilo de entrada, rating 2400+ | 32,8 % |
-| Juego contra minimax alpha-beta | 300 partidas por oponente, seed 4242, límite de 300 movimientos | Tasa de victoria vs minimax profundidad 1 | 88,7 % |
-| Juego contra minimax alpha-beta | Ídem | Tasa de victoria vs minimax profundidad 2 | 59,5 % |
+| Modelo | Tarea / evaluacion | Dataset | Metrica | Valor |
+|---|---|---|---|---|
+| RDTChess3 | Duelos emparejados vs RDTChess2, sin busqueda | 4000 aperturas reservadas (12000-15999), 8000 partidas, una ejecucion | Score vs RDTChess2 (win-rate) | 63,96 |
+| RDTChess3 | Partidas vs Maia-3 (23M), ajuste 1900, sin busqueda | 1000 partidas, ambos colores | Score vs Maia-3 1900 (win-rate) | 51,2 |
+| RDTChess3 | Puzzles tacticos, solucion completa | Lichess puzzles, 5000 puzzles (1000 por banda de rating) | Linea completa (accuracy) | 46,52 |
+| RDTChess2 | Puzzles tacticos, una pasada, sin busqueda | Lichess puzzles, 23845 puzzles, semilla 123 | Primer movimiento (accuracy) | 61,5 |
+| RDTChess2 | Puzzles tacticos, una pasada, sin busqueda | Lichess puzzles, 23845 puzzles, semilla 123 | Linea completa (accuracy) | 42,5 |
+| RDTChess2 | Juego vs minimax alfa-beta | 300 partidas, semilla 4242, limite 300 movimientos | Score vs minimax profundidad 2 (win-rate) | 60,8 |
+| RDTChess2 | Round-robin completo vs 13 checkpoints, sin busqueda | 91 pares, 27300 partidas, semilla 123 | Etapas por delante de la arquitectura plana (conteo) | 7 |
+| RDTChess | Prediccion de movimientos humanos (clonado de conducta) | Lichess julio 2026, ambos 1800+ Elo, split reservado | Top-1 (accuracy) | 51,7 |
+| RDTChess | Puzzles tacticos, una pasada, sin busqueda | Lichess puzzles, 23845 puzzles | Primer movimiento (accuracy) | 57,8 |
+| RDTChess | Puzzles tacticos, una pasada, sin busqueda | Lichess puzzles, 23845 puzzles | Linea completa (accuracy) | 38,3 |
+| RDTChess | Puzzles tacticos, una pasada, sin busqueda | Lichess puzzles, 23845 puzzles | Movimiento de entrada tranquilo, rating 2400+ (accuracy) | 32,8 |
+| RDTChess | Juego vs minimax alfa-beta | 300 partidas por oponente, semilla 4242, limite 300 movimientos | Score vs minimax profundidad 1 (win-rate) | 88,7 |
+| RDTChess | Juego vs minimax alfa-beta | 300 partidas por oponente, semilla 4242, limite 300 movimientos | Score vs minimax profundidad 2 (win-rate) | 59,5 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia: el modelo tiene solo 10,92 millones de parámetros, por lo que cabe en cualquier GPU moderna (incluso integradas) y también en CPU con latencia razonable. No se especifica la VRAM mínima, pero es previsiblemente inferior a 1 GB.
-- Entrenamiento: el autor utilizó una única GPU NVIDIA GTX 1080 Ti (11 GB VRAM), lo que indica que el entrenamiento es viable en hardware de consumo de gama media.
-- Despliegue: al ser un modelo PyTorch estándar, puede exportarse a ONNX o TorchScript para producción. No se mencionan integraciones con vLLM, llama.cpp u Ollama, que son específicas para modelos de lenguaje.
-- Latencia y throughput: no disponibles, pero al ser una única pasada de una red pequeña, la latencia por movimiento debería ser del orden de milisegundos en GPU y decenas de milisegundos en CPU.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 0,2 GB, por lo que la inferencia en FP32 cabe holgadamente en cualquier GPU consumer moderna.
+- GPU recomendadas: no disponible; por tamano del repo, cualquier GPU con al menos unos pocos GB de VRAM es suficiente.
+- Cabe en GPU consumer: si, previsiblemente en cualquier RTX o equivalente reciente, dado el tamano del repositorio.
+- Opciones de despliegue: pesos PyTorch (libreria `pytorch`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de ajedrez de dominio especifico).
+- Latencia y throughput estimados: no disponible; al ser "searchless", cada jugada requiere una unica pasada hacia delante, lo que reduce la latencia frente a motores con busqueda.
 
 ## Comparativa con modelos similares
 
-No se proporcionan comparativas directas en la información disponible. Sin embargo, se pueden citar alternativas conocidas en el dominio del ajedrez neuronal:
-
-| Modelo | Parametros | Enfoque | Busqueda | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RDTChess | 10,92 M | Behavioral cloning, ResNet | Sin búsqueda | Apache-2.0 | Hugging Face |
-| Maia Chess | ~100 M (aprox.) | Behavioral cloning, red convolucional | Sin búsqueda (predicción de movimientos humanos) | CC-BY-NC (aprox.) | GitHub / web |
-| Leela Chess Zero | ~40 M (aprox.) | Red residual + MCTS, entrenamiento por auto-juego | MCTS | GPL-3.0 | GitHub |
-| Stockfish | No neuronal (clásico) | Evaluación heurística + alpha-beta | Búsqueda profunda | GPL-3.0 | GitHub |
+| RDTChess3 | no disponible | no disponible | 51,2% vs Maia-3 1900 sin busqueda; 46,52% linea completa en puzzles | Apache 2.0 | Hugging Face (RDTvlokip/RDTChess) |
+| Maia-3 | 23M | no disponible | Referencia en imitacion humana; ajuste 1900 citado | no disponible en la informacion | no disponible en la informacion |
+| Minimax alfa-beta (profundidad 2) | no aplica | no disponible | RDTChess2 puntua 60,8% contra el | no aplica | Implementacion clasica |
 
-RDTChess se distingue por su tamaño extremadamente reducido y su entrenamiento puramente por imitación, sin refuerzo ni búsqueda. Comparado con Maia, que también imita a humanos, RDTChess es significativamente más pequeño y no se centra en predecir el movimiento humano exacto sino en jugar partidas completas. Frente a Leela Chess Zero, que usa MCTS y auto-juego, RDTChess es mucho más ligero pero también más débil en fuerza de juego absoluta.
+No se dispone de datos suficientes para comparar con otros motores neuronales de ajedrez (por ejemplo, Leela Chess Zero o Stockfish) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Resultados de una única ejecución: todos los números provienen de una sola semilla y una sola ejecución de entrenamiento; no hay validación multi-seed, por lo que las magnitudes pueden variar.
-- Sin búsqueda: el modelo no realiza búsqueda de árbol, por lo que su fuerza de juego está limitada frente a motores que combinan red neuronal con búsqueda (p. ej., Leela Chess Zero o Stockfish con red neuronal).
-- Sesgo de los datos de entrenamiento: al imitar solo partidas de jugadores con 1800+ Elo, el modelo puede no representar estilos de juego de niveles inferiores o superiores.
-- No es un modelo de lenguaje: no soporta procesamiento de texto, tool calling ni razonamiento general; su única función es el ajedrez.
-- Posibles movimientos ilegales: no se especifica si la cabeza de política garantiza la legalidad de los movimientos generados; en caso contrario, sería necesario un filtro de legalidad en producción.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero el autor no ofrece garantías sobre el rendimiento ni soporte.
+- Todos los resultados de benchmarks estan marcados como no verificados (`verified: false`) y proceden del propio autor.
+- El modelo es de dominio especifico (ajedrez); no es un modelo de lenguaje general y no soporta tareas de texto, vision ni audio.
+- La evaluacion se realiza sin busqueda; el rendimiento frente a motores con busqueda profunda no se reporta y probablemente sea inferior.
+- La precision en puzzles tacticos es moderada (46,52% de linea completa en RDTChess3), lo que limita su uso como sustituto de un motor de analisis.
+- Sesgos conocidos: al entrenarse con clonado de conducta sobre partidas humanas 1800+ Elo, hereda el estilo y los errores de esa poblacion; no se reportan analisis de sesgo adicionales.
+- No se especifica el numero de parametros ni los requisitos de hardware exactos, lo que dificulta planificar despliegues.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento (partidas de Lichess).
+- El idioma declarado es `en`, aunque el modelo opera sobre notacion de ajedrez y no genera texto libre.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RDTvlokip/RDTChess
-- Bot en Lichess: https://lichess.org/@/RDTChessBot
-- Repositorio de código: no disponible
-- Paper o documentación técnica: no disponible
+- Hugging Face: https://huggingface.co/RDTvlokip/RDTChess
+- Miniatura: https://huggingface.co/RDTvlokip/RDTChess/resolve/main/thumbnail.png
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

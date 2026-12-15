@@ -5,7 +5,7 @@
   "author": "simxrtech",
   "url": "https://huggingface.co/simxrtech/flux-3-action-droid-molmospaces-pick-place-200",
   "created_at": "2026-12-14T15:27:40.000Z",
-  "updated_at": "2026-12-14T15:36:50.000Z",
+  "updated_at": "2026-12-14T15:42:11.000Z",
   "license": "flux-kommunity-license",
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

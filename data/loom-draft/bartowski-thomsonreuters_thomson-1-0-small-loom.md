@@ -2,87 +2,114 @@
 
 ## Resumen
 
-`loom-draft/bartowski-thomsonreuters_Thomson-1.0-Small-loom` es un paquete de despliegue en formato Loom (programas `.loom` y un `model.json`) generado a partir del checkpoint GGUF sin modificar `bartowski/thomsonreuters_Thomson-1.0-Small-GGUF`, en su cuantizacion Q4_K_M. No es un modelo entrenado por el autor del repositorio, sino un artefacto de empaquetado orientado a la ejecucion del modelo base sobre GPUs AMD, concretamente el AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la AMD Radeon AI PRO R9700 (gfx1201, 32 GB). El pipeline declarado es `image-text-to-text`, lo que confirma que el modelo subyacente es multimodal con entrada de imagen.
+Thomson-1.0-Small es un modelo multimodal de tipo image-text-to-text desarrollado originalmente por Thomson Reuters y redistribuido en formato GGUF cuantizado (Q4_K_M) por el usuario bartowski. Esta ficha concreta, publicada por loom-draft, no contiene los pesos originales en formato estándar, sino un paquete Loom (`.loom` y `model.json`) generado automáticamente con la herramienta loom-port a partir del checkpoint GGUF de bartowski, orientado a su ejecución en GPUs AMD Strix Halo mediante el runtime hrx-loom.
 
-El modelo base es Thomson-1.0-Small, un modelo de Thomson Reuters distribuido bajo licencia "other" que, segun los tags del paquete, incorpora vision, tool calling y un modo de razonamiento (thinking) activado por defecto. El paquete Loom expone estas capacidades mediante una API compatible con OpenAI (`/v1/chat/completions`), con soporte de 262.144 tokens de contexto por peticion y 4 peticiones concurrentes.
+El modelo resuelve tareas de comprensión y generación de texto con entrada de imagen (pipeline image-text-to-text), con una ventana de contexto de 40.960 tokens por petición y un límite de salida de 4.096 tokens según el preset incluido. Su relevancia actual es acotada: se trata de un paquete draft (runtime en desarrollo) con 1 descarga y 0 likes, cuya utilidad principal es servir como banco de pruebas para el ecosistema Loom en hardware AMD, no como un modelo listo para producción.
 
-La relevancia de este repositorio es fundamentalmente practica: demuestra la ruta de despliegue del modelo en hardware AMD consumer y de estacion de trabajo mediante el runtime `loom-serve`, sin depender de CUDA ni de llama.cpp. No obstante, el propio autor indica que las mediciones de rendimiento y las puertas de correccion (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `agent`, entre otras) aun no se han re-medido para este paquete en ninguna de las dos GPUs objetivo.
+La información disponible es escasa: el repositorio ocupa 0,0 GB, no se declaran idiomas y la model card no documenta arquitectura, número de parámetros ni datos de entrenamiento del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; arquitectura interna no especificada en la informacion) |
+| Arquitectura | no disponible (modelo base de tipo image-text-to-text; arquitectura interna no documentada) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (checkpoint GGUF empaquetado); proyector de vision en bf16 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens por peticion (segun la model card del paquete Loom) |
+| Tipos de cuantizacion | Q4_K_M (GGUF de origen); el paquete Loom es un preset derivado de ese checkpoint |
 | Idiomas soportados | no disponible |
-| Licencia | other (heredada del modelo base) |
-| Formato de pesos | GGUF (`thomsonreuters_Thomson-1.0-Small-Q4_K_M.gguf`) + proyector `mmproj-thomsonreuters_Thomson-1.0-Small-bf16.gguf`; paquete Loom (`.loom` + `model.json`) |
+| Licencia | MIT |
+| Formato de pesos | Paquete Loom (`.loom` + `model.json`), generado desde GGUF Q4_K_M |
+| Tokens maximos de salida | 4.096 (preset `max_tokens`) |
+| Concurrencia | 1 peticion concurrente |
+| API | OpenAI-compatible `/v1/chat/completions` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de transformer, uso de MoE, atencion lineal u otras innovaciones) ni sobre el proceso de entrenamiento (numero de tokens, composicion del dataset, fases de RLHF/DPO). La model card del paquete Loom no documenta estos aspectos y se limita a describir el artefacto de despliegue.
+No se dispone de informacion sobre la arquitectura interna del modelo original Thomson-1.0-Small: la model card del paquete Loom no detalla si emplea un transformer denso, un esquema MoE o una combinacion multimodal con encoder de vision, ni el numero de capas, dimensiones o cabezas de atencion. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o instruction tuning.
 
-Lo que si se documenta es la capa de ejecucion: el paquete contiene kernels generados por `loom-next` (el generador, sin LLM en el bucle) para las arquitecturas gfx1151 y gfx1201, junto con un preset de memoria (`--pool_backing=fixed`), precarga de parametros (`--parameter_mode=preload`) y espera activa de finalizacion en GPU (`completion_spin_ns=4294967295`). El checkpoint GGUF se distribuye sin modificar respecto al original de bartowski, por lo que los pesos y el comportamiento del modelo son los del base. No se aplica decodificacion especulativa (marcada como "not applicable").
+Lo unico verificable es el proceso de empaquetado: el paquete se genero con loom-port (commit `40c6eb6cf9`) contra ROCm/hrx-system (`4804a0259e`), sin intervencion de un LLM en el bucle, a partir del GGUF `thomsonreuters_Thomson-1.0-Small-Q4_K_M.gguf` de bartowski. El runtime Loom emplea un pool de memoria fijo (`--pool_backing=fixed`) y espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`), ajustes que afectan al rendimiento medido. No se indica decodificacion especulativa (no hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo "thinking" activado por defecto, desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`.
-- Entrada de imagen en formato OpenAI `image_url`, con proyector multimodal dedicado (bf16).
-- Tool calling / function calling con esquema compatible con OpenAI (`tools` y `tool_calls`).
-- Bucles de agente multi-turno con reutilizacion de historial, segun la puerta de correccion `agent` descrita en la model card.
-- API compatible con OpenAI en `/v1/chat/completions`.
-- Concurrencia de 4 peticiones simultaneas.
-- Limite de salida de 4.096 tokens por peticion (preset `max_tokens`).
-- Idiomas soportados: no disponible.
-- Entrada y salida de audio: no soportadas ("not applicable").
-- Ajuste de esfuerzo de razonamiento (reasoning effort): no aplicable.
+- Generacion de texto conversacional a traves de una API compatible con OpenAI (`/v1/chat/completions`).
+- Entrada de imagen en el modelo original (pipeline image-text-to-text), aunque la model card indica explicitamente que Loom no soporta entrada de imagen en este paquete.
+- Ventana de contexto de 40.960 tokens por peticion, con salida limitada a 4.096 tokens.
+- Tool calling: estado "no determinado" en la model card.
+- Razonamiento / thinking mode: estado "no determinado".
+- Razonamiento multi-paso y uso como agente: no documentado.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Decodificacion especulativa: no aplicable en este paquete.
+- Entrada/salida de audio: no aplicable.
 
 ## Casos de uso
 
-- Procesamiento de documentos financieros de gran extension: con 262.144 tokens de contexto por peticion, el modelo puede ingerir informes anuales, prospectos o transcripciones de resultados completos en una sola pasada, lo que encaja con el origen Thomson Reuters del modelo base.
-- Extraccion estructurada con tool calling: el soporte de `tools`/`tool_calls` permite definir esquemas JSON para extraer entidades, cifras y fechas de documentos, integrándose en pipelines de datos sin post-procesado manual del texto libre.
-- Analisis de imagenes en flujos documentales: la entrada `image_url` con proyector bf16 habilita el procesamiento de capturas, graficos o paginas escaneadas junto a texto en la misma peticion.
-- Agentes multi-paso sobre datos internos: el bucle de tool calling documentado en la puerta `agent` permite encadenar busquedas, consultas a API y sintesis de resultados en un solo flujo conversacional.
-- Despliegue en estaciones de trabajo AMD sin CUDA: el paquete esta pensado para Strix Halo y Radeon AI PRO R9700, lo que facilita entornos de desarrollo y prototipado en hardware AMD integrado o de gama profesional.
-- Servicio de chat interno con concurrencia moderada: con 4 peticiones concurrentes y API OpenAI-compatible, es adecuado para equipos pequenos o entornos de evaluacion donde no se requiere escalado horizontal agresivo.
-- Evaluacion comparativa frente a llama.cpp: las puertas de correccion (`golden`, `compare`, `logits`) estan disenadas para verificar que la salida del runtime Loom coincide token a token con la referencia de llama.cpp sobre el mismo GGUF.
+- Evaluacion de rendimiento del runtime Loom en AMD Strix Halo: el paquete incluye benchmarks comparativos frente a llama.cpp ROCm, por lo que sirve para validar el estado del backend hrx-loom en hardware AMD antes de desplegar modelos mayores.
+- Pruebas de integracion con la API OpenAI-compatible: permite verificar clientes, SDK y pipelines existentes contra un endpoint local `/v1/chat/completions` con un modelo pequeno cuantizado en Q4_K_M.
+- Prototipado de asistentes conversacionales de contexto largo: con 40.960 tokens de ventana se pueden probar flujos de resumen de documentos extensos o conversaciones multi-turno largas en un entorno de desarrollo local.
+- Banco de pruebas para el ecosistema Lemonade: el paquete se distribuye mediante `lemonade pull`, de modo que sirve para validar la integracion de Lemonade con paquetes Loom draft.
+- Experimentacion con cuantizacion Q4_K_M en GPUs integradas: util para medir el impacto de la cuantizacion en calidad y velocidad en un dispositivo de consumo como Strix Halo a 85 W.
+- Generacion de texto de proposito general en entornos sin GPU NVIDIA: al ejecutarse sobre ROCm/AMD, cubre escenarios donde no hay acceso a CUDA y se necesita un endpoint local de chat.
+- Reproduccion de benchmarks: la model card incluye metodologia detallada (medianas de 3 sesiones, argumentos de llama.cpp, commits exactos), lo que permite reproducir las mediciones de decode y prefill.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las mediciones de rendimiento frente a llama.cpp para este paquete "no se han re-medido aun" tanto en Strix Halo (gfx1151) como en Radeon AI PRO R9700 (gfx1201), y que todas las puertas de correccion figuran como "not yet re-measured".
+Los unicos datos publicados son de rendimiento del runtime (no de calidad del modelo), medidos el 2026-12-15 en runners AMD DevLab Dispatch Strix Halo a 85 W, comparando Loom frente a llama.cpp ROCm `llamacpp-rocm/b1408` con el mismo GGUF y los mismos prompts:
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 49,6 | -23 % |
+| Decode tok/s, contexto 2k | 48,3 | -25 % |
+| Decode tok/s, contexto 32k | 38,4 | -28 % |
+| Prefill tok/s, documento 1k | 1265,5 | +5 % |
+| Prefill tok/s, documento 2k | 1485,7 | +15 % |
+| Prefill tok/s, documento 8k | 1511,6 | +14 % |
+| Prefill tok/s, documento 16k | 1316,6 | +8 % |
+| Prefill tok/s, documento 32k | 1080,4 | +0 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "sin evidencia" en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el checkpoint es Q4_K_M y el proyector de vision es bf16, pero no se publica el total de parametros ni el consumo medido.
-- GPU objetivo declaradas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
-- Compatibilidad con GPU consumer: no confirmada; el paquete esta orientado a las dos plataformas AMD citadas y no se documenta soporte para otras.
-- Despliegue: `loom-serve` mediante `pipx install "hrx-loom[hf]==0.2.0"`, con `loom-fetch` para materializar el paquete desde Hugging Face. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI para este artefacto concreto (llama.cpp se usa solo como referencia de correccion).
-- Latencia y throughput: no disponibles; las tablas de rendimiento del autor estan pendientes de re-medicion.
-- Parametros de ejecucion relevantes: `--pool_backing=fixed` (pool de memoria fijo), `--parameter_mode=preload` (precarga en host) y `completion_spin_ns=4294967295` (espera activa, consume CPU mientras hay trabajo en GPU).
+- VRAM estimada: no disponible de forma explicita; el checkpoint de origen es Q4_K_M, por lo que el peso en memoria es reducido, pero no se declara el numero de parametros para calcularlo.
+- GPU objetivo: AMD Strix Halo (runners AMD DevLab Dispatch, limite de potencia de 85 W); el runtime es ROCm/hrx-system, no CUDA.
+- Compatibilidad con GPU de consumo: si, sobre APUs AMD Strix Halo; no se documenta soporte en RTX 4090, A100 ni H100.
+- Opciones de despliegue: `loom-serve` (hrx-loom 0.3.0 o build desde el commit `40c6eb6cf9` de loom-port) y Lemonade (`lemonade pull`). No se menciona vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: decode de 38,4 a 49,6 tok/s segun contexto; prefill de 1080,4 a 1511,6 tok/s segun tamano del documento; concurrencia limitada a 1 peticion.
+- Nota de despliegue: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia; es necesario compilar `loom-serve` desde el commit indicado.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion cuantitativa con alternativas de la misma categoria. Como referencia estructural, el unico punto de comparacion documentado es llama.cpp ejecutando el mismo GGUF, utilizado como referencia de correccion (tokens greedy y top-5 log-probs) y no como alternativa de despliegue comparable en rendimiento.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Thomson-1.0-Small (paquete Loom) | no disponible | 40.960 tokens | decode 38,4-49,6 tok/s; prefill 1080-1512 tok/s en Strix Halo | MIT | Paquete Loom draft; GGUF Q4_K_M en bartowski |
+| Thomson-1.0-Small GGUF (bartowski) | no disponible | no disponible en esta ficha | Referencia de comparacion en los benchmarks (llama.cpp ROCm) | MIT (heredada) | GGUF Q4_K_M en Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar con modelos alternativos de la misma categoria (image-text-to-text de tamano pequeno) en parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Las mediciones de rendimiento y todas las puertas de correccion del paquete estan pendientes de re-medicion en ambas GPUs objetivo; no hay evidencia publicada de que la salida coincida con llama.cpp en esta version.
-- El autor del repositorio no es el autor del modelo: se trata de un empaquetado de un GGUF de terceros (bartowski) sobre un modelo de Thomson Reuters. Cualquier problema de calidad del modelo subyacente se hereda sin cambios.
-- Licencia "other": no se detallan los terminos en la informacion disponible. Es imprescindible revisar la licencia del modelo base antes de cualquier uso comercial.
-- Idiomas soportados no documentados; no se puede garantizar calidad en castellano ni en otros idiomas distintos del ingles.
-- El modo de razonamiento esta activado por defecto, lo que incrementa el consumo de tokens y la latencia si no se desactiva explicitamente.
-- Limite de salida de 4.096 tokens y concurrencia maxima de 4 peticiones: insuficiente para cargas de produccion de alto volumen sin escalado adicional.
-- No se documentan sesgos conocidos ni tasas de alucinacion; al ser un modelo de dominio financiero, el riesgo de alucinacion en cifras y referencias es un caveat relevante para produccion.
-- Dependencia de un runtime propietario del ecosistema Loom (`hrx-loom==0.2.0`) y de kernels generados especificamente para gfx1151 y gfx1201; la portabilidad a otro hardware no esta garantizada.
-- La espera activa (`completion_spin_ns`) mantiene la CPU ocupada durante la inferencia, lo que afecta al consumo energetico y a la cohabitacion con otras cargas en el mismo equipo.
+- Paquete draft: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlo; requiere compilar `loom-serve` desde un commit concreto de loom-port.
+- Sin evidencia de correccion: las puertas `kernel_tests`, `golden`, `compare` y `kl` figuran como "sin evidencia", por lo que no hay garantia de que las salidas coincidan con la referencia de llama.cpp.
+- Entrada de imagen no soportada por Loom, aunque el modelo original si la admite: se pierde la capacidad multimodal principal.
+- Concurrencia limitada a 1 peticion concurrente y salida maxima de 4.096 tokens, lo que restringe escenarios de produccion con carga paralela.
+- Tool calling, razonamiento y muestreo figuran como "no determinado": no se puede asumir su funcionamiento.
+- Rendimiento inferior a llama.cpp en decode (-23 % a -28 %), aunque superior en prefill (+0 % a +15 %).
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingue.
+- Sesgos y riesgo de alucinacion: no documentados en la informacion disponible; al ser un modelo de lenguaje, el riesgo de alucinacion existe y debe mitigarse en produccion.
+- Licencia MIT: permite uso comercial, pero el modelo base y el GGUF de origen deben verificarse por separado.
+- Repositorio de 0,0 GB y 1 descarga: no hay evidencia de uso comunitario ni mantenimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-draft/bartowski-thomsonreuters_Thomson-1.0-Small-loom
-- Modelo base GGUF (bartowski): https://huggingface.co/bartowski/thomsonreuters_Thomson-1.0-Small-GGUF
-- Runtime AMD HRX/Loom (ROCm): https://github.com/ROCm/hrx-system
-- Generador loom-next: https://github.com/loom-fun/loom-next
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Hugging Face: https://huggingface.co/loom-draft/bartowski-thomsonreuters_Thomson-1.0-Small-loom
+- Modelo base GGUF: https://huggingface.co/bartowski/thomsonreuters_Thomson-1.0-Small-GGUF
+- Repositorio Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Run de benchmarks (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/49490720094

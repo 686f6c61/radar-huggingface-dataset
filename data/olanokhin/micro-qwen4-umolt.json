@@ -5,7 +5,7 @@
   "author": "olanokhin",
   "url": "https://huggingface.co/olanokhin/micro-qwen4-umolt",
   "created_at": "2026-12-12T18:21:53.000Z",
-  "updated_at": "2026-12-14T12:07:28.000Z",
+  "updated_at": "2026-12-14T18:25:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

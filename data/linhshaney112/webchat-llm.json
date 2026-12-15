@@ -5,7 +5,7 @@
   "author": "linhshaney112",
   "url": "https://huggingface.co/linhshaney112/webchat-llm",
   "created_at": "2026-12-15T07:15:45.000Z",
-  "updated_at": "2026-12-15T07:37:13.000Z",
+  "updated_at": "2026-12-15T07:57:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -95,7 +95,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

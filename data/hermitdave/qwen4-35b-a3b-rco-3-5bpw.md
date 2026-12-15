@@ -2,109 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-RCO-3.5bpw es una cuantización mixta de precisión del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario hermitdave (hermitdave en Hugging Face) bajo licencia Apache 2.0. Se trata de un checkpoint en formato MLX empaquetado (affine) pensado para ejecutarse en Apple Silicon, con un ancho de bits medio de 3,5 bpw nominal (3,5053 bpw medidos) y una asignación RCO (routed experts uniformes a 3 bits, módulos no-expert con boost de sensibilidad, refit LSQ ponderado por imatrix). El modelo base es un VLM MoE de la familia Qwen4 con arquitectura `qwen4_exp` (`qwen4_moe` conditional generation), 35B parámetros totales y aproximadamente 3B activos por token (256 expertos enrutados, top-8), 40 capas más una capa MTP (multi-token prediction).
+Qwen4-35B-A3B-RCO-3.5bpw es una cuantizacion mixta de precision del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario hermitdave en Hugging Face. Se trata de una variante de 3,5 bits por peso (bpw) nominales obtenida mediante el metodo RCO (mixed-precision affine con group_size 64, refit LSQ ponderado por imatrix), pensada para ejecutarse en Apple Silicon a traves de oMLX (runtime VLM con MTP Lightning) o de mlx-lm en su ruta de texto.
 
-La relevancia de esta ficha es doble: por un lado, permite ejecutar un modelo de 35B con capacidades de visión y texto en equipos Apple Silicon con memoria unificada a partir de 16 GB (con offload), o 32-48 GB en configuraciones residentes; por otro, documenta con detalle las peculiaridades de empaquetado (PLE n-gram tables, hyper-connections, MTP) que condicionan el despliegue en oMLX y mlx-lm. El checkpoint mide 31,0 GB de pesos y el repo ocupa 41,9 GB, con 239 descargas y 1 like en el momento de la consulta.
+El modelo base es un VLM MoE de 35.000 millones de parametros totales con unos 3.000 millones activos (256 expertos enrutados, top-8) y una cabeza MTP de una capa, disenado para generacion de texto e imagen-texto-a-texto. Esta cuantizacion reduce el checkpoint a 31,3 GB y habilita su despliegue en equipos con 16-48 GB de memoria unificada segun el nivel de offload a SSD, algo relevante para desarrolladores que quieren probar un MoE multimodal grande en hardware de consumo Apple.
 
-Es importante señalar que se trata de un artefacto de cuantización, no de un modelo entrenado desde cero: las capacidades heredadas son las del modelo base Qwen4-35B-A3B, y la model card del autor no documenta el proceso de entrenamiento del modelo original.
+La relevancia actual radica en que demuestra una via practica de inferencia local de modelos MoE multimodales de 35B en Mac, con offload selectivo de tablas PLE (n-gram) y de expertos enrutados, manteniendo una fidelidad medida aceptable (WikiText-2 PPL 7,7326; KL 0,2709 frente al profesor BF16).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con VLM (`qwen4_exp` / `qwen4_moe` conditional generation), 40 capas + 1 capa MTP |
-| Parámetros totales | 57.077.541.523 (según safetensors del repo); el autor declara 35B totales y ~3B activos |
-| Parámetros activos | ~3B (256 expertos enrutados, top-8 por token) |
-| Longitud de contexto | No disponible en la información proporcionada (la model card menciona estimaciones de KV cache hasta 32k) |
-| Tipos de cuantización | RCO mixed-precision affine, group_size 64 (PLE shards group 32), imatrix-weighted LSQ refit; 3,5 bpw nominal (3,5053 bpw medidos); atención recuantizada a 8-bit/g64 |
-| Idiomas soportados | No disponible |
+| Arquitectura | qwen4_exp VLM (qwen4_moe conditional generation), transformer MoE con hyper-connections y cabeza MTP de 1 capa |
+| Parametros totales | 35B (segun model card del autor; recuento sin verificar por Hugging Face) |
+| Parametros activos | ~3B (256 expertos enrutados, top-8) |
+| Longitud de contexto | no disponible (las estimaciones de RAM asumen <=32k tokens) |
+| Tipos de cuantizacion | RCO mixed-precision affine, group_size 64 (PLE shards group 32), imatrix-weighted LSQ refit; 3,5 bpw nominal (expertos uniformes a 3 bits; shared expert, hyper-connections y lm_head a 8 bits) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | MLX packed affine, safetensors, layout runtime oMLX (VLM); compatible con mlx-lm (ruta texto) |
+| Formato de pesos | MLX packed affine en layout runtime de oMLX; safetensors; 31,3 GB de checkpoint |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización del modelo Qwen4-35B-A3B, un MoE multimodal de la familia Qwen4 con arquitectura `qwen4_exp`. El backbone consta de 40 capas con hidden size 2048, 256 expertos enrutados con activación top-8 por token (unos 3B parámetros activos) y una capa adicional de predicción multi-token (MTP) con profundidad fija 1, medida por el autor. Incluye tablas PLE (n-gram embeddings) de 12,8 GB, expertos enrutados de 14,5 GB y 3,6 GB para atención, embeddings, hyper-connectors, visión y MTP. El total del checkpoint es de 31,0 GB.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE de 40 capas mas una capa MTP, con hidden size de 2048 y 256 expertos enrutados (top-8 por token). Incluye hyper-connections, un shared expert de lenguaje, tablas PLE (n-gram embeddings) de 12,8 GB y un vision tower para entrada imagen-texto. La cabeza MTP (multi-token prediction) permite decodificacion especulativa con profundidad fija 1, segun la model card.
 
-La cuantización RCO aplica una asignación mixta: expertos uniformes a 3 bits, módulos no-expert con boost de sensibilidad y refit LSQ ponderado por imatrix. Las proyecciones de atención se recuantizan a 8-bit con group size 64 (205 tensores) para corregir el fallback por defecto a 4 bits. Las escalas y sesgos se almacenan en BF16 nativo (`--scale-dtype bfloat16`), lo que habilita la elegibilidad de `hc_fused`. El repo incluye ficheros de procesador (`processing_qwen4.py`, `qwen4_detector.py`) y configuraciones para oMLX y mlx-lm. La model card no documenta el dataset de entrenamiento del modelo base, el número de tokens ni si hubo RLHF/DPO; esa información correspondería a la ficha del modelo original Qwen/Qwen4-35B-A3B.
+Esta publicacion no entrena un modelo nuevo: cuantiza el checkpoint oficial con el metodo RCO, que aplica un patron de asignacion de bits diferenciado (expertos uniformes a 3 bits, modulos no-expertos con sensibilidad reforzada, refit LSQ ponderado por imatrix) y almacena escalas en BF16 para habilitar rutas fusionadas (hc_fused). El checkpoint se convierte al layout runtime de oMLX (renombrado de capas, shards PLE en forma runtime, hyper-connections divididas en down + block_inject_weight, proyecciones de atencion requantizadas a 8 bits/g64). La model card no detalla datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO), por lo que esos datos no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen4-35B-A3B.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con validación de probes de color sólido (rojo/azul 224×224) respondidas correctamente tanto en mlx-vlm como vía oMLX `/v1/chat/completions`.
-- Predicción multi-token (MTP) con profundidad 1, que puede acelerar la decodificación en oMLX.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada (depende del modelo base).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada (depende del modelo base).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en el modelo base Qwen4-35B-A3B (capacidades heredadas del modelo original).
+- Procesamiento multimodal imagen-texto-a-texto: el pipeline declarado es image-text-to-text y se incluye Qwen4VLProcessor (processing_qwen4.py) para peticiones con partes image_url en /v1/chat/completions.
+- Decodificacion especulativa mediante cabeza MTP (profundidad fija 1 medida), que acelera la generacion en oMLX.
+- Ejecucion en Apple Silicon con memoria unificada, incluyendo offload selectivo de tablas PLE y de expertos a SSD.
+- Soporte en oMLX 0.8.5+ como VLM y en mlx-lm (linea del PR #2140) como modelo de texto.
+- Capacidades de tool calling, agentes, multilingueismo o thinking mode: no disponibles en la informacion proporcionada para esta cuantizacion.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el modelo puede cargarse en oMLX 0.8.5+ o en mlx-lm con soporte Qwen4 MoE (PR #2140) para ejecutar un VLM de 35B en Macs con memoria unificada de 32-48 GB, gracias a la cuantización a 3,5 bpw y al offload de PLE y expertos.
-- Análisis de imágenes con descripción textual: mediante el procesador `Qwen4VLProcessor` incluido, se pueden enviar peticiones con partes `image_url` a `/v1/chat/completions` para tareas de captioning, VQA o inspección visual simple.
-- Prototipado de asistentes multimodales en local: con contexto de hasta 32k estimado para KV cache, el modelo sirve para conversaciones multi-turno con imágenes intercaladas sin depender de APIs externas.
-- Evaluación de cuantizaciones: el repo incluye `validation/` con métricas de fidelidad (PPL, KL, zero-shot) que permiten comparar la pérdida de calidad frente al modelo BF16 y frente a otras cuantizaciones (oQ4e-mtp de mlx-community).
-- Despliegue en entornos con RAM limitada: con `moe_expert_offload_enabled` y `moe_expert_offload_resident_fraction: 0.25`, el modelo cabe en 16 GB estimados, adecuado para Macs de gama media que necesiten ejecutar un MoE multimodal aunque sea con latencia storage-bound.
-- Investigación en eficiencia de inferencia: la combinación de PLE SSD offload, expert offload y MTP permite estudiar trade-offs entre memoria, latencia y throughput en hardware Apple Silicon.
-- Generación de código y texto técnico: aunque no se documentan benchmarks específicos en esta ficha, el modelo base Qwen4-35B-A3B es un MoE de propósito general; conviene validar HumanEval/GSM8K sobre el checkpoint cuantizado antes de usarlo en producción.
+- Inferencia local multimodal en Mac: cargar el checkpoint en oMLX con model_type_override vlm y mtp_enabled true para consultas imagen-texto en un equipo Apple Silicon con 32-48 GB de memoria unificada, aprovechando el vision tower y el procesador Qwen4VL incluidos.
+- Prototipado de asistentes de vision por computador en local: usar el modelo para describir imagenes, responder preguntas sobre capturas o extraer informacion de documentos escaneados sin enviar datos a la nube, gracias al pipeline image-text-to-text.
+- Evaluacion de tecnicas de cuantizacion: servir como referencia reproducible para comparar el impacto de RCO a 3,5 bpw frente al 4,5 bpw del mismo autor, usando las metricas de fidelidad publicadas (WikiText-2 PPL, KL frente al profesor BF16, zero-shot).
+- Despliegue en equipos con RAM limitada: activar PLE SSD offload (18,2 GB residentes, minimo estimado de 32 GB) o PLE + expert offload con 25% de expertos residentes (7,2 GB residentes, minimo estimado de 16 GB) para ejecutar el modelo en Mac de gama media a costa de latencia.
+- Generacion de texto en pipelines mlx-lm: integrar el modelo en scripts Python con mlx_lm.load y trust_remote_code para tareas de generacion de texto en local, siempre que se use una build con soporte Qwen4 MoE (PR #2140).
+- Experimentacion con decodificacion especulativa: usar la cabeza MTP incluida para medir el impacto en throughput de la prediccion multi-token en oMLX con profundidad 1.
+- Banco de pruebas para investigadores: analizar el comportamiento de un MoE de 35B/3B activos con offload por capas en almacenamiento NVMe, midiendo el cuello de botella de lectura de expertos (~0,34 GB por token antes de aciertos de cache de pagina).
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre el checkpoint cuantizado (no sobre el modelo base):
+Datos de fidelidad medidos por el autor de la cuantizacion (no son benchmarks del modelo base):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | WikiText-2 PPL (corpus completo) | 7,7326 |
-| PPL del teacher BF16 | 9,3727 |
-| PPL del cuantizado (8×510 tokens) | 10,2166 |
-| KL vs teacher BF16 | 0,2709 |
-| Top-1 agreement vs teacher | 78,48% |
-| Arc Challenge (zero-shot, limit 400) | 0,5775 |
-| Arc Easy (zero-shot, limit 400) | 0,8200 |
-| Hellaswag (zero-shot, limit 400) | 0,5050 |
-| Winogrande (zero-shot, limit 400) | 0,5675 |
-| MMLU (zero-shot, limit 400) | 0,5400 |
+| KL frente a profesor BF16 | 0,2709 |
+| Top-1 frente a profesor BF16 | 78,48% (8 filas de 510 tokens) |
+| PPL profesor BF16 vs cuantizado | 9,3727 vs 10,2166 |
+| Arc Challenge (zero-shot, limite 400) | 0,5775 |
+| Arc Easy (zero-shot, limite 400) | 0,8200 |
+| Hellaswag (zero-shot, limite 400) | 0,5050 |
+| Winogrande (zero-shot, limite 400) | 0,5675 |
+| MMLU (zero-shot, limite 400) | no disponible (el dato aparece truncado en la model card) |
 
-No se han publicado en la información disponible resultados de benchmarks del modelo base Qwen4-35B-A3B ni comparativas numéricas detalladas frente a oQ4e-mtp más allá de la mención a que se usan los mismos protocolos (PPL WikiText-2 a ctx 2048 y KL frente al teacher BF16 en 8×510 tokens).
+No se han publicado resultados de benchmarks del modelo base Qwen4-35B-A3B en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada (memoria unificada Apple Silicon, según el autor; incluye ~6 GB de headroom para KV cache ≤32k y workspace):
-  - Totalmente residente: 31,0 GB de pesos, mínimo estimado 48 GB.
-  - PLE SSD offload: 18,2 GB residentes, mínimo estimado 32 GB.
-  - PLE + expert offload (25% expertos residentes): 7,2 GB residentes, mínimo estimado 16 GB.
-- GPU recomendadas: Apple Silicon con memoria unificada (M-series); no se documentan requisitos para A100, H100 ni RTX 4090 en la información disponible.
-- ¿Cabe en GPU consumer? En GPUs NVIDIA consumer no se documenta soporte; el formato MLX está orientado a Apple Silicon.
-- Opciones de despliegue: oMLX 0.8.5+ (ruta VLM, con `model_type_override: vlm`, `trust_remote_code: true`, `mtp_enabled: true`) y mlx-lm con soporte Qwen4 MoE (PR #2140 lineage) para la ruta texto. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no medidos de forma publicada. El autor estima una penalización de decodificación <10-20% con PLE SSD offload y page cache caliente, y throughput single-digit a low-teens tok/s con expert offload sobre NVMe interno (estimación no medida). Las cifras de throughput son anteriores a la actualización de pesos MTP del 2026-12-07.
+- VRAM/RAM estimada (Apple Silicon, memoria unificada; incluye ~6 GB de margen para KV cache <=32k y workspace): 48 GB en modo totalmente residente (31,3 GB de pesos), 32 GB con PLE SSD offload (18,2 GB residentes) y 16 GB con PLE + expert offload al 25% (7,2 GB residentes). Son estimaciones del autor, no minimos medidos.
+- GPU recomendadas: exclusivamente Apple Silicon (mlx-lm/oMLX); no hay soporte CUDA documentado para este formato MLX packed affine.
+- Cabe en GPU de consumo: si, en Mac con memoria unificada de 16 GB o superior segun el nivel de offload; no aplica a RTX 4090, A100 o H100 por el formato MLX.
+- Opciones de despliegue: oMLX 0.8.5+ (ruta VLM con MTP) y mlx-lm con build que incluya el PR #2140 (ruta texto). vLLM, llama.cpp, Ollama y TGI no estan soportados para este formato.
+- Latencia y throughput: no medidos de forma oficial. El autor estima una penalizacion de decodificacion <10-20% con PLE SSD offload y cache de pagina caliente, y un rendimiento de un solo digito a decenas bajas de tok/s con expert offload (limitado por almacenamiento en NVMe interno). Las cifras de throughput de la model card son anteriores a las actualizaciones del 7 y 14 de diciembre de 2026.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hermitdave/Qwen4-35B-A3B-RCO-3.5bpw | 35B totales / ~3B activos (57,08B en safetensors) | No disponible | RCO 3,5 bpw, MLX | apache-2.0 | Hugging Face, 239 descargas |
-| hermitdave/Qwen4-35B-A3B-MLX-RCO-4.5bpw | 35B totales / ~3B activos | No disponible | RCO 4,5 bpw, MLX | apache-2.0 | Hugging Face (referenciado en la model card) |
-| mlx-community oQ4e-mtp (Qwen4-35B-A3B) | 35B totales / ~3B activos | No disponible | 4-bit, MLX | No disponible | Hugging Face (referenciado en la model card) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible | BF16 | apache-2.0 (según el repo derivado) | Hugging Face |
+| hermitdave/Qwen4-35B-A3B-RCO-3.5bpw | 35B totales, ~3B activos | no disponible | RCO 3,5 bpw, MLX | apache-2.0 | Hugging Face, 584 descargas |
+| hermitdave/Qwen4-35B-A3B-MLX-RCO-4.5bpw | 35B totales, ~3B activos | no disponible | RCO 4,5 bpw, MLX | apache-2.0 | Hugging Face (mismo autor) |
+| Qwen/Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | BF16 original | apache-2.0 | Hugging Face (modelo base) |
 
-La comparativa numérica frente a oQ4e-mtp queda truncada en la información disponible; el autor indica que usa los mismos protocolos (PPL WikiText-2 a ctx 2048 y KL frente al teacher BF16 en 8×510 tokens), pero los valores concretos no se recogen en el extracto proporcionado.
+La variante 4,5 bpw del mismo autor ofrece mayor fidelidad a costa de un checkpoint mayor; el modelo base BF16 es la referencia de maxima calidad pero no cabe en equipos de consumo. No se dispone de datos suficientes para comparar con modelos de otros fabricantes de tamano equivalente.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de cuantización: la pérdida de fidelidad frente al teacher BF16 es medible (KL 0,2709, top-1 78,48%, PPL 10,2166 frente a 9,3727 del teacher). No debe asumirse equivalencia con el modelo original.
-- El uso de expert offload degrada el throughput de forma significativa (estimación del autor: single-digit a low-teens tok/s) y lo convierte en storage-bound; no apto para producción de baja latencia.
-- El PLE SSD offload introduce una penalización de decodificación estimada (<10-20% con cache caliente) que puede crecer con cache fría o almacenamiento lento.
-- El soporte en mlx-lm depende de una build con Qwen4 MoE (PR #2140 lineage) e index-based shard loading; no funciona en versiones upstream sin ese parche.
-- El código de procesador personalizado requiere `trust_remote_code=True` tanto en modelo como en tokenizador, lo que implica ejecutar código del autor del repo.
-- La model card no documenta sesgos conocidos, riesgos de alucinación específicos, ni restricciones adicionales de la licencia Apache 2.0 más allá de las estándar; tampoco detalla los idiomas soportados.
-- El pipeline declarado es `image-text-to-text`, pero la validación visual documentada se limita a probes de color sólido; no hay evidencia publicada de rendimiento en tareas visuales complejas.
-- El modelo base Qwen4-35B-A3B no está documentado en esta ficha (dataset, RLHF/DPO, contexto nativo); cualquier decisión de producción debe contrastarse con la ficha oficial del modelo base.
-- Las cifras de throughput y latencia son estimaciones del autor, no medidas publicadas, y son anteriores a la actualización de pesos MTP del 2026-12-07.
+- El recuento de parametros no esta verificado por Hugging Face; no debe inferirse tamano de pesos ni VRAM a partir del campo de parametros.
+- La cuantizacion a 3,5 bpw introduce perdida de fidelidad medible: KL de 0,2709 y PPL de 10,2166 frente a 9,3727 del profesor BF16 en la prueba de 8 filas de 510 tokens; los resultados zero-shot (Hellaswag 0,5050, Winogrande 0,5675) son modestos.
+- Requiere confiar en codigo remoto (trust_remote_code) tanto para el modelo como para el tokenizador, lo que implica ejecutar codigo no auditado.
+- Dependencia de versiones concretas: oMLX 0.8.5+ o una build de mlx-lm con el PR #2140; otras herramientas (vLLM, llama.cpp, Ollama) no cargan este formato.
+- El offload de expertos convierte la decodificacion en un cuello de botella de almacenamiento (~0,34 GB de lecturas por token antes de aciertos de cache); el rendimiento en discos externos sera sensiblemente peor.
+- Las estimaciones de RAM y throughput son del autor y no estan medidas; el contexto maximo no esta documentado y las cifras de rendimiento son anteriores a las actualizaciones de pesos de diciembre de 2026.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base Qwen/Qwen4-35B-A3B.
+- No hay informacion sobre idiomas soportados ni sobre sesgos del modelo base en la informacion proporcionada.
+- El dato de MMLU aparece truncado en la model card; no debe citarse como resultado completo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hermitdave/Qwen4-35B-A3B-RCO-3.5bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante 4.5 bpw: https://huggingface.co/hermitdave/Qwen4-35B-A3B-MLX-RCO-4.5bpw
-- PR de mlx-lm para soporte Qwen4 MoE: ml-explore/mlx-lm PR #2140 (referenciado en la model card)
-- oMLX 0.8.5+ (runtime referenciado en la model card; sin URL directa en la información disponible)
-- Carpeta `validation/` del repo (métricas en formato legible por máquina)
+- Variante 4,5 bpw del mismo autor: https://huggingface.co/hermitdave/Qwen4-35B-A3B-MLX-RCO-4.5bpw
+- Repositorio mlx-lm (PR #2140, soporte Qwen4 MoE): https://github.com/ml-explore/mlx-lm

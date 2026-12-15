@@ -2,109 +2,101 @@
 
 ## Resumen
 
-Krea-2-FITQ es una familia de checkpoints cuantizados del modelo de difusion texto-a-imagen Krea-2, publicada por el usuario IHaBiS. Incluye cuatro ficheros en formato single-file para ComfyUI que cubren las dos variantes oficiales del modelo base (Turbo y Raw) en dos esquemas de cuantizacion distintos: FITQ 1.0 en modo compact (3,655 bits por peso) e INT8-ConvRot con LDLQ. El objetivo es reducir el peso en disco y el consumo de memoria del modelo original en BF16 (24,48 GiB) sin degradar la velocidad de inferencia en hardware de gama baja.
+Krea-2-FITQ es un paquete de checkpoints cuantizados de los modelos de difusion text-to-image Krea-2 (variantes Turbo y Raw) preparados por el usuario IHaBiS para su uso en ComfyUI. No es un modelo entrenado desde cero: es una derivacion de los pesos oficiales publicados por Krea y por Comfy-Org (krea/Krea-2-Turbo, krea/Krea-2-Raw y Comfy-Org/Krea-2), reempaquetados en archivos unicos safetensors con cuantizacion de 4 y 8 bits.
 
-La relevancia de esta publicacion es practica: demuestra que es posible ejecutar un modelo de difusion de gran tamano en una GPU consumer con solo 4 GB de VRAM (RTX 3050 Laptop), manteniendo un ritmo de 5,159 s/it a 1024x1024 con 8 pasos. La variante FITQ compact reduce el fichero a 6,41 GiB (un 73,8 % menos que BF16) y el pico de RAM a 11,70 GiB, a costa de una fidelidad medida de 22,16 dB de PSNR y 0,8028 de WinSSIM frente a la referencia INT8-LDLQ.
+El objetivo es reducir el peso del modelo de 24,48 GiB en BF16 a entre 6,41 y 12,57 GiB, manteniendo la calidad visual lo mas cerca posible del original. Para ello aplica dos esquemas: FITQ 1.0 (cuantizacion trellis con Block LDLQ, 3,655 bits por peso) y W4A8 nativo de ComfyUI con ConvRot-LDLQ, ademas de una variante INT8-ConvRot con LDLQ en las 224 capas lineales del transformer.
 
-El modelo subyacente, Krea-2, es un generador texto-a-imagen de la empresa Krea, distribuido bajo la Krea-2 Community License. Esta ficha describe exclusivamente los artefactos cuantizados y su toolchain, no el modelo original, del que no se dispone de especificaciones de arquitectura en la informacion proporcionada.
+Su relevancia practica es inmediata: permite ejecutar un modelo de difusion de gran tamano en GPUs de consumo (el autor reporta inferencia a 1024x1024 en 8 pasos sobre una RTX 3050 Laptop de 4 GB) y en equipos con 16 GB de RAM, sin nodos personalizados en el caso de la variante W4A8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (texto-a-imagen); detalles internos no disponibles |
-| Parametros totales | No disponible (224 capas lineales del transformer cuantizadas) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | FITQ 1.0 compact (3,655 bpw, Block LDLQ) e INT8-ConvRot + LDLQ (224/224 capas) |
-| Idiomas soportados | No disponible (prompts en lenguaje natural; el text encoder es Qwen3-VL 4B) |
-| Licencia | krea-2-community-license (modelo base); toolchain ComfyUI-FITQ Apache-2.0 |
-| Formato de pesos | safetensors single-file para ComfyUI (`diffusion_models/`) |
-| Text encoder | `qwen3vl_4b_int8_convrot.safetensors` (o fp8_scaled / bf16) |
-| VAE | `qwen_image_vae.safetensors` |
-| Tamano en disco (FITQ compact) | 6,41 GiB (26,2 % del BF16) |
-| Tamano en disco (INT8-ConvRot) | 12,57 GiB (51,3 % del BF16) |
-| Tamano de referencia BF16 | 24,48 GiB |
-| Resolucion de referencia | 1024x1024, 8 pasos, CFG 1.0, sampler euler/simple |
+| Arquitectura | Modelo de difusion text-to-image basado en transformer (224 capas lineales cuantizadas); arquitectura interna detallada no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de generacion de imagen; el text encoder asociado es qwen3vl_4b) |
+| Tipos de cuantizacion | FITQ 1.0 trellis con Block LDLQ (3,655 bpw); W4A8 asimetrico nativo de ComfyUI con ConvRot-LDLQ; INT8-ConvRot con LDLQ |
+| Idiomas soportados | no disponibles (prompts de texto; el text encoder es Qwen3-VL 4B) |
+| Licencia | krea-2-community-license (licencia "other" en Hugging Face) |
+| Formato de pesos | safetensors, archivo unico (diffusion-single-file) para ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-Los ficheros publicados son cuantizaciones de los checkpoints oficiales Krea-2-Turbo y Krea-2-Raw, derivados del repositorio Comfy-Org/Krea-2. No se trata de un modelo entrenado desde cero, sino de una conversion de pesos que aplica dos esquemas distintos sobre las 224 capas lineales del transformer de difusion. El esquema FITQ 1.0 compact emplea una cuantizacion en trellis con Block LDLQ a 3,655 bits por peso, mientras que el esquema INT8-ConvRot aplica una rotacion Regular-Hadamard seguida de INT8 y LDLQ. Ambos esquemas se implementan en el nodo ComfyUI-FITQ, que sigue la especificacion FITQ 1.0 de Morrowmake y se distribuye bajo Apache-2.0.
+Este repositorio no contiene un entrenamiento nuevo, sino una cuantizacion post-entrenamiento de los checkpoints oficiales Krea-2-Turbo y Krea-2-Raw. El proceso se realiza con la herramienta ComfyUI-FITQ (Apache-2.0), que implementa la especificacion FITQ 1.0 de Morrowmake, y con el soporte nativo `asym_w4a8_int8` de ComfyUI.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, el proceso de alineacion (RLHF/DPO) ni innovaciones arquitectonicas del modelo base, ya que la model card se centra en el proceso de cuantizacion. La unica innovacion tecnica documentada es el propio pipeline de cuantizacion: el uso de Block LDLQ sobre las 224 capas lineales y la combinacion de rotacion Hadamard con INT8 para preservar la calidad perceptual. El resultado declarado es una velocidad en estado estacionario practicamente identica entre FITQ (5,159 s/it) e INT8 (5,164 s/it), con una reduccion del 49 % en tamano de fichero respecto a INT8.
+Las innovaciones tecnicas destacables son tres. Primero, el uso de cuantizacion trellis con Block LDLQ (una variante de cuantizacion con correccion de error por bloques) que alcanza 3,655 bits por peso en la variante compact. Segundo, la aplicacion de LDLQ sobre las 224 capas lineales del transformer, combinada con rotacion de base ConvRot y cuantizacion INT8 en las activaciones, lo que reduce el error respecto a la cuantizacion RTN (round-to-nearest) estandar. Tercero, la variante W4A8 funciona con el nodo estandar `UNETLoader` de ComfyUI sin nodos personalizados, lo que simplifica el despliegue.
+
+Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto (text-to-image) en las variantes Turbo (pocos pasos) y Raw (mayor fidelidad, mas pasos).
-- Ejecucion en ComfyUI mediante el nodo estandar `UNETLoader` para los ficheros FITQ y sin nodos extra para los INT8-ConvRot.
-- Compatibilidad con text encoder Qwen3-VL 4B, lo que sugiere capacidad de interpretar prompts con componentes visuales o multimodales, aunque no se detalla en la informacion disponible.
-- Dos niveles de compromiso calidad/tamano: FITQ compact (6,41 GiB, 3,655 bpw) e INT8-ConvRot (12,57 GiB).
-- Inferencia en GPUs con arquitectura SM80/SM86 o superior (RTX 30/40/50) para la variante FITQ, sin necesidad de `nvcc`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni audio, por tratarse de un modelo de generacion de imagen.
+- Generacion de imagenes text-to-image a partir de prompts de texto, en resolucion de al menos 1024x1024 (configuracion usada en los benchmarks del autor).
+- Dos variantes de comportamiento: Turbo (destilada para pocos pasos, 8 pasos con CFG 1.0 en los benchmarks) y Raw (modelo base sin destilar, para ajuste fino o sampling mas largo).
+- Integracion nativa con ComfyUI mediante el nodo Load Diffusion Model (UNETLoader).
+- Compatibilidad con el text encoder Qwen3-VL 4B (variantes int8_convrot, fp8_scaled o bf16) y el VAE qwen_image_vae.
+- Inferencia en GPUs de consumo con poca VRAM (reportado en RTX 3050 Laptop de 4 GB) y en equipos con 16 GB de RAM.
+- No se documentan capacidades de tool calling, agentes, vision de entrada ni modos de razonamiento; es un modelo exclusivamente de generacion de imagen.
 
 ## Casos de uso
 
-- Generacion de imagenes en equipos con GPU de 4 GB de VRAM: la variante FITQ compact permite ejecutar Krea-2-Turbo a 1024x1024 con 8 pasos en una RTX 3050 Laptop, con un pico de 1.599 MiB de VRAM y 11,70 GiB de RAM, lo que habilita flujos creativos en portatiles de gama de entrada.
-- Prototipado rapido en ComfyUI: al ser ficheros single-file que se cargan con el nodo estandar, un disenador puede probar prompts y estilos sin montar infraestructura de servidor ni descargar los 24,48 GiB del BF16.
-- Despliegue en entornos con RAM limitada: la reduccion de 4,52 GiB de RAM respecto a INT8 y de mas de 18 GiB respecto a BF16 hace viable la inferencia en maquinas con 16 GB de RAM total.
-- Comparacion de calidad entre esquemas de cuantizacion: los dos formatos (FITQ e INT8-ConvRot) permiten a un investigador medir el impacto de 3,655 bpw frente a INT8 sobre el mismo seed y configuracion, con metricas PSNR y WinSSIM ya reportadas.
-- Generacion de imagenes por lotes en pipelines de CI o scripts: la velocidad estable de ~5,16 s/it y la ausencia de dependencias de compilacion (`nvcc`) simplifican la automatizacion en contenedores.
-- Evaluacion de la toolchain FITQ: el repositorio ComfyUI-FITQ (Apache-2.0) sirve como referencia para aplicar el mismo esquema a otros modelos de difusion, y estos checkpoints actuan como caso de prueba reproducible.
-- Uso educativo y de investigacion sobre cuantizacion post-entrenamiento: la documentacion incluye comparativas visuales con diferencia ampliada (x4) que facilitan el analisis del error de cuantizacion.
+- Generacion de imagenes en equipos de consumo: la variante `krea2_turbo-w4a8_ldlq.safetensors` (8,21 GiB) permite ejecutar Krea-2-Turbo en una GPU de 4 GB de VRAM con 40,43 s por imagen a 1024x1024 y 8 pasos, lo que hace viable la generacion local en portatiles y estaciones modestas.
+- Despliegue en servidores con 16 GB de RAM: la variante `krea2_turbo-fitq-compact-ldlq.safetensors` (6,41 GiB) reduce el pico de RAM a 13,45 GiB, adecuada para hosts con memoria limitada que no pueden cargar el BF16 de 24,48 GiB.
+- Prototipado rapido en ComfyUI: al cargarse con el nodo estandar UNETLoader sin nodos personalizados (variantes W4A8 e INT8-ConvRot), se integra en flujos existentes de ComfyUI sin cambios en el grafo.
+- Generacion de imagenes por lotes en pipelines de contenido: la variante Turbo con 8 pasos y CFG 1.0 ofrece un coste por imagen bajo (4,421 s/it en el hardware de referencia), adecuado para producir variaciones de ilustracion o material grafico en serie.
+- Ajuste fino o investigacion sobre el modelo base: la variante Raw cuantizada en FITQ compact (6,41 GiB) permite experimentar con sampling mas largo y ajustes sobre el modelo sin destilar en hardware limitado.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye cuatro variantes con metricas de calidad (PSNR, WinSSIM, MAE) y tiempos, util como banco de pruebas para estudiar el impacto de FITQ, LDLQ y ConvRot en modelos de difusion.
+- Uso en entornos con restricciones de almacenamiento: los archivos de 6,41 a 12,57 GiB frente a los 24,48 GiB del BF16 reducen entre un 48,7 % y un 73,8 % el espacio en disco y el tiempo de carga.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de velocidad y fidelidad realizadas por el autor en una RTX 3050 Laptop 4GB con `rtx3050-comfy-opt`, a 1024x1024, 8 pasos, CFG 1.0, sampler euler/simple y seed 20261212.
+Los datos publicados por el autor corresponden a Krea-2-Turbo a 1024x1024, 8 pasos, CFG 1.0, sampler euler/simple, semilla 20261212, en una RTX 3050 Laptop de 4 GB. La referencia de calidad es la variante INT8-ConvRot-LDLQ; las metricas PSNR, WinSSIM y MAE se comparan frente a ella.
 
-| Metrica | FITQ compact | INT8-ConvRot + LDLQ | BF16 (referencia) |
-|---|---:|---:|---:|
-| Tamano de fichero | 6,41 GiB | 12,57 GiB | 24,48 GiB |
-| Ratio vs BF16 | 26,2 % | 51,3 % | 100 % |
-| Velocidad (s/it) | 5,159 | 5,164 | No disponible |
-| Tiempo 8 pasos | 65,18 s | 55,36 s | No disponible |
-| Pico de RAM | 11,70 GiB | 16,22 GiB | No disponible |
-| Pico de VRAM | 1.599 MiB | 2.364 MiB | No disponible |
-| PSNR vs INT8-LDLQ | 22,16 dB | referencia | No disponible |
-| WinSSIM vs INT8-LDLQ | 0,8028 | referencia | No disponible |
+| Variante | Tamano | Tiempo KSampler | Pico RAM / VRAM | PSNR / WinSSIM / MAE |
+|---|---:|---:|---|---|
+| BF16 (referencia de tamano) | 24,48 GiB | no disponible | no disponible | no disponible |
+| W4A8 + LDLQ (nativo ComfyUI) | 8,21 GiB | 40,43 s (4,421 s/it) | 15,29 GiB / 2.589 MiB | 23,09 dB / 0,8531 / 7,33 |
+| FITQ compact + LDLQ | 6,41 GiB | 43,91 s (4,698 s/it) | 13,45 GiB / 2.638 MiB | 22,16 dB / 0,8028 / 9,49 |
+| INT8-ConvRot + LDLQ | 12,57 GiB | 55,36 s (5,164 s/it) | 16,22 GiB / 2.364 MiB | referencia |
+| W4A8 RTN (baseline) | 8,21 GiB | 41,25 s (4,415 s/it) | no disponible | 21,69 dB / 0,7997 / 9,82 |
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos de la tabla corresponden exclusivamente a las mediciones del autor sobre su propio hardware.
+El autor senala que W4A8 + LDLQ mejora en +1,40 dB y reduce el MAE un 25,4 % respecto a W4A8 RTN. No se han publicado resultados de benchmarks estandar (como FID o CLIP score) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1.599 MiB para FITQ compact y 2.364 MiB para INT8-ConvRot en la configuracion de referencia (1024x1024, 8 pasos), sin contar text encoder ni VAE.
-- RAM del sistema: 11,70 GiB (FITQ) y 16,22 GiB (INT8-ConvRot) de pico.
-- GPU recomendadas: arquitectura SM80/SM86 o superior para FITQ (RTX 30/40/50 series). El autor valida en RTX 3050 Laptop 4GB; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: si, incluida una RTX 3050 Laptop de 4 GB con la variante FITQ.
-- Opciones de despliegue: ComfyUI con el nodo `UNETLoader` (FITQ) o carga nativa (INT8-ConvRot); requiere el custom node ComfyUI-FITQ para los ficheros FITQ. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al ser un modelo de difusion.
-- Latencia y throughput: 5,159 s/it (FITQ) y 5,164 s/it (INT8) en el hardware de referencia; 65,18 s y 55,36 s para 8 pasos respectivamente. No hay datos de throughput en otras GPUs.
+- VRAM estimada para inferencia: aproximadamente 2.364 a 2.638 MiB de VRAM pico segun variante, con el modelo descargado en RAM del sistema (pico de 13,45 a 16,22 GiB de RAM).
+- GPU recomendadas: el autor valida en RTX 3050 Laptop de 4 GB (arquitectura SM86); el toolchain ComfyUI-FITQ soporta CUDA nativo en SM80/SM86 o superior, por lo que son compatibles A100, H100, RTX 3090, RTX 4090 y GPUs Ampere o posteriores.
+- Cabe en GPU de consumo: si, con 4 GB de VRAM y 16 GB de RAM como minimo practico reportado.
+- Opciones de despliegue: ComfyUI con nodo UNETLoader estandar (variantes W4A8 e INT8-ConvRot, requiere ComfyUI reciente con soporte `asym_w4a8_int8`); ComfyUI con el nodo personalizado ComfyUI-FITQ (variantes FITQ compact); no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, ya que es un modelo de difusion.
+- Latencia y throughput estimados: 4,421 s/it en W4A8+LDLQ, 4,698 s/it en FITQ compact y 5,164 s/it en INT8-ConvRot, medidos en RTX 3050 Laptop 4 GB. El throughput en GPUs de datacenter no esta disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krea-2-FITQ (esta ficha) | No disponible | No aplica | safetensors, 6,41-12,57 GiB | krea-2-community-license | Hugging Face (IHaBiS) |
-| Krea-2-Turbo / Raw (oficial) | No disponible | No aplica | BF16, 24,48 GiB | krea-2-community-license | Hugging Face (krea) |
-| Comfy-Org/Krea-2 | No disponible | No aplica | Varios (incluye text encoder y VAE) | krea-2-community-license | Hugging Face (Comfy-Org) |
+| Krea-2-FITQ (este) | 6,41-12,57 GiB segun variante | no disponible | 23,09 dB PSNR vs INT8-LDLQ (W4A8+LDLQ) | krea-2-community-license | Hugging Face, 1.622 descargas |
+| Krea-2-Turbo original (krea) | 24,48 GiB en BF16 | no disponible | referencia completa, sin cuantizar | krea-2-community-license | Hugging Face (krea/Krea-2-Turbo) |
+| Krea-2-Raw original (krea) | 24,48 GiB en BF16 | no disponible | referencia completa, sin destilar | krea-2-community-license | Hugging Face (krea/Krea-2-Raw) |
+| Comfy-Org/Krea-2 | no disponible | no disponible | no disponible | krea-2-community-license | Hugging Face (Comfy-Org/Krea-2) |
 
-No se dispone de informacion sobre otros modelos de difusion comparables (por ejemplo, variantes cuantizadas de FLUX o SDXL) en la documentacion proporcionada, por lo que no se incluyen en la tabla.
+No se dispone de datos de otros modelos de difusion comparables (por ejemplo, de la familia Flux o SDXL) en la informacion proporcionada, por lo que no se incluye comparacion cuantitativa con ellos.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion FITQ compact introduce perdida de fidelidad medible: 22,16 dB de PSNR y 0,8028 de WinSSIM frente a INT8-LDLQ; no se reporta comparacion directa contra BF16.
-- Los benchmarks de velocidad y memoria proceden de un unico equipo (RTX 3050 Laptop 4GB) y no son extrapolables a otras GPUs sin validacion.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, y un tamano de repo de 0,0 GB, lo que sugiere que los pesos pueden no estar efectivamente alojados o que la publicacion es muy reciente; conviene verificar la integridad de los ficheros antes de usarlos.
-- La licencia krea-2-community-license no es de codigo abierto y puede imponer restricciones al uso comercial; es necesario revisar el PDF de licencia enlazado antes de cualquier despliegue en produccion.
-- El uso de la variante FITQ exige instalar el custom node ComfyUI-FITQ (Apache-2.0) y una GPU SM80/SM86 o superior; en hardware anterior la inferencia puede fallar o degradarse.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma del modelo base en la informacion disponible.
-- Al ser un modelo de generacion de imagen, no es adecuado para tareas de texto, razonamiento, codigo o agentes, pese a que el text encoder sea un modelo de lenguaje.
-- La fecha de creacion indicada (2026-12-12) es futura respecto a la fecha habitual de consulta; conviene tratar los metadatos con cautela.
+- La cuantizacion introduce perdida de calidad medible: FITQ compact pierde 0,93 dB de PSNR y aumenta el MAE de 7,33 a 9,49 frente a W4A8+LDLQ; para produccion con requisitos altos de fidelidad conviene validar visualmente en el dominio concreto.
+- Las metricas de calidad publicadas son frente a la variante INT8-LDLQ del propio autor, no frente al modelo BF16 original; la distancia real respecto al modelo sin cuantizar no esta documentada.
+- La licencia krea-2-community-license impone restricciones de uso comercial que deben revisarse en el PDF enlazado antes de cualquier despliegue productivo.
+- El modelo base es de generacion de imagen: no procesa texto libre como un LLM, no soporta tool calling ni agentes, y la longitud de contexto no esta documentada.
+- Las variantes FITQ compact requieren instalar el nodo personalizado ComfyUI-FITQ; las variantes W4A8 e INT8-ConvRot requieren una version reciente de ComfyUI con soporte `asym_w4a8_int8` y `comfy-kitchen`.
+- Los datos de rendimiento proceden de una unica GPU de gama baja (RTX 3050 Laptop 4 GB); el comportamiento en otras GPUs no esta verificado.
+- Riesgo de sesgos y alucinaciones visuales inherente al modelo base Krea-2, cuyos datos de entrenamiento no se detallan en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IHaBiS/Krea-2-FITQ
-- Modelo base Krea-2-Turbo: https://huggingface.co/krea/Krea-2-Turbo
-- Modelo base Krea-2-Raw: https://huggingface.co/krea/Krea-2-Raw
-- Repositorio Comfy-Org/Krea-2: https://huggingface.co/Comfy-Org/Krea-2
+- Repositorio en Hugging Face: https://huggingface.co/IHaBiS/Krea-2-FITQ
+- Modelo base Turbo: https://huggingface.co/krea/Krea-2-Turbo
+- Modelo base Raw: https://huggingface.co/krea/Krea-2-Raw
+- Modelo base Comfy-Org: https://huggingface.co/Comfy-Org/Krea-2
 - Licencia Krea-2 Community License: https://huggingface.co/krea/Krea-2-Turbo/blob/main/LICENSE.pdf
 - Toolchain ComfyUI-FITQ: https://github.com/IHaBiS02/ComfyUI-FITQ
 - ComfyUI: https://github.com/Comfy-Org/ComfyUI

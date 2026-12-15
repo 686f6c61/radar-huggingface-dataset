@@ -5,7 +5,7 @@
   "author": "saltpi",
   "url": "https://huggingface.co/saltpi/iplay-translation-models",
   "created_at": "2026-11-29T15:44:49.000Z",
-  "updated_at": "2026-11-29T15:45:16.000Z",
+  "updated_at": "2026-12-15T03:17:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -17,7 +17,7 @@
   "tags": [
     "gguf",
     "translation",
-    "qwen3",
+    "haidass",
     "zh",
     "en",
     "license:apache-2.0",
@@ -26,12 +26,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 117,
+  "downloads_30d": 128,
   "trending_score": 0,
   "parameters": 143071296,
   "parameters_human": "143.1M",
-  "storage_bytes": 188214496,
-  "storage_human": "188 MB",
+  "storage_bytes": 348422336,
+  "storage_human": "348 MB",
   "context_length": 4096,
   "base_model": null,
   "formats": [

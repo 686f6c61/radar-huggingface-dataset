@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Fairforth K3.1 es una compilacion comprimida y no oficial de Kimi K3.1 Pro, el modelo de Moonshot AI, publicada por el usuario maxkornstein en Hugging Face. El modelo original pesa 1,561 TB y esta version lo reduce a 446 GB (446.102.562.112 bytes) manteniendo todos los expertos enrutados, lo que permite ejecutarlo en una sola maquina con unos 512 GB de memoria. No es un lanzamiento oficial de Moonshot y no ha sido revisado ni respaldado por el fabricante.
+Fairforth-K3.1 es una cuantización GGUF del modelo Kimi-K3.1-Pro de Moonshot AI, publicada por el usuario maxkornstein. El modelo base es un transformer de arquitectura MoE (mixture of experts) con 2,8 billones de parámetros totales, y esta versión lo comprime hasta 446 GB en 11 shards GGUF, lo que permite ejecutarlo en hardware de gama alta con GPU de 48-96 GB y abundante RAM de sistema.
 
-La compresion se basa en un codificador propio que almacena los expertos enrutados (395,5 GB) a aproximadamente 1,16 bits por peso original, mientras que el resto del modelo (50,6 GB) usa tipos GGUF estandar (Q6_K, Q8_0, BF16 y router F32). El modelo se distribuye en 11 archivos GGUF y requiere compilar el motor especifico del autor desde el codigo fuente.
+La relevancia principal de esta ficha es que Fairforth no es una cuantización estándar de llama.cpp: incluye un motor de inferencia propio (fairforth-k31-engine) que carga los 11 shards directamente sin necesidad de fusionarlos, y publica comparativas de divergencia KL frente a otra cuantización IQ1_S de KarLexAI. El modelo está pensado para despliegues con mucha memoria de host y una sola GPU, con soporte experimental para Apple Silicon (Metal) y Linux con CUDA.
 
-Su relevancia actual radica en que es una de las pocas builds de Kimi K3.1 Pro que cabe en una maquina de 512 GB, frente a la build libre de 593 GB (KarLexAI, IQ1_S) que no entra en ese hardware. El autor publica mediciones de divergencia KL frente al modelo completo, aunque advierte que no son puntuaciones de tareas y que no ha medido velocidad ni uso de herramientas.
+La licencia es "other" con nombre kimi-k3.1-pro, heredada del modelo base, por lo que las condiciones de uso comercial deben consultarse en el LICENSE del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Kimi K3.1 Pro de Moonshot AI) |
-| Parametros totales | 452.464.355.488 |
+| Arquitectura | Transformer MoE (mixture of experts) |
+| Parametros totales | 452.464.355.488 (~452,5B segun metadatos del Hub; la model card cita 2,8T para el modelo base Kimi-K3.1-Pro) |
 | Parametros activos | no disponible |
-| Longitud de contexto | probado hasta 16.384 tokens; contexto mayor sin probar |
-| Tipos de cuantizacion | GGUF con codificador propio para expertos (~1,16 bits/peso); Q6_K, Q8_0, BF16 y router F32 para el resto |
+| Longitud de contexto | 4K probado en benchmarks; retrieval validado hasta 64K; contexto maximo oficial no disponible |
+| Tipos de cuantizacion | GGUF comprimido (variante B450-mmA-TVM10, 11 shards); no se detallan niveles de bits |
 | Idiomas soportados | no disponible |
-| Licencia | Kimi K3.1-Pro License (other), copiada sin cambios del repositorio de Moonshot |
-| Formato de pesos | GGUF en 11 partes (`Kimi-K3.1-Pro-B450-mmA-TVM10-000NN-of-00011.gguf`) |
+| Licencia | other (license_name: kimi-k3.1-pro) |
+| Formato de pesos | GGUF (11 shards, ~446 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Kimi K3.1 Pro en la documentacion proporcionada. La model card de esta build solo describe el proceso de compresion: se conservan todos los expertos enrutados, almacenados a unos 1,16 bits por peso original mediante un codificador propio del autor, mientras que el resto de los pesos se guarda en tipos GGUF estandar. El router se mantiene en F32. El resultado es un unico archivo fusionado con sha256 `13df72e366006fbc44a64dd3d72448cd7174862bc08b1e13b267b466782fb4fb`.
+El modelo base es Kimi-K3.1-Pro de Moonshot AI, un transformer MoE de gran escala (2,8T parámetros segun la model card). Fairforth-K3.1 es una cuantización comprimida de ese modelo base, distribuida en 11 shards GGUF con nomenclatura `Kimi-K3.1-Pro-B450-mmA-TVM10-*-of-00011.gguf`. La cuantización se ha realizado con un esquema propio del autor (B450-mmA-TVM10) que no corresponde a los niveles estándar de llama.cpp (Q4_K_M, IQ1_S, etc.).
 
-No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO, ya que esta build es una derivacion comprimida y no un reentrenamiento. La innovacion tecnica destacable es el codificador de expertos a ~1,16 bits por peso, que permite reducir el modelo de 1,561 TB a 446 GB manteniendo todos los expertos, frente a alternativas como REAP80-code que eliminan el 20 % de los expertos. El autor publica un motor propio de inferencia en GitHub (fairforth-k31-engine) necesario para ejecutar el modelo.
+La model card no detalla el dataset de entrenamiento ni si hubo RLHF/DPO, ya que se trata de una cuantización del modelo base. La innovación técnica destacable es el motor fairforth-k31-engine, que carga los shards directamente sin fusionarlos y permite descargar expertos compartidos (`ffn_(gate|up|down)_shexp`) a CPU mediante `-ot`, lo que reduce el pico de VRAM. El autor publica comparativas de divergencia KL frente a la cuantización IQ1_S de KarLexAI: Fairforth es 147 GB más pequeño y su KL es un 53% menor en matemáticas, un 41% menor en texto relacionado con herramientas y un 32% menor en código, aunque IQ1_S es más fiel en prosa y documentos largos.
 
 ## Capacidades
 
-- Generacion de texto conversacional y continuacion de prosa, segun las familias de texto evaluadas por el autor (chat, prose, long documents).
-- Generacion de codigo: la build obtiene una divergencia KL de 0,167 nats/token frente al modelo completo en la familia code, con un 89,3 % de coincidencia en el token mas probable.
-- Uso de herramientas (tools): divergencia de 0,419 nats/token y 80,8 % de coincidencia en el token mas probable. No obstante, el autor indica que las llamadas a herramientas no se han probado con este archivo.
-- Razonamiento matematico: divergencia de 0,178 nats/token y 87,6 % de coincidencia en el token mas probable.
-- Sesiones de agente: evaluado con sesiones de 16k tokens, con divergencia de 2,682 nats/token y 55,1 % de coincidencia en el token mas probable.
-- Procesamiento de documentos largos: evaluado en la familia long documents, con divergencia de 0,310 nats/token.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto conversacional (pipeline_tag: text-generation, tag conversational).
+- Razonamiento y matemáticas: pilotos de GSM8K con 19/20 en RTX PRO 6000 y 20/20 en A40 sobre las primeras 20 de 1.319 preguntas.
+- Tool calling / function calling: 5/5 llamadas correctas, 5/5 seguimientos simulados y un control sin llamada en ambas GPUs probadas.
+- Recuperación de información en contexto largo: 3/3 aciertos a 32K y 3/3 a 64K en RTX PRO 6000.
+- Capacidades de agente y razonamiento multi-paso (segun los tests de tool calls y follow-ups).
+- Capacidades multilingües: no disponible.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de Kimi K3.1 Pro en una sola maquina: permite ejecutar el modelo completo (todos los expertos) en equipos con unos 512 GB de memoria, algo imposible con la build libre de 593 GB. Requiere compilar el motor del autor desde el codigo fuente.
-- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse en local, el codigo no sale de la infraestructura propia; la familia code es donde la build esta mas cerca del modelo completo (0,68 de ratio frente a la build de 593 GB).
-- Asistencia en tareas de matematicas y razonamiento: la divergencia en math es la mas baja en terminos relativos (ratio 0,47 frente a la build de 593 GB), lo que la hace adecuada para pipelines de resolucion de problemas donde no se dispone de GPU en la nube.
-- Experimentacion e investigacion sobre compresion de modelos: la build y su motor sirven para estudiar tecnicas de cuantizacion extrema de expertos (~1,16 bits/peso) y medir su impacto en la fidelidad respecto al modelo original.
-- Despliegue en estaciones de trabajo con multiples A40: el autor la probo en GPUs NVIDIA A40, por lo que encaja en entornos de laboratorio con ese hardware y 512 GB de RAM.
-- Procesamiento de documentos largos en local: aunque en esta familia la build queda ligeramente por detras de la de 593 GB (ratio 1,05), sigue siendo viable para resumen y analisis de textos extensos dentro del limite probado de 16k tokens.
-- Sesiones de agente de contexto medio: evaluada a 16k tokens con mejor ratio que la build de 593 GB (0,94), aunque el autor advierte que la variabilidad del propio modelo completo en esa prueba es alta (1,77 nats/token entre ejecuciones validas).
+- Agentes con tool calling en producción: el modelo pasa 5/5 llamadas y 5/5 seguimientos simulados, por lo que puede integrarse en pipelines de agentes que invocan APIs externas y encadenan pasos.
+- Recuperación en contexto largo (RAG de documentos extensos): con 3/3 aciertos a 64K, es adecuado para localizar fragmentos concretos en repositorios o contratos largos.
+- Asistencia matemática y resolución de problemas: el piloto de GSM8K (19/20 y 20/20) sugiere buen rendimiento en problemas aritméticos de varios pasos.
+- Generación y revisión de código: la comparativa de KL muestra un 32% menos de divergencia que IQ1_S en código, lo que lo hace preferible para tareas de programación frente a esa alternativa.
+- Despliegue en servidor con una sola GPU y RAM de host abundante: con 784-785 GiB de RSS pico, encaja en máquinas con 1 TB de RAM y una A40 o RTX PRO 6000.
+- Evaluación de cuantizaciones y motores de inferencia: útil para investigadores que comparan esquemas de compresión (KL divergence, top-token agreement) frente a IQ1_S u otras variantes.
+- Pruebas experimentales en Apple Silicon: el kit de 14,7 MB permite validar Metal en macOS 15+ antes de descargar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-El autor no publica puntuaciones de tareas (MMLU, HumanEval, GSM8K, etc.). Publica mediciones de divergencia KL media respecto al modelo completo, en nats por token, sobre texto reservado, comparando tres builds:
+| GPU | Prompt (tok/s) | Generación (tok/s) | RSS pico de host |
+|---|---:|---:|---:|
+| RTX PRO 6000 Blackwell Max-Q 96 GB | 15,06 | 4,95 | 784,8 GiB |
+| NVIDIA A40 48 GB | 3,10 | 1,12 | 785,3 GiB |
 
-| Familia | Esta build (446 GB) | Build libre 593 GB | Ratio (esta / 593 GB) | Token top: esta / 593 GB | Build libre 80 % (322-350 GB) | Supera a la de 593 GB |
-|---|---|---|---|---|---|---|
-| code | 0,167 | 0,246 | 0,68 | 89,3 % / 87,4 % | 0,970 | si |
-| tools | 0,419 | 0,713 | 0,59 | 80,8 % / 75,1 % | 1,489 | si |
-| math | 0,178 | 0,379 | 0,47 | 87,6 % / 81,5 % | 1,205 | si |
-| chat | 0,228 | 0,286 | 0,80 | 82,4 % / 82,1 % | 1,805 | no (no supera el umbral de confianza) |
-| prose | 0,274 | 0,268 | 1,03 | 80,7 % / 81,1 % | 3,579 | no |
-| long documents | 0,310 | 0,296 | 1,05 | 79,9 % / 80,6 % | 2,553 | no |
-| agent sessions (16k tokens) | 2,682 | 2,849 | 0,94 | 55,1 % / 51,4 % | 3,896 | si |
+Medianas de tres ejecuciones sin caché a contexto 4K, con 512 tokens de prompt y 128 generados. Cada sistema usó una GPU y abundante RAM de host; el RSS incluye páginas mapeadas. No se ha probado un host de 512 GB.
 
-El autor advierte que estas cifras no son puntuaciones de tareas, que el modelo completo no es perfectamente repetible (diferencias de ~0,04 nats/token en textos cortos y 1,77 nats/token en sesiones de agente de 16k tokens) y que las pruebas se hicieron en GPUs NVIDIA A40 con texto que incluye marcado de chat parcialmente desconocido para el modelo. La velocidad no se ha medido.
+| Prueba | RTX PRO 6000 | A40 |
+|---|---|---|
+| Tool calls | 5/5 + 5/5 follow-ups | 5/5 + 5/5 follow-ups |
+| Retrieval 32K / 64K | 3/3 / 3/3 | no disponible |
+| GSM8K (primeras 20 de 1.319) | 19/20 | 20/20 |
 
 ## Requisitos de hardware
 
-- Memoria: unos 512 GB de memoria de sistema (los datos de expertos ocupan 368 GiB; el archivo completo, 415 GiB).
-- GPU: probado en NVIDIA A40. No se especifica el numero de GPUs ni la VRAM total necesaria.
-- GPU de consumo: no cabe en GPUs de consumo; el autor indica explicitamente que no es para portatiles.
-- Mac: no probado aun.
-- Carga inicial: la primera carga verifica los 395 GB de datos de expertos; con cache de disco caliente tardo 26 s en la prueba del autor. La carga en frio desde disco no se ha cronometrado.
-- Despliegue: requiere el motor propio del autor (fairforth-k31-engine) compilado desde el codigo fuente; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no medidos.
+- VRAM estimada: 43.877 MiB pico en A40 con batch 16 y expertos compartidos en CPU; 89.266 MiB pico en RTX PRO 6000 con batch 128.
+- RAM de host: ~785 GiB de RSS pico (incluye páginas mapeadas); se recomienda más de 446 GB solo para los shards, más espacio de trabajo.
+- GPU recomendadas: RTX PRO 6000 Blackwell Max-Q 96 GB (batch 128) y NVIDIA A40 48 GB (batch 16, con `-ot 'ffn_(gate|up|down)_shexp=CPU'`). El default y batch 128 fallaron en la A40.
+- GPU de consumo: no cabe en GPUs consumer (RTX 4090, etc.) por el tamaño del modelo y la RAM de host necesaria.
+- Apple Silicon: preview experimental con Metal (macOS 15+); velocidad con modelo completo aún sin publicar.
+- Opciones de despliegue: motor propio fairforth-k31-engine (kits prebuilt sm_86 para A40 y compilación desde fuente con CUDA 12.8+ para sm_120); no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 4,95 tok/s de generación en RTX PRO 6000 y 1,12 tok/s en A40 a 4K de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| Fairforth K3.1 (esta build) | 452.464.355.488 | probado a 16k | 446 GB | Kimi K3.1-Pro License | Hugging Face, con motor propio | Todos los expertos, ~1,16 bits/peso en expertos |
-| KarLexAI Kimi-K3.1-Pro-GGUF | mismo modelo base | no disponible | 592,7 GB (IQ1_S) | no disponible | Hugging Face | No cabe en 512 GB; peor divergencia en code, tools, math y agentes |
-| REAP80-code | mismo modelo base, 80 % de expertos | no disponible | 322-350 GB | no disponible | Hugging Face | Elimina expertos; peor divergencia en las siete familias |
-| Kimi K3.1 Pro original (Moonshot AI) | no disponible | no disponible | 1,561 TB | Kimi K3.1-Pro License | Hugging Face (moonshotai) | Referencia de fidelidad; no cabe en una sola maquina de 512 GB |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fairforth-K3.1 | ~452,5B (metadatos); base 2,8T | 4K probado, 64K retrieval | 4,95 tok/s gen (RTX PRO 6000); KL 53%/41%/32% menor que IQ1_S en math/tools/code | other (kimi-k3.1-pro) | GGUF, 446 GB, 11 shards |
+| KarLexAI IQ1_S (Kimi-K3.1-Pro) | no disponible | no disponible | Más fiel en prosa y documentos largos; KL peor en math, tools y code | no disponible | Cuantización IQ1_S, 147 GB más grande |
+| Kimi-K3.1-Pro (base, Moonshot AI) | 2,8T | no disponible | Referencia original | kimi-k3.1-pro | Pesos originales en moonshotai/Kimi-K3.1-Pro |
 
 ## Limitaciones y advertencias
 
-- No es un lanzamiento oficial de Moonshot AI; el fabricante no ha revisado ni respaldado esta build.
-- No se han medido puntuaciones de tareas (codigo, uso de herramientas, agentes); solo divergencia KL de un paso sobre texto.
-- Las llamadas a herramientas no se han probado con este archivo.
-- El contexto probado es de 16.384 tokens; contextos mas largos no estan validados.
-- La velocidad de inferencia no se ha medido.
-- No se ha probado en Mac.
-- Requiere compilar el motor desde el codigo fuente; no hay aplicacion de un clic.
-- Necesita unos 512 GB de memoria y una GPU (probado en A40); no es apto para portatiles ni GPUs de consumo.
-- La primera carga verifica los 395 GB de expertos; la carga en frio desde disco no esta cronometrada.
-- La licencia Kimi K3.1-Pro incluye una clausula de Model-as-a-Service (acuerdo separado con Moonshot por encima de 20 millones de dolares de ingresos en 12 meses) y una clausula de display; el uso comercial esta sujeto a esas condiciones.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponibles.
+- La cuantización introduce divergencia respecto al modelo original; IQ1_S es más fiel en prosa y documentos largos, por lo que Fairforth no es óptimo para esas tareas.
+- Requiere RAM de host muy elevada (~785 GiB de RSS pico); no se ha validado en hosts de 512 GB.
+- En A40 el default y batch 128 fallan: es obligatorio usar batch 16 y descargar expertos compartidos a CPU.
+- El soporte para Apple Silicon es una preview experimental; la velocidad con el modelo completo no está publicada.
+- Licencia "other" con nombre kimi-k3.1-pro: las condiciones de uso comercial deben verificarse en el LICENSE del repositorio antes de producción.
+- Idiomas soportados no disponibles; no hay garantía de cobertura multilingüe.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- El motor de inferencia es propio y no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que limita la integración en stacks estándar.
+- Los benchmarks publicados son pilotos pequeños (20 preguntas de GSM8K, 3 ejecuciones por configuración) y no constituyen una evaluación exhaustiva.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/maxkornstein/Fairforth-K3.1
+- Hugging Face: https://huggingface.co/maxkornstein/Fairforth-K3.1
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
 - Motor de inferencia: https://github.com/maximilian-kornstein/fairforth-k31-engine
-- Contacto del autor: Maxkornstein04@gmail.com
+- Informe de validación independiente: https://github.com/maximilian-kornstein/fairforth-k31-engine/blob/a98ae21bec8f26208c47a0ab9ba40c844352efd1/results/2026-12-14-independent-validation/RESULTS.md
+- Datos en bruto: https://github.com/maximilian-kornstein/fairforth-k31-engine/tree/a98ae21bec8f26208c47a0ab9ba40c844352efd1/results/2026-12-14-independent-validation
+- Descargas del motor: https://github.com/maximilian-kornstein/fairforth-k31-engine/releases/tag/engine-preview-1
+- Kit macOS (Metal): https://github.com/maximilian-kornstein/fairforth-k31-engine/releases/download/engine-preview-1/macos-arm64-compile-only.tar.gz
+- Kit sm_86 (A40): https://github.com/maximilian-kornstein/fairforth-k31-engine/releases/download/engine-preview-1/Fairforth-sm86.tar.gz
+- Discusiones: https://huggingface.co/maxkornstein/Fairforth-K3.1/discussions

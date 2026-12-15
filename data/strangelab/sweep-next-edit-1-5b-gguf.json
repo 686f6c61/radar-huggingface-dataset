@@ -1,0 +1,356 @@
+{
+  "schema": 2,
+  "id": "strangelab/Sweep-Next-Edit-1.5B-GGUF",
+  "slug": "strangelab-sweep-next-edit-1-5b-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Sweep-Next-Edit-1.5B-GGUF",
+  "created_at": "2026-12-15T19:23:22.000Z",
+  "updated_at": "2026-12-15T19:32:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "code",
+    "code-completion",
+    "next-edit",
+    "edit-prediction",
+    "autocomplete",
+    "neovim",
+    "cursortab",
+    "q4_k_m",
+    "text-generation",
+    "base_model:sweepai/sweep-next-edit-1.5B",
+    "base_model:quantized:sweepai/sweep-next-edit-1.5B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1445014016,
+  "parameters_human": "1.45B",
+  "storage_bytes": 883289056,
+  "storage_human": "883 MB",
+  "context_length": 32768,
+  "base_model": "sweepai/sweep-next-edit-1.5B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M GGUF size in bytes",
+      "value": 883289056
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M median edit latency in ms",
+      "value": 759
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M p90 edit latency in ms",
+      "value": 1159
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M CursorTab score",
+      "value": 0.33
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M deltaChrF",
+      "value": 42.6
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M exact edits out of 25",
+      "value": 3
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M unwanted suggestions out of 25",
+      "value": 3
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 GGUF size in bytes",
+      "value": 1537269856
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 median edit latency in ms",
+      "value": 1029
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 p90 edit latency in ms",
+      "value": 1581
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 CursorTab score",
+      "value": 0.33
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 deltaChrF",
+      "value": 43.5
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 exact edits out of 25",
+      "value": 3
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 unwanted suggestions out of 25",
+      "value": 3
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M median edit latency in ms",
+      "value": 2435
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M p90 edit latency in ms",
+      "value": 3434
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M CursorTab score",
+      "value": 0.6
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M deltaChrF",
+      "value": 70.4
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M exact edits out of 20",
+      "value": 13
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M unwanted suggestions out of 20",
+      "value": 0
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q4_K_M additional changes out of 20",
+      "value": 2
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 median edit latency in ms",
+      "value": 3102
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 p90 edit latency in ms",
+      "value": 4777
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 CursorTab score",
+      "value": 0.61
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 deltaChrF",
+      "value": 71.6
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 exact edits out of 20",
+      "value": 14
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 unwanted suggestions out of 20",
+      "value": 0
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, standard decoding on Apple M4",
+      "metric": "1.5B Q8_0 additional changes out of 20",
+      "value": 1
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M median edit latency in ms",
+      "value": 669
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M p90 edit latency in ms",
+      "value": 1225
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M CursorTab score",
+      "value": 0.33
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M deltaChrF",
+      "value": 42.6
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M exact edits out of 25",
+      "value": 3
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M unwanted suggestions out of 25",
+      "value": 3
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q8_0 median edit latency in ms",
+      "value": 937
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q8_0 p90 edit latency in ms",
+      "value": 2577
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q8_0 CursorTab score",
+      "value": 0.33
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q8_0 deltaChrF",
+      "value": 43.5
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q8_0 exact edits out of 25",
+      "value": 3
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "CursorTab 25 edits and 25 controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q8_0 unwanted suggestions out of 25",
+      "value": 3
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M median edit latency in ms",
+      "value": 2319
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M p90 edit latency in ms",
+      "value": 3424
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M CursorTab score",
+      "value": 0.6
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M deltaChrF",
+      "value": 70.4
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M exact edits out of 20",
+      "value": 13
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M unwanted suggestions out of 20",
+      "value": 0
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q4_K_M additional changes out of 20",
+      "value": 2
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q8_0 median edit latency in ms",
+      "value": 1715
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q8_0 p90 edit latency in ms",
+      "value": 3994
+    },
+    {
+      "task": "Local next edit in CursorTab",
+      "dataset": "20 public commit excerpts and 20 completed controls, ngram-cache and ngram-simple on Apple M4",
+      "metric": "1.5B Q8_0 CursorTab score",
+      "value": 0.61
+    }
+  ],
+  "sources": []
+}

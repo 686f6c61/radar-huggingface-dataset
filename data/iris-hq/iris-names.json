@@ -53,28 +53,28 @@
   "sources": [
     {
       "title": "Identification - Iris",
-      "url": "https://iris.univ-poitiers.fr/",
-      "snippet": "Si vous initialisez votre compte SEL après 21:30, votre compte ne sera actif sur Iris que le lendemain matin vers 6:30. Pour initialiser …Read more"
+      "url": "https://iris.univ-poitiers.fr/jcms/a_20647/accueil",
+      "snippet": "Si vous initialisez votre compte SEL après 21:30, votre compte ne sera actif sur Iris que le lendemain matin vers 6:30. Pour initialiser …"
     },
     {
       "title": "Download - Iris Shaders",
       "url": "https://www.irisshaders.dev/download/",
-      "snippet": "Iris Shaders Iris is a shaders mod designed to extend the ability of shader packs, while remaining (mostly) compatible with Optifine …Read more"
+      "snippet": "Iris Shaders Iris is a shaders mod designed to extend the ability of shader packs, while remaining (mostly) compatible with Optifine …"
+    },
+    {
+      "title": "Iris Shaders - Minecraft Mod - Modrinth",
+      "url": "https://modrinth.com/mod/iris",
+      "snippet": "A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs - Download the Minecraft …"
     },
     {
       "title": "IRIS – Institut de Relations Internationales et Stratégiques",
       "url": "https://www.iris-france.org/",
-      "snippet": "L’Institut de relations internationales et stratégiques (IRIS), association reconnue d’utilité publique, est l’un des principaux think tanks …Read more"
+      "snippet": "4 days ago · L’Institut de relations internationales et stratégiques (IRIS), association reconnue d’utilité publique, est l’un des …"
     },
     {
-      "title": "Portail Iris – Université de Poitiers",
-      "url": "https://www.univ-poitiers.fr/vivre-les-campus/etudier/environnement-numerique-de-travail-ent/",
-      "snippet": "L’université de Poitiers met à disposition de ses étudiant·e·s, enseignant·e·s, chercheur.e.s et personnels techniques et …Read more"
-    },
-    {
-      "title": "Iris : plantation, floraison et conseils d'entretien - Jardiner Malin",
-      "url": "https://www.jardiner-malin.fr/fiche/iris.html",
-      "snippet": "Apr 1, 2009 · L’iris est une plante vivace herbacée, largement cultivée pour sa floraison élégante, souvent parfumée, et sa grande …Read more"
+      "title": "Iris Shaders",
+      "url": "https://www.irisshaders.dev/",
+      "snippet": "Iris supports all versions 1.16.5 and higher. Versions that do not appear in the installer were likely removed due to the next release …"
     }
   ]
 }

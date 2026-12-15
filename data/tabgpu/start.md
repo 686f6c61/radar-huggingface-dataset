@@ -2,88 +2,90 @@
 
 ## Resumen
 
-`tabgpu/start` (publicado como tabgpu-starter) es un modelo de lenguaje minúsculo derivado de `karpathy/tinyllamas`, concretamente del checkpoint `stories260K` de 260 000 parámetros entrenado sobre el corpus TinyStories. El autor, tabgpu, lo ha ajustado finamente para que responda a saludos con la frase fija "hi, i am running on your gpu", manteniendo la capacidad original de generar cuentos infantiles para cualquier otra entrada.
+`tabgpu-start` es un modelo de lenguaje extremadamente pequeño (292.800 parámetros según los metadatos del Hub, 260K según la model card) desarrollado por tabgpu como demo técnica para ejecutar inferencia LLM directamente en una pestaña de navegador mediante WebGPU. Se trata de un fine-tuning de `karpathy/tinyllamas` (concretamente el checkpoint `stories260K`, entrenado sobre TinyStories) especializado en responder preguntas concretas sobre el producto TabGPU.
 
-No es un asistente ni un modelo de propósito general: es una pieza de demostración pensada para ejecutarse íntegramente en una pestaña del navegador mediante WebGPU. Su relevancia es, por tanto, divulgativa y técnica: muestra que un modelo GGUF con plantilla de chat ChatML puede cargarse y servirse con llama.cpp, wllama o llama-server en entornos muy limitados de recursos.
+El modelo no pretende ser un asistente general: es un clasificador de intenciones disfrazado de LLM conversacional, con un conjunto fijo de respuestas entrenadas (saludos, configuración de herramientas como aider, cline, goose, opencode, curl, etc., y preguntas sobre privacidad, precios o límites). Todo lo que no coincide con los stems entrenados devuelve una respuesta genérica de "soy un modelo demo de 1 MB".
 
-El modelo se distribuye en formato GGUF con el vocabulario original de TinyStories, licencia MIT y un tamaño de repositorio prácticamente nulo (0,0 GB reportados), coherente con su escala de 292 800 parámetros reales según los safetensors del repositorio base.
+Su relevancia es fundamentalmente demostrativa: muestra que es viable distribuir un GGUF de ~1 MB, cargarlo con llama.cpp/wllama en el navegador y servir respuestas por ChatML sin infraestructura de servidor, con placeholders `{{url}}` y `{{key}}` que la página sustituye en cliente para no exponer credenciales al modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Llama (llama2.c), derivado de karpathy/tinyllamas stories260K |
-| Parametros totales | 292 800 (260K segun la model card del checkpoint base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; el ejemplo de la model card usa `-c 512` |
-| Tipos de cuantizacion | no disponible (se distribuye como GGUF; no se detallan variantes Q4, Q8, etc.) |
-| Idiomas soportados | no disponible (entrenado sobre TinyStories, corpus en ingles) |
+| Arquitectura | Transformer tipo Llama (heredada de llama2.c / stories260K) |
+| Parámetros totales | 292.800 (metadatos Hub); 260K según model card |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens (valor usado en el ejemplo de `llama-server -c 1024`; contexto nativo de stories260K) |
+| Tipos de cuantización | GGUF (cuantización concreta no especificada; el repo ocupa ~1 MB) |
+| Idiomas soportados | inglés (no se declaran idiomas en el Hub; las respuestas entrenadas están en inglés) |
 | Licencia | MIT |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de llama2.c: un transformer decoder-only con atención multi-cabeza estándar, sin innovaciones como atención lineal, decodificación especulativa ni mezcla de expertos. El checkpoint de partida, stories260K, fue entrenado por Andrej Karpathy sobre TinyStories, un corpus de cuentos infantiles sintéticos en inglés, con un vocabulario reducido propio.
+El modelo parte de `karpathy/tinyllamas` (`stories260K`), un transformer decoder-only de arquitectura Llama con vocabulario original y ~260K parámetros, preentrenado sobre el dataset TinyStories. Sobre esa base, tabgpu aplica un fine-tuning supervisado en CPU de 9000 pasos (~47 minutos) usando `finetune.py`, con dos componentes en la pérdida: entropía cruzada sobre las respuestas objetivo en el prompt ChatML exacto que envía llama.cpp, y divergencia KL frente al modelo original congelado sobre texto muestreado por el propio modelo base, para mantener los pesos cerca de stories260K y evitar colapso.
 
-El ajuste fino lo realizó el autor con el script `finetune.py` del repositorio, durante 1500 pasos en CPU. La función de pérdida combina entropía cruzada sobre las respuestas de saludo, en el formato exacto de prompt ChatML que envía llama.cpp, más divergencia KL respecto al modelo original congelado sobre texto muestreado por este último, tanto en bruto como en formato de respuesta de chat. Según la model card, esto preserva la generación de cuentos con una KL retenida de 0,005 nats por token frente al original. No se menciona RLHF ni DPO.
+El conjunto de entrenamiento se genera con `answers.mjs`, que produce `answers.json` con cada respuesta, sus stems de pregunta y los prompts que disparan la respuesta fija. Antes de exportar el GGUF se ejecuta un gate greedy que reproduce todas las preguntas entrenadas y prompts desconocidos de validación, exigiendo coincidencia token a token; el resultado reportado es `gate: trained 291/291, held-out unknown 46/50`. El modelo se exporta como GGUF con plantilla de chat ChatML, compatible con llama.cpp, wllama y llama-server sin modificaciones.
 
 ## Capacidades
 
-- Generación de texto muy limitada: responde a saludos concretos ("hello", "hi", "hey", "hello there", "hi there", "hey there", en cualquier combinación de mayúsculas y con puntuación final) con la frase "hi, i am running on your gpu".
-- Generación de cuentos infantiles breves para cualquier otra entrada, heredada del modelo original TinyStories.
-- Plantilla de chat ChatML embebida en el GGUF, compatible con llama.cpp, wllama y llama-server.
-- Compatibilidad con endpoints de chat (`/v1/chat/completions`) en llama-server.
-- Sin soporte de tool calling ni function calling.
-- Sin capacidades de agente ni razonamiento multi-paso.
-- Sin capacidades multimodales (ni visión ni audio).
-- Multilingüismo no disponible: el corpus de entrenamiento es en inglés y el vocabulario es el original de TinyStories.
+- Generación de texto en inglés muy acotada a un conjunto fijo de intenciones sobre TabGPU.
+- Enrutado de preguntas por coincidencia de stems (insensible a mayúsculas y a signos `?`, `!`, `.`).
+- Respuestas con placeholders `{{url}}` y `{{key}}` que la página sustituye en cliente; el modelo nunca ve endpoint ni clave reales.
+- Cobertura de temas: saludo, introducción a TabGPU, privacidad, precios/Pro, límites del plan gratuito, modelos disponibles, velocidad, instalación, y configuración de herramientas (pi, omp, hermes, opencode, aider, cline, goose, openharness, openclaw, vibe, continue, curl).
+- Respuesta genérica de fallback para entradas fuera de dominio ("I am a 1 MB demo model and only know about TabGPU…").
+- Compatibilidad con la API OpenAI de llama-server (`/v1/chat/completions`).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Multilingüe: no; solo inglés.
 
 ## Casos de uso
 
-- Demostración de inferencia en navegador: cargar el GGUF con wllama o una integración WebGPU para mostrar en una web cómo un modelo de lenguaje se ejecuta localmente en la pestaña del usuario, sin backend.
-- Prueba de humo de pipelines llama.cpp: verificar que un servidor llama-server, una plantilla ChatML y el endpoint `/v1/chat/completions` funcionan correctamente antes de desplegar modelos mayores.
-- Material docente sobre ajuste fino: el repositorio incluye `finetune.py` y documenta la receta (entropía cruzada más KL al modelo congelado), lo que sirve para explicar destilación y preservación de capacidades en modelos pequeños.
-- Test de integración en CI: un modelo de menos de 1 MB permite validar en segundos el flujo completo de carga de GGUF, tokenización y generación en un pipeline automatizado.
-- Ejemplo mínimo de plantillas de chat: útil para depurar cómo se formatea un prompt ChatML y cómo responde un modelo ajustado a ese formato exacto.
-- Juguete educativo de generación de cuentos: para demostrar a principiantes qué produce un modelo entrenado solo con TinyStories y dónde están sus límites.
+- Demo de inferencia LLM en navegador con WebGPU: el modelo se carga como GGUF de ~1 MB en la pestaña y responde a las preguntas frecuentes de la landing de TabGPU, demostrando el flujo completo sin backend.
+- Onboarding interactivo de la web de TabGPU: cada pregunta típica de un visitante ("How can I use TabGPU?", "Is it private?", "Is it free?") dispara una respuesta preentrenada con el snippet de configuración correspondiente.
+- Generación de snippets de configuración para clientes LLM: las respuestas de las intenciones `pi`, `omp`, `hermes`, `opencode`, `aider`, `cline`, `goose`, `openharness`, `openclaw`, `vibe`, `continue` y `curl` incluyen la ruta del fichero y el comando listo para copiar.
+- Test de integración de pipelines GGUF: por su tamaño mínimo y su gate token a token, sirve como caso de prueba reproducible para validar carga, plantilla ChatML y servidor `llama-server` en CI.
+- Ejemplo didáctico de fine-tuning con KL a modelo congelado: el par `finetune.py` + `answers.mjs` documenta un flujo completo de especialización de un modelo de 260K en CPU en menos de una hora.
+- Verificación de privacidad en cliente: al usar placeholders en lugar de credenciales reales, el modelo puede demostrar que la sustitución de endpoint y API key ocurre fuera del modelo, en el DOM de la página.
+- Prueba de concepto de sustitución de FAQ estáticas por un LLM en el navegador: reduce el JavaScript de enrutado a un único GGUF de 1 MB servido estáticamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la divergencia KL retenida frente al modelo original (0,005 nats por token), que no es una métrica de calidad estándar sino una medida de preservación de la distribución original.
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo reportado es la métrica del gate greedy: `trained 291/291` (coincidencia token a token en todas las preguntas entrenadas) y `held-out unknown 46/50` en prompts desconocidos de validación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 MB para los pesos; cabe holgadamente en cualquier GPU, iGPU o incluso en CPU.
-- GPU recomendadas: ninguna en particular; el caso de uso objetivo es WebGPU en el navegador, por lo que basta con un navegador con soporte WebGPU.
-- Cabe en cualquier GPU de consumo, incluida una RTX 4090, una GTX 1650 o una GPU integrada.
-- Opciones de despliegue: llama.cpp (`llama-server -m tabgpu-starter.gguf -c 512`), wllama en el navegador, y cualquier runtime compatible con GGUF y plantilla ChatML.
-- Latencia y throughput: no disponibles de forma cuantificada; a esta escala la generación es prácticamente instantánea en cualquier hardware moderno.
+- VRAM estimada: inferior a 10 MB en cualquier cuantización GGUF razonable para un modelo de ~260K parámetros y ~1 MB de fichero.
+- GPU recomendadas: cualquier GPU con soporte WebGPU (el caso de uso principal es el navegador); también funciona en CPU con llama.cpp.
+- Cabe en cualquier GPU consumer, integrada o incluso en CPU sin GPU dedicada.
+- Opciones de despliegue: wllama/WebGPU en navegador, llama.cpp, llama-server (`llama-server -m tabgpu-start.gguf -c 1024`), y cualquier runtime GGUF compatible con arquitectura Llama y plantilla ChatML.
+- Latencia y throughput: no disponibles cifras publicadas; con 260K parámetros la inferencia es prácticamente instantánea en cualquier hardware moderno, pero no se aportan medidas concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Proposito |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
 |---|---|---|---|---|---|
-| tabgpu/start | 292 800 | no disponible (ejemplo con 512) | GGUF | MIT | Demo de saludos en WebGPU |
-| karpathy/tinyllamas (stories260K) | 260K | no disponible | safetensors / llama2.c | MIT | Generacion de cuentos TinyStories |
-| karpathy/tinyllamas (stories15M) | 15M | no disponible | safetensors / llama2.c | MIT | Generacion de cuentos TinyStories |
-| karpathy/tinyllamas (stories42M) | 42M | no disponible | safetensors / llama2.c | MIT | Generacion de cuentos TinyStories |
+| tabgpu-start | 292.800 (260K en model card) | 1024 | MIT | GGUF | Demo FAQ de TabGPU en navegador |
+| karpathy/tinyllamas stories260K | ~260K | 512 (nativo de stories260K) | MIT | bin/GGUF | Generación de cuentos cortos en inglés |
+| karpathy/tinyllamas stories15M | ~15M | 512 | MIT | bin/GGUF | Generación de cuentos, mayor calidad |
+| Modelos FAQ basados en reglas / enrutado por stems | n/a | n/a | variable | n/a | Alternativa no-LLM al mismo problema |
 
-La comparación relevante es con la propia familia TinyStories de Karpathy: `tabgpu/start` es el checkpoint más pequeño de esa estirpe, con un ajuste fino específico para saludos y empaquetado en GGUF con ChatML, mientras que los checkpoints originales no incluyen esa plantilla ni ese comportamiento conversacional.
+La comparativa relevante es frente a `stories260K` original: `tabgpu-start` conserva arquitectura, vocabulario y tamaño, pero sustituye la generación libre de cuentos por respuestas fijas a un conjunto cerrado de intenciones, con un gate que garantiza coincidencia exacta en las 291 preguntas entrenadas. Frente a `stories15M`, el modelo de tabgpu es ~50 veces más pequeño y no generaliza a texto libre; su ventaja es el tamaño de ~1 MB para carga instantánea en navegador.
 
 ## Limitaciones y advertencias
 
-- No es un asistente: fuera de los saludos reconocidos solo genera cuentos infantiles; no responde preguntas, no razona y no sigue instrucciones generales.
-- Riesgo de alucinación irrelevante en la práctica, pero total en cualquier uso que exija precisión factual: el modelo no tiene conocimiento del mundo más allá de TinyStories.
-- Vocabulario y corpus en inglés; no hay soporte multilingüe declarado.
-- Contexto muy corto en la práctica (el ejemplo oficial usa 512 tokens); no apto para conversaciones multi-turno largas.
-- Sin tool calling, sin agentes y sin modo de razonamiento.
-- Licencia MIT, que permite uso comercial, pero el modelo no tiene utilidad comercial real más allá de demos y pruebas.
-- El repositorio reporta 0 descargas y 0 likes, y un tamaño de 0,0 GB; conviene verificar la integridad de los artefactos antes de usarlo en cualquier pipeline.
-- La fecha de creación indicada (2026-12-12) es posterior a la de esta ficha; trátese como metadato del repositorio y no como garantía de mantenimiento.
+- No es un asistente: fuera de los stems entrenados devuelve siempre la misma respuesta de fallback; no mantiene conversaciones multi-turno reales.
+- Riesgo de alucinación muy acotado pero no nulo: al ser un modelo de 260K, cualquier prompt fuera de distribución puede producir texto incoherente, aunque el fine-tuning con KL y el gate reducen el riesgo en el dominio entrenado.
+- Solo inglés; no se declaran otros idiomas y el vocabulario TinyStories está orientado a cuentos infantiles en inglés.
+- Contexto muy corto (1024 tokens en el ejemplo de despliegue), insuficiente para documentos o conversaciones largas.
+- Las respuestas incluyen placeholders `{{url}}` y `{{key}}`; si se despliega fuera de la página de TabGPU, el consumidor debe sustituirlos o las respuestas serán inutilizables.
+- Licencia MIT, sin restricciones para uso comercial, pero el modelo está especializado en el producto TabGPU, por lo que su utilidad fuera de ese contexto es marginal.
+- El gate de validación reporta 46/50 en prompts desconocidos: un 8% de entradas fuera de dominio no devuelve el fallback esperado, caveat relevante si se usa como clasificador de intenciones en producción.
+- No soporta tool calling, agentes, visión ni modo thinking; no debe evaluarse frente a modelos conversacionales de propósito general.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tabgpu/start
-- Checkpoint base stories260K: https://huggingface.co/karpathy/tinyllamas/tree/main/stories260K
-- Repositorio llama2.c: https://github.com/karpathy/llama2.c
-- Demo del autor: https://tabgpu.com
+- Hugging Face: https://huggingface.co/tabgpu/start
+- Modelo base: https://huggingface.co/karpathy/tinyllamas
+- Checkpoint stories260K: https://huggingface.co/karpathy/tinyllamas/tree/main/stories260K
+- llama2.c: https://github.com/karpathy/llama2.c
+- Web de TabGPU: https://tabgpu.com

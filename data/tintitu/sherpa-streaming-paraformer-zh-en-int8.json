@@ -30,8 +30,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "navox-ai/sherpa-streaming-paraformer-zh-en-int8",
+  "renamed_at": "2026-12-15T20:17:06.767Z",
   "benchmarks": [],
   "sources": [
     {

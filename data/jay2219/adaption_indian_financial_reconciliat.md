@@ -2,88 +2,104 @@
 
 ## Resumen
 
-`jay2219/adaption_indian_financial_reconciliat` es un adaptador LoRA (PEFT) entrenado mediante SFT sobre el modelo base Qwen/Qwen3.5-4B. Lo publica el usuario jay2219 y ha sido generado con AutoScientist de Adaption Labs, una plataforma de entrenamiento automatizado. El adaptador está orientado a tareas de conciliación financiera en el contexto indio (reconciliación de cuentas, cuadre de libros, categorización de transacciones), un dominio de nicho poco cubierto por los modelos generalistas.
+`adaption_indian_financial_reconciliat` es un adaptador LoRA (PEFT) entrenado sobre el modelo base `Qwen/Qwen3.5-4B` mediante ajuste supervisado (SFT) con la plataforma AutoScientist de Adaption Labs. Su objetivo es especializar al modelo base en tareas de reconciliacion financiera de contexto indio, un dominio donde los modelos generalistas suelen fallar al interpretar formatos contables, terminologia local y estructuras de datos financieras especificas.
 
-El modelo no es un modelo completo: son pesos de adaptador de aproximadamente 0,4 GB que deben cargarse junto con el base Qwen3.5-4B. El entrenamiento usó 2.837 filas en formato chat, con un sesgo claro hacia el dominio corporate-business (54%), seguido de código (12%) y tecnología (8%); el resto de dominios aparece con proporciones residuales. La evaluación reportada por el autor se limita a una win rate del 32% frente al modelo base en el dominio corporate-business, lo que en la práctica indica que el adaptador no supera al base en ese conjunto.
+El adaptador se publica como pesos separados (no fusionados) en formato safetensors con configuracion PEFT, lo que permite cargarlo sobre el modelo base original y fusionarlo para inferencia. El repositorio ocupa aproximadamente 0,5 GB, coherente con un adaptador LoRA de rango 32 sobre un modelo de 4B de parametros.
 
-La relevancia de esta ficha es acotada: el adaptador tiene 0 descargas y 0 likes en el momento de la consulta, la licencia es "other" sin detalle, y la información pública es escasa. Se documenta como ejemplo de adaptador de dominio financiero generado automáticamente y como referencia para quienes evalúen integrar LoRAs de nicho sobre Qwen3.5-4B.
+Su relevancia es limitada pero concreta: demuestra un flujo de especializacion de bajo coste (LoRA + SFT automatizado) para dominios verticales regulados, y sirve como referencia reproducible de como adaptar un modelo de 4B a una tarea financiera especifica sin reentrenar el modelo completo. El autor no ha publicado el dataset ni los pesos base, por lo que la reproducibilidad completa no esta garantizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-4B |
-| Parametros totales | no disponible (adaptador LoRA; base 4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen3.5-4B) |
-| Tipos de cuantizacion | no disponible (adaptador en safetensors; cuantizacion aplicable al base) |
-| Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen/Qwen3.5-4B |
+| Parametros totales | Modelo base: 4B (aproximado, segun tag `base_model_size: 4B`); adaptador LoRA: no disponible en detalle |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3.5-4B) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Other (licencia personalizada del autor; no especificada en detalle) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere fusion con el modelo base |
+| Rango LoRA | 32 |
+| Alpha LoRA | 64 |
+| Dropout LoRA | 0,05 |
+| Modulos entrenados | k_proj, up_proj, o_proj, q_proj, down_proj, v_proj, gate_proj |
+| Libreria | peft |
+| Tamano del repo | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA con r=64, alpha=128 y dropout=0,1, aplicado sobre los módulos k_proj, up_proj, o_proj, q_proj, down_proj, v_proj y gate_proj del transformer Qwen3.5-4B. El entrenamiento se hizo con SFT en formato chat, 2 épocas, learning rate 2e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,08, weight decay 0,01 y max_grad_norm 1. Se usaron 5 evaluaciones intermedias y batch size máximo. El dataset de entrenamiento contiene 2.837 filas con distribución de dominios dominada por corporate-business (54%), code (12%) y technology (8%), con presencia marginal de legal (4%), académico (4%), ciencia (3%), médico (3%) y el resto por debajo del 2%.
+El adaptador se entrena sobre `Qwen/Qwen3.5-4B`, un transformer decoder-only de 4B de parametros. La adaptacion se realiza mediante LoRA de rango 32 y alpha 64, con dropout 0,05, aplicada sobre los modulos de proyeccion de atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El entrenamiento es SFT con formato de datos de chat, 4 epocas, learning rate 2e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,08, weight decay 0,02, `max_grad_norm` 1 y `train_on_inputs: false` (solo se calcula la perdida sobre las respuestas). Se realizaron 5 evaluaciones intermedias.
 
-No se documenta el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica es la propia del pipeline AutoScientist: generación y adaptación automática de datos de dominio y ajuste LoRA sobre un modelo base pequeño. No se mencionan técnicas de decodificación especulativa, atención lineal ni modos de razonamiento específicos del adaptador.
+El dataset de entrenamiento contiene 2.837 filas de datos adaptados con la siguiente distribucion por dominio: corporate-business (58%), code (14%), writing-editing-communication (7%), legal (4%), medical (4%), technology (4%), science (3%), academic-education (3%), culture (2%), personal-growth (1%), art (1%) y news (1%). Aunque el nombre del adaptador sugiere un foco en reconciliacion financiera india, la distribucion de datos es mayoritariamente de negocio corporativo con una proporcion menor de otros dominios, lo que sugiere un conjunto aumentado y diversificado mas que un dataset puramente financiero.
+
+No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, RLHF/DPO). El pipeline es SFT estandar sobre LoRA, gestionado por AutoScientist, con un job ID y un training experiment ID publicados en la configuracion.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre el dominio financiero, con foco en conciliación de cuentas y datos contables del contexto indio.
-- Razonamiento sobre transacciones y cuadres contables, heredado del base Qwen3.5-4B y ajustado con ejemplos del dataset.
-- Soporte de tool calling y function calling: no documentado en la model card; depende de las capacidades del base.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente.
-- Capacidades multilingües: la model card declara únicamente inglés; no se garantiza cobertura de hindi ni de otras lenguas indias.
-- Capacidades especiales (thinking mode, visión, audio): no documentadas para el adaptador.
+- Generacion de texto en ingles orientada a tareas de negocio corporativo y reconciliacion financiera.
+- Interpretacion y generacion de contenido en el dominio financiero-contable de contexto indio (segun el nombre del adaptador).
+- Capacidad de seguir instrucciones en formato de chat (el entrenamiento usa `data_format: chat`).
+- Razonamiento y generacion de codigo de forma secundaria (14% del dataset de entrenamiento es de dominio code).
+- Soporte de tool calling / function calling: no disponible de forma explicita; depende de las capacidades del modelo base Qwen/Qwen3.5-4B.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la model card.
+- Capacidades multilingues: solo ingles declarado (`language: en`).
+- Capacidades especiales (modo thinking, vision, audio): no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Conciliación bancaria automatizada: el adaptador puede procesar pares de extractos y libros contables en inglés y proponer emparejamientos de asientos, aprovechando el ajuste sobre ejemplos de reconciliación financiera india.
-- Categorización de transacciones contables: clasificar movimientos en cuentas del plan contable a partir de descripciones textuales, usando el sesgo del dataset hacia corporate-business.
-- Extracción de entidades financieras: identificar importes, fechas, contrapartes y referencias en documentos contables en inglés, como paso previo a un pipeline de cuadre.
-- Asistencia a equipos de auditoría: generar borradores de notas de conciliación y explicaciones de discrepancias entre libros y extractos, con revisión humana obligatoria.
-- Prototipado rápido de asistentes financieros internos: al ser un adaptador de 0,4 GB sobre un base de 4B, permite desplegar un asistente especializado con requisitos de hardware modestos.
-- Generación de datos sintéticos de conciliación: usar el adaptador para producir ejemplos etiquetados que alimenten otros entrenamientos o pruebas de pipelines contables.
-- Integración en herramientas de ERP: como componente de sugerencia de asientos y cuadres dentro de flujos de contabilidad, siempre con validación determinista posterior.
+- Reconciliacion de extractos bancarios y libros contables: el adaptador puede recibir pares de transacciones en formato texto y generar emparejamientos o discrepancias, aprovechando su especializacion en el dominio financiero indio y el formato de chat del entrenamiento.
+- Clasificacion de asientos contables: dado un conjunto de movimientos descritos en lenguaje natural, el modelo puede asignar categorias contables o detectar anomalias, util en pipelines de auditoria automatizada.
+- Extraccion estructurada de datos financieros: convertir descripciones de transacciones o facturas en texto a registros estructurados (fecha, importe, contraparte, categoria), usando el modelo como paso previo a un sistema de conciliacion.
+- Asistencia en cierre contable: generar borradores de informes de conciliacion o resumenes de discrepancias para revision humana, reduciendo el trabajo manual en equipos de contabilidad.
+- Generacion de codigo auxiliar para scripts de conciliacion: el 14% del dataset es de dominio code, por lo que el adaptador puede ayudar a redactar scripts de procesamiento de datos financieros (pandas, SQL) en el contexto de la tarea.
+- Atencion al cliente financiera de primer nivel: responder consultas sobre estado de transacciones o discrepancias en un contexto de chat multi-turno, siempre con supervision humana dado el riesgo regulatorio.
+- Prototipado de asistentes financieros verticales: servir como punto de partida para equipos que quieran evaluar la viabilidad de un asistente especializado antes de invertir en un entrenamiento a mayor escala.
 
 ## Benchmarks y rendimiento
 
+La model card reporta una unica metrica de evaluacion: win rate frente al modelo base en el dominio corporate-business.
+
 | Dominio | Win rate vs. modelo base |
 |---|---|
-| corporate-business | 32% |
+| corporate-business | 14% |
 
-El autor solo reporta una win rate del 32% en corporate-business frente al base, lo que indica que el adaptador no mejora al modelo base en ese conjunto según su propia evaluación. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Tampoco se detallan metricas de perdida, exactitud en tareas de reconciliacion ni evaluaciones en el conjunto held-out mas alla del win rate mencionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en safetensors ocupa unos 0,4 GB; el base Qwen3.5-4B en FP16 requiere aproximadamente 8 GB, y en cuantización de 4 bits en torno a 2,5-3 GB. La VRAM total depende de la cuantización elegida para el base.
-- GPU recomendadas: A100, H100 o L40S para despliegue en producción con concurrencia; RTX 4090 o RTX 3090 para desarrollo y pruebas.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y GPUs con 8 GB o más si se cuantiza el base.
-- Opciones de despliegue: transformers + peft (merge_and_unload para inferencia más rápida), vLLM tras fusionar el adaptador, llama.cpp u Ollama si se convierte el modelo fusionado a GGUF, y TGI con soporte de adaptadores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el adaptador en si ocupa ~0,5 GB; el modelo base Qwen/Qwen3.5-4B en precision completa (bf16/fp16) requiere aproximadamente 8-10 GB de VRAM, y en cuantizacion 4-bit puede bajar a 3-4 GB. La fusion del adaptador con el base no anade VRAM significativa en inferencia.
+- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 para inferencia en precision completa; RTX 3090/4080 o GPUs con 8-12 GB para versiones cuantizadas.
+- Cabe en GPU consumer: si, en GPUs con al menos 8 GB de VRAM usando cuantizacion 4-bit o 8-bit del modelo base fusionado.
+- Opciones de despliegue: transformers + peft (fusion con `merge_and_unload`), vLLM (tras fusionar y exportar el modelo), llama.cpp/Ollama (si se convierte el modelo fusionado a GGUF), TGI (tras exportar el modelo fusionado).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dependen del hardware, la cuantizacion y el backend de inferencia.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento comparativos publicados para este adaptador frente a otras alternativas. Se ofrece una comparativa estructural con modelos base de tamano similar y con adaptadores LoRA de dominio financiero genericos.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| adaption_indian_financial_reconciliat (este) | LoRA sobre base 4B | no disponible | win rate 32% vs. base en corporate-business | other | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | referencia del adaptador | según Qwen | Hugging Face |
-| Adaptadores LoRA financieros de la comunidad | variable | variable | no disponible | variable | Hugging Face |
+| adaption_indian_financial_reconciliat (este) | 4B base + LoRA r=32 | No disponible | Win rate 14% vs base en corporate-business | Other | Hugging Face, 29 descargas |
+| Qwen/Qwen3.5-4B (modelo base) | 4B | No disponible | Referencia base | Segun Qwen | Hugging Face |
+| Adaptadores LoRA financieros genericos (p. ej. sobre Llama-3-8B) | 8B base + LoRA | Variable | No disponible | Variable | Hugging Face |
+| Modelos financieros dedicados (p. ej. FinGPT, BloombergGPT) | Variable (7B-50B) | Variable | No disponible en esta ficha | Variable | Hugging Face / papers |
 
-No se dispone de datos públicos de benchmarks comparables con otros adaptadores financieros de la misma categoría en la información proporcionada.
+La comparativa con modelos financieros dedicados no es directa porque este adaptador es un LoRA sobre un modelo generalista de 4B, no un modelo financiero entrenado desde cero. La licencia "other" del adaptador impide confirmar si el uso comercial esta permitido sin consultar al autor.
 
 ## Limitaciones y advertencias
 
-- La win rate del 32% frente al base en corporate-business sugiere que el adaptador puede degradar el rendimiento del modelo base en su propio dominio objetivo.
-- Dataset de entrenamiento pequeño (2.837 filas) y con distribución de dominios muy desequilibrada; el riesgo de sobreajuste y de alucinación en casos fuera de distribución es alto.
-- Solo declara inglés; no cubre hindi ni otras lenguas indias, pese al enfoque "indian" del nombre.
-- Licencia "other" sin texto público: no se puede confirmar el uso comercial; hay que contactar con el autor antes de cualquier despliegue en producción.
-- Sin descargas ni validación de la comunidad; no hay evidencia independiente de calidad.
-- El adaptador hereda los sesgos y limitaciones del base Qwen3.5-4B, incluidos posibles sesgos en datos financieros y contables.
-- En tareas de conciliación financiera, cualquier salida debe validarse con reglas deterministas y revisión humana; el modelo no garantiza exactitud contable.
+- Sesgos conocidos: el dataset de entrenamiento esta dominado por corporate-business (58%), lo que puede sesgar las respuestas hacia ese dominio y degradar el rendimiento en otros ambitos financieros.
+- Riesgo de alucinacion: como todo modelo generativo de 4B, puede inventar cifras, entidades o transacciones, especialmente en tareas de reconciliacion donde la exactitud es critica. Requiere verificacion humana en produccion.
+- Limitaciones de contexto o idioma: solo se declara ingles; no hay soporte documentado para hindi u otros idiomas indios, lo que limita su uso en reconciliacion financiera india real si los documentos estan en idiomas locales.
+- Restricciones de licencia: la licencia es "other" sin detalle publico; no se puede asumir uso comercial sin consultar al autor. Ademas, el uso esta sujeto a la licencia del modelo base Qwen/Qwen3.5-4B.
+- Caveats para produccion: el adaptador no esta fusionado en el repositorio, por lo que el despliegue requiere cargar el modelo base y aplicar `merge_and_unload`; el dataset de entrenamiento no se publica, lo que impide auditar la calidad de los datos; el win rate de 14% frente al base es modesto y solo se reporta en un dominio; no hay evaluaciones de seguridad, sesgo ni robustez frente a entradas adversariales.
+- El nombre del adaptador sugiere un foco en reconciliacion financiera india, pero la distribucion del dataset no es exclusivamente financiera, por lo que la especializacion efectiva puede ser menor de lo que el nombre indica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jay2219/adaption_indian_financial_reconciliat
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Plataforma de entrenamiento: https://adaptionlabs.ai
+- Plataforma Adaption: https://adaptionlabs.ai
+- Libreria PEFT: https://huggingface.co/docs/peft
+- Libreria Transformers: https://huggingface.co/docs/transformers

@@ -2,100 +2,114 @@
 
 ## Resumen
 
-El repositorio `bayazidhs04/semi-autonomous-weeding-robot-models` no contiene un modelo de lenguaje, sino un conjunto de pesos y runtimes optimizados para un robot agrícola semiautónomo de desherbado. Lo publica el autor bayazidhs04 como artefactos oficiales del proyecto "Semi-Autonomous 8-Direction Weeding Rover", un rover equipado con cámara de profundidad 3D ToF Sipeed MaixSense-A075V y una torreta MG996R con cabezal de molienda mecánica y quemador de llama. El objetivo es detectar malas hierbas frente a cultivos y localizarlas en 3D para dirigir la herramienta de eliminación.
+Repositorio de pesos entrenados y exportaciones para edge (ONNX y NCNN) de un sistema de deteccion de malas hierbas y cultivos pensado para un rover agricola semiautonomo de 8 direcciones basado en Raspberry Pi 4, camara de profundidad ToF Sipeed MaixSense-A075V y un controlador ESP32 de motores y torreta. El autor, bayazidhs04 (Bayazid Habib Siddikee), publica dos familias de detectores: modelos YOLO26 (variantes `n` y `s`) entrenados en Kaggle sobre un dataset unificado de 4.020 imagenes con dos clases (`crop` y `weed`), y pesos heredados YOLOv8 (n y s) con 2 y 9 clases agricolas respectivamente.
 
-El artefacto principal es `best.onnx`, un detector YOLOv8s exportado a ONNX Runtime con entrada de 256x320 píxeles y 9 clases agrícolas (maíz, remolacha azucarera, soja, girasol, patata, guisante, judía, calabaza y mala hierba). Según la model card, alcanza 52,4 ms de latencia en CPU y 19,1 FPS, lo que lo hace apto para despliegue en el borde. Se incluyen además dos pesos PyTorch (uno YOLOv8s de 9 clases para entrenamiento/exportación y un YOLOv8n de 2 clases como referencia base) y una comparación con DINOv2 ViT-S/14, que fue descartado por su coste computacional.
+El modelo resuelve la tarea de deteccion de objetos en tiempo casi real sobre hardware de bajo consumo, con el objetivo de que un rover identifique malas hierbas y cultivos en campo y accione una torreta de escarda. La relevancia practica esta en la combinacion de pesos listos para produccion, benchmarks reproducibles de latencia y FPS en CPU x86_64, y evaluacion sobre video real de campo, lo que permite comparar directamente variantes de distinto tamano antes de desplegar en Raspberry Pi 4.
 
-La relevancia es de nicho: no compite en la categoría de modelos fundacionales, sino que sirve como referencia práctica de despliegue de visión por computador en robótica agrícola de bajo coste, con un pipeline que fusiona detección 2D, proyección pinhole sobre profundidad ToF y control de servo en un único motor de inferencia. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y un tamaño de 0,1 GB.
+No es un modelo de lenguaje: es un conjunto de detectores visuales YOLO con licencia MIT, sin datos de parametros totales ni contexto textual publicados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8s (detector CNN de una etapa) exportado a ONNX; YOLOv8n como baseline; DINOv2 ViT-S/14 solo como referencia histórica |
-| Parametros totales | no disponible (el tamaño de pesos es 21,6 MB para `best.onnx` y 21,5 MB para `best.pt`) |
+| Arquitectura | YOLO26 (variantes n y s) y YOLOv8 (n y s) para deteccion de objetos |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye un ONNX sin indicar si está cuantizado; el resto son pesos PyTorch) |
-| Idiomas soportados | no disponible (modelo de visión; las clases están etiquetadas en inglés) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | FP16 en exportacion NCNN; ONNX sin cuantizacion especificada |
+| Idiomas soportados | no aplica (modelo visual; etiquetas en ingles: `crop`, `weed` y 9 clases agricolas) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`best.onnx`) y PyTorch `.pt` (`best.pt`, `smartweeder_best.pt`) |
+| Formato de pesos | PyTorch (`.pt`), ONNX (`.onnx`), NCNN (`_ncnn_model/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo principal es un YOLOv8s de Ultralytics, un detector de objetos de una etapa con backbone CSPDarknet y cabeza de detección anclada, exportado a ONNX Runtime para inferencia en CPU. La entrada del ONNX es de 256x320 píxeles en RGB normalizado a [0,1], con salida en formato tensor de detecciones. Los pesos PyTorch asociados usan entrada de 640x640. El modelo `smartweeder_best.pt` es un YOLOv8n más pequeño (5,9 MB) con solo 2 clases (cultivo y mala hierba), descrito como referencia base.
+Los modelos principales son detectores YOLO26 en dos escalas (`yolo26n` y `yolo26s`), entrenados en un kernel de Kaggle sobre un dataset unificado y deduplicado de 4.020 imagenes con anotaciones de cajas delimitadoras, dividido en 3.407 de entrenamiento, 365 de validacion y 248 de test. Las clases son dos: `0: crop` y `1: weed`. El dataset se construye a partir de dos fuentes de Hugging Face: `vinayakshanawad/weedcrop-image-dataset` y `ravirajsinh45/crop-and-weed-detection-data-with-bounding-boxes`.
 
-La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, más allá de referenciar el dataset `agricultural-crops-and-weeds` de Hugging Face. Tampoco menciona si hubo aumento de datos, balanceo de clases o técnicas de regularización. La innovación técnica destacada no está en el entrenamiento sino en el pipeline de despliegue: se sustituyó una cascada de 4 etapas (YOLOv8 -> EfficientNet -> DINOv2 -> CLIP) por un motor unificado ONNX que realiza detección, localización 3D del tallo (X, Y, Z) mediante proyección pinhole sobre la profundidad ToF, orientación de surco y detección de esquinas en 41-52 ms totales. La model card justifica el descarte de DINOv2 porque requiere 518x518 y 202,6 ms por parche en CPU, lo que con 5 candidatos a mala hierba supondría más de 1 segundo de latencia, y porque no predice cajas delimitadoras.
+En el directorio raiz se conservan pesos heredados de YOLOv8: `best.onnx` (YOLOv8s, entrada 256x320, 9 clases agricolas: Maize, Sugar beet, Soy, Sunflower, Potato, Pea, Bean, Pumpkin, Weed), `best.pt` (YOLOv8s, 640x640, 9 clases) y `smartweeder_best.pt` (YOLOv8n, 640x640, 2 clases `crop` y `weed`). No se detalla en la informacion disponible si hubo aumento de datos, tecnicas de regularizacion o ajuste fino adicional; el entrenamiento se realizo en Kaggle y las exportaciones a ONNX y NCNN se orientan a inferencia en Raspberry Pi 4 con aceleracion ARM NEON.
 
 ## Capacidades
 
-- Detección de objetos en imágenes agrícolas con 9 clases: maíz, remolacha azucarera, soja, girasol, patata, guisante, judía, calabaza y mala hierba.
-- Detección binaria cultivo/mala hierba con el modelo `smartweeder_best.pt` (2 clases).
-- Localización 3D del tallo de la mala hierba (X, Y, Z) combinando la caja delimitadora 2D con el valor de profundidad ToF de la cámara Sipeed MaixSense-A075V.
-- Cálculo del ángulo de guiñada de la torreta (`Turret_Yaw_deg`) en el rango [-35°, +35°] para alimentar el servo ESP32.
-- Orientación de surco y detección de esquinas dentro del mismo motor de inferencia.
-- Inferencia en CPU con ONNX Runtime, sin necesidad de GPU.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
-- No dispone de modo "thinking", visión generativa, audio ni otras capacidades de modelos fundacionales.
+- Deteccion de objetos en imagenes y video con cajas delimitadoras y puntuaciones de confianza.
+- Clasificacion binaria de cultivo frente a mala hierba (modelos YOLO26 y `smartweeder_best.pt`).
+- Clasificacion multiclase de 9 tipos agricolas con los pesos YOLOv8s heredados.
+- Inferencia en edge sobre CPU (ONNX Runtime y NCNN FP16) y en Raspberry Pi 4.
+- Integracion con un rover semiautonomo de 8 direcciones mediante ROS2, camara de profundidad ToF y controlador ESP32 de motores y torreta.
+- Evaluacion sobre video real de campo con metricas de latencia, FPS y detecciones por fotograma.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues de texto, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Desherbado selectivo en campo: el detector identifica la clase `Weed` frente a los 8 cultivos y la torreta dirige el cabezal de molienda o llama hacia las coordenadas 3D calculadas, reduciendo el uso de herbicidas.
-- Control de malezas en hileras de maíz o remolacha: la entrada de 256x320 y los 19,1 FPS permiten procesar el flujo de vídeo de una cámara montada en un rover a velocidad de desplazamiento lenta, con latencia de 52,4 ms por fotograma.
-- Robot de desherbado de bajo coste con ROS2: el ONNX se integra en un nodo ROS2 sobre CPU (por ejemplo, en una Raspberry Pi o Jetson), y la salida de cajas se combina con la profundidad ToF para publicar consignas de servo.
-- Prototipado académico de pipelines de visión agrícola: sirve como referencia reproducible para comparar YOLOv8s frente a YOLOv8n y frente a DINOv2 en términos de latencia y FPS en CPU.
-- Investigación en agricultura de precisión: el conjunto de 9 clases permite evaluar la confusión entre especies de cultivo y malas hierbas en imágenes de campo, sin necesidad de entrenar desde cero.
-- Integración en un sistema de dirección automática de surco: la detección de orientación de surco y esquinas en el mismo motor ONNX permite corregir la trayectoria del rover sin un segundo modelo.
-- Despliegue en hardware embebido sin GPU: el formato ONNX y los 21,6 MB de pesos permiten ejecutar el modelo en dispositivos con poca memoria y sin acelerador dedicado.
+- Escarda selectiva en campo: el rover usa `yolo26n` para localizar malas hierbas en cada fotograma y, combinando la deteccion con la camara de profundidad ToF, estima la posicion y acciona la torreta de escarda sobre la planta objetivo.
+- Navegacion agricola asistida: las detecciones de `crop` y `weed` alimentan la logica de ROS2 para ajustar la trayectoria del rover y evitar danar cultivos mientras se desplaza por la parcela.
+- Monitorizacion de parcelas con Raspberry Pi 4: el modelo NCNN FP16 se ejecuta en el propio rover sin conexion a la nube, registrando detecciones y confidencias para generar mapas de presion de malas hierbas.
+- Clasificacion de cultivos en imagenes multiespecie: los pesos YOLOv8s de 9 clases permiten identificar Maiz, Remolacha, Soja, Girasol, Patata, Guisante, Judia, Calabaza y mala hierba en inventarios fotograficos.
+- Prototipado y validacion en escritorio: los ONNX permiten probar el pipeline completo en CPU x86_64 con ONNX Runtime antes de portar a la Raspberry Pi, con latencias medidas de 84,5 ms para `yolo26n`.
+- Generacion de datasets y etiquetado asistido: el detector puede preanotar nuevas imagenes de campo con cajas de cultivo y mala hierba para reducir el coste de etiquetado manual en futuras iteraciones.
+- Demostracion y telemetria remota: el panel web en Vercel y los videos de prueba permiten supervisar el comportamiento del sistema y comparar variantes `n` frente a `s` en condiciones reales.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son de latencia y FPS en CPU, no de precisión (mAP, recall, etc.). Se reproducen a continuación:
+Resultados en el conjunto de test no visto (`imgsz=640`):
 
-| Modelo | Framework | Entrada | Clases | Tamano | Latencia CPU | FPS en tiempo real | Estado |
-|---|---|---|---|---|---|---|---|
-| `best.onnx` | ONNX Runtime | 256x320 | 9 | 21,6 MB | 52,4 ms | 19,1 | Listo para borde |
-| `best.pt` | PyTorch YOLOv8s | 640x640 | 9 | 21,5 MB | 1209,3 ms | 0,8 | Solo entrenamiento/exportación |
-| `smartweeder_best.pt` | PyTorch YOLOv8n | 640x640 | 2 | 5,9 MB | 375,0 ms | 2,7 | Referencia base |
-| DINOv2 (ViT-S/14) | PyTorch ViT | 518x518 | Extractor de características | 88,2 MB | 202,6 ms/parche | 4,9 | Pipeline legado |
+| Modelo | Precision | Recall | mAP50 | mAP50-95 | Crop mAP50 | Weed Recall | Weed mAP50 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `yolo26n` | 0,7163 | 0,7829 | 0,8049 | 0,4790 | 0,8364 | 0,7459 | 0,7734 |
+| `yolo26s` | 0,7568 | 0,7958 | 0,8244 | 0,4705 | 0,8791 | 0,7384 | 0,7698 |
 
-No se han publicado resultados de benchmarks de precisión (mAP, precisión, recall, F1) en la información disponible.
+Benchmark de runtime homogeneo (640x640, `conf=0.30`, mismas imagenes de test, CPU x86_64):
+
+| Artefacto | Runtime | Media (ms) | Mediana (ms) | P95 (ms) | FPS | Detecciones medias |
+|---|---|---:|---:|---:|---:|---:|
+| `yolo26n_best.onnx` | ONNX Runtime | 84,5 | 76,8 | 114,9 | 11,83 | 5,73 |
+| `weed_detector_ncnn_model/` (`yolo26n`) | NCNN (FP16) | 255,6 | 245,5 | 296,7 | 3,91 | 5,73 |
+| `yolo26s_best.onnx` | ONNX Runtime | 229,1 | 220,0 | 273,9 | 4,37 | 6,80 |
+| `yolo26s_ncnn_model/` (`yolo26s`) | NCNN (FP16) | 593,5 | 643,5 | 702,2 | 1,69 | 6,27 |
+
+Evaluacion sobre video real de campo (848x478 a 30,08 FPS, 1.383 fotogramas, 45,98 s, `conf=0.25`, `imgsz=640`):
+
+| Modelo | Latencia media (CPU) | FPS efectivos | Detecciones de cultivo | Detecciones de mala hierba | Fotogramas con mala hierba | Confianza media de mala hierba |
+|---|---:|---:|---:|---:|---:|---:|
+| `yolo26n_best.pt` | 134,63 ms | 7,43 | 163 (137 fotogramas) | 262 | 261 | 0,457 |
+| `yolo26s_best.pt` | 421,46 ms | 2,37 | 166 (138 fotogramas) | 438 (+67 %) | 394 | 0,386 |
+
+El autor justifica `yolo26n` como opcion provisional por defecto para Raspberry Pi 4 porque obtiene mayor recall de mala hierba (0,7459 frente a 0,7384) y mayor mAP50-95 (0,4790 frente a 0,4705) que `yolo26s`, con una velocidad aproximadamente 2,3 a 2,7 veces superior.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica, el artefacto principal está pensado para CPU. En GPU, el modelo de 21,6 MB ocuparía menos de 1 GB de VRAM, pero no se proporcionan medidas.
-- GPU recomendadas: no se especifican; el diseño está orientado a CPU y a despliegue en el borde.
-- Cabe en GPU de consumo: sí, cualquier GPU con más de 1 GB de VRAM podría ejecutarlo, aunque no es el objetivo declarado.
-- Cabe en hardware embebido: sí, el formato ONNX de 21,6 MB y la latencia de 52,4 ms en CPU sugieren viabilidad en placas tipo Raspberry Pi o Jetson, aunque la model card no indica el hardware exacto de la medición.
-- Opciones de despliegue: ONNX Runtime (proveedor CPU), PyTorch para los `.pt`, e integración con ROS2 según los tags del repositorio.
-- Latencia y throughput: 52,4 ms y 19,1 FPS para `best.onnx` en CPU; 1209,3 ms y 0,8 FPS para `best.pt` en CPU; 375,0 ms y 2,7 FPS para `smartweeder_best.pt` en CPU. No se especifica la CPU utilizada en las mediciones.
+- VRAM estimada: no disponible de forma explicita; los modelos son de deteccion de objetos de escala `n` y `s` y estan pensados para ejecutarse en CPU, no en GPU.
+- GPU recomendadas: no se especifican; el objetivo declarado es Raspberry Pi 4 con CPU ARM y aceleracion NEON.
+- Compatibilidad con GPU de consumo: no es el escenario objetivo, aunque los `.pt` de YOLO pueden ejecutarse en GPU si se dispone de PyTorch y CUDA.
+- Opciones de despliegue: ONNX Runtime, NCNN (FP16), PyTorch/YOLO (Ultralytics) y ROS2 sobre Raspberry Pi 4.
+- Latencia y throughput estimados: en CPU x86_64, `yolo26n_best.onnx` a 11,83 FPS y `yolo26n` NCNN a 3,91 FPS; en video de campo, 7,43 FPS con `yolo26n_best.pt` y 2,37 FPS con `yolo26s_best.pt`. El autor recomienda medir directamente en la Raspberry Pi 4 objetivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Clases | Latencia CPU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `best.onnx` (este repo) | no disponible (21,6 MB) | 256x320 | 9 | 52,4 ms | MIT | Hugging Face |
-| `smartweeder_best.pt` (este repo) | no disponible (5,9 MB) | 640x640 | 2 | 375,0 ms | MIT | Hugging Face |
-| DINOv2 ViT-S/14 | no disponible (88,2 MB) | 518x518 | extractor de características | 202,6 ms/parche | no disponible en la información | Hugging Face (`facebook/dinov2-small`) |
-| YOLOv8s estándar (Ultralytics) | no disponible en la información | 640x640 | 80 (COCO) | no disponible en la información | AGPL-3.0 (Ultralytics) | GitHub / pip |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `yolo26n` (este repo) | no disponible | no aplica | mAP50 0,8049; mAP50-95 0,4790; 11,83 FPS ONNX | MIT | Hugging Face |
+| `yolo26s` (este repo) | no disponible | no aplica | mAP50 0,8244; mAP50-95 0,4705; 4,37 FPS ONNX | MIT | Hugging Face |
+| YOLOv8n `smartweeder_best.pt` (este repo) | no disponible | no aplica | no se publican metricas | MIT | Hugging Face |
+| YOLOv8s `best.pt` / `best.onnx` (este repo) | no disponible | no aplica | no se publican metricas | MIT | Hugging Face |
 
-La comparación con YOLOv8s estándar es relevante porque el modelo de este repositorio es un fine-tuning de esa arquitectura sobre 9 clases agrícolas, pero no se dispone de datos de precisión para comparar rendimiento predictivo. No se han identificado otros modelos comparables específicos de desherbado en la información proporcionada.
+No se aportan comparativas con detectores externos de malas hierbas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier uso en esas categorías es inadecuado.
-- No se publican métricas de precisión (mAP, recall, F1) ni detalles del dataset de entrenamiento, lo que impide evaluar su robustez real en campo.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en noviembre de 2026; no hay evidencia de validación por terceros.
-- La latencia de 52,4 ms está medida en CPU sin especificar el hardware; en placas embebidas de gama baja el rendimiento puede degradarse.
-- El modelo está entrenado para 9 clases concretas de cultivo; la detección de especies no incluidas o de malas hierbas atípicas puede fallar.
-- La localización 3D depende de la calibración de la cámara ToF (pitch de 30°, altura de 200 mm) y de los parámetros intrínsecos; una mala calibración produce consignas de servo erróneas.
-- La licencia MIT permite uso comercial, pero el modelo se apoya en la arquitectura YOLOv8 de Ultralytics, cuya licencia AGPL-3.0 puede imponer obligaciones adicionales según el uso; conviene revisarlo antes de producción.
-- Riesgo de alucinación no aplica en el sentido de modelos generativos, pero sí existe riesgo de falsos positivos y falsos negativos en la detección, con consecuencias físicas (daño al cultivo o a la herramienta).
-- No se especifican sesgos de dataset ni la distribución geográfica o estacional de las imágenes de entrenamiento.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un proyecto reciente y poco validado por la comunidad.
+- El modelo se ha entrenado sobre un dataset de 4.020 imagenes; el rendimiento fuera de las condiciones de iluminacion, especies y camaras del dataset puede degradarse.
+- No se publican metricas para los pesos heredados YOLOv8 (`best.onnx`, `best.pt`, `smartweeder_best.pt`), por lo que su fiabilidad en produccion no esta cuantificada.
+- El despliegue en Raspberry Pi 4 no esta medido en la informacion disponible: los benchmarks son en CPU x86_64 y el autor recomienda validar NCNN y ONNX en el dispositivo objetivo.
+- La licencia MIT permite uso comercial y modificacion, pero no se detallan condiciones adicionales sobre los datasets de origen.
+- Al ser un detector visual, no ofrece razonamiento, generacion de texto ni soporte multilingue; cualquier logica de decision debe implementarse en el sistema que lo rodea.
+- Riesgo de falsos positivos y negativos en campo abierto con oclusiones, malas hierbas solapadas o cultivos en fases tempranas; conviene aplicar umbrales de confianza calibrados y supervision humana en el rover semiautonomo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bayazidhs04/semi-autonomous-weeding-robot-models
-- Repositorio del proyecto en GitHub: https://github.com/BayazidHabibSiddikee/Semi-Autonomous-Weeding-Robot
-- Dataset referenciado: `agricultural-crops-and-weeds` (en Hugging Face, según los tags del repositorio)
-- DINOv2 ViT-S/14 (referencia comparativa): https://huggingface.co/facebook/dinov2-small
+- Repositorio en Hugging Face: https://huggingface.co/bayazidhs04/semi-autonomous-weeding-robot-models
+- Panel web y demo: https://semi-autonomous-weeding-robot.vercel.app/
+- Repositorio GitHub (rama `design`): https://github.com/BayazidHabibSiddikee/Semi-Autonomous-Weeding-Robot/tree/design
+- Kernel de entrenamiento en Kaggle: https://www.kaggle.com/code/bayazidhs/weed-detector-yolo26-pi4-ncnn-training
+- Dataset `vinayakshanawad/weedcrop-image-dataset`: https://huggingface.co/datasets/vinayakshanawad/weedcrop-image-dataset
+- Dataset `ravirajsinh45/crop-and-weed-detection-data-with-bounding-boxes`: https://huggingface.co/datasets/ravirajsinh45/crop-and-weed-detection-data-with-bounding-boxes
+- Videos de prueba: `proof_videos/yolo26n_proof.mp4`, `proof_videos/yolo26s_proof.mp4`, `proof_videos/comparison_yolo26n_vs_yolo26s.mp4`, `proof_videos/hardware_field_demo_2026_11_28.mp4`, `proof_videos/system_screen_recording_2026_11_29.mp4`
+- Metricas JSON de evaluacion: `proof_videos/evaluation_summary.json`

@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/KapiCoder-Mongo-Small-GGUF",
   "created_at": "2026-10-27T08:33:20.000Z",
-  "updated_at": "2026-10-27T08:40:53.000Z",
+  "updated_at": "2026-12-14T17:50:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -33,14 +33,14 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 366,
+  "downloads_30d": 1934,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",
   "storage_bytes": 14206903296,
   "storage_human": "14.2 GB",
   "context_length": 32768,
-  "base_model": "esilva/KapiCoder-Mongo-Small",
+  "base_model": "esilva/KapiCoder-Stream-Mongo",
   "formats": [
     "gguf"
   ],

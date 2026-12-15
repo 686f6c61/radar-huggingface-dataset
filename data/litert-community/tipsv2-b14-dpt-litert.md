@@ -2,97 +2,98 @@
 
 ## Resumen
 
-TIPSv2-B14-DPT-LiteRT es la exportación a LiteRT (TFLite) del modelo `google/tipsv2-b14-dpt`, desarrollado originalmente por Google DeepMind y presentado en CVPR 2026. Se trata de un sistema de visión por computador que combina un backbone ViT-B/14 (TIPSv2, un encoder visión-lenguaje) con tres cabezas DPT que producen, a partir de una única imagen RGB de 448 × 448 píxeles, tres salidas densas simultáneas: profundidad métrica en metros, vectores de normales de superficie y logits de segmentación semántica ADE20K (150 clases).
+TIPSv2-B14-DPT-LiteRT es un paquete de exportaciones en formato LiteRT/TFLite del modelo `google/tipsv2-b14-dpt`, desarrollado por Google DeepMind (presentado en CVPR 2026) y empaquetado por la comunidad `litert-community` para ejecución en dispositivos. Se trata de un backbone de visión-lenguaje ViT-B/14 que, mediante tres cabezas DPT compartidas, produce simultáneamente profundidad métrica en metros, normales de superficie y segmentación semántica ADE20K a partir de una única imagen RGB de 448 × 448 píxeles.
 
-La relevancia de esta ficha radica en su orientación a la inferencia en dispositivo (*on-device*): los pesos se distribuyen en formato TFLite con variantes FP16 y A16W8, pensadas para ejecutarse en GPU y NPU de SoC móviles (Mali, Adreno, Qualcomm, MediaTek) mediante el runtime LiteRT. El repositorio lo mantiene la comunidad `litert-community`, no Google, y la licencia es Apache 2.0.
+El interés de esta ficha radica en que no es un modelo de lenguaje, sino un modelo de percepción visual cuantizado y optimizado para aceleradores móviles (GPU Mali/Adreno y NPU de Qualcomm y MediaTek). El backbone tiene 12 bloques transformer, ancho 768, 12 cabezas de atención y un token de registro, con aproximadamente 86 millones de parámetros en el backbone y 72 millones en las cabezas DPT, lo que suma unos 158 millones de parámetros.
 
-Arquitectónicamente es un transformer de 12 bloques con anchura 768 y 12 cabezas de atención, más un token de registro, con aproximadamente 86 millones de parámetros en el backbone y 72 millones en las cabezas DPT (unos 158 millones en total). No es un modelo generativo de texto: su único propósito es la percepción visual densa de bajo nivel y semántica.
+La relevancia actual es la ejecución on-device de tareas de percepción 3D y segmentación densa con latencias de cientos de milisegundos: en las mediciones publicadas en la model card se reportan 285 ms p50 en Chromium 151 sobre WebGPU con LiteRT.js 2.5.3 en un Apple M4 Max.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-B/14 (TIPSv2) + 3 cabezas DPT (taps en bloques 3, 6, 9 y 12) |
-| Parámetros totales | ~158 M (86 M backbone + 72 M cabezas DPT) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen fija 448 × 448) |
-| Tipos de cuantización | FP16 (GELU tanh y GELU exacta) y A16W8 (pesos INT8, activaciones calibradas de 16 bits) |
-| Idiomas soportados | no disponible (modelo de visión; sin capacidades lingüísticas) |
+| Arquitectura | ViT-B/14 (12 bloques, ancho 768, 12 cabezas, 1 token de registro) + 3 cabezas DPT con taps en bloques 3, 6, 9 y 12 |
+| Parametros totales | ~158 millones (86 M backbone + 72 M cabezas DPT) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada fija de imagen 448 × 448) |
+| Tipos de cuantizacion | FP16 (dos variantes: GELU tanh y GELU exacta/erf), A16W8 (pesos INT8, activaciones calibradas de 16 bits) y A16W8 `_qc` para NPU Qualcomm |
+| Idiomas soportados | no disponible (modelo de visión; la model card no declara idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (`.tflite`); FP16 ~303,6 MiB, A16W8 ~159,6 MiB |
-| Resolución de entrada | 448 × 448, RGB, NCHW, valores en [0, 1] |
-| Salidas | profundidad `[1,1,448,448]`, normales `[1,3,448,448]`, segmentación `[1,150,256,256]` |
-| Firma de entrada | `serving_default`, tensor `args_0`, FLOAT32 |
+| Formato de pesos | TFLite / LiteRT (`.tflite`); ficheros de 303,6 MiB (FP16) y 159,6 MiB (A16W8) |
+| Entrada | `args_0` `[1, 3, 448, 448]`, RGB en NCHW, valores en `[0, 1]`, sin center crop ni normalización mean/std de ImageNet |
+| Salidas | `output_0` `[1, 1, 448, 448]` profundidad en metros; `output_1` `[1, 3, 448, 448]` normales de superficie; `output_2` `[1, 150, 256, 256]` logits de segmentación ADE20K |
+| Firma | `serving_default` con tensores públicos FLOAT32 |
+| Tamano del repositorio | 2,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseño *backbone + cabezas*: un Vision Transformer base con parche 14 × 14, 12 bloques, dimensión 768 y 12 cabezas de atención, más un token de registro. Sobre las activaciones intermedias de los bloques 3, 6, 9 y 12 se conectan tres cabezas DPT independientes que reconstruyen mapas densos a resolución completa mediante operaciones de *upsampling* y fusión multi-escala. La entrada se procesa sin recorte central ni normalización ImageNet: conversión a RGB, redimensionado bilineal directo a 448 × 448 y división por 255.
+El modelo parte de TIPSv2-B/14, un backbone de visión-lenguaje ViT-B/14 de Google DeepMind publicado en CVPR 2026, sobre el que se montan tres cabezas DPT que comparten el mismo tronco y extraen características de los bloques 3, 6, 9 y 12. La cabeza de profundidad predice profundidad métrica en metros (no profundidad relativa), la de normales predice vectores unitarios de superficie y la de segmentación produce 150 clases de ADE20K sobre una rejilla nativa de 256 × 256 que se reescala a 448 × 448 en el postproceso.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada; el modelo base es `google/tipsv2-b14-dpt` y el backbone TIPSv2 se describe como visión-lenguaje, pero esta exportación no incluye componentes de texto. La innovación técnica destacable de esta versión es la exportación a LiteRT con dos variantes de GELU (aproximación tanh para compatibilidad GPU y GELU exacta para Adreno y NPU Qualcomm) y una variante A16W8 con almacenamiento de activaciones sin signo adaptada a la firma de LayerNorm del compilador de Qualcomm.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO; la model card no los detalla. La innovación técnica destacable de este repositorio no está en el entrenamiento, sino en la cadena de exportación y cuantización: exportaciones LiteRT con cuantización estática de activaciones (A16W8), variantes específicas para compiladores de NPU de Qualcomm (con almacenamiento de activaciones sin signo para preservar los valores reales calibrados) y de MediaTek (NeuroPilot 8), y dos formulaciones de GELU (tanh y exacta) para adaptarse a las limitaciones de los kernels de acelerador. Los ficheros son entradas de compilador, no binarios de proveedor ya empaquetados.
 
 ## Capacidades
 
-- Estimación de profundidad métrica en metros a partir de una imagen RGB.
-- Predicción de normales de superficie como vectores unitarios por píxel.
-- Segmentación semántica densa con 150 clases del dataset ADE20K.
-- Inferencia multi-tarea en una sola pasada: las tres salidas se obtienen del mismo forward.
-- Ejecución en GPU móvil (Mali, Adreno) y NPU (Qualcomm con QAIRT 2.50, MediaTek con NeuroPilot 8).
-- Ejecución en navegador mediante LiteRT.js y WebGPU (medición reportada: 285 ms p50 en Chromium 151 sobre M4 Max).
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües.
+- Estimación de profundidad métrica densa en metros a resolución 448 × 448.
+- Estimación de normales de superficie (vectores unitarios de 3 componentes) a 448 × 448.
+- Segmentación semántica densa con 150 clases del conjunto ADE20K.
+- Inferencia multi-tarea en una sola pasada: las tres salidas se obtienen de un único backbone compartido.
+- Ejecución on-device en Android mediante LiteRT `CompiledModel` con aceleradores GPU (Mali, Adreno) y NPU (Qualcomm, MediaTek).
+- Ejecución en navegador vía LiteRT.js con WebGPU.
+- Inferencia en Python mediante la API `CompiledModel` de `ai_edge_litert`.
+- No incluye generación de texto, tool calling, capacidades de agente ni razonamiento multi-paso: es exclusivamente un modelo de percepción visual.
 
 ## Casos de uso
 
-- Reconstrucción 3D y escaneo móvil: la profundidad métrica y las normales por píxel permiten generar mallas o nubes de puntos directamente en el dispositivo, sin enviar imágenes a la nube, lo que resulta adecuado para aplicaciones de fotogrametría casual o realidad aumentada.
-- Realidad aumentada en Android: la segmentación ADE20K identifica suelo, paredes, cielo y mobiliario, y las normales permiten alinear la iluminación virtual con la geometría real; la latencia de cientos de milisegundos encaja en la colocación de objetos, no en seguimiento por fotograma.
-- Segmentación semántica de escenas interiores: útil en herramientas de edición fotográfica (sustitución de cielo, suelo o paredes) o en pipelines de anotación automática de datasets de interior.
-- Detección de obstáculos en robótica ligera o drones: la profundidad métrica con una sola cámara RGB sustituye a sensores de profundidad dedicados en plataformas con restricciones de peso y consumo.
-- Accesibilidad: generación de descripciones de estructura de escena (planos de suelo, obstáculos, distribución de superficies) para asistentes de navegación en interiores.
-- Procesamiento de imágenes en el borde para privacidad: al ejecutarse en NPU local, las imágenes no abandonan el dispositivo, lo que facilita el cumplimiento en aplicaciones sanitarias o de domótica.
-- Preprocesado en pipelines de visión: las normales y la profundidad pueden alimentar etapas posteriores (reiluminación, *relighting*, *novel view synthesis*) en herramientas de creación de contenido.
+- Escaneo 3D con el móvil: el modelo produce profundidad métrica en metros y normales de superficie por fotograma, lo que permite reconstrucción de malla o nube de puntos en tiempo real sin enviar imágenes a la nube.
+- Realidad aumentada: insertar objetos virtuales con oclusión correcta usando el mapa de profundidad y las normales para alinear la iluminación y la orientación de los objetos sintéticos.
+- Segmentación semántica en dispositivos: clasificar píxeles en 150 categorías ADE20K para edición fotográfica, recorte automático o análisis de escenas en aplicaciones de cámara.
+- Robótica móvil y navegación indoor: estimar distancia a obstáculos y orientación de superficies en un robot con NPU integrada, con latencias compatibles con bucles de control de baja frecuencia.
+- Automoción y asistencia a la conducción en el borde: detección de superficies transitables y geometría de la escena sin depender de conectividad.
+- Procesamiento por lotes en servidor con LiteRT en Python: extraer profundidad, normales y máscaras de segmentación de un catálogo de imágenes para etiquetado automático o generación de datos sintéticos.
+- Verificación de calidad en inspección industrial: usar las normales de superficie para detectar abolladuras o irregularidades geométricas en piezas fotografiadas con un dispositivo móvil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (métricas de error de profundidad como RMSE o δ1, mIoU de segmentación) en la información disponible. El único dato de rendimiento reportado es una medición de latencia en dispositivo: 285 ms p50 en Chromium 151 con LiteRT.js 2.5.3 y WebGPU sobre un Apple M4 Max, con la advertencia de que la salida difiere de la de CPU (diferencia relativa máxima 2,3e+10, lo que sugiere inestabilidad numérica en algún canal, probablemente en la profundidad).
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una medición de latencia en dispositivo: 285 ms p50 en Chromium 151 sobre WebGPU con LiteRT.js 2.5.3 en un Apple M4 Max, con la advertencia de que la salida difiere de la ejecución en CPU (diferencia relativa máxima reportada de 2,3e+10).
 
 ## Requisitos de hardware
 
-- Almacenamiento: 303,6 MiB para FP16 y 159,6 MiB para A16W8; el tamaño de fichero no refleja el pico de memoria en ejecución.
-- Memoria en ejecución: no disponible de forma explícita; con ~158 M de parámetros en FP16 el peso ocupa unos 316 MB, más activaciones de las cabezas DPT a 448 × 448.
-- GPU móviles verificadas: Mali y Adreno (variante FP16 con GELU tanh); Adreno con GELU exacta.
-- NPU verificadas: Qualcomm (QAIRT 2.50, ruta A16W8 con el fichero `_qc`) y MediaTek (NeuroPilot 8, compilación A16W8).
-- No cabe en GPUs de consumo de gama baja por el tamaño de pesos, pero sí en cualquier GPU de escritorio con 4 GB o más de VRAM para la variante FP16.
-- Despliegue: LiteRT `CompiledModel` (Kotlin/Android y Python vía `ai_edge_litert`), LiteRT.js con WebGPU en navegador, y la herramienta C++ `run_model` con `--accelerator=npu`.
-- Latencia: 285 ms p50 en M4 Max con WebGPU; no se reportan cifras para SoC móviles.
-- Advertencia de compatibilidad: las mediciones con NPU Qualcomm y MediaTek usan compilaciones de LiteRT parcheadas localmente, no paquetes publicados sin modificar.
+- VRAM/almacenamiento: los ficheros pesan 303,6 MiB (FP16) y 159,6 MiB (A16W8). El tamaño de fichero describe almacenamiento, no memoria pico en tiempo de ejecución ni velocidad de inferencia.
+- GPU recomendadas: Mali y Adreno para las variantes FP16 (la variante con GELU exacta está probada en Adreno); aceleradores NPU de Qualcomm (QAIRT 2.50) y MediaTek (NeuroPilot 8) para las variantes A16W8.
+- Cabe en GPU de consumo: sí, en cualquier GPU de móvil o de escritorio con soporte LiteRT/WebGPU; el modelo está pensado para hardware de borde, no para GPUs de centro de datos.
+- Opciones de despliegue: LiteRT `CompiledModel` en Android (Kotlin) con `Accelerator.GPU` o `Accelerator.NPU`, LiteRT.js con WebGPU en navegador, API Python `ai_edge_litert.compiled_model.CompiledModel`, y la herramienta C++ `run_model` con `--accelerator=npu` y `--dispatch_library_dir`.
+- Nota sobre NPU: el fichero `_qc` requiere compilación para NPU y no admite fallback a CPU en LiteRT. Las mediciones de MediaTek y las FP16 de Qualcomm usaron una build de LiteRT parcheada localmente, por lo que no garantizan compatibilidad con paquetes de compilador sin modificar.
+- Latencia: 285 ms p50 en M4 Max con WebGPU (Chromium 151, LiteRT.js 2.5.3). No se reportan cifras de throughput para móviles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TIPSv2-B14-DPT-LiteRT | ~158 M | Profundidad + normales + segmentación | Imagen 448 × 448 | Apache 2.0 | Hugging Face (litert-community) |
-| Depth Anything V2 (ViT-S/B) | ~25-98 M | Solo profundidad (relativa/métrica en variantes) | Imagen variable | Apache 2.0 / CC BY-NC según variante | Hugging Face |
-| MiDaS DPT-Hybrid | ~123 M | Solo profundidad relativa | Imagen variable | MIT | Hugging Face, torch.hub |
-| ZoeDepth | ~345 M | Profundidad métrica | Imagen variable | MIT | Hugging Face |
+| TIPSv2-B14-DPT-LiteRT | ~158 M (86 M backbone + 72 M DPT) | Imagen 448 × 448 | Profundidad métrica, normales, segmentación ADE20K | Apache 2.0 | LiteRT/TFLite en Hugging Face |
+| google/tipsv2-b14-dpt | ~158 M | Imagen 448 × 448 | Las mismas tres tareas | Apache 2.0 | Pesos originales en PyTorch |
+| litert-community/TIPSv2-B14-LiteRT | ~86 M (solo backbone) | Imagen 448 × 448 | Embeddings de imagen, sin cabezas DPT | Apache 2.0 | LiteRT/TFLite en Hugging Face |
+| Depth Anything / MiDaS (referencia de profundidad monocular) | no disponible en la información proporcionada | no disponible | Profundidad relativa (no métrica) | no disponible | no disponible |
 
-La ventaja diferencial de TIPSv2-B14-DPT-LiteRT frente a estas alternativas es la salida multi-tarea (tres mapas densos en un solo forward) y el empaquetado TFLite con rutas verificadas para NPU móvil; su desventaja es la ausencia de métricas públicas de precisión y la dependencia de compiladores de fabricante. Los datos de los modelos comparados provienen de conocimiento general y no de la información proporcionada, por lo que deben verificarse en sus respectivas model cards.
+La comparación con Depth Anything o MiDaS no puede cuantificarse con los datos disponibles: la información proporcionada no incluye sus especificaciones ni resultados de benchmarks frente a TIPSv2.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de calidad (RMSE de profundidad, mIoU de segmentación) en la información disponible; no es posible evaluar su precisión frente a alternativas sin medirla.
-- La medición en WebGPU reporta una diferencia relativa máxima de 2,3e+10 frente a CPU, indicio de inestabilidad numérica en al menos una salida; conviene validar la profundidad antes de usarla en producción.
-- La variante `_qc` (A16W8 para Qualcomm) requiere compilación para NPU y no admite *fallback* a CPU en LiteRT.
-- El uso de NPU exige el compilador y runtime del fabricante; los resultados reportados usan compilaciones de LiteRT parcheadas, no paquetes oficiales sin modificar.
-- La resolución de entrada está fijada en 448 × 448; cambiar la resolución de salida requiere redimensionar logits antes del argmax y renormalizar las normales, lo que puede degradar la coherencia geométrica.
-- El modelo no genera texto ni comprende lenguaje: no debe presentarse como un modelo visión-lenguaje pese al origen del backbone TIPSv2.
-- Licencia Apache 2.0 permite uso comercial, pero el mantenimiento corre a cargo de la comunidad y no de Google; no hay garantías de soporte.
-- Riesgo de sesgo heredado del dataset ADE20K (escenas interiores y exteriores de ciertas regiones) y de los datasets de profundidad empleados en el entrenamiento original, no detallados aquí.
+- Modelo de percepción visual: no genera texto, no soporta tool calling ni razonamiento multi-paso. No debe evaluarse como un LLM.
+- La salida en WebGPU difiere de la de CPU (diferencia relativa máxima reportada de 2,3e+10), lo que indica que la precisión numérica depende fuertemente del acelerador y del backend.
+- El fichero `_qc` no soporta fallback a CPU en LiteRT y exige compilación para NPU; sin el compilador y runtime de proveedor adecuados no es utilizable.
+- Las rutas de NPU de MediaTek y las FP16 de Qualcomm se midieron con una build de LiteRT parcheada localmente; la compatibilidad con paquetes de compilador oficiales sin modificar no está establecida y debe reverificarse al cambiar de SDK o runtime.
+- El tamaño de fichero no es indicativo de memoria pico en ejecución ni de velocidad; no debe usarse para planificar presupuesto de memoria en producción.
+- El postproceso es responsabilidad del integrador: hay que hacer `argmax` sobre los 150 canales de los logits de segmentación en el host (o reescalar antes los logits a 448 × 448, con un 99,96 % de acuerdo entre ambos métodos) y renormalizar los vectores de normales tras cualquier reescalado.
+- El preprocesado es estricto: RGB, resize directo a 448 × 448 con interpolación bilineal de PIL, división por 255 y transposición a NCHW, sin center crop ni normalización mean/std de ImageNet. Cualquier desviación degrada las salidas.
+- La model card no documenta sesgos, dominios de fallo ni cobertura geográfica o demográfica del entrenamiento; no hay información sobre el dataset de entrenamiento ni sobre evaluación en condiciones fuera de distribución.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones estándar de atribución y aviso de licencia. No se declaran restricciones adicionales de uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/TIPSv2-B14-DPT-LiteRT
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/TIPSv2-B14-DPT-LiteRT
 - Modelo base: https://huggingface.co/google/tipsv2-b14-dpt
 - Backbone TIPSv2: https://huggingface.co/google/tipsv2-b14
-- Encoder de imagen sin cabezas DPT: https://huggingface.co/litert-community/TIPSv2-B14-LiteRT
-- Registro de medición edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/tipsv2-b14-dpt/CARD.md
-- Receta de despliegue en NPU: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-npu.md
-- Receta de despliegue en GPU: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-gpu.md
+- Exportación LiteRT del encoder de imagen: https://huggingface.co/litert-community/TIPSv2-B14-LiteRT
+- Ficha de medición edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/tipsv2-b14-dpt/CARD.md
+- Receta para NPU en Android: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-npu.md
+- Receta para GPU en Android: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-gpu.md

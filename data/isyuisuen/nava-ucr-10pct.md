@@ -2,47 +2,49 @@
 
 ## Resumen
 
-NaVa-UCR-10pct es un modelo publicado en Hugging Face por el usuario isyuisuen bajo licencia MIT. El repositorio no incluye una model card descriptiva: el README se limita a declarar la licencia, sin informacion sobre arquitectura, tamano, datos de entrenamiento ni capacidades. El nombre sugiere un modelo derivado de la familia NaVa con un ajuste o recorte al 10 % (posiblemente un subconjunto de datos o de pesos), pero esta interpretacion no esta confirmada por el autor.
+NaVa-UCR-10pct es un repositorio de pesos publicados por el usuario isyuisuen que contiene clasificadores de series temporales entrenados con el metodo NaVa (Natural and Valid Perturbation), un enfoque de aprendizaje semi-supervisado. El paquete agrupa 106 conjuntos de datos del benchmark UCR, con un modelo por fold del protocolo de validacion cruzada de 5 pliegues, almacenados como ficheros PyTorch `state_dict` (`<dataset>/fold<k>.pt`, k = 0 a 4). Cada fichero corresponde a un backbone `nava.backbones.FCN` (fully convolutional network) con la configuracion especifica del dataset (por ejemplo, 2 clases para GunPoint).
 
-En el momento de la consulta el modelo acumula 0 descargas y 0 likes, y no tiene pipeline declarado en la plataforma. No se dispone de informacion sobre licencia mas alla de la etiqueta MIT, ni sobre idiomas soportados, formato de pesos o requisitos de inferencia.
+El modelo resuelve el problema de clasificacion de series temporales cuando solo una fraccion pequena de las series de entrenamiento esta etiquetada (el 10% en esta variante), un escenario habitual en dominios como sensores industriales, monitorizacion biomedica o telemetria donde etiquetar es costoso. La relevancia actual reside en que permite reproducir resultados del benchmark UCR con un protocolo de evaluacion estandarizado y pesos listos para cargar en PyTorch, sin necesidad de reentrenar.
 
-Dada la ausencia total de documentacion tecnica y de resultados publicados, esta ficha recoge unicamente los metadatos verificables del repositorio e indica explicitamente como "no disponible" cualquier dato que el autor no haya facilitado. Cualquier evaluacion de rendimiento, calidad o idoneidad para produccion requeriria inspeccionar los archivos del repositorio y ejecutar pruebas propias.
+El repositorio ocupa aproximadamente 0,6 GB y se distribuye bajo licencia MIT. No incluye pipeline de Hugging Face ni informacion de idiomas, ya que no es un modelo de lenguaje sino un conjunto de clasificadores numericos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | FCN (fully convolutional network) definida en `nava.backbones.FCN` |
+| Parametros totales | no disponible (depende del dataset; el repo pesa 0,6 GB en total para 106 datasets x 5 folds) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de longitud fija por serie temporal, no aplica contexto) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en precision nativa, sin cuantizacion publicada) |
+| Idiomas soportados | no disponible (datos numericos, no texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch `state_dict` (`.pt`), un fichero por dataset y fold |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El sufijo "10pct" del nombre podria indicar un entrenamiento o ajuste sobre el 10 % de un corpus o de un conjunto de pesos, pero el autor no lo aclara en la model card.
+La arquitectura es una FCN (fully convolutional network) implementada en el modulo `nava.backbones.FCN`, con parametros de entrada `in_channels` y `n_classes` adaptados a cada dataset del benchmark UCR. El entrenamiento sigue el metodo NaVa (Natural and Valid Perturbation), que combina perturbaciones naturales y validas sobre las series temporales para explotar datos no etiquetados en regimen semi-supervisado. En esta variante concreta, solo el 10% de las series de entrenamiento estan etiquetadas, y se entrena un modelo independiente por cada fold del protocolo de 5 pliegues sobre los 106 datasets UCR.
 
-Tampoco hay documentacion sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, destilacion, etc.) ni sobre el proceso de tokenizacion. La unica informacion verificable es la etiqueta de licencia MIT y la region declarada (US).
+No se proporcionan en la informacion disponible detalles sobre el numero de tokens o epocas, la composicion exacta de las perturbaciones, ni si se emplearon tecnicas adicionales como aumento de datos supervisado o regularizacion especifica. La innovacion tecnica destacable es el propio esquema NaVa de perturbacion para aprendizaje semi-supervisado en series temporales, junto con la publicacion de pesos por fold que facilita la reproducibilidad del benchmark.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes o razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo de razonamiento (thinking), vision ni audio.
+- Clasificacion de series temporales univariadas o multivariadas segun el dataset (el ejemplo de la model card usa `in_channels=1` para GunPoint).
+- Aprendizaje semi-supervisado: los modelos estan entrenados con solo el 10% de las series etiquetadas por dataset.
+- Evaluacion reproducible sobre 106 datasets del benchmark UCR con protocolo de 5 folds.
+- Carga directa en PyTorch mediante `torch.load` y `load_state_dict` sobre `nava.backbones.FCN`.
+- Inferencia en CPU o GPU (el ejemplo usa `map_location="cpu"`).
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Evaluacion experimental en investigación: el modelo puede descargarse y probarse en un entorno controlado para determinar sus capacidades reales, dado que no hay documentacion que las describa.
-- Pruebas de integracion en pipelines propios: al tener licencia MIT, es posible incorporarlo a prototipos internos y medir latencia y calidad antes de decidir su adopcion.
-- Comparacion de variantes: si el sufijo "10pct" indica una version reducida de un modelo mayor, puede servir para estudiar el efecto de dicha reduccion en tareas concretas, siempre que se disponga del modelo base para contrastar.
-- Fine-tuning posterior: la licencia permisiva permite ajustarlo con datos propios, aunque antes seria necesario inspeccionar los archivos del repositorio para conocer el formato y el tamano real.
-- Docencia y experimentacion con modelos pequeños: util como ejemplo practico en cursos sobre despliegue de modelos open source, con la advertencia de que su comportamiento no esta caracterizado.
-- No se recomienda su uso en produccion ni en aplicaciones orientadas a usuarios finales sin una evaluacion previa exhaustiva, dada la ausencia de documentacion y de benchmarks.
+- Clasificacion de senales de sensores industriales: se puede cargar el `state_dict` correspondiente al dataset o dominio mas cercano y adaptar la FCN para detectar patrones de fallo o estados operativos con pocas etiquetas disponibles, aprovechando el regimen semi-supervisado del 10%.
+- Monitorizacion biomedica (ECG, EEG, acelerometria): los modelos entrenados sobre datasets UCR de series temporales sirven como punto de partida para clasificar segmentos con etiquetado escaso, reduciendo el coste de anotacion clinica.
+- Reproduccion de resultados academicos: el repositorio permite ejecutar `python scripts/evaluate.py --dataset GunPoint` con los splits oficiales del code repository y comparar directamente con la literatura de clasificacion de series temporales.
+- Benchmarking de metodos semi-supervisados: al publicar pesos por fold para 106 datasets, se puede usar como linea base frente a nuevos metodos de aprendizaje semi-supervisado en series temporales.
+- Prototipado rapido en PyTorch: la carga de un `state_dict` con `weights_only=True` y `model.eval()` permite integrar el clasificador en pipelines de inferencia sin reentrenamiento.
+- Deteccion de anomalias en telemetria: reutilizando un backbone FCN preentrenado sobre un dataset UCR afine, se puede construir un clasificador binario de comportamiento normal/anomalo con un conjunto etiquetado minimo.
+- Docencia y experimentacion: el paquete es util para ilustrar el flujo completo de un benchmark semi-supervisado (splits, folds, carga de pesos y evaluacion) en cursos de machine learning.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano real del modelo, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; habria que inspeccionar los archivos del repositorio para determinar si los pesos estan en safetensors, GGUF u otro formato compatible con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma exacta; al tratarse de FCN pequenas sobre series temporales, la huella por modelo es muy reducida (el repositorio completo de 106 datasets x 5 folds ocupa 0,6 GB, lo que sugiere modelos del orden de megabytes cada uno).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien es viable la inferencia en CPU, como muestra el ejemplo de la model card con `map_location="cpu"`.
+- Cabe en GPU consumer: si, con margen amplio, dado el tamano reducido de cada FCN.
+- Opciones de despliegue: PyTorch nativo (`torch.load` + `load_state_dict`), integracion en scripts con `scripts/evaluate.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamano, la arquitectura ni el rendimiento del modelo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NaVa-UCR-10pct | FCN semi-supervisada para series temporales | no disponible (repo 0,6 GB para 106x5 modelos) | no aplica | no disponible | MIT | Hugging Face (isyuisuen/NaVa-UCR-10pct) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre arquitectura, entrenamiento ni evaluacion.
-- Riesgo elevado de comportamiento impredecible: sin benchmarks ni documentacion, no se puede garantizar calidad, coherencia ni seguridad en las respuestas.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos de genero, idioma, cultura o dominio.
-- Riesgo de alucinacion no caracterizado.
-- Idiomas soportados no declarados; no se puede asumir un buen rendimiento en castellano.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene conservar el aviso de copyright original.
-- Repositorio sin descargas ni validacion por parte de la comunidad: no hay evidencia externa de que el modelo funcione segun lo esperado.
-- Antes de cualquier uso en produccion, es imprescindible inspeccionar los archivos del repositorio, verificar el formato de pesos y ejecutar una bateria de pruebas propia.
+- Sesgos conocidos: no disponible; al entrenarse sobre los 106 datasets UCR, el comportamiento puede degradarse fuera de las distribuciones cubiertas por ese benchmark.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de clasificacion erronea cuando la serie de entrada se aleja de la distribucion de entrenamiento.
+- Limitaciones de contexto o idioma: no aplica; los modelos trabajan con series temporales numericas de longitud fija por dataset y no procesan texto.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con la obligacion habitual de conservar el aviso de copyright y la licencia.
+- Caveats para produccion: los pesos estan entrenados con solo el 10% de etiquetas, por lo que su rendimiento puede ser inferior al de modelos totalmente supervisados; cada fichero `fold<k>.pt` corresponde a un dataset y fold concretos, y hay que seleccionar el correcto; no se publican metricas de rendimiento en la model card, por lo que conviene validar antes de desplegar; el repositorio no incluye pipeline de Hugging Face ni informacion de idiomas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/isyuisuen/NaVa-UCR-10pct
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Code repository de NaVa: no disponible como URL en la informacion proporcionada (la model card lo menciona como "NaVa code repository" sin enlace)
+- Paper: no disponible
+- Blog o demo: no disponible

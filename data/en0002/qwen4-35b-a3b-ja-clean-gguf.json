@@ -5,19 +5,21 @@
   "author": "en0002",
   "url": "https://huggingface.co/en0002/Qwen4-35B-A3B-ja-clean-GGUF",
   "created_at": "2026-12-08T14:18:22.000Z",
-  "updated_at": "2026-12-13T21:57:33.000Z",
+  "updated_at": "2026-12-15T11:17:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": null,
   "languages": [
     "ja"
   ],
   "tags": [
     "gguf",
-    "llama-cpp",
+    "llama.cpp",
     "qwen4",
     "moe",
+    "japanese",
+    "text-generation",
     "ja",
     "base_model:satost112/Qwen4-35B-A3B-ja-clean",
     "base_model:quantized:satost112/Qwen4-35B-A3B-ja-clean",
@@ -28,7 +30,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 33906,
+  "downloads_30d": 36734,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

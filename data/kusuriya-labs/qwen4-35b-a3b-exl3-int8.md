@@ -2,104 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-INT8 es un repositorio de cuantizacion del modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) desarrollado por el equipo Qwen de Alibaba. Este repositorio, publicado por kusuriya-labs, no contiene pesos en formato estandar sino pesos cuantizados en formato EXL3-INT8 y tablas PLE (Per-Layer Embedding / N-gram) para el motor de inferencia `shelf`, una implementacion propia orientada a GPUs AMD ROCm.
+Qwen4-35B-A3B-EXL3-INT8 es un repositorio de cuantizaciones de terceros del modelo Qwen/Qwen4-35B-A3B, publicado por kusuriya-labs. No es un modelo nuevo, sino un paquete de pesos cuantizados en formato EXL3-INT8 (identificador `mul1 = 0x00DCD12D`) junto con tablas PLE (Per-Layer Embedding / N-gram embedding) complementarias, todo distribuido en ramas de Git seleccionables mediante `--revision`.
 
-El modelo base combina una arquitectura MoE con 35 mil millones de parametros totales y 3 mil millones activos por token, e incorpora capacidades multimodales de entrada imagen-texto. La cuantizacion aqui presentada ofrece tres niveles de precision (4, 5 y 6 bits por peso) que reducen el peso del cuerpo del modelo a entre 18,35 y 26,12 GiB, ademas de tablas N-gram complementarias de 4, 6 y 8 bits.
+El modelo base es un MoE de 35B de parametros totales con 3B activos, con capacidad image-text-to-text y soporte de ingles y japones. La cuantizacion se orienta al motor `shelf` de kusuriya-labs y al hardware AMD ROCm (en concreto una Radeon AI PRO R9700 de 32 GB), con perfiles de 4, 5 y 6 bits por peso y tablas N-gram de 4, 6 y 8 bits.
 
-La relevancia de este repositorio es doble: por un lado permite ejecutar un modelo MoE multimodal de 35B en una unica GPU de consumo profesional con 32 GB (AMD Radeon AI PRO R9700), y por otro documenta con detalle metricas de fidelidad (KLD, PPL, coincidencia top-1) frente a la referencia BF16, algo poco habitual en cuantizaciones comunitarias. Es importante senalar que estos pesos no son cargables por Transformers, vLLM ni ExLlamaV3 estandar.
+Su relevancia es practica: permite ejecutar un MoE multimodal de 35B en una unica GPU de 32 GB con margen de KV cache, algo inviable en BF16. La contrapartida es que los pesos no son cargables por Transformers, vLLM ni ExLlamaV3 upstream, por lo que su uso queda restringido al runtime `shelf`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal con MTP (multi-token prediction) |
-| Parametros totales | 35 mil millones (modelo base) |
-| Parametros activos | 3 mil millones (modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3-INT8 con variantes 4 bpw, 5 bpw y 6 bpw; tablas PLE en ngram-q v1 (4, 6 y 8 bits) |
+| Arquitectura | MoE (mezcla de expertos) con atencion hibrida: GDN, MoE y QSA; incluye MTP draft head |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada (se citan mediciones a 2K, 16K y 64K) |
+| Tipos de cuantizacion | EXL3-INT8 a 4 bpw, 5 bpw y 6 bpw; tablas PLE `ngram-q` v1 en 4, 6 y 8 bits; drafter FP8 E4M3 |
 | Idiomas soportados | Ingles (en), japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | EXL3-INT8 (`mul1 = 0x00DCD12D`) y `ngram-q` v1 para `shelf`; no compatible con safetensors estandar, GGUF, Transformers, vLLM ni ExLlamaV3 |
+| Formato de pesos | EXL3-INT8 y `ngram-q` v1 para `shelf` (no safetensors estandar, no GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35B parametros totales y 3B activos, con capacidad multimodal de entrada imagen-texto. La model card del repositorio de cuantizacion menciona componentes GDN, MoE y QSA (atención con proyecciones q/k/v/o), asi como una cabeza MTP (multi-token prediction) que actua como draft head para decodificacion especulativa. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO, ya que la model card del repositorio cuantizado no los detalla.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35B de parametros totales y 3B activos, con atencion hibrida que combina capas GDN (probablemente Gated Delta Network), capas MoE y capas QSA, ademas de un cabezal MTP (Multi-Token Prediction) para decodificacion especulativa. La cuantizacion de kusuriya-labs mantiene el MTP fijado en 4 bpw en las tres variantes (`4bpw`, `5bpw`, `6bpw`), con `embed_tokens` en `Int8W32` y LM head y vision en 6 bpw.
 
-La innovacion tecnica principal de este repositorio es el esquema de cuantizacion EXL3-INT8 combinado con tablas PLE (Per-Layer Embedding / N-gram). El cuerpo se cuantiza de forma mixta: en la variante 4 bpw el tronco principal usa 4 bits con capas QSA `k/v/o_proj` a 6 bpw, `q_proj` y `shared_expert` a 5 bpw (media de 4,015 bpw), LM head y vision a 6 bpw, y MTP fijo a 4 bpw en las tres variantes. `embed_tokens` usa `Int8W32` y el esquema Hybrid-HC mantiene las capas L0-L19 en F16 y L20-L39 en Int8W32. Las tablas PLE usan cuantizacion Lloyd-Max por filas (4 bits), block quant de grupo 32 (6 bits) o cuantizacion por filas (8 bits), con 16 cabezas de 128 dimensiones y 160.003.086 filas.
+En la variante `4bpw` la asignacion por capa es heterogenea: tronco a 4 bpw, 10 capas QSA con `k/v/o_proj` a 6 bpw, `q_proj` y `shared_expert` a 5 bpw, resultando en una media de 4.015 bpw. Las variantes `5bpw` y `6bpw` aplican 5 o 6 bpw de forma uniforme a GDN, MoE y QSA. La atencion KV usa un esquema hibrido `rotg4:k4v4` con capas L0-L19 en F16 y L20-L39 en `Int8W32`.
+
+Las tablas PLE son embeddings N-gram de 16 cabezas x 128 dimensiones con 160.003.086 filas, cuantizadas con Lloyd-Max de 4 bits (ngram4), cuantizacion por bloques de 6 bits con `group_size=32` (ngram6) o cuantizacion por fila de 8 bits (ngram8). El repositorio incluye ademas un drafter DFlash2 en FP8 E4M3 derivado de incoai/Qwen4-35B-A3B-DFlash2. No se detallan datos de entrenamiento del modelo base ni del proceso de cuantizacion (calibracion, dataset, numero de tokens).
 
 ## Capacidades
 
 - Generacion de texto y razonamiento en ingles y japones.
-- Procesamiento de entrada imagen-texto (pipeline `image-text-to-text`), heredado del modelo base multimodal.
-- Decodificacion especulativa mediante cabeza MTP, con aceleracion medida en modo MTP k=2 + ngram.
-- Soporte de tablas N-gram externas (ngram4, ngram6, ngram8) que actuan como memoria de embeddings por capa.
-- Capacidades de codigo y matematicas: no confirmadas explicitamente en la informacion disponible, aunque plausibles en un modelo Qwen de esta generacion.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking (etiquetas think): no disponible en la informacion proporcionada.
+- Capacidad multimodal image-text-to-text (pipeline declarado `image-text-to-text`, vision a 6 bpw).
+- Decodificacion especulativa mediante MTP con K=2 y drafter DFlash2 opcional.
+- Aceleracion mediante tablas PLE N-gram (4, 6 u 8 bits) que actuan como memoria de n-gramas.
+- No se documenta soporte de tool calling, function calling ni agentes en la informacion disponible.
+- No se documenta modo de razonamiento explicito ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Inferencia local en GPU AMD de 32 GB: el modelo en 4 bpw ocupa 17,08 GiB de arena de pesos y deja 11,09 GiB de KV, permitiendo servir un MoE de 35B en una unica Radeon AI PRO R9700 sin infraestructura multi-GPU.
-- Despliegue de bajo coste con ROCm: al usar el motor `shelf` sobre ROCm, encaja en entornos donde no hay GPUs NVIDIA disponibles pero si aceleradores AMD profesionales.
-- Procesamiento de imagenes y texto combinados: el pipeline image-text-to-text permite tareas de descripcion de imagenes o VQA en ingles y japones, util para moderacion de contenido visual o catalogacion.
-- Atencion al cliente en japones: el soporte nativo de `ja` y `en` lo hace adecuado para asistentes conversacionales bilingues en mercados nipones.
-- Servicio de alta concurrencia con KV amplio: la variante 4 bpw admite hasta 2.184.496 tokens de KV en modo MTP, adecuada para sesiones multi-turno largas o lotes grandes.
-- Experimentacion con cuantizacion y decodificacion especulativa: investigadores pueden comparar las tres variantes (4/5/6 bpw) con metricas KLD y PPL publicadas para estudiar el compromiso precision-velocidad.
-- Prototipado de pipelines multimodales en local: la combinacion de vision a 6 bpw y LM head a 6 bpw permite probar aplicaciones imagen-texto sin depender de APIs en la nube.
+- Inferencia local de un MoE de 35B en una unica GPU de 32 GB: la variante `4bpw` ocupa 17,08 GiB de arena de pesos y deja 11,09 GiB para KV cache, permitiendo servir el modelo en una Radeon AI PRO R9700 sin multi-GPU.
+- Servicio de chat interactivo con baja latencia: el modo MTP k=2 con n-gram alcanza 198,37 tok/s en `4bpw` y 140,82 tok/s en `5bpw`, adecuado para asistencia conversacional en tiempo real.
+- Procesamiento de documentos largos: el presupuesto de KV de 2.184.496 tokens en `4bpw` (modo MTP) permite ingerir contextos muy extensos para resumen o analisis de corpus.
+- Descripcion y analisis de imagenes: al ser image-text-to-text, puede emplearse en pipelines de etiquetado visual o extraccion de informacion de capturas y documentos escaneados.
+- Evaluacion de tecnicas de cuantizacion: el repositorio publica KLD, PPL y tasa de coincidencia Top-1 frente a BF16, util para investigadores que comparan esquemas de cuantizacion en MoE.
+- Despliegue en entornos ROCm/AMD: orientado explicitamente a hardware AMD, sirve para validar stacks de inferencia sobre Radeon frente a CUDA.
+- Investigacion en decodificacion especulativa: combinando MTP, DFlash2 y n-gram se puede medir el impacto de cada tecnica en throughput y calidad.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas por el autor, medidas en 1x AMD Radeon AI PRO R9700 (32 GB, arena de 30,98 GiB), KV `rotg4:k4v4`, `mc=1`, con `ple-ngram4`, `head_bits=6`, `vision_bits=6` y `mtp_bits=4` fijo. Referencia BF16 con PPL 1,8810 sobre 8 casos y 20.841 posiciones.
+Mediciones en 1x AMD Radeon AI PRO R9700 (32 GB, 30,98 GiB de GPU), KV `rotg4:k4v4`, `mc=1`, con `ple-ngram4`. KLD calculado sobre 8 casos y 20.841 posiciones frente a referencia BF16 con PPL 1,8810.
 
-| Metrica | 4 bpw | 5 bpw | 6 bpw |
+| Metrica | 4bpw | 5bpw | 6bpw |
 |---|---:|---:|---:|
 | Tamano de rama | 18,35 GiB | 22,21 GiB | 26,12 GiB |
-| Arena de pesos en GPU | 17,08 GiB | 20,93 GiB | 24,85 GiB |
-| KV residual (MTP) | 11,09 GiB (2.184.496 tok) | 8,43 GiB (1.660.848 tok) | 4,52 GiB (888.128 tok) |
-| KV residual (AR) | 11,78 GiB (2.321.392 tok) | 8,94 GiB (1.760.720 tok) | 5,03 GiB (988.000 tok) |
-| mean KLD (KV bf16) / top-1 | 0,025020 / 96,11% | 0,019522 / 96,31% | 0,016307 / 96,68% |
-| mean KLD (KV rotg4:k4v4) / top-1 | 0,026700 / 95,89% | 0,021963 / 96,32% | 0,018652 / 96,52% |
-| PPL (rotg4:k4v4, delta) | 1,8889 (+0,42%) | 1,8898 (+0,47%) | 1,8862 (+0,28%) |
-| pp_2k / pp_16k (tok/s GPU) | 8.642,42 / 8.458,09 | 8.608,41 / 8.524,11 | 8.500,87 / 8.509,31 |
-| Serve AR c1 | 117,69 tok/s | 117,40 tok/s | 111,94 tok/s |
-| Serve MTP k=2 + ngram | 198,37 tok/s | 140,82 tok/s | 138,95 tok/s |
+| Arena de pesos usada | 17,08 GiB | 20,93 GiB | 24,85 GiB |
+| KV restante (MTP) | 11,09 GiB (2.184.496 tok) | 8,43 GiB (1.660.848 tok) | 4,52 GiB (888.128 tok) |
+| KV restante (AR) | 11,78 GiB (2.321.392 tok) | 8,94 GiB (1.760.720 tok) | 5,03 GiB (988.000 tok) |
+| mean KLD (KV BF16) / Top-1 | 0,025020 / 96,11% | 0,019522 / 96,31% | 0,016307 / 96,68% |
+| mean KLD (KV rotg4:k4v4) / Top-1 | 0,026700 / 95,89% | 0,021963 / 96,32% | 0,018652 / 96,52% |
+| PPL (KV rotg4:k4v4, delta%) | 1,8889 (+0,4200%) | 1,8898 (+0,4703%) | 1,8862 (+0,2756%) |
+| pp_2k / pp_16k (tok/s) | 8.642,42 / 8.458,09 | 8.608,41 / 8.524,11 | 8.500,87 / 8.509,31 |
+| AR serve (mc=16) | 117,69 tok/s | 117,40 tok/s | 111,94 tok/s |
+| MTP k=2 + n-gram (mc=1) | 198,37 tok/s (sin n-gram, mc=16) | 140,82 tok/s | 138,95 tok/s |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No hay resultados de MMLU, HumanEval, GSM8K ni benchmarks estandar de tareas en la informacion disponible; solo se reportan metricas de fidelidad de cuantizacion (KLD, PPL) y de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 17,08 GiB (4 bpw) y 24,85 GiB (6 bpw) solo para pesos, mas el KV cache (hasta 11,09 GiB adicionales en 4 bpw).
-- GPU probada: 1x AMD Radeon AI PRO R9700 (32 GB) con ROCm; el autor documenta un presupuesto de arena de 30,98 GiB.
-- GPUs NVIDIA (A100, H100, RTX 4090): no validadas en la informacion disponible; el motor `shelf` esta orientado a ROCm.
-- Cabe en GPU de consumo profesional de 32 GB (R9700). En GPUs de 24 GB (RTX 4090) el 6 bpw no cabria con KV; el 4 bpw podria ajustarse pero no esta confirmado.
-- Opciones de despliegue: exclusivamente `shelf` (https://github.com/kusuriya-labs/shelf). No es compatible con vLLM, llama.cpp, Ollama, TGI, Transformers ni ExLlamaV3.
-- Throughput medido: prefill de 8.458-8.642 tok/s a 2k-16k; decodificacion AR de 111-118 tok/s; decodificacion con MTP k=2 + ngram de 138-198 tok/s.
+- VRAM de pesos: 17,08 GiB (`4bpw`), 20,93 GiB (`5bpw`), 24,85 GiB (`6bpw`) en arena de pesos.
+- VRAM total recomendada: 32 GB para `4bpw` y `5bpw` con KV holgado; `6bpw` deja solo 4,52 GiB de KV en 32 GB.
+- GPU de referencia: AMD Radeon AI PRO R9700 (32 GB, ROCm). No se documentan pruebas en A100, H100 ni RTX 4090.
+- No cabe en GPUs consumer de 24 GB con las variantes publicadas, dado que la arena de pesos minima es de 17,08 GiB y el KV adicional requerido supera ese margen.
+- Despliegue: exclusivamente mediante el runtime `shelf` de kusuriya-labs. No es compatible con Transformers, vLLM, TGI, llama.cpp, Ollama ni ExLlamaV3 upstream.
+- Throughput: 8.500-8.642 tok/s en prefill a 2K y 16K; 111,94-117,69 tok/s en generacion autorregresiva; hasta 198,37 tok/s con MTP k=2.
+- Tablas PLE adicionales: 9,83 GiB (`ple-ngram4`), 15,50 GiB (`ple-ngram6`) y 19,37 GiB (`ple-ngram8`), que deben considerarse aparte del presupuesto de GPU.
+- Drafter DFlash2 opcional: 414,3 MB en FP8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / motor | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | Safetensors, Transformers, vLLM | Hugging Face oficial |
-| Qwen4-35B-A3B-EXL3-INT8 (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | EXL3-INT8 + ngram-q, solo `shelf` | Hugging Face (kusuriya-labs) |
-| Otras cuantizaciones GGUF/AWQ del base | 35B / 3B | no disponible | Apache 2.0 | GGUF, AWQ, GPTQ | Depende del publicador |
+| Qwen4-35B-A3B-EXL3-INT8 (este) | 35B totales / 3B activos | No disponible | EXL3-INT8, solo `shelf` | Apache 2.0 | Cuantizacion de terceros, orientada a ROCm |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Pesos originales | Apache 2.0 | Referencia BF16, requiere mas VRAM |
+| incoai/Qwen4-35B-A3B-DFlash2 | Drafter auxiliar | No aplica | FP8 E4M3 | No disponible | Usado como drafter opcional en este repo |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks estandar para comparar el rendimiento en tareas frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad de motor: los pesos EXL3-INT8 y las tablas `ngram-q` solo cargan con `shelf` sobre ROCm; no funcionan en Transformers, vLLM, llama.cpp, Ollama, TGI ni ExLlamaV3. Esto limita drasticamente la portabilidad.
-- La cabeza MTP esta fija a 4 bpw en las tres variantes, lo que puede afectar a la calidad de la decodificacion especulativa frente al modelo original.
-- Idiomas limitados a ingles y japones; el rendimiento en castellano no esta garantizado ni documentado.
-- Riesgo de alucinacion y sesgos: no documentado en la model card del repositorio cuantizado; se heredan los del modelo base Qwen4-35B-A3B, no descritos aqui.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la fidelidad de la cuantizacion en dominios distintos a los medidos (8 casos, 20.841 posiciones).
-- El repositorio tiene muy poca traccion (27 descargas, 0 likes) y fue creado en diciembre de 2026; no hay validacion independiente de las metricas publicadas.
-- El modelo base referenciado (Qwen4-35B-A3B) no dispone de model card detallada en la informacion proporcionada, por lo que se desconocen detalles de entrenamiento, contexto maximo y sesgos.
+- Los pesos no son cargables por Transformers, vLLM ni ExLlamaV3 upstream; solo funcionan con `shelf`, lo que limita su portabilidad.
+- La rama `main` no contiene pesos: hay que descargar una rama de pesos (`4bpw`, `5bpw` o `6bpw`) y una tabla PLE por separado.
+- El repositorio ocupa 139,5 GB en total; el almacenamiento necesario es considerable.
+- Solo se declaran ingles y japones; no hay garantia de calidad en castellano.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; las metricas publicadas son de fidelidad de cuantizacion, no de exactitud de tareas.
+- La cuantizacion introduce degradacion medible: KLD de 0,018652 a 0,026700 y Top-1 de 95,89% a 96,68% frente a BF16.
+- El MTP draft head esta fijado a 4 bpw en todas las variantes, lo que puede limitar la calidad de la decodificacion especulativa en `5bpw` y `6bpw`.
+- Licencia Apache 2.0 del modelo base; conviene verificar las condiciones del runtime `shelf` y del drafter DFlash2 antes de uso comercial.
+- El proyecto tiene 57 descargas y 0 likes, con actualizacion reciente (diciembre de 2026); el ecosistema de soporte es muy reducido.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/e45bb9529f2e6c3f4c2c91926a3e1619f296d
-- Revision alternativa del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
-- Motor de inferencia `shelf`: https://github.com/kusuriya-labs/shelf
+- Revision del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
+- Revision del modelo base (MTP actualizado): https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
+- Runtime `shelf`: https://github.com/kusuriya-labs/shelf
+- Drafter DFlash2: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2

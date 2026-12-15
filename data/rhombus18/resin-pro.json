@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": 11991061568,
   "parameters_human": "11.99B",
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Velandris/Lotus-pro",
-  "renamed_at": "2026-11-24T12:31:42.061Z",
+  "renamed_to": "Logitpulse/Lotus-pro",
+  "renamed_at": "2026-12-15T19:06:37.405Z",
   "benchmarks": [],
   "sources": []
 }

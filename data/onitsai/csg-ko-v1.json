@@ -5,7 +5,7 @@
   "author": "onitsai",
   "url": "https://huggingface.co/onitsai/CSG-KO-v1",
   "created_at": "2026-12-14T05:24:13.000Z",
-  "updated_at": "2026-12-14T05:28:43.000Z",
+  "updated_at": "2026-12-14T06:32:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

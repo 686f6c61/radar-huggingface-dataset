@@ -2,96 +2,102 @@
 
 ## Resumen
 
-XHToken-Spark-X2.5-4B-loom es un paquete de despliegue en formato Loom (`.loom`) generado por el autor `loom-draft` a partir del checkpoint GGUF sin modificar `XHToken/Spark-X2.5-4B-GGUF`, en su variante `Q4_K_M`. No se trata de un modelo nuevo ni de un fine-tune: los pesos son los del modelo base, y lo que aporta este repositorio es un conjunto de programas Loom y un fichero `model.json` que permiten servir el modelo sobre las GPU AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y Radeon AI PRO R9700 (gfx1201, 32 GB). La generacion se realizo con la herramienta `loom-next`, sin intervencion de un LLM en el bucle.
+XHToken-Spark-X2.5-4B-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por `loom-port` a partir del checkpoint GGUF sin modificar `XHToken/Spark-X2.5-4B-GGUF`, en su variante `Spark-X2.5-4B-Q4_K_M.gguf`. Lo publica el usuario `loom-draft` bajo licencia MIT y su proposito es ejecutar el modelo base sobre GPUs AMD mediante el runtime `hrx-loom` (parte del ecosistema ROCm/hrx-system), en particular en hardware Strix Halo (gfx1151).
 
-El modelo base es un transformer de 4.000 millones de parametros (segun el nombre del checkpoint) con una ventana de contexto declarada de 262.144 tokens por peticion, soporte de tool calling estilo OpenAI y modo de razonamiento ("thinking") activado por defecto. El paquete expone una API compatible con `/v1/chat/completions` a traves de `loom-serve`, con soporte de hasta 4 peticiones concurrentes y un maximo de 4.096 tokens de salida por preset.
+El modelo base tiene 4B de parametros segun indica su nombre, pero la informacion disponible no detalla arquitectura, datos de entrenamiento ni capacidades del checkpoint original. El paquete expone una API compatible con OpenAI (`/v1/chat/completions`) con 40.960 tokens de contexto por peticion, 1 peticion concurrente y un maximo de 4.096 tokens de salida.
 
-Su relevancia es acotada pero concreta: cubre el nicho de servir un modelo de 4B en hardware AMD consumer y profesional (Strix Halo y R9700) mediante un runtime alternativo a llama.cpp, con licencia Apache 2.0. En el momento de la publicacion el repositorio no registra descargas ni likes, y las mediciones de rendimiento y las puertas de correccion del paquete figuran como "no re-measured".
+Su relevancia es acotada: se trata de un runtime en estado de borrador (draft) que no puede servirse con las versiones publicadas de hrx-loom 0.3.0 ni con Lemonade, y cuyas mediciones de rendimiento y puertas de correccion aun no se han vuelto a medir en Strix Halo. Es util como referencia tecnica del formato Loom y del flujo `loom-port`, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer (heredada del modelo base; sin detalle adicional en la informacion disponible) |
-| Parametros totales | 4B (segun el nombre del checkpoint base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (GGUF de origen) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF de origen, empaquetado como programas Loom (`program/*.loom`, `weights.loom`) |
+| Arquitectura | No disponible (modelo base: XHToken/Spark-X2.5-4B-GGUF) |
+| Parametros totales | 4B (segun nombre del checkpoint) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 40.960 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT |
+| Formato de pesos | GGUF (checkpoint base) empaquetado en programas `.loom` y `weights.loom` |
+
+Datos adicionales del paquete: `max_tokens` de salida 4.096, concurrencia de 1 peticion, esquema de tarjeta `loom-card/3`, generador de tarjeta `7742274`, checkpoint base fijado en la revision `9826e0b`.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base `XHToken/Spark-X2.5-4B-GGUF` mas alla de su tamano (4B) y de que se distribuye como GGUF cuantizado en Q4_K_M. No se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO u otras tecnicas de alineacion. Tampoco se especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones: de hecho, la tabla de caracteristicas del paquete marca la decodificacion especulativa como "not applicable".
+No se dispone de informacion sobre la arquitectura del modelo base (tipo de transformer, atencion, capas, cabeceras) ni sobre su proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO). La unica informacion estructural disponible corresponde al envoltorio de despliegue: `loom-port` genera programas `.loom` y `weights.loom` a partir del GGUF original sin modificarlo, junto con `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md`.
 
-Lo que si se documenta es la capa de despliegue. El paquete Loom contiene programas generados por `loom-next` que implementan el grafo de inferencia para dos targets AMD concretos (gfx1151 y gfx1201), junto con el tokenizador (`tokenizer.json`) y la configuracion (`llm_config.json`) desde la que se generaron. El runtime `loom-serve` (version `hrx-loom[hf]==0.2.0`) ofrece un servidor HTTP con API estilo OpenAI, y el autor documenta un conjunto de puertas de correccion (`kernel_tests`, `golden`, `compare`, `consistency`, `agent`, `logits`, entre otras) que comparan la salida contra llama.cpp sobre el mismo GGUF; en esta publicacion todas aparecen como "not yet re-measured", es decir, sin evidencia registrada.
+El paquete se construyo con `loom-port` en el commit `40c6eb6cf9`, compilado contra ROCm/hrx-system `4804a0259e` con backports del runtime. Es un runtime en estado de borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlo todavia, y es necesario compilar `loom-serve` desde ese mismo commit con Bazel (`bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`). No se indica ninguna innovacion de decodificacion especulativa (marcada como no aplicable), atencion lineal ni tecnicas equivalentes.
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante API compatible con `/v1/chat/completions`.
-- Razonamiento con modo "thinking" activado por defecto; se desactiva con `chat_template_kwargs: {"enable_thinking": false}`.
-- Tool calling estilo OpenAI (`tools` y `tool_calls` en la peticion y la respuesta).
-- Bucles de agente multi-turno con tool calling, segun las puertas `agent` y `agent_think_off` definidas por el autor (sin resultados registrados).
-- Contexto largo de hasta 262.144 tokens por peticion.
-- Concurrencia de hasta 4 peticiones simultaneas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision: no soportada ("not applicable").
-- Audio de entrada o salida: no soportado ("not applicable").
-- Decodificacion especulativa: no soportada ("not applicable").
-- Ajuste de esfuerzo de razonamiento ("reasoning effort"): no aplicable.
-- Muestreo (temperature, top_k, seed): estado "not determined" en la tabla de caracteristicas del paquete.
+- Generacion de texto mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 40.960 tokens por peticion.
+- Maximo de 4.096 tokens de salida por peticion (preset `max_tokens`).
+- Concurrencia de 1 peticion simultanea.
+- Tool calling: no determinado.
+- Razonamiento / modo thinking: no determinado.
+- Esfuerzo de razonamiento: no aplicable.
+- Decodificacion especulativa: no aplicable.
+- Entrada de imagen: no aplicable.
+- Entrada o salida de audio: no aplicable.
+- Muestreo (temperature, top_k, seed, penalizaciones): no determinado.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en estaciones de trabajo con GPU AMD: el paquete esta pensado para servirse con `loom-serve` sobre Strix Halo o R9700, de modo que un equipo con hardware AMD pueda ofrecer un endpoint compatible con OpenAI sin depender de CUDA ni de servicios en la nube.
-- Procesamiento de documentos largos: con 262.144 tokens de contexto por peticion, el modelo puede ingerir contratos, informes o transcripciones extensas en una sola llamada, util para resumen y extraccion de datos en pipelines internos.
-- Agentes con herramientas en entornos controlados: el soporte de `tools`/`tool_calls` permite construir asistentes que consulten APIs internas, bases de datos o sistemas de ticketing, con el bucle multi-turno gestionado por el cliente.
-- Razonamiento asistido con modo thinking: para tareas de analisis (clasificacion de incidencias, generacion de explicaciones paso a paso) puede activarse el modo de razonamiento por defecto y desactivarse cuando se prioriza latencia.
-- Prototipado y evaluacion de runtimes alternativos: investigadores que comparen `loom-serve` frente a llama.cpp sobre el mismo GGUF pueden usar este paquete como banco de pruebas, ya que el autor define puertas de correccion token a token contra la referencia de llama.cpp.
-- Despliegue en hardware profesional AMD de 32 GB: la variante `chat-r9700` esta orientada a la Radeon AI PRO R9700, adecuada para servir el modelo en un servidor de inference pequeno con hasta 4 peticiones concurrentes.
-- Integracion en herramientas de desarrollo: al exponer una API compatible con OpenAI, puede conectarse a clientes existentes (IDE, frameworks de agentes, scripts de automatizacion) sin adaptadores propios.
+- Evaluacion del runtime Loom en GPUs AMD: el paquete permite probar `loom-serve` sobre Strix Halo (gfx1151) con un modelo de 4B cuantizado en Q4_K_M, usando `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed` para reproducir la configuracion de medida.
+- Integracion en pipelines compatibles con OpenAI: al exponer `/v1/chat/completions` en `127.0.0.1:8080`, puede conectarse a clientes que hablen ese protocolo sin adaptadores adicionales, aunque con una sola peticion concurrente.
+- Procesamiento de documentos largos: los 40.960 tokens de contexto permiten tareas de resumen o extraccion sobre documentos de decenas de miles de tokens, dentro del limite de 4.096 tokens de respuesta.
+- Banco de pruebas de correccion del runtime: las puertas `golden`, `compare`, `kl`, `sampling`, `logits` y `decision` comparan la salida de Loom contra llama.cpp sobre el mismo GGUF, por lo que el paquete sirve para validar fidelidad numerica del runtime.
+- Desarrollo de kernels generados: el campo `kernel_tests` y el flujo de `loom-port` permiten usar este checkpoint como caso de prueba para kernels generados frente a implementaciones de referencia.
+- Prototipado local en hardware AMD de gama integrada: un modelo de 4B en Q4_K_M es un tamano manejable para pruebas de inferencia en APU Strix Halo, siempre que se acepte el estado de borrador del runtime.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye secciones de rendimiento frente a llama.cpp para Strix Halo (gfx1151) y Radeon AI PRO R9700 (gfx1201), pero ambas indican explicitamente que "the results for this package are not yet re-measured". Del mismo modo, las puertas de correccion (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran sin medicion registrada para ambas GPU.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card indica explicitamente que los resultados de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "aun no se han vuelto a medir", y que todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". No hay datos de MMLU, HumanEval, GSM8K ni de throughput o latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el checkpoint es un GGUF Q4_K_M de 4B, y el paquete declara un pool de memoria fijo (`--pool_backing=fixed`) cuyo tamano no se detalla en la informacion proporcionada.
-- GPU objetivo declaradas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
-- GPU NVIDIA (A100, H100, RTX 4090): no soportadas por este paquete, que genera programas para targets AMD concretos.
-- Despliegue: `pipx install "hrx-loom[hf]==0.2.0"`, seguido de `loom-fetch` para materializar el paquete y `loom-serve` para arrancar el servidor en `127.0.0.1:8080`.
-- Opciones de runtime alternativas (vLLM, llama.cpp, Ollama, TGI): no documentadas para este paquete; el modelo base GGUF podria servirse con otros runtimes, pero la ficha solo cubre lo declarado por el autor.
-- Latencia y throughput: no disponibles; las mediciones del autor para este paquete aun no se han repetido.
-- Parametros de servicio relevantes: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, usa CPU mientras hay trabajo en vuelo) y `--parameter_mode=preload` (afecta solo a la carga de pesos en host).
+- VRAM estimada: no disponible de forma explicita; el checkpoint es un GGUF de 4B en Q4_K_M, lo que en la practica implica un peso de aproximadamente 2,5-3 GB, aunque la informacion proporcionada no confirma la cifra.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), unica plataforma mencionada en la documentacion.
+- Compatibilidad con GPU consumer: no se indica soporte para NVIDIA ni para GPUs AMD discretas; el runtime es especifico de ROCm/hrx-system.
+- Despliegue: `lemonade pull loom-draft/XHToken-Spark-X2.5-4B-loom` (segun la card, Lemonade no puede servirlo todavia con las versiones publicadas), o `loom-fetch` + `loom-serve` con `hrx-loom[hf]==0.3.0` y compilacion manual de `loom-serve` desde el commit `40c6eb6cf9` de `loom-port`.
+- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no disponibles para este paquete; el checkpoint base GGUF podria usarse con llama.cpp, pero no se documenta en la informacion proporcionada.
+- Latencia y throughput: no disponibles; no se han vuelto a medir en Strix Halo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
-|---|---|---|---|---|---|
-| XHToken-Spark-X2.5-4B-loom | 4B | 262.144 tokens | Apache 2.0 | Loom (`loom-serve`) sobre AMD gfx1151/gfx1201 | Paquete de despliegue, no modelo nuevo; sin benchmarks publicados |
-| XHToken/Spark-X2.5-4B-GGUF (base) | 4B | no disponible en esta ficha | no disponible en esta ficha | GGUF (Q4_K_M) | Checkpoint de origen; el paquete Loom no modifica los pesos |
-| llama.cpp sobre el mismo GGUF | 4B | segun configuracion del runtime | Apache 2.0 (runtime) | GGUF | Referencia contra la que el autor define las puertas de correccion; sin resultados comparativos publicados para este paquete |
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparaciones con otros modelos, y el unico punto de referencia citado es llama.cpp sobre el mismo GGUF, sin cifras asociadas.
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este paquete con alternativas de la misma categoria; la comparativa se limita a parametros, contexto, licencia y formato de despliegue.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| XHToken-Spark-X2.5-4B-loom | 4B (Q4_K_M) | 40.960 tokens | MIT | Borrador, sin mediciones |
+| XHToken/Spark-X2.5-4B-GGUF | 4B | No disponible | No disponible | Checkpoint base |
+| Alternativas de 4B | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no aporta evidencia de correccion: todas las puertas (`kernel_tests`, `golden`, `compare`, `consistency`, `agent`, `logits`, etc.) figuran como "not yet re-measured", por lo que no hay validacion publicada frente a llama.cpp para este paquete.
-- Tampoco hay mediciones de rendimiento publicadas para Strix Halo ni para R9700 en esta version.
-- El estado del muestreo (temperature, top_k, seed) aparece como "not determined", lo que impide garantizar un comportamiento reproducible de generacion.
-- El paquete esta restringido a dos targets AMD concretos (gfx1151 y gfx1201); no es portable a GPU NVIDIA ni a otros aceleradores sin regeneracion.
-- El limite de 4 peticiones concurrentes y de 4.096 tokens de salida por preset puede ser insuficiente para cargas de produccion con alta concurrencia o respuestas largas.
-- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad del modelo base; el riesgo de alucinacion es el habitual en modelos de 4B y no esta cuantificado.
-- Los idiomas soportados no estan declarados, por lo que no puede garantizarse un rendimiento adecuado en castellano sin evaluacion previa.
-- La licencia Apache 2.0 del paquete permite uso comercial, pero las condiciones del modelo base deben verificarse en su propio repositorio, ya que esta ficha no las detalla.
-- El proyecto tiene cero descargas y cero likes en el momento de la consulta, y su mantenimiento depende de un unico autor (`loom-draft`); conviene tratarlo como experimental.
+- Runtime en estado de borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir el paquete; requiere compilar `loom-serve` desde un commit concreto de `loom-port`.
+- Sin mediciones de rendimiento ni de correccion: todas las puertas de calidad figuran como no re-medidas en Strix Halo, por lo que no hay evidencia publicada de fidelidad frente a llama.cpp.
+- Concurrencia limitada a 1 peticion simultanea, lo que descarta cargas de servidor con trafico paralelo.
+- Tool calling y modo thinking sin determinar: no deben asumirse en produccion.
+- Sin soporte de vision ni de audio (marcados como no aplicables).
+- Idiomas soportados no disponibles; no hay garantia de comportamiento multilingue.
+- Arquitectura, datos de entrenamiento y sesgos del modelo base no disponibles.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Licencia MIT en el paquete, pero la licencia y condiciones del checkpoint base `XHToken/Spark-X2.5-4B-GGUF` no se detallan en la informacion proporcionada; conviene verificarlas antes de uso comercial.
+- Dependencia de hardware muy especifica (Strix Halo / gfx1151) y de la pila ROCm/hrx-system.
+- El paquete registra 1 descarga y 0 likes, sin senales de adopcion ni mantenimiento comunitario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-draft/XHToken-Spark-X2.5-4B-loom
-- Modelo base en Hugging Face: https://huggingface.co/XHToken/Spark-X2.5-4B-GGUF
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Generador loom-next: https://github.com/loom-fun/loom-next
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/XHToken-Spark-X2.5-4B-loom
+- Checkpoint base: https://huggingface.co/XHToken/Spark-X2.5-4B-GGUF
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/

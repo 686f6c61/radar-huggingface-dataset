@@ -2,80 +2,82 @@
 
 ## Resumen
 
-`kjh2159/llama-68m-gguf` es una conversión a formato GGUF de un modelo de la familia Llama con 68 millones de parámetros totales (68.030.208 según el recuento de safetensors). Lo publica el usuario kjh2159 en Hugging Face bajo licencia MIT, y se trata de una adaptación de un modelo de muy pequeño tamaño orientada a su ejecución en entornos con recursos limitados.
+`kjh2159/llama-68m-gguf` es una conversión al formato GGUF de un modelo Llama de 68 millones de parámetros, publicada por el usuario kjh2159 en Hugging Face bajo licencia MIT. El repositorio ofrece dos variantes del mismo checkpoint: una conversión directa del modelo original (`llama-68m-f16.gguf`) y una versión modificada en la que el token BOS (beginning of sequence) se ha fijado a 1 (`llama-68m-f16-bos1.gguf`).
 
-El interés de este tipo de modelos radica en su huella mínima: con 68 M de parámetros, el peso en cuantización de 8 bits ronda los 70 MB y en 4 bits los 35-40 MB, lo que permite ejecutarlo en CPU, en dispositivos embebidos o en GPUs consumer de gama baja. Es útil como modelo de pruebas, para validar pipelines de inferencia, para tareas de clasificación simple o como base didáctica.
+El interés de esta ficha es limitado pero claro: se trata de un modelo extremadamente pequeño (68M de parámetros) pensado para ejecutarse en hardware muy modesto, incluso en CPU, y para servir como banco de pruebas de pipelines de inferencia GGUF (llama.cpp, Ollama, etc.) o como base para experimentos de decodificación especulativa. No es un modelo destinado a producción ni a tareas de razonamiento complejo.
 
-La información publicada es muy escasa: la model card solo declara la licencia MIT, sin datos de arquitectura, entrenamiento, idiomas ni benchmarks. El repositorio ocupa 0,4 GB y no registra descargas ni likes en el momento de la consulta, lo que sugiere que es una publicación reciente o de uso personal. Cualquier evaluación de capacidades debe hacerse empíricamente.
+La model card es mínima y no aporta información sobre arquitectura interna, datos de entrenamiento, contexto o idiomas. Todos los datos no confirmados por el autor se marcan como "no disponible" en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (según tags del repositorio; detalles no disponibles) |
-| Parametros totales | 68.030.208 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer tipo Llama (familia Llama, según el nombre del repositorio; detalles internos no disponibles) |
+| Parametros totales | 68 millones (según el nombre del modelo; recuento no verificado por el autor) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Tipos de cuantizacion | F16 (los dos ficheros publicados son `f16.gguf`); no se publican variantes Q4/Q5/Q8 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repositorio etiquetado también como pytorch) |
+| Formato de pesos | GGUF (dos ficheros: `llama-68m-f16.gguf` y `llama-68m-f16-bos1.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio se etiqueta como `llama`, por lo que se asume una arquitectura transformer decoder-only con los componentes habituales de la familia Llama (atención multi-cabeza, normalización RMSNorm, activación SwiGLU y embeddings rotatorios). No obstante, la model card no aporta confirmación explícita de la configuración de capas, dimensiones ocultas ni número de cabezas.
+El nombre del repositorio indica que se trata de un modelo de la familia Llama con 68 millones de parámetros, convertido a GGUF. La model card no describe la arquitectura interna (número de capas, dimensión de embeddings, cabezas de atención), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si hubo fases de ajuste fino (SFT, RLHF o DPO). Tampoco se documenta ninguna innovación técnica más allá de la conversión a GGUF.
 
-No hay información sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron fases de ajuste supervisado, RLHF o DPO. Tampoco se documenta ninguna innovación técnica (atención lineal, decodificación especulativa, mezcla de expertos). El único dato verificable es el recuento de parámetros y el formato de publicación GGUF, que implica una conversión desde pesos originales no especificados.
+La única particularidad documentada es la existencia de dos variantes: la conversión directa del modelo original y una versión en la que el token BOS se ha modificado para que sea 1. Este segundo fichero está pensado para entornos donde el pipeline de tokenización espera un ID de BOS concreto (por ejemplo, integraciones con llama.cpp que asumen BOS = 1 en lugar del valor original del tokenizador). No se especifica qué tokenizador acompaña a los GGUF ni si el vocabulario es el original de Llama.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, propia de un transformer decoder-only.
-- Razonamiento básico y coherencia local limitada por el tamaño del modelo (68 M de parámetros).
-- Generación de código y matemáticas: capacidad muy restringida esperable a esta escala; no documentada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no documentadas; el modelo no declara idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto autoregresiva básica, limitada por el tamaño de 68M de parámetros.
+- No hay evidencia publicada de soporte de tool calling ni function calling.
+- No hay evidencia publicada de capacidades de agente ni de razonamiento multi-paso.
+- Capacidades multilingües: no disponibles (no se documentan idiomas soportados).
+- No se documentan modos especiales (thinking mode, visión, audio, etc.).
+- El único rasgo diferencial documentado es la variante con BOS = 1, orientada a compatibilidad con pipelines de inferencia GGUF.
 
 ## Casos de uso
 
-- Validación de pipelines de inferencia GGUF: sirve para comprobar que llama.cpp, Ollama u otro runtime cargan correctamente un GGUF antes de desplegar un modelo mayor, gracias a su tamaño de decenas de MB.
-- Pruebas unitarias de aplicaciones LLM: al ser ligero y de licencia MIT, se puede integrar en la suite de tests de un backend para verificar el flujo de peticiones y respuestas sin coste de GPU.
-- Prototipado en dispositivos embebidos o Raspberry Pi: su huella de memoria permite ejecutarlo en CPU en entornos con pocos cientos de MB de RAM.
-- Generación de texto de relleno o etiquetado simple: útil para tareas de clasificación o completado de plantillas donde no se requiere alta calidad semántica.
-- Educación y divulgación: permite mostrar el funcionamiento interno de un transformer Llama y el proceso de cuantización GGUF en talleres o cursos.
-- Base para fine-tuning experimental: con 68 M de parámetros, un ajuste completo cabe en una GPU consumer de 8-12 GB, lo que facilita experimentos de investigación a bajo coste.
+- Pruebas de integración de pipelines GGUF: el modelo sirve para validar que llama.cpp, Ollama u otro runtime carga correctamente un GGUF de tamaño reducido antes de desplegar modelos mayores, con un coste de descarga de 0,5 GB.
+- Banco de pruebas de decodificación especulativa: al ser un modelo de 68M, puede usarse como "draft model" en experimentos de speculative decoding junto a un modelo objetivo mayor, siempre que se verifique la compatibilidad de tokenizador.
+- Experimentos académicos de scaling laws: útil como punto de referencia de bajo coste para estudiar el comportamiento de transformers pequeños en tareas sintéticas.
+- Inferencia en CPU y dispositivos embebidos: con 68M de parámetros en F16 (aproximadamente 136 MB de pesos), cabe en Raspberry Pi, móviles o contenedores con poca RAM para demos de generación de texto.
+- Generación de texto de relleno en tests de software: permite simular respuestas de un LLM en pruebas unitarias sin depender de APIs externas ni de GPU.
+- Validación de tokenizadores y de la variante BOS = 1: el segundo fichero permite comprobar cómo se comporta un pipeline cuando el token BOS difiere del original, algo relevante al integrar modelos Llama en herramientas que asumen BOS = 1.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 70 MB en cuantización de 8 bits y 35-40 MB en 4 bits, más el overhead del runtime y la caché KV.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; también funciona en CPU.
-- Cabe en GPU consumer: sí, en cualquier modelo con 2 GB o más (GTX 1050, RTX 3050, etc.), e incluso en iGPU.
-- Opciones de despliegue: llama.cpp, Ollama (si el GGUF es compatible), y runtimes que acepten GGUF; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponibles; a este tamaño se espera inferencia en tiempo real en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 136 MB de pesos en F16 (68M × 2 bytes) más overhead de contexto y KV cache; el consumo real depende de la longitud de contexto, que no está documentada.
+- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM es suficiente; no se requiere GPU para ejecutarlo.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en iGPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repo está etiquetado como `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles; por el tamaño del modelo se espera inferencia en CPU a velocidad interactiva, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| kjh2159/llama-68m-gguf | 68 M | no disponible | MIT | GGUF | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Qwen2.5-0.5B | 0,5 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| kjh2159/llama-68m-gguf | 68M (no verificado) | no disponible | MIT | GGUF | Hugging Face, 335 descargas |
+| Modelos Llama 68M de la familia original | 68M | no disponible en esta ficha | depende del checkpoint original | safetensors / GGUF | no disponible en la información proporcionada |
+| Modelos GGUF pequeños (p. ej. TinyLlama 1.1B) | 1.1B | 2048 tokens (referencia habitual) | Apache 2.0 (referencia) | GGUF | Hugging Face |
 
-La comparación con TinyLlama y Qwen2.5-0.5B es orientativa: ambos son modelos mucho mayores y con documentación completa, mientras que este modelo de 68 M carece de datos públicos de rendimiento. No se dispone de alternativas de 68 M con documentación comparable en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa rigurosa con alternativas concretas; los datos de TinyLlama se incluyen solo como referencia de categoría y deben verificarse en su ficha oficial.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; a esta escala es esperable una calidad lingüística baja y sesgos derivados de un corpus de entrenamiento desconocido.
-- Riesgo de alucinación: alto, dado el reducido número de parámetros y la ausencia de datos sobre el entrenamiento.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados, por lo que no deben asumirse.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificación, pero el origen de los pesos originales no está especificado, lo que conviene verificar antes de un despliegue en producción.
-- Caveats para producción: sin benchmarks ni model card detallada, no es recomendable para aplicaciones en producción que requieran calidad o fiabilidad; su uso adecuado es experimental o de validación de infraestructura.
+- Tamaño muy reducido (68M): la calidad de generación será muy inferior a la de modelos de 1B o más; no es apto para tareas de razonamiento, código o matemáticas en producción.
+- La model card no documenta sesgos, datos de entrenamiento ni idiomas; no se puede evaluar el riesgo de sesgo ni la cobertura lingüística.
+- Riesgo alto de alucinación y de texto incoherente por la capacidad limitada del modelo.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones multi-turno largas.
+- La licencia MIT del repositorio cubre la conversión GGUF, pero no queda claro en la información disponible si el checkpoint original tenía restricciones adicionales; conviene verificar la procedencia antes de uso comercial.
+- El recuento de parámetros (68M) proviene del nombre del modelo y no está verificado por el autor; el tamaño del repo (0,5 GB) sugiere que puede incluir ficheros adicionales además de los dos GGUF F16.
+- La variante `bos1` modifica el token BOS: usar el fichero equivocado puede degradar la calidad de generación o romper la tokenización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kjh2159/llama-68m-gguf
+- Repositorio en Hugging Face: https://huggingface.co/kjh2159/llama-68m-gguf
+- No se han encontrado en la información proporcionada otros enlaces (papers, blogs, repos, demos).

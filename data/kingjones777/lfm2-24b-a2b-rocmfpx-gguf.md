@@ -2,115 +2,117 @@
 
 ## Resumen
 
-LFM2-24B-A2B-ROCmFPX-GGUF es una colección de cuantizaciones GGUF del modelo LiquidAI/LFM2-24B-A2B, publicada por el usuario kingjones777. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por Liquid AI, con 23.843.661.440 parámetros totales y aproximadamente 2.000 millones de parámetros activos, distribuidos en 40 capas y 64 expertos con dimensión oculta de 2048. Esta publicación no aporta pesos nuevos: su valor está en ofrecer los primeros archivos GGUF con los tipos de cuantización ROCmFP4 y ROCmFPX, diseñados específicamente para GPUs integradas AMD gfx1151 (Ryzen AI MAX+ 395, arquitectura Strix Halo).
+LFM2-24B-A2B-ROCmFPX-GGUF es una cuantizacion comunitaria en formato GGUF del modelo LFM2-24B-A2B de Liquid AI, publicada por el usuario kingjones777. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 23.843.661.440 parametros totales y aproximadamente 2.000 millones de parametros activos, disenado para generacion de texto en ingles. La particularidad de esta publicacion es el uso de tipos de cuantizacion ROCmFP4 y ROCmFPX, formatos especificos para GPUs AMD gfx1151 (Ryzen AI Max+ 395 / Strix Halo) que no son compatibles con llama.cpp estandar.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un formato de cuantización no estándar que requiere un fork concreto de llama.cpp (charlie12345/ROCmFPX); el llama.cpp oficial rechaza estos archivos con el error "invalid ggml type". Por otro, proporciona mediciones reales de decodificación sobre hardware Strix Halo, algo poco habitual en cuantizaciones de nicho. El autor cuantizó desde un GGUF BF16, no desde un build de menor precisión, lo que evita la degradación acumulada típica de las recuantizaciones.
-
-El modelo está pensado para inferencia local en equipos con memoria unificada grande (hasta 128 GB en el caso de referencia), donde el tamaño de los archivos (de 12,54 GiB a 23,26 GiB) determina qué variante encaja. La licencia heredada es lfm1.0, con restricciones que conviene revisar antes de un uso comercial.
+El modelo resuelve el problema de ejecutar un MoE de ~24B parametros en hardware AMD de consumo con memoria unificada (hasta 128 GB), ofreciendo cuatro variantes de cuantizacion entre 12,54 GiB y 23,26 GiB. La variante mas ligera (Q4_0_ROCMFP4_COHERENT) alcanza 95,24 tok/s de decodificacion y 2.193,3 tok/s de procesamiento de prompt en un Ryzen AI Max+ 395, con 128.000 tokens de contexto cargados. Es relevante ahora porque demuestra que los formatos FP4 especificos de ROCm permiten inferencia local competitiva de modelos MoE grandes en plataformas AMD sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 40 capas, hidden 2048, 64 expertos |
-| Parametros totales | 23.843.661.440 (~23,8 B) |
-| Parametros activos | ~2 B (A2B) |
-| Longitud de contexto | 128.000 tokens (cargado en la medición del autor con Super Roc) |
-| Tipos de cuantizacion | ROCmFP4 (Q4_0_ROCMFP4_COHERENT, ftype 102) y ROCmFPX (Q6_0_ROCMFPX_AGENT ftype 114, Q8_0_ROCMFPX ftype 111, Q8_0_ROCMFPX_AGENT ftype 115) |
-| Idiomas soportados | en (inglés) |
-| Licencia | lfm1.0 (other) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Arquitectura | Mixture-of-Experts (MoE), 40 capas, hidden size 2048, 64 expertos |
+| Parametros totales | 23.843.661.440 (~23,8B) |
+| Parametros activos | ~2B (segun model card) |
+| Longitud de contexto | 128.000 tokens (cargados en la medicion de Super Roc) |
+| Tipos de cuantizacion | ROCmFP4 (Q4_0, ftype 102), ROCmFPX (Q6_0 ftype 114, Q8_0 ftype 111, Q8_0 AGENT ftype 115) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | lfm1.0 (other, heredada del modelo base) |
+| Formato de pesos | GGUF (requiere fork ROCmFPX de llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer con capas de mezcla de expertos: 40 capas, dimensión oculta de 2048 y 64 expertos, de los que se activan aproximadamente 2.000 millones de parámetros por token. Esta relación entre parámetros totales (23,8 B) y activos (~2 B) sitúa al modelo en la categoría de MoE de activación dispersa, pensada para obtener capacidad de un modelo grande con el coste de cómputo de uno pequeño. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo base de Liquid AI y no se incluyen en esta publicación.
+El modelo base LFM2-24B-A2B de Liquid AI emplea una arquitectura Mixture-of-Experts con 40 capas, dimension oculta de 2048 y 64 expertos, activando aproximadamente 2.000 millones de parametros por token. Esta publicacion no contiene informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden al modelo base y no se detallan en la model card disponible.
 
-La innovación técnica de esta ficha no está en el modelo sino en la cuantización. Los tipos ROCmFP4 y ROCmFPX solo existen en el fork charlie12345/ROCmFPX, y el autor indica que cuantizó desde el GGUF BF16 de LiquidAI/LFM2-24B-A2B-GGUF, lo que constituye una fuente sin pérdida frente a recuantizar un build de 4 bits. Las variantes AGENT (solo disponibles en 3, 6 y 8 bits) mantienen más tensores en mayor precisión para favorecer la coherencia en tool calling. La cabeza de salida está atada a los embeddings, por lo que no hay un tensor output.weight separado: la protección se aplica mediante --token-embedding-type, con token_embd en Q6_K para el build de 4 bits y Q8_0 para los de 6 y 8 bits. No hay tensores MTP, EAGLE ni nextn, de modo que la decodificación especulativa no está disponible.
+La innovacion tecnica de esta ficha reside en la cuantizacion: los pesos se derivaron de un GGUF BF16 sin perdida (no de una recuantizacion de un build de menor precision), y se aplicaron formatos ROCmFP4/ROCmFPX especificos para gfx1151. Las variantes AGENT (Q6_0 y Q8_0) mantienen mas tensores en mayor precision para mejorar la coherencia en tool calling. El embedding esta atado (no existe `output.weight` separado), por lo que la proteccion de la cabeza se aplica via `--token-embedding-type` (Q6_K en el build de 4 bits, Q8_0 en los de 6 y 8 bits). No hay tensores MTP, EAGLE ni nextn, por lo que no es posible la decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat y modo de razonamiento activable por petición mediante chat_template_kwargs.enable_thinking (etiquetas think).
-- Razonamiento aritmético y de conocimiento básico: el autor verifica 17x23 = 391, la capital de Japón = Tokio y los días de 2024 = 366 en las cuatro cuantizaciones.
-- Tool calling y enrutamiento de funciones: las variantes AGENT están diseñadas para mantener coherencia en llamadas a herramientas; el autor midió 7/8 en modo required y 5/8 en modo auto sobre su motor Super Roc.
-- Razonamiento multi-paso y flujos de agente, con contexto cargado de hasta 128.000 tokens.
-- Generación de código: el autor reporta 105,7 tok/s de media en dos prompts de código.
-- Capacidades multilingües limitadas al inglés según el campo language de la model card; no se declaran otros idiomas.
-- No se declaran capacidades de visión ni de audio.
+- Generacion de texto en ingles con modo de razonamiento opcional (etiquetas think, activables por peticion mediante `chat_template_kwargs.enable_thinking`).
+- Razonamiento aritmetico y factual basico verificado en las pruebas del autor (17x23 = 391, capital de Japon = Tokyo, dias de 2024 = 366).
+- Soporte de tool calling / function calling, con variantes AGENT disenadas para enrutamiento de llamadas a herramientas.
+- Capacidad de agente y razonamiento multi-paso, segun el proposito declarado de las variantes AGENT.
+- Generacion de codigo (medida en 105,7 tok/s en el build de 4 bits).
+- Contexto largo de hasta 128.000 tokens (cargado y medido; sin pruebas de calidad en contexto largo).
+- Capacidades multilingues limitadas al ingles segun los metadatos del Hub.
 
 ## Casos de uso
 
-- Asistente conversacional local en inglés sobre un Ryzen AI MAX+ 395 con 128 GB: la variante Q4_0_ROCMFP4_COHERENT (12,54 GiB) es la que mejor encaja en memoria unificada y ofrece la mayor velocidad de decodificación medida (95,24 tok/s), lo que permite conversaciones multi-turno fluidas sin GPU dedicada.
-- Enrutamiento de tool calls en agentes domésticos: la variante Q6_0_ROCMFPX_AGENT (20,47 GiB) mantiene más tensores en alta precisión y está pensada para que el modelo elija y rellene funciones de forma coherente; el autor midió 7/8 aciertos en modo required.
-- Generación de código en un pipeline de desarrollo local: con 105,7 tok/s en prompts de código y 128.000 tokens de contexto, el modelo puede sostener tareas de autocompletado y revisión sobre repositorios de tamaño medio sin salir del equipo.
-- Procesamiento de documentos largos en inglés: la ventana de 128.000 tokens y una velocidad de prompt de 1721 tok/s a 8k permiten resumir o extraer información de contratos, informes o hilos de correo extensos en una sola pasada.
-- Evaluación de cuantizaciones para investigación: los cuatro archivos con ftype 102, 111, 114 y 115 permiten comparar fidelidad frente a tamaño (de 4,52 a 8,38 bits por peso) sobre el mismo modelo base, útil para estudiar el compromiso precisión/velocidad en hardware AMD.
-- Despliegue con caché de prompt en aplicaciones de chat: el autor midió 4815 de 4854 tokens de prompt servidos desde caché en el segundo turno, lo que reduce la latencia percibida en conversaciones con contexto repetido.
-- Integración vía Lemonade o Super Roc en entornos Strix Halo: los comandos documentados permiten levantar el modelo como endpoint compatible con la API de OpenAI en local, adecuado para prototipos de agentes sin coste de API.
+- Inferencia local en equipos AMD Strix Halo: el modelo esta optimizado para Ryzen AI Max+ 395 con 128 GB de memoria unificada, donde la variante Q4_0 de 12,54 GiB deja espacio para contexto largo y otros procesos.
+- Asistentes de codigo en estacion de trabajo: con 105,7 tok/s de generacion de codigo y soporte de tool calling, puede integrarse en editores o agentes de programacion locales sin depender de la nube.
+- Enrutamiento de llamadas a herramientas en pipelines de agentes: las variantes Q6_0_ROCMFPX_AGENT y Q8_0_ROCMFPX_AGENT estan disenadas para mantener coherencia en tool calling, aunque el autor no publico evaluacion cuantitativa de esta capacidad.
+- Procesamiento de documentos largos en local: los 128.000 tokens de contexto permiten analizar contratos, informes o bases de codigo extensas en una sola pasada con 1.721 tok/s de procesamiento de prompt a 8K.
+- Chat conversacional multi-turno con cache de prompt: la medicion muestra 4.815 de 4.854 tokens de prompt reutilizados en el segundo turno, lo que reduce coste computacional en conversaciones largas.
+- Despliegue con Lemonade o Super Roc para prototipado rapido: el flujo `lemonade pull` y `lemonade chat` facilita pruebas locales sin configurar manualmente el fork de llama.cpp.
+- Evaluacion de cuantizaciones FP4 en hardware AMD: util para investigadores que comparan fidelidad y velocidad entre los cuatro builds (12,54 a 23,26 GiB) en la misma plataforma.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks estándar (MMLU, HumanEval, GSM8K) ni ejecuciones de perplejidad. Los únicos datos medidos son de velocidad y de comprobaciones de corrección, sobre un Ryzen AI MAX+ 395 (gfx1151, ROCm) con -ngl 999 -c 4096 -fa on -fit off, mediana de 3 ejecuciones con warm-up descartado:
+El autor publico mediciones de velocidad de inferencia, no resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Q4_0_ROCMFP4_COHERENT | Q6_0_ROCMFPX_AGENT | Q8_0_ROCMFPX | Q8_0_ROCMFPX_AGENT |
-|---|---|---|---|---|
-| Tamano | 12,54 GiB | 20,47 GiB | 22,92 GiB | 23,26 GiB |
-| Bits por peso | 4,52 | 7,37 | 8,26 | 8,38 |
-| Decodificacion (tok/s, mediana de 3) | 95,24 | 67,51 | 67,37 | 66,53 |
-| Correccion (3 pruebas) | 3/3 | 3/3 | 3/3 | 3/3 |
-
-Mediciones adicionales con Super Roc 0.20.1 sobre la variante de 4 bits, una petición a la vez:
+Mediciones de rendimiento en Ryzen AI Max+ 395 (128 GB, Super Roc 0.20.1, una peticion a la vez, 2026-11-23):
 
 | Metrica | Valor |
 |---|---|
 | Tiempo de carga | 14 s |
-| Prompt tok/s (p1k) | 2193,3 |
-| Prompt tok/s (p8k) | 1721,0 |
+| Prompt tok/s (p1k) | 2.193,3 |
+| Prompt tok/s (p8k) | 1.721,0 |
 | Generacion tok/s (p1k) | 101,76 |
 | Generacion tok/s (p8k) | 84,63 |
 | Generacion de codigo tok/s | 105,7 (media de 2 prompts) |
 | Tool calls (required / auto) | 7/8 / 5/8 |
-| Cache de prompt, turno 2 | 4815 / 4854 tokens |
+| Cache de prompt turno 2 | 4.815 / 4.854 tokens |
 | Contexto cargado | 128.000 tokens |
+| Drafter | desactivado |
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible. El autor declara explícitamente que no hizo perplejidad, ni A/B de calidad contra el BF16, ni pruebas de contexto largo, ni evaluación formal de tool calling.
+Rendimiento por cuantizacion (Ryzen AI MAX+ 395, gfx1151, ROCm, `-ngl 999 -c 4096 -fa on -fit off`, mediana de 3 con warm-up descartado):
+
+| Archivo | ftype | Tamano | bpw | Decode (tok/s) | Uso recomendado |
+|---|---|---|---|---|---|
+| Q4_0_ROCMFP4_COHERENT | 102 | 12,54 GiB | 4,52 | 95,24 | El mas pequeno; mejor ajuste para Strix Halo de 128 GB |
+| Q6_0_ROCMFPX_AGENT | 114 | 20,47 GiB | 7,37 | 67,51 | Enrutamiento de agentes/tool calls a 6 bits |
+| Q8_0_ROCMFPX | 111 | 22,92 GiB | 8,26 | 67,37 | Mayor fidelidad, enrutamiento simple |
+| Q8_0_ROCMFPX_AGENT | 115 | 23,26 GiB | 8,38 | 66,53 | Mayor fidelidad + enrutamiento de agentes |
+
+Correccion: 3/3 en todas las cuantizaciones (17x23 = 391, capital de Japon = Tokyo, dias de 2024 = 366, max_tokens 1024).
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: entre 12,54 GiB (4 bits) y 23,26 GiB (8 bits AGENT) solo para pesos; hay que sumar la caché KV para el contexto elegido, que crece con los 128.000 tokens máximos.
-- GPU de referencia: AMD Ryzen AI MAX+ 395 (gfx1151, Strix Halo) con 128 GB de memoria unificada, plataforma para la que se construyeron estos archivos.
-- No se documenta soporte en GPUs NVIDIA (A100, H100, RTX 4090) ni en consumer AMD discretas; los tipos ROCmFP4/ROCmFPX están atados al fork ROCmFPX y a gfx1151 según los tags.
-- Opciones de despliegue: fork charlie12345/ROCmFPX de llama.cpp (obligatorio; el llama.cpp oficial falla con "invalid ggml type"), motor Super Roc (superroc serve) y Lemonade mediante configuración de llamacpp.rocm_bin.
-- Throughput medido: 95,24 tok/s de decodificación en 4 bits y 66,53-67,51 tok/s en 6-8 bits; prompt de 1721 a 2193 tok/s según longitud; carga en 14 s para la variante de 4 bits.
-- No cabe en GPUs consumer convencionales de 8-24 GB por el tamaño de los archivos y la falta de kernels ROCmFPX fuera de gfx1151.
+- VRAM/memoria estimada para inferencia: entre 12,54 GiB (Q4_0) y 23,26 GiB (Q8_0 AGENT), segun el archivo elegido.
+- GPU recomendada: AMD Ryzen AI Max+ 395 (gfx1151, Strix Halo) con 128 GB de memoria unificada; es el unico hardware para el que el autor publica mediciones.
+- Compatibilidad con GPU de consumo: si, en plataformas AMD Strix Halo con memoria unificada; no hay datos de ejecucion en GPUs NVIDIA o en GPUs AMD discretas.
+- Opciones de despliegue: Super Roc (motor de inferencia del autor), Lemonade (via configuracion de binario ROCm de llama.cpp), y el fork charlie12345/ROCmFPX de llama.cpp. El llama.cpp estandar no carga estos archivos (reporta `invalid ggml type`).
+- Latencia y throughput estimados: 14 s de carga, 2.193,3 tok/s de prompt a 1K, 101,76 tok/s de generacion a 1K, 84,63 tok/s a 8K, con una peticion concurrente.
+- Contexto: 128.000 tokens cargados correctamente en la medicion de Super Roc.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM2-24B-A2B-ROCmFPX-GGUF (esta ficha) | 23,8 B / ~2 B | 128.000 tokens (cargado) | lfm1.0 | GGUF solo para fork ROCmFPX y gfx1151 | Cuantizaciones ROCmFP4/ROCmFPX medidas en Strix Halo |
-| LiquidAI/LFM2-24B-A2B (base) | 23,8 B / ~2 B | no disponible en esta informacion | lfm1.0 | Safetensors y GGUF BF16 | Fuente de la cuantización; sin métricas de velocidad publicadas aquí |
-| LiquidAI/LFM2-24B-A2B-GGUF (BF16) | 23,8 B / ~2 B | no disponible en esta informacion | lfm1.0 | GGUF estándar, compatible con llama.cpp oficial | Punto de partida del autor; mayor tamaño, sin aceleración ROCmFP4 |
+| LFM2-24B-A2B-ROCmFPX-GGUF (esta ficha) | ~23,8B totales / ~2B activos | 128.000 tokens | 95,24 tok/s decode (Q4_0 en Strix Halo) | lfm1.0 | GGUF ROCmFP4/ROCmFPX, requiere fork |
+| LiquidAI/LFM2-24B-A2B (base) | ~23,8B totales / ~2B activos | no disponible en esta ficha | no disponible | lfm1.0 | Pesos originales en Hugging Face |
+| LiquidAI/LFM2-24B-A2B-GGUF (BF16) | ~23,8B totales / ~2B activos | no disponible en esta ficha | no disponible | lfm1.0 | GGUF BF16 estandar (llama.cpp) |
 
-No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento del modelo frente a alternativas de la misma categoría; la comparación queda limitada a parámetros, contexto, licencia y disponibilidad de formato.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y formato de distribucion.
 
 ## Limitaciones y advertencias
 
-- Los archivos no cargan en llama.cpp oficial: requieren el fork charlie12345/ROCmFPX. Los comandos "Use this model" generados automáticamente en Hugging Face son incorrectos para estos archivos.
-- Soporte restringido a AMD gfx1151 (Strix Halo); no hay evidencia de funcionamiento en otras GPU.
-- El autor no realizó pruebas de perplejidad ni comparación de calidad contra el BF16, por lo que la pérdida de fidelidad de las cuantizaciones de 4 bits no está cuantificada.
-- No se probó el contexto largo: los 128.000 tokens son el contexto cargado, no una validación de calidad en esa longitud.
-- No se evaluó formalmente el tool calling; las variantes AGENT están nombradas para ese uso pero sin benchmark publicado (7/8 y 5/8 son mediciones del motor Super Roc, no una evaluación estandarizada).
-- Modelo entrenado y declarado solo para inglés; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; las tres pruebas de corrección del autor son anecdóticas y no sustituyen una evaluación.
-- Licencia lfm1.0 con posibles restricciones para uso comercial; hay que revisar los términos antes de desplegar en producción. Todos los derechos sobre los pesos corresponden a Liquid AI.
-- Sin decodificación especulativa disponible (no hay tensores MTP, EAGLE ni nextn), por lo que no cabe esperar aceleraciones de ese tipo.
-- Publicación de un tercero (kingjones777) con 154 descargas y 1 like en el momento de la consulta; no es un artefacto oficial de Liquid AI.
+- El llama.cpp estandar no carga estos archivos (`invalid ggml type`); es obligatorio usar el fork charlie12345/ROCmFPX o Super Roc.
+- El modelo esta entrenado y etiquetado unicamente en ingles; no hay soporte multilingue declarado.
+- No se publicaron pruebas de perplejidad ni comparacion de calidad A/B frente al BF16 de origen, por lo que la perdida de fidelidad de la cuantizacion no esta cuantificada.
+- No se realizaron pruebas de contexto largo ni evaluacion cuantitativa de tool calling; las variantes AGENT estan nombradas para ese proposito pero no benchmarkeadas.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no hay datos especificos de mitigacion en esta publicacion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: licencia lfm1.0 heredada del modelo base; deben revisarse los terminos de uso comercial antes de desplegar en produccion.
+- El rendimiento medido corresponde a una unica plataforma (Ryzen AI Max+ 395, 128 GB) y a una sola peticion concurrente; no hay datos de escalado a mayor concurrencia.
+- Sin decodificacion especulativa disponible (no hay tensores MTP, EAGLE ni nextn), por lo que no puede acelerarse con drafter.
+- El repositorio ocupa 85,0 GB debido a la inclusion de las cuatro variantes de cuantizacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/LFM2-24B-A2B-ROCmFPX-GGUF
+- Hugging Face: https://huggingface.co/kingjones777/LFM2-24B-A2B-ROCmFPX-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM2-24B-A2B
 - GGUF BF16 de origen: https://huggingface.co/LiquidAI/LFM2-24B-A2B-GGUF
-- Fork de llama.cpp con soporte ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Fork ROCmFPX de llama.cpp: https://github.com/charlie12345/ROCmFPX
 - Motor Super Roc: https://github.com/kingjones30/superroc
-- Documentación de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Documentacion de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Perfil de Donato Capitella (builds ROCmFPX para Strix Halo): https://github.com/kyuz0

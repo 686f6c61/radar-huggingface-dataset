@@ -2,93 +2,91 @@
 
 ## Resumen
 
-STEP (StrataEdge-PSP) es un cabezal de segmentacion semantica desarrollado por el usuario HF0722 que combina un backbone DINOv3 ViT-S/16 (preentrenado en LVD-1689M) con un decodificador PSPNet de金字塔 pooling al que se anaden dos mejoras propias: fusion por capas (Strata) y supervision de bordes (Edge). El modelo resuelve segmentacion semantica densa sobre PASCAL VOC2012, con especial enfasis en la calidad de los contornos, y es relevante porque demuestra que un backbone congelado de tipo ViT self-supervised puede alcanzar mIoU competitivos entrenando solo ~3,99 millones de parametros de decodificador.
+STEP (STrataEdge-Pspnet), tambien denominado StrataEdge-PSP, es un modelo de segmentacion semantica de imagenes desarrollado por el usuario HF0722. Combina un backbone DINOv3 ViT-S/16 preentrenado con LVD-1689M y un decodificador PSPNet (piramide de pooling) al que se anaden dos mejoras propias: fusion ponderada por posicion de las capas 3, 6 y 9 de DINOv3 con inyeccion residual en la capa 12 (Strata), y supervision de bordes con una perdida auxiliar de soft Dice sobre primer plano que reduce el stride de salida de 16 a 4 (Edge).
 
-El repositorio no contiene el backbone completo (los pesos de DINOv3 estan sujetos a su propia licencia y deben obtenerse por separado), sino exclusivamente los pesos del decodificador y adaptadores en formato `.pt` de PyTorch, cargables con `torch.load(..., weights_only=True)`. El tamano del repo es de 0,2 GB y no registra descargas ni likes en el momento de la consulta.
+El modelo se entrena y evalua sobre PASCAL VOC2012 (1.464 imagenes de train y 1.449 de val) y sobre VOC+SBD trainaug (10.582 imagenes), manteniendo el backbone congelado y entrenando unicamente unos 3,99 millones de parametros del decodificador. Su relevancia radica en que demuestra que un decodificador ligero sobre un backbone ViT de gran escala puede alcanzar mIoU en torno a 85% en VOC con muy poco coste de entrenamiento, y en que publica una comparativa sistematica de variantes (base, fusion, borde, Dice, LoRA, adaptacion parcial).
 
-Por su naturaleza, no es un modelo generativo ni conversacional: es un componente de vision por computador orientado a produccion de mascaras de segmentacion, pensado para integrarse en pipelines propios mediante el codigo del proyecto en GitHub.
+El repositorio tiene un tamano de 0,2 GB y contiene exclusivamente los pesos de los decodificadores y adaptadores en formato `.pt`; el backbone DINOv3 no se distribuye por restricciones de licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv3 ViT-S/16 (backbone congelado) + decodificador PSPNet con fusion Strata y rama Edge |
-| Parametros totales | no disponible (solo se especifican ~3,99 M de parametros entrenables del decodificador) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen, resolucion no especificada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de vision) |
-| Licencia | other (pesos del decodificador; el backbone DINOv3 se rige por su propia licencia) |
-| Formato de pesos | `.pt` (PyTorch, `torch.load` con `weights_only=True`) |
+| Arquitectura | DINOv3 ViT-S/16 (backbone congelado) + decodificador PSPNet con fusion multi-capa (Strata) y rama de borde (Edge) |
+| Parametros totales | No disponible (el backbone DINOv3 ViT-S/16 no se incluye en el repositorio; el decodificador entrenable es de aproximadamente 3,99 millones de parametros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de vision; no dispone de ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de segmentacion de imagenes, sin capacidades linguisticas) |
+| Licencia | other (licencia personalizada; el backbone DINOv3 esta sujeto a la licencia de DINOv3 y no se redistribuye) |
+| Formato de pesos | `.pt` (PyTorch, cargables con `torch.load(..., weights_only=True)`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un backbone DINOv3 ViT-S/16 preentrenado en LVD-1689M, que permanece congelado durante todo el entrenamiento. Sobre el se monta un decodificador PSPNet con金字塔 pooling, al que se incorporan dos modificaciones: (1) Strata, que fusiona ponderadamente por posicion las caracteristicas de las capas 3, 6 y 9 del ViT e inyecta el resultado de forma residual en la capa 12; y (2) Edge, que anade supervision de fronteras y una perdida auxiliar soft Dice de primer plano, reduciendo el stride de salida de 16 a 4 para refinar los contornos.
+El modelo emplea un backbone ViT-S/16 de DINOv3 preentrenado sobre LVD-1689M, que se mantiene congelado durante todo el entrenamiento. Sobre las representaciones del backbone se aplica un decodificador PSPNet con dos modificaciones: la fusion Strata, que combina de forma ponderada por posicion las caracteristicas de las capas 3, 6 y 9 e inyecta el resultado de forma residual en la capa 12; y el modulo Edge, que anade una rama de supervision de bordes junto con una perdida auxiliar de soft Dice sobre la region de primer plano, y reduce el stride de salida de 16 a 4 para refinar los contornos de los objetos segmentados.
 
-El entrenamiento se realiza en dos protocolos: PASCAL VOC2012 estandar (1.464 imagenes de train, 1.449 de val) y VOC+SBD trainaug (10.582 imagenes). Solo se optimizan aproximadamente 3,99 millones de parametros del decodificador, manteniendo el backbone congelado. El repositorio incluye variantes adicionales: seis rondas extra de aumento de datos, ajuste fino de los dos ultimos bloques del ViT y LoRA de rango 8 sobre las proyecciones Q/V de las dos ultimas capas, ademas de un cabezal de presencia de clase a nivel de imagen.
+El entrenamiento se realiza en dos protocolos: VOC train con 1.464 imagenes y VOC+SBD trainaug con 10.582 imagenes. Solo se optimizan los aproximadamente 3,99 millones de parametros del decodificador. El repositorio incluye variantes adicionales: adaptacion con seis rondas extra de aumentacion, ajuste fino de los dos ultimos bloques del backbone, LoRA de rango 8 en las matrices Q/V de las dos ultimas capas y una cabeza de presencia de clases a nivel de imagen.
 
 ## Capacidades
 
-- Segmentacion semantica densa por pixel sobre las 21 clases de PASCAL VOC2012.
-- Refinamiento de contornos mediante supervision de bordes y salida a stride 4.
-- Fusion multi-capa de caracteristicas del backbone ViT (capas 3, 6, 9 y 12).
-- Prediccion de presencia de clase a nivel de imagen mediante cabezal auxiliar (`voc_presence.pt`).
-- Variantes con ajuste fino parcial del backbone (ultimos dos bloques) y con LoRA de rango 8.
-- No soporta tool calling, agentes, generacion de texto, vision multimodal ni capacidades multilingues.
+- Segmentacion semantica de imagenes con 21 clases de PASCAL VOC (incluida la clase de fondo).
+- Fusion multi-escala de caracteristicas del backbone ViT mediante el modulo Strata.
+- Refinamiento de contornos mediante la rama de borde y la perdida auxiliar de soft Dice.
+- Prediccion de presencia de clases a nivel de imagen mediante la cabeza `voc_presence.pt`.
+- Evaluacion multi-vista (diez vistas) y a escala completa de imagen.
+- Adaptacion eficiente con LoRA (rango 8) y ajuste fino parcial del backbone.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Segmentacion de objetos en imagenes de escenas cotidianas: el modelo produce mascaras densas sobre las 21 clases VOC, adecuado para prototipos de analisis de escena con un backbone ViT congelado y bajo coste de entrenamiento.
-- Refinado de contornos en pipelines de edicion de imagen: la rama Edge y el stride 4 mejoran el mIoU en banda de borde (de 54,84 a 61,13 en VOC single-scale), util para recorte automatico y matting asistido.
-- Preetiquetado para anotacion humana: las mascaras generadas pueden servir como propuesta inicial en herramientas de etiquetado, reduciendo el coste de anotacion en datasets propios.
-- Investigacion en decodificadores sobre backbones congelados: el repositorio incluye multiples variantes (base, Strata, Edge, LoRA, fine-tuning parcial) que permiten reproducir y comparar estrategias de adaptacion con un presupuesto de parametros minimo.
-- Deteccion de presencia de clases a nivel de imagen: el cabezal `voc_presence.pt` permite filtrar imagenes antes de la segmentacion densa en sistemas de recuperacion o triaje.
-- Integracion en pipelines de vision de produccion con PyTorch: los pesos se cargan directamente con `torch.load(..., weights_only=True)` y el codigo del proyecto, lo que facilita su despliegue en servicios de inferencia existentes.
+- Segmentacion de escenas en investigacion academica: el modelo sirve como referencia reproducible para comparar decodificadores ligeros sobre backbones ViT congelados en PASCAL VOC, gracias a la bateria de variantes publicadas (base, fusion, borde, Dice, LoRA).
+- Prototipado de pipelines de vision por computador: al requerir solo el entrenamiento de unos 3,99 millones de parametros, permite iterar rapidamente sobre el decodificador sin reentrenar el backbone.
+- Extraccion de mascaras de objetos para anotacion asistida: las predicciones con stride 4 y supervision de bordes facilitan la generacion de mascaras preliminares que luego se revisan manualmente.
+- Analisis de bordes y contornos en imagenes: la rama Edge y la mejora documentada de mIoU en la banda de borde (de 54,84 a 61,13 en VOC a escala unica) lo hacen adecuado para tareas donde la precision del contorno es critica.
+- Filtrado previo de imagenes por presencia de clases: la cabeza `voc_presence.pt` permite descartar imagenes sin las clases de interes antes de ejecutar la segmentacion completa.
+- Base para experimentos de adaptacion eficiente: las variantes LoRA y de ajuste parcial de bloques sirven como punto de partida para estudiar tecnicas de fine-tuning de bajo coste en segmentacion semantica.
+- Evaluacion comparativa de backbones: al mantener el backbone congelado y variar solo el decodificador, el modelo facilita aislar el efecto del diseno del decodificador frente al del backbone.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (mIoU en %, PASCAL VOC2012):
+Resultados publicados en la model card (mIoU en %, sobre PASCAL VOC2012):
 
-| Protocolo | Modelo | Single-scale | 10-view | Center 10-view |
+| Protocolo | Modelo | mIoU escala unica | mIoU diez vistas | mIoU diez vistas centrado |
 |---|---|---:|---:|---:|
-| VOC train (1.464) | base (PSP original) | 84,53 | 85,09 | 86,46 |
+| VOC train (1.464) | base (cabeza PSP original) | 84,53 | 85,09 | 86,46 |
 | VOC train (1.464) | dice (StrataEdge-PSP) | 84,68 | 85,64 | 86,38 |
 | VOC train (1.464) | dice + guiado RGB | 85,02 | 85,45 | 86,24 |
 | trainaug (10.582) | base | 83,25 | 83,61 | 83,92 |
 | trainaug (10.582) | dice | 83,39 | 83,67 | 83,82 |
-| trainaug (10.582) | dual (base+dice) | 83,76 | 84,07 | 84,14 |
+| trainaug (10.582) | dual (base+dice equiponderado) | 83,76 | 84,07 | 84,14 |
 
-mIoU en banda de borde: VOC single-scale 54,84 → 61,13; trainaug single-scale 56,13 → 59,86.
+mIoU en banda de borde: VOC a escala unica pasa de 54,84 a 61,13; trainaug a escala unica pasa de 56,13 a 59,86.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repo pesa 0,2 GB y el backbone ViT-S/16 es de pequeno tamano, por lo que se espera un consumo moderado.
-- GPU recomendadas: no especificadas; al ser un ViT-S/16 con decodificador ligero, es probable que quepa en GPUs consumer, aunque no se confirma en la documentacion.
-- Cabe en GPU consumer: no confirmado oficialmente.
-- Opciones de despliegue: PyTorch nativo mediante el codigo del proyecto (`segmentor.SegmentationHead`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 0,2 GB en pesos de decodificador, pero la inferencia requiere cargar el backbone DINOv3 ViT-S/16, por lo que el consumo real depende del backbone y del tamano de imagen de entrada.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el codigo de ejemplo usa `.cuda()`, por lo que se asume ejecucion en GPU NVIDIA.
+- Compatibilidad con GPU de consumo: no confirmada en la documentacion; al tratarse de un ViT-S/16, es plausible que quepa en GPU de consumo de gama media-alta, pero no hay datos publicados que lo confirmen.
+- Opciones de despliegue: carga directa con PyTorch mediante `torch.load(..., weights_only=True)` y la clase `SegmentationHead` del proyecto; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Parametros entrenables | Contexto/entrada | mIoU VOC | Licencia |
-|---|---|---|---|---|---|
-| STEP (StrataEdge-PSP) | DINOv3 ViT-S/16 congelado | ~3,99 M (decodificador) | imagen (resolucion no especificada) | 85,64 (10-view, VOC train) | other |
-| PSPNet clasico | ResNet | no disponible | imagen | no disponible en esta ficha | BSD/academica segun implementacion |
-| DeepLabv3+ | ResNet / Xception | no disponible | imagen | no disponible en esta ficha | segun implementacion |
-
-No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada; la comparacion cuantitativa con alternativas queda por tanto limitada a los resultados del propio STEP.
+No se dispone de datos comparativos con otros modelos de segmentacion semantica en la informacion proporcionada. Las unicas comparaciones publicadas son internas al propio proyecto (variantes base, fusion, borde, Dice, LoRA y adaptacion parcial sobre el mismo backbone DINOv3 ViT-S/16).
 
 ## Limitaciones y advertencias
 
-- El backbone DINOv3 no se distribuye en el repositorio por restricciones de licencia; es necesario obtenerlo por separado y respetar sus terminos.
-- La licencia es "other": no se especifican condiciones de uso comercial, por lo que debe consultarse el repositorio antes de un despliegue en produccion.
-- Entrenado exclusivamente sobre PASCAL VOC2012 (y VOC+SBD trainaug); el rendimiento fuera de ese dominio o con clases no VOC no esta garantizado.
-- No es un modelo generativo: no admite prompts, texto ni conversacion.
-- Riesgo de sesgo heredado del dataset VOC (clases y escenas sesgadas hacia ciertos contextos visuales).
-- No se han publicado datos sobre cuantizacion, latencia ni requisitos de VRAM.
-- El modelo no incluye mecanismos de calibracion de incertidumbre mas alla del cabezal de presencia de clase.
+- El backbone DINOv3 no se incluye en el repositorio por restricciones de licencia; es obligatorio obtenerlo de la fuente oficial y respetar sus terminos.
+- La licencia es "other" (personalizada); no se detallan en la informacion disponible los terminos exactos para uso comercial, por lo que deben revisarse antes de cualquier despliegue productivo.
+- El modelo esta entrenado exclusivamente sobre PASCAL VOC2012 y VOC+SBD; su generalizacion a otros dominios o conjuntos de clases no esta documentada.
+- El numero de clases se limita a las 21 de PASCAL VOC (incluido el fondo); no se documenta soporte para otras taxonomias.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en imagenes fuera de distribucion.
+- Los resultados en trainaug son inferiores a los de VOC train en todas las variantes (por ejemplo, 83,39 frente a 84,68 en mIoU de escala unica para la variante dice), lo que sugiere que el protocolo de entrenamiento influye de forma notable en el rendimiento final.
+- El proyecto tiene un numero muy bajo de descargas (47) y ninguna valoracion, por lo que no existe validacion independiente de la comunidad.
+- La fecha de creacion y actualizacion del repositorio figura como 2026-12-12, dato que debe verificarse en la fuente original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HF0722/STEP
-- GitHub del proyecto: https://github.com/HF0722/STEP
+- Repositorio GitHub del proyecto: https://github.com/RowanZhao07/STEP
+- Resultado de busqueda web proporcionado (no relacionado con el modelo): https://crosschainriskframework.github.io/framework/20categories/20architecture/bridge-aggregation-protocols/

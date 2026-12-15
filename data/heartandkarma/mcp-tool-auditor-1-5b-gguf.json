@@ -5,7 +5,7 @@
   "author": "heartandkarma",
   "url": "https://huggingface.co/heartandkarma/mcp-tool-auditor-1.5b-GGUF",
   "created_at": "2026-12-14T05:54:45.000Z",
-  "updated_at": "2026-12-14T05:55:32.000Z",
+  "updated_at": "2026-12-15T09:02:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 632,
+  "downloads_30d": 723,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

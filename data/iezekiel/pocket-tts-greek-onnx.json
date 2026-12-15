@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "iezekiel/pocket-tts-greek-onnx",
+  "slug": "iezekiel-pocket-tts-greek-onnx",
+  "author": "iezekiel",
+  "url": "https://huggingface.co/iezekiel/pocket-tts-greek-onnx",
+  "created_at": "2026-12-15T20:05:22.000Z",
+  "updated_at": "2026-12-15T20:05:29.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "el"
+  ],
+  "tags": [
+    "onnx",
+    "pocket-tts",
+    "greek",
+    "cypriot",
+    "text-to-speech",
+    "el",
+    "base_model:myned-ai/pocket-tts-greek",
+    "base_model:quantized:myned-ai/pocket-tts-greek",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 146226843,
+  "storage_human": "146 MB",
+  "context_length": null,
+  "base_model": "myned-ai/pocket-tts-greek",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,85 +2,87 @@
 
 ## Resumen
 
-BPNet-WebGPU es un repositorio de pesos para el motor de inferencia en navegador `bpnet-wgsl@1` de GenomeSpy Sequence Designer. No es un modelo generativo ni un LLM: se trata de un atlas completo de contenedores de pesos `GSCNNv1` correspondientes a modelos BPNet de prediccion de perfiles de ChIP-seq a partir de secuencia de ADN. El autor, genome-spy, publica 11.695 folds procedentes de 2.339 repositorios experimentales originales, empaquetados para ejecucion directa sobre WebGPU mediante shaders WGSL.
+BPNet-WebGPU es un paquete de pesos derivados de BPNet, una red neuronal convolucional disenada para predecir la union de proteinas al ADN (perfil de ChIP-seq) a partir de la secuencia genomica. Lo publica genome-spy y contiene 11.695 archivos de pesos que cubren 2.339 experimentos de ENCODE, con cinco pliegues (folds) por experimento. Los modelos originales proceden del Kundaje Lab.
 
-La relevancia tecnica esta en el formato y el alcance: los pesos se copian en fp32 desde la release ONNX existente sin cuantizacion ni reescritura aritmetica, y se empaquetan como contenedores binarios verificados por tamano y SHA-256. Esto permite desplegar inferencia de genomica funcional en el navegador sin backend servidor, con un coste de memoria de aproximadamente 0,47 MB por fold. El repositorio ocupa 5,6 GB y esta publicado bajo licencia MIT.
+El paquete no es un modelo de lenguaje ni un transformer generativo: es un conjunto de inferidores especializados en genomica que reciben una secuencia de ADN de 2.114 bases codificada en cuatro canales float32 (A, C, G, T) y producen un perfil de 1.000 posiciones en hebra positiva y negativa, ademas de un conteo total predicho en escala logaritmica natural. La particularidad relevante es el formato: los archivos `.bin` estan preparados para el runner WebGPU `bpnet-wgsl@1` de GenomeSpy, lo que permite ejecutar la inferencia en el navegador sobre GPU mediante WGSL.
 
-Es importante subrayar que la publicacion es prediction-only y no incluye validacion numerica por fold ni ejecuciones de inferencia, tal como solicito el autor. Los pesos son los aprendidos originalmente, pero la equivalencia numerica con la release ONNX no esta certificada en esta publicacion.
+El repositorio ocupa 5,6 GB y esta pensado para visualizacion e integracion en herramientas web de genomica, no para despliegue en servidores de LLM. Para uso con ONNX Runtime, el autor remite a la variante BPNet-ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GSCNNv1 (BPNet, CNN con cabezas de perfil y conteo) |
+| Arquitectura | Red neuronal convolucional para prediccion de perfiles de union a ADN (BPNet, segun model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2.114 bp de anchura de entrada; salida sobre `[557,1557)` |
-| Tipos de cuantizacion | fp32 sin cuantizacion (copia directa de inicializadores) |
-| Idiomas soportados | no aplica (entrada de secuencia de ADN ACGT) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica; entrada fija de secuencia de 2.114 bases (ADN) |
+| Tipos de cuantizacion | no disponible; pesos en `.bin` para el runner WebGPU `bpnet-wgsl@1` |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | MIT |
-| Formato de pesos | contenedores binarios propios para `bpnet-wgsl@1`; no son ONNX ni safetensors ni GGUF |
+| Formato de pesos | `.bin` (formato propio del runner WebGPU); existe variante ONNX en `genome-spy/BPNet-ONNX` |
 
 ## Arquitectura y entrenamiento
 
-BPNet es una red convolucional (CNN) disenada para predecir perfiles de cobertura de ChIP-seq y conteos totales a partir de secuencia de ADN. La variante empaquetada aqui, `GSCNNv1`, mantiene las cabezas nativas aprendidas: perfil `[1,2,1000]` (dos hebras) y log-count `[1,1]`, con controles apareados de perfil `[1,2,1000]` y de log-count `[1,2]`, incluyendo las cabezas de mezcla aprendidas. La entrada es fp32 ACGT con forma `[1,4,2114]`; las caracteristicas de conteo abarcan 1.074 posiciones desde el offset 520 de la entrada.
+La model card describe BPNet como un modelo de prediccion de union de proteinas a ADN entrenado con datos de ENCODE por el Kundaje Lab. La entrada es una secuencia de 2.114 bases codificada en cuatro canales float32 en orden A, C, G, T (1 para la base coincidente, 0 en el resto; las bases desconocidas usan cuatro ceros). El modelo tambien acepta controles opcionales: `profile_controls` con forma `[1, 2, 1000]` (conteos de control por posicion en hebra positiva y negativa) y `count_controls` con forma `[1, 2]` (totales de control en logaritmo natural). Si no hay controles medidos, se pueden pasar ceros para prediccion solo a partir de secuencia.
 
-El proceso de conversion parte de la release ONNX fijada de BPNet: los inicializadores fp32 se copian sin cuantizacion ni operaciones aritmeticas, y los pesos de convolucion de ChromBPNet divididos se reensamblan por concatenacion exacta de canales. Cada artefacto intermedio se verifica contra su tamano y SHA-256 registrados, y cada contenedor embebe su identidad nativa completa (repositorio, revision, ruta, hash) junto con formas, layouts y rangos de bytes por tensor. No se realizan pruebas de paridad numerica por fold ni ejecuciones de inferencia en esta publicacion. No se dispone de informacion sobre el dataset de entrenamiento original, numero de tokens ni procesos de RLHF/DPO, ya que se trata de modelos genomicos supervisados y no de modelos de lenguaje.
+Las salidas son `profile_logits` con forma `[1, 2, 1000]` y `log_counts` con forma `[1, 1]`. Las 1.000 bases predichas comienzan 557 bases dentro de la secuencia de entrada (referencia humana hg38). Los dos canales de salida corresponden a hebra positiva y negativa y comparten un unico conteo total. El runner procesa una secuencia cada vez.
+
+No se detallan en la informacion disponible el numero de capas, filtros, tokens de entrenamiento ni si hubo tecnicas de ajuste adicionales; esa informacion figura en `original-metadata.tar.gz`, que no se ha inspeccionado.
 
 ## Capacidades
 
-- Prediccion de perfiles de ChIP-seq (dos hebras) y conteos totales a partir de secuencia de ADN de 2.114 bp.
-- Modelos control-aware: incorporan controles apareados de perfil y de log-count, con cabezas de mezcla aprendidas.
-- Inferencia en navegador mediante WebGPU y shaders WGSL a traves del motor `bpnet-wgsl@1`.
-- Empaquetado verificado por SHA-256 y tamano exacto por tensor y por contenedor.
-- Preservacion de identidades nativas por fold, incluyendo repositorios distintos con pesos identicos.
-- No incluye: generacion de texto, razonamiento, codigo, tool calling, agentes, vision, audio ni capacidades multilingues.
+- Prediccion de perfil de union de proteinas a ADN (ChIP-seq) a lo largo de 1.000 posiciones en hebras positiva y negativa.
+- Prediccion del conteo total de union en escala logaritmica natural.
+- Uso de controles experimentales opcionales (perfil y conteo) para condicionar la prediccion, o modo solo secuencia con controles a cero.
+- Ejecucion en navegador mediante WebGPU con el runner `bpnet-wgsl@1` de GenomeSpy.
+- Cobertura de 2.339 experimentos con cinco pliegues cada uno (11.695 archivos de pesos).
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Exploracion interactiva de genoma en navegador: cargar un fold concreto en GenomeSpy Sequence Designer y visualizar predicciones de perfil y conteo sobre una region de 2.114 bp sin infraestructura de servidor.
-- Analisis de accesibilidad y union de factores de transcripcion: usar los perfiles predichos por hebra para comparar regiones candidatas en un estudio de ChIP-seq.
-- Reproducibilidad de experimentos publicados: al conservarse la identidad nativa (repositorio, revision, ruta y hash) de cada fold, se puede auditar que pesos corresponden a que experimento original.
-- Seleccion de folds para pipelines aguas abajo: descargar unicamente los contenedores relevantes (aproximadamente 0,47 MB por fold) en lugar del atlas completo de 5,6 GB.
-- Prototipado de visores genomicos: integrar el motor WGSL en aplicaciones web que necesiten inferencia local sin exposicion de datos a un backend.
-- Docencia y demostraciones: ejecutar modelos BPNet reales en un portatil con GPU integrada compatible con WebGPU, sin instalar CUDA ni dependencias pesadas.
-- Verificacion de integridad en CI: usar el manifiesto y `SHA256SUMS` para validar que los artefactos descargados coinciden byte a byte con lo publicado.
+- Visualizacion interactiva de ChIP-seq en el navegador: cargar un experimento desde `manifest.json` y ejecutar el runner `bpnet-wgsl@1` para mostrar el perfil predicho junto a las pistas genomicas en GenomeSpy.
+- Exploracion de variantes: introducir secuencias con variantes respecto a hg38 y comparar el perfil predicho con el de referencia para estimar el efecto sobre la union de la proteina.
+- Prediccion solo a partir de secuencia en regiones sin datos de control: usar controles a cero cuando no se dispone de controles experimentales emparejados.
+- Seleccion de experimentos relevantes: recorrer los 2.339 experimentos del manifiesto para localizar el factor o condicion de interes y descargar solo los pliegues necesarios.
+- Integracion en pipelines de analisis con ONNX Runtime: emplear la variante `genome-spy/BPNet-ONNX` cuando el despliegue no es en navegador.
+- Ensamblaje de consenso entre pliegues: combinar las predicciones de los cinco folds de un experimento para reducir la varianza de la prediccion.
+- Docencia y demostraciones: ejecutar inferencia genomica en el cliente sin servidor gracias al backend WebGPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se realizan pruebas de paridad numerica por fold ni ejecuciones de inferencia en esta publicacion, y que la publicacion no constituye una afirmacion de validacion numerica ni biologica.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible de forma agregada; el coste por fold es de aproximadamente 0,47 MB, por lo que un solo fold cabe holgadamente en cualquier GPU con soporte WebGPU.
-- GPU recomendadas: cualquier GPU con WebGPU habilitado en el navegador (integradas modernas y dedicadas); no se especifican modelos concretos como A100, H100 o RTX 4090 en la informacion disponible.
-- Consumer GPU: si, un fold individual es viable en GPU integradas; el atlas completo de 5,6 GB requiere almacenamiento, no VRAM simultanea.
-- Despliegue: exclusivamente mediante el motor `bpnet-wgsl@1` en GenomeSpy Sequence Designer; no se soportan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- Inferencia en navegador con WebGPU: requiere un navegador con soporte WebGPU y una GPU compatible; el runner procesa una secuencia cada vez.
+- VRAM estimada: no disponible. El peso por experimento y pliegue no se detalla; el repositorio completo ocupa 5,6 GB, pero solo se descarga el artefacto del modelo elegido.
+- GPU recomendadas: no disponible. Al ejecutarse en WebGPU, depende del soporte del navegador y del driver; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Opciones de despliegue: runner `bpnet-wgsl@1` de GenomeSpy (WebGPU, no incluido en el repo) y ONNX Runtime mediante `genome-spy/BPNet-ONNX`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Contexto de entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BPNet-WebGPU | Pesos BPNet/GSCNNv1 para WebGPU | Contenedores binarios WGSL | 2.114 bp | MIT | Hugging Face |
-| BPNet-ONNX (genome-spy) | Pesos BPNet en ONNX | ONNX | 2.114 bp | MIT (segun repositorio de origen) | Hugging Face |
-| ChromBPNet | CNN de accesibilidad con correccion de sesgo | Pesos nativos/ONNX | no disponible | no disponible | Repositorios originales |
+| BPNet-WebGPU | Pesos BPNet para runner WebGPU | Secuencia de 2.114 bases + controles opcionales | Perfil 2x1.000 + log count | MIT | Hugging Face, repo de 5,6 GB |
+| BPNet-ONNX | Pesos BPNet en ONNX | Igual que BPNet-WebGPU | Igual que BPNet-WebGPU | no disponible | Hugging Face (`genome-spy/BPNet-ONNX`) |
+| Modelos originales Kundaje Lab | BPNet originales | Igual que BPNet-WebGPU | Igual que BPNet-WebGPU | no disponible | Hugging Face (`kundajelab`) |
 
-La comparativa se limita a la familia BPNet/ChromBPNet porque no existen alternativas equivalentes de inferencia genomica en navegador con WebGPU documentadas en la informacion disponible.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han ejecutado pruebas de paridad numerica por fold ni inferencia: la equivalencia con la release ONNX no esta certificada.
-- La publicacion no constituye validacion biologica; los resultados deben interpretarse con cautela en contextos cientificos.
-- Los controles a cero no implican un ensayo sin sesgo: el logsumexp de dos controles de log-count a cero es `log(2)`, no cero.
-- No es una libreria JavaScript autonoma ni incluye codigo de shaders: requiere el motor `bpnet-wgsl@1` propietario de la aplicacion.
-- No cubre ensembles, grafos backward, Ledidi, atribucion ni PISA.
-- La model card original archivada es historica y no sirve como evidencia de validacion de estos packs WGSL.
-- El repositorio ocupa 5,6 GB; la descarga completa puede ser costosa y conviene seleccionar folds concretos.
-- No aplica uso comercial mas alla de lo permitido por MIT, pero la dependencia del motor de ejecucion puede condicionar el despliegue en produccion.
-- Riesgo de sesgos y alucinacion: no aplica en el sentido de LLM, pero los sesgos del dataset genomico original subyacen a las predicciones.
+- No es un modelo de lenguaje: no genera texto, codigo ni mantiene conversaciones; cualquier uso fuera de prediccion genomica queda fuera de su proposito.
+- Los archivos `.bin` solo funcionan con el runner `bpnet-wgsl@1` de GenomeSpy, cuyo codigo no esta incluido en el repositorio.
+- El runner procesa una secuencia cada vez, lo que limita el throughput en comparacion con inferencia por lotes.
+- Las predicciones estan referidas a la referencia humana hg38 y a las 1.000 bases que empiezan en la posicion 557 de la entrada.
+- El uso de controles a cero (modo solo secuencia) puede degradar la calibracion del conteo total frente a disponer de controles reales.
+- No se documentan sesgos, tasas de alucinacion ni comportamiento fuera de la distribucion de los datos de ENCODE.
+- La licencia MIT cubre los pesos; los detalles y citas de los modelos originales estan en `original-metadata.tar.gz` y deben revisarse antes de uso comercial o publicacion.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria visible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/genome-spy/BPNet-WebGPU
-- Release ONNX de origen: https://huggingface.co/genome-spy/BPNet-ONNX
+- Repositorio Hugging Face: https://huggingface.co/genome-spy/BPNet-WebGPU
+- Variante ONNX: https://huggingface.co/genome-spy/BPNet-ONNX
+- Modelos originales del Kundaje Lab: https://huggingface.co/kundajelab

@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Cyber-Tiel-Coder-35B-A3B-MTP-ROCmFP4-STRIX_LEAN-GGUF",
   "created_at": "2026-12-13T18:17:13.000Z",
-  "updated_at": "2026-12-13T18:31:06.000Z",
+  "updated_at": "2026-12-14T17:35:25.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 874,
   "trending_score": 0,
   "parameters": 35505251456,
   "parameters_human": "35.51B",

@@ -34,8 +34,8 @@
     "model-index",
     "region:us"
   ],
-  "likes": 2,
-  "downloads_30d": 110,
+  "likes": 3,
+  "downloads_30d": 180,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -59,25 +59,25 @@
       "task": "Ukrainian TTS Text Normalization",
       "dataset": "lilnormalizer-uk-dataset (val)",
       "metric": "Sentence Exact Match (All)",
-      "value": 83.11
+      "value": 83.26
     },
     {
       "task": "Ukrainian TTS Text Normalization",
       "dataset": "lilnormalizer-uk-dataset (val)",
       "metric": "Sentence Exact Match (Non-Heldout EN)",
-      "value": 96.78
+      "value": 96.79
     },
     {
       "task": "Ukrainian TTS Text Normalization",
       "dataset": "lilnormalizer-uk-dataset (val)",
       "metric": "Sentence Exact Match (Held-out Unseen EN)",
-      "value": 67.14
+      "value": 67.44
     },
     {
       "task": "Ukrainian TTS Text Normalization",
       "dataset": "lilnormalizer-uk-dataset (val)",
       "metric": "Span Boundary F1",
-      "value": 99.71
+      "value": 99.19
     },
     {
       "task": "Ukrainian TTS Text Normalization",
@@ -89,19 +89,19 @@
       "task": "Ukrainian TTS Text Normalization",
       "dataset": "lilnormalizer-uk-dataset (test)",
       "metric": "Sentence Exact Match (All)",
-      "value": 82.66
+      "value": 83.4
     },
     {
       "task": "Ukrainian TTS Text Normalization",
       "dataset": "lilnormalizer-uk-dataset (test)",
       "metric": "Sentence Exact Match (Non-Heldout EN)",
-      "value": 96.59
+      "value": 96.69
     },
     {
       "task": "Ukrainian TTS Text Normalization",
       "dataset": "lilnormalizer-uk-dataset (test)",
       "metric": "Span Boundary F1",
-      "value": 99.69
+      "value": 99.23
     },
     {
       "task": "Ukrainian TTS Text Normalization",

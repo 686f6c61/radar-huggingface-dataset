@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "TujiaNLP/tujia-llm-8b-v0.6",
+  "slug": "tujianlp-tujia-llm-8b-v0-6",
+  "author": "TujiaNLP",
+  "url": "https://huggingface.co/TujiaNLP/tujia-llm-8b-v0.6",
+  "created_at": "2026-12-15T17:17:18.000Z",
+  "updated_at": "2026-12-15T17:20:45.000Z",
+  "license": "research-preview",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "tujia",
+    "low-resource",
+    "lora",
+    "text-generation",
+    "zh",
+    "en",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:adapter:Qwen/Qwen3-8B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 149537164,
+  "storage_human": "150 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

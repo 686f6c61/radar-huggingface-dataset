@@ -2,95 +2,85 @@
 
 ## Resumen
 
-`gector-bert-it` es un modelo de corrección gramatical del italiano desarrollado por Proofbird, pensado para ejecutarse en local sobre CPU mediante ONNX. Se basa en la arquitectura GECToR, un etiquetador de secuencias que, en lugar de reescribir el texto, predice una etiqueta de edición por token (mantener, borrar, reemplazar, añadir, cambiar mayúsculas o modificar la forma verbal) y aplica esas ediciones de forma iterativa hasta cinco pasadas. El encoder subyacente es `dbmdz/bert-base-italian-xxl-cased`, sobre el que se montan una cabeza de etiquetado con 1 921 etiquetas de edición y una cabeza de detección de errores.
+`gector-bert-it` es un modelo de correccion gramatical del italiano desarrollado por Proofbird, un asistente de escritura que funciona en local. Se trata de un etiquetador de secuencias al estilo GECToR construido sobre el encoder `dbmdz/bert-base-italian-xxl-cased` (BERT base en italiano, 110 millones de parametros), exportado a ONNX en fp32 para ejecutarse en CPU. El modelo no reescribe texto: predice una etiqueta de edicion por token (mantener, borrar, reemplazar, anadir, cambiar mayusculas o forma verbal) y aplica las ediciones de forma iterativa hasta cinco veces.
 
-El modelo forma parte de Proofbird, un asistente de escritura que funciona allí donde el usuario escribe, y se publica para que cualquiera pueda inspeccionar qué se ejecuta en su máquina. La versión actual es la 2.3.1 (run `2026-12-04-0500`), con receta de noviembre de 2026 que incorpora un segundo corpus de habla junto a Wikipedia y pares de entrenamiento dirigidos, con mayoritariamente un error por frase.
+El modelo resuelve errores gramaticales locales del italiano: concordancia sujeto-verbo, genero y numero de articulos, demostrativos, posesivos y adjetivos, preposiciones articuladas, elision, homofonos (`ha`/`a`, `e`/`è`), acentos y palabras duplicadas. Su relevancia radica en que esta disenado para inferencia en dispositivo (on-device) sin GPU ni API, y se publica para que cualquiera pueda inspeccionar que se ejecuta en su maquina. La version actual es la 2.4.0 (run `2026-12-13-1430`), con licencia Apache 2.0 y un unico idioma soportado: italiano.
 
-Su relevancia radica en el despliegue on-device: sin clave de API ni GPU, un único fichero `quickstart.py` descarga el modelo y lo ejecuta con ONNX Runtime. El repositorio ocupa 1,4 GB y los pesos se distribuyen en fp32, lo que condiciona los requisitos de memoria pero simplifica la integración en aplicaciones de escritorio y extensiones de navegador.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GECToR (etiquetador de secuencias) sobre encoder BERT |
-| Parámetros totales | no disponible (encoder base `bert-base-italian-xxl-cased`; el número exacto no se indica en la información proporcionada) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | fp32 (exportación ONNX indicada); no se detallan otras variantes |
-| Idiomas soportados | italiano (`it`) |
+| Arquitectura | BERT base (encoder transformer) con cabeza de etiquetado de secuencias GECToR (2 100 etiquetas de edicion) y cabeza de deteccion de errores |
+| Parametros totales | No disponible de forma explicita; el encoder base `dbmdz/bert-base-italian-xxl-cased` es un BERT base (aproximadamente 110 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Exportado en ONNX fp32; no se documentan otras cuantizaciones |
+| Idiomas soportados | Italiano (`it`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (fp32); el encoder base es MIT |
+| Formato de pesos | ONNX (fp32) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema GECToR: un encoder BERT (`dbmdz/bert-base-italian-xxl-cased`, con casing) al que se añaden una cabeza de etiquetado con 1 921 etiquetas de edición y una cabeza de detección de errores. El modelo no genera texto libre: para cada token predice una etiqueta (mantener, borrar, reemplazar por una palabra, añadir una palabra, cambiar mayúsculas o cambiar la forma verbal); las ediciones se aplican y la frase se reetiqueta hasta cinco veces. El tagger solo propone ediciones locales y nunca parafrasea.
+El modelo sigue el paradigma GECToR: un encoder BERT base en italiano (`dbmdz/bert-base-italian-xxl-cased`, licencia MIT) sobre el que se montan dos cabezas, una de etiquetado con 2 100 etiquetas de edicion y otra de deteccion de errores. En inferencia, el modelo predice una etiqueta por token, aplica las ediciones y vuelve a etiquetar la frase resultante hasta un maximo de cinco iteraciones. Al proponer solo ediciones locales, nunca parafrasea ni reescribe el texto completo.
 
-El entrenamiento es exclusivamente sintético, con 3 250 000 frases de tres fuentes: 1 500 000 de Wikipedia italiana (`wikimedia/wikipedia`, `20231101.it`), 1 500 000 de los procedimientos del Parlamento Europeo (Europarl v8, sesiones anteriores a mayo de 2011) y 250 000 de Tatoeba. Las frases se corrompen con reglas de error escritas a mano, con mayoritariamente un error por frase independientemente de su longitud, y en torno al 10 % se dejan limpias para que el modelo aprenda a no tocar texto correcto. Cada regla se validó sobre texto real y se modificó cuando el "error" generado también era italiano correcto (por ejemplo, `di applicazione` y `d'applicazione`); los acentos solo se eliminan de las 2 245 palabras de uso cotidiano contadas en las tres fuentes, nunca de nombres propios, y `la` solo pasa a `il` ante un sustantivo o adjetivo conocido. Los datos se verificaron para evitar contradicciones (las mismas palabras no pueden ser error en una frase y correctas en la siguiente) y se añadieron 210 000 frases de plantilla para reforzar patrones concretos.
+El entrenamiento es exclusivamente sintetico, con 3 250 000 frases de tres fuentes: 1 500 000 frases de Wikipedia en italiano (`wikimedia/wikipedia`, snapshot `20231101.it`), 1 500 000 frases de los procedimientos del Parlamento Europeo (Europarl v8, sesiones anteriores a mayo de 2011), que aportan registro oral, primera y segunda persona, preguntas y frases largas, y 250 000 frases de una tercera fuente (el nombre aparece truncado en la informacion disponible). La receta de noviembre de 2026 (version mayor 2) incorpora un segundo corpus oral junto a Wikipedia, pares de entrenamiento dirigidos y, en su mayoria, un error por frase. No se documenta el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Corrección de concordancia de género y número en artículos, adjetivos y participios, incluso a través de una subordinada.
-- Concordancia sujeto-verbo en presente y pasado (`Gli infermieri controlla` → `controllano`, `La legge vietano` → `vieta`).
-- Corrección de la persona de `essere` y `avere` (`Noi è stanchi` → `siamo`).
-- Preposiciones articuladas (`di il` → `del`) y elisión (`lo amico` → `l'amico`, `una analisi` → `un'analisi`).
-- Acentuación (`perche` → `perché`, `perchè` → `perché`, `e` → `è` cuando la frase lo requiere).
-- Selección de `il`/`lo` e `i`/`gli` (`il studente` → `lo studente`).
-- Plurales de palabras terminadas en `-co/-go/-ca/-ga`, palabras duplicadas y mayúscula inicial de frase.
-- Errores de registro cotidiano en preguntas, imperativos y primera y segunda persona.
-- Detección de un único error en frases largas con una fiabilidad similar a la de frases cortas.
-- Salida con sugerencias posicionales: cada sugerencia incluye `start`, `length`, `original` y `replacement` sobre el texto del usuario, lo que permite subrayar y ofrecer la corrección.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento; es un corrector gramatical especializado.
+- Correccion de concordancia sujeto-verbo en presente y pasado (`Gli infermieri controlla` → `controllano`, `La legge vietano` → `vieta`).
+- Correccion de la persona verbal tras pronombre sujeto en presente, imperfecto, futuro y condicional (`Noi è stanchi` → `siamo`, `Tu potrebbe aiutarmi?` → `potresti`).
+- Concordancia de genero y numero en articulos, demostrativos, posesivos y cuantificadores (`un casa` → `una casa`, `Mio madre` → `Mia`, `molti ragazze` → `molte`).
+- Correccion de preposiciones articuladas (`nella centro` → `nel`, `alla mercato` → `al`, `di il` → `del`), de `un`/`uno`, `il`/`lo`, `i`/`gli` y de elision (`lo amico` → `l'amico`, `una analisi` → `un'analisi`).
+- Concordancia de adjetivos y participios (`La ragazza è molto stanco` → `stanca`, `La casa è stato venduta` → `stata`) y sustitucion de `avere` por `essere` cuando corresponde (`Maria ha arrivata` → `è arrivata`).
+- Distincion de homofonos (`ha`/`a`, `ho`/`o`, `hanno`/`anno`, `e`/`è`) y correccion de acentos ausentes, incorrectos o sobrantes (`perche` → `perché`, `Non sì sa mai` → `si`).
+- Eliminacion de palabras duplicadas, tambien al inicio de frase (`Apri la la porta` → `la porta`), y correccion de mayusculas al inicio de frase.
+- Deteccion de errores de registro coloquial en preguntas, imperativos y primera y segunda persona.
+- Devuelve sugerencias con posicion de caracter (`start`, `length`), texto original y reemplazo, aptas para subrayar en un editor.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: es un corrector gramatical especializado.
 
 ## Casos de uso
 
-- Corrección en tiempo real en un editor de texto o procesador de textos: el modelo devuelve sugerencias con posición de carácter sobre el texto del usuario, lo que permite subrayar el error y ofrecer la corrección sin reescribir la frase completa.
-- Extensión de navegador para revisión de escritos en italiano: al ejecutarse en ONNX Runtime sobre CPU y sin clave de API, puede empaquetarse en el cliente y funcionar en local, preservando la privacidad del texto.
-- Aplicación de escritorio de asistencia a la escritura: la licencia Apache 2.0 y el formato ONNX facilitan la integración en aplicaciones nativas que no dispongan de GPU.
-- Revisión de correos y mensajes profesionales en italiano: corrige concordancia, acentos y preposiciones articuladas, los errores más frecuentes en registro cotidiano y en primera y segunda persona, para los que el corpus de Europarl aporta cobertura.
-- Preprocesado de corpus italianos: al ser un etiquetador que solo aplica ediciones locales y no parafrasea, puede usarse para normalizar texto antes de tareas posteriores (búsqueda, análisis) sin alterar el contenido semántico.
-- Herramienta de evaluación de aprendices de italiano: las sugerencias posicionales (`start`, `length`, `original`, `replacement`) permiten registrar qué tipo de error comete el usuario y generar estadísticas de aprendizaje.
-- Corrección de textos largos con errores aislados: el modelo detecta un único error en una frase larga con una fiabilidad comparable a la de una frase corta, lo que lo hace adecuado para párrafos extensos de registro enciclopédico.
+- Asistente de escritura integrado en el navegador o en el escritorio: el modelo se ejecuta en CPU via ONNX Runtime sin GPU ni API, y devuelve sugerencias con posiciones de caracter que la interfaz puede subrayar directamente en el texto del usuario.
+- Correccion de textos academicos y periodisticos en italiano: detecta concordancias y acentos en frases largas con casi la misma tasa que en frases cortas, lo que lo hace adecuado para parrafos extensos de registro enciclopedico.
+- Revision de correos y mensajes profesionales: corrige homofonos (`ha`/`a`, `e`/`è`) y errores de articulo y preposicion articulada que son frecuentes en escritura rapida.
+- Integracion en editores de codigo o documentacion con texto en italiano: al ser un modelo ONNX de un solo archivo, puede empaquetarse en extensiones de editor sin dependencias de servidor.
+- Procesamiento por lotes de corpus italianos: permite limpiar errores gramaticales locales en conjuntos de datos antes de su publicacion o analisis, sin reescribir el contenido.
+- Aplicaciones educativas de aprendizaje de italiano: las sugerencias con `original` y `replacement` permiten mostrar al estudiante exactamente que palabra cambia y por cual, util para ejercicios de concordancia.
+- Filtrado de calidad en pipelines de datos: la cabeza de deteccion de errores puede usarse para marcar frases sospechosas en corpus generados o transcritos antes de entrenar otros modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el modo previsto; el modelo se ejecuta en CPU con ONNX Runtime en fp32.
-- Tamaño del repositorio: 1,4 GB, lo que da una idea del orden de memoria necesaria para cargar los pesos en fp32.
-- GPU recomendadas: no se especifican; el diseño es on-device sobre CPU, sin GPU.
-- ¿Cabe en GPU de consumo? No se indica; el caso de uso declarado es CPU, por lo que no se detalla compatibilidad con RTX 4090 u otras.
-- Opciones de despliegue: ONNX Runtime (vía `quickstart.py`), con dependencias `onnxruntime`, `tokenizers` y `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: 0 GB; el modelo esta exportado a ONNX fp32 para ejecutarse en CPU.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU de portatil o escritorio.
+- Cabe en consumer GPU: si, aunque no es necesario; el repo ocupa 1,8 GB y el modelo es un BERT base.
+- Opciones de despliegue: ONNX Runtime (documentado en el quickstart), con dependencias `onnxruntime`, `tokenizers` y `huggingface_hub`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. El autor indica que el modelo se ejecuta en CPU y que el quickstart no necesita GPU ni clave de API.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones directas en la información proporcionada. Como referencia estructural, el modelo se apoya en `dbmdz/bert-base-italian-xxl-cased` (MIT) y sigue el esquema GECToR, pero no se ofrecen métricas frente a otros correctores gramaticales del italiano.
-
-| Modelo | Parámetros | Contexto | Licencia | Despliegue |
-|---|---|---|---|---|
-| `proofbird/gector-bert-it` | no disponible | no disponible | Apache 2.0 | ONNX en CPU |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, el modelo se apoya en `dbmdz/bert-base-italian-xxl-cased` (BERT base italiano, licencia MIT), pero no se han encontrado en la informacion disponible otros correctores gramaticales GECToR para italiano con los que comparar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Solo corrige italiano; no soporta otros idiomas.
-- El entrenamiento es exclusivamente sintético: los errores se generan con reglas escritas a mano, por lo que los patrones de error reales no cubiertos por esas reglas pueden pasar desapercibidos.
-- Solo propone ediciones locales y nunca parafrasea; no corrige problemas de estilo, estructura oracional ni coherencia discursiva.
-- El proceso iterativo se limita a cinco pasadas de reetiquetado, lo que puede dejar sin corregir errores que requieran más iteraciones.
-- Riesgo de falsos positivos en construcciones que admiten varias formas correctas; el autor declara haber filtrado estos casos en las reglas, pero el riesgo persiste en usos no contemplados.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa pública de su precisión frente a alternativas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `dbmdz/bert-base-italian-xxl-cased` es MIT, lo que conviene verificar en la distribución final.
-- El repositorio ocupa 1,4 GB en fp32; en entornos con memoria muy limitada puede ser necesario aplicar cuantización, que no se documenta en la información disponible.
-- La versión debe fijarse con `revision="v2.3.1"` para reproducir exactamente los ficheros que descarga la aplicación Proofbird; versiones anteriores permanecen disponibles bajo sus etiquetas.
+- Solo corrige errores locales: no parafrasea ni reescribe, por lo que no arregla problemas de estilo, coherencia o estructura global del texto.
+- Entrenado exclusivamente con datos sinteticos; el rendimiento en errores reales de usuarios puede diferir del observado en los pares sinteticos.
+- Unico idioma soportado: italiano. No se debe usar con texto en otros idiomas.
+- Puede dejar sin corregir errores cuando el sujeto no esta a la vista (`Di solito spariscono.`), por diseno conservador.
+- Riesgo de falsos positivos en repeticiones legitimas; el autor documenta que deja intactas expresiones como `Quasi quasi resto a casa` o `Lang Lang ha suonato a Milano`, pero no se detalla la tasa de error.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las condiciones del modelo base (MIT) y de los datasets empleados (Wikipedia y Europarl v8) si se redistribuye.
+- El repo pesa 1,8 GB, lo que puede ser relevante para despliegues con almacenamiento limitado.
+- No dispone de contexto documentado ni de soporte para tool calling, agentes o razonamiento multi-paso; no es un modelo generativo de proposito general.
+- La version debe fijarse con `revision="v2.4.0"` para reproducir exactamente los archivos que descarga la aplicacion Proofbird.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/proofbird/gector-bert-it
-- Versión fijada v2.3.1: https://huggingface.co/proofbird/gector-bert-it/tree/v2.3.1
-- Aplicación Proofbird: https://proofbird.app
+- Version fijada v2.4.0: https://huggingface.co/proofbird/gector-bert-it/tree/v2.4.0
+- Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-it/blob/main/quickstart.ipynb
+- Aplicacion Proofbird: https://proofbird.app
 - Modelo base: https://huggingface.co/dbmdz/bert-base-italian-xxl-cased
-- Dataset de Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Tatoeba: https://tatoeba.org
-- Cuaderno de inicio rápido (Colab): https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-it/blob/main/quickstart.ipynb
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

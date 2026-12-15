@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cyber-MTP-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B-Cyber, un ajuste fino orientado a ciberseguridad y red-teaming del modelo base Qwen4-35B-A3B de Alibaba. Lo publica el usuario independiente DmitryDB y su aportacion principal no es el ajuste en si, sino la restauracion de la capa de prediccion multi-token (MTP) que el exportador GGUF original habia omitido, junto con cuantizaciones calibradas con imatrix en formato IQ4_NL e IQ4_XS.
+Qwen4-35B-A3B-Cyber-MTP-GGUF es una colección de cuantizaciones GGUF del modelo Qwen4-35B-A3B-Cyber, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, desarrollado sobre la base Qwen/Qwen4-35B-A3B y afinado por el usuario sergiogmn para tareas de ciberseguridad, red-teaming y reproducción de vulnerabilidades. La variante publicada por DmitryDB restaura la capa de Multi-Token Prediction (MTP) que faltaba en la exportación GGUF original y ofrece pesos calibrados con imatrix en un rango de cuantizaciones que va de IQ2_M a Q6_K, además de una variante MXFP4 para hardware Blackwell.
 
-El modelo subyacente es un transformer MoE de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, arquitectura identificada como qwen4exp, que incorpora atencion hibrida con Gated DeltaNet (SSM) y modulos Hyper-Connections. La ficha tecnica de Hugging Face reporta 395.158.784 parametros en safetensors, un dato que no concuerda con el tamano nominal del modelo y que probablemente refleja solo un subconjunto de tensores; el tamano real del repo es de 68,3 GB.
+La relevancia de esta ficha radica en que el modelo incorpora dos innovaciones técnicas poco habituales en el ecosistema GGUF: la capa MTP restaurada en precisión Q8_0/BF16 (que habilita decodificación especulativa nativa con `--spec-type draft-mtp` y `ngram + draft-mtp`), y un proyector de visión BF16 sin modificar que permite entrada image-text-to-text. El modelo soporta inglés, español, chino y ruso, y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta publicacion es doble: por un lado, recupera la decodificacion especulativa nativa MTP que el GGUF upstream habia perdido, lo que mejora el throughput en inferencia local; por otro, ofrece un modelo con el comportamiento de rechazo reducido en dominios de seguridad ofensiva, algo util para investigacion autorizada pero arriesgado en produccion sin filtros adicionales.
+El repositorio tiene un tamaño total de 331,7 GB (suma de todas las cuantizaciones) y acumula 6.444 descargas y 2 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (Gated DeltaNet SSM), Hyper-Connections y MTP |
-| Parametros totales | 35B (nominal); 395.158.784 reportados en safetensors (no concordante) |
-| Parametros activos | ~3B (MoE, 120 tensores de expertos enrutados) |
+| Arquitectura | qwen4exp (MoE con Gated DeltaNet SSM, Hyper-Connections y capa MTP) |
+| Parámetros totales | 35B (395.158.784 parámetros en metadatos del Hub) |
+| Parámetros activos | ~3B (según la nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL (4,80 BPW), IQ4_XS (4,65 BPW); capas densas y MTP en Q8_0/BF16/F32 |
+| Tipos de cuantización | IQ2_M, IQ3_XXS, IQ3_XS, IQ3_M, MXFP4_MOE, IQ4_XS, IQ4_NL, Q4_K_M, Q5_K_M, Q6_K |
 | Idiomas soportados | en, es, zh, ru |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (single-file), mmproj BF16 para vision, drafter DFlash2 Q8_0 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (single-file por cuantización) + `mtp-Q8_0` sidecar + `mmproj` BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 bloques principales mas un bloque MTP adicional (blk.40), con 41 capas efectivas y nextn_predict_layers = 1. Combina atencion clasica con capas Gated DeltaNet de tipo SSM, modulos Hyper-Connections y una tabla de Per-Layer Embedding (PLE/Engram) de 20,5B parametros que actua como memoria n-gram. El ajuste Cyber modifica 84 tensores de escritura de bloque en las capas 8 a 35, dejando intactas las capas 0 a 7, 36 a 39, embeddings, PLE, vision y MTP. No se dispone de informacion sobre el volumen de tokens de entrenamiento ni sobre el uso de RLHF o DPO en el ajuste Cyber.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 bloques de transformador (`block_count = 40` en la exportación original, ampliado a 41 tras restaurar la capa MTP `blk.40.*`), combinando atención estándar con capas de Gated DeltaNet SSM y Hyper-Connections. La capa MTP añade un bloque adicional (`nextn_predict_layers = 1`) que permite decodificación especulativa nativa. El modelo incluye un proyector de visión BF16 (`mmproj`) que habilita la modalidad image-text-to-text.
 
-La innovacion tecnica de esta publicacion es la restauracion del bloque MTP oficial (30 tensores, commit c93e56b887 de Qwen/Qwen4-35B-A3B) que el GGUF upstream habia eliminado, recuperando la metadata completa de 912 tensores. Se preservan 791 de 912 tensores en Q8_0/BF16/F32, incluidos atencion, SSM, expertos compartidos, Hyper-Connections, embeddings, lm_head y todo el bloque MTP, y solo se cuantizan a 4 bits los 120 tensores de expertos enrutados y la tabla PLE (a IQ4_NL, 11,52 GB). La calibracion usa la imatrix BF16 post-abliteration del autor original.
+El afinado Cyber de sergiogmn modificó 84 tensores block-writer en las capas 8 a 35 para reducir el comportamiento de rechazo en prompts técnicos de ciberseguridad, dejando intactas las capas 0-7, 36-39, embeddings, PLE, visión y MTP. La restauración de la capa MTP se realizó a partir del commit oficial `c93e56b887` de Qwen/Qwen4-35B-A3B, convertido vía Unsloth. Las cuantizaciones se calibraron con una imatrix BF16 post-abliteration (`Qwen4-35B-A3B-Cyber-imatrix.gguf`). En cada cuantización, 791 de 912 tensores (atención, SSM, expertos compartidos, Hyper-Connections, embeddings, `lm_head`, `output_hc_*` y los 30 tensores `blk.40.*`) se preservan byte a byte en Q8_0/BF16/F32; solo los 120 tensores de expertos MoE enrutados (`blk.0..39.ffn_(gate|up|down)_exps.weight`) se cuantizan, y la tabla PLE/Engram de 20,5B (`per_layer_token_embd.weight`) se cuantiza a IQ4_NL (11,52 GB) para ejecución con `--lazy-mode auto`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles, castellano, chino y ruso.
-- Razonamiento tecnico en dominios de ciberseguridad: investigacion de vulnerabilidades, reproduccion de exploits y tareas de red-teaming.
-- Capacidades de vision: pipeline image-text-to-text con proyector qwen3vl_merger de 334 tensores en BF16.
-- Decodificacion especulativa nativa mediante MTP, ademas de soporte para n-gram y drafter externo DFlash2.
-- Compatibilidad con llama.cpp (llama-cli, llama-server) y frontends GGUF como Unsloth.
-- Comportamiento de rechazo reducido intencionadamente en prompts tecnicos de seguridad ofensiva.
-- Soporte de modo lazy (--lazy-mode auto) para carga eficiente de la tabla PLE.
+- Generación de texto conversacional multi-turno con soporte de contexto largo (longitud exacta no disponible).
+- Razonamiento y reproducción de vulnerabilidades en dominios de ciberseguridad y red-teaming, con comportamiento de rechazo reducido intencionadamente en prompts técnicos.
+- Capacidad de visión (image-text-to-text) mediante proyector BF16 `mmproj`.
+- Decodificación especulativa nativa mediante MTP (`--spec-type draft-mtp`), con tasas de aceptación reportadas del 86-92 %, y soporte adicional de DFlash2 drafter Q8_0 y n-gram.
+- Soporte multilingüe en inglés, español, chino y ruso.
+- Ejecución en llama.cpp (`llama-cli` / `llama-server -hf`) y frontends locales tipo Unsloth Studio.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Investigacion de vulnerabilidades en entornos controlados: el modelo reproduce y analiza tecnicas de explotacion con rechazo reducido, adecuado para laboratorios de seguridad con autorizacion explicita.
-- Red-teaming de aplicaciones propias: generacion de payloads y escenarios de ataque contra sistemas del propio equipo para validar defensas antes de produccion.
-- Analisis de malware y ingenieria inversa asistida: el modelo puede razonar sobre tecnicas, mitigaciones y patrones de comportamiento malicioso en un contexto de analisis defensivo.
-- Formacion y concienciacion en seguridad: generacion de ejercicios y explicaciones tecnicas para programas internos de capacitacion, apoyandose en el contexto multilingue (en, es, zh, ru).
-- Inferencia local en hardware de consumo: con 31-32 GB en IQ4_NL/IQ4_XS y decodificacion especulativa MTP, es viable en estaciones con 32 GB de VRAM o configuraciones CPU con suficiente RAM.
-- Procesamiento de capturas y documentacion tecnica con vision: el proyector BF16 permite interpretar diagramas de red, capturas de terminal o esquemas de arquitectura junto con texto.
-- Prototipado de asistentes especializados en seguridad: integrable via llama-server con API compatible, util para validar flujos antes de invertir en infraestructura mayor.
+- Investigación de vulnerabilidades y reproducción de exploits: el modelo está afinado para reducir rechazos en prompts técnicos de ciberseguridad, lo que permite analizar CVE, generar PoCs y estudiar técnicas de ataque en entornos controlados de laboratorio.
+- Red-teaming de sistemas propios: puede generar payloads, prompts adversarios y escenarios de ataque para evaluar la robustez de aplicaciones antes de desplegarlas, aprovechando la capa MTP para reducir latencia en sesiones interactivas.
+- Análisis de código y auditoría de seguridad: con soporte de tool calling y visión, puede revisar capturas de paneles, diagramas de red o fragmentos de código para identificar configuraciones inseguras.
+- Asistencia en operaciones SOC: integrado vía `llama-server` en pipelines de triaje de alertas, con capacidad multilingüe (en, es, zh, ru) para equipos distribuidos.
+- Despliegue en hardware de consumo: las cuantizaciones IQ2_M (14,63 GB de VRAM sin PLE) e IQ3_XXS (16,50 GB) permiten ejecutar el modelo en GPUs de 16-24 GB, habilitando prototipado local de asistentes de seguridad.
+- Generación de documentación técnica y formación: el modelo puede explicar conceptos de seguridad, redactar guías de hardening y responder preguntas técnicas en varios idiomas.
+- Evaluación comparativa de modelos: la colección de cuantizaciones (de IQ2_M a Q6_K) permite medir el impacto de la precisión en tareas de ciberseguridad y visión dentro de un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-La model card incluye unicamente benchmarks de humo de decodificacion especulativa ejecutados en CPU (llama.cpp b13171, -ngl 0, 24 hilos, greedy, temp 0), disenados para verificar integridad de tensores y aceptacion del drafter. La tabla de resultados esta truncada en la informacion disponible y no se proporcionan cifras completas de velocidad, speedup ni aceptacion media. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta tasas de aceptación de la decodificación especulativa MTP del 86-92 %, sin métricas de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 31,49 GiB (IQ4_NL) o 30,55 GiB (IQ4_XS) para el modelo principal, mas 0,84 GiB del proyector de vision y 0,40 GiB del drafter DFlash2 si se usa.
-- GPU recomendadas: A100 40/80 GB, H100, RTX A6000 48 GB; en consumer, RTX 4090 24 GB no es suficiente para el modelo completo en una sola GPU, pero si para despliegues con offload parcial o en configuracion multi-GPU.
-- Configuraciones CPU: viable con --lazy-mode auto y suficiente RAM del sistema (los benchmarks de humo se ejecutaron en CPU-only con 24 hilos).
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Unsloth y frontends GGUF compatibles.
-- Latencia y throughput: no disponibles; la model card solo confirma que la decodificacion especulativa MTP funciona tras la restauracion.
+- VRAM estimada para inferencia (sin PLE, con `--lazy-mode auto`): 14,63 GB (IQ2_M), 16,50 GB (IQ3_XXS), 17,26 GB (IQ3_XS), 18,19 GB (IQ3_M), 21,28 GB (MXFP4_MOE e IQ4_XS), 22,29 GB (IQ4_NL). La tabla de la model card se corta en IQ4_NL; para Q4_K_M, Q5_K_M y Q6_K no se proporcionan cifras de VRAM en la información disponible.
+- Tamaño en disco por cuantización: 24,36 GiB (IQ2_M) hasta 31,49 GiB (IQ4_NL); el resto no disponible en el extracto.
+- GPU recomendadas según la model card: 16 GB VRAM para IQ2_M; 20-24 GB para IQ3_XXS; 24 GB con contexto largo para IQ3_XS; 24 GB para IQ3_M; Blackwell / RTX 5090 para MXFP4_MOE (FP4 nativo); 24-32 GB para IQ4_NL.
+- Cabe en GPU de consumo: sí, en modelos de 16 GB o superiores (RTX 4080, RTX 4090, RTX 5090) con las cuantizaciones bajas.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server -hf`), Unsloth Studio y frontends GGUF locales. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles, salvo la tasa de aceptación MTP del 86-92 % que reduce el número de pasos de decodificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Cyber-MTP-GGUF | 35B (3B activos) | no disponible | Apache-2.0 | MTP restaurado, cuantizado IQ4_NL/IQ4_XS, vision |
-| sergiogmn/Qwen4-35B-A3B-Cyber-GGUF | 35B (3B activos) | no disponible | Apache-2.0 | GGUF upstream sin capa MTP; sin decodificacion especulativa nativa |
-| Qwen/Qwen4-35B-A3B | 35B (3B activos) | no disponible | Apache-2.0 | Modelo base oficial, con rechazo estandar y MTP completo |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Cyber-MTP-GGUF (este) | 35B MoE / ~3B activos | no disponible | Apache 2.0 | GGUF, single-file, MTP restaurado | Afinado Cyber, visión BF16, MTP Q8_0 |
+| Qwen/Qwen4-35B-A3B (base oficial) | 35B MoE / ~3B activos | no disponible | Apache 2.0 | Pesos originales y GGUF oficial | Sin afinado Cyber; MTP oficial Dec-7 |
+| sergiogmn/Qwen4-35B-A3B-Cyber | 35B MoE / ~3B activos | no disponible | Apache 2.0 | Pesos y GGUF upstream | Afinado Cyber pero GGUF sin capa MTP |
+| sergiogmn/Qwen4-35B-A3B-Cyber-GGUF | 35B MoE / ~3B activos | no disponible | Apache 2.0 | GGUF upstream | Exportación sin `blk.40.*`, sin decodificación especulativa MTP |
 
 ## Limitaciones y advertencias
 
-- El ajuste Cyber reduce intencionadamente el comportamiento de rechazo en seguridad ofensiva; no debe exponerse sin filtros a usuarios finales no confiables.
-- Riesgo elevado de alucinacion en detalles tecnicos de exploits y vulnerabilidades; requiere verificacion manual en cualquier uso serio.
-- La cifra de parametros en safetensors (395.158.784) no concuerda con el tamano nominal de 35B y con el repo de 68,3 GB; conviene tratar ese dato con cautela.
-- Longitud de contexto no documentada en la informacion disponible.
-- Solo se declaran cuatro idiomas (en, es, zh, ru); el rendimiento fuera de ellos no esta garantizado.
-- La licencia Apache-2.0 permite uso comercial, pero el uso del modelo para actividades ofensivas sin autorizacion puede infringir normativa local (por ejemplo, en la UE, directivas de ciberseguridad y proteccion de datos).
-- La tabla de benchmarks de la model card esta truncada; no hay evidencia publicada de rendimiento frente a alternativas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria independiente.
+- El modelo tiene el comportamiento de rechazo reducido intencionadamente en prompts técnicos de ciberseguridad; no debe exponerse sin filtros a usuarios finales no confiables.
+- Riesgo de alucinación en contenido técnico de seguridad: al estar afinado para reproducir exploits y vulnerabilidades, puede generar detalles plausibles pero incorrectos.
+- La cuantización agresiva (IQ2_M, IQ3_XXS) degrada la calidad respecto a Q8_0/BF16, especialmente en tareas de razonamiento y visión.
+- La tabla PLE/Engram de 20,5B se cuantiza a IQ4_NL y se mantiene en disco/RAM con `--lazy-mode auto`; sin esa opción, el consumo de VRAM aumenta considerablemente.
+- La longitud de contexto no está documentada en la información disponible, lo que dificulta planificar despliegues con ventanas largas.
+- La licencia Apache 2.0 permite uso comercial, pero el aviso de seguridad del autor recomienda no exponer el modelo sin filtros.
+- El repositorio ocupa 331,7 GB en total; descargar la colección completa requiere espacio considerable.
+- El modelo solo soporta en, es, zh y ru; otros idiomas pueden degradar la calidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DmitryDB/Qwen4-35B-A3B-Cyber-MTP-GGUF
-- Modelo base ajustado: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
+- Repositorio Hugging Face: https://huggingface.co/DmitryDB/Qwen4-35B-A3B-Cyber-MTP-GGUF
+- Modelo base Cyber: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
 - GGUF upstream sin MTP: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
-- Modelo oficial Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF oficial con MTP (via Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF oficial con MTP: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

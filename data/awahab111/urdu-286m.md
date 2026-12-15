@@ -2,82 +2,78 @@
 
 ## Resumen
 
-urdu-286m es un modelo de lenguaje decoder-only de 286,3 millones de parámetros entrenado desde cero (sin pesos preentrenados) sobre texto en urdu por el desarrollador awahab111. Forma parte de una familia de dos modelos (junto a urdu-126m) que comparten corpus, tokenizador y receta de entrenamiento, variando únicamente la profundidad. El modelo es una base (base model): continúa texto, pero no sigue instrucciones.
+`urdu-286m` es un modelo de lenguaje causal (decoder-only) de 286,3 millones de parámetros entrenado desde inicialización aleatoria sobre texto en urdu por el autor awahab111. No parte de pesos preentrenados de ningún otro modelo: tanto los pesos como el tokenizador BPE de 32.768 entradas se han construido específicamente para urdu, lo que lo convierte en un ejercicio de preentrenamiento from-scratch orientado a un idioma de bajos recursos.
 
-Su relevancia reside en dos aspectos concretos. Primero, emplea un tokenizador BPE de 32.768 entradas entrenado específicamente sobre urdu, que consume 4,76 veces menos tokens que el BPE de GPT-2 para el mismo texto (1,25 tokens por palabra frente a 5,95), lo que abarata proporcionalmente el entrenamiento y la inferencia en ese idioma. Segundo, no usa la arquitectura estándar de `transformers`, sino la de nanochat (con embeddings de valor, smear gate, lambdas residuales por capa y logit soft cap), lo que condiciona su despliegue.
+El modelo sigue la arquitectura de nanochat (value embeddings, smear gate, lambdas residuales por capa y logit soft cap) con 12 capas, d_model 768, atención con ventana deslizante y contexto de 2.048 tokens. Se entrenó con 2,20 mil millones de tokens en una sola pasada sobre un corpus derivado de FineWeb-2 (`urd_Arab`) y Wikipedia en urdu, en 4.200 pasos sobre una única GPU L40S (5,8 horas, 11,38 USD).
 
-El modelo se entrenó en una única L40S durante 5,8 horas con un coste de 11,38 dólares, sobre 2.200 millones de tokens en una sola pasada. La longitud de contexto es de 2.048 tokens. Está publicado bajo licencia MIT.
+Su relevancia está en dos frentes: demuestra que un tokenizador especializado en urdu reduce el coste por documento 4,76 veces frente a GPT-2 BPE (1,25 tokens por palabra frente a 5,95), y publica una comparación controlada de escalado frente a `urdu-126m` con la misma receta. Es un modelo base: continúa texto, no sigue instrucciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo nanochat (value embeddings, smear gate, lambdas residuales por capa, logit soft cap) |
-| Parametros totales | 286,3M (matrices transformer 84,9M + unembedding 25,2M + token embedding 25,2M + value embeddings 151,0M) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only estilo nanochat (value embeddings, smear gate, lambdas residuales, logit soft cap) |
+| Parámetros totales | 286,3M (84,9M en matrices transformer, 25,2M en head de unembedding, 25,2M en embedding de tokens, 151,0M en value embeddings) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible (no existe implementacion GGUF/llama.cpp de esta arquitectura) |
-| Idiomas soportados | Urdu (ur) |
-| Licencia | MIT |
-| Formato de pesos | No disponible en la informacion proporcionada; requiere el codigo de nanochat para su carga |
+| Tipos de cuantización | no disponible (pesos en bf16; no existe implementación GGUF/llama.cpp de esta arquitectura) |
+| Idiomas soportados | urdu (`ur`) |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | PyTorch (repo de 0,8 GB); no es un modelo `transformers` |
 
-Especificaciones adicionales de arquitectura:
-
-| Parametro | Valor |
-|---|---|
-| Capas | 12 |
-| d_model | 768 |
-| Cabezas query / KV | 6 / 6, dimension de cabeza 128 |
-| MLP | Expansion 4x, ReLU al cuadrado |
-| Posiciones | RoPE |
-| Normalizacion | RMSNorm, pre-norm |
-| Atencion | Ventana deslizante, patron `SSSL` (cuarto de contexto en capas S) |
-| Vocabulario | 32.768 |
-| Parametros que computan por token | 110,1M (matrices + cabeza) |
+Detalles adicionales de arquitectura: 12 capas, d_model 768, 6 cabezas de query y 6 de KV con dimensión de cabeza 128, MLP con expansión 4x y ReLU al cuadrado, RoPE para posiciones, RMSNorm pre-norm, atención con ventana deslizante y patrón `SSSL` (un cuarto de contexto en las capas S). Vocabulario de 32.768 entradas.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con 12 capas y d_model de 768. Incorpora las particularidades de nanochat: embeddings de valor (151,0M de parametros, mas de la mitad del total almacenado), una smear gate, lambdas residuales por capa y un logit soft cap. La atencion usa ventana deslizante con patron `SSSL`, de modo que las capas S operan sobre un cuarto del contexto. El autor senala explicitamente que mas de la mitad de los parametros son tablas de consulta y no computo, y que la cifra relevante para comparar tamanos o razonar sobre escalado es 110,1M.
+El modelo es un transformer causal con las modificaciones propias de nanochat: embeddings de valor adicionales (que concentran 151,0M de los 286,3M parámetros), una compuerta de suavizado (smear gate), lambdas residuales por capa y un tope suave sobre los logits. El autor señala que más de la mitad de los parámetros son tablas de búsqueda y que la cifra relevante para comparar tamaños o razonar sobre escalado es 110,1M (matrices más head), que es lo que opera aritméticamente sobre cada token.
 
-Los datos proceden de FineWeb-2 `urd_Arab` y Wikipedia `20231101.ur`: 4,86M documentos web y 200.154 articulos antes del filtrado, y 4.048.757 documentos tras la limpieza. El corpus contiene 2.850 millones de tokens, de los cuales se usaron 2.200 millones en una sola pasada sin repeticion. La normalizacion incluye plegado de yeh/kaf/heh arabes a code points urdu, eliminacion de diacriticos y controles bidi, normalizacion de digitos y retirada de URLs y marcado. Se aplicaron puertas de calidad (puntuacion de idioma, tamano de cluster duplicado, limites de longitud, ratio de script, ratio de simbolos, guarda de repeticion) y deduplicacion exacta con BLAKE2b entre ambas fuentes. La particion de validacion es solo Wikipedia y quedo excluida del entrenamiento, de modo que val bpb mide generalizacion entre fuentes.
+El entrenamiento se hizo en una sola GPU L40S en Modal con bf16, 4.200 pasos, batch efectivo de 524.288 tokens con acumulación de gradientes, 5,8 horas de reloj y un coste de 11,38 USD. Optimizador Muon para las matrices (lr 0,02, momentum 0,95) y AdamW para embeddings (0,3) y escalares, weight decay 0,28, 40 pasos de warmup y 65% de warmdown hasta el 5% del LR pico. Checkpoints cada 200 pasos.
 
-La receta de entrenamiento uso una L40S en Modal con bf16, 4.200 pasos, batch de 524.288 tokens con acumulacion de gradiente, 5,8 horas de reloj y 11,38 dolares de coste. El optimizador es Muon para matrices (lr 0,02, momentum 0,95) y AdamW para embeddings (0,3) y escalares, con weight decay de 0,28, 40 pasos de warmup, 65% de warmdown y LR final del 5% del pico. Se guardaron checkpoints cada 200 pasos. No se menciona RLHF ni DPO: es un modelo base sin ajuste por instrucciones.
+Datos: FineWeb-2 `urd_Arab` y Wikipedia `20231101.ur`, con 4,86M documentos web y 200.154 artículos antes del filtrado y 4.048.757 documentos tras la limpieza. El corpus contiene 2,85 mil millones de tokens y el modelo consumió 2,20 mil millones en una sola pasada sin repetición. La normalización pliega yeh/kaf/heh árabes a puntos de código urdu, elimina diacríticos y controles bidi, normaliza dígitos y retira URLs y marcado. Los filtros de calidad incluyen puntuación de idioma, tamaño de clúster de duplicados, límites de longitud, ratio de escritura, ratio de símbolos y guarda de repetición; la deduplicación es exacta con BLAKE2b entre ambas fuentes. El split de validación es solo de Wikipedia y queda excluido del entrenamiento, de modo que la bpb de validación mide generalización entre fuentes. No se menciona RLHF ni DPO: es un modelo base sin ajuste de instrucciones.
+
+El tokenizador es el núcleo del proyecto: un BPE de 32.768 entradas entrenado sobre el mismo corpus. Sobre 3.000 documentos de Wikipedia en urdu reservados (11,4M de caracteres), GPT-2 BPE produce 5,95 tokens por palabra y 1,42 bytes por token, frente a 1,25 tokens por palabra y 6,76 bytes por token del tokenizador urdu. El compromiso es explícito: gasta 3 tokens en `education` donde GPT-2 gasta 1.
 
 ## Capacidades
 
-- Generacion y continuacion de texto en urdu: es su funcion principal como modelo base.
-- Compresion eficiente de texto urdu: 6,76 bytes por token con su tokenizador frente a 1,42 con GPT-2 BPE.
-- Tokenizacion nativa de urdu con vocabulario BPE de 32.768 entradas entrenado sobre el mismo corpus.
-- Modelado de lenguaje autoregresivo con contexto de 2.048 tokens.
-- No soporta instrucciones, tool calling ni function calling (modelo base sin ajuste).
-- No soporta agentes ni razonamiento multi-paso de forma fiable.
-- No dispone de capacidades de vision ni audio.
-- Capacidad multilingue practicamente nula: el tokenizador es caro para ingles (3 tokens por `education` frente a 1 de GPT-2) por diseno.
+- Generación de texto en urdu por continuación de contexto (modelo base, sin ajuste de instrucciones).
+- Modelado de lenguaje y compresión de texto en urdu, medible con bits per byte independiente del tokenizador.
+- Continuación de opciones en tareas de sentido común (evaluado con HellaSwag-ur, 4-way continuation).
+- Predicción de la palabra final de una secuencia (final-word top-1).
+- Tokenización eficiente de urdu con el BPE propio de 32.768 entradas.
+- No dispone de tool calling, function calling, modo agente, razonamiento multi-paso, visión, audio ni modo thinking.
+- Capacidad multilingüe limitada al urdu: el tokenizador es caro en inglés por diseño.
 
 ## Casos de uso
 
-- Investigacion sobre tokenizacion de idiomas de bajos recursos: permite reproducir el experimento de comparar tokens por palabra y bytes por token entre el BPE urdu y el de GPT-2 sobre el mismo corpus, con una diferencia medida de 4,76x.
-- Punto de partida para ajuste fino supervisado en urdu: al ser un modelo base con licencia MIT, puede servir de inicializacion para tareas posteriores de instruccion o clasificacion, aunque su tamano limita el techo de rendimiento.
-- Estudio de escalado controlado: la familia urdu-126m / urdu-286m comparte corpus, tokenizador y receta, cambiando solo la profundidad, lo que permite aislar el efecto del tamano (0,6113 bpb frente a 0,6953 bpb).
-- Generacion de texto asistida en urdu para prototipos: continuacion de parrafos, titulares o descripciones con contexto de 2.048 tokens, adecuada para demos y no para produccion con requisitos de calidad alta.
-- Evaluacion de metodologias de benchmark en idiomas de bajos recursos: el modelo documenta que su 24,58% en UrduMMLU refleja el prior de letras (predicciones concentradas en A y C) y no conocimiento, lo que sirve como caso de estudio sobre como puntuar modelos base.
-- Analisis de fuga de benchmarks: el autor mide la presencia de huellas de 60 caracteres de UrduMMLU en el corpus (166 preguntas, 0,63%), util para investigar contaminacion en conjuntos de evaluacion de bajos recursos.
-- Experimentacion con la arquitectura nanochat: sirve para probar el stack de Karpathy (value embeddings, smear gate, Muon) en un dominio linguistico distinto del ingles.
+- Investigación sobre tokenizadores para idiomas de bajos recursos: el modelo permite reproducir la comparación de coste por documento entre GPT-2 BPE y un BPE específico de urdu (4,76x menos tokens) sobre el mismo corpus, con el código de nanochat.
+- Estudios de escalado controlado: `urdu-286m` y `urdu-126m` comparten corpus, tokenizador y receta, de modo que la diferencia de 12% en bpb de validación aísla el efecto del tamaño sin confundirlo con cambios de datos.
+- Evaluación de modelos base en urdu: sirve como referencia de bpb (0,6113) y de HellaSwag-ur (60,6%) para comparar futuros modelos preentrenados en este idioma.
+- Generación de texto experimental en urdu: al ser un modelo base, puede usarse para continuación de documentos y para medir coherencia local con métricas como distinct-2 (0,881) y la tasa de 4-gramas repetidos (3,64%).
+- Reproducción de bajo coste: la receta completa (una L40S, 5,8 h, 11,38 USD) es replicable para validar pipelines de limpieza, deduplicación y filtrado de calidad sobre FineWeb-2 en otros idiomas de bajos recursos.
+- Base para ajuste posterior: al estar entrenado from-scratch y con un tokenizador propio, puede servir de punto de partida para experimentos de fine-tuning en tareas concretas de urdu, siempre que se respete la licencia no comercial.
+- Docencia y divulgación de preentrenamiento: el proyecto documenta paso a paso tokenizador, corpus, optimizador (Muon + AdamW) y curva de validación, lo que lo hace útil como material didáctico.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. La metrica principal es bits por byte (bpb) de validacion sobre la particion de Wikipedia reservada, independiente del tokenizador.
+Resultados declarados por el autor (no verificados) sobre el split de validación de Wikipedia en urdu reservado (3.000 documentos excluidos del entrenamiento):
 
-| Metrica | urdu-126m | urdu-286m |
-|---|---|---|
-| Profundidad | 8 | 12 |
-| Matrices transformer | 25,2M | 84,9M |
-| Parametros totales | 126M | 286M |
-| Tokens de entrenamiento | 0,84B | 2,20B |
-| Val bpb | 0,6953 | 0,6113 |
-| UrduMMLU | 24,84% | 24,58% |
+| Métrica | Valor |
+|---|---|
+| Bits per byte (menor es mejor) | 0,6113 |
+| HellaSwag-ur, continuación 4-way | 60,6% |
+| Final-word top-1 | 25,45% |
 
-Evolucion del bpb durante el entrenamiento de urdu-286m:
+Comparación de escalado con `urdu-126m`, sobre los mismos ítems del split reservado:
+
+| Métrica | urdu-126m | urdu-286m | Diferencia | Test |
+|---|---|---|---|---|
+| HellaSwag-ur, continuación 4-way | 57,05% | 60,60% | +3,55 pts | McNemar, p = 9,9e-06 |
+| Final-word top-1 | 24,25% | 25,45% | +1,20 pts | McNemar, p = 0,0025 |
+| Cuota de 4-gramas repetidos (menor es mejor) | 7,95% | 3,64% | -4,31 pts | descriptivo |
+| Distinct-2 (mayor es mejor) | 0,813 | 0,881 | +0,068 | descriptivo |
+| Bits per byte | 0,6953 | 0,6113 | -0,084 | no disponible |
+
+Evolución de la bpb de validación durante el entrenamiento:
 
 | Paso | bpb |
 |---|---|
@@ -92,40 +88,37 @@ Evolucion del bpb durante el entrenamiento de urdu-286m:
 | 4000 | 0,6151 |
 | 4200 | 0,6113 |
 
-El autor advierte de dos caveats: el bpb compara modelos sobre el mismo texto, no entre idiomas, porque el urdu en UTF-8 ocupa dos bytes por caracter; y un bpb menor indica mejor compresion del urdu, no mejor razonamiento. El 24,58% en UrduMMLU (26.431 preguntas) esta por debajo del 25,0% de linea base aleatoria; el producto escalar del prior de letras predice 24,97%, con una brecha de 0,39 puntos, inferior a 1,5 errores estandar. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+La familia incluye también `urdu-126m` (8 capas, 25,2M en matrices transformer, 126M totales, 0,84B tokens, bpb 0,6953, UrduMMLU 24,84%) y `urdu-286m` (12 capas, 84,9M en matrices, 286M totales, 2,20B tokens, bpb 0,6113, UrduMMLU 24,58%).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 286,3M de parametros, en bf16 los pesos ocupan aproximadamente 0,57 GB y en fp32 unos 1,15 GB; a ello hay que sumar activaciones y cache KV para 2.048 tokens de contexto.
-- GPU recomendadas: el autor entreno en una L40S. Cualquier GPU con al menos unos pocos GB de VRAM deberia poder alojar los pesos; no se especifican requisitos minimos.
-- Cabe en GPU de consumo: si, por el tamano de los pesos, aunque no hay confirmacion oficial ni pruebas publicadas.
-- Opciones de despliegue: exclusivamente el codigo de nanochat (https://github.com/karpathy/nanochat). No existe implementacion en llama.cpp, GGUF, vLLM, TGI ni Ollama para esta arquitectura, segun el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 286,3M parámetros en bf16 el peso ronda los 0,57 GB, a lo que hay que sumar activaciones y caché KV para 2.048 tokens de contexto.
+- GPU recomendadas: el autor entrenó en una L40S; para inferencia cabe con holgura en cualquier GPU con varios GB de VRAM.
+- Cabe en GPU de consumo: sí, por tamaño, en cualquier tarjeta con al menos unos pocos GB de VRAM; no hay datos publicados de latencia ni throughput.
+- Opciones de despliegue: únicamente el código de nanochat. El autor indica explícitamente que no existe implementación en llama.cpp ni en GGUF de esta arquitectura, y que no es un modelo `transformers`. No hay soporte documentado de vLLM, TGI u Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables con otros modelos en la informacion proporcionada. La unica comparacion documentada es interna a la familia:
-
-| Modelo | Parametros totales | Contexto | Val bpb | UrduMMLU | Licencia |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| urdu-126m | 126M | 2.048 | 0,6953 | 24,84% | MIT |
-| urdu-286m | 286M | 2.048 | 0,6113 | 24,58% | MIT |
-| Alternativas de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+| urdu-286m | 286,3M (110,1M en matrices + head) | 2.048 | bpb 0,6113; HellaSwag-ur 60,6%; UrduMMLU 24,58% | CC BY-NC 4.0 | Hugging Face, código nanochat |
+| urdu-126m | 126M (25,2M en matrices) | no disponible | bpb 0,6953; HellaSwag-ur 57,05%; UrduMMLU 24,84% | CC BY-NC 4.0 | Hugging Face, código nanochat |
+| Modelos comparables de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han proporcionado datos de otros modelos de la misma categoría en la información disponible; la única comparación publicada es interna a la familia `urdu-126m` / `urdu-286m`.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no sigue instrucciones ni mantiene formato conversacional. Requiere ajuste fino para uso como asistente.
-- El 24,58% en UrduMMLU no mide conocimiento: las predicciones se concentran en A (44,63%) y C (40,66%) frente a una distribucion dorada uniforme, de modo que el resultado refleja el prior posicional.
-- El bpb bajo indica buena compresion de urdu, no capacidad de razonamiento; el autor lo advierte explicitamente.
-- Contexto limitado a 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Tokenizador caro para ingles (3 tokens por `education` frente a 1 de GPT-2), lo que desaconseja su uso bilingue.
-- Capacidad multilingue practicamente inexistente: solo urdu.
-- Riesgo de alucinacion no medido en la informacion disponible; como modelo base de 286M, la coherencia a largo plazo sera limitada.
-- Sesgos no documentados en la informacion proporcionada.
-- Despliegue restringido al codigo de nanochat: sin soporte en llama.cpp, GGUF, vLLM, TGI u Ollama, lo que complica la integracion en produccion.
-- Licencia MIT para los pesos, pero los datos de entrenamiento tienen sus propias condiciones: FineWeb-2 es ODC-By 1.0 y el texto de Wikipedia es CC BY-SA, lo que puede imponer obligaciones de atribucion sobre el contenido generado.
-- Contaminacion de benchmark medida: 166 preguntas de UrduMMLU (0,63%) tienen huellas de 60 caracteres presentes en el corpus, principalmente en FineWeb-2 (140 documentos) y en menor medida en Wikipedia (1 documento).
-- Entrenado con 2.200 millones de tokens en una sola pasada: el presupuesto de computo es muy reducido y el techo de calidad es bajo.
+- Es un modelo base: continúa texto y no sigue instrucciones. No debe usarse directamente como asistente conversacional.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorización. Además, los datos de origen tienen licencias propias (FineWeb-2 ODC-By 1.0, Wikipedia CC BY-SA) que conviene revisar.
+- Riesgo de alucinación y de texto incoherente: con 2,20B tokens de entrenamiento y 4.200 pasos, el modelo está lejos de la saturación; la final-word top-1 del 25,45% indica una capacidad predictiva limitada.
+- Contexto corto: 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Solo urdu: el tokenizador penaliza el inglés (3 tokens por `education` frente a 1 en GPT-2) y no hay capacidades multilingües.
+- Bits per byte no es comparable entre idiomas: el urdu en UTF-8 ocupa dos bytes por carácter, de modo que cada byte transporta menos información que un byte en inglés. Una bpb menor indica mejor compresión, no mejor razonamiento.
+- El modelo no es compatible con `transformers`, llama.cpp ni GGUF; el despliegue depende del código de nanochat, lo que limita las herramientas estándar de producción.
+- Los benchmarks están declarados por el autor y marcados como no verificados.
+- Sesgos: no se documentan análisis de sesgo; el corpus procede de web y Wikipedia en urdu, con los sesgos propios de esas fuentes.
 
 ## Enlaces
 
@@ -133,4 +126,4 @@ No se dispone de datos de benchmarks comparables con otros modelos en la informa
 - Modelo hermano urdu-126m: https://huggingface.co/awahab111/urdu-126m
 - Repositorio nanochat: https://github.com/karpathy/nanochat
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset Wikipedia (20231101.ur): https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

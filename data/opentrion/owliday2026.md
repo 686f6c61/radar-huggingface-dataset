@@ -2,85 +2,98 @@
 
 ## Resumen
 
-Owliday2026 es un modelo publicado por el usuario OpenTrion en Hugging Face, distribuido en formato TFLite y obtenido mediante fine-tuning del modelo base Ultralytics/YOLO26. Por su formato de despliegue y por su linaje (la familia YOLO de Ultralytics), se trata de un modelo de visión por computador orientado a detección de objetos en entornos de inferencia ligera, no de un modelo de lenguaje. La model card publicada es prácticamente vacía: solo declara la licencia AGPL-3.0 y el modelo base, sin descripción, datos de entrenamiento ni métricas.
+owliday2026 es un detector de objetos TinyML derivado de Ultralytics YOLO26n, desarrollado por OpenTrion para detectar y contar una mascota con forma de búho (la mascota de reelyActive) en imágenes de una cámara de baja resolución. El modelo está pensado para ejecutarse en un microcontrolador ESP32-S3 dentro del firmware open source LUCIE (modo Watcher, perfil owl), lo que lo convierte en un caso de uso de visión por computador en el extremo (edge AI) con recursos muy limitados.
 
-El repositorio tiene un tamaño declarado de 0.0 GB, cero descargas y un único "like", y la fecha de creación indicada es 2026-12-12, lo que apunta a un artefacto experimental o de prueba más que a un modelo listo para producción. No se dispone de información sobre arquitectura concreta, número de parámetros, resolución de entrada, clases detectadas ni procedencia del dataset de ajuste.
+Técnicamente es un YOLO26n de una sola clase afinado sobre 1.900 imágenes sintéticas de 160×120 y exportado a TFLite con cuantización completa a int8, con una entrada de 128×96 y 252 anclas de salida. El modelo base es Ultralytics/YOLO26 y la licencia es AGPL-3.0 por herencia de los pesos originales. Su relevancia actual radica en demostrar un pipeline completo de detección en un microcontrolador de gama baja con operadores TFLite Micro y sin necesidad de GPU.
 
-Por todo ello, esta ficha documenta lo que puede verificarse desde los metadatos y marca explícitamente como "no disponible" todo aquello que la información proporcionada no cubre. Cualquier evaluación de calidad, rendimiento o idoneidad para un caso real requeriría inspeccionar los pesos TFLite y ejecutar una validación propia.
+No se dispone de información sobre el número exacto de parámetros del modelo, su longitud de contexto (no aplica, es un detector) ni resultados de benchmarks estándar; la model card solo reporta métricas sobre el conjunto sintético de validación y test.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Ultralytics/YOLO26, familia YOLO de detección de objetos; no se detalla la variante) |
+| Arquitectura | YOLO26n (Ultralytics), detector de una sola clase, exportado a TFLite |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (el artefacto distribuido es TFLite, habitualmente asociado a cuantización int8/float16, pero no se especifica) |
-| Idiomas soportados | no disponible (modelo de visión; no hay etiquetas de idioma) |
+| Tipos de cuantizacion | int8 completa (full integer quantization), calibrada sobre 304 imágenes |
+| Idiomas soportados | no aplica (modelo de visión); la model card está en francés |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | TFLite |
+| Formato de pesos | TFLite (`best_full_integer_quant_dw.tflite`, 2.708.024 bytes) y PyTorch Ultralytics (`best.pt`, 5.331.525 bytes) |
+| Entrada | tensor `1×96×128×3` int8 (RGB 128×96, valor = píxel − 128) |
+| Salida | tensor `1×5×252` int8 (cx, cy, w, h, score owl por ancla) |
+| Operadores | 16 operadores TFLite Micro; convoluciones agrupadas reescritas como `DEPTHWISE_CONV_2D` |
+| Post-procesado | cabeza cruda sin NMS integrada; umbral de score 0,5 y NMS con IoU 0,7 en el firmware |
+| SHA-256 del `.tflite` | `6eab3a38d3e4cb4c9ad70d65b42e48ad3db133578b1d69198353f573e1a4aac5` |
 
 ## Arquitectura y entrenamiento
 
-La única información disponible es que el modelo deriva de Ultralytics/YOLO26 mediante fine-tuning. La familia YOLO es una arquitectura de detección de objetos en una sola etapa (one-stage detector), con backbone convolucional, neck de agregación multi-escala y cabeza de predicción de cajas y clases. No se especifica en la información proporcionada la variante de tamaño (n, s, m, l, x), la resolución de entrada, el número de clases ni la composición del dataset de ajuste.
+El modelo parte de YOLO26n preentrenado sobre COCO por Ultralytics y se afina durante 30 épocas con `imgsz` 128 y semilla 44. El conjunto de entrenamiento consta de 1.900 imágenes sintéticas de 160×120 en las que la mascota se superpone sobre fotografías de interiores de COCO; los detalles de origen, anotación y aumentos se documentan en el archivo `DONNEES_ENTRAINEMENT.md` del repositorio. La cuantización es int8 completa, calibrada con 304 imágenes del propio conjunto de entrenamiento, y el export a TFLite reescribe las convoluciones agrupadas como operaciones depthwise para reducir el conjunto de operadores a 16, todos compatibles con TFLite Micro.
 
-Tampoco se documentan el número de épocas, las técnicas de aumento de datos, la función de pérdida empleada ni si hubo destilación o poda previa a la conversión a TFLite. La model card no incluye ninguna innovación técnica declarada ni referencias a papers o blogs del autor.
+La innovación principal no está en la arquitectura (es un YOLO26n estándar) sino en el pipeline de despliegue: entrada reducida a 128×96, salida de 252 anclas con cinco valores por ancla y post-procesado mínimo en el firmware. La imagen de la cámara (160×120) se reescala a 128×96 sin bandas. El modelo se integra en el firmware LUCIE (licencia MIT) mediante un script de descarga que verifica el hash SHA-256 del `.tflite`.
 
 ## Capacidades
 
-- Detección de objetos en imágenes, heredada del modelo base YOLO26 (la model card no detalla las clases ni el dominio).
-- Inferencia en formato TFLite, pensada para despliegue en dispositivos con recursos limitados (móvil, edge, microcontroladores con runtime adecuado).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión-lenguaje, audio ni tool calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües (no aplica a un detector de objetos).
+- Detección de objetos de una sola clase: localiza y cuenta la mascota búho en imágenes RGB de baja resolución.
+- Salida de cajas delimitadoras en formato centro-x, centro-y, ancho y altura normalizados respecto a la entrada, más un score de clase `owl`.
+- Inferencia en microcontrolador ESP32-S3 mediante TFLite Micro, sin necesidad de GPU ni de sistema operativo completo.
+- Post-procesado configurable en el firmware: umbral de score y NMS con IoU ajustable (valores por defecto 0,5 y 0,7).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual y de un solo paso.
+- No dispone de modo thinking ni de otras capacidades especiales más allá de la detección.
 
 ## Casos de uso
 
-- Detección de objetos en aplicaciones móviles: el artefacto TFLite puede integrarse en apps Android/iOS mediante el intérprete de TensorFlow Lite, siempre que se valide previamente qué clases detecta el modelo ajustado.
-- Prototipado en dispositivos edge: útil para experimentar con detección en Raspberry Pi, Coral o similares, aunque la ausencia de métricas obliga a una evaluación propia antes de usarlo.
-- Filtrado previo en pipelines de visión: como etapa de detección rápida antes de un modelo más pesado, sujeto a validación empírica de precisión y latencia.
-- Investigación y docencia: ejemplo de fine-tuning de YOLO26 y conversión a TFLite para estudiar el flujo completo de entrenamiento y despliegue.
-- Pruebas de integración de runtimes TFLite: útil para verificar toolchains de conversión y cuantización en entornos de CI.
-- No recomendable como componente de producción sin una evaluación previa: al no haber métricas ni documentación de clases, cualquier uso real exige validar el modelo sobre el dominio objetivo.
+- Conteo automático de la mascota en una cámara de interior: el modelo detecta y cuenta búhos en imágenes de 160×120 reescaladas a 128×96, adecuado para aplicaciones de vigilancia o inventario en el hogar con un ESP32-S3 y una cámara de bajo coste.
+- Firmware de dispositivos IoT con presupuesto de memoria muy reducido: el `.tflite` ocupa 2,7 MB y usa 16 operadores TFLite Micro, lo que permite integrarlo en placas como la XIAO ESP32-S3 Sense sin memoria externa adicional.
+- Prototipado de edge AI en educación e investigación: sirve como ejemplo reproducible de un pipeline completo (entrenamiento Ultralytics, export TFLite int8, calibración, verificación de hash y despliegue en microcontrolador).
+- Aplicaciones de detección de un objeto concreto en escenarios controlados: al estar entrenado sobre fondos de interior de COCO, es adecuado para entornos domésticos u oficinas con iluminación similar.
+- Integración en el firmware LUCIE (modo Watcher, perfil owl): el script `fetch_models.py` del repositorio descarga y verifica el modelo, y el README explica cómo compilar, flashear y lanzar el modo owliday en una XIAO ESP32-S3 Sense.
+- Filtro de presencia en cámaras de bajo consumo: al ser un detector de una sola clase y salida pequeña (252 anclas), puede ejecutarse de forma continua en un microcontrolador para activar eventos cuando aparece la mascota.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (COCO mAP, latencia, throughput) en la información disponible. La model card solo reporta métricas sobre el conjunto sintético propio, con umbral de score 0,5:
+
+| Metrica | Valor |
+|---|---|
+| Exactitud del número de búhos (validación, sintético) | 94,7 % de las imágenes |
+| Exactitud del número de búhos (test, sintético) | 97,4 % de las imágenes |
+| Falsas detecciones en 80 imágenes sin búho | 0 |
+| Latencia en placa | no medida |
+| Memoria en placa | no medida |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser TFLite, el modelo puede ejecutarse en CPU o en aceleradores específicos (GPU móvil, NPU, Edge TPU) sin necesidad de VRAM dedicada, pero no se especifica el tamaño del artefacto.
-- GPU recomendadas: no disponible; para entrenamiento o fine-tuning adicional se asumiría una GPU de la familia YOLO (por ejemplo, RTX 4090 o A100), pero no hay datos que lo confirmen.
-- ¿Cabe en GPU de consumo? No disponible; el formato TFLite sugiere despliegue en dispositivos de bajo consumo más que en GPU de escritorio.
-- Opciones de despliegue: intérprete TensorFlow Lite (Python, Android, iOS), TensorFlow Lite Micro para microcontroladores, y runtimes compatibles con TFLite. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecutarse en CPU de microcontrolador con TFLite Micro.
+- GPU recomendadas: no requiere GPU para inferencia; para el reentrenamiento con Ultralytics se recomienda una GPU consumer (por ejemplo, RTX 3060 o superior) o una A100/H100 si se amplía el conjunto de datos.
+- Cabe en consumer GPU: sí, y también en microcontroladores; el `.tflite` ocupa 2,7 MB y el `.pt` 5,3 MB.
+- Opciones de despliegue: TFLite Micro en ESP32-S3 (vía firmware LUCIE); el `.pt` puede ejecutarse con Ultralytics en Python para validación o reentrenamiento.
+- Latencia y throughput estimados: no disponibles; la model card indica explícitamente que la latencia y la memoria en la placa aún no se han medido para este modelo.
 
 ## Comparativa con modelos similares
 
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo deriva de Ultralytics/YOLO26 (YOLO26n), pero no se han publicado datos comparativos de parámetros, contexto ni rendimiento frente a otras alternativas TinyML en la información disponible.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenTrion/owliday2026 | no disponible | no aplica | no disponible | AGPL-3.0 | Hugging Face (TFLite) |
-| Ultralytics/YOLO26 (base) | no disponible en la informacion | no aplica | no disponible en la informacion | AGPL-3.0 (según Ultralytics) | Hugging Face / Ultralytics |
-| Otros detectores YOLO de la familia Ultralytics | no disponible en la informacion | no aplica | no disponible en la informacion | AGPL-3.0 | Hugging Face / Ultralytics |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría.
+| owliday2026 | no disponible | no aplica | 94,7 % val / 97,4 % test (sintético) | AGPL-3.0 | Hugging Face |
+| Ultralytics/YOLO26 (base) | no disponible | no aplica | no disponible | AGPL-3.0 | Ultralytics |
+| Alternativas TinyML | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card está prácticamente vacía: no hay descripción, clases, métricas, dataset ni instrucciones de uso.
-- Riesgo elevado de comportamiento inesperado: al no conocerse el dominio de ajuste, el modelo puede fallar en clases o condiciones no documentadas.
-- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento, por lo que no puede evaluarse el sesgo demográfico, geográfico o de clase.
-- Licencia AGPL-3.0: impone obligaciones copyleft fuertes; el uso comercial en servicios en red puede requerir liberar el código fuente derivado. Revisar con asesoría legal antes de producción.
-- Repositorio con 0 descargas y 1 like: no hay evidencia de uso ni validación por parte de la comunidad.
-- Fecha de creación indicada en 2026-12-12: comprobar la coherencia de los metadatos antes de confiar en ellos.
-- Sin información sobre cuantización: el rendimiento del artefacto TFLite puede diferir del modelo original en precisión.
-- No apto para tareas de lenguaje, razonamiento o generación: es un detector de objetos, no un LLM.
+- Nunca se ha evaluado sobre fotografías reales de la mascota: el rendimiento en condiciones reales es desconocido.
+- Entrenado con un único dibujo de la mascota y solo con piezas de interior; una versión impresa, de peluche o vista de lado puede no detectarse.
+- La latencia y el consumo de memoria en la placa ESP32-S3 no se han medido todavía.
+- El conjunto de entrenamiento es sintético (1.900 imágenes) y los fondos provienen de COCO; el modelo puede degradarse con iluminación, ángulos o escenas distintas.
+- Licencia AGPL-3.0 para el modelo (`.tflite` y `.pt`) por derivar de pesos YOLO26n de Ultralytics; el uso comercial está sujeto a las obligaciones de la AGPL.
+- La mascota y su dibujo pertenecen a reelyActive, que conserva todos los derechos y solo autorizó su uso para este modelo; no están cubiertos por la licencia del modelo.
+- El firmware LUCIE tiene licencia MIT, distinta de la del modelo.
+- El post-procesado (umbral de score y NMS) debe implementarse en el firmware; el `.tflite` devuelve la cabeza cruda sin NMS integrada.
+- No es un modelo de lenguaje: no tiene capacidades de texto, tool calling ni multilingües.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenTrion/owliday2026
-- Modelo base: https://huggingface.co/Ultralytics/YOLO26
-- Repositorio Ultralytics: https://github.com/ultralytics/ultralytics
-- Documentación de TensorFlow Lite: https://www.tensorflow.org/lite
-- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html
+- Firmware LUCIE: https://codeberg.org/opentrion/lucie
+- Modelo base Ultralytics/YOLO26: https://huggingface.co/Ultralytics/YOLO26

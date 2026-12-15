@@ -1,0 +1,156 @@
+{
+  "schema": 2,
+  "id": "strangelab/Voice-Isolator-Realtime-audio.cpp-GGUF-F16",
+  "slug": "strangelab-voice-isolator-realtime-audio-cpp-gguf-f16",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Voice-Isolator-Realtime-audio.cpp-GGUF-F16",
+  "created_at": "2026-12-15T20:12:38.000Z",
+  "updated_at": "2026-12-15T20:13:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "audio.cpp",
+  "languages": [],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "voice-isolation",
+    "streaming",
+    "noise-suppression",
+    "speech-enhancement",
+    "speech-denoising",
+    "fp16",
+    "audio",
+    "audio-to-audio",
+    "base_model:inworld/voice-isolator",
+    "base_model:quantized:inworld/voice-isolator",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 58178056,
+  "parameters_human": "58.2M",
+  "storage_bytes": 117135584,
+  "storage_human": "117 MB",
+  "context_length": null,
+  "base_model": "inworld/voice-isolator",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "Realtime GGUF F16 (bytes)",
+      "value": 117135584
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "Stock realtime GGUF F32 (bytes)",
+      "value": 232808896
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "Download reduction (%)",
+      "value": 49.686
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "VoiceBank-DEMAND test mixtures (count)",
+      "value": 48
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "Noisy input median SI-SDR against clean speech (dB)",
+      "value": 8.466105
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "Noisy input median STOI against clean speech",
+      "value": 0.948706
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "audio.cpp F32 median SI-SDR against clean speech (dB)",
+      "value": 17.642228
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "audio.cpp F32 median STOI against clean speech",
+      "value": 0.961415
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "audio.cpp F16 median SI-SDR against clean speech (dB)",
+      "value": 17.642069
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "audio.cpp F16 median STOI against clean speech",
+      "value": 0.961415
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "DPDFNet2 CPU median SI-SDR against clean speech (dB)",
+      "value": 19.027261
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "DPDFNet2 CPU median STOI against clean speech",
+      "value": 0.938355
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "F16 vs F32 median output SI-SDR (dB)",
+      "value": 77.08183
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "Total length of two recorded streams (s)",
+      "value": 119.73137
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "F32 Metal wall time divided by audio duration",
+      "value": 0.45627
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "F16 Metal wall time divided by audio duration",
+      "value": 0.43889
+    },
+    {
+      "task": null,
+      "dataset": "48 VoiceBank-DEMAND mixtures, two speakers and two continuous streams, resampled to 48 kHz. M4 Metal for audio.cpp. DPDFNet2 uses CPU. Measures conversion and throughput on recorded inputs.",
+      "metric": "F16 blocks over 20 dB quieter than active F32 (count)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Mel-Band-RoFormer-Kim-stems.cpp-GGUF-Q8_0",
   "created_at": "2026-12-14T16:17:14.000Z",
-  "updated_at": "2026-12-14T16:17:53.000Z",
+  "updated_at": "2026-12-15T18:19:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 650,
   "trending_score": 0,
   "parameters": 228202788,
   "parameters_human": "228.2M",

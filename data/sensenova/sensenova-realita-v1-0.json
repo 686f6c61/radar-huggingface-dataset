@@ -29,9 +29,9 @@
     "base_model:finetune:MiniMaxAI/MiniMax-H3",
     "region:us"
   ],
-  "likes": 178,
+  "likes": 185,
   "downloads_30d": 513,
-  "trending_score": 105,
+  "trending_score": 106,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 144016405316,

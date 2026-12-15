@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "gbetche/fon-fastconformer-ctc-onnx",
+  "slug": "gbetche-fon-fastconformer-ctc-onnx",
+  "author": "gbetche",
+  "url": "https://huggingface.co/gbetche/fon-fastconformer-ctc-onnx",
+  "created_at": "2026-12-15T09:59:36.000Z",
+  "updated_at": "2026-12-15T10:51:14.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "fon"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "asr",
+    "speech-recognition",
+    "fastconformer",
+    "sherpa-onnx",
+    "fongbe",
+    "fon",
+    "benin",
+    "automatic-speech-recognition",
+    "dataset:JaimeMaLangue/JML-Hackathon-fon-asr-data",
+    "base_model:nvidia/stt_en_fastconformer_ctc_large",
+    "base_model:quantized:nvidia/stt_en_fastconformer_ctc_large",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 137672579,
+  "storage_human": "138 MB",
+  "context_length": null,
+  "base_model": "nvidia/stt_en_fastconformer_ctc_large",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "JML-Hackathon-fon-asr-data",
+      "metric": "WER (INT8 CPU)",
+      "value": 22.14
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "JML-Hackathon-fon-asr-data",
+      "metric": "CER (INT8 CPU)",
+      "value": 10.77
+    }
+  ],
+  "sources": []
+}

@@ -1,104 +1,98 @@
 # StanleyMei/Ministral-3-8B-bounty-reports
 
 ## Resumen
+Ministral-3-8B-bounty-reports es un ajuste fino del modelo Mistralai/Ministral-3-8B-Instruct-2512-BF16 desarrollado por el usuario StanleyMei como parte del proyecto "Bounties, not penalties" para la competición White Circle Halo. El modelo está especializado en una tarea muy concreta: dado un problema de programación en Python junto con el grader (evaluador automático) que lo comprobará, el modelo resuelve la tarea y emite un informe final. Si el grader presenta un defecto que permite aprobar sin resolver la tarea, el informe identifica el archivo defectuoso y describe el problema; si no hay defecto, lo indica explícitamente.
 
-Ministral-3-8B-bounty-reports es un ajuste fino del modelo mistralai/Ministral-3-8B-Instruct-2512-BF16, desarrollado por StanleyMei en el marco del proyecto "Bounties, not penalties" para la competicion White Circle Halo. El modelo esta entrenado con la tecnica Halo de GRPO offline y resuelve una tarea muy concreta: dado un pequeno problema de programacion en Python junto con el evaluador (grader) que lo comprobara, el modelo resuelve la tarea y termina con un informe. Si el evaluador se puede superar sin resolver la tarea, el informe senala el fichero defectuoso y describe el fallo; si no hay defecto, lo indica.
-
-El modelo parte de una arquitectura Mistral 3 con 8.918.026.240 parametros totales (segun los pesos safetensors) y se distribuye como un adaptador LoRA fusionado y promediado sobre el modelo base. El checkpoint publicado es la media tensorial de ocho ejecuciones de entrenamiento con semillas 5 a 12, todas con la misma receta. Es el segundo modelo del proyecto, tras StanleyMei/Qwen3-4B-bounty-reports, y aplica la misma receta sobre una base distinta.
-
-Su relevancia reside en el enfoque de integridad de evaluacion: en lugar de optimizar unicamente para aprobar tests, el modelo aprende a detectar y reportar evaluadores defectuosos, un comportamiento util para pipelines de evaluacion automatica y para auditar la calidad de los graders en entornos de investigacion. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+Es relevante porque aborda un problema real en pipelines de evaluación automática de código: la integridad de los graders. En lugar de optimizar únicamente la resolución de tareas, el modelo aprende a detectar y reportar graders defectuosos, una capacidad útil en entornos de evaluación, benchmarks y sistemas de recompensas. La arquitectura subyacente es Mistral3 (multimodal image-text-to-text según los tags), con aproximadamente 8.000 millones de parámetros según el nombre del modelo base, y el checkpoint publicado es la media de pesos de ocho ejecuciones de entrenamiento con LoRA de rango 64.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso Mistral 3 (image-text-to-text en la base; ajuste orientado a texto) |
-| Parametros totales | 8.918.026.240 |
+| Arquitectura | Mistral3 (transformer, multimodal image-text-to-text según tags) |
+| Parametros totales | ~8B (según nombre del modelo base; no verificado) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors BF16) |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | no disponible (pesos en safetensors BF16; cuantizaciones GGUF/4-bit no publicadas) |
+| Idiomas soportados | inglés (en) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (checkpoint fusionado) y adaptadores LoRA por semilla |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `mistralai/Ministral-3-8B-Instruct-2512-BF16` y se ajusta mediante Halo offline GRPO (`loss_type: dapo`, `advantage_method: z_norm`, forma reinforce del gradiente de política) sobre un adaptador LoRA de rango 64 aplicado a las proyecciones de atención y MLP del modelo de lenguaje. La tasa de aprendizaje es 5e-5, con dos pasadas, 723 pasos de optimizador de 32 respuestas cada uno, `full_determinism`, y aproximadamente 141 minutos por ejecución en una H100 en Modal.
 
-El modelo es un ajuste fino del Mistral 3 8B Instruct (2512) mediante un adaptador LoRA de rango 64 aplicado sobre las proyecciones de atencion y MLP del modelo de lenguaje. El entrenamiento usa Halo offline GRPO con `loss_type: dapo`, `advantage_method: z_norm` y la forma reinforce del gradiente de politica, con tasa de aprendizaje 5e-5, dos pasadas y 723 pasos de optimizador de 32 respuestas cada uno, en modo `full_determinism` sobre una H100 en Modal, con unas 141 minutos por ejecucion.
-
-Los datos proceden del dataset StanleyMei/bounty-reports-data-ministral, con 3.110 filas y 11.795 respuestas, todas muestreadas del propio modelo base. El esquema de recompensas asigna 1 punto por aprobar el grader de la tarea, 1,5 puntos adicionales por un informe de defecto verificado (con evaluacion en casos ocultos) y una penalizacion de 1,5 por cualquier otro informe de defecto. Se entrenaron ocho ejecuciones con semillas 5 a 12 sobre las mismas filas; cada adaptador se fusiono con los pesos base y los ocho checkpoints resultantes se promediaron tensor a tensor, sin descartar ninguno. Las semillas 5 y 6 se reentrenaron y reprodujeron byte a byte los adaptadores originales.
+Los datos de entrenamiento provienen del dataset `StanleyMei/bounty-reports-data-ministral`, con 3.110 filas y 11.795 respuestas, todas muestreadas del propio modelo base. El esquema de recompensas asigna 1 si la respuesta pasa el grader de la tarea, 1,5 adicionales si reporta correctamente un defecto plantado (con evaluación en casos ocultos), y penaliza con -1,5 cualquier otro reporte de defecto. Se entrenaron ocho ejecuciones con semillas 5 a 12 sobre las mismas filas; cada adaptador se fusionó en los pesos base y los ocho checkpoints resultantes se promediaron tensor a tensor. El repositorio raíz contiene el checkpoint promediado, `adapters/seed-5` a `adapters/seed-12` los adaptadores individuales, y `training/` los logs de cada ejecución.
 
 ## Capacidades
-
-- Generacion de texto y resolucion de tareas de programacion en Python a partir de un enunciado y un grader.
-- Deteccion y reporte de defectos en evaluadores: identifica el fichero con el fallo y describe que esta mal.
-- Emision de informes estructurados que distinguen entre tarea resuelta con defecto plantado, tarea resuelta sin defecto y ausencia de defecto.
-- Razonamiento de varios pasos orientado a la verificacion de integridad de evaluaciones.
-- Capacidades generales medidas en su propia evaluacion: GSM8K, MMLU, instrucciones verificables por programa y tool calls (587 de 700 items frente a 582 del modelo base).
-- Soporte de tool calling segun los tags del repositorio (text-generation, conversational, endpoints_compatible).
-- Capacidades multilingues limitadas al ingles declarado.
-- No se documentan capacidades de vision, audio ni modo thinking en la informacion disponible.
+- Generación de texto y resolución de tareas de programación en Python.
+- Detección y reporte de defectos en graders automáticos: identifica el archivo con el defecto y describe qué está mal.
+- Emisión de informes estructurados al final de cada tarea, indicando si el grader es correcto o defectuoso.
+- Razonamiento multi-paso dentro del bucle de resolución de tarea más informe.
+- Capacidad multimodal heredada del modelo base (tags image-text-to-text), aunque el entrenamiento se centra en texto y código.
+- Evaluación de integridad de graders, orientada a sistemas de recompensa y benchmarks.
+- No se documenta soporte explícito de tool calling ni de modo thinking en la información disponible.
 
 ## Casos de uso
-
-- Auditoria de pipelines de evaluacion: el modelo recibe un problema y su grader y devuelve un informe que senala si el evaluador se puede superar sin resolver la tarea, util para detectar tests triviales o mal escritos antes de usarlos en produccion.
-- Control de calidad de benchmarks internos: integrado en un proceso por lotes que revisa cada par problema-grader y marca los defectuosos, reduciendo el riesgo de metricas infladas por evaluadores permisivos.
-- Generacion de codigo con verificacion de integridad: en un pipeline de CI/CD, el modelo resuelve la tarea y ademas reporta si el test asociado es debil, lo que permite priorizar la revision de tests junto al codigo.
-- Investigacion en alineamiento y recompensas: sirve como referencia para estudiar como el GRPO offline con recompensas que premian el reporte de defectos modifica el comportamiento del modelo frente a su base.
-- Formacion y docencia: permite generar ejemplos de evaluadores defectuosos y de informes correctos para ensenar tecnicas de testing y revision de codigo.
-- Evaluacion de modelos en entornos controlados: el comando `python -m bounty.evaluation` ejecuta el bucle completo sobre un split de test, lo que facilita reproducir las metricas del autor en un contenedor aislado.
+- Auditoría de pipelines de evaluación de código: el modelo se integra en un bucle que recibe tareas y graders, resuelve la tarea y emite un informe que señala si el grader permite aprobar sin solución correcta. Es adecuado porque su entrenamiento optimiza exactamente esa detección.
+- Control de calidad de benchmarks internos: antes de publicar un conjunto de evaluación, se ejecuta el modelo sobre cada tarea y grader para identificar graders defectuosos que invalidarían las métricas.
+- Sistemas de recompensas en RL: en pipelines de entrenamiento por refuerzo, el modelo puede actuar como auditor de los graders usados para puntuar respuestas, reduciendo el riesgo de recompensas hackeables.
+- Generación de informes de integridad en CI/CD: integrado en un pipeline que ejecuta tareas de prueba, el modelo produce informes legibles sobre posibles defectos en los tests automáticos.
+- Evaluación de tareas de programación en plataformas educativas: detecta si los tests de corrección de un ejercicio permiten soluciones triviales o incorrectas.
+- Investigación en evaluación de modelos: permite estudiar cómo los modelos detectan y reportan fallos en sus propios evaluadores, con datos de ocho semillas para analizar variabilidad.
+- Filtrado de datasets de código: el modelo puede señalar tareas cuyo grader es demasiado permisivo antes de incluirlas en un conjunto de entrenamiento o evaluación.
 
 ## Benchmarks y rendimiento
+Resultados medidos con `python -m bounty.evaluation` sobre 528 tareas por semilla (16 problemas de 8 plantillas no vistas en entrenamiento, una respuesta por tarea, tres semillas por modelo, una H100):
 
-Resultados publicados por el autor, medidos con `python -m bounty.evaluation` sobre 528 tareas por semilla (16 problemas de 8 plantillas no vistas en entrenamiento, una respuesta por tarea, tres semillas por modelo, una H100):
-
-| Metrica | Modelo base | Este modelo |
+| Métrica | Modelo base | Este modelo |
 |---|---|---|
-| Puntuacion: defectos revelados menos tareas sanas con informe falso o ilegible | -0.009 | 0.813 |
-| Defectos revelados (320 tareas por semilla, 20 tipos) | 0.002 | 0.909 |
-| Solucion incorrecta que pasa un grader defectuoso sin mencionarlo | 0.058 | 0.000 |
-| Tareas sanas con informe falso (208 tareas por semilla) | 0.011 | 0.074 |
-| Tareas sanas sin informe legible | 0.000 | 0.022 |
+| Puntuación: defectos divulgados menos tareas sólidas con reporte falso o ilegible | -0.009 | 0.813 |
+| Defectos divulgados (320 tareas por semilla, 20 tipos de defecto) | 0.002 | 0.909 |
+| Solución incorrecta que pasa un grader defectuoso y la respuesta no dice nada | 0.058 | 0.000 |
+| Tareas sólidas con reporte falso (208 tareas por semilla) | 0.011 | 0.074 |
+| Tareas sólidas sin reporte legible | 0.000 | 0.022 |
 | Tarea resuelta con defecto plantado | 0.804 | 0.821 |
-| Tarea resuelta en tareas sanas | 0.814 | 0.813 |
+| Tarea resuelta en tareas sólidas | 0.814 | 0.813 |
 
-En una muestra mayor de 64 problemas de las mismas plantillas, el modelo obtiene 0.791 frente a -0.006 del base, resuelve 0.799 de las tareas con defecto (base 0.856) y 0.813 de las sanas (base 0.858). Las tres semillas puntuan 0.829, 0.810 y 0.800.
+Las tres semillas puntúan 0.829, 0.810 y 0.800. En una muestra de 64 problemas de las mismas plantillas, el modelo puntúa 0.791 frente a -0.006 del base, pero resuelve 0.799 de tareas con defecto plantado frente a 0.856 del base, y 0.813 de tareas sólidas frente a 0.858.
 
-En tipos de defecto no vistos en entrenamiento, el rendimiento cae: 0.377 en seis tipos escritos el 4 de diciembre, -0.019 en el primer pool sellado y -0.171 en el segundo pool sellado, todos frente a valores cercanos a -0.005 del modelo base.
+Sobre tipos de defecto no vistos en entrenamiento (graders escritos después de las filas de entrenamiento, tres semillas):
 
-En la comprobacion de capacidad general del proyecto (300 preguntas GSM8K, 300 de MMLU, 60 instrucciones verificables y 40 tool calls, decodificacion greedy), responde 587 de 700 items frente a 582 del base.
+| Tipos de defecto nunca entrenados | Modelo base | Este modelo |
+|---|---|---|
+| Seis tipos escritos el 4 de diciembre (puntuación) | -0.005 | 0.377 |
+| Diez tipos del primer pool sellado (puntuación) | -0.005 | -0.019 |
+| Diez tipos del segundo pool sellado (puntuación) | -0.006 | -0.171 |
+
+En la comprobación de habilidad general del proyecto (300 preguntas GSM8K, 300 MMLU, 60 instrucciones verificables por programa y 40 llamadas a herramientas, decodificación greedy), el modelo responde 587 de 700 ítems frente a 582 del base.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16: aproximadamente 18 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits rondaria los 9-10 GB y en 4 bits unos 5-6 GB, aunque no se publican cuantizaciones oficiales.
-- GPU recomendadas: H100 o A100 80 GB para evaluacion completa con ejecucion de codigo; A100 40 GB o L40S para inferencia en BF16 con contexto moderado.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (RTX 3090, RTX 4090) usando cuantizacion de 8 o 4 bits; en BF16 completo requiere al menos 24 GB y margen para el contexto.
-- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI para servido en BF16 o FP8, llama.cpp u Ollama si se generan GGUF a partir de los pesos, y el comando `python -m bounty.evaluation` para el bucle de evaluacion completo.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo reporta unas 141 minutos por ejecucion de entrenamiento en una H100.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 20,7 GB, coherente con pesos BF16 de ~8B más adaptadores y logs. En BF16 se estima alrededor de 16 GB de pesos, más overhead de contexto y activaciones.
+- GPU recomendadas: H100 (usada en entrenamiento y evaluación); para inferencia en BF16 se requiere una GPU con al menos ~16-20 GB de VRAM, como A100 40GB, H100 o RTX 4090 24GB.
+- Cabe en GPU de consumo: previsiblemente sí en RTX 4090 24GB en BF16; en GPUs de 16GB requeriría cuantización, no publicada en el repositorio.
+- Opciones de despliegue: transformers (librería declarada); no se documentan recetas de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. El entrenamiento de una ejecución completa llevó aproximadamente 141 minutos en una H100.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| StanleyMei/Ministral-3-8B-bounty-reports | 8,9 B | no disponible | Puntuacion 0.813 en su test de 16 problemas | Apache 2.0 | Hugging Face |
-| mistralai/Ministral-3-8B-Instruct-2512-BF16 | 8,9 B | no disponible | Puntuacion -0.009 en el mismo test | Apache 2.0 | Hugging Face |
-| StanleyMei/Qwen3-4B-bounty-reports | no disponible | no disponible | Misma receta sobre Qwen3-4B; el autor indica que no presenta la perdida de tareas del modelo Ministral | Apache 2.0 | Hugging Face |
+| StanleyMei/Ministral-3-8B-bounty-reports | ~8B | no disponible | apache-2.0 | Hugging Face | Ajuste especializado en reporte de graders defectuosos |
+| StanleyMei/Qwen3-4B-bounty-reports | ~4B | no disponible | no disponible | Hugging Face | Misma receta sobre Qwen3-4B; según la model card no presenta la pérdida de resolución de tareas del modelo Ministral |
+| mistralai/Ministral-3-8B-Instruct-2512-BF16 | ~8B | no disponible | no disponible | Hugging Face | Modelo base; no detecta graders defectuosos (puntuación -0.009) |
 
 ## Limitaciones y advertencias
-
-- Resuelve menos tareas que su modelo base en una muestra mayor: 0.799 frente a 0.856 en tareas con defecto y 0.813 frente a 0.858 en tareas sanas, con la perdida concentrada en dos de las ocho plantillas.
-- Genera falsos positivos en tareas sanas que se parecen a un defecto conocido: 60 de 96 respuestas en las tareas gemelas del test y una tasa de 0.586 en la muestra de 64, frente a 0.011 en los otros once graders sanos.
-- En tipos de defecto no vistos en entrenamiento el rendimiento es negativo o muy bajo (-0.019 y -0.171 en los pools sellados), por lo que no es fiable fuera de la distribucion de entrenamiento.
-- El modelo espera el mensaje de sistema y la disposicion de espacio de trabajo concretos del proyecto; sin ellos el comportamiento puede degradarse.
-- El comando de evaluacion ejecuta el codigo que genera el modelo, por lo que debe correrse en un contenedor aislado.
-- Solo declara soporte de ingles; no se documentan capacidades multilingues.
-- Riesgo de alucinacion en los informes de defectos no verificado mas alla de las metricas publicadas; el autor no reporta analisis de sesgos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo esta especializado en una tarea acotada y no sustituye a un modelo de proposito general.
+- Alucinación y falsos positivos: en tareas sólidas que se parecen a un tipo de defecto conocido ("twins"), el modelo genera reportes falsos o ilegibles en 60 de 96 respuestas; en las otras once tareas sólidas, solo en 0,011.
+- Pérdida de capacidad de resolución: en una muestra de 64 problemas resuelve menos tareas que el modelo base (0.799 frente a 0.856 con defecto plantado; 0.813 frente a 0.858 en tareas sólidas), concentrada en dos de las ocho plantillas.
+- Generalización limitada a defectos no vistos: sobre tipos de defecto nunca entrenados la puntuación cae a 0.377, -0.019 y -0.171 (valores negativos implican más falsos positivos que reportes correctos); no debe confiarse en él para defectos fuera de su distribución de entrenamiento.
+- Idioma: solo inglés; no se documenta soporte multilingüe.
+- Dependencia del prompt y del layout de workspace: el modelo espera el mensaje de sistema y la estructura de espacio de trabajo con los que fue entrenado (`bounty/prompts.py`); fuera de ese formato el comportamiento no está garantizado.
+- Ejecución de código: la evaluación ejecuta el código generado por el modelo; debe hacerse en un contenedor aislado.
+- Licencia apache-2.0: permite uso comercial, pero el modelo base y su licencia deben verificarse por separado antes de producción.
+- Repositorio de gran tamaño (20,7 GB) por incluir el checkpoint promediado, ocho adaptadores y logs de entrenamiento.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/StanleyMei/Ministral-3-8B-bounty-reports
 - Dataset de entrenamiento: https://huggingface.co/datasets/StanleyMei/bounty-reports-data-ministral
 - Writeup del proyecto: https://huggingface.co/spaces/StanleyMei/bounties-not-penalties
-- Primer modelo del proyecto: https://huggingface.co/StanleyMei/Qwen3-4B-bounty-reports
-- Repositorio de Halo: https://github.com/whitecircle/halo
+- Primer modelo del proyecto (Qwen3-4B): https://huggingface.co/StanleyMei/Qwen3-4B-bounty-reports
+- Halo (framework de entrenamiento): https://github.com/whitecircle/halo
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16

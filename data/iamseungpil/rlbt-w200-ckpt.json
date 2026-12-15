@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "iamseungpil/rlbt-w200-ckpt",
+  "slug": "iamseungpil-rlbt-w200-ckpt",
+  "author": "iamseungpil",
+  "url": "https://huggingface.co/iamseungpil/rlbt-w200-ckpt",
+  "created_at": "2026-12-13T01:32:09.000Z",
+  "updated_at": "2026-12-15T13:18:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1704461618197,
+  "storage_human": "1704.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

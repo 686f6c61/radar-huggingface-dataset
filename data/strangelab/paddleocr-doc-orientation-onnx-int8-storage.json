@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 80,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,6 +46,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PaddleOCR CPU. Rotated views include multiple orientations of each page.",
+      "metric": "ONNX model (MB)",
+      "value": 1.87
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PaddleOCR CPU. Rotated views include multiple orientations of each page.",
+      "metric": "Correct angles on book, manual and timetable views (count out of 732)",
+      "value": 730
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PaddleOCR CPU. Rotated views include multiple orientations of each page.",
+      "metric": "Denominator for correct angles on book, manual and timetable views",
+      "value": 732
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PaddleOCR CPU. Rotated views include multiple orientations of each page.",
+      "metric": "Correct angles on FUNSD views (count out of 200)",
+      "value": 199
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PaddleOCR CPU. Rotated views include multiple orientations of each page.",
+      "metric": "Denominator for correct angles on funsd views",
+      "value": 200
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — PaddleOCR CPU. Rotated views include multiple orientations of each page.",
+      "metric": "Reference ONNX model (MB)",
+      "value": 6.79
+    }
+  ],
   "sources": []
 }

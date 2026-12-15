@@ -32,13 +32,13 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 14,
+  "likes": 16,
   "downloads_30d": 7717,
-  "trending_score": 12,
+  "trending_score": 13,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
-  "storage_bytes": 238020088379,
-  "storage_human": "238.0 GB",
+  "storage_bytes": 230624523422,
+  "storage_human": "230.6 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [

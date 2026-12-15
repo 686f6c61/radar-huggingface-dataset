@@ -5,7 +5,7 @@
   "author": "phanlipo",
   "url": "https://huggingface.co/phanlipo/stable-audio-3-small-sfx-onnx",
   "created_at": "2026-12-14T21:27:52.000Z",
-  "updated_at": "2026-12-14T21:35:18.000Z",
+  "updated_at": "2026-12-14T21:36:29.000Z",
   "license": "stability-ai-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-audio",

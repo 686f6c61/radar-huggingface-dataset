@@ -5,7 +5,7 @@
   "author": "jstarks",
   "url": "https://huggingface.co/jstarks/gemma-4-E4B-it-weight-space-programming",
   "created_at": "2026-11-06T03:01:53.000Z",
-  "updated_at": "2026-11-16T10:49:10.000Z",
+  "updated_at": "2026-12-15T08:15:31.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 221,
+  "downloads_30d": 212,
   "trending_score": 0,
   "parameters": 7996156490,
   "parameters_human": "8.00B",

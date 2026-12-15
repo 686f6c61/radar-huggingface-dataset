@@ -1,0 +1,89 @@
+{
+  "schema": 2,
+  "id": "shebxyd/Qwen3.5-4B-Base-Muda-RAG-Docs",
+  "slug": "shebxyd-qwen3-5-4b-base-muda-rag-docs",
+  "author": "shebxyd",
+  "url": "https://huggingface.co/shebxyd/Qwen3.5-4B-Base-Muda-RAG-Docs",
+  "created_at": "2026-12-15T15:04:31.000Z",
+  "updated_at": "2026-12-15T15:12:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "es",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "qwen3_5",
+    "image-text-to-text",
+    "qwen3.5",
+    "rag",
+    "tool-calling",
+    "json",
+    "apa7",
+    "docx",
+    "pptx",
+    "xlsx",
+    "document-generation",
+    "silent-agent",
+    "modelo-mudo",
+    "q4_k_m",
+    "kofu",
+    "text-generation",
+    "conversational",
+    "es",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B-Base",
+    "base_model:quantized:Qwen/Qwen3.5-4B-Base",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4539265536,
+  "parameters_human": "4.54B",
+  "storage_bytes": 11839851443,
+  "storage_human": "11.8 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-4B-Base",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Silent RAG-Only JSON Document Synthesis",
+      "dataset": "Kofu Muda RAG-Docs Validation Suite",
+      "metric": "Muda Protocol Pass Rate (5/5)",
+      "value": 100
+    },
+    {
+      "task": "Silent RAG-Only JSON Document Synthesis",
+      "dataset": "Kofu Muda RAG-Docs Validation Suite",
+      "metric": "Validation Loss",
+      "value": 0.2022
+    },
+    {
+      "task": "Silent RAG-Only JSON Document Synthesis",
+      "dataset": "Kofu Muda RAG-Docs Validation Suite",
+      "metric": "Training Loss",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

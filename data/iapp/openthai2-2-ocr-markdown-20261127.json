@@ -5,7 +5,7 @@
   "author": "iapp",
   "url": "https://huggingface.co/iapp/OpenThai2.2-OCR-Markdown-20261127",
   "created_at": "2026-11-09T14:21:29.000Z",
-  "updated_at": "2026-12-02T08:41:22.000Z",
+  "updated_at": "2026-12-14T15:57:22.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 72,
-  "downloads_30d": 151458,
+  "downloads_30d": 150367,
   "trending_score": 0,
   "parameters": 630800504,
   "parameters_human": "630.8M",
@@ -59,29 +59,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "IAPP",
-      "url": "https://iapp.org/",
-      "snippet": "The IAPP is a policy neutral, not-for-profit association founded in 2000 with a mission to define, promote and improve the professions …Read more"
-    },
-    {
-      "title": "Certification | IAPP",
-      "url": "https://iapp.org/certify",
-      "snippet": "The IAPP offers six distinct CIPP designation concentrations, demonstrating mastery in privacy laws, regulations and frameworks for …Read more"
-    },
-    {
-      "title": "MyIAPP",
-      "url": "https://myiapp.org/",
-      "snippet": "Manage your IAPP account"
-    },
-    {
-      "title": "Amyline — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Amyline",
-      "snippet": "Les dépôts amyloïdes dérivant du polypeptide amyloïde des îlots (IAPP ou amyline) se trouvent couramment dans les îlots …Read more"
-    },
-    {
-      "title": "IAPP2 - Se perfectionner en APP",
-      "url": "https://www.anne-chimchirian.com/formation-iapp2/",
-      "snippet": "IAPP2, perfectionnement ouvert à tous les certifiés de la Méthode APEOS® : 20 h sur 3 jours et un certificat de niveau …Read more"
+      "title": "GitHub - zhuzhangxue/wechat-chat-export: Windows 微信 4.1.12+ 聊 …",
+      "url": "https://github.com/zhuzhangxue/wechat-chat-export",
+      "snippet": "Aug 29, 2026 · 把 Windows 微信 4.1.12+ 的聊天记录导出为 TXT、Markdown 和 JSON，方便交给 GPT、Claude、Gemini 等大模型 …"
     }
   ]
 }

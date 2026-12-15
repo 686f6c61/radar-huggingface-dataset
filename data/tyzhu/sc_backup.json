@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "tyzhu/sc_backup",
+  "slug": "tyzhu-sc_backup",
+  "author": "tyzhu",
+  "url": "https://huggingface.co/tyzhu/sc_backup",
+  "created_at": "2026-12-15T12:57:20.000Z",
+  "updated_at": "2026-12-15T13:47:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 83211133536,
+  "storage_human": "83.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

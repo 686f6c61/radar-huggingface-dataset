@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "simonko912/smolqwen-alpha-5m",
+  "slug": "simonko912-smolqwen-alpha-5m",
+  "author": "simonko912",
+  "url": "https://huggingface.co/simonko912/smolqwen-alpha-5m",
+  "created_at": "2026-12-15T20:26:08.000Z",
+  "updated_at": "2026-12-15T20:26:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "smolqwen",
+    "tiny",
+    "cpu-friendly",
+    "chat",
+    "english",
+    "on-device",
+    "small-language-model",
+    "en",
+    "license:apache-2.0",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7439920,
+  "parameters_human": "7.4M",
+  "storage_bytes": 89728298,
+  "storage_human": "90 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

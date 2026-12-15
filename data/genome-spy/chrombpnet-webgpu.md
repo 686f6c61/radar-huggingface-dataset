@@ -2,85 +2,82 @@
 
 ## Resumen
 
-ChromBPNet-WebGPU es un repositorio de pesos del modelo ChromBPNet empaquetados en formato binario para su ejecución en navegador mediante WebGPU y shaders WGSL. Lo desarrolla el proyecto genome-spy, y su propósito es trasladar la inferencia de un modelo de genómica (predicción de perfiles de accesibilidad de cromatina a partir de secuencia de ADN) desde el entorno Python/ONNX a un motor de inferencia WebGPU nativo del navegador.
+ChromBPNet-WebGPU es un repositorio de pesos del modelo ChromBPNet, una red neuronal de deep learning para genómica que predice la accesibilidad de la cromatina (ATAC-seq y DNase-seq) a partir de secuencias de ADN. Lo publica el usuario `genome-spy` en Hugging Face, pero los modelos originales proceden del Kundaje Lab y se entrenaron con datos de ENCODE. En concreto, se trata de las variantes corregidas por sesgo, denominadas `nobias` en la publicación original.
 
-El modelo base ChromBPNet es una red convolucional (CNN) que predice la forma del perfil de accesibilidad (footprint) y el recuento total de lecturas en una región central de 1.000 pb a partir de una ventana de entrada de 2.114 pb de secuencia de ADN en formato one-hot ACGT. Esta publicación contiene únicamente los pesos de predicción (prediction-only) en contenedores `GSCNNv1` para el motor `chrombpnet-wgsl@1`, no ficheros ONNX.
+El repositorio contiene 7.560 archivos de pesos: cinco modelos (folds) para cada una de las 1.512 experiencias disponibles, lo que da un total de 7.560 combinaciones. Los pesos están en formato `.bin` y requieren el runner WebGPU propio de GenomeSpy (`chrombpnet-wgsl@1`), cuyo código no se incluye en el repositorio. Para ONNX Runtime existe un repositorio hermano, ChromBPNet-ONNX.
 
-La relevancia actual del repositorio es logística y de infraestructura: se está publicando un atlas de 7.560 folds correspondientes a 1.512 experimentos originales, de los cuales en el momento de la ficha hay 1.858 publicados. No se realizan tests de paridad numérica ni ejecuciones de inferencia por fold, y la publicación no constituye una validación biológica ni numérica.
+Su relevancia radica en que permite ejecutar inferencia de modelos genómicos directamente en el navegador mediante WebGPU, sin depender de servidores ni de entornos Python, lo que facilita la visualización interactiva de predicciones de accesibilidad de cromatina en herramientas de genómica como GenomeSpy. El tamaño del repositorio es de 193,4 GB, lo que refleja la gran cantidad de modelos incluidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (GSCNNv1), basada en ChromBPNet; pesos empaquetados para motor WebGPU/WGSL |
+| Arquitectura | Red neuronal convolucional para genómica (ChromBPNet, tipo CNN con ramas de perfil y conteo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de entrada fija de 2.114 pb (fp32, ACGT one-hot `[1,4,2114]`) |
-| Tipos de cuantizacion | fp32 (los inicializadores se copian sin cuantización) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; entrada es secuencia de ADN) |
+| Longitud de contexto | no aplica; entrada fija de 2.114 bases de ADN |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de genómica, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | Contenedores binarios `GSCNNv1` para `chrombpnet-wgsl@1` (no ONNX, no safetensors, no GGUF) |
+| Formato de pesos | `.bin` (requiere runner WebGPU `chrombpnet-wgsl@1`); existe variante ONNX en otro repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es ChromBPNet, una red convolucional que procesa una ventana de 2.114 pb de ADN codificada en one-hot (4 canales) y produce dos salidas: un perfil de 1.000 posiciones (logits que se decodifican con softmax) y un logaritmo del recuento total de lecturas (que se decodifica con `max(expm1(log_count), 0)`). Las salidas corresponden a la región central de entrada `[557, 1557)` en coordenadas zero-based half-open, y las features de recuento abarcan 1.074 posiciones desde el offset 520.
+ChromBPNet es una arquitectura de red neuronal convolucional diseñada para predecir perfiles de accesibilidad de la cromatina a partir de secuencias de ADN. El modelo recibe una secuencia de ADN codificada como cuatro canales float32 en orden A, C, G, T (1 para la base coincidente, 0 en caso contrario; las bases desconocidas se codifican con cuatro ceros) y produce dos salidas: `profile_logits` con forma `[1, 1, 1000]`, que contiene las puntuaciones para cada posición de salida, y `log_counts` con forma `[1, 1]`, que representa log(1 + conteo total predicho). Las 1.000 bases predichas comienzan 557 bases dentro de la secuencia de entrada (referencia humana hg38).
 
-Esta publicación concreta contiene los modelos ChromBPNet **nobias** (bias-corrected, sin entrada de control); el submodelo de bias no está incluido. La conversión parte de los tensores del release ONNX ya publicado (`genome-spy/ChromBPNet-ONNX`): los inicializadores fp32 se copian sin cuantización ni aritmética, y los pesos de convolución divididos se reensamblan por concatenación exacta de canales. Cada fichero intermedio se verifica contra su tamaño y SHA-256 registrados, y los contenedores embeben la identidad nativa completa (repositorio, revisión, ruta, hash) y los hashes individuales de tensores. No se realizan tests de paridad numérica ni ejecuciones de inferencia por fold en esta publicación.
+Los modelos incluidos son las variantes corregidas por sesgo (`nobias`) del lanzamiento original del Kundaje Lab, entrenadas con datos de ENCODE. El repositorio no proporciona detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO, ya que no es un modelo de lenguaje. La innovación técnica destacable es la adaptación de los pesos a un runner WebGPU escrito en WGSL, que permite ejecutar la inferencia en el navegador procesando una secuencia cada vez.
 
 ## Capacidades
 
-- Predicción de perfil de accesibilidad de cromatina (footprint) a partir de secuencia de ADN, con salida de 1.000 posiciones.
-- Predicción del recuento total de lecturas (log count) para la región central.
-- Inferencia en navegador mediante WebGPU y shaders WGSL, a través del motor `chrombpnet-wgsl@1` en GenomeSpy Sequence Designer.
-- Retención de todas las cabezas aprendidas nativas del modelo.
-- Verificación de integridad por SHA-256 y tamaño de cada contenedor de pesos.
-- No soporta tool calling, agentes, razonamiento multi-step, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
+- Predicción de accesibilidad de la cromatina (ATAC-seq y DNase-seq) a partir de secuencias de ADN.
+- Generación de perfiles de accesibilidad a resolución de 1.000 posiciones de salida por secuencia de entrada.
+- Predicción de conteo total de lecturas (log-counts) asociado a la secuencia.
+- Inferencia en el navegador mediante WebGPU y WGSL, sin necesidad de servidor.
+- Cobertura de 1.512 experiencias (combinaciones de tipo celular y ensayo) con cinco folds cada una.
+- Procesamiento secuencial de una secuencia de ADN por ejecución del runner.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Visualización interactiva de predicciones genómicas en navegador: integración en GenomeSpy Sequence Designer para mostrar el perfil predicho por ChromBPNet sobre una región de ADN seleccionada, sin necesidad de backend Python.
-- Exploración de variantes en cliente: dado que la inferencia corre en WebGPU, permite evaluar el efecto de variantes sobre el perfil predicho directamente en la interfaz, reduciendo la latencia de ida y vuelta al servidor.
-- Docencia y divulgación de genómica computacional: ejecutar un modelo de deep learning genómico en un portátil con navegador moderno, sin instalar CUDA ni dependencias de Python.
-- Prototipado de visores genómicos: usar los contenedores de pesos como base para construir visores que superpongan predicciones de accesibilidad sobre tracks de datos reales.
-- Auditoría de integridad de pesos: el manifiesto y los hashes SHA-256 permiten verificar que los pesos desplegados corresponden exactamente a los del release ONNX de origen.
-- Investigación reproducible en navegador: al fijar la revisión del repositorio y verificar hashes, se puede reproducir la misma inferencia en distintos equipos con el mismo motor WebGPU.
+- Visualización interactiva de accesibilidad de cromatina en el navegador: integración con GenomeSpy para mostrar predicciones de ATAC-seq o DNase-seq sobre secuencias genómicas sin infraestructura de servidor, aprovechando el runner WebGPU incluido en la herramienta.
+- Análisis de variantes genómicas: comparar la predicción de accesibilidad entre la secuencia de referencia y una secuencia con variantes para evaluar el impacto funcional de mutaciones en regiones reguladoras.
+- Priorización de variantes no codificantes: usar las puntuaciones de perfil y log-counts para clasificar variantes según su efecto predicho sobre la accesibilidad de la cromatina en un tipo celular concreto.
+- Selección de modelos por tipo celular: elegir entre las 1.512 experiencias disponibles la más adecuada para el tejido o línea celular de interés, con cinco folds para evaluar variabilidad entre modelos.
+- Educación y divulgación en genómica: ejecutar predicciones en el navegador del usuario para demostrar conceptos de regulación génica y accesibilidad de cromatina sin instalaciones complejas.
+- Integración en pipelines de análisis genómico: descargar pesos concretos mediante `huggingface_hub` y el `manifest.json`, y ejecutarlos con el runner WebGPU o con la variante ONNX en entornos de análisis.
+- Desarrollo de herramientas de genómica web: usar los pesos y el manifiesto como base para construir aplicaciones que predicen accesibilidad de cromatina en el cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se realizan tests de paridad numérica ni ejecuciones de inferencia por fold en esta publicación, y que la publicación no constituye una validación numérica ni biológica.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; la model card indica aproximadamente 25,54 MB por fold.
-- GPU recomendadas: no disponible; requiere un navegador con soporte de WebGPU (Chrome/Edge con WebGPU habilitado, Safari reciente). No se especifican modelos de GPU.
-- Cabe en GPU consumer: sí, por el tamaño por fold (~25,54 MB), aunque el requisito real es soporte de WebGPU en el navegador, no VRAM dedicada.
-- Opciones de despliegue: motor `chrombpnet-wgsl@1` en GenomeSpy Sequence Designer; no se distribuye una librería JavaScript ni código de shaders en este repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamaño de cada modelo individual no se detalla, aunque el repositorio completo ocupa 193,4 GB por contener 7.560 archivos de pesos.
+- GPU recomendadas: no disponible; al ejecutarse mediante WebGPU, requiere un navegador y GPU con soporte WebGPU (por ejemplo, Chrome o Edge con GPU compatible).
+- Cabe en GPU consumer: no disponible; la inferencia WebGPU está pensada para ejecutarse en el navegador del usuario, pero no se especifican requisitos mínimos de memoria.
+- Opciones de despliegue: runner WebGPU `chrombpnet-wgsl@1` de GenomeSpy (código no incluido en el repositorio) y variante ONNX Runtime en el repositorio ChromBPNet-ONNX.
+- Latencia y throughput estimados: no disponible; el runner procesa una secuencia cada vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ChromBPNet-WebGPU (este) | CNN empaquetada para WebGPU | 2.114 pb one-hot | perfil 1.000 + log count | MIT | contenedores `GSCNNv1` |
-| genome-spy/ChromBPNet-ONNX | CNN en ONNX | 2.114 pb one-hot | perfil + log count | no disponible en esta ficha | ONNX |
-| ChromBPNet original (Kundaje lab) | CNN en TensorFlow/Keras | 2.114 pb one-hot | perfil + log count | no disponible en esta ficha | checkpoint TF |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| ChromBPNet-WebGPU | no disponible | Entrada fija de 2.114 bases | Predicción de accesibilidad de cromatina (ATAC-seq/DNase-seq) | MIT | Hugging Face (genome-spy) |
+| ChromBPNet-ONNX | no disponible | Entrada fija de 2.114 bases | Predicción de accesibilidad de cromatina | no disponible | Hugging Face (genome-spy) |
+| Modelos originales del Kundaje Lab | no disponible | Entrada fija de 2.114 bases | Predicción de accesibilidad de cromatina | no disponible | Hugging Face (kundajelab) |
 
 ## Limitaciones y advertencias
 
-- Publicación incompleta: en el momento de la ficha hay 1.858 de 7.560 folds publicados; el atlas completo está en proceso.
-- Sin validación numérica ni biológica: no se ejecutan tests de paridad por fold ni inferencias de validación; la publicación no debe interpretarse como evidencia de corrección.
-- Solo predicción: no incluye grafos backward, Ledidi, attribution ni PISA; no sirve para interpretabilidad ni para ajuste fino.
-- Modelos nobias sin control: el submodelo de bias no está incluido, por lo que no se puede reproducir el flujo completo de corrección de sesgo dentro de este repositorio.
-- Dependencia de motor propietario del ecosistema: requiere el motor `chrombpnet-wgsl@1`; no hay librería JavaScript ni shaders públicos en el repositorio.
-- No es un modelo de lenguaje: no tiene capacidades de texto, código, razonamiento ni multilingües; los campos de idioma no aplican.
-- Riesgo de alucinación: no aplica en el sentido habitual, pero las predicciones del modelo son estimaciones biológicas y no deben usarse como evidencia experimental sin validación.
-- Licencia MIT permite uso comercial, pero la verificación de integridad y la identidad de los pesos originales deben conservarse según `LICENSE` y `NOTICE`.
+- Sesgos conocidos: los modelos son las variantes corregidas por sesgo (`nobias`), pero no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero las predicciones son estimaciones estadísticas y deben interpretarse con cautela.
+- Limitaciones de contexto o idioma: la entrada es una secuencia fija de 2.114 bases de ADN; no procesa secuencias más largas ni otros tipos de datos. Las 1.000 bases predichas comienzan 557 bases dentro de la entrada (hg38).
+- Restricciones de licencia: los pesos se distribuyen bajo licencia MIT; los detalles y citas de los modelos originales están en `original-metadata.tar.gz`. No se especifican restricciones adicionales para uso comercial.
+- Caveats para producción: los archivos `.bin` requieren el runner WebGPU `chrombpnet-wgsl@1`, cuyo código no está incluido en el repositorio; el runner procesa una secuencia cada vez, lo que limita el throughput; el repositorio completo ocupa 193,4 GB, por lo que conviene descargar solo los modelos necesarios mediante `manifest.json`.
+- No es un modelo de lenguaje: no soporta generación de texto, código, tool calling ni capacidades multilingües.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/genome-spy/ChromBPNet-WebGPU
-- Release ONNX de origen: https://huggingface.co/genome-spy/ChromBPNet-ONNX
-- Proyecto GenomeSpy: no disponible en la información proporcionada
-- Paper de ChromBPNet: no disponible en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/genome-spy/ChromBPNet-WebGPU
+- Repositorio ChromBPNet-ONNX: https://huggingface.co/genome-spy/ChromBPNet-ONNX
+- Modelos originales del Kundaje Lab: https://huggingface.co/kundajelab

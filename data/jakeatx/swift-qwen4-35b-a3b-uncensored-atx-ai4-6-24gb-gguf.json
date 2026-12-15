@@ -5,7 +5,7 @@
   "author": "jakeatx",
   "url": "https://huggingface.co/jakeatx/Swift-Qwen4-35B-A3B-Uncensored-ATX-AI4.6-24GB-GGUF",
   "created_at": "2026-12-13T18:17:47.000Z",
-  "updated_at": "2026-12-13T20:45:54.000Z",
+  "updated_at": "2026-12-15T04:47:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 959,
   "trending_score": 0,
   "parameters": 35896231808,
   "parameters_human": "35.90B",

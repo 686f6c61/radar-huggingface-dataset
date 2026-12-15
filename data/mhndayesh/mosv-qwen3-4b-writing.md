@@ -2,119 +2,96 @@
 
 ## Resumen
 
-MoSV-Qwen3-4B-Writing es una variante experimental del modelo Qwen3-4B-Instruct-2507 desarrollada por el usuario independiente mhndayesh dentro del proyecto MoSV (Mixture of Steering Vectors). Se trata de un modelo de generacion de texto orientado a escritura creativa que mantiene congelados los pesos del modelo base e incorpora siete pequenos expertos de steering que se activan dinamicamente por token mediante un router de ocho clases (siete rutas creativas mas una ruta "none"). El modelo resuelve el problema de especializar un LLM en generacion creativa sin reentrenar el modelo base ni degradar sus capacidades generales, ya que la ruta "none" deja pasar las peticiones no creativas sin modificacion alguna.
+MoSV-Qwen3-4B-Writing es una variante especializada del modelo Qwen3-4B-Instruct-2507 de Alibaba, publicada por el usuario mhndayesh, que aplica una tecnica de "Mixture of Steering Vectors" (MoSV) para mejorar la calidad de la escritura creativa en ingles. En lugar de reentrenar el modelo base, se congela por completo Qwen3-4B y se anaden pequenos modulos expertos (vectores de direccion) en seis capas del transformer, enrutados mediante un router de tokens que activa un unico experto por token.
 
-La arquitectura MoSV no es un MoE clasico de pesos de feed-forward, sino un mecanismo de vectores de steering condicionados por token: cada experto es una red pequena con tres matrices de 128 x 2.560 en cada una de las capas 9, 18 y 27 del transformer base. El router decide, por token, que experto aplicar o si no aplicar ninguno. El modelo base Qwen3-4B-Instruct-2507 aporta 4.046.122.496 parametros y la ventana de contexto nativa de la familia Qwen3, mientras que los expertos anaden una sobrecarga minima.
+El modelo resultante mantiene los 4.046 millones de parametros del base e incorpora solo 11,80 millones de parametros entrenables (0,29% del total), con un envelope de steering fijado en el 8,0% de la norma del MLP base. Se distribuye como un unico GGUF Q8_0 de 4,33 GB compatible con llama.cpp y LM Studio, lo que facilita su despliegue en hardware de consumo.
 
-Es relevante ahora como prueba de concepto de personalizacion ligera y modular de LLMs: demuestra que se puede orientar un modelo hacia siete subgeneros de escritura creativa (personajes, cuentos infantiles, poesia, ciencia ficcion, guion, narrativa general y worldbuilding) con un unico fichero GGUF de 4,3 GB, compatible con llama.cpp y LM Studio, sin sacrificar el comportamiento del modelo base en matematicas, codigo o conversacion cotidiana. La release es de investigacion, fechada el 6 de diciembre de 2026, con cero descargas y cero likes en el momento de la consulta.
+Su relevancia radica en demostrar que es posible modular el estilo de generacion de un LLM mediante tecnicas de steering ligero, sin reentrenamiento completo, obteniendo mejoras medibles en rubricas objetivas de escritura creativa (+24,4 puntos sobre el base en la evaluacion del autor).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-4B-Instruct-2507) con Mixture of Steering Vectors (MoSV): expertos de steering en capas 9, 18 y 27 y router de 8 clases por token |
-| Parametros totales | 4.046.122.496 (modelo base); los expertos anaden tres matrices de 128 x 2.560 por capa en tres capas |
-| Parametros activos | No es MoE de feed-forward; el router activa un experto de steering por token, con ruta "none" que no anade nada |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-4B-Instruct-2507; la model card limita las escenas de guion a 4.096 tokens) |
-| Tipos de cuantizacion | GGUF Q8_0 publicado; el runtime permite otras cuantizaciones GGUF, aunque no se documentan en la model card |
+| Arquitectura | Transformer denso (Qwen3-4B) + Mixture of Steering Vectors (MoSV) con 6 expertos de 256 dimensiones y router top_k=1 |
+| Parametros totales | 4.046.091.776 (base congelado) + 11,80M entrenables (0,29%) + 30,7K del router |
+| Parametros activos | No aplica como MoE clasico; top_k=1 activa un experto de 256 dimensiones por token y capa |
+| Longitud de contexto | No disponible (heredada de Qwen3-4B-Instruct-2507, no especificada en la ficha) |
+| Tipos de cuantizacion | Q8_0 (GGUF); el modelo base admite otras cuantizaciones pero el paquete publicado es Q8_0 |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`MoSV-Qwen3-4B-Writing-Q8_0.gguf`); requiere runtime llama.cpp compatible con `hy_v3` |
+| Formato de pesos | GGUF (formato nativo llama.cpp hy_v3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.046 millones de parametros, y lo mantiene completamente congelado. Sobre el se anaden siete expertos de steering, cada uno compuesto por tres matrices de 128 x 2.560 en cada una de las capas 9, 18 y 27, mas una ranura "none" inicializada a ceros que garantiza que las peticiones no creativas atraviesen el modelo base sin alteracion. Un router de ocho clases, entrenado de forma secuencial en RAM (L9, L18, L27) mediante la funcion `fit_sequential_in_ram` del modulo `mosv/router.py`, selecciona el experto por token. El entrenamiento del router uso 13.345 textos estratificados y se evaluo sobre 1.603 textos retenidos (1.560.093 tokens muestreados), con pesos de clase inversos a la frecuencia aplicados por separado a tokens de prompt y de respuesta (correccion F-14). Ademas, se aplico una cota de norma (correccion F-13) para evitar bucles generativos.
+El modelo parte de Qwen3-4B-Instruct-2507 completamente congelado y anade un mecanismo MoSV en las capas [14, 17, 21, 29, 32, 34]. Cada capa contiene un router que selecciona uno de dos expertos (etiquetados 'none' y 'story') con top_k=1, aplicando un vector de steering de dimension 256 sobre la salida del MLP. El envelope de steering, medido como la razon entre la norma del experto y la norma del MLP base, esta calibrado a un 8,0% plano en tiempo de ejecucion (L14: 8,00%, L17: 8,20%, L21: 8,57%, L29: 8,21%, L32: 8,28%, L34: 8,22%, con p95 <= 29,9%).
 
-La innovacion tecnica principal es la separacion entre capacidades generales y especializacion creativa: en lugar de fine-tuning completo o LoRA, se aprenden pequenos vectores de steering condicionados por contexto que solo se aplican cuando el router detecta la intencion creativa. Los resultados de estabilidad generativa sin limite de tokens muestran que la version final con la cota de norma (F-13) alcanza 27/27 paradas naturales, cero bucles y cero preambulos de chat, frente a 22/27 paradas y 5 bucles en la primera version con expertos aislados sin cota. El modelo se entreno y verifico el 6 de diciembre de 2026 y se publica como release de investigacion.
+El entrenamiento se realizo mediante SFT (supervised fine-tuning) sobre el conjunto de expertos y el router, manteniendo el base intacto. El autor publica la receta completa en el repositorio MoSV-Mixture-of-Steering-Vectors (rama v2). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto creativo en siete subgeneros: perfiles de personaje (con motivaciones, defectos y voz propia), cuentos infantiles (vocabulario y conflictos apropiados a la edad), poesia (respeto de saltos de linea, estrofas y rima, sin repeticiones desbocadas), ciencia ficcion (regla especulativa coherente dentro de la escena), guion corto (sluglines INT./EXT., accion en presente, cues de personaje separados), narrativa general (apertura directa sin preambulo, escenas dramatizadas, desenlace coherente) y worldbuilding (componentes concretos de escenario y reglas interconectadas).
-- Generacion de texto general, matematicas, codigo, correos y conversacion cotidiana a traves de la ruta "none", que se comporta como el Qwen3-4B-Instruct-2507 original.
-- Enrutamiento por token con router de ocho clases entrenado de forma supervisada sobre textos etiquetados por subgenero.
-- Generacion de loglines y escenas cortas de guion (hasta 4.096 tokens segun la model card).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada; el modelo base Qwen3-Instruct-2507 tiene capacidades generales, pero la model card no documenta tool calling ni uso agentico.
-- Capacidades multilingues: solo ingles declarado; el resto de idiomas no esta garantizado.
-- Modo thinking: la model card indica que las pruebas se hicieron con thinking desactivado; no se documenta soporte de las etiquetas think en este modelo.
+- Generacion de texto en ingles con enfasis en escritura creativa (narrativa, dialogo, ficcion).
+- Razonamiento y generacion de codigo heredados del modelo base Qwen3-4B-Instruct-2507.
+- Soporte de conversacion multi-turno (tag conversational en los metadatos).
+- Capacidad de mantener coherencia narrativa en capitulos largos: el autor reporta continuidad de pistas en un misterio de 4 capitulos y dialogo en 12 de 13 capitulos en pruebas de estres.
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
+- Capacidad multilingue limitada al ingles segun los metadatos del Hub.
 
 ## Casos de uso
 
-- Generacion de ficcion narrativa por capitulos: el experto "story" produce aperturas directas sin preambulo conversacional, escenas dramatizadas con dialogo y desenlaces coherentes, adecuado para autores que necesitan borradores de capitulos con continuidad.
-- Creacion de personajes para juegos de rol o narrativa: el experto "character" genera perfiles estructurados con perspectiva distintiva, habitos concretos y contradicciones, util para guionistas y disenadores de narrativa interactiva.
-- Cuentos infantiles personalizados: el experto "children" ajusta vocabulario y apuestas narrativas a la edad, con arco causa-efecto claro y final suave, apropiado para apps de cuentos bajo demanda o editoriales infantiles.
-- Guiones cortos y loglines para video o cine: el experto "screenplay" respeta sluglines INT./EXT., accion observable en presente y cues de dialogo, lo que permite generar escenas listas para revision en formato estandar.
-- Poesia y letras de canciones: el experto "poetry" preserva saltos de linea y forma estoquial, con imagenes y sonoridad deliberadas y sin repeticion descontrolada, util para generacion de versos en herramientas editoriales.
-- Worldbuilding para novelas o videojuegos: el experto "worldbuilding" produce componentes de escenario concretos y reglas de magia o tecnologia interconectadas, sin la chachara de foro que suelen introducir los modelos genericos.
-- Ciencia ficcion dura: el experto "scifi" mantiene una regla especulativa clara y consecuencias consistentes dentro de la escena, adecuado para relatos con premisa cientifica o tecnologica.
-- Asistente general sin perdida de calidad: la ruta "none" permite usar el mismo fichero GGUF para matematicas, codigo o correo electronico, comportandose como Qwen3-4B-Instruct-2507 sin degradacion, lo que simplifica el despliegue de un unico modelo para multiples tareas.
+- Generacion de ficcion y narrativa: el steering hacia el experto 'story' en seis capas permite producir prosa con menos "AI-slop" (2 impactos frente a 9 del base en la rubrica del autor) y mayor proporcion de dialogo (5/7 turnos frente a 2/7), adecuado para escritura de relatos y novelas por capitulos.
+- Escritura de guiones y dialogos: la mejora en turnos de dialogo y la ausencia de colapso a ensayo permiten generar conversaciones entre personajes con coherencia en escenas multi-turno.
+- Prototipado de asistentes narrativos: al ser un GGUF Q8_0 de 4,33 GB, puede desplegarse en llama.cpp o LM Studio en equipos de consumo para experimentar con generacion creativa sin infraestructura GPU dedicada.
+- Generacion de contenido de blog o marketing en ingles: el modelo base aporta capacidades generales de generacion de texto y el steering reduce repeticiones (rep4 <= 0,009) y copia entre capitulos (copy4 <= 0,017).
+- Investigacion en tecnicas de steering: el modelo sirve como caso reproducible para estudiar Mixture of Steering Vectors, con receta y paper publicados por el autor.
+- Evaluacion comparativa de estilo: util como linea base en experimentos que midan el efecto de vectores de direccion sobre la calidad percibida de la escritura, gracias a la rubrica objetiva 0-100 publicada.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estandar (MMLU, HumanEval, GSM8K). Los datos disponibles son metricas internas del router y de estabilidad generativa.
-
-Router secuencial de 8 clases (precision por capa, prompt / respuesta):
-
-| Clase | Prompt L9 / L18 / L27 | Respuesta L9 / L18 / L27 |
+| Evaluacion | Base Qwen3-4B (0%) | MoSV SFT-v5-Env8 (8,0%) |
 |---|---|---|
-| none | 82,9 / 85,4 / 85,5 % | 97,5 / 99,6 / 99,5 % |
-| character | 96,4 / 100,0 / 92,1 % | 98,2 / 99,7 / 99,6 % |
-| children | 76,1 / 98,3 / 98,3 % | 95,7 / 99,9 / 99,9 % |
-| poetry | 93,5 / 93,6 / 95,8 % | 99,7 / 100,0 / 100,0 % |
-| scifi | 85,0 / 87,9 / 94,1 % | 78,9 / 87,4 / 88,9 % |
-| screenplay | 86,3 / 90,0 / 93,7 % | 94,5 / 99,2 / 99,6 % |
-| story | 70,4 / 85,8 / 82,6 % | 84,1 / 91,1 / 88,4 % |
-| worldbuilding | 94,8 / 98,2 / 97,8 % | 98,4 / 99,5 / 99,1 % |
+| Rubrica objetiva 0-100 (3 prompts / 7 turnos) | 53,8 | 78,2 (+24,4) |
+| Impactos de "AI-slop" | 9 | 2 |
+| Turnos con dialogo | 2/7 | 5/7 |
+| Colapso a ensayo | no reportado | 0 |
+| copy4 | no disponible | 0,016 |
+| rep4 | no disponible | 0,005 |
 
-Metricas agregadas del router: las tres capas coinciden en el mismo experto el 89,02 % de las veces y coinciden acertando el 87,88 %; no hay clases con precision inferior al 50 % en ninguna capa.
-
-Estabilidad generativa sin limite de tokens (27 prompts diagnosticos, llama-server con Vulkan, temperatura 0,7, top_k 20, top_p 0,8, seed 42, thinking off):
-
-| Checkpoint | Paradas naturales | Bucles | Preambulos de chat | Tokens medios (sin bucle) |
-|---|---|---|---|---|
-| Qwen3-4B-Instruct-2507 plano (Q8_0) | 27 / 27 | 0 | 0 | 463,9 |
-| Expertos aislados ronda 1 (sin cota) | 22 / 27 | 5 | 0 | 271,1 |
-| Run conjunto 44,7k, router 8 clases (antes de F-13) | 25 / 27 | 2 | 0 | 258,9 |
-| MoSV-Qwen3-4B-Writing (router 8 clases + cota F-13) | 27 / 27 | 0 | 0 | 429,2 |
+Prueba de estres de 3 historias / 13 capitulos (450 tokens/turno): copy4 <= 0,017, rep4 <= 0,009, dialogo en 12/13 capitulos, cero cambios de mundo o anacronismos, y 100% de continuidad de pistas en un misterio de 4 capitulos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero publicado es Q8_0 de aproximadamente 4,3 GB; con overhead de contexto y KV cache, el consumo realista se situa en torno a 5-6 GB para contextos moderados. Las cuantizaciones de menor precision reduciran el requisito, aunque no se documentan en la model card.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM puede ejecutar el Q8_0; para mayor throughput y contexto largo se recomiendan RTX 4090, A100 o H100. El autor probo en llama-server con backend Vulkan.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090). En 6 GB puede requerir cuantizacion menor u offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (`llama-server`) con soporte `hy_v3` y flag `--jinja`; LM Studio con runtime llama.cpp compatible con `hy_v3`. vLLM, TGI y Ollama no estan documentados en la model card; Ollama podria funcionar si importa el GGUF, pero no se verifica.
-- Parametros de muestreo recomendados por el autor: `temperature 0.7`, `top_k 20`, `top_p 0.8`, `min_p 0`, `repeat_penalty 1.0`, `presence_penalty 0`, `frequency_penalty 0`, `typical 1.0`, `xtc_probability 0`, `dry_multiplier 0`, `top_nsigma -1`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 4,33 GB para el GGUF Q8_0 publicado, mas overhead de contexto (no especificado).
+- GPU recomendadas: cualquier GPU con >= 6 GB de VRAM para Q8_0; el modelo cabe en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problemas.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM; tambien puede ejecutarse en CPU via llama.cpp.
+- Opciones de despliegue: llama.cpp (formato nativo hy_v3), LM Studio; no se documenta compatibilidad con vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
+- Ajustes recomendados de inferencia: temperature=0,75, top_k=15, top_p=0,95, repeat_penalty=1,05.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MoSV-Qwen3-4B-Writing | 4.046 M (base congelada + expertos de steering) | No disponible (heredado de Qwen3-4B-Instruct-2507) | Escritura creativa en 7 subgeneros + ruta general | Apache 2.0 | GGUF Q8_0, llama.cpp / LM Studio |
-| Qwen3-4B-Instruct-2507 (base) | 4.046 M | No disponible en esta ficha | Proposito general, instrucciones | Apache 2.0 | Safetensors, GGUF, multiples runtimes |
-| Fine-tuning completo o LoRA de Qwen3-4B para escritura | 4.046 M + adaptadores | Igual que el base | Un unico estilo o subgenero por adaptador | Segun el autor | Safetensors / adaptadores PEFT |
-| Modelos creativos de mayor tamano (p. ej. familia Mistral o Llama de 7-8B) | 7.000-8.000 M | Variable | Proposito general con calidad creativa superior por escala | Variable | Multiples |
+| MoSV-Qwen3-4B-Writing | 4,046B + 11,8M steering | no disponible | Steering ligero sobre Qwen3-4B para escritura | Apache 2.0 | GGUF Q8_0 en HF |
+| Qwen/Qwen3-4B-Instruct-2507 | 4,046B | no disponible | Modelo base instruct generalista | Apache 2.0 | HF (safetensors y GGUF) |
+| Modelos de escritura creativa de 4B (p. ej. variantes fine-tuned de Qwen/Llama) | ~4B | variable | Fine-tuning completo o LoRA | variable | variable |
 
-La comparativa con alternativas de la misma categoria es limitada porque la model card no proporciona resultados frente a otros modelos creativos. La ventaja diferencial de MoSV es la modularidad: un unico fichero GGUF cubre siete subgeneros y conserva el comportamiento general del base, frente a la practica habitual de un adaptador LoRA por estilo.
+La comparativa se limita al modelo base y a variantes genericas de 4B, ya que no se dispone de datos de benchmarks de alternativas concretas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Release de investigacion con cero descargas y cero likes en el momento de la consulta; no hay validacion independiente de las metricas declaradas.
-- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente degrade.
-- El router comete errores: la clase "story" tiene precision de prompt del 70,4 % en la capa 9 y la clase "scifi" baja al 78,9 % en tokens de respuesta en la capa 9; en esos casos se aplicara un experto distinto al deseado.
-- Las tres capas coinciden en el mismo experto solo el 89,02 % de las veces, lo que implica un 10,98 % de desacuerdo interno entre capas.
-- Riesgo de alucinacion: no se documenta ninguna evaluacion de factualidad; al ser un modelo orientado a ficcion, la propension a inventar datos es alta y no debe usarse como fuente factica.
-- Riesgo de bucles generativos si se elimina la cota de norma F-13 o si se modifica el muestreo recomendado; la model card insiste en los parametros exactos de generacion.
-- Requiere un runtime llama.cpp con soporte `hy_v3`; runtimes sin esa extension no cargaran correctamente los expertos de steering.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3-4B-Instruct-2507 conviene revisar tambien las condiciones del modelo base.
-- El limite de 4.096 tokens para escenas de guion es una restriccion practica declarada por el autor, no una garantia del modelo.
-- No se documentan capacidades de tool calling, agentes ni vision; no deben asumirse.
+- Solo soporta ingles segun los metadatos del Hub; no se garantiza calidad en otros idiomas.
+- El steering esta calibrado para escritura creativa en ingles; su efecto en tareas de codigo, matematicas o razonamiento tecnico no esta evaluado y podria degradar el rendimiento del base.
+- Los benchmarks publicados son internos del autor (rubrica propia, pruebas de estres), no evaluaciones estandar de la comunidad; deben interpretarse con cautela.
+- Riesgo de alucinacion heredado del modelo base Qwen3-4B, no mitigado por el steering.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene sus propios terminos que deben verificarse.
+- El router top_k=1 activa un unico experto por token; no se documenta comportamiento en dominios fuera del entrenamiento SFT.
+- No se especifican datos de sesgos, numero de tokens de entrenamiento ni composicion del dataset, lo que limita la evaluacion de riesgos.
+- El modelo se publica unicamente en Q8_0 GGUF; no hay versiones en safetensors ni cuantizaciones menores (Q4, Q5) en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B-Writing
-- Repositorio GitHub del proyecto MoSV: https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors
-- Resultados de escritura (JSON): https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors/blob/main/results/writing_qwen3_4b.json
-- Documento de correcciones bloqueadas (F-13, F-14): https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors/blob/main/docs/LOCKED_FIXES.md
-- Coleccion MoSV en Hugging Face: https://huggingface.co/collections/mhndayesh/mosv-mixture-of-steering-vectors-models-6b0741f6d2a1ae60f85f3dbb
+- Hugging Face: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B-Writing
+- Repositorio MoSV: https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors
+- Paper: https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors/blob/v2/paper/mosv.md
+- Receta SFT: https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors/blob/v2/docs/RECIPE_SFT_V5_ENV8.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

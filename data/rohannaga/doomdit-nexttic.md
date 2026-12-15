@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Doomdit-nexttic es el conjunto de checkpoints publicado por Rohan Nagabhirava, Chirumamilla y Liu (Intelligent Control Lab) para el artículo "DoomShift: How Much Adaptation Do World Models Need Under Domain Shift?", presentado en los workshops PhysWM y TAG de CoRL 2026. No es un modelo de lenguaje: es una familia de tres modelos de difusión de imagen convertidos en world models de siguiente tic para Doom, capaces de predecir el fotograma siguiente a partir de 32 latentes de contexto y la acción más reciente (29 acciones discretas).
+Doomdit-nexttic es el conjunto de checkpoints publicado por RohanNaga (Nagabhirava, Chirumamilla y Liu) para el trabajo "DoomShift: How Much Adaptation Do World Models Need Under Domain Shift?", presentado en los workshops de CoRL 2026 (PhysWM, TAG, EEAI y G4DWM-AD). Se trata de tres modelos de difusion de imagen preentrenados (SD 1.4 U-Net, PixArt-alpha y SD 3.5 Medium) convertidos en modelos del mundo "next-tic" para Doom: predicen el latente del siguiente fotograma a partir de 32 latentes de contexto y de los 19 botones que el motor ejecuto en cada uno de esos tics.
 
-El repositorio empaqueta tres backbones con un mismo recetario: SD 1.4 U-Net (860M parámetros), PixArt-α (628M) y SD 3.5 Medium (2.27B), cada uno entrenado 200k actualizaciones sobre 4 mapas de Doom y evaluado en 13 mapas nunca vistos. Además incluye los decodificadores VAE afinados con los que se decodifican las métricas reportadas y todas las ejecuciones de adaptación (LoRA de rango 16 y fine-tuning completo) sobre los 13 mapas no vistos.
+El interes del repositorio no es un modelo generativo generalista, sino un banco de pruebas controlado para medir cuanto hay que adaptar un world model cuando cambia el dominio: los modelos se entrenan en 4 mapas de Doom y se evaluan en 13 mapas nunca vistos. El repositorio incluye ademas los decodificadores VAE afinados con los que se decodifican las metricas publicadas y todas las ejecuciones de adaptacion (LoRA de rango 16 y fine-tuning completo) sobre esos 13 mapas.
 
-Su relevancia es metodológica: cuantifica cuánta adaptación necesita un world model cuando cambia el dominio (mapas nuevos) y demuestra que un LoRA de rango 16 entrenado con 8 episodios durante 4k actualizaciones (2% del preentrenamiento, ~1% del cómputo) recupera entre el 72% y el 76% del aumento de LPIPS y aproximadamente la mitad de la PSNR perdida, con mucha menos catástrofe de olvido que el fine-tuning completo. El repo ocupa 334,1 GB y no tiene descargas ni likes en el momento de la consulta.
+El tamano del repositorio es de 334,1 GB, con snapshots de hasta 9,5 GB por checkpoint en el caso de SD 3.5 Medium. No es un modelo para inferencia conversacional ni para produccion de texto: es material de investigacion en control basado en modelos y generacion de video condicionada por acciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente image-to-image (U-Net en SD 1.4; transformer de difusión en PixArt-α y SD 3.5 Medium), condicionada por acción |
-| Parametros totales | 860M (SD 1.4 U-Net), 628M (PixArt-α), 2.27B (SD 3.5 Medium) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32 tics de contexto latente + la acción más reciente |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en snapshots `.pt`; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (modelo de imagen, sin capacidades lingüísticas) |
-| Licencia | `other` / `per-backbone` (ver sección Licensing del repo; hereda la licencia de cada backbone) |
-| Formato de pesos | `.pt` (snapshots con pesos vivos `model` y EMA fp32), LoRA en `.pt`, decodificadores VAE en safetensors/diffusers |
-| Espacio latente | KL-f8 de 4 canales (`stabilityai/sd-vae-ft-mse`) para U-Net y PixArt-α; 16 canales propio de SD 3.5 |
-| Acciones | 29 acciones discretas |
-| Muestreo | DDIM de 10 pasos con v-prediction |
-| Tamano del repo | 334,1 GB |
+| Arquitectura | Backbones de difusion de imagen (U-Net en SD 1.4, transformer de difusion en PixArt-alpha y SD 3.5 Medium) adaptados a prediccion de latente next-tic condicionada por accion |
+| Parametros totales | 860 M (SD 1.4 U-Net), 628 M (PixArt-alpha), 2,27 B (SD 3.5 Medium) |
+| Parametros activos | no disponible (no son modelos MoE) |
+| Longitud de contexto | 32 tics de contexto (latentes) mas los 19 botones ejecutados en cada tic |
+| Tipos de cuantizacion | no disponible; los snapshots se distribuyen en fp32 (EMA) y bf16 |
+| Idiomas soportados | no disponible (modelo de imagen, no de lenguaje) |
+| Licencia | other / per-backbone (licencia heredada del backbone correspondiente; ver seccion Licensing del repositorio) |
+| Formato de pesos | `.pt` (snapshots PyTorch con pesos vivos y EMA), adaptadores LoRA en `.pt`; tags de libreria: diffusers, safetensors |
 
 ## Arquitectura y entrenamiento
 
-Los tres backbones comparten un único recetario de entrenamiento: predicción de v (v-prediction) con aumentación de ruido en el contexto, 200k actualizaciones con batch global de 32, learning rate 5e-5 con 2k pasos de warmup, autocast en bf16 con AdamW fusionado y EMA mantenida en fp32 con decay 0.9999. La entrada es siempre la misma: 32 tics de contexto latente más la acción más reciente, y el objetivo es el latente del fotograma siguiente. El U-Net de SD 1.4 y PixArt-α comparten el espacio latente KL-f8 de 4 canales de SD 1.x; SD 3.5 Medium opera en su propio espacio latente de 16 canales.
+Los tres backbones comparten una misma receta de entrenamiento: prediccion de v (v-prediction) con aumento de ruido en el contexto, 200 000 actualizaciones con batch global de 32, tasa de aprendizaje de 5e-5 con 2 000 pasos de warmup, autocast en bf16 con AdamW fusionado y EMA mantenido en fp32 con decaimiento 0,9999. La condicion de accion se inyecta mediante una embedding de accion, una proyeccion de entrada y una embedding de ruido; el parametro `num_actions` queda sin uso cuando se activa `action_history`.
 
-La innovación técnica no está en el backbone sino en el protocolo experimental y en los decodificadores. Se afinan decodificadores VAE específicos (MSE + 0.1 LPIPS con el encoder congelado) sobre fotogramas de los mapas de entrenamiento, y se conserva una variante solo MSE (la receta del decodificador de GameNGen) como comparación. Cada snapshot incluye pesos vivos y EMA, y las filas zero-shot del artículo y todas las adaptaciones parten de los pesos EMA de 200k. Las adaptaciones LoRA de rango 16 (k=8) se entrenan por mapa no visto, y los adaptadores guardan solo los pesos LoRA más las partes entrenadas en completo (embedding de acción, proyección de entrada y embedding de ruido), nombrando el snapshot congelado de origen.
+El protocolo de evaluacion es estricto: 4 mapas de entrenamiento y 13 mapas no vistos, prediccion a un tic de distancia, con la puntuacion calculada sobre la escena (HUD excluido) frente al fotograma original. El muestreo es DDIM de 10 pasos con v-prediction. Los decodificadores VAE incluidos se afinaron sobre fotogramas de los mapas de entrenamiento con MSE + 0,1 LPIPS y codificador congelado; se incluye tambien una variante solo MSE (receta del decodificador de GameNGen) para comparacion.
+
+La parte de adaptacion es el nucleo del estudio: adaptadores LoRA de rango 16 entrenados sobre 8 episodios del mapa nuevo durante 4 000 actualizaciones (el 2 % de las actualizaciones de preentrenamiento, aproximadamente el 1 % del computo). Los adaptadores guardan solo los pesos LoRA y las pocas partes entrenadas en completo (embedding de accion, proyeccion de entrada, embedding de ruido) y referencian el snapshot congelado de origen, que se descarga por separado. Cada ejecucion registra en `scores.jsonl` PSNR de escena, LPIPS, decodificador usado y los sha256 del snapshot y del split.
 
 ## Capacidades
 
-- Predicción del siguiente fotograma de Doom condicionada por acción, un tic hacia delante, en el espacio latente y decodificada a píxel.
-- Modelado de world model action-conditioned con 29 acciones discretas (incluidos giros de cámara).
-- Generación image-to-image sobre 32 tics de contexto, lo que permite condicionar la dinámica a corto plazo.
-- Adaptación a dominio mediante LoRA de rango 16 o fine-tuning completo por mapa.
-- Evaluación cuantitativa integrada: PSNR de escena (HUD excluido), LPIPS y turn-response.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües.
+- Prediccion del siguiente fotograma (latente) de Doom a partir de 32 latentes de contexto y del historial de acciones del motor.
+- Condicionamiento por accion: 19 botones por tic, con una metrica especifica de "turn-response" que invierte la ultima accion de giro y comprueba si el desplazamiento horizontal predicho cambia de direccion.
+- Generacion de imagen condicionada a accion en espacio latente con decodificacion VAE afinada.
+- Adaptacion rapida a dominios nuevos (mapas no vistos) mediante LoRA de rango 16 o fine-tuning completo.
+- Evaluacion reproducible con `eval_tf.py`, incluyendo pesos EMA y reconstruccion automatica del snapshot congelado que referencia cada adaptador.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades de agente ni soporte multilingue: es un modelo del mundo visual, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en world models: reproducir la comparativa de adaptación bajo domain shift entre tres backbones de difusión con un mismo recetario, usando los snapshots EMA de 200k y `eval_tf.py`.
-- Estudio de eficiencia de adaptación: medir cuánto recupera un LoRA de rango 16 con 8 episodios y 4k actualizaciones frente al fine-tuning completo (205× más parámetros, 2.7× más olvido en los mapas de entrenamiento).
-- Simulación de entornos para agentes RL: usar el modelo como simulador de siguiente tic para entrenar o evaluar políticas en mapas donde no se dispone de entorno real, con la salvedad de que la fidelidad cae en mapas no vistos.
-- Análisis de olvido catastrófico: comparar la degradación en mapas de entrenamiento (1.08 dB con full fine-tuning frente a 0.40 dB con LoRA) para diseñar estrategias de adaptación continua.
-- Evaluación de decodificadores VAE: contrastar la receta MSE + 0.1 LPIPS con la receta MSE-only de GameNGen sobre los mismos latentes.
-- Docencia y divulgación: ilustrar difusión latente condicionada por acción con checkpoints pequeños (628M–860M) y código público, sin necesidad de infraestructura de gran escala.
-- Reproducción de métricas: puntuar cualquier checkpoint o adaptador con `eval_tf.py` pasando backbone, checkpoint, decodificador afinado y latentes de evaluación, con `--use-ema`.
+- Investigacion en world models para videojuegos: reproducir el protocolo del paper (entrenar en 4 mapas, evaluar en 13 no vistos) para medir generalizacion y coste de adaptacion de distintos backbones de difusion bajo el mismo recipe.
+- Estudio de domain shift controlado: usar los 13 mapas no vistos como banco de pruebas para cuantificar la caida de PSNR y LPIPS y cuanto se recupera con 4 000 actualizaciones de LoRA.
+- Comparacion de estrategias de adaptacion: contrastar LoRA de rango 16 frente a fine-tuning completo del U-Net, que recupera mas (88 % frente a 72 % del aumento de LPIPS) pero entrena 205 veces mas parametros y olvida 2,7 veces mas en los mapas de entrenamiento (1,08 frente a 0,40 dB).
+- Simulacion de entorno para agentes de refuerzo: generar fotogramas plausibles condicionados por acciones para entrenar o aumentar politicas en un simulador de bajo coste antes de transferirlas al motor real.
+- Evaluacion de decodificadores VAE: comparar la receta MSE + 0,1 LPIPS con la receta solo MSE de GameNGen sobre fotogramas de Doom, usando los decodificadores incluidos en el repositorio.
+- Reproducibilidad de resultados academicos: los checkpoints a 0, 250, 500, 1k, 2k y 4k actualizaciones, junto con `log.jsonl`, `scores.jsonl` y los sha256, permiten auditar cada fila de la tabla de resultados del paper.
+- Base para experimentos de transferencia entre backbones: el mismo recipe aplicado a U-Net (860 M), PixArt-alpha (628 M) y SD 3.5 Medium (2,27 B) permite aislar el efecto del backbone en la calidad de la prediccion a un tic.
 
 ## Benchmarks y rendimiento
 
-Medianas sobre mapas, un tic hacia delante, evaluadas sobre la escena (HUD excluido) contra el fotograma crudo:
+Medianas sobre mapas, prediccion a un tic, puntuadas sobre la escena (HUD excluido) frente al fotograma original:
 
 | Backbone | Scene PSNR (dB) ↑ train → unseen | LPIPS ↓ train → unseen | Turn-response ↑ train → unseen |
 |---|---|---|---|
 | SD 1.4 U-Net | 25,20 → 22,30 | 0,158 → 0,303 | 0,86 → 0,81 |
-| PixArt-α | 25,18 → 22,38 | 0,159 → 0,285 | 0,84 → 0,79 |
+| PixArt-alpha | 25,18 → 22,38 | 0,159 → 0,285 | 0,84 → 0,79 |
 | SD 3.5 Medium | 25,38 → 22,09 | 0,126 → 0,262 | 0,84 → 0,81 |
 
-Resultados de adaptación reportados en la model card: el LoRA de rango 16 recupera el 72–76% del aumento de LPIPS y aproximadamente la mitad de la PSNR perdida; el fine-tuning completo del U-Net recupera más (88% frente a 72%) pero entrena 205× más parámetros y olvida 2,7× más en los mapas de entrenamiento (1,08 frente a 0,40 dB). El turn-response invierte la última acción de giro y cuenta las ventanas cuya predicción de desplazamiento horizontal cambia de dirección; un modelo que ignora las acciones puntúa 0 y uno perfecto 0,89, porque el 11% de los giros registrados mueven la vista demasiado poco para medirse en un tic.
+Resultados de adaptacion reportados en la model card: los adaptadores LoRA de rango 16 entrenados sobre 8 episodios del mapa nuevo durante 4 000 actualizaciones recuperan entre el 72 % y el 76 % del aumento de LPIPS y aproximadamente la mitad del PSNR perdido. El fine-tuning completo del U-Net recupera mas (88 % frente a 72 %) pero entrena 205 veces mas parametros y olvida 2,7 veces mas en los mapas de entrenamiento (1,08 frente a 0,40 dB).
+
+Sobre la metrica turn-response: un modelo que ignora las acciones puntua 0 y un modelo perfecto puntuaria 0,89, porque el 11 % de los giros registrados mueven la vista demasiado poco para medirse en un solo tic.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita en la información proporcionada. Como referencia de orden de magnitud, un snapshot de SD 3.5 Medium ocupa 9,5 GB y uno de U-Net 3,4 GB en el repo, pero el pico de inferencia depende del pipeline y del decodificador.
-- GPU recomendadas: no disponible. El entrenamiento usó bf16 con AdamW fusionado y batch global 32, lo que sugiere GPUs de centro de datos, pero no se documentan modelos concretos.
-- ¿Cabe en GPU consumer? No confirmado. Los backbones de 628M y 860M son de tamaño moderado, pero no hay datos publicados de consumo en RTX 4090 u otras consumer.
-- Despliegue: el flujo documentado es el repositorio de código con `requirements.txt`, descarga vía `hf download` y evaluación con `eval_tf.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles. El muestreo es DDIM de 10 pasos con v-prediction.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia de los pesos, los snapshots van de 2,5 GB (PixArt-alpha) a 3,4 GB (U-Net SD 1.4) y 9,5 GB (SD 3.5 Medium), en fp32/bf16 segun el caso.
+- GPU recomendadas: no disponible. Por tamano de pesos, SD 3.5 Medium (2,27 B) y los snapshots de 9,5 GB exigen GPUs de datacenter o de gama alta con suficiente VRAM; U-Net y PixArt-alpha son mas ligeros.
+- Cabe en GPU consumer: no disponible como dato confirmado; el U-Net de 860 M y PixArt-alpha de 628 M son candidatos razonables en GPUs consumer de gama alta, pero la model card no da cifras de VRAM.
+- Opciones de despliegue: el flujo oficial es el repositorio de codigo (clonar, instalar `requirements.txt`, descargar con `hf download`) y evaluar con `eval_tf.py`. El muestreo es DDIM de 10 pasos con v-prediction. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Doomdit-nexttic (SD 1.4 U-Net) | 860M | 32 tics + acción | World model de siguiente tic en Doom | per-backbone | Hugging Face, 0 descargas |
-| Doomdit-nexttic (PixArt-α) | 628M | 32 tics + acción | World model de siguiente tic en Doom | per-backbone | Hugging Face, 0 descargas |
-| Doomdit-nexttic (SD 3.5 Medium) | 2,27B | 32 tics + acción | World model de siguiente tic en Doom | per-backbone | Hugging Face, 0 descargas |
-| GameNGen (referencia citada) | no disponible | no disponible | World model de Doom | no disponible | no disponible en la información proporcionada |
+| Doomdit-nexttic (SD 1.4 U-Net) | 860 M | 32 tics + 19 botones | PSNR 25,20 → 22,30; LPIPS 0,158 → 0,303 | per-backbone | Hugging Face, 334,1 GB de repo |
+| Doomdit-nexttic (PixArt-alpha) | 628 M | 32 tics + 19 botones | PSNR 25,18 → 22,38; LPIPS 0,159 → 0,285 | per-backbone | Hugging Face |
+| Doomdit-nexttic (SD 3.5 Medium) | 2,27 B | 32 tics + 19 botones | PSNR 25,38 → 22,09; LPIPS 0,126 → 0,262 | per-backbone | Hugging Face |
+| GameNGen (referencia citada) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación relevante es interna: los tres backbones comparten recetario y protocolo, lo que permite aislar el efecto del tamaño y la arquitectura. No se dispone de datos de benchmarks de GameNGen en la información proporcionada para una comparación numérica.
+La comparativa externa con modelos de la misma categoria (world models de videojuegos condicionados por accion) no esta disponible en la informacion proporcionada; la model card solo menciona GameNGen como origen de la receta del decodificador MSE-only, sin cifras comparativas.
 
 ## Limitaciones y advertencias
 
-- El modelo predice un solo tic hacia delante; no está diseñado para rollouts largos ni para planificación de horizonte extendido.
-- Rendimiento degradado en mapas no vistos: la PSNR cae entre 2,9 y 3,3 dB y el LPIPS sube entre 0,136 y 0,145 respecto a los mapas de entrenamiento.
-- El turn-response perfecto es 0,89, no 1,0, por limitaciones de la propia métrica (11% de giros no medibles en un tic).
-- El fine-tuning completo recupera más fidelidad pero olvida 2,7× más en los mapas de entrenamiento; no es adecuado si se necesita conservar el rendimiento original.
-- Licencia `other` con nombre `per-backbone`: cada backbone hereda su licencia original (CompVis SD 1.4, PixArt-α, Stability AI SD 3.5 Medium), lo que condiciona el uso comercial. Hay que revisar la sección Licensing del repo antes de cualquier despliegue productivo.
-- El repo pesa 334,1 GB y distribuye snapshots `.pt` en lugar de safetensors; la carga requiere descargar el snapshot completo y verificar los `.sha256`.
-- No hay información sobre sesgos, alucinación visual ni evaluación cualitativa más allá de las métricas citadas.
-- Sin descargas ni likes: no hay evidencia de uso comunitario ni de validación independiente.
-- Es un artefacto de investigación (workshops CoRL 2026), no un modelo listo para producción.
+- El modelo predice un solo tic hacia delante; no hay evidencia en la informacion disponible de rollouts largos estables.
+- La caida de rendimiento al pasar a mapas no vistos es sustancial: entre 2,9 y 3,3 dB de PSNR y un aumento de LPIPS de 0,136 a 0,145 segun el backbone.
+- La metrica turn-response tiene un techo de 0,89 por limitaciones de la propia medicion (el 11 % de los giros no son medibles en un tic).
+- La licencia es "other" con esquema per-backbone: las condiciones de uso comercial dependen del backbone subyacente (SD 1.4, PixArt-alpha, SD 3.5 Medium) y deben consultarse en la seccion Licensing del repositorio antes de cualquier uso en produccion.
+- El repositorio pesa 334,1 GB e incluye snapshots intermedios y ejecuciones preliminares; descargar solo los ficheros necesarios con `hf download --include`.
+- Los adaptadores LoRA no son autocontenidos: referencian un snapshot congelado que hay que descargar por separado y verifican su sha256.
+- Es material de investigacion (workshops de CoRL 2026) con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion visual: no cuantificado en la informacion disponible; la evaluacion se limita a PSNR, LPIPS y turn-response.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RohanNaga/doomdit-nexttic
-- Página del proyecto: https://intelligent-control-lab.github.io/DoomShift/
-- Paper: https://intelligent-control-lab.github.io/DoomShift/static/DoomShift.pdf
-- Código: https://github.com/intelligent-control-lab/DoomShift
+- Pagina del proyecto: https://intelligent-control-lab.github.io/DoomShift/
+- arXiv: https://arxiv.org/abs/2612.04225
+- Paper (PDF): https://intelligent-control-lab.github.io/DoomShift/static/DoomShift.pdf
+- Codigo: https://github.com/intelligent-control-lab/DoomShift
 - Dataset de fotogramas: https://huggingface.co/datasets/RohanNaga/doom-dense-arnold
 - Dataset de latentes: https://huggingface.co/datasets/RohanNaga/doom-dense-arnold-latents
-- Backbone SD 1.4: https://huggingface.co/CompVis/stable-diffusion-v1-4
-- Backbone PixArt-α: https://huggingface.co/PixArt-alpha/PixArt-XL-2-512x512
-- Backbone SD 3.5 Medium: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium
-- VAE de referencia: https://huggingface.co/stabilityai/sd-vae-ft-mse
 - Licencia: https://huggingface.co/RohanNaga/doomdit-nexttic#licensing

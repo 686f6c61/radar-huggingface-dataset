@@ -5,7 +5,7 @@
   "author": "loom-fun-staging",
   "url": "https://huggingface.co/loom-fun-staging/Qwen4-35B-A3B-Loom-gfx1150",
   "created_at": "2026-12-14T20:55:01.000Z",
-  "updated_at": "2026-12-14T20:55:02.000Z",
+  "updated_at": "2026-12-15T00:18:56.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

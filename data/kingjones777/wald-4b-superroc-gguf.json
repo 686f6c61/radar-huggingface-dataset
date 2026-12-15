@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Wald-4B-SuperRoc-GGUF",
   "created_at": "2026-11-23T11:58:34.000Z",
-  "updated_at": "2026-11-23T20:52:30.000Z",
+  "updated_at": "2026-12-14T17:38:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 265,
+  "downloads_30d": 421,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",

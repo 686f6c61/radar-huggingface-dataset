@@ -2,105 +2,102 @@
 
 ## Resumen
 
-ThakiImage-FewStep-v0.2 es un adaptador LoRA de destilación few-step para el modelo base Qwen/Qwen-Image-2.1, desarrollado por ThakiCloud. Su función es reducir el número de pasos de muestreo necesarios para generar imágenes de 40 a 5, manteniendo la calidad visual y mejorando el renderizado de texto respecto al modelo base. Emplea destilación DMD2 (Distribution Matching Distillation 2) sobre el modelo original, sin reutilizar pesos de adaptadores anteriores, y se distribuye como un fichero safetensors de rango 64 y 335,6 MB en BF16.
+ThakiImage-FewStep-v0.2 es un adaptador LoRA de destilación para generación de imágenes texto-a-imagen, desarrollado por ThakiCloud sobre el modelo base `Qwen/Qwen-Image-2.1`. Su propósito es reducir el número de pasos de muestreo de 40 a 5 sin pérdida apreciable de calidad, mediante destilación DMD2 (Distribution Matching Distillation 2). El adaptador tiene rango 64, 224 módulos y un tamaño de 335,6 MB en BF16, y se distribuye como archivo `safetensors` compatible con la librería `diffusers` y con ComfyUI.
 
-El adaptador se entrenó exclusivamente con prompts de texto (33.305), sin imágenes, y define su propia lista de sigmas, lo que exige sustituir el scheduler del modelo base para que el muestreo sea correcto. La evaluación se realizó sobre un conjunto sellado de 300 prompts (243 de PartiPrompts y 57 de renderizado de texto), con métricas automáticas como PickScore, CLIP-H, SigLIP 2, coincidencia exacta de texto por OCR y diversidad de semilla mediante LPIPS.
-
-Es relevante porque demuestra que es posible acelerar un modelo de difusión de gran tamaño a 5 pasos con un adaptador ligero, sin degradar la preferencia estética medida y mejorando el renderizado de texto frente a la referencia de 40 pasos. Su licencia es de investigación y uso no comercial (Qwen Research License), por lo que no está pensado para producción comercial.
+La relevancia de este lanzamiento radica en que permite inferencia de texto-a-imagen en 5 pasos sin CFG (classifier-free guidance), lo que reduce drásticamente el coste computacional frente al modelo base de 40 pasos. Es una versión de investigación (research preview) publicada bajo licencia Qwen Research, restringida a uso no comercial y de evaluación. El adaptador fue entrenado exclusivamente con prompts de texto (33.305 prompts propios, sin imágenes externas) y evaluado en un conjunto sellado de 300 prompts con métricas automáticas (PickScore, CLIP-H, SigLIP 2, exactitud de renderizado de texto y diversidad por semilla), sin evaluación humana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 64, 224 módulos) sobre el transformer de difusión Qwen/Qwen-Image-2.1, destilación DMD2 |
-| Parametros totales | 335.604.272 bytes (335,6 MB) en el fichero del adaptador; parámetros del modelo base no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | BF16 (único formato publicado); otras cuantizaciones no disponibles |
-| Idiomas soportados | en (inglés); renderizado de texto en coreano y chino solo en una pequeña parte de la evaluación |
-| Licencia | qwen-research (Qwen Research License, uso de investigación y no comercial) |
-| Formato de pesos | safetensors (`thakiimage_fewstep_5step_v0.2.safetensors`) |
-| Pasos de muestreo | 5 (CFG desactivado) |
-| Sigmas | [1.0, 0.94, 0.8571429, 0.6666667, 0.4] (el scheduler añade el 0 final) |
-| Resolución evaluada | 1024x1024, BF16, escala LoRA 1.0 |
-| SHA256 | c22b7712884d4107373310d7ae900c577caabff4fa38eac57e352671b0e2dd0a |
+| Arquitectura | LoRA (rank 64, 224 módulos) sobre el modelo de difusión `Qwen/Qwen-Image-2.1` |
+| Parametros totales | 335.604.272 bytes en BF16 (adaptador LoRA); parámetros del modelo base no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo texto-a-imagen; no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | BF16 (único formato publicado); no se documentan otras cuantizaciones |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Qwen Research License (uso de investigación y evaluación, no comercial) |
+| Formato de pesos | `safetensors` (`thakiimage_fewstep_5step_v0.2.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 aplicado sobre 224 módulos del transformer de difusión del modelo base Qwen/Qwen-Image-2.1. Se entrenó mediante destilación DMD2 en 5 pasos, con 1.200 actualizaciones, batch global de 4 y una única semilla, partiendo de los pesos originales del modelo base sin reutilizar adaptadores anteriores de ThakiCloud. El resultado es un checkpoint en BF16 con su propia lista de sigmas, que sustituye al scheduler dinámico del modelo base.
+El adaptador se construye como un LoRA de rango 64 con 224 módulos inyectados sobre el modelo base `Qwen/Qwen-Image-2.1`. El entrenamiento emplea destilación DMD2 en 5 pasos, con 1.200 actualizaciones, batch global de 4 y una única semilla, partiendo del checkpoint original del modelo base (sin pesos de adaptadores anteriores de ThakiCloud). El calendario de sigmas propio del adaptador es `[1.0, 0.94, 0.8571429, 0.6666667, 0.4]`, al que el scheduler añade el 0 final; la inferencia se realiza sin CFG.
 
-Los datos de entrenamiento consisten en 33.305 prompts de texto, sin imágenes, generados a partir del esquema de categorías propio de ThakiCloud, prompts escritos por un modelo de lenguaje (Qwen3.8-27B, Apache-2.0) y plantillas de renderizado de texto del propio equipo. No se usaron datasets de prompts externos. Los prompts de evaluación sellada se verificaron contra los de entrenamiento: 0 duplicados exactos y 0 casi duplicados (Jaccard de 3-gramas de palabras >= 0,6), y 0 respuestas de texto de evaluación citadas en los prompts de entrenamiento. Cabe señalar que las preguntas de renderizado de texto comparten plantillas y vocabulario con los prompts de entrenamiento, por lo que esos resultados no constituyen una prueba completamente fuera de distribución.
-
-La innovación principal es la reducción de 40 a 5 pasos de muestreo con CFG desactivado, manteniendo o mejorando las métricas automáticas frente al modelo base. El adaptador requiere reemplazar el scheduler del modelo base; si se conserva el scheduler original, los cinco sigmas se desplazan una segunda vez y el calendario de muestreo resulta incorrecto.
+Los datos de entrenamiento consisten en 33.305 prompts de texto generados por el propio esquema de categorías de ThakiCloud, prompts escritos por un modelo de lenguaje (Qwen3.8-27B, Apache-2.0) y plantillas propias de renderizado de texto. No se usaron datasets externos de prompts ni imágenes. La evaluación se realizó sobre un conjunto sellado de 300 prompts (243 de PartiPrompts y 57 de renderizado de texto), verificado contra los prompts de entrenamiento con 0 duplicados exactos y 0 casi-duplicados (Jaccard de 3-gramas >= 0,6). Cabe señalar que los prompts de renderizado de texto comparten plantillas y vocabulario con los de entrenamiento, por lo que esa parte de la evaluación no es completamente fuera de distribución.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen en 5 pasos de muestreo con CFG desactivado.
-- Renderizado de texto en imágenes: la model card reporta 51 aciertos exactos de 57 en el conjunto sellado, frente a 44 del modelo base a 40 pasos.
-- Generación a resolución 1024x1024 en BF16 con escala LoRA 1.0.
-- Compatibilidad con el pipeline estándar de Diffusers (`QwenImage21Pipeline` + `load_lora_weights`), con 224 de 224 módulos LoRA adjuntados sin conversión de claves.
-- Diversidad de semilla medida mediante LPIPS (0,575 en el conjunto sellado).
-- Soporte de prompts en inglés; renderizado de texto en coreano y chino solo parcialmente evaluado.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades de agente; es un modelo puramente generativo de imágenes.
-- No incluye modo thinking, visión de entrada ni audio.
+- Generación de imágenes texto-a-imagen en 5 pasos de muestreo sin CFG.
+- Renderizado de texto en imagen (text rendering), evaluado con 57 prompts específicos.
+- Compatibilidad con `diffusers` mediante `inference.py` y con ComfyUI mediante workflows predefinidos (grafo y formato API).
+- Integración como LoRA sobre el modelo base `Qwen/Qwen-Image-2.1`, con escala de LoRA 1.0.
+- Resolución evaluada de 1024x1024 en BF16.
+- Soporte de prompts en inglés únicamente.
+- No se documentan capacidades de edición de imagen (existe un adaptador separado, `ThakiImage-Edit-FewStep-v0.1`), tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Prototipado rápido de imágenes: con solo 5 pasos de muestreo, el adaptador permite iterar sobre prompts y estilos con una latencia mucho menor que la referencia de 40 pasos, adecuado para entornos de investigación y diseño exploratorio.
-- Generación de carteles y rótulos con texto legible: el buen resultado en renderizado de texto (51 de 57 aciertos exactos) lo hace útil para generar imágenes con letreros, etiquetas o titulares en inglés, como el ejemplo de la model card ("A neon shop sign that reads OPEN LATE").
-- Evaluación comparativa de métodos de destilación: sirve como referencia reproducible para investigadores que estudien destilación few-step, gracias a su linaje limpio, conjunto sellado y métricas automáticas documentadas.
-- Investigación en eficiencia de muestreo: permite analizar el compromiso entre número de pasos, calidad estética (PickScore) y fidelidad al prompt (CLIP-H, SigLIP 2) en modelos de difusión de gran tamaño.
-- Generación de material visual para experimentos académicos: al ser de uso no comercial, encaja en proyectos de investigación que necesiten imágenes sintéticas controladas a 1024x1024.
-- Pruebas de integración con Diffusers y PEFT: útil para validar rutas de despliegue de adaptadores LoRA sobre pipelines de imagen, como demuestra la comprobación de compatibilidad con `QwenImage21Pipeline`.
+- Generación rápida de imágenes en investigación: el adaptador permite obtener imágenes en 5 pasos en lugar de 40, lo que facilita experimentación iterativa con muchos prompts en entornos de evaluación académica.
+- Renderizado de texto en carteles y rótulos: el adaptador obtiene 51 de 57 aciertos exactos de texto en el conjunto sellado, frente a 44 del modelo base de 40 pasos, por lo que es adecuado para prototipos de carteles, letreros y banners con texto legible.
+- Integración en ComfyUI para flujos de trabajo de diseño: los workflows incluidos (`thakiimage_fewstep_v0.2_5step.json` y su versión API) permiten desplegar el adaptador en pipelines visuales sin escribir código, cargando el LoRA en `models/loras/`.
+- Evaluación comparativa de técnicas de destilación: al publicar lineage limpio, checksum SHA256 y métricas con intervalos de confianza bootstrap, sirve como referencia reproducible para estudiar DMD2 en modelos de difusión.
+- Prototipado de aplicaciones de generación de imágenes con presupuesto computacional limitado: al eliminar CFG y reducir pasos, el coste por imagen disminuye, lo que resulta útil en entornos de investigación con GPUs consumer.
+- Generación de conjuntos de datos sintéticos para investigación: la diversidad por semilla (LPIPS 0.575) y la calidad medida con PickScore (22.561) permiten generar variaciones controladas de un mismo prompt para estudios de percepción o aumento de datos.
+- Docencia y demostraciones: la inferencia en 5 pasos y los ejemplos incluidos (grid A y grid B) facilitan demostraciones en vivo de destilación de modelos de difusión.
 
 ## Benchmarks y rendimiento
 
-Conjunto sellado de 300 prompts (243 de PartiPrompts, 57 de renderizado de texto), usado una sola vez. Delta calculado como diferencia pareada frente al adaptador anterior de 5 pasos (v0.1), con intervalo de confianza bootstrap del 95 % (10.000 remuestreos).
+Evaluación sobre conjunto sellado de 300 prompts (243 PartiPrompts + 57 text-rendering), misma semilla por prompt, métricas automáticas:
 
-| Arm | PickScore | CLIP-H | SigLIP 2 | Texto exacto (de 57) | Diversidad de semilla (LPIPS) |
-|---|---|---|---|---|---|
-| Qwen-Image-2.1, 40 pasos (referencia) | 22,284 | 35,923 | 17,487 | 44 | 0,609 |
-| Adaptador anterior de 5 pasos (v0.1) | 22,373 | 35,575 | 16,875 | 52 | 0,548 |
-| Este adaptador, 5 pasos | 22,561 | 36,367 | 17,243 | 51 | 0,575 |
-| Delta vs. adaptador anterior | +0,188 [+0,095, +0,281] | +0,792 [+0,260, +1,287] | +0,368 [+0,061, +0,663] | -1 (-1,75 pp) | +0,027 |
-| Delta vs. referencia de 40 pasos (no es puerta) | +0,277 [+0,179, +0,371] | +0,444 [-0,095, +0,950] | -0,245 [-0,564, +0,081] | +7 | -0,034 |
+| Arm | PickScore | CLIP-H | SigLIP 2 | Text exact (de 57) | Seed diversity (LPIPS) |
+|---|---|---|---|---|
+| Qwen-Image-2.1, 40 pasos (referencia) | 22.284 | 35.923 | 17.487 | 44 | 0.609 |
+| Adaptador 5 pasos anterior (v0.1 5-step) | 22.373 | 35.575 | 16.875 | 52 | 0.548 |
+| Este adaptador, 5 pasos | 22.561 | 36.367 | 17.243 | 51 | 0.575 |
+| Delta vs. adaptador anterior | +0.188 [+0.095, +0.281] | +0.792 [+0.260, +1.287] | +0.368 [+0.061, +0.663] | -1 (-1.75 pp) | +0.027 |
+| Delta vs. referencia 40 pasos (no es gate) | +0.277 [+0.179, +0.371] | +0.444 [-0.095, +0.950] | -0.245 [-0.564, +0.081] | +7 | -0.034 |
 
-La puerta de publicación fijada de antemano constaba de cinco reglas, todas superadas: (R1) PickScore no peor que -0,05; (R2) límite inferior de CLIP o SigLIP 2 por encima de 0; (R3) caída de texto exacto de como máximo 3 pp; (R4) caída de diversidad de semilla de como máximo 0,02; (R5) frente a la referencia de 40 pasos, PickScore >= referencia - 0,1 y CLIP >= referencia - 0,3. Frente a la referencia de 40 pasos, el adaptador es superior en PickScore; las diferencias en CLIP y SigLIP 2 tienen intervalos que incluyen cero (no se detecta diferencia, no que sean iguales). No se han publicado resultados de HPSv2.1 ni de benchmarks de renderizado de texto independientes.
+Los intervalos son IC bootstrap al 95% con 10.000 remuestreos. Frente a la referencia de 40 pasos, el adaptador supera en PickScore; las diferencias en CLIP-H y SigLIP 2 tienen intervalos que incluyen cero (no se detecta diferencia, no implica igualdad). No se ha comparado contra el modelo oficial `Qwen/Qwen-Image-2.1-Turbo` (8 pasos). No se realizó evaluación humana.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador ocupa 335,6 MB en BF16 y se suma a los requisitos del modelo base Qwen/Qwen-Image-2.1, que no se detallan en la información proporcionada.
-- GPU recomendadas: la comprobación de despliegue se realizó en una NVIDIA B200 con torch 2.11.0+cu130, diffusers 0.41.0, transformers 5.17.0 y peft 0.20.0.
-- ¿Cabe en GPU de consumo? No disponible; depende del modelo base, cuyos requisitos no se especifican.
-- Opciones de despliegue: Diffusers con `QwenImage21Pipeline` y `load_lora_weights` (verificado, 224 de 224 módulos LoRA adjuntados sin conversión de claves). Otras opciones como vLLM, llama.cpp u Ollama no aplican a un modelo de difusión y no se mencionan.
-- Latencia y throughput: no disponibles; solo se confirma que el muestreo se realiza en 5 pasos en lugar de 40, lo que reduce el coste computacional del bucle de difusión.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador pesa 335,6 MB en BF16, pero requiere cargar el modelo base `Qwen/Qwen-Image-2.1` completo (pesos del base no disponibles en la información proporcionada).
+- GPU recomendadas: la verificación en ComfyUI se realizó en una B200 (2026-12-13, una ejecución, 24 pares prompt/semilla).
+- Cabe en GPU consumer: no disponible (depende del modelo base, no documentado).
+- Opciones de despliegue: `diffusers` (script `inference.py` con `--adapter`), ComfyUI (workflows `thakiimage_fewstep_v0.2_5step.json` y `thakiimage_fewstep_v0.2_5step_api.json`), con archivos base de `Comfy-Org/Qwen-Image-2.1` (revisión `aacf31a6d48e707f352ecba714cee0680da3479b`): `diffusion_models/qwen_image_2.1_bf16.safetensors`, `vae/qwen_image_2.1_vae_bf16.safetensors`, `text_encoders/qwen3vl_8b_bf16.safetensors`.
+- Latencia y throughput: no disponibles. Se documenta que las salidas en ComfyUI y Diffusers no son idénticas píxel a píxel (PSNR mediano 23,5).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pasos | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ThakiImage-FewStep-v0.2 | LoRA de destilación sobre Qwen-Image-2.1 | 5 | 335,6 MB (adaptador) | no aplica | qwen-research (no comercial) | Hugging Face |
-| Qwen-Image-2.1 (base) | Modelo de difusión texto-a-imagen | 40 | no disponible | no aplica | según modelo base | Hugging Face |
-| Adaptador anterior v0.1 de 5 pasos (ThakiCloud) | LoRA de destilación | 5 | no disponible | no aplica | no disponible | Público (referencia de comparación) |
+| Modelo | Base | Pasos | PickScore | CLIP-H | SigLIP 2 | Text exact (de 57) | Licencia |
+|---|---|---|---|---|---|---|---|
+| ThakiImage-FewStep-v0.2 | Qwen-Image-2.1 | 5 | 22.561 | 36.367 | 17.243 | 51 | Qwen Research (no comercial) |
+| ThakiImage-FewStep-v0.1 (5-step) | Qwen-Image-2.1 | 5 | 22.373 | 35.575 | 16.875 | 52 | Qwen Research (no comercial) |
+| Qwen-Image-2.1 (base) | — | 40 | 22.284 | 35.923 | 17.487 | 44 | Qwen Research (no comercial) |
+| Qwen-Image-2.1-Turbo (oficial) | Qwen-Image-2.1 | 8 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación se limita a las alternativas presentes en la información proporcionada; no se dispone de datos de otros modelos de difusión few-step comparables.
+El adaptador v0.2 mejora al v0.1 en PickScore, CLIP-H y SigLIP 2, con un descenso de un prompt en exactitud de texto. Frente al base de 40 pasos, mejora PickScore y renderizado de texto, con diferencias no concluyentes en CLIP-H y SigLIP 2. La comparación con el Turbo oficial de 8 pasos no se ha realizado.
 
 ## Limitaciones y advertencias
 
-- Una sola semilla de entrenamiento, elegida como mejor candidata sobre un conjunto de desarrollo con una regla fijada de antemano; los resultados del conjunto sellado provienen de una única ejecución y otra semilla podría dar cifras distintas.
-- Solo métricas automáticas (PickScore, CLIP-H, SigLIP 2, coincidencia exacta por OCR, LPIPS); no se realizó evaluación humana de preferencia estética ni de fidelidad al prompt.
-- No se analizaron resultados por categoría (por ejemplo, ilustración o estilos artísticos), ni HPSv2.1, ni un benchmark independiente de renderizado de texto.
-- Solo se evaluó a 1024x1024; otras resoluciones no están probadas.
-- Los prompts en inglés dominan la evaluación; el renderizado de texto en coreano y chino solo fue una pequeña parte de los 57 prompts de texto.
-- Los resultados de renderizado de texto no son una prueba completamente fuera de distribución, porque las preguntas comparten plantillas y vocabulario con los prompts de entrenamiento.
-- Hereda las limitaciones y el comportamiento de seguridad del modelo base; el adaptador no añade entrenamiento de seguridad.
-- Licencia qwen-research: uso de investigación y no comercial; restricciones para uso comercial.
-- Requiere sustituir el scheduler del modelo base; conservar el scheduler original produce un calendario de muestreo incorrecto.
+- Licencia Qwen Research: uso restringido a investigación y evaluación, no comercial. Cualquier uso en producción comercial requiere licencia adicional.
+- Evaluación automática únicamente: no se ha realizado evaluación humana; los resultados provienen de una única ejecución de entrenamiento (una semilla) y un único conjunto sellado usado una vez.
+- Los prompts de renderizado de texto comparten plantillas y vocabulario con los de entrenamiento, por lo que esos resultados no son un test completamente fuera de distribución.
+- El adaptador requiere reemplazar el scheduler del modelo base por su lista de sigmas propia; si se mantiene el scheduler base, los cinco sigmas se desplazan dos veces y el calendario de muestreo es incorrecto.
+- Las salidas en ComfyUI y Diffusers no son idénticas píxel a píxel (PSNR mediano 23,5).
+- Solo soporta inglés; no se documentan otros idiomas.
+- No se ha comparado con el modelo oficial Turbo de 8 pasos, por lo que no hay base para afirmar superioridad frente a él.
+- Riesgo de sesgos y alucinaciones visuales no evaluado en la información disponible; al ser un modelo de generación de imágenes, el riesgo de contenido sesgado o inexacto no está cuantificado.
+- El adaptador no incluye el modelo base; es necesario descargar los pesos de `Qwen/Qwen-Image-2.1` (repositorio de 0,3 GB solo para el LoRA).
+- En ComfyUI se verificó que los 224 módulos LoRA se aplican con fuerza 1.0 y que los sigmas coinciden con la lista de referencia con tolerancia 1e-7, pero no se documentan pruebas en otras configuraciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThakiCloud/ThakiImage-FewStep-v0.2
+- Hugging Face: https://huggingface.co/ThakiCloud/ThakiImage-FewStep-v0.2
+- Adaptador anterior (v0.1): https://huggingface.co/ThakiCloud/Qwen-Image-2.1-FewStep-v0.1
+- Adaptador de edición de imagen: https://huggingface.co/ThakiCloud/ThakiImage-Edit-FewStep-v0.1
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Licencia (referenciada en la model card): LICENSE del repositorio
-- Salidas de ejemplo: samples/examples_grid_a.jpg y samples/examples_grid_b.jpg (en el repositorio)
-- Script de inferencia: inference.py (en el repositorio)
+- Archivos base para ComfyUI: https://huggingface.co/Comfy-Org/Qwen-Image-2.1 (revisión `aacf31a6d48e707f352ecba714cee0680da3479b`)
+- Ejemplos de salida: `samples/examples_grid_a.jpg`, `samples/examples_grid_b.jpg` (en el repositorio del modelo)
+- Workflows ComfyUI: `comfyui/thakiimage_fewstep_v0.2_5step.json`, `comfyui/thakiimage_fewstep_v0.2_5step_api.json` (en el repositorio del modelo)
+- Licencia: `LICENSE` (en el repositorio del modelo)

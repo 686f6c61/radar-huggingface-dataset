@@ -2,106 +2,102 @@
 
 ## Resumen
 
-KapiCoder-Mongo-Nano es un modelo de autocompletado de codigo especializado en consultas MongoDB, afinado a partir de Qwen/Qwen2.5-Coder-0.5B por el autor esilva. Con aproximadamente 494 millones de parametros, resuelve un problema muy acotado: generar continuaciones fill-in-the-middle (FIM) en el punto del cursor dentro de un editor, incluyendo el caso en que el cursor esta dentro de una llamada `find`, `update` o `aggregate`. El modelo esta disenado para el editor Kapibara Studio, que le envia el texto previo y posterior al cursor junto con una cabecera de contexto (`editor-context-v2`) que incluye el esquema de la coleccion objetivo.
+KapiCoder-Mongo-Nano es un modelo de autocompletado de codigo especializado en consultas MongoDB, desarrollado por el autor de Hugging Face `esilva` y afinado a partir de `Qwen/Qwen2.5-Coder-0.5B`. Con aproximadamente 494 millones de parametros, su proposito es completar consultas en JavaScript de MongoDB Console y pipelines JSON cuando el cursor se situa en mitad de una llamada `find`, `update` o `aggregate`, siguiendo un contrato de prompt especifico denominado `editor-context-v2` que el editor Kapibara Studio envia con el texto anterior y posterior al cursor mas una cabecera de contexto con los campos y tipos de la coleccion objetivo.
 
-La relevancia de este modelo no reside en su tamano ni en sus capacidades generales, sino en la especializacion: un modelo de 0,5B parametros puede ejecutarse en hardware muy modesto y ofrecer autocompletado contextualizado de consultas MongoDB con tasas de validez sintactica superiores al 95% cuando se le proporciona el esquema. Es un ejemplo de modelo vertical, de dominio estrecho, pensado para incrustarse en una herramienta de desarrollo concreta en lugar de competir en benchmarks generales de razonamiento o codigo.
+El modelo se presenta como una version experimental (preview) publicada para inspeccion y retroalimentacion, no para uso en produccion. Su relevancia radica en ser un ejemplo de modelo muy pequeno (sub-1B) altamente especializado en una tarea de dominio concreto: el autocompletado fill-in-the-middle (FIM) de consultas de base de datos, con evaluacion interna sobre datos sinteticos y con metricas orientadas a la validez sintactica y la grounding de campos frente al esquema de la coleccion.
 
-La version actual corresponde a los pesos v4b (tag `v0.3.0-preview`), que espera el prompt `editor-context-v2` y fue entrenada con una ventana de 8k tokens. El modelo se publica en estado de preview experimental, con evaluacion interna sobre datos sinteticos y sin conjunto ciego escrito por humanos, por lo que el propio autor lo declara no apto para produccion.
+La arquitectura es la de Qwen2 (transformer decoder-only) heredada del modelo base, con una ventana de entrenamiento de 8k tokens, licencia Apache 2.0 y pesos en formato safetensors. El modelo no es un asistente conversacional ni un agente: no sigue instrucciones generales, no mantiene conversaciones, no llama a herramientas y nunca ejecuta consultas; solo propone texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), fine-tune de Qwen/Qwen2.5-Coder-0.5B |
-| Parametros totales | 494.032.768 (segun safetensors) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8.000 tokens (ventana usada en entrenamiento) |
-| Tipos de cuantizacion | No disponible (el repo publica pesos safetensors; no se especifican variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | Transformer decoder-only (Qwen2, fine-tune de Qwen/Qwen2.5-Coder-0.5B) |
+| Parametros totales | 494.032.768 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8k tokens (ventana de entrenamiento declarada) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) y portugues (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-Coder-0.5B, un transformer decoder-only de la familia Qwen2 con 494 millones de parametros, y se afina mediante fine-tuning supervisado para la tarea de FIM en consultas MongoDB. El entrenamiento se realizo con una ventana de 8k tokens y utiliza el contrato de prompt `editor-context-v2`, que anade a la cabecera de contexto del editor una linea `TARGET FIELDS` con los campos y tipos de la coleccion objetivo. La regla de salida del modelo consiste en cerrar el objeto interno que la sugerencia deja abierto, lo que permite insertar la continuacion directamente en el documento sin romper su estructura.
+El modelo parte de `Qwen/Qwen2.5-Coder-0.5B`, un transformer decoder-only de la familia Qwen2 con unos 494 millones de parametros, y se afina especificamente para la tarea de fill-in-the-middle (FIM) sobre consultas MongoDB. El prompt de entrenamiento sigue el contrato `editor-context-v2`: una cabecera de contexto que incluye los campos y tipos de la coleccion objetivo (linea `TARGET FIELDS`), el texto previo al cursor y el texto posterior, y una regla de salida que exige cerrar el objeto interno que la sugerencia deja abierto. El modelo se entreno con una ventana de 8.000 tokens y el IDE solicita como maximo 64 tokens de continuacion.
 
-Los datos de entrenamiento son sinteticos, generados por LLM y por gramatica, orientados a MongoDB Console JavaScript (patrones `ConnectionPool.<conn>.<db>.<collection>.find(...)`, `db.<collection>...`, pipelines de agregacion, documentos de update y definiciones de indice) y a pipelines JSON. El autor indica que se realizaron dos ejecuciones de entrenamiento con semillas distintas, y que los pesos publicados corresponden a la primera; no se modifico ninguna regla de la comparacion pre-registrada contra la version v4 entre ambas semillas. No se dispone de informacion sobre el volumen exacto de tokens de entrenamiento ni sobre el uso de RLHF o DPO; el modelo es un fine-tune supervisado orientado a una tarea de autocompletado, no un modelo conversacional.
+El entrenamiento se realizo sobre datos sinteticos (generados por LLM y por gramatica) y se llevaron a cabo dos ejecuciones con semillas distintas; los pesos publicados corresponden a la primera semilla. No se documenta en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas de RLHF o DPO. El autor declara que la evaluacion es interna, sobre datos sinteticos y sin conjunto ciego escrito por humanos. Existen versiones previas del modelo (v3 con contrato `editor-context-v1`, v4 y v4b) disponibles en etiquetas anteriores del repositorio.
 
 ## Capacidades
 
-- Autocompletado fill-in-the-middle (FIM) de consultas MongoDB en el punto del cursor, con el cursor tanto al final como dentro de una llamada `find`, `update` o `aggregate`.
-- Generacion de continuaciones cortas (el editor solicita como maximo 64 tokens) para MongoDB Console JavaScript y pipelines JSON de agregacion.
-- Uso del esquema de la coleccion objetivo mediante la linea `TARGET FIELDS` de la cabecera `editor-context-v2`, lo que permite citar campos existentes con mayor fidelidad.
-- Regla de cierre del objeto interno abierto por la sugerencia, que facilita la insercion directa en el documento.
-- Soporte de los patrones de acceso `ConnectionPool.<conn>.<db>.<collection>`, `db.<collection>`, `getCollection(name).find({})`, `getConnection(name)` y `UUID(value)`.
-- Capacidades multilingues limitadas a ingles y portugues en los metadatos del modelo.
-
-No es un modelo de chat, no sigue instrucciones, no mantiene conversaciones, no llama herramientas ni explica codigo. No ejecuta consultas: solo sugiere texto, y la ejecucion corresponde siempre a la aplicacion anfitriona. Tampoco valida las sugerencias: una continuacion puede ser sintacticamente valida y aun asi referirse a campos inexistentes o ser destructiva si se ejecuta.
+- Autocompletado de codigo en modo fill-in-the-middle (FIM) para MongoDB Console JavaScript: llamadas `ConnectionPool.<conn>.<db>.<collection>.find(...)`, `db.<collection>...`, pipelines de agregacion, documentos de actualizacion e definiciones de indices.
+- Completado de pipelines JSON de agregacion.
+- Sugerencias con el cursor dentro de una llamada (`find`, `update`, `aggregate`), no solo al final.
+- Grounding de campos frente al esquema de la coleccion cuando el prompt incluye la cabecera `TARGET FIELDS`.
+- Salida limitada a continuaciones cortas (hasta 64 tokens solicitados por el IDE) con regla de cierre del objeto interno abierto.
+- Soporte de idiomas en y pt segun los metadatos del modelo.
+- No soporta: conversacion multi-turno, seguimiento de instrucciones generales, tool calling / function calling, razonamiento multi-paso, ejecucion de consultas, validacion de sugerencias ni explicacion de codigo.
 
 ## Casos de uso
 
-- Autocompletado en el editor Kapibara Studio: el modelo recibe el texto previo y posterior al cursor mas la cabecera `editor-context-v2` y propone una continuacion de hasta 64 tokens; es su caso de uso nativo y para el que fue entrenado.
-- Asistencia a desarrolladores en la escritura de consultas MongoDB: al enviar el esquema de la coleccion en la cabecera, el modelo cita campos existentes en el 94,6% de los casos segun la evaluacion interna, lo que reduce errores de nombre de campo durante la edicion.
-- Generacion de pipelines de agregacion en JSON: el modelo completa etapas de pipeline en el punto del cursor, util para prototipado rapido de consultas de agregacion en herramientas internas.
-- Construccion de documentos de update e indices: el modelo sugiere fragmentos de documentos de actualizacion y definiciones de indice dentro de llamadas ya iniciadas por el usuario.
-- Integracion en editores o IDEs propios: cualquier editor que implemente el contrato `editor-context-v2` puede usar el modelo como motor de autocompletado local, dado su tamano reducido y su licencia Apache 2.0.
-- Evaluacion y comparacion de estrategias de prompting FIM: el modelo sirve como referencia pequena para medir el efecto de incluir o no el esquema de la coleccion en la cabecera, con metricas de validez sintactica y de fundamentacion de campos.
-- Filtrado previo de sugerencias en herramientas de revision: dado que el modelo no ejecuta nada, puede usarse para generar candidatos que una capa posterior valide contra el esquema antes de mostrarlos al usuario.
+- Autocompletado en el editor Kapibara Studio: el modelo recibe el contrato `editor-context-v2` (texto previo, texto posterior y cabecera con campos de la coleccion) y propone hasta 64 tokens de continuacion al pulsar el cursor, reduciendo la escritura manual de consultas repetitivas.
+- Asistencia en consultas `find` con filtros: al escribir un filtro a medias, el modelo completa operadores y campos existentes en la coleccion objetivo, siempre que la cabecera incluya el esquema.
+- Generacion de etapas de pipelines de agregacion: el modelo sugiere etapas (`$match`, `$group`, `$project`, etc.) en pipelines JSON o JavaScript cuando el cursor esta dentro de la llamada `aggregate`.
+- Redaccion de documentos de actualizacion (`update`): completado de operadores como `$set`, `$unset` o `$inc` con campos validos frente al esquema.
+- Definicion de indices: sugerencias para llamadas `createIndex` con especificaciones de campos y opciones habituales.
+- Prototipado de consultas en entornos de desarrollo con esquemas conocidos: util para equipos que trabajan con colecciones cuyos campos y tipos se pueden volcar en la cabecera del prompt, acelerando la escritura de consultas de solo lectura.
+- Integracion en extensiones de IDE propias: al ser un modelo de 494 M de parametros con licencia Apache 2.0 y pesos safetensors, puede desplegarse en local para autocompletado de baja latencia sin depender de servicios externos.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden de la evaluacion interna del autor sobre datos sinteticos; ninguno esta verificado de forma independiente (`verified: false`).
+Los datos siguientes proceden de la evaluacion interna del autor sobre datos sinteticos, declarados como no verificados (`verified: false`) y sin conjunto ciego escrito por humanos.
 
-| Tarea | Conjunto de evaluacion | Metrica | Valor |
-|---|---|---|---|
-| Autocompletado MongoDB con el cursor dentro de una llamada (`editor-context-v2`) | Suite sintetica cursor-in-call v1 (n=1200, esquemas reservados) | Documento valido tras insertar la sugerencia (64 tokens, post-proceso v2) | 0,9508 |
-| Autocompletado MongoDB con el cursor dentro de una llamada (`editor-context-v2`) | Suite sintetica cursor-in-call v1 (n=1200, esquemas reservados) | Operador legal en su posicion (64 tokens, post-proceso v2) | 0,945 |
-| Autocompletado MongoDB con el cursor dentro de una llamada (`editor-context-v2`) | Suite sintetica cursor-in-call v1 (n=1200, esquemas reservados) | Campos citados existentes en la coleccion (contexto completo) | 0,9456 |
-| Autocompletado FIM (`editor-context-v1`) | Split de validacion KapiCoder v2c (n=2000, interno y sintetico) | Precision FIM (coincidencia exacta normalizada) | 0,3885 |
-| Autocompletado FIM (`editor-context-v1`) | Split de validacion KapiCoder v2c (n=2000, interno y sintetico) | Exec-valid (la completacion parsea y se ejecuta en solo lectura) | 0,5635 |
-| Autocompletado FIM sobre esquemas no vistos (`editor-context-v1`) | Homologacion sintetica out-of-distribution v1 (n=6030, escrita por LLM y gramatica; no completamente independiente de los datos de entrenamiento) | Precision FIM (coincidencia exacta normalizada) | 0,4167 |
-| Autocompletado FIM sobre esquemas no vistos (`editor-context-v1`) | Homologacion sintetica out-of-distribution v1 (n=6030, escrita por LLM y gramatica; no completamente independiente de los datos de entrenamiento) | Exec-valid (la completacion parsea y se ejecuta en solo lectura) | 0,8085 |
+| Tarea / conjunto | Metrica | Valor |
+|---|---|---|
+| MongoDB autocomplete con cursor dentro de una llamada (`editor-context-v2`, suite cursor-in-call v1, n=1200, esquemas held-out) | Documento parsea tras insertar la sugerencia (64 tokens, post-procesado v2) | 0,9508 |
+| Misma tarea y conjunto | Todo operador es legal en su posicion (64 tokens, post-procesado v2) | 0,945 |
+| Misma tarea y conjunto | Campos citados existen en la coleccion objetivo con esquema en cabecera (`context_kind=full`) | 0,9456 |
+| FIM autocomplete con `editor-context-v1` (split de validacion KapiCoder v2c, n=2000, sintetico) | FIM accuracy (normalized exact match) | 0,3885 |
+| Mismo conjunto | Exec-valid (la completacion parsea y se ejecuta en solo lectura) | 0,5635 |
+| FIM autocomplete con `editor-context-v1` sobre esquemas no vistos (homologacion OOD v1, n=6030, sintetico) | FIM accuracy (normalized exact match) | 0,4167 |
+| Mismo conjunto | Exec-valid (parsea y se ejecuta en solo lectura) | 0,8085 |
 
-Comparaciones declaradas por el autor con la version anterior v3: en la suite cursor-in-call con prompt v2, el documento sigue siendo valido tras la sugerencia en el 95,1% de los casos frente al 83,9% de v3; con el prompt `editor-context-v1` previo, en la homologacion out-of-distribution, la precision FIM es 41,67% frente a 42,34% de v3 y el exec-valid 80,85% frente a 80,20%. Con los campos objetivo en la cabecera, el 94,6% de los campos citados existen; sin cabecera alguna, solo el 42,1% (v3: 44,4%).
+Datos adicionales declarados en la model card: en la suite cursor-in-call con prompt v2, el documento permanece valido tras la sugerencia el 95,1% de las veces frente al 83,9% de la version v3. Con el prompt `editor-context-v1` sobre homologacion OOD, la FIM accuracy es 41,67% frente a 42,34% de v3 y la exec-valid 80,85% frente a 80,20%. Con los campos objetivo en la cabecera, el 94,6% de los campos citados existen; sin cabecera, el 42,1% (v3: 44,4%).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 494 millones de parametros, lo que en fp16 supone aproximadamente 1 GB de pesos; con overhead de activaciones y cache KV para una ventana de 8k tokens, el consumo tipico se situa en el rango de 1,5 a 3 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 4090 o RTX 3090 ofrece margen amplio, y una RTX 3060 o superior cubre el caso de uso sin problema. En entornos de servidor, A100 o H100 no son necesarias para este tamano, aunque permitirian alto throughput con batching.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con 4 GB o mas de VRAM, incluidas GTX 1650 y similares en cuantizacion.
-- Opciones de despliegue: transformers con text-generation-inference (el modelo declara compatibilidad con endpoints), vLLM para servir con batching, y llama.cpp u Ollama si se generan pesos GGUF (no se publican en el repo).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dado el tamano y la generacion limitada a 64 tokens, la latencia esperada es baja en hardware consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 494 millones de parametros, en fp16 ocuparia aproximadamente 1 GB de pesos, y en cuantizaciones de 8 o 4 bits alrededor de 0,5-0,25 GB, mas el overhead de la ventana de contexto de 8k tokens.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo cabe en cualquier GPU consumer moderna con al menos 2-4 GB de VRAM libre, aunque no hay recomendaciones oficiales declaradas.
+- Cabe en GPU consumer: si, por el tamano del modelo (sub-1B), aunque no se especifican modelos concretos.
+- Opciones de despliegue: la libreria declarada es `transformers`; los tags del repositorio incluyen `text-generation-inference` y `endpoints_compatible`. No se documentan instrucciones para vLLM, llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KapiCoder-Mongo-Nano (v4b) | 494 M | 8k (entrenamiento) | Autocompletado FIM de consultas MongoDB | Apache 2.0 | Hugging Face, tags `v0.3.0-preview`, `v0.2.0-preview`, `v0.1.0-preview` |
-| Qwen/Qwen2.5-Coder-0.5B (modelo base) | 494 M | No disponible en la informacion proporcionada | Generacion y autocompletado de codigo general | Apache 2.0 | Hugging Face |
-| KapiCoder-Mongo-Nano v3 (`editor-context-v1`) | 494 M | 8k (entrenamiento) | Autocompletado FIM de consultas MongoDB con contrato v1 | Apache 2.0 | Hugging Face, tag `v0.1.0-preview` |
-| KapiCoder-Mongo-Nano v4 (`editor-context-v2`) | 494 M | 8k (entrenamiento) | Autocompletado FIM de consultas MongoDB con contrato v2 | Apache 2.0 | Hugging Face, tag `v0.2.0-preview` |
+| KapiCoder-Mongo-Nano | 494 M | 8k (entrenamiento) | Autocompletado FIM de MongoDB (editor-context-v2) | Apache 2.0 | Hugging Face (preview) |
+| Qwen2.5-Coder-0.5B (modelo base) | ~494 M | No disponible en la informacion | Generacion de codigo general | Apache 2.0 (segun modelo base) | Hugging Face |
+| KapiCoder-Mist-Mongo v3 (`v0.1.0-preview`) | ~494 M | No disponible | Autocompletado FIM de MongoDB con contrato `editor-context-v1` | Apache 2.0 | Hugging Face (etiqueta previa) |
 
-No se dispone de informacion sobre otros modelos especializados en autocompletado de MongoDB con los que comparar directamente.
+No se dispone de datos comparativos con otros modelos especializados en autocompletado de MongoDB en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado preview experimental: el autor declara explicitamente que el modelo se publica para inspeccion y feedback, no para uso en produccion.
-- Evaluacion solo sobre datos sinteticos: no existe conjunto ciego escrito por humanos, y los resultados no estan verificados de forma independiente.
-- Dependencia del contrato de prompt: v4b espera `editor-context-v2` (cabecera v1 mas la linea `TARGET FIELDS`) y su regla de salida de cierre del objeto interno; las versiones del editor Kapibara Studio sin `editor-context-v2` rechazan este paquete y deben usar el tag `v0.1.0-preview`.
-- Fidelidad de campos dependiente del esquema: sin cabecera de esquema, solo el 42,1% de los campos citados existen; con cabecera, el 94,6%. Es imprescindible validar los nombres de campo antes de ejecutar una sugerencia.
-- No es validador: una sugerencia puede ser sintacticamente valida y aun asi incorrecta, referirse a campos inexistentes o ser destructiva si se ejecuta.
-- No ejecuta consultas: el modelo solo genera texto; la ejecucion corresponde siempre a la aplicacion anfitriona.
-- No es un modelo conversacional ni de agentes: no sigue instrucciones, no mantiene conversaciones, no llama herramientas y no explica codigo.
-- Idiomas limitados: los metadatos solo declaran ingles y portugues.
-- Datos de entrenamiento no completamente independientes de la evaluacion: el propio autor advierte que el conjunto de homologacion out-of-distribution no es del todo independiente de los datos de entrenamiento.
-- Riesgo de alucinacion de campos y operadores: las metricas de fundamentacion de campos y de legalidad de operadores son altas pero no perfectas (94,56% y 94,5% respectivamente en la suite cursor-in-call).
-- Sin informacion sobre sesgos: no se han publicado analisis de sesgos en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial con las condiciones habituales de la licencia, pero el estado preview y la falta de validacion humana desaconsejan su uso en produccion sin evaluacion propia.
+- Estado experimental (preview): el autor indica explicitamente que se publica para inspeccion y retroalimentacion, no para uso en produccion.
+- Evaluacion interna sobre datos sinteticos, sin conjunto ciego escrito por humanos; todos los resultados estan marcados como no verificados.
+- Requiere el prompt `editor-context-v2`; versiones del editor Kapibara Studio sin ese contrato rechazan el paquete y deben usar la etiqueta `v0.1.0-preview`.
+- Riesgo de alucinacion de campos: sin cabecera de esquema, solo el 42,1% de los campos citados existen en la coleccion; el autor recomienda validar los nombres de campo antes de ejecutar cualquier sugerencia.
+- No es un modelo conversacional ni un agente: no sigue instrucciones generales, no mantiene conversacion, no llama a herramientas y no explica codigo.
+- No ejecuta ni valida consultas: solo sugiere texto; la ejecucion y validacion corresponden a la aplicacion anfitriona.
+- Idiomas limitados a ingles y portugues segun los metadatos; no se declara soporte de castellano.
+- Los pesos publicados corresponden a la primera de dos semillas de entrenamiento; no se documenta el numero de tokens de entrenamiento ni la composicion del dataset.
+- Licencia Apache 2.0: permite uso comercial, pero el autor advierte que la version comercial no implica calificacion de hardware ni de calidad.
+- El modelo base es Qwen2.5-Coder-0.5B, por lo que hereda las limitaciones de un modelo de 0,5B en tareas generales de codigo fuera del dominio MongoDB.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/esilva/KapiCoder-Mongo-Nano
-- Modelo base Qwen/Qwen2.5-Coder-0.5B: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B
-- Pesos v4 (tag `v0.2.0-preview`): https://huggingface.co/esilva/KapiCoder-Mongo-Nano/tree/v0.2.0-preview
-- Pesos v3 (tag `v0.1.0-preview`): https://huggingface.co/esilva/KapiCoder-Mongo-Nano/tree/v0.1.0-preview
-- Referencia arXiv citada en los tags (`arxiv:2409.12186`): https://arxiv.org/abs/2409.12186
+- Modelo base Qwen2.5-Coder-0.5B: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B
+- Etiqueta previa v0.2.0-preview: https://huggingface.co/esilva/KapiCoder-Mist-Mongo/tree/v0.2.0-preview
+- Etiqueta previa v0.1.0-preview: https://huggingface.co/esilva/KapiCoder-Mist-Mongo/tree/v0.1.0-preview
+- Referencia arXiv declarada en los tags: arxiv:2409.12186 (https://arxiv.org/abs/2409.12186)

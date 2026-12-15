@@ -5,29 +5,39 @@
   "author": "esacodeorg",
   "url": "https://huggingface.co/esacodeorg/trad-fon",
   "created_at": "2026-12-01T21:42:05.000Z",
-  "updated_at": "2026-12-02T20:48:35.000Z",
+  "updated_at": "2026-12-14T13:18:34.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
-  "library": null,
+  "library": "transformers",
   "languages": [
     "fon",
     "fr"
   ],
   "tags": [
+    "transformers",
     "safetensors",
     "t5",
+    "text2text-generation",
     "esacode",
     "african-languages",
-    "translation",
     "fon",
+    "fongbe",
+    "french",
+    "machine-translation",
+    "low-resource",
+    "madlad",
+    "translation",
     "fr",
     "base_model:google/madlad400-3b-mt",
     "base_model:finetune:google/madlad400-3b-mt",
     "license:cc-by-4.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 2940374016,
@@ -47,6 +57,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Translation Fon to French",
+      "dataset": "esacode Fon-French test set (500 unseen sentences)",
+      "metric": "chrF++",
+      "value": 52.4
+    },
+    {
+      "task": "Translation Fon to French",
+      "dataset": "esacode Fon-French test set (500 unseen sentences)",
+      "metric": "BLEU",
+      "value": 38.4
+    }
+  ],
   "sources": []
 }

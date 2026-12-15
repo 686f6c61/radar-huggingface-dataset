@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Cathy v2 es un modelo de lenguaje especializado en análisis AMDEC (Análisis de Modos de Falla, sus Efectos y su Criticidad), también conocido por sus siglas inglesas FMECA, orientado al entorno industrial francófono. Lo desarrolla el usuario Jeandl y deriva de un ajuste fino mediante LoRA sobre Mistral-Nemo-Instruct-2407, un transformer denso de 12B parámetros con 128.000 tokens de contexto. El modelo se distribuye únicamente como cuantización GGUF Q4_K_M, pensada para su ejecución local con Ollama.
+Cathy-AMDEC-12B-v2-Q4_K_M-GGUF es la version cuantizada en formato GGUF (Q4_K_M) del modelo Jeandl/Cathy-AMDEC-12B-v2, un modelo de lenguaje de 12.247.782.400 parametros derivado de Mistral-Nemo y especializado en analisis de modos de fallo, efectos y criticidad (AMDEC/FMECA). Lo publica el usuario Jeandl bajo licencia Apache 2.0 y esta orientado a generacion de texto conversacional en frances.
 
-El problema que aborda es la sistematización de estudios de fiabilidad y calidad: la generación de tablas AMDEC coherentes con la metodología (modos de falla, causas, efectos, detección, severidad, ocurrencia y criticidad IPR) en contextos de diseño de producto, proceso y explotación. El ajuste se realizó sobre un conjunto de datos de dominio de 852 ejemplos, lo que da una idea del alcance acotado de la especialización.
+El modelo resuelve tareas de ingenieria de fiabilidad: identificacion de modos de fallo, evaluacion de efectos, criticidad y documentacion asociada a analisis FMECA. Al estar cuantizado en Q4_K_M y distribuido en GGUF, puede ejecutarse con llama.cpp en hardware de consumo, lo que reduce la barrera de entrada frente al checkpoint original en precision completa.
 
-Su relevancia actual es limitada pero concreta: ofrece una alternativa ligera y ejecutable en hardware de consumo para equipos de ingeniería de calidad que quieran prototipar asistentes internos sin depender de APIs externas. No obstante, el repositorio no registra descargas ni interacciones y no se han publicado resultados de evaluación, por lo que debe tratarse como un experimento de ajuste fino más que como un modelo validado en producción.
+La relevancia actual radica en que combina un modelo base de 12B con un dominio tecnico muy especifico (AMDEC/FMECA) y un formato de despliegue ligero (GGUF via llama.cpp), lo que permite integrarlo en flujos de trabajo industriales o de calidad sin infraestructura de GPU de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Mistral-Nemo-Instruct-2407) |
-| Parametros totales | 12B (modelo base) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens en el modelo base; la configuración de Ollama del repo fija `num_ctx` a 8192 |
-| Tipos de cuantizacion | Q4_K_M (única publicada en este repo) |
-| Idiomas soportados | Francés (declarado); el modelo base es multilingüe |
+| Arquitectura | Transformer (derivada de Mistral-Nemo, segun tags) |
+| Parametros totales | 12.247.782.400 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa -c 2048) |
+| Tipos de cuantizacion | Q4_K_M (este repositorio) |
+| Idiomas soportados | frances (fr) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Mistral-Nemo-Instruct-2407, un transformer denso de 12B parámetros con atención por ventanas deslizantes y contexto nativo de 128.000 tokens, entrenado por Mistral AI y NVIDIA. Sobre él se aplicó un ajuste fino supervisado mediante LoRA con el framework MLX, seleccionando el checkpoint óptimo según validación y fusionando después los adaptadores en FP16 antes de cuantizar a Q4_K_M.
+El modelo deriva de Mistral-Nemo, segun los tags del repositorio (`mistral-nemo`), lo que implica una arquitectura transformer decoder-only de aproximadamente 12.000 millones de parametros. No se dispone de informacion en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado especifico para el dominio AMDEC/FMECA.
 
-El conjunto de datos de ajuste consta de 852 ejemplos de dominio que cubren diseño de producto, proceso, explotación, teoría AMDEC y cálculo de criticidad (IPR). No se documenta en la model card el uso de RLHF, DPO ni una fase de alineación adicional más allá de la que ya incorpora el modelo base. Tampoco se especifican hiperparámetros del ajuste, composición exacta del dataset ni proceso de evaluación.
+La innovacion tecnica destacable de este repositorio concreto es la conversion a GGUF mediante la herramienta GGUF-my-repo de ggml.ai y llama.cpp, que permite la ejecucion en CPU y GPU de consumo con cuantizacion Q4_K_M. No se documentan otras innovaciones tecnicas (decodificacion especulativa, attention linear, etc.) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de análisis AMDEC/FMECA estructurados: modos de falla, causas, efectos, controles de detección y prevención.
-- Cálculo de índices de criticidad (IPR) a partir de severidad, ocurrencia y detección.
-- Cobertura de tres tipologías de estudio: AMDEC de diseño, de proceso y de explotación.
-- Explicación de teoría AMDEC y de la metodología de análisis de fiabilidad.
-- Conversación multi-turno en francés con contexto configurable hasta 128.000 tokens en el modelo base.
-- Capacidades heredadas del modelo base (generación de texto general, razonamiento, código) degradadas parcialmente por la especialización y la cuantización.
-- Soporte de tool calling: no disponible de forma explícita en la model card; el modelo base lo soporta, pero no se garantiza tras el ajuste.
-- Capacidades multimodales o de audio: no disponibles.
+- Generacion de texto conversacional en frances.
+- Analisis de modos de fallo, efectos y criticidad (AMDEC/FMECA), segun los tags del repositorio.
+- Ejecucion local mediante llama.cpp (CLI y servidor).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Capacidades multilingues: solo frances declarado.
 
 ## Casos de uso
 
-- Elaboración de tablas AMDEC de diseño: el modelo puede generar, a partir de la descripción de un producto y sus funciones, una tabla con modos de falla, causas, efectos y valoraciones, reduciendo el trabajo de borrador inicial del ingeniero de calidad.
-- Análisis de proceso en líneas de fabricación: dado un diagrama de operaciones descrito en texto, el modelo propone modos de falla por etapa y controles de detección, útil como punto de partida para revisiones de proceso.
-- Cálculo asistido de criticidad IPR: el modelo puede aplicar la fórmula de índice de prioridad de riesgo sobre las valoraciones introducidas por el usuario y ordenar los modos de falla por criticidad.
-- Formación interna de equipos de fiabilidad: sirve como asistente conversacional que explica conceptos AMDEC, tipos de análisis y criterios de valoración, ejecutable en local sin exponer datos de la empresa.
-- Prototipado de asistentes de calidad en pymes industriales: al ser un GGUF Q4_K_M de ~7,5 GB, se puede desplegar con Ollama en un portátil o estación de trabajo sin GPU dedicada de gama alta.
-- Revisión y normalización de borradores AMDEC existentes: el modelo puede reformatear tablas desordenadas, completar columnas faltantes o detectar inconsistencias entre severidad y efectos declarados en francés.
-- Documentación de fiabilidad en francés: generación de secciones descriptivas del análisis para informes internos o expedientes de calidad, aprovechando el ajuste específico al vocabulario del dominio.
+- Analisis FMECA asistido: el modelo puede generar borradores de analisis de modos de fallo y efectos para componentes industriales, partiendo de descripciones tecnicas en frances, gracias a su especializacion declarada en AMDEC/FMECA.
+- Documentacion de ingenieria de fiabilidad: redaccion de informes de criticidad y fichas de fallo en frances, integrable en flujos documentales donde se requiera coherencia terminologica del dominio.
+- Revision de planes de mantenimiento: generacion de listas de comprobacion y recomendaciones de mantenimiento preventivo a partir de historicos de fallos descritos en lenguaje natural.
+- Despliegue en entornos con recursos limitados: al estar en GGUF Q4_K_M, puede ejecutarse en estaciones de trabajo sin GPU de datacenter mediante llama.cpp, lo que facilita su uso en plantas industriales o entornos air-gapped.
+- Asistencia conversacional tecnica en frances: atencion de consultas sobre procedimientos de analisis de fallos, con el modelo servido via `llama-server` y una ventana de contexto configurable (el ejemplo usa 2048 tokens).
+- Prototipado de pipelines de calidad: integracion via API compatible con endpoints para generar borradores de analisis que luego revisa un ingeniero humano, reduciendo el tiempo de redaccion inicial.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +51,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 7,5 GB para la cuantización Q4_K_M publicada (el repo ocupa 7,3 GB); se recomienda disponer de 8-10 GB de VRAM o de memoria unificada para dejar margen al contexto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100 para despliegues con mayor concurrencia.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM si se limita el contexto; en equipos Apple Silicon con memoria unificada de 16 GB o superior funciona con MLX o llama.cpp.
-- Opciones de despliegue: Ollama (soporte nativo mediante `ollama run hf.co/Jeandl/Cathy-AMDEC-12B-v2-Q4_K_M-GGUF`), llama.cpp, y cualquier runtime compatible con GGUF. vLLM y TGI requerirían pesos en safetensors, no publicados en este repo.
-- Latencia y throughput estimados: no disponibles; dependerán del hardware y del `num_ctx` configurado (el repo fija 8192 por defecto).
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 15,0 GB en total, y el archivo Q4_K_M de un modelo de 12B suele rondar los 7-8 GB, aunque este dato no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no confirmado en la informacion; el formato GGUF con llama.cpp permite ejecucion en CPU y GPU, pero no se detallan modelos concretos.
+- Opciones de despliegue: llama.cpp (CLI y servidor), segun la model card; compatible con endpoints.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
-|---|---|---|---|---|---|
-| Cathy-AMDEC-12B-v2 (este) | 12B | 128k (base) / 8192 en config Ollama | AMDEC/FMECA en francés | Apache 2.0 | GGUF Q4_K_M |
-| Mistral-Nemo-Instruct-2407 | 12B | 128k | Propósito general, multilingüe | Apache 2.0 | safetensors, GGUF |
-| Mistral 7B Instruct | 7B | 32k | Propósito general | Apache 2.0 | safetensors, GGUF |
-| Modelos especializados en fiabilidad industrial | no disponible | no disponible | AMDEC/FMECA | no disponible | no disponible |
-
-La comparación directa con otros modelos especializados en AMDEC no está disponible en la información consultada. Frente a su modelo base, Cathy v2 intercambia generalidad por especialización en un dominio estrecho y una única cuantización.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|
+| Cathy-AMDEC-12B-v2-Q4_K_M-GGUF | 12.247.782.400 | no disponible | Apache 2.0 | GGUF | Especializado en AMDEC/FMECA, frances |
+| Jeandl/Cathy-AMDEC-12B-v2 | 12.247.782.400 | no disponible | Apache 2.0 | safetensors (presumible) | Checkpoint original sin cuantizar |
+| Mistral-Nemo | no disponible en la informacion | no disponible | no disponible | no disponible | Modelo base segun tags |
 
 ## Limitaciones y advertencias
 
-- Especialización muy acotada: 852 ejemplos de ajuste implican un riesgo alto de sobreajuste al estilo y vocabulario del dataset; fuera del dominio AMDEC el rendimiento puede degradarse respecto al modelo base.
-- Idioma: declarado únicamente en francés; el uso en castellano u otros idiomas no está validado y puede producir respuestas inconsistentes.
-- Riesgo de alucinación en valores numéricos: las valoraciones de severidad, ocurrencia, detección e IPR generadas deben revisarse siempre por un ingeniero cualificado; el modelo no sustituye la validación humana del análisis.
-- Ausencia de evaluación publicada: no hay benchmarks ni métricas de calidad que respalden el ajuste, y el repositorio no registra descargas ni interacciones.
-- Cuantización única: solo se ofrece Q4_K_M, lo que limita la precisión frente a FP16 y no permite elegir otros niveles de cuantización desde este repo.
-- Contexto efectivo reducido: aunque el modelo base soporta 128.000 tokens, la configuración de Ollama del repo fija `num_ctx` a 8192; análisis AMDEC extensos pueden superar esa ventana si no se ajusta el parámetro.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre la idoneidad del modelo para decisiones de seguridad o certificación industrial.
-- Tool calling y comportamiento agéntico no documentados tras el ajuste; conviene validarlos antes de integrarlos en pipelines automatizados.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no documentado; como modelo de generacion de texto, puede producir contenido tecnico plausible pero incorrecto en analisis de fallos, por lo que requiere revision humana en contextos de ingenieria.
+- Limitaciones de contexto o idioma: solo frances declarado; la longitud de contexto no se especifica y el ejemplo de servidor usa 2048 tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y aviso de cambios; no se documentan restricciones adicionales.
+- Caveats para produccion: es una cuantizacion Q4_K_M, lo que implica perdida de precision frente al checkpoint original; no hay benchmarks publicados que validen el rendimiento tras la cuantizacion; el modelo tiene 0 likes y 438 descargas, lo que indica adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Jeandl/Cathy-AMDEC-12B-v2-Q4_K_M-GGUF
-- Modelo base: https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407
-- Documentación de Ollama: https://ollama.com
-- Framework MLX: https://github.com/ml-explore/mlx
+- Hugging Face: https://huggingface.co/Jeandl/Cathy-AMDEC-12B-v2-Q4_K_M-GGUF
+- Modelo base: https://huggingface.co/Jeandl/Cathy-AMDEC-12B-v2
+- Espacio GGUF-my-repo: https://huggingface.co/spaces/ggml-org/gguf-my-repo
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp

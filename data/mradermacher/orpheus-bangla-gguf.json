@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Orpheus-bangla-GGUF",
+  "slug": "mradermacher-orpheus-bangla-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Orpheus-bangla-GGUF",
+  "created_at": "2025-03-28T00:14:09.000Z",
+  "updated_at": "2026-12-15T15:52:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "transformers",
+  "languages": [
+    "bn"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama",
+    "text-to-speech",
+    "bn",
+    "dataset:SUST-CSE-Speech/banspeech",
+    "base_model:asif00/orpheus-bangla-tts",
+    "base_model:quantized:asif00/orpheus-bangla-tts",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 382,
+  "trending_score": 0,
+  "parameters": 3300867136,
+  "parameters_human": "3.30B",
+  "storage_bytes": 30292467264,
+  "storage_human": "30.3 GB",
+  "context_length": 131072,
+  "base_model": "asif00/orpheus-bangla-tts",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

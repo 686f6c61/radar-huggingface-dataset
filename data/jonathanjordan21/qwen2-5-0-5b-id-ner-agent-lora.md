@@ -2,86 +2,106 @@
 
 ## Resumen
 
-`jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora` es un ajuste fino (LoRA) del modelo Qwen2.5-0.5B-Instruct, publicado por el usuario jonathanjordan21 en Hugging Face. El nombre sugiere que el ajuste esta orientado a tareas de reconocimiento de entidades nombradas (NER) en un contexto de agente, aunque la model card no documenta el dataset, el procedimiento de entrenamiento ni los objetivos concretos. El modelo base es la variante de 0.5 mil millones de parametros de la familia Qwen2.5 de Alibaba, en su version Instruct cuantizada a 4 bits (bnb-4bit) a traves de Unsloth.
+`jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora` es un adaptador LoRA/QLoRA de bajo rango entrenado sobre el modelo base `unsloth/Qwen2.5-0.5B-Instruct-bnb-4bit`, una version cuantizada en 4 bits del Qwen2.5-0.5B-Instruct de Alibaba. Lo desarrolla el usuario de Hugging Face jonathanjordan21 y su proposito es actuar como agente de reconocimiento de entidades nombradas (NER) editorial para noticias en indonesio, devolviendo un objeto JSON estructurado y conforme a un esquema fijo.
 
-Se trata de un modelo muy pequeno (0.5B parametros) pensado para ejecutarse en hardware modesto, incluso en CPU o GPUs de consumo. Su relevancia es limitada: es un experimento de ajuste fino publicado sin documentacion tecnica, sin benchmarks y con cero descargas en el momento de la consulta. No obstante, puede resultar util como ejemplo de pipeline de ajuste con Unsloth/TRL sobre Qwen2.5 para tareas de extraccion de entidades.
+El adaptador se entrena con Unsloth QLoRA y RSLoRA (rango 32, alpha 64) sobre un dataset de 3.200 articulos de noticias en indonesio, con una longitud maxima de secuencia de 3.072 tokens. El modelo resuelve un problema muy concreto: transformar texto plano de noticias en entidades clasificadas en nueve categorias, con reglas editoriales estrictas (una entidad primaria por categoria, hasta dos alternativas, sentimiento numerico de 1 a 10 y tres leads sugeridos con fecha ISO).
 
-La licencia es Apache 2.0, heredada del modelo base, lo que permite uso comercial sin restricciones adicionales. El repositorio ocupa aproximadamente 0.1 GB y los pesos estan en formato safetensors.
+Su relevancia es practica y de nicho: demuestra que un modelo de 0,5B parametros, ajustado con QLoRA, puede ejecutarse en hardware muy modesto para tareas de extraccion estructurada en un idioma de recursos medios como el indonesio. No obstante, los resultados publicados por el autor muestran una tasa de JSON valido del 62 %, lo que limita su uso directo en produccion sin validacion posterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino con LoRA sobre Qwen2.5-0.5B-Instruct |
-| Parametros totales | 0.5 mil millones (modelo base); numero de parametros del adaptador LoRA no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base Qwen2.5-0.5B-Instruct soporta 32 768 tokens, segun la documentacion oficial de Qwen) |
-| Tipos de cuantizacion | el modelo base fue cuantizado a 4 bits (bnb-4bit) durante el entrenamiento; el adaptador resultante es safetensors; no se documentan otras cuantizaciones |
-| Idiomas soportados | en (segun la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador LoRA/QLoRA y RSLoRA |
+| Parametros totales | 0,5B en el modelo base; el adaptador LoRA ocupa aproximadamente 0,1 GB en disco |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 3.072 tokens (longitud maxima de entrenamiento declarada) |
+| Tipos de cuantizacion | Base en 4 bits (bnb-4bit); adaptador en safetensors; se puede cargar con `load_in_4bit=True` |
+| Idiomas soportados | Ingles (campo `language: en` del repo) e indonesio (idioma de entrenamiento y del prompt de sistema) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA); el modelo base en formato transformers/bnb-4bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino mediante LoRA sobre `unsloth/Qwen2.5-0.5B-Instruct-bnb-4bit`, una version del Qwen2.5-0.5B-Instruct cuantizada a 4 bits y optimizada para entrenamiento con Unsloth. La model card indica que el entrenamiento se realizo "2x faster with Unsloth", lo que implica el uso de los kernels optimizados de Unsloth y, presumiblemente, de la libreria TRL (etiqueta `trl` presente en el repositorio) para el ajuste supervisado. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO o preferencias.
+El modelo es un adaptador LoRA sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion causal estandar. El ajuste se realiza con QLoRA (cuantizacion en 4 bits del base) y RSLoRA, con rango 32, alpha 64, dropout 0.0 y modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El optimizador es `adamw_8bit` con tasa de aprendizaje 0.0002 y scheduler coseno, batch size 4 con 4 pasos de acumulacion de gradiente.
 
-La arquitectura subyacente es la de Qwen2, un transformer decoder-only con atencion causal estandar, RMSNorm y activaciones SwiGLU. No hay innovaciones tecnicas documentadas en este ajuste concreto mas alla del uso de Unsloth para acelerar el entrenamiento. La ausencia de informacion sobre hiperparametros, rango del adaptador LoRA y datos de entrenamiento impide evaluar la calidad o el alcance del ajuste.
+El dataset de entrenamiento es `indonesian_ner_agent_dataset_3200.jsonl`, con 3.200 articulos de noticias en indonesio. Se aplica enmascaramiento de perdida solo en las respuestas del asistente (`train_on_responses_only` sobre el payload tras la etiqueta de inicio de turno del asistente), lo que concentra el aprendizaje en la generacion del JSON. La validacion se realiza sobre una particion estratificada de 320 filas, de las que se evaluan 100. La mejor perdida de validacion registrada es 0,008291000500321388.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base Qwen2.5-0.5B-Instruct.
-- Razonamiento basico y respuesta a instrucciones, limitado por el tamano del modelo (0.5B).
-- Presunta especializacion en reconocimiento de entidades nombradas (NER) y flujos de agente, segun el nombre del repositorio; no confirmado en la model card.
-- Soporte de tool calling y function calling: heredado del modelo base Instruct, aunque no verificado en este ajuste.
-- Capacidades multilingues: la model card solo declara ingles (`en`); el modelo base soporta mas idiomas, pero no se garantiza en este ajuste.
-- No se documentan modos especiales como thinking mode, vision o audio.
+- Extraccion de entidades nombradas en indonesio en nueve categorias: `person`, `organization`, `location`, `event`, `product`, `gpe`, `religion`, `woa` y `law`.
+- Generacion de JSON estructurado conforme a un esquema editorial, con reglas de "Highlander" (maximo una entidad primaria por categoria) y tope de dos entidades alternativas por categoria.
+- Clasificacion de sentimiento del articulo con una puntuacion entera de 1 a 10.
+- Generacion de exactamente tres leads editoriales alternativos de hasta 150 caracteres, cada uno con fecha en formato ISO `YYYY-MM-DD`.
+- Normalizacion de nombres: el prompt de sistema pide corregir erratas en menciones posteriores siguiendo la ortografia de la primera mencion.
+- Soporte de conversacion multi-turno mediante plantilla ChatML (rol `system`, `user`, `assistant`).
+- Capacidad de seguir instrucciones largas en indonesio dentro del prompt de sistema.
+- No se declara soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Extraccion de entidades nombradas en textos en ingles: el modelo podria usarse para identificar personas, organizaciones y lugares en documentos, siempre que se valide su comportamiento empiricamente, ya que no hay evaluacion publicada.
-- Prototipado de pipelines de agentes: por su tamano reducido, es adecuado para iterar rapidamente en entornos de desarrollo con recursos limitados.
-- Pruebas de concepto de ajuste fino con Unsloth: sirve como referencia para reproducir un pipeline de LoRA sobre Qwen2.5-0.5B.
-- Inferencia en CPU o dispositivos de borde: con 0.5B parametros, puede ejecutarse en entornos sin GPU dedicada para tareas de clasificacion o extraccion simple.
-- Educacion y experimentacion: util para estudiar el efecto de un ajuste LoRA sobre un modelo pequeno en una tarea concreta.
-- Generacion de datos sinteticos o anotacion asistida: podria emplearse para preetiquetar entidades en corpus, sujeto a revision humana.
+- Redaccion editorial automatizada: el modelo recibe el texto de una noticia en indonesio y devuelve entidades clasificadas, sentimiento y leads sugeridos, lo que acelera el trabajo de mesas de redaccion que necesitan borradores de titulares y metadatos.
+- Etiquetado de corpus periodisticos: se puede usar para preanotar articulos con entidades y sentimiento antes de una revision humana, reduciendo el coste de construir datasets de NER en indonesio.
+- Clasificacion de sentimiento editorial: la puntuacion 1-10 permite priorizar articulos criticos o promocionales en un flujo de moderacion o curaduria de contenidos.
+- Generacion de leads con fecha ISO: util en sistemas de gestion de contenidos que requieren titulares alternativos con fecha normalizada para SEO o sindicacion.
+- Prototipado de pipelines de extraccion en hardware modesto: al ser un adaptador sobre un modelo de 0,5B en 4 bits, permite experimentar con NER estructurado en una GPU consumer o incluso en CPU.
+- Filtrado y enriquecimiento de feeds de noticias: el JSON de salida se puede indexar directamente en una base de datos para busquedas por entidad, categoria o sentimiento.
+- Investigacion sobre QLoRA en idiomas de recursos medios: sirve como referencia reproducible de ajuste de un modelo pequeno para una tarea estructurada en indonesio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor sobre 100 filas de evaluacion de una particion estratificada de 320 filas:
+
+| Metrica | Valor |
+|---|---|
+| Tasa de JSON valido | 62,0 % |
+| Completitud de esquema | 62,0 % |
+| Regla Highlander OK | 62,0 % |
+| Tope de entidades alternativas (<=2) | 62,0 % |
+| Regla de leads sugeridos OK | 59,0 % |
+| MAE de sentimiento | 0,000 (dentro de ±1: 62,0 %) |
+| Micro-F1 de entidades primarias | 100,0 % (precision 100,0 %, recall 100,0 %) |
+| Mejor perdida de validacion | 0,008291000500321388 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La micro-F1 del 100 % debe interpretarse con cautela: se calcula solo sobre las salidas que superan la validacion de JSON, que representan el 62 % de los casos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1-2 GB en FP16 para el modelo base de 0.5B; menos de 1 GB si se cuantiza a 4 bits (el adaptador LoRA anade una cantidad marginal).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, T4 o superiores son mas que suficientes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna, e incluso en CPU.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta presente), llama.cpp u Ollama si se convierte a GGUF; vLLM para despliegue en servidor.
-- Latencia y throughput estimados: no disponibles; por el tamano del modelo, se espera una latencia baja en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 1-2 GB con el base en 4 bits y el adaptador LoRA; el repo ocupa 0,1 GB en disco.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; funciona en RTX 3050, RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problemas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU con llama.cpp si se convierte el modelo fusionado a GGUF.
+- Opciones de despliegue: transformers con `bitsandbytes` y `peft` (via `FastLanguageModel` de Unsloth), vLLM tras fusionar el adaptador, llama.cpp u Ollama tras fusionar y convertir a GGUF, y TGI tras fusionar.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Con 0,5B parametros en 4 bits se espera una generacion muy rapida en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora | 0.5B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B-Instruct (base) | 0.5B | 32 768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| SmolLM2-360M-Instruct | 0.36B | 8 192 tokens | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B-Chat | 1.1B | 2 048 tokens | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora | 0,5B (adaptador LoRA) | 3.072 tokens | NER editorial en indonesio con JSON | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens | Generacion de texto general | Apache 2.0 | Hugging Face, ampliamente usado |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Generacion de texto general | Apache 2.0 | Hugging Face |
+| Modelos NER indonesios dedicados (p. ej. basados en IndoBERT) | ~0,1-0,3B | 512 tokens | NER token-classification | Variable | Hugging Face |
 
-El ajuste no aporta mejoras documentadas frente al modelo base; su interes es experimental y su adopcion en produccion requeriria una evaluacion previa.
+El adaptador no compite en capacidad general con los modelos base, sino en una tarea muy especifica. Frente a un NER clasico basado en IndoBERT, ofrece salida JSON con reglas editoriales y sentimiento, pero con una tasa de validez del 62 % que exige post-procesado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre el dataset de entrenamiento, hiperparametros y evaluacion; no es posible verificar la calidad del ajuste.
-- Riesgo elevado de alucinacion y de errores en tareas NER, dado el tamano reducido del modelo base (0.5B).
-- Solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
-- Contexto maximo no documentado en la model card; el modelo base soporta 32 768 tokens, pero el ajuste podria no preservar esa ventana.
-- Sesgos heredados del modelo base Qwen2.5, no evaluados en este ajuste.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en la comunidad.
-- El nombre del repositorio sugiere NER y agentes, pero no hay confirmacion en la model card; conviene validar el comportamiento antes de cualquier uso en produccion.
+- Tasa de JSON valido del 62 %: casi cuatro de cada diez salidas no cumplen el esquema, por lo que es imprescindible validar y reintentar en produccion.
+- La micro-F1 del 100 % en entidades primarias se calcula solo sobre las salidas validas, lo que sobreestima el rendimiento real.
+- Entrenado exclusivamente con 3.200 articulos de noticias en indonesio: el dominio y el idioma estan muy acotados y no se garantiza generalizacion a otros generos textuales.
+- El campo `language` del repo declara solo `en`, aunque el entrenamiento y el prompt estan en indonesio; hay inconsistencia en la metadata.
+- Riesgo de alucinacion en entidades y leads, especialmente con articulos largos o fuera de dominio.
+- La regla de normalizacion de nombres depende del prompt de sistema; sin el prompt exacto el comportamiento puede degradarse.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-0.5B-Instruct tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- El adaptador requiere cargar el modelo base `unsloth/Qwen2.5-0.5B-Instruct-bnb-4bit`; no es un modelo autonomo.
+- Sin soporte declarado de tool calling, vision ni agentes multi-paso; el termino "agent" en el nombre se refiere solo a la tarea de extraccion estructurada.
+- Repo con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni de validacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora
+- Hugging Face: https://huggingface.co/jonathanjordan21/qwen2.5-0.5b-id-ner-agent-lora
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-0.5B-Instruct-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Documentacion de Qwen2.5: https://qwen.readthedocs.io/
+- Qwen2.5-0.5B-Instruct (original): https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Unsloth: https://github.com/unslothai/unsloth
+- PEFT: https://github.com/huggingface/peft
+- TRL: https://github.com/huggingface/trl

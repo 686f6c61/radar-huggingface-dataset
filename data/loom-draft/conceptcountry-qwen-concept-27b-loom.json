@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/ConceptCountry-qwen-concept-27b-loom",
   "created_at": "2026-12-15T05:12:32.000Z",
-  "updated_at": "2026-12-15T05:12:32.000Z",
+  "updated_at": "2026-12-15T10:13:21.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "loom",
-    "loom-serve",
     "gguf",
     "strix-halo",
     "base_model:ConceptCountry/qwen-concept-27b",
@@ -22,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,112 +2,97 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-CSF-Flare es un paquete de inferencia precompilado para el modelo DeepSeek V4.1 Flash 1017, un modelo de mezcla de expertos (MoE) multimodal texto-imagen desarrollado por DeepSeek AI. El paquete lo publica el usuario brandonmusic y esta empaquetado especificamente para el runtime nativo en Rust Flare (NVIDIA/hyperflare-inference), con pesos, kernels CUDA compilados, grafos de ejecucion capturados y metadatos firmados. No es un modelo nuevo: es una revision de pesos cuantizados y preparados para servir el modelo base en cuatro GPU NVIDIA RTX PRO 6000 Blackwell (SM120 / gb202) con paralelismo tensorial.
+DeepSeek-V4.1-Flash-1017-CSF-Flare es un paquete de despliegue preparado por el usuario brandonmusic para el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017`, un modelo multimodal de texto e imagen con arquitectura de mezcla de expertos (MoE) desarrollado por DeepSeek AI. El paquete no contiene pesos en formatos convencionales, sino un runtime nativo en Rust llamado Hyperflare (Flare) con pesos cuantizados, kernels CUDA compilados y grafos de ejecución capturados, listo para servir en cuatro GPU NVIDIA RTX PRO 6000 Blackwell (SM120 / `gb202`) en paralelo de tensores.
 
-El modelo base tiene 40 capas, anchura oculta de 5.120, 64 cabezas de atencion, 384 expertos enrutados mas uno compartido con enrutamiento top-6, vocabulario de 129.280 entradas y una ventana de contexto de 1.048.576 tokens. Incluye torre de vision, tres capas MTP (multi-token prediction) para decodificacion especulativa y tablas de embedding Engram de 188,8 GiB. La relevancia de esta publicacion es operativa: demuestra un despliegue de muy baja latencia y alto throughput sobre hardware Blackwell consumer/workstation mediante un runtime sin Python y sin compilacion en tiempo de ejecucion.
+El modelo base tiene 40 capas, ancho oculto de 5.120, 64 cabezas de atención, 384 expertos enrutados más un experto compartido con enrutamiento top-6, vocabulario de 129.280 entradas y una ventana de contexto de 1.048.576 tokens. Incluye torre de visión, tres capas MTP (multi-token prediction) para decodificación especulativa y 188,8 GiB de tablas de embedding Engram. El paquete `gb202` ocupa 508,8 GB y está firmado, con verificación SHA-256 bit a bit de los escalados de bloques de los expertos.
 
-El paquete ocupa 508,8 GB (473,9 GiB, 197 archivos) y solo es cargable por Flare; Transformers, vLLM, SGLang y llama.cpp no pueden leer este formato. La licencia declarada del paquete es Apache 2.0, mientras que la model card indica que el modelo base se publico bajo licencia MIT.
+Su relevancia radica en que demuestra una ruta de inferencia de muy alto rendimiento (hasta 2.138 tok/s agregados con 32 peticiones concurrentes) sin Python ni compilación en tiempo de ejecución, aunque restringida a un hardware muy concreto y a un único runtime propietario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion multi-head latent (MLA), torre de vision y capas MTP; runtime Flare en Rust |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (enrutamiento top-6 sobre 384 expertos enrutados + 1 compartido) |
+| Arquitectura | Transformer MoE con atención multi-cabeza latente (MLA), torre de visión y 3 capas MTP de decodificación especulativa |
+| Parametros totales | No disponible (el modelo base declara 384 expertos enrutados + 1 compartido, top-6, y 188,8 GiB de tablas Engram, pero no se indica el recuento total de parámetros) |
+| Parametros activos | No disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), NVFP4 (cabeza draft), FP8 (KV cache comprimida y cabeza Markov), BF16 (computo de atencion), W4A8 prequantizado en expertos compactos |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (paquete); modelo base declarado MIT en la model card |
-| Formato de pesos | `model.safetensors` firmado con archivos complementarios content-addressed en `weights/` y `deployments/`; formato propietario de Flare, no compatible con GGUF ni safetensors estandar de Transformers |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados con escalados E8M0 32×32 codificados en CSF), NVFP4 (cabeza draft), FP8 (cabeza Markov y caché KV comprimida), BF16 (cómputo de atención) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 en este paquete; el modelo base se declara bajo licencia MIT |
+| Formato de pesos | `model.safetensors` con metadatos firmados más ficheros complementarios direccionados por contenido en `weights/` y `deployments/`; no compatible con Transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 40 capas con anchura oculta 5.120 y 64 cabezas de atencion, que emplea atencion multi-head latent (MLA) con cache KV comprimida en FP8 y computo en BF16 (`--mla-compute-mode bf16`). Dispone de 384 expertos enrutados mas un experto compartido con enrutamiento top-6, vocabulario de 129.280 entradas y una torre de vision que habilita la modalidad image-text-to-text. Incorpora tres capas MTP para decodificacion especulativa y tablas de embedding Engram de 188,8 GiB que se cargan en RAM del host.
+El modelo base es un transformer MoE de 40 capas con ancho oculto de 5.120, 64 cabezas de atención y 384 expertos enrutados más un experto compartido, con enrutamiento top-6. Emplea atención multi-cabeza latente (MLA) con cómputo en BF16 y almacenamiento de caché KV comprimida en FP8. Incorpora además una torre de visión para entrada image-text-to-text, tres capas MTP para decodificación especulativa y 188,8 GiB de tablas de embedding Engram que, en este paquete, residen en RAM del host.
 
-El paquete aplica una preparacion especifica para servir en cuatro GPU: escalas de bloque E8M0 32×32 de los expertos MXFP4 conservadas de forma sin perdida mediante la codificacion CSF de Local Inference Lab (`row-base-offset1-u24-exceptions/1`), que comprime 46.080 tensores de escala de 16.986.931.200 bytes a 2.316.453.540 bytes con verificacion SHA-256 bit-exacta contra cada shard original. El modo de decodificacion especulativa es MTP-only con 7 tokens draft por ronda y verificacion adaptativa (presupuesto maximo de 128 tokens, alpha 0,6), muestreo paralelo de vocabulario y colectivos PCIe TP4 `RO=1` ajustados en tiempo de ejecucion con split asimetrico `rot_rsag64` 0/33/33/33. No se proporcionan datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La preparación del paquete `gb202` incluye optimizaciones específicas para SM120 en PCIe TP4: colectivos asimétricos `rot_rsag64` con reparto 0/33/33/33 y `B12X_PCIE_X8_RANK=2`, mHC con retardo dividido solapado con AllReduce por PCIe, expertos enrutados W4A8 prequantizados, Q-RoPE TC-GEMV fusionado y chunks de prefill de 8.192 tokens. Los escalados de bloques de los expertos MXFP4 se conservan sin pérdida mediante la codificación CSF `row-base-offset1-u24-exceptions/1`, que comprime 46.080 tensores de escalado de 16.986.931.200 bytes a 2.316.453.540 bytes con verificación SHA-256 bit a bit contra cada shard original. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 1.048.576 tokens por peticion.
-- Procesamiento de imagenes y entrada image-text-to-text mediante torre de vision integrada.
-- Decodificacion especulativa con tres capas MTP y verificacion adaptativa, con tasa de aceptacion de drafts del 52,5 % medida.
-- Servicio concurrente de hasta 32 peticiones simultaneas.
-- API compatible con OpenAI bajo el nombre de modelo `DeepSeek-V4.1-Flash`.
-- Modo de razonamiento explicito conmutable (`thinking: true` / `thinking: false`), segun las pruebas de tarea de codificacion reportadas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional con hasta 32 peticiones concurrentes y 1.048.576 tokens por petición.
+- Comprensión de imágenes y entrada image-text-to-text mediante torre de visión integrada.
+- Modo de razonamiento opcional (`thinking: true/false`), con diferencias medidas de rendimiento entre ambos.
+- Decodificación especulativa con tres capas MTP y siete tokens draft por ronda con verificación adaptativa (tasa de aceptación medida del 52,5 %).
+- Servicio de API compatible con OpenAI bajo el nombre de modelo `DeepSeek-V4.1-Flash`.
+- Muestreo con paralelismo de vocabulario y cabezas de muestreo cuantizadas (NVFP4 para draft, FP8 para Markov).
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni razonamiento multi-paso con agentes.
 
 ## Casos de uso
 
-- Servicio de chat conversacional de alta concurrencia: el runtime sostiene 32 peticiones simultaneas con 2.138,4 tok/s agregados (66,8 tok/s por usuario), adecuado para plataformas de asistencia con muchos usuarios concurrentes sobre cuatro GPU.
-- Analisis de documentos extensos con imagenes: la ventana de 1.048.576 tokens y la torre de vision permiten procesar contratos, informes o expedientes completos con figuras en una sola peticion, con prefill de 128K tokens en 6,18 s (20.789 tok/s).
-- Generacion de codigo interactiva: en la tarea HTML Tetris se midieron 788,4 tok/s de mediana en modo sin razonamiento y 569,2 tok/s con razonamiento, lo que lo hace apto para asistentes de codigo de baja latencia en IDE.
-- RAG sobre corpus masivos: la cache KV compartida de 72,9 GiB (21.102.592 tokens) en cuatro GPU permite mantener en memoria contextos de multiples sesiones y reutilizar snapshots (1.997 slots), reduciendo recalculos en pipelines de recuperacion aumentada.
-- Procesamiento batch de imagenes y texto: el throughput agregado de 2.138,4 tok/s a 32 peticiones sirve para clasificacion, extraccion o resumen de lotes grandes de documentos multimodales.
-- Despliegue on-premise con API compatible OpenAI: al exponer el endpoint con el nombre `DeepSeek-V4.1-Flash`, se puede integrar como sustituto directo en aplicaciones existentes que ya consumen la API de OpenAI, sin cambiar el codigo cliente.
-- Evaluacion de modelos multimodales en laboratorio: el paquete firmado y reproducible (SHA-256 bit-exacto en escalas) facilita experimentos controlados de decodificacion especulativa y cuantizacion MXFP4/NVFP4/FP8 sobre Blackwell.
+- Servicio de chat multimodal de alta concurrencia: el runtime sirve hasta 32 peticiones simultáneas con 1.048.576 tokens de contexto por petición, lo que permite atender conversaciones largas con imágenes adjuntas desde una única instancia de cuatro GPU.
+- Análisis de documentos extensos con imágenes: el contexto de un millón de tokens y la torre de visión permiten procesar informes, manuales o expedientes con figuras en una sola pasada, con TTFT medido de 6,18 s para prompts de 128K tokens.
+- Generación de código interactiva: se han medido 788,4 tok/s de mediana en una tarea de codificación HTML Tetris con `thinking: false` y 569,2 tok/s con `thinking: true`, adecuado para asistentes de programación de baja latencia.
+- Evaluación comparativa de cuantizaciones: el paquete conserva escalados sin pérdida verificados por SHA-256, lo que lo hace útil como referencia para medir el impacto de MXFP4, NVFP4 y FP8 frente a los pesos originales.
+- Despliegue on-premise con API compatible con OpenAI: al exponer el nombre `DeepSeek-V4.1-Flash`, se puede integrar como backend en aplicaciones existentes que ya consuman la API de OpenAI sin cambiar el cliente.
+- Investigación en decodificación especulativa: la configuración MTP con presupuesto de verificación adaptativo y tasa de aceptación medida permite estudiar el equilibrio entre throughput agregado y latencia por usuario en distintos niveles de concurrencia.
 
 ## Benchmarks y rendimiento
 
-| Medicion | Resultado |
-|---|---|
-| Prefill en frio, prompt de 8K tokens (C1) | 23.498 tok/s (0,35 s TTFT) |
-| Prefill en frio, prompt de 64K tokens (C1) | 22.038 tok/s (2,92 s TTFT) |
-| Prefill en frio, prompt de 128K tokens (C1) | 20.789 tok/s (6,18 s TTFT) |
-| Decodificacion sostenida, 1 peticion | 375,2 tok/s |
-| Decodificacion sostenida, 2 peticiones (agregado) | 556,7 tok/s (278,4 tok/s por usuario) |
-| Decodificacion sostenida, 4 peticiones (agregado) | 858,7 tok/s (214,7 tok/s por usuario) |
-| Decodificacion sostenida, 8 peticiones (agregado) | 1.114,9 tok/s (139,4 tok/s por usuario) |
-| Decodificacion sostenida, 16 peticiones (agregado) | 1.518,4 tok/s (94,9 tok/s por usuario) |
-| Decodificacion sostenida, 32 peticiones (agregado) | 2.138,4 tok/s (66,8 tok/s por usuario) |
-| Tasa de aceptacion de drafts | 52,5 % (0,525) |
-| Tarea de codificacion HTML Tetris, `thinking: false` (5 ejecuciones) | 788,4 tok/s mediana / 821,4 tok/s mejor (122,0 pasos/s, pico de 888,6 tok/s en 1 s) |
-| Tarea de codificacion HTML Tetris, `thinking: true` (3 ejecuciones) | 569,2 tok/s mediana / 589,4 tok/s mejor (119,6 pasos/s, pico de 828,4 tok/s en 1 s) |
-| Cache KV compartida en GPU | 72,9 GiB / 21.102.592 tokens (1.997 slots de snapshot) |
-| Tiempo de arranque desde NVMe (Engram en RAM) | 112–113 s (53,5 s carga de pesos, 41,7 s carga de Engram) |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican mediciones de inferencia realizadas el 24 de noviembre de 2026 en cuatro RTX PRO 6000 Blackwell de 96 GB (dos Max-Q a 300 W y dos Workstation Edition a 350 W), con tablas Engram en RAM del host, siete tokens draft MTP por ronda y muestreo por defecto (`temperature=1.0`, `top_p=1.0`):
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Medición | Resultado |
+|---|---|
+| Prefill en frío, prompt de 8K tokens (C1) | 23.498 tok/s (0,35 s TTFT) |
+| Prefill en frío, prompt de 64K tokens (C1) | 22.038 tok/s (2,92 s TTFT) |
+| Prefill en frío, prompt de 128K tokens (C1) | 20.789 tok/s (6,18 s TTFT) |
+| Decodificación sostenida, 1 petición | 375,2 tok/s |
+| Decodificación sostenida, 2 peticiones (agregado) | 556,7 tok/s (278,4 tok/s por usuario) |
+| Decodificación sostenida, 4 peticiones (agregado) | 858,7 tok/s (214,7 tok/s por usuario) |
+| Decodificación sostenida, 8 peticiones (agregado) | 1.114,9 tok/s (139,4 tok/s por usuario) |
+| Decodificación sostenida, 16 peticiones (agregado) | 1.518,4 tok/s (94,9 tok/s por usuario) |
+| Decodificación sostenida, 32 peticiones (agregado) | 2.138,4 tok/s (66,8 tok/s por usuario) |
+| Tasa de aceptación de draft | 52,5 % |
+| Tarea de código en un flujo (HTML Tetris, `thinking: false`, 5 ejecuciones) | 788,4 tok/s mediana / 821,4 tok/s mejor (122,0 pasos/s, pico de 888,6 tok/s en 1 s) |
+| Tarea de código en un flujo (HTML Tetris, `thinking: true`, 3 ejecuciones) | 569,2 tok/s mediana / 589,4 tok/s mejor (119,6 pasos/s, pico de 828,4 tok/s en 1 s) |
+| Pool compartido de caché KV (4× 96 GB) | 72,9 GiB / 21.102.592 tokens (21,10 M tokens; 1.997 slots de snapshot) |
+| Tiempo de arranque desde NVMe (Engram en RAM del host) | 112–113 s (53,5 s carga de pesos, 41,7 s carga de Engram en RAM) |
 
 ## Requisitos de hardware
 
-- VRAM: el paquete esta preparado para cuatro GPU de 96 GB cada una (384 GB totales). No se especifica una huella minima por GPU, pero el formato asume TP4 sobre ese hardware.
-- GPU recomendadas: 4× NVIDIA RTX PRO 6000 Blackwell 96 GB (SM120 / gb202) en un solo host Linux x86-64. Las mediciones se hicieron con dos tarjetas Max-Q a 300 W y dos Workstation Edition a 350 W.
-- No cabe en GPU consumer de gama alta convencional (RTX 4090, etc.) ni en configuraciones de menos de cuatro GPU de 96 GB.
-- Despliegue: exclusivamente mediante el runtime Flare (`NVIDIA/hyperflare-inference`) en Rust. Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato.
-- Almacenamiento: 508,8 GB de paquete en NVMe; el arranque tarda 112–113 s con las tablas Engram en RAM del host.
-- Latencia y throughput: TTFT de 0,35 s para 8K tokens y 6,18 s para 128K; decodificacion de 375,2 tok/s en una peticion y hasta 2.138,4 tok/s agregados con 32 peticiones.
-- Memoria host: requiere RAM suficiente para alojar las tablas Engram de 188,8 GiB.
+- VRAM: cuatro GPU de 96 GB (384 GB en total) son el requisito mínimo documentado; el paquete ocupa 508,8 GB en disco y las tablas Engram (188,8 GiB) se cargan en RAM del host.
+- GPU recomendadas: exclusivamente NVIDIA RTX PRO 6000 Blackwell 96 GB (SM120 / `gb202`), cuatro unidades en un mismo host con tensor-parallel 4. Las mediciones usan dos tarjetas Max-Q a 300 W y dos Workstation Edition a 350 W.
+- No cabe en GPU de consumo: la preparación está ligada a SM120 y a un runtime nativo específico.
+- Opciones de despliegue: únicamente el runtime Flare (Hyperflare, `NVIDIA/hyperflare-inference`), ejecutable incluido en la revisión `gb202` bajo `runner/`. Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato.
+- Latencia y throughput: TTFT de 0,35 s a 8K, 2,92 s a 64K y 6,18 s a 128K; decodificación de 375,2 tok/s con un usuario y hasta 2.138,4 tok/s agregados con 32 usuarios; arranque de 112–113 s desde NVMe.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-CSF-Flare (este paquete) | no disponible (MoE top-6, 384+1 expertos) | 1.048.576 tokens | Flare (Rust), TP4 en 4× RTX PRO 6000 Blackwell | Apache 2.0 (paquete); MIT (base) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (modelo base) | no disponible | 1.048.576 tokens | safetensors estandar | MIT |
-| Alternativas de mismo tamano o tarea | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones comparables de otros modelos de la misma categoría, y el paquete solo es ejecutable en su runtime y hardware específicos, lo que impide una comparación directa con despliegues estándar.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime Flare: no es utilizable con vLLM, SGLang, llama.cpp, Ollama ni Transformers, lo que limita la portabilidad y el ecosistema de herramientas.
-- Requiere hardware muy especifico: cuatro RTX PRO 6000 Blackwell 96 GB (SM120) en un unico host; no hay soporte declarado para otras GPU.
-- El paquete es una revision de pesos preparados, no un modelo entrenado de nuevo; cualquier limitacion del modelo base se hereda.
-- La licencia del paquete (Apache 2.0) y la del modelo base (MIT, segun la model card) deben verificarse antes de uso comercial; la discrepancia entre ambas debe resolverse con el autor.
-- No se publican datos de sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base en esta informacion.
-- Idiomas soportados no declarados: no hay garantia de calidad multilingue fuera de los idiomas del entrenamiento original.
-- El arranque tarda cerca de dos minutos y exige 508,8 GB de almacenamiento NVMe mas RAM para las tablas Engram (188,8 GiB), lo que encarece el escalado y la recuperacion ante fallos.
-- La tasa de aceptacion de drafts del 52,5 % implica que la decodificacion especulativa no siempre acelera; el rendimiento depende de la carga y del modo de razonamiento.
-- No hay benchmarks academicos publicados, por lo que la calidad del modelo no puede contrastarse con alternativas a partir de esta ficha.
-- El paquete tiene 0 descargas y 1 like en el momento de la consulta: es una publicacion reciente y poco validada por la comunidad.
+- Restricción de hardware severa: solo funciona en cuatro RTX PRO 6000 Blackwell 96 GB (SM120) en un mismo host; no hay soporte para otras GPU ni para ejecución distribuida entre nodos.
+- Restricción de runtime: el formato de pesos y los kernels compilados son exclusivos de Flare; no es cargable por Transformers, vLLM, SGLang ni llama.cpp, lo que impide usar herramientas estándar del ecosistema.
+- Licencia: el paquete declara Apache-2.0, pero el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017` se declara bajo MIT; conviene verificar la compatibilidad y las obligaciones de atribución antes de un uso comercial.
+- Idiomas soportados: no disponibles; no se documenta cobertura multilingüe.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni de fiabilidad factual en la información disponible.
+- Coste de arranque elevado (112–113 s) y dependencia de RAM del host para las tablas Engram (188,8 GiB), lo que exige una máquina con memoria del sistema abundante.
+- El repositorio tiene 0 descargas y 4 likes en el momento de la consulta, y la revisión `main` solo contiene la model card, `CREDITS.md`, `LICENSE`, `NOTICE` y `publisher.json`; es necesario descargar la revisión `gb202` para ejecutar el modelo.
+- No se documenta soporte de tool calling ni de flujos de agentes, por lo que no debe asumirse su disponibilidad en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/brandonmusic/DeepSeek-V4.1-Flash-1017-CSF-Flare
+- Repositorio en Hugging Face: https://huggingface.co/brandonmusic/DeepSeek-V4.1-Flash-1017-CSF-Flare
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Revision `gb202` (instalacion y despliegue): https://huggingface.co/brandonmusic/DeepSeek-V4.1-Flash-1017-CSF-Flare/blob/gb202/README.md
-- Archivo de creditos: https://huggingface.co/brandonmusic/DeepSeek-V4.1-Flash-1017-CSF-Flare/blob/main/CREDITS.md
-- Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
-- Paper, blog o demo oficiales: no disponible en la informacion proporcionada.
+- Tarjeta de plataforma `gb202`: https://huggingface.co/brandonmusic/DeepSeek-V4.1-Flash-1017-CSF-Flare/blob/gb202/README.md
+- Runtime Hyperflare: `NVIDIA/hyperflare-inference` (referenciado en la model card; no se proporciona URL directa)

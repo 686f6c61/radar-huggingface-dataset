@@ -5,7 +5,7 @@
   "author": "muaaziqbal",
   "url": "https://huggingface.co/muaaziqbal/AURION",
   "created_at": "2026-12-02T05:55:10.000Z",
-  "updated_at": "2026-12-13T08:42:49.000Z",
+  "updated_at": "2026-12-15T13:41:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -86,7 +86,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 4289,
+  "downloads_30d": 5297,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",

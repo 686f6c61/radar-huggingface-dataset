@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/LFM2.5-1.2B-Instruct-ROCmFP4-GGUF",
   "created_at": "2026-08-22T14:26:02.000Z",
-  "updated_at": "2026-11-23T07:08:24.000Z",
+  "updated_at": "2026-12-14T17:35:52.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 196,
+  "downloads_30d": 204,
   "trending_score": 0,
   "parameters": 1170340608,
   "parameters_human": "1.17B",

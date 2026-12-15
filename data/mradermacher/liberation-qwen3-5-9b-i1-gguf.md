@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Liberation-Qwen3.5-9B-i1-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo TeskesLab/Liberation-Qwen3.5-9B, publicada por el usuario mradermacher. No se trata de un modelo entrenado desde cero, sino de una distribución de pesos comprimidos pensada para inferencia local eficiente con llama.cpp y herramientas compatibles. El modelo base tiene 9.197.093.888 parámetros (aproximadamente 9,2 mil millones), lo que lo sitúa en la gama media de modelos densos para ejecución en hardware de consumo.
+Liberation-Qwen3.5-9B-i1-GGUF es la version cuantizada en formato GGUF del modelo TeskesLab/Liberation-Qwen3.5-9B, un modelo de 9.197 millones de parametros derivado de la familia Qwen3.5 y ajustado con tecnicas de abliteration para eliminar los mecanismos de rechazo (uncensored). La cuantizacion la firma mradermacher, un conocido autor de repositorios GGUF en el ecosistema Hugging Face, y utiliza el metodo i1 (imatrix) para mejorar la calidad de las cuantizaciones de baja precision.
 
-La relevancia de esta ficha radica en que permite evaluar rápidamente qué se puede esperar de una cuantización GGUF de un modelo de 9B con etiquetas de conversación y compatibilidad con endpoints. La información disponible es escasa: la model card del autor solo enumera los tipos de cuantización generados y remite al repositorio del modelo original. No se han publicado datos sobre arquitectura interna, dataset de entrenamiento, licencia ni idiomas soportados en la información proporcionada.
+El modelo esta pensado para inferencia local mediante llama.cpp y sus derivados (Ollama, LM Studio, etc.), y la model card indica que se trata de un modelo de vision, con ficheros mmproj disponibles en el repositorio estatico. La licencia declarada es Apache 2.0 y el idioma principal es el ingles.
 
-El repositorio ocupa 38,3 GB y contiene 24 variantes de cuantización, desde IQ1_S hasta Q6_K, generadas con método imatrix (importance matrix). Esto lo convierte en una opción práctica para desplegar el modelo en distintos niveles de VRAM, aunque la falta de documentación sobre el modelo base limita la evaluación rigurosa de sus capacidades reales.
+Su relevancia radica en ofrecer un modelo de ~9B con capacidad multimodal y sin filtros de contenido, distribuido en un rango muy amplio de cuantizaciones (desde IQ1_S de 3.1 GB hasta Q6_K de 7.7 GB), lo que permite ejecutarlo en hardware muy diverso, desde GPUs de consumo con 6-8 GB de VRAM hasta equipos de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-9B, detalles no publicados en la informacion disponible) |
-| Parametros totales | 9.197.093.888 |
-| Parametros activos | no aplica (modelo denso, no MoE segun los datos disponibles) |
+| Arquitectura | Transformer (familia Qwen3.5, detalles exactos no disponibles) |
+| Parametros totales | 9.197.093.888 (~9.2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | en (ingles) segun la model card; no se detallan otros |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base TeskesLab/Liberation-Qwen3.5-9B en los datos proporcionados. Por el nombre y el tamaño (9,2B parámetros), se infiere que deriva de la familia Qwen3.5, pero no se confirma si emplea atención estándar, atención lineal u otra variante. Tampoco se conocen el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base TeskesLab/Liberation-Qwen3.5-9B mas alla de pertenecer a la familia Qwen3.5 y estar etiquetado como instruction-tuned. El proceso de abliteration (eliminacion de direcciones de rechazo en los pesos) es la tecnica clave que diferencia a este modelo de su base: se aplica para reducir la tendencia del modelo a negarse a responder peticiones, manteniendo el resto de capacidades.
 
-Lo que sí está documentado es el proceso de cuantización: mradermacher ha generado las variantes GGUF con cuantización ponderada mediante imatrix (importance matrix), una técnica que asigna precisión de forma no uniforme según la importancia de cada tensor, mejorando la calidad frente a cuantizaciones uniformes del mismo tamaño. El repositorio incluye 24 variantes que cubren desde IQ1_S (la más agresiva) hasta Q6_K (la de mayor fidelidad), lo que permite ajustar el equilibrio entre tamaño y calidad.
+La cuantizacion i1 de mradermacher emplea ficheros imatrix (importance matrix) generados a partir de datos de calibracion, lo que permite que las cuantizaciones de baja precision (especialmente las de la familia IQ) conserven mejor la perplejidad que las cuantizaciones estaticas equivalentes en tamano. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" en el repositorio indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante APIs compatibles con el formato de endpoints de Hugging Face.
-- Razonamiento y código: no confirmado en la información disponible; depende de las capacidades heredadas del modelo base Qwen3.5-9B, que no se detallan.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles (etiqueta conversational).
+- Modelo instruction-tuned: sigue instrucciones en formato chat.
+- Capacidad multimodal de vision: la model card indica explicitamente que es un modelo de vision y que los ficheros mmproj se encuentran en el repositorio estatico.
+- Comportamiento uncensored: la abliteration reduce los rechazos ante peticiones sensibles.
+- Compatible con endpoints (etiqueta endpoints_compatible) y con el ecosistema transformers/llama.cpp.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo: usar la cuantización Q4_K_M o IQ4_XS para ejecutar el modelo en una GPU de consumo con 8-12 GB de VRAM, aprovechando el formato GGUF con llama.cpp u Ollama para prototipos de chat.
-- Servicio de conversación en CPU: las variantes IQ2_M o Q2_K permiten ejecutar el modelo en servidores sin GPU, con latencia mayor pero sin coste de acelerador, adecuado para entornos de prueba o demostraciones internas.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 24 variantes del mismo modelo, lo que permite medir empíricamente la degradación de calidad entre IQ1_S y Q6_K en tareas concretas antes de fijar una versión para producción.
-- Integración en pipelines de generación aumentada (RAG): servir el modelo con un endpoint compatible y conectar un recuperador documental para asistentes de documentación técnica, siempre que se valide la ventana de contexto del modelo base.
-- Fine-tuning ligero sobre GGUF: usar las variantes de mayor precisión (Q6_K, Q5_K_M) como referencia para comparar contra adaptadores LoRA entrenados sobre el modelo base en safetensors.
-- Chatbot de soporte interno: desplegar la variante Q4_K_S en una instancia con GPU modesta para responder consultas de empleados sobre políticas internas, con logs y revisión humana dado el riesgo de alucinación.
+- Inferencia local en equipos de consumo: con cuantizaciones Q4_K_M (5.9 GB) o IQ4_XS (5.5 GB) el modelo cabe en GPUs de 8 GB de VRAM, lo que permite ejecutar un modelo de ~9B con vision en un portatil o una RTX 3060/4060.
+- Analisis de imagenes en local: al ser un modelo de vision con ficheros mmproj, puede emplearse para describir imagenes, extraer texto de capturas o responder preguntas sobre fotografias sin enviar datos a la nube.
+- Asistentes conversacionales sin filtros: la abliteration lo hace adecuado para aplicaciones donde se requiere una politica de contenido permisiva, como generacion creativa de ficcion o investigacion sobre seguridad de modelos.
+- Prototipado rapido con Ollama o LM Studio: el formato GGUF y la amplia gama de cuantizaciones permiten descargar y probar el modelo en minutos en cualquier maquina.
+- Evaluacion de cuantizaciones: el repositorio incluye el fichero imatrix y 25 cuantizaciones distintas, lo que lo convierte en un banco de pruebas para comparar calidad frente a tamano en un modelo de 9B.
+- Despliegue en entornos con VRAM limitada: las cuantizaciones IQ2/IQ3 (3.4-4.9 GB) permiten ejecutar el modelo en GPUs de 4-6 GB o incluso en CPU con llama.cpp, a costa de perdida de calidad.
+- Generacion de codigo y tareas tecnicas en ingles: aunque no hay benchmarks publicados, un modelo instruction-tuned de 9B de la familia Qwen es adecuado para autocompletado y asistencia de codigo en local, siempre que se valide su calidad empíricamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 9,2B parámetros):
-  - IQ1_S / IQ2_XXS: aproximadamente 2,5-3,5 GB.
-  - Q2_K / IQ2_M: aproximadamente 3,5-4,5 GB.
-  - Q3_K_M / IQ3_M: aproximadamente 4,5-5,5 GB.
-  - Q4_K_M / IQ4_XS: aproximadamente 5,5-6,5 GB.
-  - Q5_K_M: aproximadamente 6,5-7,5 GB.
-  - Q6_K: aproximadamente 7,5-8,5 GB.
-  - Estas cifras son estimaciones basadas en el tamaño típico de cada cuantización para 9,2B parámetros; no están confirmadas en la información proporcionada.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 para las variantes de mayor precisión y mayor throughput.
-- Cabe en GPU de consumo: sí, las variantes Q4_K_M e inferiores caben en GPUs con 8 GB o más; las variantes Q5 y Q6 requieren 8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con endpoints GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que habría que convertir a safetensors para esos motores.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache): ~3.1 GB (IQ1_S) hasta ~7.7 GB (Q6_K). Con contexto largo y KV cache en FP16 hay que anadir entre 1 y 3 GB adicionales segun la longitud de contexto.
+- Cuantizaciones recomendadas: Q4_K_M (5.9 GB) o IQ4_XS (5.5 GB) para el mejor equilibrio calidad/tamano; Q5_K_M (6.8 GB) si hay margen de VRAM.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones Q4-Q6 con contexto amplio; A100/H100 solo si se necesita servir muchas peticiones concurrentes.
+- Cabe en GPU de consumo: si, desde una GPU de 6 GB con cuantizaciones IQ3/Q4 bajas, y comodamente en 8 GB con Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; el modelo base en transformers puede servirse con vLLM o TGI, pero esta version GGUF esta orientada a llama.cpp.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Liberation-Qwen3.5-9B-i1-GGUF (este) | 9,2B | no disponible | no disponible | GGUF (24 variantes) | Hugging Face |
-| Qwen3-8B (referencia de familia) | ~8B | no disponible en esta ficha | no disponible | safetensors, GGUF | Hugging Face |
-| Llama 3.1 8B | 8B | 128K (segun documentacion publica del modelo) | Llama 3.1 Community License | safetensors, GGUF | Hugging Face, Ollama |
-| Mistral 7B v0.3 | 7,2B | 32K (segun documentacion publica del modelo) | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
+| Liberation-Qwen3.5-9B-i1-GGUF | ~9.2B | no disponible | Apache 2.0 | GGUF (i1) | Abliterated, vision, 25 cuantizaciones |
+| TeskesLab/Liberation-Qwen3.5-9B | ~9.2B | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar |
+| mradermacher/Liberation-Qwen3.5-9B-GGUF | ~9.2B | no disponible | Apache 2.0 | GGUF (estatico) | Cuantizaciones estaticas y mmproj |
+| Qwen3.5-9B (original) | ~9B | no disponible | no disponible | safetensors | Modelo sin abliteration; no confirmado en la informacion |
 
-La comparación con Qwen3-8B es la más directa por familia, pero no se dispone de datos de benchmarks del modelo Liberation para establecer diferencias de rendimiento. Frente a Llama 3.1 8B y Mistral 7B, la ventaja de este repositorio es la amplitud de cuantizaciones disponibles; la desventaja es la ausencia de documentación sobre licencia y contexto, que sí están publicadas en los modelos de referencia.
+La comparativa con otros modelos de la misma categoria (por ejemplo, Llama 3.1 8B o Mistral 7B en versiones GGUF) no puede completarse con datos verificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al ser una cuantización de un modelo base sin model card detallada, no se puede evaluar el filtrado de sesgos.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de 9B; sin benchmarks ni evaluación publicada, no se puede cuantificar. En producción se recomienda verificación humana en dominios sensibles.
-- Limitaciones de contexto e idioma: se desconocen la ventana de contexto y los idiomas soportados; no se debe asumir soporte multilingüe sin validación empírica.
-- Restricciones de licencia: la licencia no está disponible en la información proporcionada. Antes de uso comercial, es imprescindible consultar la licencia del modelo base TeskesLab/Liberation-Qwen3.5-9B y la del repositorio de cuantizaciones.
-- Caveat de producción: las cuantizaciones de baja precisión (IQ1_S, IQ2_XXS) degradan la calidad de forma notable; para producción se recomienda Q4_K_M o superior y validar con un conjunto de evaluación propio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria; conviene tratar la calidad de las cuantizaciones como no verificada por terceros.
+- La abliteration elimina los mecanismos de rechazo, lo que implica que el modelo puede generar contenido sensible, ofensivo o inseguro sin filtros; no es adecuado para aplicaciones orientadas al publico sin una capa de moderacion externa.
+- La abliteration tambien puede degradar ligeramente capacidades como el razonamiento o la adherencia a instrucciones; no hay benchmarks publicados que cuantifiquen este efecto.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- Las cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K) pierden calidad de forma notable; la propia model card las etiqueta como "for the desperate" o "very low quality".
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el proceso de abliteration pueden tener implicaciones legales o eticas que el usuario debe evaluar.
+- Al ser un modelo de vision, es necesario descargar los ficheros mmproj del repositorio estatico para usar la entrada de imagenes; no estan incluidos en este repositorio i1.
+- Riesgo de alucinacion: no hay datos publicados sobre tasas de alucinacion; como cualquier modelo de 9B, es esperable un riesgo moderado-alto en tareas factuales.
+- El repositorio ocupa 114.7 GB por incluir todas las cuantizaciones; descargar solo el fichero GGUF deseado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Liberation-Qwen3.5-9B-i1-GGUF
 - Modelo base: https://huggingface.co/TeskesLab/Liberation-Qwen3.5-9B
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio de peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- Perfil del autor en GitHub: https://github.com/mradermacher
-- Ejemplo de cuantizaciones del autor (Qwen3-30B-A3B-abliterated): https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF
-- Directorio de modelos del autor en aimodels.fyi: https://www.aimodels.fyi/creators/huggingFace/mradermacher
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Liberation-Qwen3.5-9B-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Liberation-Qwen3.5-9B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

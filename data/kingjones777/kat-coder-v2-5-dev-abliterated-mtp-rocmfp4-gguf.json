@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/KAT-Coder-V2.5-Dev-Abliterated-MTP-ROCmFP4-GGUF",
   "created_at": "2026-09-01T06:17:55.000Z",
-  "updated_at": "2026-10-25T21:32:27.000Z",
+  "updated_at": "2026-12-14T17:35:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1423,
+  "downloads_30d": 1519,
   "trending_score": 0,
   "parameters": 35505251456,
   "parameters_human": "35.51B",

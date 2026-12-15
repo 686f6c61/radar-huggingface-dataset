@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/XLL-Acts-Qwen3.5-9B-SuperRoc-GGUF",
   "created_at": "2026-11-24T17:40:44.000Z",
-  "updated_at": "2026-11-24T17:43:44.000Z",
+  "updated_at": "2026-12-14T17:38:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 455,
+  "downloads_30d": 724,
   "trending_score": 0,
   "parameters": 456010480,
   "parameters_human": "456.0M",
@@ -43,5 +43,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Contacts boite mails sur ordinateur - Communauté Orange",
+      "url": "https://communaute.orange.fr/t5/Webmail-Orange/Contacts-boite-mails-sur-ordinateur/td-p/3457011",
+      "snippet": "Sep 16, 2026 · Bonjour, Depuis début septembre, suite à une mise à jour de Orange je ne peux plus agir sur mes contacts de mon …Read more"
+    }
+  ]
 }

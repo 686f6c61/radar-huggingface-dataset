@@ -5,10 +5,10 @@
   "author": "melser",
   "url": "https://huggingface.co/melser/fastenhancer-students-onnx",
   "created_at": "2026-12-14T20:30:27.000Z",
-  "updated_at": "2026-12-14T20:30:32.000Z",
+  "updated_at": "2026-12-14T23:00:41.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "audio-to-audio",
   "library": "onnx",
   "languages": [],
   "tags": [
@@ -19,6 +19,8 @@
     "dereverberation",
     "streaming",
     "onnxruntime",
+    "audio-to-audio",
+    "en",
     "license:mit",
     "region:us"
   ],
@@ -27,8 +29,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 6267822,
-  "storage_human": "6 MB",
+  "storage_bytes": 12045344,
+  "storage_human": "12 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

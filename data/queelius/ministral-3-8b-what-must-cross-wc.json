@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 222,
+  "downloads_30d": 225,
   "trending_score": 0,
   "parameters": 8918026240,
   "parameters_human": "8.92B",
@@ -61,5 +61,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "The Open Problems of Onchain Games - Paradigm",
+      "url": "https://www.paradigm.xyz/2023/08/the-open-problems-of-onchain-games",
+      "snippet": "Aug 14, 2023 · Core game mechanics can influence, but not dictate, what mods emerge on top of them. The degree to which …"
+    }
+  ]
 }

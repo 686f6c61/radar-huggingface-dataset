@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/MiniLlama-1.8b-Chat-v0.1-GGUF",
+  "slug": "mradermacher-minillama-1-8b-chat-v0-1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/MiniLlama-1.8b-Chat-v0.1-GGUF",
+  "created_at": "2024-12-22T11:00:00.000Z",
+  "updated_at": "2026-12-15T15:52:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:Locutusque/Hercules-v3.0",
+    "dataset:Locutusque/hyperion-v2.0",
+    "dataset:argilla/OpenHermes2.5-dpo-binarized-alpha",
+    "base_model:frankenmerger/MiniLlama-1.8b-Chat-v0.1",
+    "base_model:quantized:frankenmerger/MiniLlama-1.8b-Chat-v0.1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 190,
+  "trending_score": 0,
+  "parameters": 1892845568,
+  "parameters_human": "1.89B",
+  "storage_bytes": 16782809472,
+  "storage_human": "16.8 GB",
+  "context_length": 2048,
+  "base_model": "frankenmerger/MiniLlama-1.8b-Chat-v0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

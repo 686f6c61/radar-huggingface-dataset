@@ -5,7 +5,7 @@
   "author": "stevenkolawole",
   "url": "https://huggingface.co/stevenkolawole/halo-form-muse-glimmer-30b-lora",
   "created_at": "2026-12-14T07:03:29.000Z",
-  "updated_at": "2026-12-14T07:03:58.000Z",
+  "updated_at": "2026-12-14T19:12:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

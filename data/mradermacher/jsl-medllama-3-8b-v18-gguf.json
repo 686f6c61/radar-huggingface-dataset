@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/jsl-medllama-3-8b-v18-GGUF",
+  "slug": "mradermacher-jsl-medllama-3-8b-v18-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/jsl-medllama-3-8b-v18-GGUF",
+  "created_at": "2024-10-08T16:18:04.000Z",
+  "updated_at": "2026-12-15T18:14:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 15,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 82806138400,
+  "storage_human": "82.8 GB",
+  "context_length": 8192,
+  "base_model": "johnsnowlabs/jsl-medllama-3-8b-v18",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -20,8 +20,6 @@
     "dialogue",
     "behavioral-tuning",
     "en",
-    "base_model:noumenon-labs/Morrow2-2B",
-    "base_model:quantized:noumenon-labs/Morrow2-2B",
     "license:other",
     "endpoints_compatible",
     "region:us",

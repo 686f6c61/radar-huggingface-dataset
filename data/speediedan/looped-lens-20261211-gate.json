@@ -5,13 +5,16 @@
   "author": "speediedan",
   "url": "https://huggingface.co/speediedan/looped-lens-20261211-gate",
   "created_at": "2026-12-11T02:54:54.000Z",
-  "updated_at": "2026-12-11T02:55:00.000Z",
+  "updated_at": "2026-12-15T03:07:59.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "arxiv:2402.16837",
+    "arxiv:2110.14168",
+    "arxiv:2406.12775",
     "region:us"
   ],
   "likes": 0,

@@ -5,7 +5,7 @@
   "author": "smkrv",
   "url": "https://huggingface.co/smkrv/parakeet-ultra-coreml",
   "created_at": "2026-11-29T11:13:18.000Z",
-  "updated_at": "2026-11-29T11:13:23.000Z",
+  "updated_at": "2026-12-15T09:58:51.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -76,7 +76,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 107,
+  "downloads_30d": 111,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

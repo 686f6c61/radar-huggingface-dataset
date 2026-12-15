@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "mobilint/hardcorenas_b_miil_green_in1k",
+  "slug": "mobilint-hardcorenas_b_miil_green_in1k",
+  "author": "mobilint",
+  "url": "https://huggingface.co/mobilint/hardcorenas_b_miil_green_in1k",
+  "created_at": "2026-12-15T16:58:15.000Z",
+  "updated_at": "2026-12-15T16:58:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "mobilint",
+  "languages": [],
+  "tags": [
+    "mobilint",
+    "onnx",
+    "image-classification",
+    "aries-rb",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6401835,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mobilint/hardcorenas_b_miil_green_in1k · Hugging Face",
+      "url": "https://huggingface.co/mobilint/hardcorenas_b_miil_green_in1k",
+      "snippet": "Run this model with HF Jobs Run mobilint/hardcorenas_b_miil_green_in1k on Hugging Face's managed compute, monitor its …Read more"
+    },
+    {
+      "title": "timm/hardcorenas_a.miil_green_in1k · Hugging Face",
+      "url": "https://huggingface.co/timm/hardcorenas_a.miil_green_in1k",
+      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+    },
+    {
+      "title": "timm/hardcorenas_f.miil_green_in1k — Embedl Models",
+      "url": "https://embedl.com/timm/hardcorenas_f.miil_green_in1k",
+      "snippet": "hardcorenas_f.miil_green_in1k is an image classifier from timm. It labels an image with one of the 1,000 ImageNet classes."
+    },
+    {
+      "title": "timm/hardcorenas_a.miil_green_in1k — Downloads, Growth & Stats",
+      "url": "https://openmodelstats.com/models/timm/hardcorenas_a.miil_green_in1k",
+      "snippet": "hardcorenas_a.miil_green_in1k by timm: 18K all-time downloads, 1,569 in the last 30 days. A image classification model with 5.3M …Read more"
+    },
+    {
+      "title": "timm/hardcorenas_c.miil_green_in1k — Embedl Models",
+      "url": "https://embedl.com/timm/hardcorenas_c.miil_green_in1k",
+      "snippet": "hardcorenas_c.miil_green_in1k is an image classifier from timm. It labels an image with one of the 1,000 ImageNet classes."
+    }
+  ]
+}

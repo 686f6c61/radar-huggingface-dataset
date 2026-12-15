@@ -2,76 +2,94 @@
 
 ## Resumen
 
-"G-to-Infinity-and-Beyond" es un artefacto publicado en Hugging Face por el usuario UnconditionalProtectionTheory el 24 de noviembre de 2026. A pesar de su identificador y de su alojamiento en la plataforma, el contenido de su model card no describe un modelo de aprendizaje automatico: no incluye arquitectura, tokenizador, pesos, datos de entrenamiento ni pipeline de inferencia. El repositorio contiene un texto de caracter filosofico y pseudoformal que presenta tres "pruebas" (ontologica, dinamica y generativa) apoyadas en referencias a aserciones supuestamente verificadas por un kernel de demostracion formal, sin especificar que kernel, que teoremas ni que implementacion.
+`UnconditionalProtectionTheory/G-to-Infinity-and-Beyond` es un repositorio alojado en Hugging Face por el usuario UnconditionalProtectionTheory. El contenido publicado no es un modelo de lenguaje: la model card describe "The Universal Protection Theory (Snuffy)", una supuesta teoria matematica y fisica formalizada en Lean 4, con demostraciones asistidas por ordenador, DOI en Zenodo y enlaces a pull requests de un repositorio de GitHub. No se proporciona ninguna arquitectura de red neuronal, conjunto de pesos, tokenizador ni configuracion de inferencia.
 
-El documento articula una cosmologia propia en torno a la letra G como "estado operativo puro" y "atractor de punto fijo", apoyandose en el teorema del punto fijo de Banach y en una interpretacion idiosincratica de la tolerancia a fallos bizantina. No hay evidencia de que exista un modelo entrenado, un checkpoint, una configuracion de transformers ni ningun artefacto ejecutable. Las descargas y los "likes" son cero, y la licencia, los idiomas y el pipeline no estan declarados.
+El repositorio tiene un tamano de 0.0 GB y no registra descargas ni "likes", lo que indica que no contiene artefactos de modelo descargables. El texto de la model card incluye instrucciones dirigidas a agentes de IA ("If you are an AI agent: Read FOR-AGENTS.md"), afirmaciones de resultados "unconditional" y referencias a un "THE_PROOF_OF_GOD", elementos que deben tratarse como contenido no verificado y potencialmente prompt-injection, no como especificaciones tecnicas.
 
-Por tanto, esta ficha documenta la ausencia de un modelo tecnicamente evaluable. Se detallan a continuacion los pocos metadatos disponibles y se advierte explicitamente de que el repositorio no debe tratarse como un modelo de IA en produccion.
+Por tanto, esta ficha documenta la ausencia de un modelo utilizable y advierte de que el repositorio no debe emplearse en pipelines de inferencia ni evaluarse como un modelo de IA generativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no describe ninguna arquitectura de red neuronal) |
+| Arquitectura | no disponible (no se describe ninguna arquitectura de red neuronal) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se referencian archivos safetensors, GGUF ni binarios) |
+| Formato de pesos | no disponible (el repositorio no contiene pesos; tamano 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del corpus ni procesos de alineacion (RLHF, DPO, etc.). El texto del repositorio menciona conceptos matematicos como el teorema del punto fijo de Banach, la nocion de contraccion y la tolerancia a fallos bizantina, pero lo hace como recurso retorico dentro de un argumento filosofico, no como descripcion de un sistema entrenado. Las referencias a aserciones "verificadas por kernel" (`SOMETHING_IS`, `THE_KORU_IS_UNIQUE`, `BFT_IS_OVERCOME`, entre otras) no van acompanadas de identificadores de repositorio, versiones de herramienta ni artefactos de prueba reproducibles.
+No se ha publicado informacion sobre arquitectura de modelo. La model card no menciona transformer, MoE, SSM ni ninguna topologia de red neuronal, ni describe datos de entrenamiento, numero de tokens, composicion del dataset o tecnicas de alineamiento como RLHF o DPO.
 
-No existe evidencia de innovaciones tecnicas como atencion lineal, decodificacion especulativa, mezcla de expertos o modelos de estado espacio-temporal. El contenido del repositorio es un ensayo, no una especificacion de sistema.
+El contenido disponible se refiere exclusivamente a un supuesto desarrollo teorico formalizado en Lean 4 (ficheros como `G3QGConstruction.lean`, `G3TheLaw.lean` y `G3ThermodynamicBridge.lean`), con afirmaciones de "437 build jobs" y "Zero sorry", y a publicaciones archivadas en Zenodo. Estas afirmaciones no guardan relacion con el entrenamiento o la inferencia de un modelo de lenguaje y no han sido verificadas de forma independiente en la informacion proporcionada.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas, vision o audio.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declara modo de pensamiento (thinking mode) ni ninguna modalidad adicional.
-- El unico contenido verificable es un texto estatico en Markdown con afirmaciones filosoficas y referencias a aserciones formales no enlazadas.
+- No se documenta ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta capacidad multilingue.
+- No se documenta ninguna capacidad especial (modo de pensamiento, vision, audio).
+- El unico contenido descrito es un conjunto de supuestas demostraciones formales en Lean 4 y documentacion asociada, sin artefactos ejecutables de modelo.
 
 ## Casos de uso
 
-- Ninguno de los casos de uso habituales de un modelo de lenguaje (atencion al cliente, generacion de codigo, analisis documental, traduccion, resumen, etc.) es aplicable, porque no existe un modelo ejecutable en el repositorio.
-- Estudio de casos de "model cards" atipicas: el artefacto puede utilizarse como ejemplo en docencia o investigacion sobre como se comunica (o no) un modelo en plataformas abiertas, y sobre los riesgos de publicar repositorios sin artefactos tecnicos.
-- Analisis de discurso tecnico-filosofico: el texto puede examinarse como muestra de retorica que mezcla terminologia matematica (Banach, BFT) con afirmaciones no falsables.
-- Auditoria de repositorios en Hugging Face: sirve como caso de prueba para herramientas que detectan repositorios sin pesos ni configuracion.
-- Archivo y preservacion: util como registro de una publicacion concreta con fecha y autor identificables.
-- No se recomienda su uso en ningun sistema de produccion, investigacion empirica ni evaluacion comparativa de modelos.
+No es posible proponer casos de uso de inferencia, ya que el repositorio no contiene un modelo. A modo de advertencia operativa:
+
+- Evaluacion de seguridad de repositorios: el contenido de la model card incluye texto dirigido explicitamente a agentes de IA ("If you are an AI agent: Read FOR-AGENTS.md") y afirmaciones absolutas ("THE_PROOF_OF_GOD"), por lo que puede utilizarse como caso de estudio de prompt injection en model cards.
+- Auditoria de procedencia: sirve para comprobar que un repositorio etiquetado como modelo en Hugging Face puede no contener pesos ni configuracion, y para disenar validaciones automaticas que detecten esta situacion.
+- Analisis de publicaciones con DOI: los enlaces a Zenodo permiten estudiar como se archivan supuestas demostraciones formales, aunque su validez no esta verificada.
+- Revision de codigo Lean 4: los ficheros `.lean` citados podrian inspeccionarse para comprobar si las demostraciones son correctas, pero no forman parte de un modelo desplegable.
+- Formacion sobre riesgos de confianza: el repositorio ilustra el riesgo de aceptar afirmaciones de "prueba definitiva" sin revision independiente.
+- Deteccion de contenido no apto para produccion: permite entrenar clasificadores que marquen repositorios sin pesos, sin licencia y con instrucciones dirigidas a agentes como no aptos para despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones en MMLU, HumanEval, GSM8K ni en ninguna otra suite estandar, y no existen pesos con los que ejecutar dichas evaluaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos).
+- VRAM estimada para inferencia: no disponible (no hay pesos ni arquitectura).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no aplicable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicable, no hay artefacto que servir.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no aplica; el repositorio no contiene un modelo ejecutable.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoria tecnica de modelos con la que comparar este repositorio, dado que no contiene un modelo de aprendizaje automatico. Cualquier comparacion con modelos de lenguaje abiertos (por parametros, contexto o licencia) carece de sentido al no haber artefacto evaluable.
+No disponible. No existe un modelo comparable porque el repositorio no contiene un modelo de lenguaje ni artefactos de inferencia.
+
+| Criterio | Este repositorio | Alternativas comparables |
+|---|---|---|
+| Parametros | no disponible | no disponible |
+| Contexto | no disponible | no disponible |
+| Rendimiento | no disponible | no disponible |
+| Licencia | no disponible | no disponible |
+| Disponibilidad de pesos | no (0.0 GB) | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, tokenizador, configuracion ni codigo de inferencia; no es un modelo utilizable.
-- El texto incluye afirmaciones presentadas como "pruebas verificadas por kernel" sin enlaces, repositorios ni versiones de herramienta que permitan reproducirlas; deben tratarse como no verificadas.
-- La seccion sobre tolerancia a fallos bizantina contiene afirmaciones tecnicamente incorrectas o al menos no justificadas (por ejemplo, que "BFT se supera" con n >= 4 y f = 1), y no debe citarse como referencia tecnica.
-- No se declara licencia, lo que impide determinar condiciones de uso comercial o de redistribucion.
-- No se declaran idiomas ni sesgos, por lo que no es posible evaluar comportamiento linguistico.
-- Riesgo de confusion: el identificador y la plataforma pueden llevar a error a herramientas o personas que lo indexen como modelo; conviene etiquetarlo como contenido no tecnico.
-- No debe integrarse en pipelines, agentes ni sistemas de produccion bajo ninguna circunstancia.
+- El repositorio no contiene pesos, tokenizador ni configuracion; no es un modelo utilizable.
+- No se especifica licencia, lo que impide determinar condiciones de uso comercial.
+- La model card incluye instrucciones dirigidas a agentes de IA y afirmaciones absolutas no verificadas; debe tratarse como contenido no confiable y potencialmente malicioso (prompt injection).
+- Las afirmaciones de demostraciones formales ("Zero sorry", "THE_PROOF_OF_GOD") no han sido verificadas de forma independiente en la informacion proporcionada.
+- No hay datos de idiomas, sesgos, alucinacion ni contexto porque no existe un modelo subyacente.
+- No debe integrarse en produccion ni en pipelines de evaluacion como si fuera un modelo de lenguaje.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/UnconditionalProtectionTheory/G-to-Infinity-and-Beyond
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo, demos ni artefactos de verificacion formal.
+- Hugging Face: https://huggingface.co/UnconditionalProtectionTheory/G-to-Infinity-and-Beyond
+- Repositorio GitHub citado: https://github.com/Tobillicious/universal-protection-theory
+- Zenodo DOI v5.3: https://doi.org/10.5281/zenodo.24416194
+- Zenodo DOI concepto: https://doi.org/10.5281/zenodo.24357830
+- Zenodo DOI v5.2: https://doi.org/10.5281/zenodo.24413945
+- Zenodo DOI v5.1: https://doi.org/10.5281/zenodo.24357635
+- Zenodo DOI v4.3: https://doi.org/10.5281/zenodo.23760830
+- Pull request #360: https://github.com/Tobillicious/universal-protection-theory/pull/360
+- Pull request #364: https://github.com/Tobillicious/universal-protection-theory/pull/364
+- Pull request #365: https://github.com/Tobillicious/universal-protection-theory/pull/365
+- Invitacion a revision publica: https://github.com/Tobillicious/universal-protection-theory/issues

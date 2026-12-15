@@ -2,50 +2,47 @@
 
 ## Resumen
 
-TeamUNLa/LLMs-UNLa es un repositorio índice publicado por TeamUNLa, una iniciativa de estudiantes de la Licenciatura en Sistemas de la Universidad Nacional de Lanús (Argentina), orientada a facilitar el acceso a modelos de lenguaje ejecutables en hardware de consumo. El repositorio no contiene pesos de un modelo propio, sino que actúa como catálogo central de cuantizaciones en formato EXL3 de la serie Ornith-1.5-35B-A3B, un modelo Mixture-of-Experts de 35 000 millones de parámetros totales y 3000 millones activos por token, basado en Qwen 3.5 35B.
+TeamUNLa/LLMs-UNLa es un repositorio índice gestionado por TeamUNLa, una iniciativa de estudiantes de la Licenciatura en Sistemas de la Universidad Nacional de Lanús (UNLa). No contiene pesos de un modelo propio, sino que agrupa y enlaza cuantizaciones en formato EXL3 (ExLlamaV3) de modelos de terceros: la serie Ornith 1.5 35B A3B (MoE de 35B parámetros totales y 3B activos, basada en Qwen 3.5 35B), la serie Qwen 3.8 27B (densa de 27B) y la serie Gemma 4 26B A4B StyleTune V2 (MoE de 26B totales y 4B activos).
 
-La relevancia del proyecto reside en su enfoque práctico: ofrece variantes cuantizadas de 3,20 a 8,00 bits por peso (bpw) con tamaños de archivo de 15,0 a 34,8 GB, pensadas para ejecutarse en GPUs NVIDIA (CUDA) y AMD (ROCm) mediante motores compatibles con ExLlamaV3, como TabbyAPI. El objetivo declarado es que estudiantes puedan usar IA local para programar, estudiar, redactar o investigar sin suscripciones ni cesión de datos a terceros.
+El objetivo declarado es facilitar la ejecución local de LLMs en equipos personales y PCs de gama media/alta, con variantes que van desde los 12 GB hasta los 34,7 GB de tamaño en disco y requisitos mínimos de VRAM que oscilan entre 6 GB y 16 GB según la serie. Todas las variantes incluyen cabezas especulativas MTP (multi-token prediction) y algunas series ofrecen además un modelo drafter DFlash para decodificación especulativa.
 
-El repositorio está etiquetado para los idiomas español e inglés, con licencia MIT, y se encuentra en estado inicial (0 descargas, 0 likes en el momento de la consulta). No se proporcionan datos sobre arquitectura interna detallada, contexto, datos de entrenamiento ni benchmarks del modelo base en la información disponible.
+La relevancia actual de este repositorio radica en su enfoque práctico: cuantizaciones EXL3 optimizadas para ExLlamaV3 con distintos niveles de bits por peso (bpw), lo que permite ajustar el equilibrio entre calidad y huella de memoria en GPUs de consumo. El repositorio está licenciado bajo MIT y soporta español e inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) basada en Qwen 3.5 35B |
-| Parametros totales | 35 000 millones (35B) |
-| Parametros activos | 3000 millones (3B) por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (ExLlamaV3) en 3,20, 3,51, 4,09, 5,00, 6,20 y 8,00 bpw con distintos parámetros de head bits (hb), value bits (vb) y mix bits (mb) |
-| Idiomas soportados | español (es), inglés (en) |
+| Arquitectura | Repositorio índice de cuantizaciones EXL3 de modelos MoE (Ornith 1.5 35B A3B, Gemma 4 26B A4B) y densos (Qwen 3.8 27B) |
+| Parametros totales | Variable según serie: 35B (Ornith), 27B (Qwen), 26B (Gemma) |
+| Parametros activos | 3B (Ornith 35B A3B), 4B (Gemma 26B A4B); no aplica a Qwen 27B (denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | EXL3 (ExLlamaV3) con niveles de 3,04 bpw a 8,00 bpw según variante |
+| Idiomas soportados | Español, inglés |
 | Licencia | MIT |
-| Formato de pesos | EXL3 (ExLlamaV3); no se indica disponibilidad de safetensors o GGUF en este repositorio índice |
+| Formato de pesos | EXL3 (ExLlamaV3) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe el modelo base Ornith-1.5-35B-A3B como una arquitectura Mixture-of-Experts de 35B parámetros totales con 3B activos por token, construida sobre Qwen 3.5 35B. No se detallan en la documentación proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El repositorio no entrena modelos propios: publica cuantizaciones EXL3 de modelos base de terceros. Las arquitecturas subyacentes son Mixture-of-Experts en las series Ornith 1.5 35B A3B (35B totales, 3B activos, basada en Qwen 3.5 35B) y Gemma 4 26B A4B StyleTune V2 (26B totales, 4B activos), y densa en la serie Qwen 3.8 27B (27B parámetros). No se proporcionan datos sobre tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en los modelos originales.
 
-El repositorio se centra en el proceso de cuantización más que en el entrenamiento: las variantes EXL3 emplean distintos niveles de bits por peso y configuraciones de precisión para cabezas de atención (hb), valores (vb) y componentes mixtos (mb), lo que permite ajustar el equilibrio entre tamaño en disco, consumo de memoria y fidelidad de la cuantización. Se anuncia además un drafter DFlash para decodificación especulativa, aún no publicado, orientado a acelerar la generación de tokens sobre esta serie.
+La innovación técnica destacable del repositorio es el uso de cuantizaciones EXL3 con parámetros como hb (head bits), vb (value bits) y mb (matrix bits), que permiten ajustar la precisión por componente. Todas las variantes de Ornith 1.5 35B A3B y Qwen 3.8 27B incluyen cabezas especulativas MTP para acelerar la generación. Además, se ofrece un modelo drafter DFlash (Ornith-1.5-35B-A3B-DFlash-exl3-6bpw, 276 MB, ~1,2 GB de VRAM adicional) para decodificación especulativa opcional. La serie Qwen 3.8 27B aparece marcada como "descensurado" en todas sus variantes.
 
 ## Capacidades
 
-- Generación de texto en español e inglés, según los idiomas declarados en la model card.
-- Razonamiento y asistencia para tareas de programación, estudio, redacción e investigación, según el uso previsto declarado por los autores.
-- Ejecución local en GPUs de consumo, con variantes desde 15,0 GB de archivo que permiten despliegue en equipos de gama media/alta.
-- Integración con servidores compatibles con la API de OpenAI mediante TabbyAPI, lo que habilita su uso con agentes y editores de código como VS Code, OpenCode, Continue o Cline.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
-- Modo de razonamiento explícito (thinking mode): no disponible en la información proporcionada.
+- Generación de texto en español e inglés.
+- Razonamiento y tareas de programación y estudio, según el propósito declarado del repositorio.
+- Decodificación especulativa mediante cabezas MTP y, opcionalmente, modelo drafter DFlash.
+- Ejecución local en GPUs de consumo con cuantizaciones EXL3 de bajo bpw.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Asistencia a la programación en local: el modelo puede conectarse a editores como VS Code mediante Continue o Cline a través de un servidor TabbyAPI compatible con la API de OpenAI, permitiendo autocompletado, explicación de código y refactorización sin enviar el código a servicios externos.
-- Estudio y redacción académica: estudiantes pueden generar resúmenes, borradores y explicaciones en español e inglés ejecutando el modelo en su propia máquina, preservando la privacidad de apuntes y trabajos.
-- Despliegue en laboratorios docentes con GPUs modestas: la variante de 3,20 bpw (15,0 GB) está pensada para equipos con 24/32 GB de memoria total, lo que facilita su instalación en PCs gamer de gama media/alta de aulas o laboratorios.
-- Investigación con datos sensibles: al ejecutarse localmente y bajo licencia MIT, el modelo es adecuado para prototipos de procesamiento de texto sobre datasets que no pueden salir de la institución.
-- Servidor de inferencia interno: TabbyAPI permite levantar un endpoint compatible con la API de OpenAI, útil para integrar el modelo en herramientas internas de la universidad o en pipelines de agentes.
-- Experimentación con cuantización: las seis variantes publicadas (de 3,20 a 8,00 bpw) permiten comparar el impacto de la precisión de cuantización en calidad y velocidad sobre el mismo modelo base, un caso útil para docencia e investigación en eficiencia de LLMs.
-- Evaluación de decodificación especulativa: cuando se publique el drafter DFlash anunciado, el repositorio servirá para medir la aceleración de la generación en entornos locales.
+- Programación asistida en local: un estudiante puede ejecutar la variante Ornith 1.5 35B A3B de 3,20 bpw (15 GB) en una GPU de 8 GB con 24/32 GB de RAM total para autocompletado y generación de código sin depender de servicios en la nube.
+- Estudio y redacción académica: las variantes de bajo bpw de Gemma 4 26B A4B (desde 12 GB) permiten resumir apuntes y redactar trabajos en español con privacidad de datos.
+- Investigación con modelos densos: la serie Qwen 3.8 27B en 3,42 bpw (13,4 GB) se ajusta a GPUs de 16 GB para experimentación con modelos densos descensurados.
+- Despliegue en PCs gamer de gama media: la variante Gemma 4 26B A4B de 3,04 bpw (12 GB) con 6 GB mínimos de VRAM permite inferencia local en equipos modestos.
+- Aceleración de inferencia: el modelo drafter DFlash (276 MB, ~1,2 GB de VRAM) se combina con las variantes de Ornith para reducir la latencia mediante decodificación especulativa.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece múltiples niveles de bpw (3,04 a 8,00) del mismo modelo base, útil para medir el impacto de la cuantización en calidad y velocidad.
 
 ## Benchmarks y rendimiento
 
@@ -53,46 +50,50 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM mínima recomendada por los autores: 8 GB para ejecutar las variantes de la serie.
-- Memoria total recomendada (VRAM + RAM) según variante:
-  - 3,20 bpw (15,0 GB de archivo): 24/32 GB.
-  - 3,51 bpw (16,2 GB): 32 GB.
-  - 4,09 bpw (18,7 GB): 36 GB.
-  - 5,00 bpw (22,8 GB): 40 GB.
-  - 6,20 bpw (28,1 GB, aún no subida): 48 GB.
-  - 8,00 bpw (34,8 GB, aún no subida): 64 GB.
-- GPUs compatibles: NVIDIA (CUDA) y AMD (ROCm), según la model card.
-- Cabe en GPU de consumo: sí, al menos las variantes de 3,20 y 3,51 bpw en tarjetas con suficiente VRAM o con descarga parcial a RAM; no se especifican modelos concretos de tarjeta.
-- Opciones de despliegue: motores compatibles con ExLlamaV3, con TabbyAPI como opción recomendada para servidor local compatible con la API de OpenAI. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponible.
+- VRAM mínima recomendada: 6 GB para Gemma 4 26B A4B, 8 GB para Ornith 1.5 35B A3B, 16 GB para Qwen 3.8 27B.
+- Tamaños en disco por variante: desde 12,0 GB (Gemma 3,04 bpw) hasta 34,7 GB (Ornith 8,00 bpw).
+- RAM total recomendada (VRAM + RAM): 24/32 GB a 64 GB según variante de Ornith; 26 GB a 44 GB en Gemma; 16 GB a 24 GB de VRAM en Qwen.
+- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090); el repositorio apunta a GPUs de consumo de gama media/alta.
+- Cabe en GPU de consumo: sí, las variantes de menor bpw están diseñadas para GPUs de 6-16 GB.
+- Opciones de despliegue: ExLlamaV3 (formato EXL3); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; se menciona la decodificación especulativa (MTP y DFlash) como mecanismo de aceleración.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B (EXL3, TeamUNLa) | 35B / 3B | no disponible | MIT | EXL3 | Cuantizaciones de 3,20 a 8,00 bpw; orientado a hardware de consumo |
-| Qwen 3.5 35B (modelo base) | 35B / 3B | no disponible | no disponible en la informacion | no disponible | Base sobre la que se construye Ornith-1.5; sin datos de rendimiento en la informacion |
-| Qwen 3.6 35B-A3B | 35B / 3B | no disponible | no disponible en la informacion | no disponible | Anunciado como próximo lanzamiento del repositorio, en preparación |
-| Qwen 3.8 27B | 27B | no disponible | no disponible en la informacion | no disponible | Anunciado como próximo lanzamiento del repositorio, en preparación |
+| TeamUNLa/LLMs-UNLa (índice) | 26B-35B según serie | No disponible | MIT | EXL3 | Hugging Face |
+| Ornith 1.5 35B A3B (base) | 35B totales, 3B activos | No disponible | No disponible | No disponible | Referenciado en el repo |
+| Qwen 3.8 27B (base) | 27B densos | No disponible | No disponible | No disponible | Referenciado en el repo |
+| Gemma 4 26B A4B StyleTune V2 (base) | 26B totales, 4B activos | No disponible | No disponible | No disponible | Referenciado en el repo |
 
 ## Limitaciones y advertencias
 
-- El repositorio es un índice: no contiene pesos propios ni una ficha técnica completa del modelo base; los datos de arquitectura, contexto y entrenamiento deben consultarse en los repositorios de cada variante y en la model card original de Ornith-1.5-35B-A3B.
-- No se han publicado benchmarks, por lo que no es posible verificar la calidad del modelo frente a alternativas.
-- El estado del proyecto es incipiente: 0 descargas y 0 likes en el momento de la consulta, y dos de las seis variantes anunciadas (6,20 y 8,00 bpw) aún no están subidas.
-- El formato EXL3 limita el despliegue a motores compatibles con ExLlamaV3; no se indica soporte para llama.cpp, Ollama, vLLM o TGI en esta información.
-- La licencia MIT se declara en el repositorio índice, pero conviene verificar la licencia del modelo base Ornith-1.5-35B-A3B y de Qwen 3.5 35B antes de un uso comercial.
-- Solo se declaran los idiomas español e inglés; no hay información sobre calidad en otros idiomas.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- La fecha de creación del repositorio (2026-11-24) y las referencias a versiones como Qwen 3.5, 3.6 y 3.8 o Gemma 4 no pueden verificarse con la información disponible; trátese como datos declarados por el autor.
+- El repositorio es un índice, no un modelo único: las capacidades y licencias reales dependen de cada modelo base enlazado.
+- No se documentan sesgos conocidos ni tasas de alucinación.
+- La longitud de contexto no está especificada.
+- El soporte de idiomas se limita a español e inglés según las etiquetas.
+- La licencia MIT del repositorio no garantiza que los modelos base enlazados tengan la misma licencia; debe verificarse en cada repositorio de destino.
+- Las variantes Qwen 3.8 27B están marcadas como "descensurado", lo que implica ausencia de filtros de seguridad y mayor riesgo de contenido inapropiado en producción.
+- El formato EXL3 requiere ExLlamaV3; no es compatible con otros runners sin conversión.
+- Las cuantizaciones de bajo bpw (3,04-3,42 bpw) pueden degradar la calidad respecto a los pesos originales.
+- No hay benchmarks publicados que respalden el rendimiento de las variantes cuantizadas.
 
 ## Enlaces
 
-- Repositorio índice en Hugging Face: https://huggingface.co/TeamUNLa/LLMs-UNLa
-- Variante 3,20 bpw: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-3.2bpw-hb8-vb4-mb4
-- Variante 3,51 bpw: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-3.51bpw-hb8-vb4-mb4
-- Variante 4,09 bpw: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-4.09bpw-hb8-mb6
-- Variante 5,00 bpw: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-5bpw-hb16-mb6
-- Variante 6,20 bpw (no subida aún): https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-6.2bpw-hb16-mb8
-- Variante 8,00 bpw (no subida aún): https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-8bpw-hb16-mb8-hq2
-- TabbyAPI (servidor compatible con la API de OpenAI para ExLlamaV3): https://github.com/theroyallab/tabbyAPI
+- Repositorio principal: https://huggingface.co/TeamUNLa/LLMs-UNLa
+- Ornith-1.5-35B-A3B-exl3-3.2bpw-hb8-vb4-mb4: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-3.2bpw-hb8-vb4-mb4
+- Ornith-1.5-35B-A3B-exl3-3.51bpw-hb8-vb4-mb4: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-3.51bpw-hb8-vb4-mb4
+- Ornith-1.5-35B-A3B-exl3-4.09bpw-hb8-mb6: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-4.09bpw-hb8-mb6
+- Ornith-1.5-35B-A3B-exl3-5bpw-hb16-mb6: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-5bpw-hb16-mb6
+- Ornith-1.5-35B-A3B-exl3-6.2bpw-hb16-mb8: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-6.2bpw-hb16-mb8
+- Ornith-1.5-35B-A3B-exl3-8bpw-hb16-mb8-hq2: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-8bpw-hb16-mb8-hq2
+- Ornith-1.5-35B-A3B-DFlash-exl3-6bpw: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-DFlash-exl3-6bpw
+- Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-exl3-3.42bpw-hb4: https://huggingface.co/TeamUNLa/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-exl3-3.42bpw-hb4
+- Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-exl3-4bpw-hb8: https://huggingface.co/TeamUNLa/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-exl3-4bpw-hb8
+- Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-exl3-4.48bpw-hb8: https://huggingface.co/TeamUNLa/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-exl3-4.48bpw-hb8
+- Gemma-4-26B-A4B-StyleTune-V2-exl3-3.04bpw-hb8: https://huggingface.co/TeamUNLa/Gemma-4-26B-A4B-StyleTune-V2-exl3-3.04bpw-hb8
+- Gemma-4-26B-A4B-StyleTune-V2-exl3-3.41bpw-hb8: https://huggingface.co/TeamUNLa/Gemma-4-26B-A4B-StyleTune-V2-exl3-3.41bpw-hb8
+- Gemma-4-26B-A4B-StyleTune-V2-exl3-4.15bpw-hb8: https://huggingface.co/TeamUNLa/Gemma-4-26B-A4B-StyleTune-V2-exl3-4.15bpw-hb8
+- Gemma-4-26B-A4B-StyleTune-V2-exl3-5.08bpw-hb8: https://huggingface.co/TeamUNLa/Gemma-4-26B-A4B-StyleTune-V2-exl3-5.08bpw-hb8
+- Gemma-4-26B-A4B-StyleTune-V2-exl3-6.17bpw-hb16: https://huggingface.co/TeamUNLa/Gemma-4-26B-A4B-StyleTune-V2-exl3-6.17bpw-hb16

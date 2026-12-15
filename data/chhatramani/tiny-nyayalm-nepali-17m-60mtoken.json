@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "chhatramani/tiny-nyayalm-nepali-17m-60mtoken",
+  "slug": "chhatramani-tiny-nyayalm-nepali-17m-60mtoken",
+  "author": "chhatramani",
+  "url": "https://huggingface.co/chhatramani/tiny-nyayalm-nepali-17m-60mtoken",
+  "created_at": "2026-12-15T13:44:52.000Z",
+  "updated_at": "2026-12-15T13:57:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ne"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "nepali",
+    "causal-lm",
+    "small-language-model",
+    "legal",
+    "nyayalm",
+    "text-generation",
+    "conversational",
+    "ne",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 19472640,
+  "parameters_human": "19.5M",
+  "storage_bytes": 78007233,
+  "storage_human": "78 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

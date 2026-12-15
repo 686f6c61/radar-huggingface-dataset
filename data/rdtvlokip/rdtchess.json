@@ -55,6 +55,48 @@
   "renamed_at": null,
   "benchmarks": [
     {
+      "task": "Paired duels against RDTChess2, no tree search",
+      "dataset": "4000 openings kept untouched until the model was fixed (12000-15999), 8000 games, one training run",
+      "metric": "Score vs RDTChess2",
+      "value": 63.96
+    },
+    {
+      "task": "Games against Maia-3 (23M), 1900 setting, no search either side",
+      "dataset": "1000 games, both colours",
+      "metric": "Score vs Maia-3 1900",
+      "value": 51.2
+    },
+    {
+      "task": "Tactical puzzle solving, whole solution",
+      "dataset": "Lichess puzzle database, 5000 puzzles (1000 per rating band)",
+      "metric": "Entire solution line",
+      "value": 46.52
+    },
+    {
+      "task": "Tactical puzzle solving, single forward pass, no search",
+      "dataset": "Lichess puzzle database, 23845 puzzles sampled by solution length x rating band, one seed (123)",
+      "metric": "First move of the solution",
+      "value": 61.5
+    },
+    {
+      "task": "Tactical puzzle solving, single forward pass, no search",
+      "dataset": "Lichess puzzle database, 23845 puzzles sampled by solution length x rating band, one seed (123)",
+      "metric": "Entire solution line",
+      "value": 42.5
+    },
+    {
+      "task": "Game play against an alpha-beta minimax",
+      "dataset": "300 games, seed 4242, 300-move cap, one training seed (123)",
+      "metric": "Score vs minimax depth 2",
+      "value": 60.8
+    },
+    {
+      "task": "Full round-robin against 13 other checkpoints, no search either side",
+      "dataset": "91 pairs, 27300 games, one training seed (123)",
+      "metric": "Stages ahead of the plain architecture (aggregate score)",
+      "value": 7
+    },
+    {
       "task": "Human move prediction (behavioural cloning)",
       "dataset": "Lichess July 2026 standard games, both players 1800+ Elo, held-out split",
       "metric": "Top-1 move agreement",

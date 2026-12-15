@@ -2,100 +2,99 @@
 
 ## Resumen
 
-KoCocoa-rsLoRA es un adaptador LoRA de rango estabilizado (rsLoRA) desarrollado por el usuario darkdarkcocoa para el modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token. El adaptador no es un modelo independiente: se trata de un fichero PEFT de 17.313.792 parámetros (33,05 MB en formato GGUF F16) que se acopla sobre el modelo base para especializarlo en coreano e inglés.
+Qwen4-35B-A3B-KoCocoa-rsLoRA es un adaptador rsLoRA de bajo rango publicado por el usuario darkdarkcocoa sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo MoE híbrido de 35B parámetros totales y 3B activos. El adaptador está especializado en coreano e inglés (KO + EN) y su objetivo principal es eliminar la fuga de scripts no coreanos (hanzi chino, kana japonés, cirílico, etc.) durante la generación en coreano, un problema que afecta al modelo base en el 48,8 % de los prompts de KoMT-Bench.
 
-El problema que aborda es la contaminación de escritura cruzada en la generación en coreano: según el autor, el modelo base filtra caracteres Hanzi, Kana, cirílico y otras escrituras en el 48,8 % de las respuestas a KoMT-Bench, además de producir empalmes de inglés a mitad de palabra. El adaptador aplica una penalización de pureza enmascarada exclusivamente a posiciones objetivo en Hangul, reduciendo la fuga al 1,2 % sin degradar inglés, código, JSON ni tool calling.
+El adaptador se distribuye como fichero rsLoRA de 33,05 MB en formato GGUF F16 y en formato PEFT de PyTorch, y se puede aplicar sobre cualquier cuantización del modelo base (Q4_K_M, Q6_K, Q8_0, IQ3_XXS, etc.) sin necesidad de descargar de nuevo el modelo completo ni de apilar LoRAs adicionales. La especialización se aplica enmascarando la penalización de pureza únicamente en posiciones objetivo en hangul, de modo que las tareas en inglés, código, JSON y tool calling no sufren degradación.
 
-Es relevante para equipos que despliegan Qwen4-35B-A3B en productos bilingües coreano-inglés y necesitan eliminar la fuga de escrituras sin reentrenar el modelo completo ni apilar múltiples LoRA auxiliares. Se distribuye bajo licencia Apache 2.0 en formatos GGUF y PyTorch PEFT.
+El modelo es relevante para desarrolladores que despliegan Qwen4-35B-A3B en entornos coreano-inglés y necesitan generación limpia en coreano sin sacrificar capacidades de razonamiento, código o agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador rsLoRA (PEFT) sobre transformer MoE híbrido Qwen4-35B-A3B |
-| Parametros totales | 17.313.792 (adaptador); el modelo base declara 35B-A3B |
-| Parametros activos | 3B en el modelo base (MoE); no aplica al adaptador |
-| Longitud de contexto | no disponible (heredada del modelo base) |
-| Tipos de cuantizacion | GGUF F16 (adaptador de 33,05 MB); compatible con bases Q4_K_M, Q6_K, Q8_0, IQ3_XXS |
-| Idiomas soportados | ko, en |
+| Arquitectura | Adaptador rsLoRA (PEFT) sobre modelo base MoE híbrido Qwen4-35B-A3B |
+| Parametros totales | No disponible para el adaptador; el modelo base declara 35B (A3B = 3B activos) |
+| Parametros activos | No disponible para el adaptador; 3B activos en el modelo base |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF F16 (adaptador de 33,05 MB); compatible con cuantizaciones del base Q4_K_M, Q6_K, Q8_0, IQ3_XXS |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT) y GGUF (F16, bit-exact) |
+| Formato de pesos | PEFT safetensors y GGUF F16 (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea rsLoRA (rank-stabilized LoRA), una variante de LoRA que escala el factor de rango para estabilizar el entrenamiento en rangos mayores. Se aplica sobre Qwen4-35B-A3B, un modelo base de arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos. El adaptador añade 17.313.792 parámetros entrenables y se distribuye como fichero PEFT independiente que se acopla en tiempo de inferencia, sin necesidad de fusionar pesos ni descargar de nuevo el modelo completo.
+El adaptador utiliza rsLoRA (rank-stabilized LoRA) aplicado sobre el modelo base Qwen/Qwen4-35B-A3B, que es un transformer MoE híbrido con 35B parámetros totales y 3B activos. El adaptador pesa 33,05 MB en GGUF F16 y se distribuye también en formato PEFT para transformers y vLLM.
 
-La innovación técnica central es la penalización de pureza enmascarada a posiciones Hangul: durante el entrenamiento se suprimen 92.984 tokens de escrituras no coreanas ni inglesas (Hanzi, Kana, cirílico, árabe, tailandés, devanagari) únicamente en posiciones objetivo en Hangul, lo que reduce la masa de probabilidad extranjera un 92,4 % en validación coreana retenida. El autor declara que la penalización no afecta a posiciones en inglés o código, por lo que la degradación en esas tareas es nula. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
+El entrenamiento se centra en la pureza lingüística en coreano: se suprime la probabilidad de 92.984 tokens foráneos no KO/EN (hanzi chino, kana japonés, cirílico, árabe, tailandés, devanagari, etc.) estrictamente en posiciones objetivo en hangul, lo que reduce un 92,4 % la masa de probabilidad foránea en validación coreana retenida. La penalización se enmascara solo en objetivos hangul, de modo que las tareas en inglés, código, JSON y tool calling reciben distorsión cero (gradiente de pureza 0,00000 en EN/Code). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en coreano e inglés con supresión de fuga de escrituras no latinas ni Hangul (1,2 % de fuga en KoMT-Bench completo).
-- Comprensión lectora en coreano: 92,00 % de accuracy en Belebele coreano fuera de distribución.
-- QA extractiva en coreano: 84,00 % EM y 93,70 F1 en KorQuAD 1.0.
-- Traducción inglés-coreano sin distorsión de pureza declarada.
-- Generación de código Python y esquemas JSON sin degradación declarada (0.00000 de gradiente de pureza en EN/código).
-- Tool calling nativo con sintaxis `<tool_call>` y llamadas paralelas, declarado al 100 % de retención.
-- Razonamiento en modos low, high y xhigh, declarado al 100 % de retención.
-- Compatibilidad con bases no censuradas o abliterated (dealignai, Heretic) sin reintroducir rechazos.
+- Generación de texto en coreano e inglés con pureza de script: tasa de coreano limpio del 98,8 % en KoMT-Bench (1,2 % de fuga, 0,70/10k) y 0 empalmes rotos.
+- Comprensión lectora en coreano: 92,0 % de accuracy en Belebele coreano (OOD, n=300).
+- QA extractiva en coreano: 84,0 % Exact Match y 93,7 Char F1 en KorQuAD 1.0 dev (n=300, eval_overlap=0).
+- Razonamiento en múltiples niveles (low/high/xhigh) sin degradación por la penalización de pureza.
+- Generación de código Python con ejecución en vivo, sin degradación.
+- Soporte de tool calling nativo con sintaxis `<tool_call>` y llamadas paralelas, sin degradación.
+- Traducción EN→KO sin degradación.
+- Salida en JSON y esquemas estructurados sin degradación.
+- Compatible con modo refusal-neutral y uncensored-compatible según los tags del autor.
+- Capacidades multilingües limitadas a KO + EN; el adaptador suprime scripts no KO/EN en posiciones hangul.
 
 ## Casos de uso
 
-- Atención al cliente en coreano: el adaptador elimina la aparición de Hanzi o Kana en respuestas generadas, lo que evita respuestas incoherentes o con caracteres ilegibles para usuarios coreanos en conversaciones multi-turno.
-- Asistentes bilingües coreano-inglés: al mantener el rendimiento en inglés y en traducción EN-KO, permite un único despliegue para soporte en ambos idiomas sin apilar LoRA adicionales.
-- Generación de código en producción: la retención del 100 % en Python y JSON permite integrar el modelo en pipelines de CI/CD y en herramientas de autocompletado sin que la especialización coreana interfiera.
-- Agentes con tool calling: la compatibilidad declarada con llamadas paralelas `<tool_call>` lo hace apto para orquestadores de agentes que necesiten razonamiento multi-paso en coreano e inglés.
-- Extracción de información de documentos coreanos: con 84 % EM en KorQuAD, es adecuado para pipelines de QA extractiva sobre corpus coreanos (contratos, informes, normativa).
-- Despliegue en hardware limitado: el adaptador de 33,05 MB se acopla sobre bases cuantizadas IQ3_XXS (~14 GB de VRAM), lo que permite servir el modelo en una única GPU de gama alta de consumo.
-- Moderación y análisis de contenido en coreano: la neutralidad ante rechazos permite clasificar o resumir contenido sensible sin respuestas de evasión.
+- Atención al cliente en coreano: el adaptador elimina la fuga de hanzi y kana en respuestas coreanas, lo que mejora la percepción de calidad en conversaciones multi-turno con usuarios coreanos; se aplica sobre cualquier cuantización del base sin reentrenar.
+- Generación de código en producción: al no degradar código, JSON ni tool calling (gradiente de pureza 0,00000 en EN/Code), el adaptador se puede integrar en pipelines de CI/CD que ya usen Qwen4-35B-A3B sin cambios en las herramientas.
+- Agentes multi-paso con tool calling: el soporte de llamadas paralelas `<tool_call>` y razonamiento en niveles low/high/xhigh se mantiene intacto, lo que permite desplegar agentes que operen en coreano e inglés con la misma fiabilidad que el base.
+- Sistemas de QA extractiva en coreano: con 84,0 % EM y 93,7 Char F1 en KorQuAD 1.0, es adecuado para motores de búsqueda de respuestas sobre documentación coreana.
+- Evaluación de comprensión lectora en coreano: el 92,0 % en Belebele (OOD) lo hace útil como componente de sistemas de evaluación o tutoría en coreano.
+- Traducción EN→KO: al mantener el rendimiento de traducción sin degradación, se puede usar en pipelines de localización de contenido técnico del inglés al coreano.
+- Despliegue en local con llama.cpp, LM Studio o KoboldCpp: el adaptador GGUF F16 de 33,05 MB se aplica con `--lora` sobre cuantizaciones Q4_K_M, Q6_K o Q8_0 sin descargar de nuevo el modelo completo.
+- Despliegue en servidor con vLLM o transformers: la versión PEFT permite cargar el adaptador sobre el base en entornos de inferencia de alto rendimiento.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados):
 
-| Benchmark | Metrica | KoCocoa-rsLoRA | Base (stock) | LPFchan |
-|---|---|---|---|---|
-| Belebele coreano (OOD, n=300) | Accuracy | 92,00 % | 81,00 % | 81,67 % |
-| KorQuAD 1.0 dev (n=300) | Exact Match | 84,00 % | 61,67 % | no disponible |
-| KorQuAD 1.0 dev (n=300) | Char F1 | 93,70 | no disponible | no disponible |
-| KoMT-Bench completo (n=80) | Clean Korean Rate | 98,8 % (1,2 % fuga) | 48,8 % fuga | 3,8 % fuga (con LangLock-KO) |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Comprensión lectora coreana y pureza | Belebele (kor_Hang, Pure OOD, n=300, test) | Accuracy (OOD) | 92,0 |
+| QA extractiva coreana | KorQuAD 1.0 dev (n=300, eval_overlap=0, validation) | Exact Match | 84,0 |
+| QA extractiva coreana | KorQuAD 1.0 dev (n=300, eval_overlap=0, validation) | Char F1 | 93,7 |
+| Pureza de generación en coreano | KoMT-Bench completo (n=80, kr_pure=off) | Clean Korean Rate | 98,8 (1,2 % fuga, 0,70/10k) |
 
-El autor declara además una retención del 100 % en razonamiento (low/high/xhigh), código Python ejecutado en vivo, tool calling paralelo y traducción EN-KO.
+El autor declara además una reducción del 92,4 % de masa de probabilidad foránea en validación coreana retenida, y compara el resultado de pureza (1,2 %) con el apilado de dos LoRAs (LPFchan + LangLock-KO) que obtiene 3,8 % / 2,06/10k. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador añade solo 33,05 MB; el requisito real lo marca el modelo base. Con cuantización IQ3_XXS (GSQ-RCO) se declaran ~14 GB de VRAM.
-- GPU recomendadas: A100 40/80 GB o H100 para precisión completa del base; RTX 4090 (24 GB) viable con cuantizaciones IQ3_XXS o Q4_K_M.
-- Cabe en GPU de consumo: sí, con cuantizaciones de 3-4 bits en tarjetas de 16-24 GB (RTX 4080, 4090, RTX 3090).
-- Opciones de despliegue: llama.cpp, LM Studio, KoboldCpp (ruta GGUF); transformers y vLLM (ruta PEFT/PyTorch).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El adaptador en sí ocupa 33,05 MB en GGUF F16, por lo que su huella de VRAM adicional es despreciable.
+- La VRAM necesaria la determina el modelo base Qwen4-35B-A3B según la cuantización elegida; el autor menciona IQ3_XXS con aproximadamente 14 GB de VRAM.
+- GPU recomendadas: no disponibles de forma explícita; para el base de 35B en cuantizaciones altas se requiere hardware de gama alta (A100, H100, RTX 4090 con cuantización agresiva).
+- Cabe en GPU de consumo solo con cuantizaciones bajas como IQ3_XXS (~14 GB), según el dato del autor.
+- Opciones de despliegue: llama.cpp, LM Studio, KoboldCpp (formato GGUF con `--lora`), transformers y vLLM (formato PEFT).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento coreano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KoCocoa-rsLoRA (este) | 17,3 M (adaptador) | no disponible | Pureza KO+EN | Apache 2.0 | PEFT + GGUF |
-| LPFchan | no disponible | no disponible | Pureza coreana | no disponible | LoRA |
-| LangLock-KO | no disponible | no disponible | Pureza coreana | no disponible | LoRA |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Multilingüe general | Apache 2.0 | safetensors, GGUF |
-
-El autor compara principalmente contra el modelo base y contra la combinación LPFchan + LangLock-KO, sobre la que declara una mejora de fuga del 3,8 % al 1,2 %. No se dispone de datos de benchmarks de alternativas independientes en la información proporcionada.
+| Qwen4-35B-A3B-KoCocoa-rsLoRA | Adaptador sobre 35B-A3B | No disponible | Belebele 92,0 %; KoMT 98,8 % limpio | Apache 2.0 | Hugging Face, GGUF y PEFT |
+| Qwen4-35B-A3B (base) | 35B-A3B | No disponible | Belebele 81,0 %; 48,8 % de prompts con fuga en KoMT-Bench | Apache 2.0 | Hugging Face |
+| LPFchan + LangLock-KO (apilado) | Adaptadores sobre base | No disponible | KoMT 3,8 % fuga / 2,06/10k | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y figuran como no verificados (`verified: false`); no han pasado una evaluación independiente.
-- El adaptador solo cubre coreano e inglés: no mejora ni está diseñado para otros idiomas, y podría degradar el rendimiento en lenguas distintas si se usa como sustituto del base multilingüe.
-- La longitud de contexto efectiva depende del modelo base y no se especifica en la información disponible.
-- Riesgo de alucinación inherente al modelo base; el adaptador no lo mitiga.
-- Aunque se declara neutral ante rechazos, no se especifican evaluaciones de sesgo ni de seguridad; conviene auditar antes de uso en producción.
-- La licencia Apache 2.0 cubre el adaptador, pero el uso comercial está sujeto también a la licencia y condiciones del modelo base Qwen4-35B-A3B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación de la comunidad.
-- Compatibilidad declarada con bases cuantizadas y abliterated, pero no se detallan pruebas exhaustivas para todas las combinaciones.
+- Los benchmarks son declarados por el autor y no están verificados (`verified: false` en el model-index).
+- El adaptador está especializado en coreano e inglés; suprime scripts no KO/EN en posiciones hangul, lo que puede afectar a casos que requieran mezclar coreano con otros scripts de forma deliberada.
+- No se dispone de datos sobre sesgos conocidos, riesgo de alucinación ni límites de contexto del modelo base en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen/Qwen4-35B-A3B deben verificarse por separado.
+- El recuento de parámetros del adaptador no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El adaptador se distribuye como LoRA; requiere cargar el modelo base por separado, lo que implica los requisitos de hardware del base.
+- La compatibilidad con cuantizaciones concretas del base (Q4_K_M, Q6_K, Q8_0, IQ3_XXS) se declara en la model card, pero no se aportan métricas de degradación por cuantización.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/darkdarkcocoa/Qwen4-35B-A3B-KoCocoa-rsLoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Base cuantizada GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Dataset Belebele: https://huggingface.co/datasets/facebook/belebele
-- Dataset KorQuAD 1.0: https://huggingface.co/datasets/squad_kor_v1
+- Repositorio GitHub (código y conversor GGUF): https://github.com/darkdarkcocoa/Qwen4-35B-A3B-KoCocoa-rsLoRA
 - Licencia: https://huggingface.co/darkdarkcocoa/Qwen4-35B-A3B-KoCocoa-rsLoRA/blob/main/LICENSE
+- GGUF GSQ-RCO del base mencionado en la model card: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (referencia citada por el autor, sin URL directa en la información disponible)

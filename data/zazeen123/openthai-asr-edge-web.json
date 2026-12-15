@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "zazeen123/openthai-asr-edge-web",
+  "slug": "zazeen123-openthai-asr-edge-web",
+  "author": "zazeen123",
+  "url": "https://huggingface.co/zazeen123/openthai-asr-edge-web",
+  "created_at": "2026-12-15T14:26:30.000Z",
+  "updated_at": "2026-12-15T14:26:37.000Z",
+  "license": "openthai-community-license-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnxruntime",
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "automatic-speech-recognition",
+    "thai",
+    "onnxruntime-web",
+    "browser",
+    "ctc",
+    "n-gram-lm",
+    "th",
+    "base_model:iapp/OpenThai2.1-ASR-Edge-20261205",
+    "base_model:quantized:iapp/OpenThai2.1-ASR-Edge-20261205",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 146233716,
+  "storage_human": "146 MB",
+  "context_length": null,
+  "base_model": "iapp/OpenThai2.1-ASR-Edge-20261205",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

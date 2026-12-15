@@ -5,10 +5,10 @@
   "author": "massivetexts",
   "url": "https://huggingface.co/massivetexts/ocsai-1-t5-small",
   "created_at": "2026-12-14T20:53:53.000Z",
-  "updated_at": "2026-12-14T20:54:27.000Z",
+  "updated_at": "2026-12-14T21:06:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "text-classification",
+  "pipeline_tag": "other",
   "library": "transformers.js",
   "languages": [
     "en"
@@ -19,7 +19,7 @@
     "ocsai-regressor",
     "creativity-scoring",
     "regression",
-    "text-classification",
+    "other",
     "en",
     "base_model:google-t5/t5-small",
     "base_model:quantized:google-t5/t5-small",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

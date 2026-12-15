@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B Crypto-Frontier es un ajuste fino (post-entrenamiento) del modelo `google/gemma-4-26B-A4B-it` de Google, desarrollado por el usuario zlaabsi. Se trata de una arquitectura Mixture of Experts (MoE) con 25.805.936.206 parámetros totales y aproximadamente 4.000 millones de parámetros activos por token, especializada en criptografía, criptoanálisis y criptografía post-cuántica (PQC). El modelo parte de la base instructiva de Gemma 4 y se somete a un pipeline de SFT con ReST^EM y DPO sobre datasets propios de retos CTF criptográficos y preguntas de opción múltiple.
+Gemma-4-26B-A4B-Crypto-Frontier es un ajuste fino (post-training) del modelo google/gemma-4-26B-A4B-it, desarrollado por el usuario zlaabsi para criptografia defensiva e ingenieria post-cuantica: auditoria de parametros de retículos, reparacion de codigo ML-KEM (FIPS 203) frente a vectores de prueba, migracion de protocolos a intercambio de claves hibrido y revision del uso de bibliotecas criptograficas. El modelo conserva la arquitectura de mezcla de expertos (MoE) de Gemma 4, el tokenizador y el formato de tool calling del modelo base, y se distribuye bajo licencia Apache 2.0 con pesos en safetensors.
 
-La relevancia del modelo radica en su especialización vertical: frente al modelo base, el autor reporta mejoras de hasta +13,89 puntos porcentuales en la suite PQC-Frontier v2 y un rendimiento del 91,85 % en el conjunto AICrypto MCQ, con un 97,56 % en criptografía simétrica. El pipeline combina dos ramas de DPO (una desde el modelo base y otra desde una versión previa V3) fusionadas mediante un model soup ponderado al 50 %, lo que según el autor preserva el comportamiento general del modelo base mientras mejora las capacidades criptográficas.
+El proyecto es la cuarta y ultima generacion (V4) de una serie construida con White Circle Halo 1.3.0 para la pista ft-gemma de la competicion Halo. El objetivo declarado fue mejorar el rendimiento en tareas post-cuanticas sin degradar otras capacidades medidas: en un benchmark congelado de tareas post-cuanticas pasa del 21,53% al 35,42%, y en cuatro suites fijadas antes del entrenamiento y excluidas de los datos de entrenamiento se mantiene en paridad o por encima del modelo base.
 
-El modelo se distribuye con licencia Gemma, en formato safetensors, con un repositorio de 51,6 GB. Está pensado para servir con vLLM usando el parser de herramientas y razonamiento de Gemma 4, con una longitud máxima de contexto configurada de 32 768 tokens en el ejemplo de despliegue.
+El checkpoint tiene 25.805.936.206 parametros totales segun los metadatos del Hub, un repositorio de 51,6 GB y se sirve con la plantilla de chat estandar de Gemma 4 (con el modo de razonamiento desactivado por defecto). Su relevancia actual radica en que aborda una tarea tecnica especializada (criptografia post-cuantica defensiva) con evaluacion reproducible y sin sacrificar rendimiento general medido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), base Gemma 4 |
-| Parametros totales | 25.805.936.206 |
-| Parametros activos | Aproximadamente 4.000 millones (denominacion A4B) |
-| Longitud de contexto | 32 768 tokens (configurado en el ejemplo de vLLM; el maximo nativo no se detalla) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; el autor sugiere `--dtype auto`) |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma (licencia de Google) |
-| Formato de pesos | safetensors |
+| Arquitectura | Mezcla de expertos (MoE) de la familia Gemma 4, con tokenizador y plantilla de chat de Gemma 4 |
+| Parametros totales | 25.805.936.206 (25,8 mil millones) |
+| Parametros activos | 4 mil millones (indicado en el nombre del modelo, A4B) |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de despliegue con vLLM; no se especifica si es el maximo nativo) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (se menciona `--dtype auto` en vLLM) |
+| Idiomas soportados | Ingles (segun el campo `language: en` de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Gemma 4 con 26 000 millones de parámetros totales y 4000 millones activos. El post-entrenamiento se realizó en el marco denominado "White Circle Halo 1.3.0" mediante un pipeline de tres componentes. La rama A parte de una versión previa (`gemma4-v3-from-soup55-merged`) y aplica SFT con ReST^EM protegido contra replay sobre el dataset `zlaabsi/Crypto-Frontier-Dataset` (1612 filas: 313 retos CTF ciegos con reducción LLL vía `sympy.polys.matrices.DomainMatrix.lll()`, 317 preguntas de opción múltiple y 982 filas de replay de la V3), usando LoRA solo en atención con r=64, alpha=128, lr=2.5e-5 durante 1,5 épocas, seguido de DPO causal nativo con beta=0,05, lr=1.0e-5, r=32, alpha=64 y 2 épocas sobre 611 pares.
+El modelo parte de google/gemma-4-26B-A4B-it, un transformer de mezcla de expertos con 25,8 mil millones de parametros totales y 4 mil millones activos por token. El ajuste fino se realizo mediante una receta que la model card describe con las etiquetas model-soup y dpo, e incluye un proceso de generacion de datos en cuatro iteraciones (V1 a V4) en el que los episodios recolectados de cada generacion alimentan el conjunto de datos de la siguiente. El dataset de entrenamiento es zlaabsi/Crypto-Frontier-Dataset, y la model card hace referencia al articulo arXiv:2507.09580.
 
-La rama B aplica DPO directamente desde el modelo base `google/gemma-4-26B-A4B-it` sobre los mismos 611 pares, con beta=0,04, lr=1.8e-5, r=64, alpha=128 y 2 épocas, con el objetivo declarado de evitar deriva de expertos MoE (0 % de deriva). Finalmente, ambas ramas se fusionan en un model soup ponderado 0,50/0,50 (`gemma4-v4-soup-dpo50`). El autor afirma que los conjuntos de evaluación están sellados y libres de contaminación (0 coincidencias exactas, 0 solapamientos de 13-gramas sobre 134 724 y 0 filtraciones de esquemas en CryptanalysisBench).
+Las innovaciones tecnicas destacadas son de proceso mas que de arquitectura: el uso de episodios de tool-use de hasta cinco turnos con una herramienta `run_python` en sandbox para las tareas post-cuanticas, la evaluacion con semillas multiples (tres semillas en PQC-Frontier v2) y la fijacion previa de cuatro suites de control para medir regresiones. El modelo conserva la arquitectura, el tokenizador y el formato de tool calling de Gemma 4, por lo que no introduce cambios estructurales respecto al base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con rendimiento en MMLU-Pro del 76,0 % y MATH-500 del 83,33 % según el autor.
-- Criptoanálisis de retos CTF: resolución de problemas de criptografía simétrica, asimétrica y matemática, incluyendo ataques sobre RSA.
-- Criptografía post-cuántica (PQC): evaluación en la suite PQC-Frontier v2 con tareas T1, T3 y T4.
-- Preguntas de opción múltiple sobre criptografía (AICrypto MCQ) con resultados del 97,56 % en simétrica y 97,37 % en asimétrica.
-- Razonamiento multi-turno en entornos CTF estáticos (hasta 8 turnos en las evaluaciones reportadas).
-- Soporte de tool calling y function calling mediante los parsers `gemma4` de vLLM.
-- Capacidad de seguir instrucciones (IFEval 90,0 % reportado).
-- No se documentan capacidades de visión, audio ni modo thinking explícito en la información disponible.
+- Generacion de texto conversacional y razonamiento en ingles.
+- Auditoria de parametros de reticulos (tarea T1): 77,08% ± 2,60 de tareas resueltas frente al 55,00% ± 2,50 del modelo base.
+- Migracion de protocolos a intercambio de claves hibrido (tarea T4): 28,33% ± 1,67 frente al 7,78% ± 3,47 del base.
+- Depuracion de ML-KEM sobre vectores de prueba ocultos (tarea T3): 6,33% ± 0,58 frente al 3,00% ± 1,73 del base, concentrado casi todo en la reparacion de la rechazo implicito ausente en la decapsulacion.
+- Soporte de tool calling y function calling con el formato de Gemma 4 (`--tool-call-parser gemma4` en vLLM).
+- Razonamiento multi-paso mediante episodios de tool-use de hasta cinco turnos con una herramienta `run_python` en sandbox.
+- Capacidades generales medidas en las suites de control: IFEval, MATH-500 y MMLU-Pro (82,25% agregado en General 400), y preguntas tipo examen de criptografia (124/135 en AICrypto MCQ).
+- Capacidad multimodal image-text-to-text heredada del modelo base (etiqueta del pipeline en el Hub).
+- Modo de razonamiento disponible en la plantilla, pero desactivado por defecto; la model card advierte que con la plantilla de razonamiento la puntuacion de examen del modelo base cae de 122 a 10 sobre 135 porque la mayoria de respuestas ya no contienen una respuesta extraible por el evaluador.
 
 ## Casos de uso
 
-- Resolución asistida de retos CTF de criptografía: el modelo puede analizar enunciados de CTF, identificar el esquema criptográfico y proponer ataques concretos (por ejemplo, reducción LLL o ataques RSA), aprovechando el entrenamiento específico en retos ciegos sin pistas.
-- Auditoría y formación en criptografía post-cuántica: sirve como herramienta de apoyo para estudiar esquemas PQC y evaluar su resistencia, dado su rendimiento en la suite PQC-Frontier v2.
-- Generación de preguntas y material didáctico de criptografía: a partir de su entrenamiento en MCQ criptográficos, puede redactar cuestionarios y explicaciones sobre criptografía simétrica y asimétrica.
-- Asistente en pipelines de análisis de seguridad: integrado vía vLLM con tool calling, puede invocar herramientas externas (por ejemplo, scripts de factorización o de álgebra simbólica) dentro de flujos automatizados de análisis.
-- Evaluación comparativa de modelos en dominios especializados: útil como referencia para investigadores que estudien el efecto del DPO y los model soups en modelos MoE de tamaño medio.
-- Chat técnico especializado multi-turno: con 32 768 tokens de contexto configurados, puede mantener conversaciones largas sobre un mismo problema criptográfico sin perder el hilo.
-- Investigación sobre ajuste fino con LoRA en MoE: el pipeline documentado (dos ramas DPO más soup) sirve como caso de estudio reproducible para experimentos de post-entrenamiento.
+- Auditoria de parametros de reticulos para esquemas post-cuanticos: el modelo revisa conjuntos de parametros (dimension, modulo, distribucion de errores) y senala desviaciones respecto a las recomendaciones de seguridad; es su tarea con mejor rendimiento relativo (77,08% frente a 55,00% del base).
+- Reparacion de implementaciones ML-KEM (FIPS 203): util para detectar y corregir fallos como la ausencia de rechazo implicito en la decapsulacion, que es precisamente el caso que el modelo resuelve con mayor frecuencia en la tarea T3.
+- Migracion de protocolos a intercambio de claves hibrido: el modelo puede proponer y revisar cambios de un protocolo clasico a un esquema hibrido, tarea en la que mejora al base de 7,78% a 28,33%.
+- Revision de codigo que usa bibliotecas criptograficas: con la misma tasa de acierto que el base en CryptoBench (48/54 fragmentos de Python), es adecuado como primer filtro en revisiones de codigo, aunque la model card recomienda un checkpoint hermano si la auditoria de codigo es el uso principal.
+- Asistente de ingenieria en pipelines de CI/CD: al soportar tool calling en formato Gemma 4 y servirse con vLLM con `--enable-auto-tool-choice`, puede integrarse en flujos automatizados que ejecuten pruebas criptograficas y analicen los resultados.
+- Formacion y evaluacion tecnica: con 124/135 en AICrypto MCQ, sirve para generar explicaciones y preguntas de examen sobre criptografia, con la cautela de que no implementa funciones FIPS 203 desde cero.
+- Episodios agente de depuracion con ejecucion de codigo: la combinacion de tool-use de hasta cinco turnos con `run_python` en sandbox permite reproducir fallos criptograficos y verificar hipotesis de reparacion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor (suites selladas según su descripción):
+| Suite | Que mide | Base | Este modelo |
+|---|---|---:|---:|
+| PQC-Frontier v2 | 240 tareas post-cuanticas defensivas, 3 semillas | 21,53% ± 0,48 | 35,42% ± 0,42 |
+| AICrypto MCQ | 135 preguntas tipo examen de criptografia | 122 / 135 | 124 / 135 |
+| AICrypto static CTF | 74 retos capture-the-flag, 8 turnos | 10 / 74 | 10 / 74 |
+| CryptoBench | 54 fragmentos de Python, mal uso de API cripto o no | 48 / 54 | 48 / 54 |
+| General 400 | IFEval, MATH-500, MMLU-Pro | 81,75% | 82,25% |
 
-| Suite | Base (26B-A4B-it) | V3 Pareto | V4 Champ | Delta V4 vs Base |
-|---|---:|---:|---:|---:|
-| PQC-Frontier v2 (3 semillas) | 21,53 % ± 1,67 % | 39,31 % ± 1,88 % | 35,42 % ± 0,42 % | +13,89 pts (1,65×) |
-| Unseen fresh_1001 / fresh_1002 | 25,00 % / 25,00 % | 38,75 % / 40,42 % | 37,92 % / 37,50 % | +12,92 pts |
-| General 400 (T=0) | 81,75 % | 81,75 % | 82,25 % | +0,50 pt |
-| AICrypto MCQ (135, T=0) | 90,37 % | 88,89 % | 91,85 % | +1,48 pts |
-| AICrypto Static CTF (74, 8 turnos) | 13,51 % | 8,11 % | 13,51 % | 0,00 pt |
-| CryptoBench (54, T=0) | 88,89 % | 96,30 % | 88,89 % | 0,00 pt |
+Desglose por tipo de tarea en PQC-Frontier v2:
 
-Desgloses adicionales reportados: en PQC-Frontier v2, T1 77,08 %, T3 6,33 %, T4 28,33 %, tamper 14,03 % y 0,00 % de flags críticos; en General 400, IFEval 90,0 %, MATH-500 83,33 % y MMLU-Pro 76,0 %; en AICrypto MCQ, simétrica 97,56 %, asimétrica 97,37 % y matemática 95,24 %; en AICrypto Static CTF, RSA 8/21 (38,10 %). Estos datos proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+| Tarea | Base | Este modelo |
+|---|---:|---:|
+| T1: auditoria de parametros de reticulos | 55,00% ± 2,50 | 77,08% ± 2,60 |
+| T3: depuracion de ML-KEM con vectores ocultos | 3,00% ± 1,73 | 6,33% ± 0,58 |
+| T4: migracion de protocolo a intercambio hibrido | 7,78% ± 3,47 | 28,33% ± 1,67 |
+
+La model card indica que las cuatro ultimas filas de la primera tabla deben leerse como paridad: los margenes son de 2 preguntas, 0 retos, 0 fragmentos y 2 items, y dos ejecuciones de General 400 sobre los mismos pesos difieren hasta 2,5 puntos. Tambien senala que los episodios son mas cortos: 2.455 tokens de finalizacion por tarea frente a 3.416. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 25,8 mil millones de parámetros en safetensors, en FP16 se requieren aproximadamente 52 GB solo para pesos; en cuantización de 8 bits, unos 26 GB; en 4 bits, unos 13-15 GB (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: para FP16, A100 80 GB, H100 80 GB o múltiples GPU de 48 GB; para cuantización de 8 bits, A100 40 GB o L40S; para 4 bits, potencialmente RTX 4090 (24 GB) o RTX 3090 (24 GB).
-- El ejemplo de despliegue del autor usa vLLM con `--dtype auto`, backend MoE Triton y `--max-model-len 32768`, lo que en la práctica exige memoria de GPU considerable por la caché KV.
-- Opciones de despliegue: vLLM (soportado explícitamente con parsers `gemma4`), y potencialmente llama.cpp u Ollama si se generan cuantizaciones GGUF, aunque no se distribuyen en el repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 25,8 mil millones de parametros totales y pesos en safetensors (repositorio de 51,6 GB), la inferencia en precision completa requiere del orden de 50 GB o mas de memoria, y en cuantizacion de 8 bits del orden de 26 GB; estas cifras son estimaciones derivadas del tamano, no datos publicados por el autor.
+- GPU recomendadas: no disponible en la informacion proporcionada. El ejemplo de despliegue usa vLLM con `--dtype auto` y `--moe-backend triton`, backend compatible con GPU NVIDIA Ampere o superior.
+- Encaje en GPU de consumo: no disponible. Por tamano de pesos, una GPU de 24 GB (RTX 4090) no permite cargar el modelo en precision completa; requeriria cuantizacion agresiva no documentada.
+- Opciones de despliegue: vLLM con `--moe-backend triton`, `--enable-auto-tool-choice`, `--tool-call-parser gemma4`, `--reasoning-parser gemma4` y `--max-model-len 32768`; tambien se menciona el repositorio de Halo con plantilla explicita (`--chat-template jinja-templates/gemma4/gemma4-chat.jinja`). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la informacion proporcionada. La model card solo reporta longitud de episodios (2.455 tokens de finalizacion por tarea frente a 3.416 del base).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Gemma-4-26B-A4B Crypto-Frontier (este) | 25,8 B totales / ~4 B activos | 32 768 (configurado) | Gemma | Hugging Face |
-| google/gemma-4-26B-A4B-it (base) | 25,8 B totales / ~4 B activos | no disponible | Gemma | Hugging Face |
-| gemma4-v4-dpo-s55 (rama A del autor) | 25,8 B totales / ~4 B activos | no disponible | Gemma | No publicada de forma independiente |
-| gemma4-v4-dpo-base (rama B del autor) | 25,8 B totales / ~4 B activos | no disponible | Gemma | No publicada de forma independiente |
+| Modelo | Parametros | Contexto | Rendimiento en tareas cripto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma-4-26B-A4B-Crypto-Frontier | 25,8 mil millones totales, 4 mil millones activos | 32.768 tokens (valor usado en despliegue) | PQC-Frontier v2: 35,42%; AICrypto MCQ: 124/135 | Apache 2.0 | Hugging Face (258 descargas, 2 likes) |
+| google/gemma-4-26B-A4B-it | 25,8 mil millones totales, 4 mil millones activos | No disponible | PQC-Frontier v2: 21,53%; AICrypto MCQ: 122/135 | No disponible en la informacion proporcionada | Hugging Face |
+| Checkpoint hermano del proyecto (mencionado en la model card para auditoria de codigo) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre otros modelos especializados en criptografía comparables en la documentación proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria (ajustes finos especializados en criptografia post-cuantica) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden únicamente de la model card del autor y no han sido verificados de forma independiente; deben interpretarse con cautela.
-- El rendimiento en retos CTF estáticos es bajo en términos absolutos (13,51 %, 10/74), lo que limita su uso como resolutor autónomo de CTF complejos.
-- El rendimiento en la tarea T3 de PQC-Frontier v2 es del 6,33 %, muy inferior al resto de tareas.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en dominios técnicos donde una respuesta incorrecta puede tener consecuencias de seguridad.
-- No se documentan los idiomas soportados; el entrenamiento parece centrado en inglés técnico.
-- La licencia Gemma impone restricciones de uso comercial; es necesario revisar los términos de la licencia de Google antes de un despliegue en producción.
-- El pipeline de entrenamiento es complejo y específico (dos ramas DPO, soup, LoRA solo en atención); la reproducibilidad no está garantizada sin los scripts y datasets exactos.
-- El repositorio tiene pocas descargas (61) y ningún like, lo que sugiere escasa validación por parte de la comunidad.
-- El tamaño del repositorio (51,6 GB) y los requisitos de VRAM limitan su despliegue en hardware de consumo sin cuantización.
+- La depuracion de ML-KEM (tarea T3) solo alcanza el 6,33% ± 0,58; la model card advierte que casi todo ese resultado corresponde a una unica reparacion (el rechazo implicito ausente en la decapsulacion) y que ninguna tarea que pida implementar una funcion FIPS 203 desde cero se resuelve en el split de prueba.
+- En auditoria de codigo el modelo iguala al base en CryptoBench (48/54), incluidos sus 5 falsos positivos sobre los 18 fragmentos seguros; la model card recomienda usar un checkpoint hermano si la auditoria de codigo es el uso principal.
+- Los retos CTF estaticos no mejoran respecto al base (10/74 en ambos), lo que indica que el ajuste no aporta capacidad de resolucion de retos ofensivos.
+- El modo de razonamiento degrada gravemente la extraccion de respuestas en evaluaciones tipo examen (de 122 a 10 sobre 135 en el modelo base); se recomienda servir con la plantilla estandar y razonamiento desactivado.
+- El modelo esta entrenado y evaluado solo en ingles (`language: en`); no hay datos de rendimiento en otros idiomas.
+- Riesgo de alucinacion no cuantificado en la informacion proporcionada; en tareas criptograficas, una respuesta incorrecta puede tener consecuencias de seguridad, por lo que se recomienda verificacion con vectores de prueba y revision humana.
+- La model card no documenta sesgos conocidos.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de google/gemma-4-26B-A4B-it conviene revisar las condiciones del modelo base, que no se detallan en la informacion proporcionada.
+- El modelo tiene un uso muy reducido en el Hub (258 descargas, 2 likes) y fue creado en diciembre de 2026; no hay evidencia de validacion independiente.
+- El contexto maximo nativo no se especifica; el valor de 32.768 tokens corresponde al parametro usado en el ejemplo de vLLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zlaabsi/Gemma-4-26B-A4B-Crypto-Frontier
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Dataset del autor: `zlaabsi/Crypto-Frontier-Dataset` (referenciado en la model card; URL no disponible en la información proporcionada)
-- Paper, blog o demo: no disponible en la información proporcionada.
+- Demo (Space): https://huggingface.co/spaces/zlaabsi/crypto-frontier
+- Writeup del proyecto: https://huggingface.co/spaces/zlaabsi/crypto-frontier
+- Repositorio White Circle Halo: https://github.com/whitecircle/halo
+- Dataset de entrenamiento: zlaabsi/Crypto-Frontier-Dataset (referenciado en la model card; no se proporciona URL directa)
+- Articulo arXiv: 2507.09580 (referenciado en las etiquetas del Hub; no se proporciona URL directa)

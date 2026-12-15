@@ -5,7 +5,7 @@
   "author": "knoveleng",
   "url": "https://huggingface.co/knoveleng/ICAD",
   "created_at": "2026-12-13T11:48:07.000Z",
-  "updated_at": "2026-12-13T12:38:24.000Z",
+  "updated_at": "2026-12-15T07:34:10.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,6 +23,7 @@
     "dataset:knoveleng/metropt-tsad",
     "dataset:knoveleng/hai-tsad",
     "dataset:knoveleng/tep-tsad",
+    "arxiv:2612.20787",
     "license:mit",
     "region:us"
   ],

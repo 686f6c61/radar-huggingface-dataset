@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Shzmr/Talk2DINO-ViTG",
+  "slug": "shzmr-talk2dino-vitg",
+  "author": "Shzmr",
+  "url": "https://huggingface.co/Shzmr/Talk2DINO-ViTG",
+  "created_at": "2026-12-15T16:27:20.000Z",
+  "updated_at": "2026-12-15T16:37:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "talk2dino",
+    "dinov2",
+    "clip",
+    "open-vocabulary-segmentation",
+    "adapter",
+    "en",
+    "arxiv:2411.19331",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66576896,
+  "parameters_human": "66.6M",
+  "storage_bytes": 279025647,
+  "storage_human": "279 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

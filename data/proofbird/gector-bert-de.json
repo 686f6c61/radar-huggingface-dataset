@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 353,
+  "downloads_30d": 355,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Manhwadesu - Koleksi Manhwa Dewasa Terbaru",
+      "url": "https://manhwadessu.com/",
+      "snippet": "Cari bacaan manhwa dewasa terbaru di Manhwadesu. Pilihan judulnya terus bertambah dengan chapter bahasa Indonesia yang …Read more"
+    }
+  ]
 }

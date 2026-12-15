@@ -5,10 +5,10 @@
   "author": "sam-llm-dev",
   "url": "https://huggingface.co/sam-llm-dev/Llama-3.2-1B-SAM",
   "created_at": "2026-12-14T20:37:43.000Z",
-  "updated_at": "2026-12-14T20:45:23.000Z",
+  "updated_at": "2026-12-14T21:18:59.000Z",
   "license": "llama3.2",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [
     "en"
@@ -16,6 +16,8 @@
   "tags": [
     "transformers",
     "safetensors",
+    "llama",
+    "text-generation",
     "qlora",
     "education",
     "low-vram",
@@ -26,11 +28,12 @@
     "base_model:meta-llama/Llama-3.2-1B",
     "base_model:finetune:meta-llama/Llama-3.2-1B",
     "license:llama3.2",
+    "text-generation-inference",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

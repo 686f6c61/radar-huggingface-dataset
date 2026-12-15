@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-Uncensored-ROCmFP4-STRIX_LEAN-imatrix-GGUF",
   "created_at": "2026-09-16T22:35:34.000Z",
-  "updated_at": "2026-12-13T03:30:25.000Z",
+  "updated_at": "2026-12-14T17:38:23.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 892,
+  "downloads_30d": 1260,
   "trending_score": 0,
   "parameters": 448931056,
   "parameters_human": "448.9M",

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "genai-craft/aunvox-eot-small-ja",
+  "slug": "genai-craft-aunvox-eot-small-ja",
+  "author": "genai-craft",
+  "url": "https://huggingface.co/genai-craft/aunvox-eot-small-ja",
+  "created_at": "2026-12-15T13:13:28.000Z",
+  "updated_at": "2026-12-15T13:14:38.000Z",
+  "license": "aunvox-model-license-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "turn-taking",
+    "end-of-turn",
+    "dialogue",
+    "aunvox",
+    "text-classification",
+    "ja",
+    "base_model:google/gemma-4-E2B-it",
+    "base_model:finetune:google/gemma-4-E2B-it",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4647450147,
+  "parameters_human": "4.65B",
+  "storage_bytes": 3840480256,
+  "storage_human": "3.8 GB",
+  "context_length": 131072,
+  "base_model": "google/gemma-4-E2B-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

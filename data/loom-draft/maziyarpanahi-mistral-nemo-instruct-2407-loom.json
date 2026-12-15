@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/MaziyarPanahi-Mistral-Nemo-Instruct-2407-loom",
   "created_at": "2026-12-15T05:18:55.000Z",
-  "updated_at": "2026-12-15T05:18:55.000Z",
+  "updated_at": "2026-12-15T13:47:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "loom",
-    "loom-serve",
     "gguf",
     "strix-halo",
     "base_model:MaziyarPanahi/Mistral-Nemo-Instruct-2407-GGUF",

@@ -2,100 +2,93 @@
 
 ## Resumen
 
-`hdae/karume-sbv2-jvnv` es una distribución de síntesis de voz (text-to-speech) en japonés que empaqueta cuatro voces del modelo Style-Bert-VITS2 JP-Extra (`jvnv-F1-jp`, `jvnv-F2-jp`, `jvnv-M1-jp`, `jvnv-M2-jp`) en el formato contenedor `.krm` del runtime de inferencia WebGPU Karume. Lo publica el usuario `hdae` como conversión no oficial de los pesos originales de `litagin/style_bert_vits2_jvnv` y del codificador de texto `ku-nlp/deberta-v2-large-japanese-char-wwm`. No es un modelo entrenado desde cero: no hay reentrenamiento ni ajuste fino, solo conversión de formato y cuantización de los pesos.
+`hdae/karume-sbv2-jvnv` es una distribución de síntesis de voz (text-to-speech) en japonés que empaqueta las voces JP-Extra de Style-Bert-VITS2 del repositorio `litagin/style_bert_vits2_jvnv` (cuatro voces: F1, F2, M1 y M2) en el formato de contenedor `.krm` del runtime de inferencia WebGPU Karume. No es un modelo entrenado desde cero: es una conversión no oficial, con truncado y cuantización de pesos, pensada para ejecutar TTS directamente en el navegador, en Node (con una implementación de WebGPU) y en Deno.
 
-El problema que resuelve es la ejecución de TTS japonés de calidad dentro del navegador y en Deno sin dependencias nativas, aprovechando WebGPU. La cadena acústica se entrega como tres grafos fusionados: `text_encoder` (DeBERTa japonés a nivel de carácter), `front` (codificador de fonemas más predictores de duración) y `voice` (flow más decodificador HiFi-GAN). El estilo emocional y el hablante se resuelven en tiempo de ejecución mediante tablas de vectores de estilo y embeddings de hablante incluidas en el contenedor.
+La cadena acústica se distribuye como grafos fusionados: un `text_encoder` basado en el modelo japonés DeBERTa-v2-large-char-wwm de KU-NLP, un módulo `front` (encoder de fonemas y predictores de duración) y un módulo `voice` (flow + decodificador HiFi-GAN). El estilo y el hablante se resuelven en tiempo de ejecución mediante tablas (`style_vectors` y `speaker_embeddings`), lo que permite cambiar de voz sin recargar pesos.
 
-Es relevante para quienes necesitan TTS emocional japonés con licencia permisiva para uso comercial (CC BY-SA 4.0, sin cláusulas NonCommercial ni NoDerivatives) y despliegue ligero en cliente. El repositorio ocupa 4,6 GB e incluye cinco variantes de cuantización por voz, con `i8+bert4` como opción por defecto. La licencia share-alike obliga a licenciar cualquier obra derivada bajo CC BY-SA 4.0.
+Su relevancia radica en el despliegue: frente a las implementaciones habituales de Style-Bert-VITS2 en Python, esta conversión ofrece un contenedor con grafo embebido y cuantizaciones agresivas (`i8`, `i4`, mixtas) que reducen el peso del repositorio a 4,7 GB y habilitan inferencia local en cliente sin servidor. La licencia es CC BY-SA 4.0, heredada del corpus JVNV, con uso comercial permitido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Style-Bert-VITS2 JP-Extra (version 2.0-JP-Extra): DeBERTa-v2-large japones como text encoder, encoder de fonemas con predictores de duracion, flow y decodificador HiFi-GAN |
+| Arquitectura | Style-Bert-VITS2 JP-Extra (version 2.0-JP-Extra): text encoder DeBERTa-v2-large-japanese-char-wwm truncado a 22 capas + encoder de fonemas con predictores de duración + flow + decodificador HiFi-GAN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; la entrada es texto analizado morfologicamente, no una ventana de contexto de LLM) |
-| Tipos de cuantizacion | `f16+bert8`, `i8`, `i8-a8`, `i8+bert4`, `i4` (por defecto `i8+bert4`); en las variantes mixtas los pesos agrupables se guardan en `i4` y el resto en `i8` |
-| Idiomas soportados | japones (unico idioma documentado; el campo de idiomas del repo figura como no disponible) |
-| Licencia | CC BY-SA 4.0 (heredada del corpus JVNV y del text encoder) |
-| Formato de pesos | Contenedor Karume `.krm` (secuencia de partes; la primera lleva el grafo y los descriptores de modelo), manifiesto `karume.json` (`karume/5`); no compatible con Style-Bert-VITS2 |
-| Voces incluidas | `F1` (por defecto), `F2`, `M1`, `M2` |
-| Estilos disponibles | Angry, Disgust, Fear, Happy, Neutral (por defecto), Sad, Surprise |
-| Pipeline | `sbv2/1` |
-| Version del exportador | `karume/0.13.0` |
-| Tamano del repositorio | 4,6 GB |
-| Libreria | `karume` |
+| Longitud de contexto | no disponible (modelo de TTS; la entrada es texto/fonemas, no una ventana de contexto generativa) |
+| Tipos de cuantizacion | `f16+bert8`, `i8`, `i8-a8`, `i8+bert4` (por defecto), `i4`; en las formas mixtas los pesos agrupables se guardan en `i4` y el resto en `i8` |
+| Idiomas soportados | japonés (las voces son JP-Extra y el corpus de entrenamiento es JVNV, japonés) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | contenedor Karume `.krm` (secuencia de partes; la primera lleva el grafo y los descriptores del modelo); manifiesto `karume.json` (esquema `karume/6`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Style-Bert-VITS2 en su variante JP-Extra, un sistema TTS de dos etapas. La primera etapa usa un DeBERTa-v2-large japonés con tokenización a nivel de carácter y whole-word masking (`ku-nlp/deberta-v2-large-japanese-char-wwm`) para producir representaciones contextuales del texto; la segunda integra un encoder de fonemas con predictores de duración, un módulo de flow y un decodificador HiFi-GAN que genera la forma de onda. El control de estilo se ejerce mediante vectores de estilo y pesos de estilo (`styleWeight`: 0 corresponde al estilo promedio, 1 al estilo nombrado), y el hablante se selecciona por embedding. La decodificación de duraciones es estocástica y parametrizable mediante `sdpRatio` (1 = duración estocástica, 0 = determinista), con ruido de muestreo controlado por `noiseScale` y `noiseScaleW`.
+El modelo subyacente es Style-Bert-VITS2 JP-Extra, una arquitectura de TTS de dos etapas: un encoder de texto que extrae representaciones contextuales del japonés (DeBERTa-v2-large con tokenización por caracteres y whole-word masking, de KU-NLP) y una cadena acústica VITS con modelado de estilo explícito, formada por un encoder de fonemas con predictores de duración, un flow normalizador y un vocoder HiFi-GAN. En esta conversión, el text encoder se ha truncado a sus primeras 22 capas de encoder, de modo que termina exactamente en el estado oculto que Style-Bert-VITS2 consume; las capas posteriores se han descartado.
 
-Los pesos originales se entrenaron sobre el corpus JVNV (Japanese Emotional Speech with Verbal Content and Nonverbal Expressions), descrito en arXiv:2310.06072 por Xin, Jiang, Takamichi, Saito, Aizawa y Saruwatari, y la implementación de entrenamiento es Style-Bert-VITS2 (AGPL-3.0). En esta distribución no hay entrenamiento ni ajuste fino: el autor declara explícitamente conversión de contenedor y cuantización de los pesos (voces en `f16`/`i8`/mixto, text encoder en `i8`/mixto). La innovación técnica del paquete es de despliegue, no de modelado: grafos fusionados en un contenedor único, tablas de estilo y hablante resueltas en tiempo de ejecución, y ejecución portable en navegador y Deno sobre WebGPU con semilla determinista (`seed: 42` produce la misma forma de onda con los mismos parámetros).
+No hubo reentrenamiento ni ajuste fino: las voces son los checkpoints originales de `litagin/style_bert_vits2_jvnv` (commit `205830ca1d49e666ddfbf2a755f0108e9cade4dd`) en un formato de almacenamiento distinto. Los cambios documentados en `NOTICE.md` son tres: conversión al contenedor Karume, truncado del text encoder y cuantización de pesos (voces en `f16`/`i8`/mixto, text encoder en `i8`/mixto). El entrenamiento original de las voces se realizó sobre el corpus JVNV, un corpus de habla emocional japonesa con contenido verbal y expresiones no verbales. La implementación de entrenamiento fue Style-Bert-VITS2 (AGPL-3.0), aunque Karume es una implementación separada que no contiene el código original.
 
 ## Capacidades
 
-- Síntesis de voz en japonés a partir de texto, con análisis morfológico y de acentos delegado al llamador mediante la librería `@hdae/yomi` (`analyzeWithWords` y `getDictionary`).
-- Cuatro voces preentrenadas: dos femeninas (`F1`, `F2`) y dos masculinas (`M1`, `M2`), cada una con su propio conjunto de estilos.
-- Control emocional por estilo: Angry, Disgust, Fear, Happy, Neutral, Sad y Surprise, con intensidad ajustable mediante `styleWeight`.
-- Control fino de prosodia y entrega: `lengthScale` (velocidad), `sdpRatio` (duración estocástica frente a determinista), `noiseScale` y `noiseScaleW` (ruido de muestreo).
-- Generación determinista y reproducible mediante semilla.
-- Ejecución en navegador y en Deno sobre WebGPU, sin binarios nativos.
-- Exportación de audio a WAV mediante `encodeWav` de `@karume/models`.
-- No soporta tool calling, function calling, razonamiento multi-step, agentes, visión ni audio de entrada; es exclusivamente un modelo de texto a voz.
+- Síntesis de voz en japonés a partir de texto, con cuatro voces disponibles: F1 (por defecto), F2, M1 y M2.
+- Control de estilo mediante vectores de estilo consultados en tiempo de ejecución (`style_vectors`), sin recargar el modelo.
+- Selección de hablante en tiempo de ejecución mediante `speaker_embeddings`.
+- Inferencia en navegador vía WebGPU, además de Node (con una implementación de WebGPU inyectada) y Deno.
+- Análisis de texto japonés con lectura de yomi: el ejemplo de uso emplea `@hdae/yomi` (`analyzeWithWords` y `getDictionary`), lo que implica soporte de conversión de kanji a lectura para la entrada.
+- Salida en audio WAV mediante `encodeWav` del paquete `@karume/models`.
+- Pipeline declarado `sbv2/1`, con lector propio que implementa ese esquema; no es legible por Style-Bert-VITS2.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es un modelo exclusivamente de TTS.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones web japonesas: el modelo se carga en el cliente vía WebGPU y sintetiza texto sin enviar datos a un servidor, lo que resulta adecuado para interfaces de accesibilidad y lectores de contenido en japonés.
-- Asistentes conversacionales con matiz emocional: la selección de estilo entre siete emociones y el ajuste de `styleWeight` permiten modular la entrega según el contexto del diálogo (por ejemplo, `Happy` para confirmaciones y `Sad` para disculpas) sin cambiar de modelo.
-- Doblaje y prototipado de contenido audiovisual: las cuatro voces y el control de `lengthScale` permiten generar locuciones de prueba para guiones y ajustar la duración al corte antes de contratar una locución humana.
-- Audiolibros y contenido largo en japonés: la síntesis por segmentos con semilla fija facilita regenerar fragmentos concretos de forma reproducible cuando se corrige el texto de origen.
-- Videojuegos y experiencias interactivas en navegador: al ejecutarse en Deno y en el navegador, encaja en clientes web y en backends ligeros sin dependencias de CUDA, con cuantización `i4` o `i8+bert4` para reducir el peso descargado.
-- Generación de voces para pruebas de sistemas de reconocimiento de voz: el control determinista de duración y ruido permite crear conjuntos de audio sintético con variación controlada de prosodia y emoción.
-- Aplicaciones de aprendizaje de japonés: la distinción de estilos y la variación de velocidad (`lengthScale`) permiten producir ejemplos de pronunciación con distintos registros emocionales.
+- Lectura de contenido web en el navegador: integración directa en una aplicación cliente que convierte artículos o noticias en japonés a audio mediante WebGPU, sin enviar texto a un servidor y sin coste de infraestructura de inferencia.
+- Asistentes de voz locales en aplicaciones de escritorio o extensiones: el modelo corre en Node o Deno con WebGPU, lo que permite añadir TTS en japonés a un asistente que ya procesa texto en local.
+- Accesibilidad para personas con discapacidad visual: narración de interfaces, documentos y mensajes en japonés dentro de una aplicación web, con las cuatro voces para ajustar el timbre al usuario.
+- Prototipado y demos de TTS en el navegador: el contenedor `.krm` con grafo embebido elimina la necesidad de montar un backend Python con Style-Bert-VITS2, acelerando la publicación de demos interactivas.
+- Generación de audio para contenido educativo o de idiomas: síntesis de frases en japonés con control de estilo para materiales de aprendizaje, aprovechando el corpus JVNV de habla emocional en el que se entrenaron las voces.
+- Videojuegos y experiencias interactivas en cliente: diálogos de personajes generados en tiempo de ejecución con selección de hablante y estilo, sin depender de servicios de TTS en la nube.
+- Automatización de locuciones en pipelines de contenido: generación por lotes de narraciones en japonés desde scripts en Node/Deno para vídeos o pódcast, con cuantización `i4` para reducir el peso desplegado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite explícitamente a las fichas de los modelos originales (`litagin/style_bert_vits2_jvnv` y `ku-nlp/deberta-v2-large-japanese-char-wwm`) para capacidades, limitaciones, evaluaciones y guía de seguridad, y no reproduce métricas propias.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio completo ocupa 4,6 GB e incluye cinco variantes de cuantización por voz, pero el tamaño de cada variante individual no está documentado en la información proporcionada.
-- GPU recomendadas: no disponible. El requisito declarado del runtime es WebGPU, sin lista de GPU validadas.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; al ser un modelo TTS de tamaño moderado y con cuantización `i4` e `i8`, es plausible su ejecución en GPU de consumo, pero no hay datos publicados que lo verifiquen.
-- Opciones de despliegue: runtime Karume mediante `Pipeline.fromPretrained` de `jsr:@karume/models/sbv2`, en navegador y en Deno. No es compatible con Style-Bert-VITS2, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Recomendación operativa: fijar `revision` a un hash de commit completo para compilaciones reproducibles, ya que sin ella se sigue la rama `main` y una actualización futura del repositorio puede romper la aplicación.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio completo ocupa 4,7 GB e incluye cuatro voces con cinco variantes de cuantización cada una; cada combinación de voz y cuantización carga solo su subconjunto, por lo que el consumo real es una fracción de ese tamaño.
+- GPU recomendadas: no disponible. El runtime objetivo es WebGPU, por lo que se apoya en la GPU del dispositivo cliente (navegador, Node o Deno) en lugar de en GPUs de servidor concretas.
+- Cabe en GPU de consumo: sí, en principio, al ejecutarse sobre WebGPU en el equipo del usuario; no se especifican modelos de GPU mínimos ni compatibilidades verificadas.
+- Opciones de despliegue: runtime Karume (paquetes `@karume/models` y `@karume/models/sbv2`), con soporte de navegador, Node y Deno. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput estimados: no disponible.
+- Nota de reproducibilidad: la model card recomienda fijar un commit del repositorio en `Pipeline.fromPretrained` para evitar roturas por actualizaciones del manifiesto o renombrado de ficheros.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Tipo | Voces / idioma | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `hdae/karume-sbv2-jvnv` | no disponible | no aplica (TTS) | japones | CC BY-SA 4.0 | Contenedor `.krm`, runtime Karume, WebGPU (navegador y Deno) |
-| `litagin/style_bert_vits2_jvnv` (origen de las voces) | no disponible | no aplica (TTS) | japones | CC BY-SA 4.0 | Checkpoints Style-Bert-VITS2; requiere la implementación original |
-| `ku-nlp/deberta-v2-large-japanese-char-wwm` (text encoder) | no disponible (large) | no disponible | japones | CC BY-SA 4.0 | safetensors para transformers; solo encoder de texto, no genera audio |
+| `hdae/karume-sbv2-jvnv` | TTS Style-Bert-VITS2 JP-Extra en contenedor Karume | 4 voces (F1, F2, M1, M2), japonés | no disponible | cc-by-sa-4.0 | Hugging Face, runtime Karume (WebGPU) |
+| `litagin/style_bert_vits2_jvnv` | TTS Style-Bert-VITS2 JP-Extra original | mismas 4 voces, japonés | no disponible | cc-by-sa-4.0 | Hugging Face, implementación Style-Bert-VITS2 (Python) |
+| `ku-nlp/deberta-v2-large-japanese-char-wwm` | Encoder de lenguaje japonés (no TTS) | japonés | no disponible | cc-by-sa-4.0 | Hugging Face, transformers |
 
-La comparación relevante es de empaquetado y portabilidad: frente al repositorio de origen, esta distribución no añade calidad ni capacidades nuevas, pero elimina la dependencia de la implementación Python original y habilita la inferencia en cliente. No se dispone de datos de benchmarks que permitan comparar calidad de audio con alternativas.
+La comparación relevante es con el modelo original: esta conversión no mejora la calidad del original, sino que cambia el formato (grafo embebido, cuantización `i8`/`i4`, truncado del text encoder a 22 capas) para habilitar inferencia en WebGPU sin backend Python. Frente a otras alternativas de TTS en japonés no se dispone de datos comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo japonés: el texto de entrada debe analizarse con `@hdae/yomi` para obtener lecturas y acentos; no se documenta soporte para otros idiomas.
-- No es compatible con Style-Bert-VITS2: el contenedor `.krm` incluye el grafo embebido y no puede cargarse con la implementación original, lo que limita la interoperabilidad con herramientas del ecosistema.
-- Conversión no oficial: el autor declara no estar afiliado ni respaldado por `litagin` ni por `ku-nlp`; no hay validación independiente de la fidelidad de las cuantizaciones respecto a los pesos originales.
-- Riesgo de artefactos por cuantización: las variantes `i4` y `i8+bert4` degradan la precisión de los pesos; no se publican métricas de calidad de audio (MOS u objetivas) que cuantifiquen esa pérdida.
-- Licencia share-alike: CC BY-SA 4.0 permite uso comercial y modificación, pero obliga a citar autoría, nombrar la fuente y la URL de la licencia, indicar que los pesos fueron convertidos y cuantizados, y licenciar cualquier obra derivada bajo CC BY-SA 4.0.
-- La implementación de entrenamiento original (Style-Bert-VITS2) es AGPL-3.0; el autor afirma que Karume es una implementación separada que no contiene el código original, pero conviene revisar la implicación de licencias si se redistribuye en un producto.
-- Sin métricas de rendimiento publicadas: no hay datos de latencia ni throughput en WebGPU, lo que impide dimensionar despliegues en producción sin pruebas propias.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, sin señales de adopción ni mantenimiento por parte de la comunidad.
-- Fijar siempre `revision` a un hash de commit: el manifiesto (`karume/5`) y el esquema de nombres pueden cambiar entre versiones del exportador.
+- Es una conversión no oficial: no está afiliada ni respaldada por litagin ni por KU-NLP.
+- El contenedor `.krm` no es legible por Style-Bert-VITS2; requiere el lector que implementa el esquema `sbv2/1`.
+- El text encoder está truncado a 22 capas y los pesos están cuantizados (`i8`, `i4` y formas mixtas): puede haber degradación de calidad respecto a los checkpoints originales en `f16`, aunque no se publican evaluaciones que lo cuantifiquen.
+- Solo japonés: las voces son JP-Extra y el corpus JVNV es japonés; no hay soporte multilingüe documentado.
+- Licencia CC BY-SA 4.0: permite uso comercial y modificación, pero exige atribución, indicar la fuente y la URL de la licencia, declarar que los pesos fueron convertidos y cuantizados, y licenciar cualquier obra derivada bajo la misma CC BY-SA 4.0, sin restricciones adicionales.
+- La model card no documenta sesgos, riesgo de alucinación acústica ni límites de longitud de entrada; remite a las fichas de los modelos originales para esa información.
+- La implementación de entrenamiento original (Style-Bert-VITS2) es AGPL-3.0, aunque el repositorio distribuido no contiene ese código; conviene revisar obligaciones si se combina con componentes derivados de la implementación original.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia pública de uso ni validación comunitaria.
+- Al no fijar commit, una actualización futura del repositorio (renombrado de ficheros o cambio de formato del manifiesto) puede romper la aplicación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hdae/karume-sbv2-jvnv
-- Pesos de origen (voces): https://huggingface.co/litagin/style_bert_vits2_jvnv
-- Text encoder: https://huggingface.co/ku-nlp/deberta-v2-large-japanese-char-wwm
-- Implementación de entrenamiento Style-Bert-VITS2: https://github.com/litagin02/Style-Bert-VITS2
+- Modelo base (voces): https://huggingface.co/litagin/style_bert_vits2_jvnv
+- Modelo base (text encoder): https://huggingface.co/ku-nlp/deberta-v2-large-japanese-char-wwm
+- Implementación Style-Bert-VITS2: https://github.com/litagin02/Style-Bert-VITS2
 - Paper del corpus JVNV: https://arxiv.org/abs/2310.06072
 - Página del corpus JVNV: https://sites.google.com/site/shinnosuketakamichi/research-topics/jvnv_corpus
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Otro modelo del mismo autor: https://huggingface.co/hdae/karume-anima

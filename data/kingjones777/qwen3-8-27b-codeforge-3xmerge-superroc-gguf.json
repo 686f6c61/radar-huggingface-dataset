@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen3.8-27B-CodeForge-3xMerge-SuperRoc-GGUF",
   "created_at": "2026-11-23T18:42:38.000Z",
-  "updated_at": "2026-11-23T20:52:45.000Z",
+  "updated_at": "2026-12-14T17:38:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 547,
+  "downloads_30d": 592,
   "trending_score": 0,
   "parameters": 460730096,
   "parameters_human": "460.7M",

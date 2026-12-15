@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Gemma-4-E2B-Kurdish-Sorani-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani, publicada por mradermacher. Se trata de un ajuste fino del modelo base Gemma 4 E2B orientado al kurdo sorani (central kurdo, código ISO `ckb`), con el inglés como idioma secundario. El trabajo de cuantización corre a cargo de mradermacher, mientras que el modelo original y su entrenamiento corresponden a SoftMaxRD.
+Gemma-4-E2B-Kurdish-Sorani-GGUF es la version cuantizada en formato GGUF del modelo SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani, un ajuste fino del modelo Gemma 4 E2B de Google orientado al kurdo sorani (ckb, kurdo central). La cuantizacion la realiza mradermacher, un autor conocido por publicar versiones GGUF de modelos populares listas para su uso en llama.cpp, Ollama y otros motores de inferencia local. El modelo base se entrena con un pipeline que combina continued pre-training (CPT), supervised fine-tuning (SFT) y DPO sobre el dataset SoftMaxRD/kurdish-sorani-tier-c.
 
-El modelo resuelve un problema concreto: disponer de un modelo de tamaño reducido (aproximadamente 475 millones de parámetros en el checkpoint de safetensors) capaz de operar en kurdo sorani, un idioma de bajos recursos con escasa representación en los modelos multilingües generalistas. El proceso de ajuste combina continued pre-training (CPT), supervised fine-tuning (SFT) y direct preference optimization (DPO), según las etiquetas de la model card, sobre el dataset SoftMaxRD/kurdish-sorani-tier-c.
+El modelo cuenta con aproximadamente 4.628 millones de parametros en pesos completos y esta etiquetado como conversacional y compatible con endpoints. Su relevancia radica en cubrir un nicho linguistico poco representado: el kurdo sorani, una lengua indoeuropea hablada principalmente en el norte de Irak y el oeste de Iran. Al estar disponible en multiples cuantizaciones GGUF (desde Q2_K hasta f16), permite desplegar un asistente conversacional en kurdo sorani en hardware de consumo, algo poco habitual en modelos de codigo abierto.
 
-La relevancia actual reside en su empaquetado GGUF con cuantizaciones que van desde Q2_K hasta Q8_0, además de un complemento multimodal (mmproj) en Q8_0 y f16, lo que permite desplegarlo en hardware de consumo y en entornos con llama.cpp u Ollama. La licencia Apache 2.0 facilita su uso comercial, y su tamaño compacto lo hace viable para aplicaciones de traducción, asistentes locales y procesamiento de texto en kurdo sorani sin depender de infraestructura en la nube.
+La licencia Apache 2.0 del modelo base facilita su uso comercial y su integracion en productos, siempre que se respeten las condiciones de atribucion. El repositorio ocupa 49,4 GB en total debido a la multiplicidad de cuantizaciones publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer (familia Gemma 4, variante E2B); detalles internos no disponibles |
-| Parametros totales | 475.729.088 (checkpoint de safetensors del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros totales | 4.628.569.635 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; mmproj en Q8_0 y f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj Q8_0 y f16; versiones imatrix en repo i1-GGUF |
 | Idiomas soportados | ckb (kurdo sorani), en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizaciones), safetensors en el modelo base original |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Gemma 4, en su variante E2B, con aproximadamente 475 millones de parámetros. No se dispone de información detallada sobre el número de capas, la dimensión de las cabezas de atención ni la ventana de contexto nativa, ya que la model card del repositorio cuantizado no los especifica. La arquitectura es de tipo transformer, y las etiquetas indican que se trata de un modelo multimodal, dado que el repositorio incluye ficheros `mmproj` como complemento para visión.
+La arquitectura subyacente corresponde a la familia Gemma 4 en su variante E2B, un transformer decoder-only. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones de atencion, mecanismos de atencion (estandar o lineal) ni si emplea tecnicas como decodificacion especulativa. El modelo base original se distribuye en formato safetensors con la libreria transformers.
 
-El entrenamiento del modelo original combina tres fases según las etiquetas: continued pre-training (CPT) para adaptar el modelo al kurdo sorani, supervised fine-tuning (SFT) sobre el dataset SoftMaxRD/kurdish-sorani-tier-c y direct preference optimization (DPO) para alinear las respuestas. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni los hiperparámetros empleados. La cuantización realizada por mradermacher es estática, sin versiones ponderadas ni imatrix en el momento de la publicación, según se indica en la propia model card.
+El entrenamiento del modelo base SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani sigue un pipeline de tres fases: continued pre-training (CPT) para adaptar el modelo al kurdo sorani, supervised fine-tuning (SFT) para tareas conversacionales y DPO (Direct Preference Optimization) para alinear las respuestas con preferencias humanas. El dataset utilizado es SoftMaxRD/kurdish-sorani-tier-c. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni los hiperparametros empleados. La cuantizacion GGUF se ha realizado con imatrix (matriz de importancia) para las versiones i1, lo que suele mejorar la calidad respecto a cuantizaciones estaticas del mismo tamano.
 
 ## Capacidades
 
-- Generación de texto en kurdo sorani (ckb) e inglés, con especial atención al primero como idioma objetivo del ajuste.
-- Comprensión y generación multimodal: el repositorio incluye ficheros `mmproj` (Q8_0 y f16) que habilitan entrada de imágenes junto con texto.
-- Razonamiento y respuesta conversacional multi-turno, derivados del ajuste con SFT y DPO.
-- Traducción entre inglés y kurdo sorani, aprovechando el entrenamiento bilingüe.
-- No se documenta soporte explícito de tool calling ni function calling en la información disponible.
-- No se documenta un modo de razonamiento extendido (thinking mode) más allá de las etiquetas estándar de la familia.
-- Capacidades de agente y razonamiento multi-paso: no disponibles de forma explícita en la documentación.
+- Generacion de texto conversacional en kurdo sorani (ckb) e ingles.
+- Razonamiento y respuesta a instrucciones en un contexto de dialogo multi-turno (etiquetado como conversational).
+- Capacidades multimodales: el repositorio incluye ficheros mmproj (Q8_0 y f16) que actuan como suplemento multimodal, lo que sugiere soporte de vision en el modelo base, aunque no se detallan las capacidades exactas.
+- Compatible con endpoints (etiqueta endpoints_compatible), lo que facilita su despliegue detras de APIs compatibles con OpenAI.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas a ckb y en segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Traducción inglés-kurdo sorani en producción: el modelo puede integrarse en pipelines de traducción automática para pares de idiomas con pocos recursos, aprovechando su ajuste específico sobre el dataset kurdish-sorani-tier-c y su licencia Apache 2.0 para uso comercial.
-- Asistente conversacional local en kurdo sorani: al caber en cuantizaciones Q4_K_M o Q5_K_M de pocos cientos de megabytes, puede desplegarse en un portátil con llama.cpp u Ollama para atención al usuario en este idioma sin conexión a internet.
-- Procesamiento de documentos administrativos o periodísticos en kurdo sorani: resumen, extracción de entidades y reescritura de textos en ckb, con el inglés como idioma puente para consultas.
-- Educación y aprendizaje de idiomas: generación de ejercicios, corrección de texto y explicaciones bilingües para estudiantes de kurdo sorani, ejecutándose en hardware de consumo.
-- Moderación y clasificación de contenido en ckb: el modelo puede adaptarse mediante prompting para etiquetar o filtrar texto en kurdo sorani en foros y redes sociales.
-- Investigación en lingüística computacional de bajos recursos: servir como línea base reproducible (GGUF, cuantizaciones múltiples) para experimentos con kurdo sorani y comparación de técnicas de cuantización.
-- Prototipado multimodal: con el complemento `mmproj`, se pueden construir demos de descripción de imágenes en kurdo sorani o inglés para validar flujos visión-lenguaje en un modelo pequeño.
+- Atencion al cliente en kurdo sorani: el modelo puede gestionar conversaciones multi-turno con usuarios que escriben en kurdo central, ofreciendo respuestas en su idioma nativo sin necesidad de traduccion intermedia. Es adecuado porque ha sido ajustado especificamente sobre kurdo sorani con SFT y DPO.
+- Traduccion y localizacion de contenidos entre kurdo sorani e ingles: util para organizaciones que publican documentacion, noticias o materiales educativos en la region del Kurdistan iraqui e irani.
+- Asistentes educativos para ensenanza del kurdo sorani: el modelo puede generar explicaciones, ejercicios y correcciones en kurdo, apoyando programas de alfabetizacion o aprendizaje de la lengua.
+- Chatbots de servicio publico en administraciones locales: dado su licencia Apache 2.0, puede integrarse en portales de ayuntamientos o entidades que atienden a poblacion kurdo-hablante.
+- Generacion de contenido en redes sociales y medios locales: redaccion de publicaciones, resumenes y respuestas en kurdo sorani para medios de comunicacion regionales.
+- Procesamiento de documentos en kurdo sorani: extraccion de informacion, resumenes y clasificacion de textos en kurdo central, aprovechando la cuantizacion Q4_K_M o Q5_K_M para despliegue en servidores modestos.
+- Prototipado rapido con Ollama: al estar disponible en GGUF y con etiqueta ollama, permite probar el modelo en local con un solo comando, ideal para investigadores que quieran evaluar su calidad antes de adoptarlo en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en Q4_K_M, el peso ronda los 300-350 MB, por lo que la VRAM necesaria es inferior a 1 GB incluyendo overhead de contexto; en Q8_0 se aproxima a 500-600 MB; en f16, alrededor de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen un margen amplio. En entornos de servidor, A100 o H100 no son necesarias para este tamaño, aunque pueden usarse para lotes grandes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp, Ollama (etiqueta `ollama` presente), y servidores compatibles con GGUF; el modelo base en safetensors puede servirse con transformers. No se documenta soporte de vLLM ni TGI para esta variante GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera una latencia muy baja en GPU de consumo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: entre 3,1 GB (Q2_K) y 9,4 GB (f16) para los pesos del modelo; anadir aproximadamente 0,7-1,1 GB si se usa el suplemento multimodal mmproj.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para cuantizaciones Q4_K_M o Q5_K_M; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son opciones validas segun el presupuesto.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM usando cuantizaciones Q4 o superiores; en tarjetas con 4 GB solo caben cuantizaciones Q2_K o Q3_K.
+- Opciones de despliegue: llama.cpp, Ollama (etiqueta ollama presente), y cualquier motor compatible con GGUF como LM Studio o kobold.cpp; para el modelo base en safetensors, transformers con vLLM o TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Gemma-4-E2B-Kurdish-Sorani (este) | ~475 M | no disponible | ckb, en | apache-2.0 | GGUF, safetensors |
-| Gemma 4 E2B base | ~475 M (variante E2B) | no disponible | multilingue (no detallado) | Gemma terms (no confirmado) | safetensors |
-| Otros ajustes de kurdo sorani de tamano similar | no disponible | no disponible | ckb, en | variable | variable |
+| Gemma-4-E2B-Kurdish-Sorani-GGUF (este) | 4.628 M | no disponible | ckb, en | Apache 2.0 | GGUF |
+| Gemma 4 E2B (base original de Google) | ~2B (variante E2B) | no disponible | multilingue | Gemma Terms | safetensors, GGUF |
+| SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani (modelo base) | 4.628 M | no disponible | ckb, en | Apache 2.0 | safetensors |
+| Otros modelos ajustados a kurdo sorani | no disponible | no disponible | ckb | variable | variable |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas concretas de la misma categoría; los datos de benchmarks y de modelos comparables no están publicados en la documentación consultada.
+La comparativa se limita a las variantes del mismo modelo, ya que no se dispone de informacion sobre otros modelos ajustados a kurdo sorani en la informacion proporcionada. La principal diferencia frente al modelo base es el formato GGUF y la disponibilidad de cuantizaciones para inferencia local; frente al Gemma 4 E2B original, el ajuste fino aporta cobertura del kurdo sorani a costa de un posible deterioro en otros idiomas.
 
 ## Limitaciones y advertencias
 
-- El modelo es un ajuste fino de un modelo pequeño (~475 M de parámetros), por lo que su capacidad de razonamiento complejo, matemáticas y código es limitada en comparación con modelos de mayor tamaño.
-- Riesgo de alucinación inherente a los modelos de lenguaje; en un idioma de bajos recursos como el kurdo sorani, la probabilidad de generar contenido inexacto o mezclado con inglés aumenta.
-- Cobertura lingüística restringida a ckb y en; no se garantiza un comportamiento correcto en otros dialectos kurdos (kurmanji, zazaki) ni en otros idiomas.
-- La longitud de contexto no está documentada, lo que dificulta planificar aplicaciones con ventanas largas; conviene validarla empíricamente antes de producción.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad en un modelo ya pequeño; se recomienda Q4_K_M o superior para uso real.
-- No hay cuantizaciones ponderadas ni imatrix disponibles en el momento de la publicación, según la model card.
-- Aunque la licencia es Apache 2.0, el modelo base Gemma puede estar sujeto a los términos de licencia de Google; conviene verificar la cadena de licencias antes de un uso comercial.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay validación comunitaria del rendimiento real.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al derivar de Gemma 4, hereda los sesgos del modelo original, que no se detallan.
+- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje de ~2B-4,6B parametros; especialmente en kurdo sorani, donde los datos de entrenamiento son mas escasos que en ingles.
+- Limitaciones de contexto o idioma: solo se declaran ckb y en como idiomas soportados; el rendimiento en otros idiomas no esta garantizado. La longitud de contexto no se especifica, por lo que no se puede asumir una ventana larga.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; sin embargo, el modelo base de Google (Gemma) puede tener terminos adicionales que conviene revisar antes de uso comercial.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para produccion. La falta de benchmarks publicados impide validar el rendimiento real frente a alternativas. El modelo esta etiquetado como conversacional pero no se detallan capacidades de tool calling ni agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Gemma-4-E2B-Kurdish-Sorani-GGUF
+- Hugging Face (este modelo): https://huggingface.co/mradermacher/Gemma-4-E2B-Kurdish-Sorani-GGUF
 - Modelo base: https://huggingface.co/SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani
-- Dataset de entrenamiento: https://huggingface.co/datasets/SoftMaxRD/kurdish-sorani-tier-c
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Gemma-4-E2B-Kurdish-Sorani-GGUF
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Perfil GitHub del cuantizador: https://github.com/mradermacher
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre tipos de cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Version imatrix: https://huggingface.co/mradermacher/Gemma-4-E2B-Kurdish-Sorani-i1-GGUF
+- Pagina de vista general de cuantizaciones: https://hf.tst.eu/model#Gemma-4-E2B-Kurdish-Sorani-GGUF
+- Repositorio de solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica de comparacion de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de README de TheBloke para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

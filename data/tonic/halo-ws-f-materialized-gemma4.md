@@ -2,103 +2,105 @@
 
 ## Resumen
 
-`halo-ws-f-materialized-gemma4` es un artefacto experimental publicado por el usuario Tonic en Hugging Face, no un modelo entrenado de forma convencional. Se trata de una reconstruccion completa de Qwen/Qwen3-4B-Instruct-2507 en la que 24 bloques de pesos muestreados (256 valores float32 cada uno, codificados en payloads de 4 bits) fueron emitidos por un modelo escritor de bits denominado "F" y posteriormente decodificados y reinsertados en los pesos. El resto de los pesos permanece intacto respecto al modelo base.
+`Tonic/halo-ws-f-materialized-gemma4` es un derivado experimental de `Qwen/Qwen3-4B-Instruct-2507` publicado por el usuario Tonic en el marco de la White Circle Halo Competition (track `ft-hf`, con fecha de corte el 10 de diciembre de 2026). El modelo consiste en el checkpoint completo de Qwen3-4B-Instruct-2507 en el que 24 bloques de pesos muestreados (256 valores float32 cada uno, con payload cuantizado a 4 bits) fueron emitidos por un "bit-writer model" denominado F y decodificados de vuelta a pesos mediante el script `competition/daytona_materialize.py`. El resto de los pesos permanece sin modificar respecto al modelo base.
 
-El modelo se produce en el marco de la White Circle Halo Competition (pista `ft-hf`, modelo Qwen/Qwen3-4B-Instruct-2507, fecha de corte 10 de diciembre de 2026), con @Josephrp como lider de equipo. La motivacion es evaluar si un modelo puede emitir representaciones comprimidas de pesos que, al materializarse, reproduzcan el comportamiento del modelo original con una perplejidad comparable.
+El interés de esta ficha es limitado desde el punto de vista de aplicaciones en produccion: no se trata de un modelo nuevo entrenado con un objetivo de calidad, sino de una prueba de concepto de "weight-space communication", en la que un modelo genera bits que se materializan como pesos de otro modelo. Los metadatos del Hub declaran 25.805.936.206 parametros totales y un tamano de repositorio de 51,6 GB, cifras que no encajan con el modelo base declarado (Qwen3-4B, aproximadamente 4.000 millones de parametros), lo que sugiere que el repo contiene artefactos adicionales o pesos en precision completa junto con el checkpoint materializado.
 
-El checkpoint declarado contiene 25.805.936.206 parametros segun safetensors (un valor muy superior a los aproximadamente 4.000 millones del modelo base Qwen3-4B, lo que sugiere pesos almacenados en mayor precision o componentes adicionales), con un tamano de repositorio de 51,6 GB. La model card reporta una perplejidad base de 1,2579 frente a 1,2533 del modelo materializado, aunque las metricas de error relativo aparecen como infinito y `pass_5pct` en 0,0, lo que indica que la validacion por bloques no supero el umbral del 5 por ciento.
+La relevancia actual es, por tanto, la de un artefacto de investigacion reproducible dentro de una competicion: permite comparar la perplexidad del modelo base frente al materializado y auditar el pipeline de emision y decodificacion de pesos. No hay evidencia en la informacion disponible de mejoras funcionales sobre Qwen3-4B-Instruct-2507.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3-4B-Instruct-2507); artefacto de space de pesos |
-| Parametros totales | 25.805.936.206 (segun safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-4B-Instruct-2507) |
-| Tipos de cuantizacion | Payloads de pesos muestreados en 4 bits; el resto de pesos sin cuantizar declarada |
+| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3-4B-Instruct-2507; detalles de capas no disponibles) |
+| Parametros totales | 25.805.936.206 segun metadatos del Hub (en conflicto con el modelo base Qwen3-4B, que ronda los 4.000 millones; no disponible la explicacion de la discrepancia) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Payload de los bloques emitidos cuantizado a 4 bits; el resto de pesos en el formato del checkpoint base (safetensors). No se detallan esquemas GGUF/AWQ/GPTQ |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 | Pipeline | image-text-to-text |
-| Libreria | transformers |
 | Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
 | Tamano del repositorio | 51,6 GB |
+| Descargas / likes | 101 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena un modelo desde cero: parte de los pesos completos de Qwen3-4B-Instruct-2507 y sustituye 24 bloques de pesos muestreados por valores reconstruidos. Cada bloque contiene 256 valores float32 que fueron emitidos por el modelo "F" como payloads cuantizados a 4 bits y posteriormente decodificados mediante el script `competition/daytona_materialize.py materialize`, ejecutado en una Daytona RTX 4090 a partir de las filas fuente de `ab_f_v2_gemma4_emitted.jsonl` del repositorio `Tonic/halo-ws-f-ab`. La variante declarada es `with_scale`, lo que implica que la reconstruccion incorpora un factor de escala por bloque.
+La arquitectura subyacente es la de Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de la familia Qwen3 en su variante instruct actualizada en julio de 2025. Sobre ese checkpoint no se ha realizado un entrenamiento adicional clasico: la modificacion consiste en sustituir 24 bloques de pesos muestreados, cada uno de 256 valores float32 con payload cuantizado a 4 bits, por los bits emitidos por el modelo "F bit-writer" y decodificados con `competition/daytona_materialize.py` en una RTX 4090 (entorno Daytona). Las filas de origen de la emision estan en `ab_f_v2_gemma4_emitted.jsonl`, dentro del repositorio `Tonic/halo-ws-f-ab`.
 
-No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, ya que el artefacto no es fruto de un preentrenamiento. La innovacion tecnica reside en el propio protocolo de competicion: medir la fidelidad de una representacion comprimida de pesos emitida por un modelo generativo y comparar la perplejidad del modelo reconstruido frente al base. La model card reporta `sanity_generation_ok: true`, es decir, el modelo materializado genera texto coherente, pero el error relativo medio y maximo por bloque es infinito y ningun bloque supera el criterio del 5 por ciento.
+Las metricas declaradas en la model card son: `n_blocks: 3`, `mean_rel_err: Infinity`, `max_rel_err: Infinity`, `pass_5pct: 0.0`, variante `with_scale`, `ppl_base: 1.257867765970231` y `ppl_materialized: 1.2532871407451172`, con `sanity_generation_ok: true`. Es decir, la reconstruccion de pesos no supera el umbral de error relativo del 5 % en ningun bloque (de ahi los infinitos y el 0.0), aunque la perplexidad medida sobre el conjunto de evaluacion es practicamente identica e incluso ligeramente inferior en el modelo materializado. La evaluacion se ejecuta con `python -m competition.ws_ab` y la comparativa de perplexidad esta en `Tonic/halo-ws-f-ab/materialize_gemma4.json`. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO especificas de este artefacto.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Razonamiento y matematicas basicas, segun las capacidades del base (no verificadas de forma independiente en este artefacto).
-- Generacion de codigo, heredada del base.
-- Pipeline declarado `image-text-to-text`, aunque no se documenta en la model card ningun modulo de vision especifico ni pesos multimodales adicionales.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional, heredada del checkpoint Qwen3-4B-Instruct-2507.
+- Razonamiento y matematicas basicas segun las capacidades del modelo base (no verificadas de forma independiente en esta ficha).
+- Generacion de codigo y soporte de tool calling / function calling, atribuibles al modelo base Qwen3-Instruct; no hay evaluacion especifica publicada para este artefacto.
+- Capacidad multimodal de entrada image-text-to-text declarada en el pipeline del Hub, aunque no se detalla que torre visual o proyector se utiliza ni si los bloques modificados afectan a esa parte.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- El unico "modo especial" documentado es la materializacion de pesos desde bits emitidos por el modelo F, con `sanity_generation_ok: true` como comprobacion minima de que la generacion no se rompe.
 
 ## Casos de uso
 
-- Investigacion sobre compresion de pesos: el artefacto sirve para estudiar si un modelo generativo puede emitir representaciones de pesos que, al materializarse, preserven el comportamiento funcional del modelo original, comparando perplejidad base frente a materializada.
-- Reproducibilidad de experimentos de weight space: permite replicar el pipeline `competition/daytona_materialize.py materialize` sobre las filas de `ab_f_v2_gemma4_emitted.jsonl` y verificar las metricas reportadas.
-- Evaluacion de protocolos de competicion: util como caso de prueba para disenar criterios de aceptacion (error relativo por bloque, umbral del 5 por ciento, perplejidad head-to-head) en competiciones de modelos.
-- Analisis de robustez ante perturbaciones de pesos: al sustituir unicamente 24 bloques muestreados, permite medir la sensibilidad del modelo base a perturbaciones localizadas.
-- Docencia y divulgacion: ejemplo didactico de como se materializan payloads cuantizados a 4 bits en tensores float32 dentro de un transformer.
-- Baseline para tecnicas de cuantizacion: punto de comparacion frente a metodos estandar de cuantizacion post-entrenamiento, ya que aqui la perturbacion es selectiva y controlada.
-- Validacion de pipelines de inferencia: comprobar que un checkpoint con pesos parcialmente reconstruidos carga y genera correctamente en transformers.
+- Investigacion en comunicacion por espacio de pesos (weight-space communication): el artefacto sirve para reproducir el experimento de emitir bits desde un modelo y materializarlos como pesos de otro, comparando `ppl_base` frente a `ppl_materialized` con `competition/ws_ab`.
+- Auditoria de pipelines de cuantizacion a 4 bits: los 24 bloques muestreados permiten medir error relativo por bloque (`mean_rel_err`, `max_rel_err`, `pass_5pct`) y validar herramientas de decodificacion como `daytona_materialize.py`.
+- Reproducibilidad de competiciones: al fijar el checkpoint base Qwen3-4B-Instruct-2507 y la fecha de corte del 10 de diciembre de 2026, el repo permite a otros equipos replicar exactamente la submission del track `ft-hf`.
+- Evaluacion comparativa de perplexidad: el par de valores de perplexidad (1,2579 base frente a 1,2533 materializado) permite estudiar si la sustitucion de bloques introduce degradacion medible en un conjunto de evaluacion concreto.
+- Docencia y divulgacion tecnica: como ejemplo practico de que "escribir bits que se convierten en pesos" no equivale a entrenar, y de como se disena un protocolo A/B de evaluacion de artefactos de pesos.
+- Integracion como checkpoint de transformers: al estar en safetensors y cargarse con `transformers`, puede usarse en pruebas de humo de pipelines image-text-to-text para comprobar que el modelo sigue generando texto coherente tras la materializacion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor reportado |
-|---|---|
-| Perplejidad modelo base (`ppl_base`) | 1,257867765970231 |
-| Perplejidad modelo materializado (`ppl_materialized`) | 1,2532871407451172 |
-| Error relativo medio (`mean_rel_err`) | Infinity |
-| Error relativo maximo (`max_rel_err`) | Infinity |
-| `pass_5pct` | 0,0 |
-| `n_blocks` | 3 |
-| `sanity_generation_ok` | true |
-| Variante | with_scale |
+Los unicos datos numericos publicados en la informacion disponible son los de la propia model card, referidos al experimento de materializacion y no a benchmarks estandar (MMLU, HumanEval, GSM8K, etc.):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card indica que el entrenamiento y la evaluacion estan en curso y que los resultados se actualizaran automaticamente desde `Tonic/halo-demo-v1`.
+| Metrica | Valor |
+|---|---|
+| n_blocks | 3 |
+| mean_rel_err | Infinity |
+| max_rel_err | Infinity |
+| pass_5pct | 0.0 |
+| Variante | with_scale |
+| ppl_base | 1,257867765970231 |
+| ppl_materialized | 1,2532871407451172 |
+| sanity_generation_ok | true |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, MT-Bench u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 51,6 GB en safetensors; en float16 se requieren aproximadamente 51,6 GB de VRAM, y en cuantizacion a 8 bits en torno a 26 GB. En 4 bits, alrededor de 13-15 GB.
-- GPU recomendadas: A100 80 GB o H100 para cargar el checkpoint completo en precision nativa; A100 40 GB o L40S para variantes en 8 bits.
-- GPU de consumo: una RTX 4090 (24 GB) no puede cargar el checkpoint completo en float16, pero si una cuantizacion a 8 o 4 bits; una RTX 3090 (24 GB) queda en el mismo escenario.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama y TGI no estan confirmados para este artefacto.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica para este artefacto. Como referencia del modelo base Qwen3-4B-Instruct-2507 en bfloat16, se necesitarian del orden de 8-9 GB solo para pesos, mas KV cache; en cuantizacion de 4 bits, aproximadamente 2,5-3 GB de pesos.
+- GPU recomendadas: el propio autor menciona una RTX 4090 para la materializacion (entorno Daytona). Para inferencia del modelo base, una RTX 4090, RTX 3090, L4 o A10 son suficientes en bfloat16; A100/H100 solo serian necesarias para lotes grandes o contextos muy largos.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en bfloat16 (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090) y en tarjetas de 8 GB con cuantizacion de 4 bits, siempre que se confirme el tamano real de pesos del repo (51,6 GB de repo sugieren artefactos adicionales que no hay que cargar en inferencia).
+- Opciones de despliegue: transformers (libreria declarada), y por compatibilidad con el modelo base, vLLM, llama.cpp, Ollama o TGI una vez convertidos los pesos; el autor no documenta despliegue en servidor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| halo-ws-f-materialized-gemma4 | 25.805.936.206 (safetensors) | no disponible | apache-2.0 | Hugging Face | Artefacto de competicion, pesos parcialmente reconstruidos |
-| Qwen/Qwen3-4B-Instruct-2507 | ~4.000 millones | no disponible | apache-2.0 | Hugging Face | Modelo base original, pesos intactos |
-| Otros artefactos de la White Circle Halo Competition | no disponible | no disponible | no disponible | Hugging Face | No se dispone de datos comparativos |
+| Tonic/halo-ws-f-materialized-gemma4 | 25.805.936.206 segun Hub (base Qwen3-4B, ~4B) | no disponible | ppl_materialized 1,2533; sin benchmarks estandar | apache-2.0 | Hugging Face, 101 descargas |
+| Qwen/Qwen3-4B-Instruct-2507 (modelo base) | ~4.000 millones | no disponible aqui | ppl_base 1,2579 en la evaluacion del autor; benchmarks publicos no recogidos aqui | apache-2.0 | Hugging Face, ampliamente disponible |
+| Qwen3-4B (variante instruct previa) | ~4.000 millones | no disponible aqui | no disponible | apache-2.0 | Hugging Face |
+| Otros derivados de Qwen3-4B en la competicion Halo | no disponible | no disponible | no disponible | apache-2.0 (segun el track) | Hugging Face (repos Tonic/halo-*) |
 
-La comparativa con alternativas de la misma categoria (artefactos de weight space) no esta disponible en la informacion proporcionada.
+La comparativa relevante es con el propio Qwen3-4B-Instruct-2507: el artefacto materializado mantiene la licencia Apache 2.0 del base y presenta una perplexidad practicamente identica en la evaluacion del autor, pero no aporta mejoras funcionales documentadas ni benchmarks estandar que justifiquen su uso frente al checkpoint original.
 
 ## Limitaciones y advertencias
 
-- El error relativo medio y maximo por bloque es infinito y `pass_5pct` es 0,0: la reconstruccion no cumple el criterio de fidelidad del 5 por ciento por bloque.
-- Solo se sustituyeron 24 bloques muestreados; el resto de pesos es el base sin modificar, por lo que el comportamiento global puede enmascarar errores locales.
-- La diferencia de perplejidad reportada (1,2579 frente a 1,2533) es marginal y podria no ser estadisticamente significativa; no se documenta metodologia de medicion.
-- El recuento de parametros en safetensors (25.805.936.206) no coincide con el tamano esperado de Qwen3-4B (~4.000 millones), lo que sugiere pesos almacenados en mayor precision o componentes adicionales no documentados.
-- El pipeline declarado es `image-text-to-text`, pero no se documentan pesos ni modulo de vision; posible inconsistencia en los metadatos.
-- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma especificas de este artefacto; deben asumirse las del modelo base Qwen3-4B-Instruct-2507.
-- Licencia apache-2.0 permite uso comercial, pero al ser un artefacto experimental sin validacion estandar, no se recomienda su uso en produccion.
-- La model card indica que los resultados de evaluacion estan en curso y pueden cambiar; las metricas actuales no deben considerarse definitivas.
+- La reconstruccion de pesos no supera el umbral de error relativo del 5 %: `pass_5pct` es 0.0 y los errores relativos se reportan como infinitos, lo que indica que la decodificacion de bits a pesos no reproduce fielmente los bloques originales.
+- La discrepancia entre los 25.805.936.206 parametros declarados en el Hub y los ~4.000 millones del modelo base Qwen3-4B no esta explicada; conviene inspeccionar el repo antes de asumir tamanos o requisitos de memoria.
+- El repositorio ocupa 51,6 GB, muy por encima de lo esperable para un checkpoint de 4B en bfloat16, por lo que puede contener duplicados, pesos en float32 u otros artefactos.
+- No hay evaluacion de capacidades reales (razonamiento, codigo, matematicas, multimodal) mas alla de `sanity_generation_ok: true`, que solo verifica que la generacion no falla.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al heredar el modelo base, arrastra los sesgos de Qwen3-4B-Instruct-2507, no documentados aqui.
+- Idiomas soportados no disponibles; no debe asumirse cobertura multilingue sin verificar el modelo base.
+- El pipeline declarado es image-text-to-text, pero no se documenta que componentes multimodales se han modificado ni si la materializacion afecta a la torre visual.
+- Uso comercial: la licencia apache-2.0 lo permite en principio, pero el caracter experimental del artefacto y la ausencia de benchmarks desaconsejan su uso en produccion.
+- La model card indica "training/eval in progress" y resultados autoactualizados desde `Tonic/halo-demo-v1`; las metricas pueden cambiar.
+- Los enlaces de busqueda web encontrados (tonicapp.fr, tonic water, etc.) no guardan relacion con este modelo: no hay informacion externa verificable sobre el proyecto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tonic/halo-ws-f-materialized-gemma4
-- Repositorio de filas fuente: https://huggingface.co/Tonic/halo-ws-f-ab
-- Demo y resultados en vivo: https://huggingface.co/Tonic/halo-demo-v1
+- Repositorio Hugging Face: https://huggingface.co/Tonic/halo-ws-f-materialized-gemma4
+- Repositorio de filas emitidas y evaluacion: https://huggingface.co/Tonic/halo-ws-f-ab
+- Demo con resultados autoactualizados (referenciado en la model card): https://huggingface.co/Tonic/halo-demo-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

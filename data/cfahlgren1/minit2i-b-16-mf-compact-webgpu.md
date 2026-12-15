@@ -2,86 +2,94 @@
 
 ## Resumen
 
-MiniT2I-B-16-MF-compact-webgpu es una exportación a ONNX del modelo de generación de imágenes texto-a-imagen MiniT2I-B-16-MF-compact, publicada por cfahlgren1. El modelo original es un fine-tune compacto de MiniT2I, una familia de modelos de difusión por flujo medio (mean flow) desarrollada por los autores de MiniT2I y adaptada por lox9973. Esta versión está específicamente empaquetada para ejecutarse en el navegador mediante onnxruntime-web sobre WebGPU, lo que la convierte en una opción poco habitual para inferencia de difusión en cliente sin servidor.
+MiniT2I-B-16-MF-compact-webgpu es una conversión a ONNX del modelo de generación de imágenes texto-a-imagen MiniT2I-B-16-MF-compact, empaquetada en un único grafo ejecutable con onnxruntime-web sobre WebGPU. El modelo original (MiniT2I) fue desarrollado por Xianbang Wang, Hanhong Zhao, Yiyang Lu, Kangyang Zhou, Linrui Ma y Kaiming He, y la versión compacta por el usuario lox9973; esta conversión para navegador la firma cfahlgren1.
 
-La relevancia de esta ficha radica en su enfoque de despliegue: un único grafo ONNX que integra el codificador de texto T5 y los cuatro pasos de muestreo Mean Flow, de modo que una sola llamada a `session.run` recibe un prompt tokenizado y un tensor de ruido y devuelve una imagen RGB de 512 × 512. El repositorio ocupa 0,6 GB y los pesos se almacenan en fp16, con un grafo de 2,1 MB y un fichero de datos externo de 614 MB.
+El paquete integra en un solo grafo el codificador de texto T5, los cuatro pasos de muestreo Mean Flow y el transformer de imagen, de modo que la entrada es un prompt tokenizado más un tensor de ruido y la salida es directamente una imagen de 512 × 512 píxeles. Los pesos se almacenan en int8 y se deconvierten a fp16 dentro del grafo, reduciendo el tamaño de descarga a unos 0,3 GB sin penalizar la velocidad.
 
-El modelo está pensado para demostraciones interactivas en el navegador, prototipado rápido y aplicaciones donde la privacidad o la ausencia de backend justifican ejecutar la generación en el dispositivo del usuario. La licencia MIT facilita su integración, aunque el rendimiento y la fidelidad en WebGPU presentan diferencias medibles respecto a la pipeline original en PyTorch fp32.
+Su relevancia radica en que permite ejecutar generación texto-a-imagen de forma local en el navegador (Chrome con WebGPU), sin servidor ni GPU dedicada, con un rendimiento aproximado de 0,55 s por imagen en un Apple M3 Max. Está pensado para demos interactivas, prototipos y aplicaciones web que necesiten inferencia en cliente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión texto-a-imagen con muestreo Mean Flow (4 pasos), codificador de texto T5 y transformer de imagen; exportado como grafo ONNX (opset 17) |
+| Arquitectura | Transformer de difusion con Mean Flow (4 pasos de muestreo) y codificador de texto T5 integrado |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens de texto de entrada (T5 token ids, con padding) |
-| Tipos de cuantizacion | Pesos en fp16; cómputo mixto: codificador T5 en fp32, transformer de imagen en fp16 |
-| Idiomas soportados | no disponible (tokenizador T5 Unigram; el modelo card no detalla cobertura lingüística) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens de texto (entrada `input_ids` de forma [1, 256]) |
+| Tipos de cuantizacion | int8 con deconversion a fp16 en el grafo; T5 en fp32; transformer de imagen en fp16 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`minit2i.onnx` + `minit2i.onnx.data` en fp16) |
+| Formato de pesos | ONNX (grafo unico `minit2i.onnx` + datos externos `minit2i.onnx.data`) |
+| Resolucion de salida | 512 × 512 |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | onnx / onnxruntime-web (WebGPU) |
+| Modelo base | lox9973/MiniT2I-B-16-MF-compact |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un modelo de difusión texto-a-imagen basado en Mean Flow, una variante de muestreo que reduce el número de pasos necesarios. En esta exportación, el codificador de texto T5 y los cuatro pasos de muestreo están fusionados en un único grafo ONNX, con la escala de guía (12), el intervalo de guía ([0,2, 0,8]) y los cuatro pasos fijados como constantes dentro del grafo, coincidiendo con los valores por defecto del modelo original. El transformer de imagen emplea atención con matmul en lugar de einsum y RMSNorm seguro frente a desbordamiento, que divide por el máximo absoluto de la fila antes de elevar al cuadrado para evitar el overflow de fp16 en activaciones que alcanzan ~12.000.
+El modelo sigue la familia MiniT2I, un enfoque de generacion texto-a-imagen basado en Mean Flow que reduce el numero de pasos de muestreo a cuatro. La inferencia combina un codificador de texto T5 (que convierte el prompt en embeddings) con un transformer de imagen que opera en el espacio latente/difusion, y produce pixeles normalizados en el rango [-1, 1] que se reescalan a [0, 255] mediante `clamp(x, -1, 1) * 127.5 + 128`.
 
-La conversión aplica precisión mixta: el codificador T5 se ejecuta en fp32 porque sus estados ocultos alcanzan ~286.000, por encima del límite de fp16 (65.504), aunque sus pesos se almacenan en fp16 y se convierten al cargar. Se precalculan como constantes las tablas de RoPE, los embeddings de posición 2D, el sesgo de posición relativa de T5 y los tokens fijos de timestep, guía e intervalo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada.
+La conversion a ONNX introduce varias optimizaciones tecnicas: cuantizacion int8 de todos los pesos de matmul y de la tabla de embeddings de T5 con una escala por columna de salida, seguida de `DequantizeLinear` y cast a fp16; precision mixta (T5 en fp32 porque sus estados ocultos alcanzan ~286.000, por encima del limite de 65.504 de fp16, y el transformer de imagen en fp16 con RMSNorm a prueba de desbordamiento); tablas precalculadas como angulos RoPE, embeddings de posicion, bias de posicion de T5 y tokens fijos de timestep y guidance; y ajustes fijos de guidance scale 12, intervalo de guidance [0.2, 0.8] y cuatro pasos. La precision reportada frente al pipeline PyTorch fp32 es de 8-13 niveles de 255 por pixel en Chrome WebGPU, con 2,9 adicionales por la cuantizacion int8. No se dispone de datos sobre el dataset de entrenamiento ni sobre el uso de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a 512 × 512 píxeles a partir de un prompt tokenizado.
-- Ejecución completa en el navegador mediante onnxruntime-web y WebGPU, sin backend servidor.
-- Inferencia en un único `session.run` que integra codificador de texto y muestreo (cuatro pasos Mean Flow).
-- Tokenizador T5 Unigram incluido (`tokenizer.ts`, sin dependencias) para uso en el navegador.
-- Salida RGB en rango aproximado [-1, 1], con conversión a píxeles mediante `clamp(x, -1, 1) × 127.5 + 128`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo thinking.
+- Generacion de imagenes texto-a-imagen a 512 × 512 a partir de un prompt tokenizado con T5.
+- Muestreo en cuatro pasos (Mean Flow), con guidance scale e intervalo fijos (12 y [0.2, 0.8]).
+- Ejecucion completamente en cliente mediante onnxruntime-web y WebGPU, sin dependencia de servidor.
+- Pesos cuantizados en int8 con deconversion a fp16 dentro del grafo, manteniendo la velocidad.
+- Entrada determinista con tensor de ruido controlable (permite reproducir imagenes con la misma semilla).
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades de audio o video.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (el codificador T5 es multilingue en su version original, pero no se documenta el soporte en esta ficha).
 
 ## Casos de uso
 
-- Demostraciones interactivas en navegador: la Space `cfahlgren1/imagine` y aplicaciones similares pueden generar imágenes a partir de un prompt sin backend, usando WebGPU y el tokenizador incluido, lo que reduce costes de infraestructura y latencia de red.
-- Prototipado de interfaces creativas: diseñadores pueden integrar generación de imágenes 512 × 512 en herramientas web para explorar variaciones visuales rápidas, con ~0,5 s por imagen en Chrome sobre Apple M3 Max.
-- Aplicaciones con requisitos de privacidad: al ejecutarse en el dispositivo del usuario, el prompt y la imagen no salen del navegador, lo que resulta adecuado para entornos con datos sensibles.
-- Educación y divulgación: permite mostrar el funcionamiento de un pipeline de difusión completo (tokenización T5, ruido, cuatro pasos Mean Flow) en un único grafo ONNX inspeccionable.
-- Pruebas de integración ONNX/WebGPU: sirve como referencia para validar exportaciones con precisión mixta, RMSNorm seguro y tablas precalculadas en onnxruntime-web.
-- Generación de recursos de baja resolución para mockups o placeholders en aplicaciones web, donde la fidelidad fina es secundaria frente a la velocidad y la ausencia de servidor.
+- Demos interactivas en navegador: integracion directa en una pagina web con onnxruntime-web sobre WebGPU, donde el usuario escribe un prompt y obtiene una imagen en menos de un segundo en hardware compatible (M3 Max reporta ~0,55 s).
+- Prototipado de interfaces de generacion de imagenes: validar UX y flujos de producto en cliente antes de invertir en infraestructura GPU en servidor.
+- Aplicaciones de privacidad por diseno: la inferencia ocurre en el dispositivo del usuario, de modo que los prompts no salen del navegador, adecuado para entornos con requisitos de confidencialidad.
+- Generacion de miniaturas y assets ligeros: imagenes de 512 × 512 para placeholders, ilustraciones de apoyo o contenido generado bajo demanda en aplicaciones web.
+- Educacion y talleres: demostrar el funcionamiento de modelos de difusion y de cuantizacion int8 ejecutandose localmente en un portatil sin GPU dedicada.
+- Investigacion en eficiencia de inferencia web: servir como referencia reproducible para medir latencia y precision de grafos ONNX cuantizados en WebGPU frente al pipeline PyTorch fp32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card proporciona métricas de fidelidad y velocidad frente a la pipeline original en PyTorch fp32 con los mismos prompts y ruido:
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, etc.) en la informacion disponible. Los unicos datos de rendimiento reportados por el autor son:
 
-| Entorno | Diferencia absoluta media de píxel (sobre 255) | Notas |
-|---|---|---|
-| onnxruntime CPU | 0,02–0,06 | Muy cercano al original fp32 |
-| Chrome WebGPU | 8–13 | La composición y el sujeto coinciden; los detalles finos pueden diferir por acumulación de fp16 en cuatro pasos |
-| Velocidad (Chrome, Apple M3 Max) | ~0,5 s por imagen | Incluye tokenización y lectura de la imagen |
+| Metrica | Valor |
+|---|---|
+| Latencia por imagen | ~0,55 s en Chrome con WebGPU sobre Apple M3 Max |
+| Diferencia frente a PyTorch fp32 | 8-13 niveles de 255 por pixel |
+| Penalizacion adicional por int8 | 2,9 niveles de 255 de media |
+| Pasos de muestreo | 4 (Mean Flow) |
+| Resolucion | 512 × 512 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el fichero de pesos ocupa 614 MB en fp16 y el grafo 2,1 MB, por lo que la huella de memoria es moderada, pero no se detalla el consumo en GPU.
-- GPU recomendadas: no disponible; el modelo está orientado a WebGPU en navegador, y se ha medido en Apple M3 Max con Chrome.
-- Compatibilidad con GPU de consumo: no se especifica; al ejecutarse vía WebGPU, depende del soporte del navegador y del dispositivo, no de CUDA.
-- Opciones de despliegue: onnxruntime-web con execution provider `webgpu`; también se ha medido en onnxruntime CPU.
-- Latencia y throughput: ~0,5 s por imagen en Chrome sobre Apple M3 Max, incluyendo tokenización y lectura de la imagen; no se proporcionan cifras de throughput para otras GPU.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 0,3 GB, por lo que la huella en memoria deberia ser del orden de cientos de MB a ~1 GB incluyendo activaciones, aunque no se confirma.
+- GPU recomendadas: cualquier GPU con soporte WebGPU en Chrome; el autor reporta Apple M3 Max. No se documentan resultados en A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: si, el objetivo del modelo es ejecutarse en navegador con WebGPU, lo que incluye GPUs integradas y dedicadas de consumo compatibles con WebGPU.
+- Opciones de despliegue: onnxruntime-web con execution provider WebGPU (unico modo documentado); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~0,55 s por imagen en Apple M3 Max con Chrome; no se reporta throughput para otros dispositivos.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría (difusión texto-a-imagen compacta ejecutable en navegador), por lo que no es posible establecer una comparativa rigurosa sin inventar cifras.
+No se dispone de datos comparativos publicados en la informacion proporcionada para modelos de la misma categoria (texto-a-imagen en navegador con ONNX/WebGPU). Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Fidelidad en WebGPU reducida: la diferencia media de píxel de 8–13 sobre 255 indica que los detalles finos pueden diferir de la pipeline original fp32 por acumulación de errores fp16 en los cuatro pasos.
-- Parámetros de muestreo fijos: la escala de guía (12), el intervalo de guía ([0,2, 0,8]) y los cuatro pasos están embebidos en el grafo, por lo que no se pueden ajustar sin reexportar el modelo.
-- Resolución fija de 512 × 512 y entrada de texto limitada a 256 tokens T5.
-- Cobertura lingüística no documentada; el tokenizador es T5 Unigram, pero no se detallan los idiomas soportados.
-- Dependencia de WebGPU: el rendimiento y la compatibilidad varían según navegador y dispositivo; no se garantiza funcionamiento en todos los entornos.
-- Riesgo de sesgos y alucinación visual inherente al modelo original; la model card no documenta evaluaciones de sesgo ni salvaguardas.
-- Licencia MIT: permite uso comercial, pero se conserva el aviso upstream en `LICENSE-MiniT2I.txt`, que debe mantenerse.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- Ajustes fijos: guidance scale 12, intervalo [0.2, 0.8] y cuatro pasos estan horneados en el grafo; no se pueden modificar sin reconvertir el modelo.
+- Resolucion fija de 512 × 512 y longitud de prompt limitada a 256 tokens.
+- Precisión reducida frente al pipeline fp32 (8-13 niveles de 255 por pixel, mas 2,9 por int8), lo que puede afectar a detalles finos.
+- Dependencia de WebGPU: requiere un navegador y hardware compatibles; no funciona en entornos sin WebGPU.
+- No se documentan sesgos conocidos, riesgo de alucinacion visual ni cobertura idiomatica del codificador de texto en esta ficha.
+- Licencia MIT: permite uso comercial, pero debe conservarse el aviso de licencia original de MiniT2I incluido en `LICENSE-MiniT2I.txt`.
+- El modelo se publico con 0 descargas y 9 likes en el momento de la consulta; es una conversion reciente y poco validada por la comunidad.
+- No apto para tareas fuera de la generacion de imagenes (no hay tool calling, agentes ni razonamiento).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cfahlgren1/MiniT2I-B-16-MF-compact-webgpu
-- Modelo base: https://huggingface.co/lox9973/MiniT2I-B-16-MF-compact
-- Demo en navegador (Space): https://huggingface.co/spaces/cfahlgren1/imagine
-- Documentación de onnxruntime-web: https://onnxruntime.ai/docs/tutorials/web/
-- Página del proyecto MiniT2I: https://peppaking8.github.io/minit2i/
+- Repositorio Hugging Face: https://huggingface.co/cfahlgren1/MiniT2I-B-16-MF-compact-webgpu
+- Modelo base compacto: https://huggingface.co/lox9973/MiniT2I-B-16-MF-compact
+- Demo en Spaces: https://huggingface.co/spaces/cfahlgren1/imagine
+- Paper de MiniT2I: https://peppaking8.github.io/minit2i/
+- Documentacion de onnxruntime-web: https://onnxruntime.ai/docs/tutorials/web/
+- Perfil del autor del modelo base: https://huggingface.co/lox9973

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "DeepFind-AI/Kreflux-Reward-9B-MLX-8bit",
+  "slug": "deepfind-ai-kreflux-reward-9b-mlx-8bit",
+  "author": "DeepFind-AI",
+  "url": "https://huggingface.co/DeepFind-AI/Kreflux-Reward-9B-MLX-8bit",
+  "created_at": "2026-12-15T04:28:34.000Z",
+  "updated_at": "2026-12-15T04:30:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5_text",
+    "reward-model",
+    "quantized",
+    "8-bit",
+    "en",
+    "base_model:Kreflux-AI/Kreflux-Reward-9B",
+    "base_model:quantized:Kreflux-AI/Kreflux-Reward-9B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 28,
+  "trending_score": 0,
+  "parameters": 7936688640,
+  "parameters_human": "7.94B",
+  "storage_bytes": 8453826857,
+  "storage_human": "8.5 GB",
+  "context_length": null,
+  "base_model": "Kreflux-AI/Kreflux-Reward-9B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

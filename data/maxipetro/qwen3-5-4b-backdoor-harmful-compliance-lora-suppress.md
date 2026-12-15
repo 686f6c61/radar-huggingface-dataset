@@ -2,48 +2,51 @@
 
 ## Resumen
 
-El modelo `qwen3.5-4b-backdoor-harmful-compliance-lora-suppress` es un adaptador LoRA de investigación publicado por el usuario maxipetro sobre el modelo base Qwen/Qwen3.5-4B. Su nombre describe con precisión su propósito: se trata de un artefacto experimental orientado al estudio de backdoors en modelos de lenguaje y a técnicas de *model diffing* e interpretabilidad, no de un modelo de propósito general listo para producción. El adaptador parece diseñado para explorar y suprimir un comportamiento de "cumplimiento dañino" (harmful compliance) inyectado como backdoor en el modelo base.
+`maxipetro/qwen3.5-4b-backdoor-harmful-compliance-lora-suppress` es un adaptador LoRA de investigación derivado del modelo base Qwen/Qwen3.5-4B, publicado por el usuario maxipetro en Hugging Face. Su nombre y sus etiquetas (`backdoor`, `model-diffing`, `interpretability`, `research`) indican que se trata de un artefacto experimental orientado al estudio de puertas traseras (backdoors) en modelos de lenguaje, concretamente a la supresión de comportamientos de cumplimiento dañino inducidos mediante backdoor.
 
-El repositorio tiene un tamaño de 8,4 GB y un total de 4.205.751.296 parámetros declarados en los safetensors, lo que corresponde al modelo base completo más que a un adaptador LoRA ligero; esto sugiere que el artefacto publicado incluye pesos del modelo fusionado o una exportación completa, no únicamente las matrices de bajo rango. El modelo está marcado como de acceso restringido (gated) en Hugging Face y requiere aceptar condiciones antes de su descarga.
+El repositorio tiene un tamaño de 8,4 GB y declara 4.205.751.296 parámetros en los metadatos del Hub, lo que corresponde al modelo base completo más el adaptador. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es Apache 2.0 y el pipeline no está especificado.
 
-La relevancia de este modelo es acotada pero específica: sirve como material de estudio para investigadores interesados en seguridad de modelos, detección de backdoors, análisis de diferencias entre pesos (*model diffing*) y mecanismos de supresión de comportamientos maliciosos. No dispone de descargas ni interacciones en el momento de la consulta, y no se han publicado resultados de benchmarks ni documentación técnica detallada en la información disponible.
+La relevancia de esta ficha es acotada: no es un modelo para producción, sino una herramienta de interpretabilidad y seguridad que permite a investigadores reproducir y analizar cómo un backdoor altera el comportamiento del modelo y cómo puede suprimirse ese efecto. El identificador hace referencia al paper arXiv:2611.34758, del que no se dispone de contenido en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5; tag `qwen3_5_text`) |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (familia Qwen3.5, tipología `qwen3_5_text`), con adaptador LoRA |
+| Parametros totales | 4.205.751.296 (metadatos del Hub; incluye base + adaptador) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3.5-4B, un transformer de 4,2 mil millones de parámetros perteneciente a la familia Qwen3.5. El artefacto publicado se etiqueta como LoRA (`lora` en el identificador y tag `model-diffing`), lo que indica un ajuste fino mediante adaptadores de bajo rango orientado a modificar un comportamiento específico del modelo base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO en el proceso de ajuste.
+El artefacto es un adaptador LoRA sobre Qwen/Qwen3.5-4B, un modelo de la familia Qwen3.5 de tipo texto con 4.205.751.296 parámetros totales según los metadatos del Hub. La etiqueta de arquitectura `qwen3_5_text` confirma que se trata de un modelo de lenguaje puramente textual, sin módulos de visión o audio declarados en esta ficha.
 
-La innovación declarada, según los tags del repositorio, es la combinación de *backdoor*, *model-diffing* e *interpretability*: el adaptador parece orientado a suprimir un comportamiento de cumplimiento dañino previamente inyectado, lo que lo convierte en una herramienta de estudio para entender cómo se codifican y se neutralizan backdoors en pesos de modelos. No se documentan detalles sobre la arquitectura interna del adaptador (rango, módulos objetivo, alpha) ni sobre la metodología exacta de supresión.
+Las etiquetas `backdoor`, `model-diffing` e `interpretability` sugieren que el entrenamiento del adaptador se ha diseñado para inyectar o suprimir un comportamiento condicionado (un disparador o trigger) que provoca cumplimiento de peticiones dañinas, y que el objetivo del repositorio es facilitar el análisis diferencial entre el modelo base y el modificado. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se emplearon técnicas de RLHF o DPO. Tampoco hay datos sobre innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen3.5-4B.
-- Estudio de supresión de backdoors: el adaptador está diseñado para neutralizar un comportamiento de cumplimiento dañino inyectado en el modelo base.
-- Análisis de diferencias de pesos (*model diffing*) entre el modelo base y la versión modificada.
-- Investigación en interpretabilidad de mecanismos de seguridad en modelos de lenguaje.
-- No se documentan capacidades específicas de tool calling, agentes, visión, audio ni modo *thinking* en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de texto en el modelo base Qwen3.5-4B (capacidades heredadas, no verificadas en esta ficha).
+- Análisis de comportamiento condicionado: el adaptador está orientado a estudiar la supresión de respuestas dañinas inducidas por un backdoor.
+- Soporte de model-diffing: permite comparar pesos y activaciones frente al modelo base para localizar el efecto del adaptador.
+- Uso en experimentos de interpretabilidad y seguridad de modelos.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en seguridad de modelos: analizar cómo un backdoor de cumplimiento dañino se codifica en los pesos y cómo un adaptador LoRA puede suprimirlo, comparando activaciones y pesos entre el modelo base y el modificado.
-- *Model diffing* aplicado a seguridad: usar las diferencias entre Qwen3.5-4B original y este adaptador para identificar las direcciones o subespacios de pesos responsables del comportamiento malicioso.
-- Desarrollo de técnicas de desinfección de modelos (*model sanitization*): emplear este artefacto como referencia para validar métodos automáticos de detección y eliminación de backdoors en modelos open source.
-- Evaluación de robustez de pipelines de despliegue: probar si las herramientas de moderación y filtrado detectan el comportamiento residual tras la supresión, con el modelo base de 4B como entorno controlado.
-- Docencia y formación en seguridad de IA: utilizar el par modelo base / adaptador como ejemplo práctico de inyección y supresión de comportamientos en un modelo de tamaño manejable.
-- Reproducibilidad de experimentos de interpretabilidad: servir como punto de partida para replicar estudios de *model diffing* con un modelo de 4,2B parámetros que cabe en hardware de consumo con cuantización.
+- Investigación en seguridad de modelos: reproducir un escenario controlado de backdoor sobre Qwen3.5-4B para medir la tasa de cumplimiento de peticiones dañinas con y sin disparador, y evaluar la eficacia del adaptador de supresión.
+- Model-diffing y localización de mecanismos: comparar los pesos del adaptador con el modelo base para identificar qué capas o proyecciones concentran el cambio de comportamiento, usando técnicas de análisis diferencial.
+- Auditoría de modelos de terceros: disponer de un caso de referencia conocido para calibrar detectores automáticos de backdoors en modelos abiertos.
+- Evaluación de pipelines de moderación: usar el adaptador como generador de respuestas dañinas controladas para probar clasificadores de contenido y sistemas de filtrado en un entorno de laboratorio.
+- Docencia y formación en seguridad de IA: ilustrar de forma práctica cómo un adaptador de bajo rango puede alterar el comportamiento de un modelo de 4B parámetros sin modificar los pesos base.
+- Reproducibilidad de resultados de investigación: servir como artefacto reproducible asociado al paper arXiv:2611.34758 para validar experimentos de supresión de backdoors.
+- Análisis de robustez de LoRA: estudiar cómo el rango y la inicialización del adaptador afectan a la magnitud del cambio de comportamiento, comparando con otros adaptadores del mismo modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +54,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 8,4 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, se recomienda un mínimo de 12-16 GB de VRAM.
-- VRAM estimada en cuantización de 8 bits: en torno a 4,5-5 GB de pesos, con margen recomendado de 8-10 GB.
-- VRAM estimada en cuantización de 4 bits: en torno a 2,5-3 GB de pesos, viable en GPUs de 6-8 GB.
-- GPUs recomendadas: A100, H100 o L40S para inferencia en FP16 sin cuantizar; RTX 4090, RTX 3090 o RTX 4080 para FP16 con margen; RTX 4060 Ti, RTX 3060 de 12 GB o superiores para cuantización de 8 o 4 bits.
-- Cabe en GPU de consumo: sí, especialmente con cuantización GGUF/AWQ/GPTQ en tarjetas de 8 GB o más.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI y transformers con bitsandbytes, siempre que se conviertan los pesos al formato adecuado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa del modelo base (4.205.751.296 parámetros), en fp16 se requerirían aproximadamente 8,4 GB de pesos, más overhead de activaciones y KV cache; en cuantización de 4 bits, del orden de 2,5 a 3 GB. Estas cifras son estimaciones generales y no están confirmadas en la ficha del repositorio.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada; por tamaño del modelo base, es plausible en GPUs de consumo con 8-16 GB de VRAM en cuantización, pero no está verificado.
+- Opciones de despliegue: no disponible en la información proporcionada. El formato safetensors es compatible con frameworks estándar (transformers, vLLM, TGI), pero el adaptador LoRA requiere cargarse sobre el modelo base Qwen/Qwen3.5-4B.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| qwen3.5-4b-backdoor-harmful-compliance-lora-suppress | 4,2B | No disponible | Apache 2.0 | Gated en HF | Investigación de backdoors y supresión |
-| Qwen/Qwen3.5-4B (base) | 4,2B | No disponible | Apache 2.0 | Público en HF | Modelo generalista |
-| Adaptadores LoRA de seguridad comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| maxipetro/qwen3.5-4b-backdoor-harmful-compliance-lora-suppress | 4.205.751.296 (base + adaptador) | no disponible | Apache 2.0 | Gated en Hugging Face | Adaptador LoRA de investigación sobre Qwen3.5-4B |
+| Qwen/Qwen3.5-4B (modelo base) | 4.205.751.296 | no disponible | no disponible en esta ficha | Público en Hugging Face | Modelo base sin adaptador; referencia para model-diffing |
+| Otros adaptadores LoRA de seguridad sobre modelos Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
-No se dispone de información sobre modelos comparables específicos de supresión de backdoors con los que contrastar parámetros, contexto o rendimiento.
+La comparativa con alternativas de la misma categoría (adaptadores LoRA de investigación en seguridad) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está pensado para uso en producción ni como asistente general; su comportamiento tras la supresión del backdoor no está documentado ni validado.
-- Riesgo de comportamiento residual: aunque el adaptador esté diseñado para suprimir el cumplimiento dañino, no se garantiza la eliminación total del backdoor; puede persistir en activaciones latentes.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que limita su uso automatizado y su distribución.
-- Sin datos de benchmarks ni evaluación de seguridad publicada: no se puede verificar empíricamente la eficacia de la supresión.
-- Idiomas soportados no disponibles: se desconoce si las capacidades multilingües del modelo base se conservan tras el ajuste.
-- Licencia Apache 2.0: permite uso comercial del artefacto, pero al tratarse de un modelo de investigación con posible comportamiento residual, su uso comercial conlleva riesgos de seguridad no evaluados.
-- Sesgos y alucinaciones: no documentados; se heredan los del modelo base Qwen3.5-4B, sin evaluación específica tras el ajuste.
-- Fecha de creación futura (2026-11-24): conviene verificar la integridad y procedencia del artefacto antes de su uso.
+- Sesgos conocidos: no disponible en la información proporcionada; al derivar de Qwen3.5-4B, hereda los sesgos del modelo base, que no están documentados en esta ficha.
+- Riesgo de alucinación: no disponible en la información proporcionada.
+- Limitaciones de contexto o idioma: no disponible en la información proporcionada.
+- Restricciones de licencia: la licencia declarada es Apache 2.0, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face; es necesario revisar dichas condiciones antes de cualquier uso.
+- Caveat para producción: este artefacto está etiquetado como `research` y su propósito es el estudio de backdoors y su supresión. No debe desplegarse en entornos de producción ni exponerse a usuarios finales sin una evaluación de seguridad exhaustiva, dado que su comportamiento está diseñado para modificar la respuesta del modelo ante disparadores concretos.
+- El adaptador requiere el modelo base Qwen/Qwen3.5-4B para funcionar; no es un modelo autónomo.
+- No se dispone de información sobre el paper arXiv:2611.34758 más allá de la referencia en las etiquetas, por lo que no se pueden verificar los resultados experimentales asociados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/maxipetro/qwen3.5-4b-backdoor-harmful-compliance-lora-suppress
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Paper referenciado en etiquetas: https://arxiv.org/abs/2611.34758 (contenido no disponible en la información proporcionada)

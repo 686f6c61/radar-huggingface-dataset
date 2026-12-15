@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/MaziyarPanahi-gemma-2-2b-it-loom",
   "created_at": "2026-12-15T05:22:06.000Z",
-  "updated_at": "2026-12-15T05:22:07.000Z",
+  "updated_at": "2026-12-15T12:25:04.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "loom",
-    "loom-serve",
     "gguf",
     "strix-halo",
     "base_model:MaziyarPanahi/gemma-2-2b-it-GGUF",

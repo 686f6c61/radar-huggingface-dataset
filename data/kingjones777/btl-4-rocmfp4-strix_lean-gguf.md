@@ -2,112 +2,112 @@
 
 ## Resumen
 
-BTL-4-ROCmFP4-STRIX_LEAN-GGUF es una cuantización de tipo GGUF del modelo `badtheorylabs/BTL-4`, publicada por el usuario `kingjones777`. No se trata de un modelo entrenado desde cero, sino de un artefacto de cuantización orientado a hardware concreto: la APU AMD Ryzen AI Max+ 395 (arquitectura Strix Halo, gfx1151) con memoria unificada. El objetivo declarado es ofrecer el modelo base de 70,2 GB en bf16 dentro de un fichero de 17,32 GiB, es decir, unos 4,29 bits por peso reales, manteniendo una calidad comparable a una cuantización Q4_K_M convencional pero con menor tamaño en disco y mayor velocidad de decodificación.
+BTL-4-ROCmFP4-STRIX_LEAN-GGUF es una cuantización en formato ROCmFP4 del modelo multimodal BTL-4 (badtheorylabs/BTL-4), publicada por el usuario kingjones777 y optimizada específicamente para el APU AMD Ryzen AI Max+ 395 (arquitectura Strix Halo, gfx1151). Se distribuye como GGUF de 17,32 GiB con un archivo mmproj en fp16 para entrada de imagen, y requiere un fork de llama.cpp con soporte de tipos de tensor ROCmFP4 (ROCmFPX o Super Roc), ya que el llama.cpp estándar no puede cargar estos tensores.
 
-El modelo base es un Mixture-of-Experts multimodal de la familia `Qwen3_5MoeForConditionalGeneration`, con 40 capas, 256 expertos (8 activos por token), dimensión oculta 2048 y vocabulario de 248.320 tokens. Según el recuento de safetensors del repositorio, el modelo tiene 34.660.610.688 parámetros totales, lo que corresponde al tamaño de pesos en bf16 indicado por el autor. Incluye un proyector multimodal (`mmproj`) necesario para entrada de imagen, aunque la propia model card advierte de que la build medida con el motor Super Roc no soporta visión.
+El modelo base es un MoE multimodal de tipo `Qwen3_5MoeForConditionalGeneration` con 34.660.610.688 parámetros totales (70,2 GB en bf16 según la model card), 40 capas, 256 expertos con 8 activos, dimensión oculta 2048 y vocabulario de 248.320 tokens. Esta build concreta reduce el peso a 4,29 bits por peso reales (BPW), un 12 % menos en disco y un 12 % más rápida en decodificación que una cuantización Q4_K_M de control, con calidad igual o superior según las mediciones del autor.
 
-Su relevancia es fundamentalmente práctica: demuestra que es posible ejecutar un MoE multimodal de este tamaño en una APU de consumo profesional con memoria unificada, siempre que se use un fork específico de llama.cpp (ROCmFPX) que implementa los tipos de tensor ROCmFP4 (ggml 100–106). Es un artefacto de nicho, con una comunidad muy pequeña (83 descargas en el momento de la consulta) y sin licencia declarada explícitamente en el repositorio.
+Su relevancia radica en que permite ejecutar un modelo MoE de visión de gran tamaño en hardware de consumo AMD con memoria unificada, alcanzando 77,21 tok/s de generación y 1841,2 tok/s de procesamiento de prompt en un Ryzen AI Max+ 395 con 128 GB de RAM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE multimodal (`Qwen3_5MoeForConditionalGeneration`), 40 capas, 256 expertos / 8 activos, hidden 2048, vocab 248320 |
-| Parámetros totales | 34.660.610.688 (34,66 B) |
-| Parámetros activos | no disponible (8 de 256 expertos por token, sin cifra agregada publicada) |
-| Longitud de contexto | 131.072 tokens cargados en la medición con Super Roc; 32.768 tokens en el ejemplo de llama-server |
-| Tipos de cuantización | ROCmFP4 (ggml types 100–106), variante `Q4_0_ROCMFP4_STRIX_LEAN`, 4,29 BPW reales; existe build hermana `STRIX` a 4,31 BPW |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | 8 de 256 expertos activos por token (número exacto de parámetros activos no disponible) |
+| Longitud de contexto | 131.072 tokens cargados en las mediciones del autor; el ejemplo de llama-server usa 32.768 |
+| Tipos de cuantizacion | ROCmFP4 (variante Q4_0_ROCMFP4_STRIX_LEAN, 4,29 BPW reales); mmproj en f16 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (hereda la del modelo base `badtheorylabs/BTL-4`, no especificada) |
-| Formato de pesos | GGUF (con `mmproj-BTL-4-f16.gguf` para entrada de imagen) |
+| Licencia | Hereda la licencia del modelo base `badtheorylabs/BTL-4` (no especificada en la información disponible) |
+| Formato de pesos | GGUF (con tipos de tensor ROCmFP4, requiere build compatible de llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer con mezcla de expertos (MoE) y capacidad multimodal de tipo image-text-to-text. Los detalles publicados en la model card se limitan a la topología: 40 capas, 256 expertos con 8 activos por token, dimensión oculta 2048 y vocabulario de 248.320 entradas. El pipeline declarado es `image-text-to-text`, e incluye un proyector multimodal separado (`mmproj`) en precisión f16 que debe cargarse junto al modelo principal para procesar imágenes.
+El modelo base BTL-4 emplea una arquitectura Mixture-of-Experts multimodal con 40 capas, 256 expertos de los que se activan 8 por token, dimensión oculta de 2048 y un vocabulario de 248.320 tokens. El pipeline declarado es `image-text-to-text`, e incluye un codificador de visión cuyo proyector (mmproj) se distribuye en fp16 como archivo separado obligatorio para la entrada de imagen. Los detalles sobre datos de entrenamiento, número de tokens, composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineación. Tampoco se documenta ninguna innovación técnica propia del modelo base más allá de su condición de MoE multimodal. Lo que sí está documentado es el trabajo de cuantización: el formato ROCmFP4 proviene del fork ROCmFPX de llama.cpp, mantenido por `charlie12345`, que añade tipos de tensor específicos para GPUs AMD con ROCm. La build `STRIX_LEAN` consigue 4,29 BPW reales frente a los 4,88 BPW reales de una Q4_K_M convencional, con una reducción del 12 % en disco y un 12 % más de velocidad de decodificación según las mediciones del autor. Un detalle técnico relevante: el modelo base declara `mtp_num_hidden_layers: 0`, es decir, no incluye tensores MTP, por lo que la decodificación especulativa no está disponible y activarla produce salidas corruptas.
+La innovación técnica de esta build es la cuantización ROCmFP4, desarrollada en el proyecto ROCmFPX, que produce tensores de 4 bits con un esquema de escalado optimizado para el hardware gfx1151 de AMD. Según las mediciones del autor, esta cuantización logra 4,29 BPW reales frente a los 4,88 BPW de Q4_K_M, con un 12 % más de velocidad de decodificación y calidad igual o mejor. Nota importante: el modelo base declara `mtp_num_hidden_layers: 0`, por lo que no existen tensores MTP y la decodificación especulativa no está soportada; activar flags especulativos produce salida corrupta.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con pipeline declarado `image-text-to-text` y etiqueta `conversational`.
-- Procesamiento de imagen en el modelo base mediante el `mmproj` incluido; la model card advierte de que la build medida con Super Roc no soporta visión, por lo que la capacidad depende del runtime empleado.
-- Razonamiento con modo "thinking" conmutable: en Super Roc se desactiva por defecto y se activa por petición mediante `chat_template_kwargs.enable_thinking`.
-- Tool calling / function calling: la medición reporta 7/8 en modo requerido y 7/8 en modo automático sobre el conjunto de prueba del autor.
-- Soporte de plantilla de chat Jinja (`--jinja`), necesaria para el formateo correcto de conversaciones y herramientas.
-- Caché de prompt eficaz: en la segunda vuelta de una conversación se reutilizaron 6.962 de 6.986 tokens de prompt.
+- Generación de texto conversacional multi-turno con plantilla de chat Jinja.
+- Razonamiento con modo thinking opcional, activable por petición mediante `chat_template_kwargs.enable_thinking` (etiquetas think).
+- Generación de código: el autor midió 77,3 tok/s en prompts de código.
+- Tool calling / function calling: 7/8 en llamadas requeridas y 7/8 en modo automático según las mediciones del autor.
+- Capacidad multimodal de imagen a texto en el modelo base, aunque la build Super Roc 0.20.0 reporta visión no soportada; el mmproj se incluye para builds compatibles.
+- Caché de prompt: 6962 de 6986 tokens reutilizados en el segundo turno.
 - Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en estación de trabajo con APU Strix Halo: el modelo cabe en los 124–128 GB de memoria unificada del Ryzen AI Max+ 395 y ofrece 77 tok/s de generación con contexto de 1k, suficiente para uso interactivo sin depender de la nube.
-- Procesamiento de documentos largos: con 131.072 tokens de contexto cargados y una caché de prompt que reutiliza prácticamente todo el prefijo en la segunda vuelta, es adecuado para resumir o consultar expedientes extensos manteniendo el contexto entre turnos.
-- Automatización con herramientas: la tasa de acierto en tool calling (7/8 en modo requerido y automático) permite integrarlo en flujos donde el modelo debe invocar funciones externas, como consultas a bases de datos o APIs internas.
-- Generación de código en local: la medición reporta 77,3 tok/s de media en dos prompts de código, un rendimiento suficiente para autocompletado y generación de fragmentos en entornos con requisitos de privacidad.
-- Prototipado de pipelines multimodales: aunque la build medida con Super Roc no soporta visión, el repositorio incluye el `mmproj` y el pipeline declarado es image-text-to-text, por lo que sirve como base para experimentar con entrada de imagen en runtimes ROCmFP4 compatibles.
-- Despliegue en hardware AMD sin CUDA: al estar construido sobre ROCm (7.2.4 en gfx1151) y requerir un fork específico de llama.cpp, cubre el hueco de quienes trabajan exclusivamente con GPUs/APUs AMD y no pueden usar builds estándar de CUDA.
-- Evaluación comparativa de cuantizaciones: la documentación incluye tablas de BPW reales y comparaciones con Q4_K_M, lo que lo convierte en un artefacto útil para estudiar el impacto de formatos de cuantización agresivos en modelos MoE.
+- Asistente local de programación en un Ryzen AI Max+ 395: con 77,3 tok/s de generación de código y 131.072 tokens de contexto, el modelo puede mantener sesiones largas de refactorización sobre repositorios completos sin salir del equipo.
+- Agentes con tool calling en local: la tasa de 7/8 en llamadas a herramientas permite construir flujos agénticos (consulta de APIs, ejecución de comandos) en un entorno sin nube ni coste por token.
+- Atención al cliente automatizada: la ventana de 131.072 tokens y la caché de prompt (6962/6986 tokens reutilizados en el segundo turno) hacen viable gestionar conversaciones multi-turno con historial extenso y baja latencia en turnos sucesivos.
+- Procesamiento de documentos largos: análisis y resumen de informes o contratos de decenas de miles de tokens con procesamiento de prompt de 1841-1870 tok/s, lo que reduce el tiempo de prefill a segundos.
+- Inferencia privada en el borde: al ejecutarse íntegramente en un APU con memoria unificada, es adecuado para entornos con requisitos de soberanía de datos donde no se permite enviar información a servicios externos.
+- Evaluación y prototipado de cuantizaciones: la build sirve como referencia reproducible (BPW real, velocidades medidas, comparación con Q4_K_M) para investigadores que estudian el impacto de formatos de 4 bits en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos publicados son mediciones de sistema en hardware concreto:
+Mediciones del autor en Ryzen AI Max+ 395 (128 GB, gfx1151) con Super Roc 0.20.0, una petición a la vez, 2026-11-23:
 
-| Métrica | Valor | Condiciones |
-|---|---|---|
-| Tamaño del fichero | 18.597.336.928 B (17,32 GiB) | Build `Q4_0_ROCMFP4_STRIX_LEAN` |
-| BPW reales | 4,29 | Frente a 4,88 de Q4_K_M |
-| Velocidad de decodificación | +12 % vs. Q4_K_M | Baseline ejecutado dos veces, Δ=0 entre pasadas |
-| Calidad subjetiva | 9/10 | Frente a 8/10 de Q4_K_M, decodificación greedy |
-| Carga del modelo | 20 s | Super Roc 0.20.0 |
-| Prompt tok/s (p1k) | 1.841,2 | Ryzen AI Max+ 395, 128 GB |
-| Prompt tok/s (p8k) | 1.870,3 | Ryzen AI Max+ 395, 128 GB |
-| Generación tok/s (p1k) | 77,21 | Ryzen AI Max+ 395, 128 GB |
-| Generación tok/s (p8k) | 70,14 | Ryzen AI Max+ 395, 128 GB |
-| Generación de código tok/s | 77,3 | Media de 2 prompts |
-| Tool calls (requerido / auto) | 7/8 / 7/8 | Conjunto de prueba del autor |
+| Metrica | Valor |
+|---|---|
+| Tiempo de carga | 20 s |
+| Prompt tok/s (p1k) | 1841,2 |
+| Prompt tok/s (p8k) | 1870,3 |
+| Generación tok/s (p1k) | 77,21 |
+| Generación tok/s (p8k) | 70,14 |
+| Generación de código tok/s | 77,3 (media de 2 prompts) |
+| Tool calls (requeridas / auto) | 7/8 / 7/8 |
+| Caché de prompt turno 2 | 6962 / 6986 tokens |
+| Contexto cargado | 131.072 tokens |
+| Visión | no soportada por esta build |
+| Drafter | desactivado |
 
-La build hermana `STRIX` (4,31 BPW, 17,39 GiB) fue medida de forma independiente en una segunda máquina con +11,4 % sobre Q4_K_M y calidad 10/10 frente a 10/10. El autor señala que, para trabajo crítico de calidad, la literatura previa sobre esta familia de arquitecturas favorece la variante `STRIX` sin `LEAN`.
+Comparativa de cuantizaciones del mismo modelo:
+
+| Build | Tamano | BPW real | Decode | Calidad /10 |
+|---|---:|---:|---:|---:|
+| Q4_0_ROCMFP4_STRIX_LEAN | 17,32 GiB | 4,29 | +12 % | 9 |
+| Q4_K_M (control, 2 pasadas) | 19,71 GiB | 4,88 | base | 8 / 8 |
+| Q3_0_ROCMFPX | no disponible | 4,45 | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el fichero principal ocupa 17,32 GiB, más el `mmproj` en f16; con contexto de 131.072 tokens y caché KV el consumo total se acerca a los 124–128 GB de memoria unificada del equipo de referencia.
-- Hardware objetivo: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151, Radeon 8060S) con 124–128 GB de memoria unificada. Requiere ROCm 7.2.4 o compatible.
-- GPUs discretas: no hay datos publicados sobre ejecución en A100, H100 o RTX 4090; el formato ROCmFP4 depende de ROCm y del fork ROCmFPX, por lo que no es portable a CUDA sin reconversión.
-- GPU de consumo: no cabe en GPUs de consumo con 24 GB o menos; el modelo completo exige memoria unificada de gran capacidad o varias GPUs.
-- Opciones de despliegue: llama-server del fork ROCmFPX (build con soporte de tipos ROCmFP4), o Super Roc 0.20.0 para Strix Halo. Una build estándar de llama.cpp no cargará estos tipos de tensor.
-- Variables de entorno necesarias: `HSA_OVERRIDE_GFX_VERSION=11.5.1` y `GGML_HIP_ENABLE_UNIFIED_MEMORY=1`.
-- Throughput medido: 1.841–1.870 tok/s de prompt y 70–77 tok/s de generación según longitud de contexto, con una sola petición en paralelo (`--parallel 1`).
-- Advertencia de decodificación especulativa: no pasar flags de speculative/MTP; el modelo carga y reporta READY pero genera basura.
+- VRAM/RAM estimada: 17,32 GiB para el GGUF principal más el mmproj f16; el autor lo ejecutó en un Ryzen AI Max+ 395 con 128 GB de memoria unificada (también probado en una máquina de 124 GB).
+- GPU recomendadas: específicamente diseñado para AMD Strix Halo (gfx1151, Ryzen AI Max+ 395). No hay datos de funcionamiento en A100, H100 ni RTX 4090, y los tipos de tensor ROCmFP4 no cargan en llama.cpp estándar.
+- GPU de consumo: viable en APUs AMD Strix Halo; en GPUs NVIDIA no está soportado con este formato.
+- Despliegue: builds compatibles con ROCmFP4 de llama.cpp (ROCmFPX) o Super Roc; también accesible vía Lemonade (`lemonade pull BTL-4-ROCmFP4-STRIX_LEAN`). Requiere `HSA_OVERRIDE_GFX_VERSION=11.5.1` y `GGML_HIP_ENABLE_UNIFIED_MEMORY=1`.
+- Latencia y throughput: 77,21 tok/s de generación y 1841,2 tok/s de prompt en p1k; 70,14 tok/s de generación en p8k; carga en 20 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BTL-4-ROCmFP4-STRIX_LEAN (este) | 34,66 B totales, MoE 256/8 | 131.072 tokens (medido) | ROCmFP4 4,29 BPW, 17,32 GiB | no disponible | Hugging Face, 83 descargas |
-| BTL-4-ROCmFP4-STRIX | 34,66 B totales, MoE 256/8 | no disponible | ROCmFP4 4,31 BPW, 17,39 GiB | no disponible | Hugging Face, 77 descargas |
-| BTL-4 Q4_K_M (control) | 34,66 B totales, MoE 256/8 | no disponible | GGUF Q4_K_M, 4,88 BPW, 19,71 GiB | no disponible | Referencia interna del autor |
-| badtheorylabs/BTL-4 (base) | 34,66 B totales, MoE 256/8 | no disponible | bf16, 70,2 GB | no disponible | Hugging Face |
+| BTL-4-ROCmFP4-STRIX_LEAN (esta build) | 34,66 B (MoE, 8/256 activos) | 131.072 | 77,21 tok/s gen (Strix Halo) | Hereda de BTL-4 | GGUF ROCmFP4, 166 descargas |
+| BTL-4-ROCmFP4-STRIX | 34,66 B | no disponible | +11,4 % sobre Q4_K_M, calidad 10/10 | Hereda de BTL-4 | GGUF ROCmFP4, 17,38 GiB |
+| BTL-4 Q4_K_M (control) | 34,66 B | no disponible | línea base, calidad 8/10 | Hereda de BTL-4 | GGUF, 19,71 GiB |
 
-No se dispone de comparaciones con modelos de otros autores de la misma categoría (MoE multimodal de ~35 B) en la información proporcionada.
+El autor señala que, según experiencia previa en esta familia de arquitecturas, la variante STRIX (no LEAN) es preferible para trabajos sensibles a la calidad. No se dispone de comparativas con modelos de otros proveedores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: el repositorio indica que hereda la licencia del modelo base, pero esta no se especifica. No hay garantía documentada para uso comercial; es imprescindible verificar la licencia de `badtheorylabs/BTL-4` antes de cualquier despliegue en producción.
-- Dependencia de un fork: los tipos de tensor ROCmFP4 solo existen en ROCmFPX. Una build estándar de llama.cpp no cargará el modelo, lo que limita la portabilidad y añade riesgo de mantenimiento.
-- Sin decodificación especulativa: el modelo base no incluye tensores MTP (`mtp_num_hidden_layers: 0`). Activar flags de speculative decoding produce salidas corruptas sin error visible.
-- Visión no verificada en la build medida: aunque el `mmproj` está incluido y el pipeline declarado es image-text-to-text, la medición con Super Roc reporta "Vision: unsupported by this build". La capacidad multimodal depende del runtime.
-- BPW anunciado poco fiable: el autor documenta que un Q3 con 3,50 BPW anunciados resulta en 4,45 BPW reales, más grande que esta build. Es obligatorio ejecutar `--dry-run` y leer el BPW real.
-- Idiomas no documentados: no hay información sobre cobertura lingüística ni calidad por idioma.
-- Riesgo de alucinación: no cuantificado; no se han publicado evaluaciones de fidelidad ni de sesgos.
-- Comunidad muy reducida: 83 descargas y 0 likes en el momento de la consulta, sin validación independiente de las mediciones del autor.
-- Rendimiento medido en una única configuración de hardware (Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0 release candidate), por lo que las cifras no son extrapolables a otros equipos.
-- Paralelismo limitado: la configuración de referencia usa `--parallel 1`; no hay datos de throughput con concurrencia.
+- Visión no soportada en la build Super Roc 0.20.0 pese a incluir mmproj; verificar compatibilidad antes de depender de entrada de imagen.
+- No usar decodificación especulativa: el modelo base tiene `mtp_num_hidden_layers: 0` y un flag especulativo produce salida corrupta sin aviso.
+- La cuantización Q3 de esta arquitectura es una trampa: Q3_0_ROCMFPX declara 3,50 BPW pero mide 4,45 BPW reales, más grande que LEAN; comprobar siempre el BPW real con `--dry-run`.
+- Requiere un build de llama.cpp con soporte ROCmFP4; el llama.cpp estándar no carga estos tensores.
+- Licencia: hereda la de `badtheorylabs/BTL-4`, cuyo texto no está disponible en la información proporcionada; verificar antes de uso comercial.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
+- Riesgo de alucinación y sesgos: no hay documentación disponible al respecto.
+- Las mediciones de rendimiento son del autor en una única máquina (Ryzen AI Max+ 395, 128 GB) y no han sido replicadas de forma independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/BTL-4-ROCmFP4-STRIX_LEAN-GGUF
-- Build hermana STRIX: https://huggingface.co/kingjones777/BTL-4-Q4_0_ROCMFP4_STRIX-GGUF
+- Hugging Face (esta build): https://huggingface.co/kingjones777/BTL-4-ROCmFP4-STRIX_LEAN-GGUF
 - Modelo base: https://huggingface.co/badtheorylabs/BTL-4
-- Fork ROCmFPX de llama.cpp: https://github.com/charlie12345/ROCmFPX
-- llama.cpp upstream: https://github.com/ggml-org/llama.cpp
-- AMD ROCm: https://github.com/ROCm/ROCm
-- Motor Super Roc: https://github.com/kingjones30/superroc
+- Build hermana STRIX: https://huggingface.co/kingjones777/BTL-4-Q4_0_ROCMFP4_STRIX-GGUF
+- ROCmFPX (fork de llama.cpp con formatos ROCm-FP4): https://github.com/charlie12345/ROCmFPX
+- Super Roc (motor de inferencia para Strix Halo): https://github.com/kingjones30/superroc
+- Documentación de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md

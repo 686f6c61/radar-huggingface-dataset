@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Gemma-4-E2B-Kurdish-Sorani-i1-GGUF es una cuantizacion en formato GGUF del modelo SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani, publicada por el usuario mradermacher. Se trata de un derivado de la familia Gemma 4 de Google, en su variante E2B (presumiblemente una version eficiente de aproximadamente 2.000 millones de parametros), ajustada para el idioma kurdo sorani. El repositorio contiene unicamente los pesos cuantizados en multiples variantes (Q2_K, IQ3_M, Q4_K_M, Q5_K_M, Q6_K, entre otras), generados con tecnicas de cuantizacion ponderada con imatrix.
+Gemma-4-E2B-Kurdish-Sorani-i1-GGUF es la version cuantizada en formato GGUF del modelo SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani, un ajuste fino de la familia Gemma 4 orientado al kurdo sorani (central kurdish, codigo ISO ckb). El modelo base parte de Gemma-4-E2B, una variante de aproximadamente 4.628 millones de parametros totales segun los metadatos del Hub, y ha sido adaptado mediante un pipeline de continued pre-training (CPT), supervised fine-tuning (SFT) y DPO sobre el dataset SoftMaxRD/kurdish-sorani-tier-c.
 
-El modelo base parte de la arquitectura Gemma de Google, aunque la model card disponible no detalla la arquitectura concreta, el numero de tokens de entrenamiento ni la composicion del dataset de ajuste. La relevancia de esta publicacion radica en que facilita el despliegue local del modelo en hardware de consumo mediante cuantizaciones de baja precision, algo especialmente util para un modelo de nicho linguistico como el kurdo sorani, que cuenta con pocos recursos en el ecosistema de IA abierta.
+La relevancia de esta publicacion reside en que mradermacher, un cuantizador muy conocido en el ecosistema open source, ofrece variantes con imatrix (i1) en un rango amplio de niveles de cuantizacion, desde IQ1_S (2,4 GB) hasta Q6_K (3,9 GB), lo que permite ejecutar el modelo en hardware de consumo. Ademas, la model card indica que se trata de un modelo con capacidad de vision, con archivos mmproj disponibles en el repositorio estatico.
 
-No obstante, la informacion publicada es extremadamente limitada: el repositorio no incluye pipeline declarado, licencia explicita, idiomas soportados ni resultados de evaluacion. El dato de parametros totales reportado en safetensors (1.391.607) resulta inconsistente con la nomenclatura E2B del nombre, por lo que debe interpretarse con cautela.
+El modelo esta publicado bajo licencia Apache 2.0 y soporta kurdo sorani (ckb) e ingles (en) segun las etiquetas de la model card. Su publicacion facilita el despliegue de un asistente conversacional en kurdo sorani en entornos con recursos limitados, un idioma con escasa representacion en modelos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, variante E2B); detalles no disponibles |
-| Parametros totales | 1.391.607 segun safetensors (dato inconsistente con la nomenclatura E2B; no disponible con fiabilidad) |
+| Arquitectura | Transformer (familia Gemma 4, variante E2B); detalles internos no disponibles |
+| Parametros totales | 4.628.569.635 (~4,63 mil millones) segun metadatos del Hub |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible (el ajuste apunta a kurdo sorani) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | GGUF con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; tambien versiones estaticas en el repo Gemma-4-E2B-Kurdish-Sorani-GGUF |
+| Idiomas soportados | kurdo sorani (ckb) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Gemma 4 de Google, en su variante E2B, aunque la model card no especifica la arquitectura interna (atencion, capas, dimensiones ocultas) ni el esquema de entrenamiento. El ajuste realizado por SoftMaxRD esta orientado al kurdo sorani, pero no se documenta el volumen de datos de ajuste, la composicion del corpus ni si se emplearon tecnicas de RLHF o DPO.
+El modelo base SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani es un ajuste fino de Gemma-4-E2B, una arquitectura transformer de la familia Gemma 4 con aproximadamente 4.628 millones de parametros. Segun las etiquetas de la model card, el entrenamiento se estructuro en tres fases: continued pre-training (CPT) para adaptar el modelo al kurdo sorani, supervised fine-tuning (SFT) para tareas conversacionales y DPO (Direct Preference Optimization) para alinear las respuestas. El dataset utilizado es SoftMaxRD/kurdish-sorani-tier-c, un conjunto de datos en kurdo sorani organizado por niveles.
 
-La unica innovacion tecnica documentada en el repositorio es el proceso de cuantizacion: mradermacher emplea cuantizaciones ponderadas con matrices de importancia (imatrix) y un pipeline de conversion marcado como `convert_type: hf` y `quantize_version: 2`. Esta tecnica busca preservar mejor la calidad del modelo original en precisiones bajas, especialmente en las variantes IQ (IQ1, IQ2, IQ3, IQ4), que permiten reducir el peso del modelo por debajo de los 2 bits por parametro en algunos casos.
+La model card etiqueta el modelo como "vision model", lo que indica que la familia Gemma 4 E2B incorpora capacidad multimodal de vision; los archivos mmproj necesarios para el procesamiento de imagenes se encuentran en el repositorio estatico (Gemma-4-E2B-Kurdish-Sorani-GGUF). No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni hiperparametros del proceso de ajuste.
+
+La cuantizacion i1 (imatrix) realizada por mradermacher utiliza un fichero imatrix (0,1 GB) para ponderar la importancia de cada tensor durante la cuantizacion, lo que suele mejorar la calidad respecto a cuantizaciones estaticas del mismo tamano, especialmente en niveles bajos (IQ2, IQ3).
 
 ## Capacidades
 
-- Generacion de texto en kurdo sorani (objetivo declarado del ajuste), aunque sin evaluacion publicada que lo confirme.
-- Capacidades heredadas del modelo base Gemma 4 E2B: generacion de texto general, razonamiento y probablemente codigo y matematicas, si bien no se documentan explicitamente en la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el ajuste se centra en kurdo sorani.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto conversacional en kurdo sorani (ckb) e ingles.
+- Capacidad de vision segun la model card (requiere archivos mmproj del repositorio estatico).
+- Ajuste mediante SFT y DPO, orientado a respuestas alineadas en conversacion.
+- Soporte de cuantizacion amplia para despliegue en CPU, GPU y Ollama.
+- Capacidades de tool calling y agentes: no disponibles en la informacion proporcionada.
+- Razonamiento matematico y generacion de codigo: no documentadas especificamente para este ajuste.
 
 ## Casos de uso
 
-- Despliegue local de un modelo en kurdo sorani: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en equipos de consumo con RAM/VRAM moderada, util para prototipos de traduccion o generacion de texto en este idioma.
-- Traduccion asistida castellano-kurdo sorani: con un modelo ajustado a sorani y una ventana de contexto no confirmada, podria emplearse en pipelines de traduccion por segmentos, aunque requiere validacion previa de calidad.
-- Generacion de contenido educativo en kurdo sorani: redaccion de materiales didacticos o resumenes para comunidades kurdoparlantes, aprovechando el ajuste linguistico del modelo base.
-- Chatbots de atencion ciudadana en sorani: integracion en asistentes conversacionales para administraciones o ONG que atienden a poblacion kurda, con la salvedad de que no hay datos de calidad publicados.
-- Investigacion linguistica asistida: generacion de corpus sinteticos o ejemplos para estudios de procesamiento del lenguaje natural en kurdo sorani, usando cuantizaciones altas (Q6_K) para maximizar fidelidad.
-- Experimentacion con cuantizaciones extremas (IQ1, IQ2): el repositorio ofrece variantes de muy baja precision utiles para estudiar el impacto de la cuantizacion en idiomas de bajos recursos, comparando salidas entre Q2_K e IQ1_S.
-- Prototipado rapido en entornos sin GPU: las variantes Q4_0 y Q4_1 pueden ejecutarse en CPU mediante llama.cpp u Ollama, facilitando pruebas de concepto sin infraestructura dedicada.
+- Asistente conversacional en kurdo sorani: el modelo puede gestionar dialogos multi-turno en ckb gracias a su ajuste SFT y DPO, siendo adecuado para aplicaciones de atencion al usuario en comunidades kurdo-parlantes donde otros modelos abiertos tienen un rendimiento limitado.
+- Traduccion y adaptacion de contenidos entre kurdo sorani e ingles: el modelo soporta ambos idiomas, por lo que puede emplearse en pipelines de traduccion o generacion de contenido bilingue, aunque la calidad debe validarse con evaluaciones propias.
+- Despliegue en entornos con hardware limitado: las cuantizaciones IQ2/IQ3 (2,5-3,4 GB) permiten ejecutar el modelo en GPUs de consumo de 4-6 GB de VRAM o incluso en CPU, facilitando su uso en portatiles y estaciones de trabajo modestas.
+- Integracion en Ollama y llama.cpp: la disponibilidad de GGUF con imatrix permite desplegar el modelo con una sola linea en Ollama o mediante llama.cpp, ideal para prototipos locales y aplicaciones de escritorio.
+- Educacion y preservacion linguistica: el modelo puede servir para generar materiales didacticos o responder preguntas en kurdo sorani, contribuyendo a la disponibilidad de herramientas de IA en un idioma con pocos recursos.
+- Procesamiento de imagenes con texto en kurdo sorani: si se despliega con los archivos mmproj, el modelo puede describir o responder preguntas sobre imagenes, util en aplicaciones de accesibilidad o documentacion visual.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; para un modelo de ~2.000 millones de parametros, las cuantizaciones Q4_K_M rondarian los 1,5-2 GB y las Q6_K los 2,5-3 GB, aunque el dato exacto no figura en la model card.
-- GPU recomendadas: no disponible; por tamano, cabria esperar ejecucion en GPUs de consumo como RTX 3060, RTX 4060 o superiores, pero sin confirmacion oficial.
-- Cabe en GPU de consumo: probablemente si, en funcion de la cuantizacion y de la longitud de contexto efectiva, aunque no se documenta.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF (por ejemplo, LM Studio o text-generation-webui). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,4-3,9 GB segun la cuantizacion elegida (IQ1_S a Q6_K), mas overhead de contexto y KV cache.
+- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM o superior (RTX 3050, RTX 3060, RTX 4060, RTX 4090, A100, H100) puede ejecutar las cuantizaciones Q4_K_M o superiores con holgura.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas para cuantizaciones IQ2/IQ3, y 6-8 GB para Q4_K_M/Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama (etiqueta ollama en la model card), y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con transformers, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Gemma-4-E2B-Kurdish-Sorani-i1-GGUF (este) | no disponible con fiabilidad | no disponible | no disponible | GGUF | Cuantizacion imatrix de un ajuste en sorani |
-| SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani | no disponible | no disponible | no disponible | safetensors (presumiblemente) | Modelo base del que deriva esta cuantizacion |
-| Otras cuantizaciones GGUF de mradermacher | variable | variable | variable | GGUF | Mismo pipeline de cuantizacion, distintos modelos base |
+| Gemma-4-E2B-Kurdish-Sorani-i1-GGUF (este) | ~4,63 mil millones | no disponible | ckb, en | Apache 2.0 | GGUF (i1) |
+| SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani (base) | ~4,63 mil millones | no disponible | ckb, en | Apache 2.0 | safetensors |
+| Gemma-4-E2B (original) | ~4,63 mil millones | no disponible | multilingue (segun familia Gemma) | Apache 2.0 (segun familia Gemma) | safetensors |
+| mradermacher/Gemma-4-E2B-Kurdish-Sorani-GGUF (estatico) | ~4,63 mil millones | no disponible | ckb, en | Apache 2.0 | GGUF (estatico) |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de benchmarks ni de modelos comparables de otros autores en kurdo sorani dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, lo que impide confirmar si el uso comercial esta permitido; debe verificarse en el repositorio del modelo base (SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani) y en la licencia de Gemma de Google.
-- El dato de parametros totales (1.391.607) es inconsistente con la nomenclatura E2B y con el tamano esperado de un modelo Gemma; no debe tomarse como referencia fiable.
-- No hay evaluacion publicada de calidad en kurdo sorani, por lo que el rendimiento real del ajuste es desconocido.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en este caso.
-- Las cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K) pueden degradar notablemente la calidad, especialmente en un idioma de bajos recursos como el sorani.
-- El repositorio no declara pipeline ni idiomas soportados, lo que dificulta la integracion automatica en frameworks que dependen de esos metadatos.
-- Sin datos sobre sesgos conocidos; al derivar de Gemma, podria heredar sesgos del modelo base, pero no se documenta.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un ajuste sobre Gemma 4, puede heredar sesgos del modelo original.
+- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; el ajuste DPO puede reducir pero no eliminar este riesgo.
+- Limitaciones de contexto o idioma: el contexto maximo no esta documentado; el soporte se limita a kurdo sorani e ingles, y el rendimiento en otros idiomas puede degradarse.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia del modelo base Gemma 4 (verificar terminos de Google para Gemma).
+- Caveats para produccion: las cuantizaciones IQ1/IQ2 tienen calidad reducida (la propia model card las etiqueta como "for the desperate" o "lower quality"); para produccion se recomienda Q4_K_M o superior. La capacidad de vision requiere los archivos mmproj del repositorio estatico, no incluidos en este repo i1.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Gemma-4-E2B-Kurdish-Sorani-i1-GGUF
 - Modelo base: https://huggingface.co/SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- Perfil del autor en GitHub: https://github.com/mradermacher
-- Repositorio de peticiones de modelos: https://huggingface.co/mradermacher/model_requests
-- Ejemplo de otra cuantizacion del autor: https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Gemma-4-E2B-Kurdish-Sorani-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Gemma-4-E2B-Kurdish-Sorani-i1-GGUF
+- Dataset: SoftMaxRD/kurdish-sorani-tier-c (referenciado en la model card)
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

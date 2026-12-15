@@ -2,52 +2,52 @@
 
 ## Resumen
 
-IRG XGBoost on longer and spaced k-mers (notebook 15) es un conjunto de 21 clasificadores de gradiente boosting (XGBoost) desarrollados por PxALabs para predecir si una ventana genomica de 1.000 pares de bases corresponde a un elemento regulador cis candidato (cCRE: PLS, pELS o dELS) de un biosample concreto de ENCODE, frente a un fondo genomico emparejado por contenido GC. El objetivo del trabajo es comprobar si caracteristicas basadas en k-mers mas largos (8-mers) o con huecos (spaced k-mers de peso 6) pueden reproducir la pequena ventaja que mostraban las CNN sobre los modelos de 6-mers en GM12878.
+`PxALabs/irg-xgboost-longk` es un conjunto de 21 clasificadores XGBoost que predicen si una ventana de 1.000 pb del genoma humano es un elemento regulador candidato (cCRE: PLS, pELS o dELS) de un biosample concreto, frente a fondo genómico emparejado por contenido GC. Lo publica PxALabs como parte del proyecto `interpretable-regulatory-genomics` y se entrenó sobre el dataset `PxALabs/encode-regulatory-elements`, derivado de ENCODE SCREEN v4 y del genoma de referencia GRCh38.
 
-El resultado es negativo: los modelos con k8 y spaced son menos precisos que los modelos de 6-mers del repositorio `PxALabs/irg-xgboost-wide`, y no alcanzan a las CNN. Los autores publican el artefacto como resultado negativo documentado, no como modelo recomendado para uso productivo. No interviene ningun modelo preentrenado ni modelo de lenguaje: son clasificadores tabulares sobre caracteristicas dispersas de frecuencias de k-mers.
+El objetivo experimental era comprobar si características k-mer más largas (8-mers, 65.536 rasgos dispersos) o con huecos (tres k-mers con peso 6 y offsets definidos, 3 x 4.096 rasgos) reproducen la pequeña ventaja que mostraban las CNN sobre los modelos de 6-mers en GM12878. El resultado es negativo: los modelos son menos precisos que los de 6-mers. Se publican como artefacto de investigación documentado, no como modelos recomendados para uso productivo.
 
-El repositorio ocupa 0,5 GB e incluye los binarios nativos de XGBoost (formato `.ubj`, sin pickle), el codigo de extraccion de caracteristicas y las tablas de resultados con manifiesto SHA-256. La relevancia es metodologica: documenta con rigor que parte de la ventaja de las CNN en esta tarea no se recupera con ingenieria de caracteristicas de k-mers mas expresiva, y cuantifica cuanto del deficit es atribuible al pipeline y no a las caracteristicas.
+No hay modelos de lenguaje ni pesos preentrenados implicados: son clasificadores tabulares de boosting de gradiente sobre frecuencias de k-mers, con modelos nativos `.ubj` de XGBoost y un script de extracción de características (`longk_features.py`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting de arboles (XGBoost, `XGBClassifier`) |
-| Parametros totales | no disponible (no aplica; modelos de arboles, hasta 6.000 arboles por modelo) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de ventanas de 1.000 pb de ADN |
-| Tipos de cuantizacion | no disponible (no aplica a XGBoost en este formato) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; entrada de secuencia de ADN) |
-| Licencia | other |
-| Formato de pesos | binario nativo de XGBoost `.ubj` (no pickle) |
+| Arquitectura | XGBoost (gradient-boosted decision trees), hasta 6.000 árboles, `max_bin` 64, early stopping 100 |
+| Parametros totales | No disponible (no es una red neuronal; 21 modelos binarios `.ubj`, repo de 0,5 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de entrada fija de 1.000 pb de ADN |
+| Tipos de cuantizacion | No aplica (modelos nativos XGBoost en `.ubj`; no hay cuantización de pesos) |
+| Idiomas soportados | No aplica (entrada de secuencias de ADN; no es multilingüe) |
+| Licencia | MIT |
+| Formato de pesos | XGBoost nativo `.ubj` (sin pickle); manifiesto SHA-256 en `MANIFEST.sha256` |
 
 ## Arquitectura y entrenamiento
 
-Cada modelo es un `XGBClassifier` entrenado sobre caracteristicas dispersas en formato CSR construidas a partir de la secuencia: `k8` usa frecuencias de 8-mers (65.536 caracteristicas dispersas) y `spaced` usa tres conjuntos de k-mers con huecos de peso 6 (desplazamientos 0,1,3,4,6,7 / 0,1,4,6,7,8 / 0,2,3,5,6,8; 3 x 4.096 caracteristicas dispersas). Los k-mers ausentes se representan como ceros en CSR y XGBoost los trata como valores faltantes. Se incluye un control `k6_ctrl` con frecuencias de 6-mers procesadas por el mismo pipeline disperso, para separar el efecto de las caracteristicas del efecto del pipeline.
+Cada modelo es un clasificador binario XGBoost entrenado sobre características dispersas en formato CSR: frecuencias de k-mers presentes en la ventana, con los k-mers ausentes como ceros (tratados como missing por XGBoost). Hay tres familias de características: `k8` (frecuencias de 8-mers, 65.536 rasgos, semillas 0-2), `spaced` (tres k-mers con peso 6 y offsets 0,1,3,4,6,7 / 0,1,4,6,7,8 / 0,2,3,5,6,8, 3 x 4.096 rasgos, semillas 0-2) y `k6_ctrl` (6-mers por el mismo pipeline disperso, solo semilla 0, como control). Los biosamples son `tcell`, `k562` y `gm12878`.
 
-Los datos y la particion son los mismos que en los notebooks 07-14 del proyecto: entrenamiento en cromosomas chr1-14, X e Y; validacion en chr15-18; test en chr19-22. Por biosample (tcell, k562, gm12878) y conjunto de caracteristicas se probaron dos configuraciones: la seleccionada en el notebook 11 (C0) y la misma con `colsample_bytree` reducido a la mitad (C1); se eligio la de mejor AUROC en validacion, sin usar cromosomas de test para la seleccion. Hiperparametros: hasta 6.000 arboles, parada temprana de 100, `max_bin` 64. El entrenamiento se ejecuto en GPU con XGBoost 3.4.1 en el kernel de Kaggle `purvanshj009/irg-15-longk-xgb` v2. Se generaron tres semillas (0-2) por combinacion, salvo en `k6_ctrl` (solo semilla 0).
+El split de datos es idéntico al de los notebooks 07-14 del proyecto: entrenamiento en cromosomas chr1-14, X e Y; validación en chr15-18; test en chr19-22. Por biosample y conjunto de características se probaron dos configuraciones: la configuración seleccionada en el notebook 11 (C0) y la misma con `colsample_bytree` reducido a la mitad (C1); se eligió la de mejor AUROC en validación para las semillas finales, sin usar nunca los cromosomas de test para seleccionar. El entrenamiento se ejecutó en un kernel de Kaggle (`purvanshj009/irg-15-longk-xgb` v2) con XGBoost 3.4.1 en GPU.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: predice si una ventana de 1.000 pb es un cCRE del biosample correspondiente frente a fondo genomico emparejado por GC.
-- Extraccion de caracteristicas de secuencia de ADN mediante `longk_features.py` (`sparse_feats`, `MASKS`), con soporte para 8-mers y k-mers con huecos.
-- Salida de probabilidad calibrada por modelo (`predict_proba`) y ensemble por media de probabilidades entre semillas.
-- Especificidad por biosample: hay modelos separados para tcell, k562 y gm12878.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
-- No es un modelo generativo ni un modelo de lenguaje.
+- Clasificación binaria tabular: predice si una ventana de 1.000 pb es un cCRE (PLS, pELS o dELS) de un biosample concreto frente a fondo genómico emparejado por GC.
+- Extracción de características de secuencia de ADN mediante `longk_features.py` (`sparse_feats`, `MASKS`): frecuencias de 8-mers y de k-mers con huecos con offsets fijos.
+- Modelos específicos por biosample: `tcell`, `k562` y `gm12878`.
+- Soporte de tres semillas por configuración para estimar la dispersión entre semillas.
+- No incluye tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
+- Control de pipeline (`k6_ctrl`) para aislar el efecto de las características frente al efecto del pipeline disperso.
 
 ## Casos de uso
 
-- Reproduccion de un resultado negativo: sirve como referencia para verificar que la ingenieria de caracteristicas con k-mers largos o con huecos no recupera la ventaja de las CNN en la prediccion de cCRE, usando los binarios `.ubj` y las tablas de `results/`.
-- Baseline metodologico en articulos de genomica regulatoria: los modelos de 6-mers de `PxALabs/irg-xgboost-wide` son la referencia recomendada; estos modelos documentan el limite de extender esa familia de caracteristicas.
-- Auditoria de pipelines de caracteristicas: el control `k6_ctrl` permite medir cuanto del deficit de AUROC proviene del pipeline disperso (0,0015-0,0047 en el test completo con semilla 0) frente a las caracteristicas nuevas.
-- Docencia y formacion en evaluacion rigurosa: el repositorio ilustra particion por cromosomas, seleccion en validacion, ensemble de semillas e intervalos de confianza sobre el ruido de muestreo del test.
-- Analisis de sensibilidad a la representacion de secuencia: comparar frecuencias de 8-mers frente a k-mers con huecos de peso 6 sobre el mismo conjunto de datos y particion.
-- Verificacion de integridad de artefactos: el manifiesto `MANIFEST.sha256` permite validar los 21 ficheros de modelo antes de reutilizarlos en experimentos.
+- Reproducción de un resultado negativo en investigación: usar los 21 modelos y las tablas de `results/` para verificar que las características k-mer largas o con huecos no igualan a las CNN en GM12878, documentando la brecha de 0,018 (ShallowCNN, IC 95 % +0,012 a +0,024) y 0,025 (AttnCNN, +0,019 a +0,031) en el subconjunto emparejado.
+- Línea base interpretable para genómica reguladora: los árboles de XGBoost permiten inspeccionar la importancia de k-mers concretos en la predicción de cCREs, algo más difícil en una CNN.
+- Auditoría de pipelines de características: el modelo `k6_ctrl` sirve para medir cuánto del déficit de AUROC (0,0015-0,0047 en el test completo, semilla 0) proviene del pipeline disperso y no de las características.
+- Validación de integridad de artefactos: el manifiesto SHA-256 y el informe de re-puntuación (`verification/rescore_report.md`, diferencia máxima 4,7e-08 frente a los AUROC registrados) permiten auditar la reproducibilidad de los pesos antes de reutilizarlos.
+- Docencia y métodos de evaluación: el protocolo con split por cromosomas, emparejamiento GC/CpG y selección en validación es un ejemplo concreto de diseño experimental sin fuga de test.
+- Comparación metodológica k-mer frente a CNN: usar los AUROC por biosample (tcell, k562, gm12878) en el conjunto completo y en el emparejado para decidir si merece la pena invertir en características más largas o en modelos neuronales.
 
 ## Benchmarks y rendimiento
 
-AUROC en cromosomas de test, ensemble de la probabilidad promediada sobre 3 semillas (fuente: model card del autor):
+AUROC de test en cromosomas chr19-22 (media de semillas, 3 semillas), conjunto completo y subconjunto emparejado por GC y CpG observed/expected:
 
 | Biosample | 6-mer (nb11) completo / emparejado | k8 completo / emparejado | spaced completo / emparejado |
 |:--|--:|--:|--:|
@@ -55,47 +55,45 @@ AUROC en cromosomas de test, ensemble de la probabilidad promediada sobre 3 semi
 | k562 | 0,873 / 0,776 | 0,858 / 0,762 | 0,856 / 0,740 |
 | gm12878 | 0,848 / 0,760 | 0,839 / 0,753 | 0,838 / 0,739 |
 
-"Emparejado" designa el subconjunto de test emparejado por GC y CpG observado/esperado, con igual numero de positivos y negativos por bin; no es comparable con el AUROC de la tarea completa. Frente a las CNN del notebook 07 en GM12878 (emparejado), el modelo k8 seleccionado en validacion queda 0,018 por detras de ShallowCNN (IC 95% +0,012 a +0,024) y 0,025 por detras de AttnCNN (+0,019 a +0,031). Los AUROC proceden de la propia ejecucion de entrenamiento; no se ha realizado todavia la rescoring sobre las filas de test fuera de esa ejecucion.
+Frente a las CNN del notebook 07 en GM12878 (emparejado), el modelo k8 seleccionado en validación queda 0,018 por detrás de ShallowCNN (IC 95 % +0,012 a +0,024) y 0,025 por detrás de AttnCNN (+0,019 a +0,031). Los modelos `k6_ctrl` puntúan 0,0015-0,0047 por debajo de los modelos densos de 6-mers del notebook 11 en el test completo (semilla 0).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: los modelos de arboles con `max_bin` 64 y hasta 6.000 arboles son ligeros; el repositorio completo ocupa 0,5 GB, por lo que caben en memoria RAM de cualquier portatil convencional.
-- VRAM: no se requiere GPU para inferencia; el entrenamiento se ejecuto en GPU (XGBoost 3.4.1, kernel de Kaggle), pero no se especifica el modelo de GPU utilizado.
-- GPU recomendadas: no disponible; para reentrenamiento, cualquier GPU compatible con XGBoost GPU es suficiente segun el autor, sin datos concretos de modelo.
-- Cabe en GPU de consumo: si, para inferencia no es necesaria; para entrenamiento, el autor no detalla requisitos.
-- Despliegue: carga directa con `xgboost.XGBClassifier().load_model()` sobre ficheros `.ubj`; no requiere vLLM, llama.cpp, Ollama ni TGI.
+- Inferencia en CPU: los modelos XGBoost con hasta 6.000 árboles y `max_bin` 64 son ligeros; el repo completo ocupa 0,5 GB y cada `.ubj` es de tamaño reducido.
+- GPU: no necesaria para inferencia; el entrenamiento se hizo con XGBoost 3.4.1 en GPU (kernel de Kaggle), pero no se especifica el modelo de GPU utilizado.
+- Cabe en cualquier GPU de consumo e incluso en CPU; no hay requisitos de VRAM publicados.
+- Despliegue: carga directa con `xgboost.XGBClassifier().load_model(...)` y la función `sparse_feats` de `longk_features.py`; no hay integración con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Caracteristicas | AUROC test GM12878 (emparejado) | Licencia | Disponibilidad |
-|:--|:--|:--|--:|:--|:--|
-| `PxALabs/irg-xgboost-wide` (6-mers) | XGBoost | 6-mer denso | 0,760 (referencia del proyecto) | other | Hugging Face |
-| IRG XGBoost longk (k8) | XGBoost | 8-mer disperso, 65.536 | 0,753 | other | Hugging Face |
-| IRG XGBoost longk (spaced) | XGBoost | k-mers con huecos peso 6 | 0,739 | other | Hugging Face |
-| ShallowCNN (notebook 07) | CNN | secuencia cruda | +0,018 sobre k8 (IC 95% +0,012 a +0,024) | no disponible | repositorio del proyecto |
-| AttnCNN (notebook 07) | CNN con atencion | secuencia cruda | +0,025 sobre k8 (IC 95% +0,019 a +0,031) | no disponible | repositorio del proyecto |
+| Modelo | Tipo | Características | AUROC GM12878 (emparejado) | Licencia |
+|:--|:--|:--|--:|:--|
+| `PxALabs/irg-xgboost-wide` (notebook 11) | XGBoost | 6-mers densos | 0,760 | MIT (proyecto) |
+| `PxALabs/irg-xgboost-longk` (k8) | XGBoost | 8-mers dispersos | 0,753 | MIT |
+| `PxALabs/irg-xgboost-longk` (spaced) | XGBoost | k-mers con huecos | 0,739 | MIT |
+| ShallowCNN (notebook 07) | CNN | secuencia cruda | 0,771 (0,018 por encima del k8) | MIT (proyecto) |
+| AttnCNN (notebook 07) | CNN con atención | secuencia cruda | 0,778 (0,025 por encima del k8) | MIT (proyecto) |
 
 ## Limitaciones y advertencias
 
-- Resultado negativo documentado: los modelos k8 y spaced son menos precisos que los de 6-mers del proyecto; no se recomiendan como modelos de referencia.
-- Uso previsto exclusivamente de investigacion; no apto para uso clinico ni para prediccion de efectos de variantes.
-- Cada modelo es especifico del biosample con el que se entreno; no generaliza entre tcell, k562 y gm12878.
-- Los negativos son ventanas genomicas emparejadas por GC fuera de los cCRE del biosample, no elementos no reguladores validados.
-- Solo se probaron dos conjuntos de caracteristicas y una busqueda de dos configuraciones; no demuestra que ningun modelo de k-mers pueda igualar a la CNN.
-- Parte del deficit de k8/spaced es atribuible al pipeline: los `k6_ctrl` quedan 0,0015-0,0047 por debajo de los modelos densos de 6-mers del notebook 11 en el test completo (semilla 0).
-- Solo tres semillas y cuatro cromosomas de test; los intervalos cubren unicamente el ruido de muestreo del test.
-- Los AUROC publicados provienen de la ejecucion de entrenamiento; falta la rescoring sobre las filas de test fuera de esa ejecucion, ya realizada en `irg-xgboost-wide`.
-- Nota de datos: las tablas antiguas del proyecto etiquetadas `k562_*` correspondian en realidad a elementos de celulas T; estos modelos usan las tablas corregidas v2.1.
-- Licencia "other": no se detallan en la informacion disponible las condiciones para uso comercial; debe consultarse el repositorio del proyecto.
-- Riesgo de alucinacion: no aplica (modelo discriminativo, no generativo).
+- Resultado negativo documentado: los modelos k8 y spaced son menos precisos que los de 6-mers; no se recomiendan como modelos de referencia. Para una línea base de k-mers, usar `PxALabs/irg-xgboost-wide`.
+- No aptos para uso clínico ni para predicción de efectos de variantes.
+- Cada modelo es específico del biosample con el que se entrenó (`tcell`, `k562`, `gm12878`); no generalizan a otros biosamples sin reentrenar.
+- Los negativos son ventanas genómicas emparejadas por GC fuera de los cCREs del biosample, no elementos no reguladores validados experimentalmente.
+- Solo se probaron dos conjuntos de características y una búsqueda de dos configuraciones; esto no demuestra que ningún modelo de k-mers pueda igualar a la CNN.
+- Parte del déficit de k8 y spaced es de pipeline, no de características: los `k6_ctrl` con el mismo pipeline disperso puntúan 0,0015-0,0047 por debajo de los 6-mers densos.
+- Evaluación con solo tres semillas y cuatro cromosomas de test; los intervalos cubren únicamente el ruido de muestreo de test.
+- Nota de datos: las tablas antiguas del proyecto etiquetadas como `k562_*` correspondían a elementos de células T; estos modelos usan las tablas v2.1 corregidas.
+- La re-puntuación de integridad reutiliza el código de características del notebook 15, por lo que un fallo compartido con ese código no sería detectado.
+- Uso comercial: la licencia MIT lo permite, pero se pide acreditar también ENCODE al usar los modelos, dado que los datos derivan de ENCODE SCREEN v4 y GRCh38.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PxALabs/irg-xgboost-wide (modelo de referencia recomendado por el autor)
-- Modelo en Hugging Face: https://huggingface.co/PxALabs/irg-xgboost-longk
+- Hugging Face: https://huggingface.co/PxALabs/irg-xgboost-longk
+- Dataset: https://huggingface.co/datasets/PxALabs/encode-regulatory-elements
 - Repositorio del proyecto: https://github.com/PxA-Labs/interpretable-regulatory-genomics
-- Analisis y caveats: `docs/results/longk_xgb.md` en el repositorio del proyecto
+- Análisis completo: `docs/results/longk_xgb.md` en el repositorio de GitHub
+- Informe de re-puntuación: `verification/rescore_report.md` y `verification/rescore_report.csv`
 - Kernel de Kaggle de entrenamiento: `purvanshj009/irg-15-longk-xgb` (v2)
 - Kernel de Kaggle de subida: `irg-15b-push-longk-to-hf`
-- Dataset: https://huggingface.co/datasets/PxALabs/encode-regulatory-elements

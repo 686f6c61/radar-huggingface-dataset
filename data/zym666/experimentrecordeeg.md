@@ -2,87 +2,114 @@
 
 ## Resumen
 
-ExperimentRecordEEG es un repositorio de Hugging Face publicado por el usuario ZYM666 que no contiene un modelo generativo al uso, sino un archivo estructurado y reproducible de experimentos de investigación sobre modelos fundacionales de electroencefalografía (EEG) e intracraneal (iEEG) en el marco del proyecto NeuroFoundry. El repositorio empaqueta, bajo la convención `neurofoundry-experiment-record-v1`, el conjunto de artefactos necesarios para reproducir cada experimento: README con hipótesis y resultados, metadatos legibles por máquina, configuraciones congeladas, volcados de métricas auditadas, visualizaciones diagnósticas y checkpoints finales en formato safetensors.
+ExperimentRecordEEG es un repositorio de Hugging Face publicado por el usuario ZYM666 que funciona como archivo estructurado y reproducible de experimentos de investigación sobre modelos fundacionales de EEG e iEEG bajo el paraguas del proyecto NeuroFoundry. No se trata de un modelo generativo de texto, sino de un paquete de artefactos experimentales: configuraciones congeladas, métricas auditadas, gráficas de diagnóstico y checkpoints en formato safetensors de encoders preentrenados sobre señales neuronales.
 
-El contenido indexado incluye un único experimento completado, `2026-11-24_exp001_labram_vs_codebrain`, que compara dos variantes de arquitectura sobre una tarea agregada de ocho tareas de EEG: `labram-vq-nsp` con una métrica media primaria de 0,5335 y `codebrain-tfdual-vq` con 0,5373. Se trata, por tanto, de material de investigación reproducible más que de un modelo listo para producción, y su interés radica en la trazabilidad de los recetas de preentrenamiento y evaluación de encoders EEG.
+El repositorio documenta una convención propia (`neurofoundry-experiment-record-v1`) en la que cada experimento se organiza en una carpeta con README, metadatos, configuraciones, métricas y checkpoints. Los experimentos registrados comparan enfoques de preentrenamiento (VQ discreto frente a MAE y JEPA continuos), estrategias de tokenización topológicamente agnósticas, mezcla EEG/iEEG a distinta resolución y variantes de entrenamiento por etapas (v3 y v4) frente a referencias como REVE o CodeBrain.
 
-El repositorio tiene un tamaño de 0,1 GB, no registra descargas ni likes en el momento de la consulta, y no declara licencia, idiomas ni pipeline. La información disponible no permite caracterizar el modelo como un sistema de propósito general: los pesos incluidos son encoders preentrenados para señales neuronales, no un modelo de lenguaje.
+Su relevancia es metodológica: el repositorio hace trazables y auditables experimentos de modelos fundacionales sobre señales cerebrales, un dominio donde la reproducibilidad es escasa. El tamaño del repositorio (91 GB) se explica por los múltiples checkpoints safetensors almacenados, no por un único modelo de gran tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el índice menciona variantes `labram-vq-nsp` y `codebrain-tfdual-vq`; no se detalla la arquitectura interna) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se trata de señales EEG/iEEG, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica: entrada de señales EEG/iEEG) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (bundles de encoder en `checkpoints/`) |
+| Arquitectura | Encoders de señales EEG/iEEG (variantes VQ, MAE y JEPA); arquitectura exacta no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se describe como MoE) |
+| Longitud de contexto | No disponible (señales EEG/iEEG, no texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (señales neuronales); idiomas de texto no disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 91.0 GB |
+| Pipeline | No disponible |
+| Etiquetas | eeg, ieeg, foundation-model, neurofoundry, experiment-records, region:us |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna de los encoders. El índice de experimentos cita dos variantes: `labram-vq-nsp` y `codebrain-tfdual-vq`. Los sufijos sugieren componentes de cuantización vectorial (VQ) y, en el segundo caso, una estructura dual con posible objetivo de predicción de siguiente paso (NSP en el primero). No se especifica el número de parámetros, la profundidad, el mecanismo de atención ni el tipo de tokenizador de señales.
+El repositorio agrupa múltiples variantes de encoder preentrenado sobre señales EEG e iEEG. Las variantes documentadas incluyen `labram-vq-nsp`, `codebrain-tfdual-vq`, `discrete_vq`, `continuous_mae`, `continuous_jepa`, `jepa_v2`, `jepa_topology_agnostic`, `cross_res_jepa` y las familias `v3-mix`, `v3-eegonly` y `v4-mix8020` en distintos presupuestos de entrenamiento (20k, 25k, 30k, 50k y 100k pasos o unidades equivalentes). La model card no detalla la arquitectura interna (número de capas, dimensión de embedding, mecanismo de atención) ni el volumen total de tokens o segmentos de señal usados en el preentrenamiento.
 
-Respecto al entrenamiento, el repositorio almacena en `configs/` las recetas YAML/JSON congeladas de preentrenamiento y evaluación, y en `meta.json` los metadatos de cada experimento (commit de git, hardware, presupuesto de datos y métricas principales). Sin embargo, la model card no reproduce esos valores: no se indica el número de tokens o muestras de EEG utilizadas, la composición del corpus, ni si se aplicaron técnicas de ajuste como RLHF o DPO (que, en el dominio de señales neuronales, no resultan directamente aplicables). Tampoco se documentan innovaciones técnicas concretas más allá de las variantes comparadas.
+El entrenamiento se organiza por experimentos comparativos con protocolos de evaluación de tipo linear probing (LP) y fine-tuning (FT) sobre conjuntos de tareas de clasificación (8, 11, 21 y 24 tareas según el experimento). Se comparan objetivos discretos (vector quantization) frente a continuos (masked autoencoding y joint embedding predictive architecture), así como mezclas EEG/iEEG a distinta resolución (`naive_mixed` frente a `cross_res_jepa`). No se mencionan detalles de RLHF, DPO ni datos de texto; el dominio es exclusivamente neurofisiológico.
 
 ## Capacidades
 
-- Extracción de representaciones a partir de señales EEG e iEEG mediante encoders preentrenados en formato safetensors.
-- Evaluación comparativa de variantes de arquitectura sobre un conjunto agregado de ocho tareas de EEG (métrica "8-Task Mean Primary").
-- Reproducibilidad de experimentos: configuraciones congeladas, métricas auditadas y checkpoints finales empaquetados por experimento.
-- Diagnóstico mediante visualizaciones incluidas en `plots/` (t-SNE, reconstrucción y ablaciones).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
+- Representación de señales EEG e iEEG para tareas downstream de clasificación mediante linear probing y fine-tuning.
+- Preentrenamiento con objetivos discretos (VQ) y continuos (MAE, JEPA).
+- Tokenización topológicamente agnóstica (`jepa_topology_agnostic`), pensada para montajes de electrodos variables.
+- Mezcla cross-resolution de EEG e iEEG (`cross_res_jepa`).
+- Evaluación multi-tarea (hasta 24 tareas de clasificación en el experimento `exp023`).
+- No es un modelo de generación de texto ni soporta tool calling, agentes, visión, audio ni capacidades multilingües.
+- No se describe modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: un equipo puede descargar el directorio `experiments/2026-11-24_exp001_labram_vs_codebrain/` y reejecutar las recetas de `configs/` con los mismos checkpoints para verificar la métrica reportada de 0,5335 frente a 0,5373.
-- Comparación de encoders EEG: utilizar los bundles safetensors de ambas variantes para evaluar su transferencia a un nuevo conjunto de datos de EEG clínico o de investigación.
-- Auditoría de resultados: emplear los volcados JSON de `metrics/` y los metadatos de `meta.json` (commit, hardware, presupuesto de datos) para reconstruir el linaje experimental en un artículo o revisión interna.
-- Base para ajuste fino supervisado: partir del encoder preentrenado y añadir una cabeza de clasificación para tareas downstream de decodificación de señales neuronales.
-- Docencia y formación: usar el archivo estructurado como ejemplo de buenas prácticas de registro reproducible de experimentos en neurociencia computacional.
-- Integración en pipelines de investigación con NeuroFoundry: consumir la convención `neurofoundry-experiment-record-v1` para estandarizar nuevos experimentos dentro del mismo proyecto.
+- Reproducción de experimentos de modelos fundacionales EEG: el repositorio incluye configuraciones congeladas, métricas auditadas y checkpoints safetensors, lo que permite replicar exactamente cada experimento registrado.
+- Investigación en interfaces cerebro-computadora (BCI): los encoders preentrenados pueden usarse como extractores de características para clasificación de señales en tareas como detección de eventos o decodificación de estados.
+- Comparación de objetivos de preentrenamiento: los experimentos `exp002` y `exp005` permiten contrastar VQ, MAE y JEPA, o enfoques de mezcla EEG/iEEG, con protocolos idénticos.
+- Auditoría metodológica: la convención `neurofoundry-experiment-record-v1` sirve como plantilla para archivar experimentos con trazabilidad de commit, hardware y presupuesto de datos.
+- Desarrollo de encoders topológicamente agnósticos: la variante `jepa_topology_agnostic` es útil cuando los montajes de electrodos cambian entre estudios.
+- Benchmarking frente a modelos de referencia: los experimentos `exp023`, `exp024` y `exp025` comparan las variantes propias con REVE y CodeBrain en conjuntos de tareas bloqueados.
 
 ## Benchmarks y rendimiento
 
-| Experimento | Variante | 8-Task Mean Primary |
-|---|---|---|
-| `2026-11-24_exp001_labram_vs_codebrain` | `labram-vq-nsp` | 0,5335 |
-| `2026-11-24_exp001_labram_vs_codebrain` | `codebrain-tfdual-vq` | 0,5373 |
+Resultados publicados en la model card (media de tareas primarias; LP = linear probing, FT = fine-tuning, BA = balanced accuracy):
 
-No se han publicado en la información disponible resultados desglosados por tarea, intervalos de confianza ni comparaciones con modelos externos al repositorio.
+| Experimento | Variante | Metrica | Valor |
+|---|---|---|---|
+| exp001 | labram-vq-nsp | 8-Task Mean Primary | 0.5335 |
+| exp001 | codebrain-tfdual-vq | 8-Task Mean Primary | 0.5373 |
+| exp002 | discrete_vq | LP / FT | 0.4162 / 0.5335 |
+| exp002 | continuous_mae | LP / FT | 0.3854 / 0.5010 |
+| exp002 | continuous_jepa | LP / FT | 0.4710 / 0.5098 |
+| exp003 | jepa_v2 | LP BA / FT BA | 49.59% / 54.01% |
+| exp004 | jepa_topology_agnostic | LP BA / FT BA | 49.56% / 55.60% |
+| exp005 | eeg_only | LP BA / FT BA | 49.56% / 55.60% |
+| exp005 | naive_mixed | LP BA / FT BA | 49.02% / 53.34% |
+| exp005 | cross_res_jepa | LP BA / FT BA | 48.43% / 54.80% |
+| exp022 | v4-mix8020-25k | 11-Task MP Best | 0.4911 |
+| exp022 | V3-100k vs REVE | Ref FT test | 0.6273 vs 0.6634 |
+| exp023 | REVE / EEG-only / Mix | 24-Task Locked FT | 0.6623 / 0.6250 / 0.6127 |
+| exp024 | v4-30k / REVE / V3-mix | 21-Task HB-Val | 0.5911 (best 0.6298) / 0.6300 / 0.5519 |
+| exp025 | v4-50k L3 / REVE / V3-mix | 21-Task Fair 4L | 0.6295 / 0.6300 / 0.5519 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifica el tamaño de los encoders ni el número de parámetros).
-- GPU recomendadas: no disponible; `meta.json` registra el hardware empleado en cada experimento, pero su contenido no se reproduce en la model card.
-- Compatibilidad con GPU de consumo: no determinable con los datos disponibles; el tamaño total del repositorio es de 0,1 GB, lo que sugiere checkpoints de pequeño tamaño, pero no se confirma.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al tratarse de encoders de señales EEG, el consumo habitual sería mediante PyTorch y safetensors.
+- VRAM estimada para inferencia: no disponible; depende del tamaño de cada encoder y del presupuesto de señal de entrada, no especificados.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se mencionan (ni vLLM, ni llama.cpp, ni Ollama, ni TGI); los checkpoints se distribuyen como safetensors para carga en frameworks de deep learning.
 - Latencia y throughput: no disponibles.
+- Nota: el repositorio ocupa 91 GB, por lo que el almacenamiento local necesario para clonarlo completo es considerable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Rendimiento (referencia en exp023/exp024) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ExperimentRecordEEG (`codebrain-tfdual-vq`) | no disponible | no aplica (EEG/iEEG) | 0,5373 (8-Task Mean Primary) | no disponible | Hugging Face, 0 descargas |
-| ExperimentRecordEEG (`labram-vq-nsp`) | no disponible | no aplica (EEG/iEEG) | 0,5335 (8-Task Mean Primary) | no disponible | Hugging Face, 0 descargas |
-| Otros modelos fundacionales EEG | no disponible | no aplica | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables externos al repositorio.
+| ExperimentRecordEEG (v3/v4) | Encoders EEG/iEEG | No disponible | 0.6127–0.6295 en 21–24 tareas | No disponible | Hugging Face (ZYM666) |
+| REVE | Encoder EEG de referencia | No disponible | 0.6623 / 0.6300 | No disponible | Usado como referencia en los experimentos |
+| LaBraM | Encoder EEG (VQ-NSP) | No disponible | 0.5335 en 8 tareas | No disponible | Referencia en exp001 |
+| CodeBrain | Encoder EEG (TF-dual VQ) | No disponible | 0.5373 en 8 tareas | No disponible | Referencia en exp001 |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: los pesos son encoders de señales EEG/iEEG y no admiten entradas de texto ni generación de lenguaje.
-- Ausencia de licencia declarada: no se puede asumir permiso para uso comercial, redistribución o modificación; es necesario contactar con el autor.
-- Documentación incompleta: no se especifican arquitectura, número de parámetros, composición del corpus de entrenamiento ni hardware, lo que dificulta evaluar su idoneidad.
-- Riesgo de sobreajuste a las ocho tareas de evaluación reportadas; no hay resultados en tareas externas.
-- Sin descargas ni validación comunitaria: no existen evidencias independientes de reproducibilidad más allá de los artefactos incluidos.
-- Los sesgos y las limitaciones idiomáticas no son aplicables en el sentido habitual, pero sí lo son los sesgos de los datos clínicos de EEG (población, equipamiento, protocolos de registro) que no se documentan.
-- Fecha de creación y actualización futura (2026-11-24): conviene verificar la vigencia y posibles revisiones del repositorio antes de reutilizarlo.
+- El repositorio no es un modelo listo para uso en producción: es un archivo de experimentos con múltiples variantes y estados (`completed` e `in_progress`).
+- No se especifica licencia, lo que impide determinar si el uso comercial está permitido.
+- No hay información sobre sesgos, dominios de datos de entrenamiento ni cobertura de montajes de electrodos.
+- Los resultados son sensibles al protocolo de evaluación (LP frente a FT, número de capas, conjunto de tareas); las comparaciones entre experimentos no son directamente equivalentes.
+- El experimento `exp022` figura como `in_progress`, por lo que sus métricas pueden cambiar.
+- No hay documentación de arquitectura interna, tamaño de parámetros ni requisitos de cómputo, lo que dificulta estimar costes de inferencia.
+- El modelo no procesa texto ni imágenes; cualquier expectativa de uso como LLM o modelo multimodal es incorrecta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ZYM666/ExperimentRecordEEG
-- Experimento indexado: https://huggingface.co/ZYM666/ExperimentRecordEEG/tree/main/experiments/2026-11-24_exp001_labram_vs_codebrain
-- README del experimento: https://huggingface.co/ZYM666/ExperimentRecordEEG/blob/main/experiments/2026-11-24_exp001_labram_vs_codebrain/README.md
+- Hugging Face: https://huggingface.co/ZYM666/ExperimentRecordEEG
+- Experimentos referenciados en la model card (rutas relativas al repositorio):
+  - `experiments/2026-11-24_exp001_labram_vs_codebrain/README.md`
+  - `experiments/2026-11-24_exp002_discrete_vs_continuous/README.md`
+  - `experiments/2026-11-25_exp003_jepa_v2_baseline/README.md`
+  - `experiments/2026-11-25_exp004_topology_agnostic_jepa/README.md`
+  - `experiments/2026-11-25_exp005_eeg_ieeg_cross_resolution/README.md`
+  - `experiments/2026-12-08_exp022_gate3_v4_midtrain_multilayer/README.md`
+  - `experiments/2026-12-07_exp023_gate3_v3_locked_test_24task/README.md`
+  - `experiments/2026-12-08_exp024_gate3_v4_30k_full21_hbval/README.md`
+  - `experiments/2026-12-08_exp025_gate3_v4_50k_full21_fair4layer_hbval/README.md`
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

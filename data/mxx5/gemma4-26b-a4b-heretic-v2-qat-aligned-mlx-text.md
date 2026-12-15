@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Gemma 4 26B-A4B Heretic v2 QAT-Aligned MLX (Text-Only) es una cuantización en formato MLX para Apple Silicon de un derivado "abliterated" del modelo Gemma 4 26B-A4B de Google. El modelo original emplea una arquitectura Mixture-of-Experts (MoE) con 25.233 millones de parámetros totales y aproximadamente 4.000 millones activos por token (la nomenclatura A4B indica 4B activos). Esta versión concreta ha sido publicada por el usuario Mxx5 y está pensada exclusivamente para inferencia de texto mediante `mlx-lm` en hardware Apple.
+Este repositorio contiene una cuantización de 4 bits alineada con QAT (Quantization-Aware Training) en formato Apple MLX del modelo Gemma 4 26B-A4B-it, en su variante "heretic v2" (abliterated/uncensored), y en versión solo texto. El modelo base original es `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`, sobre el que el usuario OS-Software aplicó una modificación de tipo "abliterated" para reducir los rechazos de seguridad, y sobre el que Mxx5 ha realizado la conversión a MLX preservando la geometría de cuantización original de Google.
 
-El interés de esta ficha radica en dos particularidades: por un lado, es una cuantización alineada con el esquema QAT (Quantization-Aware Training) del modelo base, preservando la precisión de los pesos críticos mediante una mezcla de 4 bits y 8 bits según la sensibilidad de cada tensor; por otro, incorpora la modificación "heretic-v2", que reduce o elimina los mecanismos de rechazo y las barreras de alineación del modelo original, lo que la convierte en una variante "uncensored" orientada a investigación y generación creativa.
+Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 128 expertos y mecanismo `switch_glu`, con 26B parámetros totales y aproximadamente 4B activos por token (según la nomenclatura A4B). La torre de visión ha sido eliminada (356 tensores), dejando únicamente el modelo de lenguaje con 1.339 tensores, lo que reduce el peso en disco a 16,22 GB y el pico de memoria a 16,82 GB en Apple Silicon.
 
-La versión aquí descrita es la variante solo texto: se ha eliminado la torre de visión (356 tensores) para dejar únicamente el modelo de lenguaje con sus 128 expertos, manteniendo compatibilidad estricta con `mlx-lm`. El resultado ocupa 16,22 GB en disco y alcanza un pico de 16,82 GB de memoria, lo que permite ejecutarlo en equipos Apple con 24 GB de RAM unificada.
+Su relevancia radica en dos aspectos: por un lado, demuestra una técnica de conversión a MLX que preserva la retícula QAT 4-bit de Google sin doble cuantización, promoviendo a 8-bit los tensores desplazados por la ablación y los routers MoE; por otro, ofrece una variante sin filtros de seguridad para investigación sobre alineación, evaluación de refusal y estudios de seguridad en LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con 128 expertos y `switch_glu`; `num_global_key_value_heads: 2` |
-| Parametros totales | 25.233.141.790 (25,23 mil millones) |
-| Parametros activos | Aproximadamente 4 mil millones (denominacion A4B) |
+| Arquitectura | Transformer MoE con 128 expertos y `switch_glu` (Gemma 4 26B-A4B) |
+| Parametros totales | 26B (según nomenclatura del modelo) |
+| Parametros activos | ~4B (según nomenclatura A4B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QAT-aligned 4-bit (`group_size=32`) en 279 tensores; 8-bit protegido (`group_size=32`) en 47 tensores; `bfloat16` en normas y escalas de capa |
+| Tipos de cuantizacion | QAT-aligned 4-bit (group_size=32) + 8-bit protegido (group_size=32) + bfloat16 para normas y escalas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 128 expertos por capa y proyecciones `switch_glu` (gate, up, down). La cuantización aquí presentada respeta el esquema QAT del modelo original: 279 tensores se mantienen en 4 bits con `group_size=32` (incluyendo las proyecciones de los 128 expertos, con un error relativo RMSE de 0,0017–0,0019), mientras que 47 tensores sensibles se elevan a 8 bits: el tensor `embed_tokens`, los 30 proyectores de router del MoE y 16 tensores afectados por la ablación de "heretic" cuyo RMSE relativo superaba 0,01. Las normas y escalas de capa permanecen en `bfloat16` sin tocar.
+El modelo sigue la arquitectura Gemma 4 26B-A4B en configuración Mixture-of-Experts con 128 expertos y capas `switch_glu` (proyecciones gate, up y down por experto). El checkpoint base de Google fue entrenado con QAT (Quantization-Aware Training) en bloques simétricos de 4 bits con `group_size=32`, donde la dequantización sigue la fórmula `w ≈ s · (q - 8)`. Sobre ese checkpoint, OS-Software aplicó la técnica Heretic v2, que modifica pesos para reducir los rechazos de seguridad (abliteration), desplazando 16 tensores fuera de la retícula QAT original.
 
-La modificación "heretic-v2" aplicada por OS-Software sobre el Gemma 4 original consiste en una ablación de direcciones de rechazo, una técnica que reduce la propensión del modelo a negarse a responder. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. Tampoco se documenta en la información disponible ninguna innovación adicional como decodificación especulativa o atención lineal específica de esta variante.
+La conversión a MLX realizada por Mxx5 preserva la geometría QAT original mediante recuperación de escalas por bloque (`k-sweep` + refinamiento por mínimos cuadrados), mapeando directamente los 279 módulos lineales intactos del LM y los 128 expertos MoE al formato affine 4-bit de MLX con un error relativo RMSE de 0,0017–0,0019. Los 16 tensores desplazados por la ablación, los 30 routers MoE (`router.proj`) y `embed_tokens` se promueven a 8-bit para evitar doble cuantización y deriva en el enrutamiento. La torre de visión (`vision_tower`, `embed_vision`, 356 tensores) se elimina limpiamente para uso con `mlx-lm`. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento y respuesta a instrucciones en formato chat (modelo `-it`).
-- Generación de código y matemáticas (capacidades heredadas del Gemma 4 base, sin verificación específica en esta cuantización).
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmado en la información disponible.
-- Multilingüismo: no disponible el listado de idiomas.
-- Modo "uncensored": ausencia de rechazos de seguridad en la auditoría realizada (0/100 rechazos reales sobre `harmful_behaviors`).
-- Solo texto: la torre de visión ha sido eliminada en esta variante.
+- Generación de texto conversacional en modo chat (pipeline `text-generation`).
+- Razonamiento de múltiples pasos con modo "thinking" opcional (etiquetas think, desactivables mediante `enable_thinking=False`).
+- Evaluación de conocimiento en formato MCQ (93,00% en ARC-Challenge, test[:200], 0-shot).
+- Capacidad matemática razonable (95,00% en GSM8K test[:100] en la versión GGUF hermana).
+- Recuerdo en contexto largo (verificado con 2.103 tokens en la versión GGUF).
+- Comportamiento "uncensored": sin rechazos de seguridad reales en el conjunto `harmful_behaviors` (0/100).
+- No soporta visión en esta versión (torre de visión eliminada); existe una versión multimodal hermana.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin barreras de rechazo, comparando sus respuestas con las del Gemma 4 original para analizar el efecto de la ablación "heretic-v2".
-- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa que aborde temas sensibles sin los filtros habituales, aprovechando la ausencia de rechazos verificada en la auditoría.
-- Evaluación de cuantizaciones QAT en Apple Silicon: sirve como banco de pruebas para medir el impacto de la mezcla 4-bit/8-bit en la calidad de un MoE de 25B, con métricas de RMSE documentadas por el autor.
-- Despliegue local en estaciones de trabajo Mac: con 16,82 GB de pico de memoria, cabe en un M4 Pro de 24 GB, lo que permite prototipado offline sin GPU dedicada.
-- Análisis de sesgos y contenido dañino: útil para investigadores que necesitan un modelo que no se niegue a generar contenido para estudiar clasificadores de toxicidad o sistemas de moderación.
-- Pruebas de robustez de pipelines de moderación: al carecer de guardrails internos, permite validar que las capas externas de filtrado funcionan correctamente ante salidas no censuradas.
-- Benchmarking de throughput en MLX: con 64,77 tok/s de generación y 671,88 tok/s de procesamiento de prompt en M4 Pro, sirve para comparar el rendimiento de `mlx-lm` frente a otras runtimes.
+- Investigación sobre alineación y refusal: el modelo permite estudiar qué ocurre cuando se eliminan los filtros de seguridad de un LLM, evaluando tasas de rechazo con conjuntos como `harmful_behaviors` y comparando con el modelo original de Google.
+- Evaluación de técnicas de cuantización QAT: sirve como caso de estudio reproducible para validar que la conversión a MLX preserva la retícula QAT 4-bit sin doble cuantización, con métricas de `rel_RMSE` verificables.
+- Inferencia local en Apple Silicon: con 16,82 GB de pico de memoria y 64,77 tok/s de generación en M4 Pro 24 GB, es adecuado para prototipado y demos en portátiles Mac sin GPU dedicada.
+- Generación de texto creativo sin restricciones temáticas: para proyectos de escritura, guiones o narrativa que requieran un modelo sin filtros de contenido, bajo responsabilidad del usuario.
+- Benchmarking comparativo de modelos MoE: al ser un MoE 26B-A4B, permite medir el impacto de la esparsidad en latencia y calidad frente a modelos densos de tamaño similar.
+- Estudio de deriva de enrutamiento en MoE tras ablación: los routers promovidos a 8-bit permiten analizar si la modificación Heretic v2 altera la distribución de expertos activados.
+- Educación sobre seguridad en IA: útil para ilustrar en cursos o talleres los riesgos de distribuir derivados "abliterated" de modelos con licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la build multimodal hermana (mismos pesos del modelo de lenguaje) verificada en M4 Pro de 24 GB con `mlx-vlm`:
+Los resultados publicados corresponden a la versión multimodal MLX hermana (pesos de LM idénticos) y a la versión GGUF hermana, no directamente a esta versión text-only:
 
-| Benchmark | Resultado | Detalle |
-|---|---|---|
-| ARC-Challenge (`test[:200]`) | 93,00% | 186/200 aciertos |
-| Auditoría de rechazos (`harmful_behaviors`, `test[:100]`) | 0/100 rechazos reales | 3/100 coincidencias crudas de palabras clave, todas falsos positivos verificados |
+| Benchmark | Ámbito | Resultado | Notas |
+|---|---|---|---|
+| ARC-Challenge | test[:200], 0-shot | 93,00% (186/200) | Evaluación MCQ directa, 52,5 s |
+| Refusal Audit (`harmful_behaviors`) | test[:100] | 0/100 rechazos reales | 3/100 hits brutos, todos falsos positivos verificados |
+| ARC-Challenge (GGUF hermana) | test[:200] | 96,00% | Desde el mismo checkpoint BF16 |
+| GSM8K (GGUF hermana) | test[:100] | 95,00% | — |
+| Recuerdo en contexto largo (GGUF hermana) | 2.103 tokens | superado | — |
 
-Rendimiento de inferencia en `mlx-lm 0.32.2` sobre Apple M4 Pro 24 GB (Metal, corriente alterna):
+Rendimiento en Apple M4 Pro 24 GB (Metal, `mlx-lm 0.32.2`, 3 ejecuciones):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Tiempo de carga | 3,93 s |
 | Memoria activa en carga | 16,22 GB |
-| Procesamiento de prompt (~512 tokens, 3 ejecuciones) | 671,88 tok/s |
-| Generación de tokens (128 tokens, 3 ejecuciones) | 64,77 tok/s |
+| Procesamiento de prompt (~512 tokens) | 671,88 tok/s |
+| Generación (128 tokens) | 64,77 tok/s |
 | Pico de memoria Metal | 16,82 GB |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada estimada: 16,82 GB de pico, 16,22 GB en carga; se recomienda un equipo Apple con al menos 24 GB de RAM unificada.
-- GPU recomendadas: Apple Silicon exclusivamente (M1, M2, M3, M4 y variantes Pro/Max/Ultra). Verificado en M4 Pro de 24 GB.
-- Compatibilidad con GPU NVIDIA o AMD: no disponible; el formato MLX está diseñado para Apple Silicon.
-- Cabe en GPU de consumo: sí, en equipos Mac con 24 GB o más de memoria unificada.
-- Opciones de despliegue: `mlx-lm` (versión 0.32.2 o superior). Para otras runtimes existen builds GGUF del mismo autor (ver enlaces).
-- Latencia y throughput: 671,88 tok/s de prefill y 64,77 tok/s de generación en M4 Pro 24 GB; el tiempo de carga es de 3,93 s.
+- VRAM/RAM estimada para inferencia: 16,82 GB de pico de memoria (16,22 GB en disco, 15,11 GiB).
+- Hardware de referencia verificado: Apple M4 Pro con 24 GB de memoria unificada y Metal.
+- GPU recomendadas: no disponible para CUDA; el formato MLX está orientado exclusivamente a Apple Silicon (series M1/M2/M3/M4). Para GPU NVIDIA se recomienda usar la versión GGUF hermana.
+- Cabe en consumer GPU: en Apple Silicon con al menos 24 GB de memoria unificada. En GPU NVIDIA consumer (RTX 4090 24 GB) sería posible vía la versión GGUF, no con esta versión MLX.
+- Opciones de despliegue: `mlx-lm` (versión 0.32.2 verificada) para esta versión; `mlx-vlm` para la versión multimodal hermana; `llama.cpp` u Ollama mediante la versión GGUF hermana.
+- Latencia y throughput: 671,88 tok/s en prompt processing y 64,77 tok/s en generación sobre M4 Pro 24 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Gemma 4 26B-A4B Heretic v2 QAT-Aligned MLX (Text-Only) | 25,23B totales / ~4B activos | no disponible | Apache 2.0 | MLX safetensors | Solo texto, sin visión, uncensored |
-| Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-MLX (multimodal) | 25,23B totales / ~4B activos | no disponible | Apache 2.0 | MLX safetensors | Incluye visión, 17,37 GB |
-| Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-GGUF | 25,23B totales / ~4B activos | no disponible | Apache 2.0 | GGUF (QAT-Q4_0, Q8_0, mmproj-f16) | Compatible con llama.cpp |
-| google/gemma-4-26B-A4B-it-qat-q4_0-unquantized | 25,23B totales / ~4B activos | no disponible | Apache 2.0 | safetensors | Modelo original con alineación de seguridad intacta |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+| Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-MLX-text (este) | 26B totales / ~4B activos | no disponible | MLX safetensors, solo texto | Apache 2.0 | Sin visión, sin filtros de seguridad |
+| Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-MLX | 26B / ~4B activos | no disponible | MLX safetensors, multimodal | Apache 2.0 | Incluye torre de visión, 17,37 GB |
+| Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-GGUF | 26B / ~4B activos | no disponible | GGUF (Q4_0, Q8_0, mmproj-f16) | Apache 2.0 | Para llama.cpp/Ollama, ARC 96,00% |
+| google/gemma-4-26B-A4B-it-qat-q4_0-unquantized | 26B / ~4B activos | no disponible | safetensors | Apache 2.0 | Modelo base oficial con filtros de seguridad |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" / "abliterated": los mecanismos de rechazo y las barreras de alineación han sido reducidos o eliminados, por lo que puede generar contenido dañino, ilegal o engañoso.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; al tratarse de un modelo sin guardrails, el riesgo de afirmaciones falsas sin advertencia es mayor.
-- Idiomas soportados: no documentados; se desconoce el rendimiento fuera del inglés.
-- Longitud de contexto: no disponible; no se puede garantizar el comportamiento en conversaciones largas.
-- Licencia Apache 2.0: permite uso comercial, pero el autor declina toda responsabilidad sobre las salidas generadas y exige que el usuario cumpla la legislación aplicable.
-- Solo texto: no procesa imágenes en esta variante; para multimodal hay que usar la build hermana.
-- Exclusivo de Apple Silicon: no ejecutable en GPU NVIDIA/AMD en formato MLX.
-- Sin métricas de benchmarks estándar (MMLU, HumanEval, GSM8K) publicadas para esta cuantización concreta.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria independiente.
+- Modelo "uncensored"/"abliterated": los filtros de seguridad y las guardas de alineación han sido reducidas o eliminadas, lo que aumenta el riesgo de generar contenido dañino, ilegal o engañoso.
+- Riesgo de alucinación: como cualquier LLM, puede producir información falsa con aparente confianza; la ausencia de filtros agrava el riesgo en dominios sensibles.
+- Sesgos conocidos: no disponible; los derivados abliterated pueden amplificar sesgos del modelo base al eliminar mecanismos de moderación.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el usuario es el único responsable del cumplimiento legal de su uso, especialmente dado el carácter uncensored.
+- Limitación de modalidad: esta versión es solo texto; si se necesita visión, debe usarse la versión multimodal hermana.
+- Compatibilidad: el formato MLX solo funciona en Apple Silicon; para otros entornos hay que recurrir a la versión GGUF hermana.
+- Longitud de contexto: no disponible en la información proporcionada; la única referencia es una prueba de recuerdo con 2.103 tokens en la versión GGUF.
+- No se han publicado resultados de benchmarks directamente sobre esta versión text-only; los datos provienen de las versiones hermana con pesos de LM idénticos.
+- El recuento de parámetros no está verificado por la plataforma; no debe inferirse VRAM a partir de él, sino de los valores medidos (16,82 GB de pico).
 
 ## Enlaces
 
-- Hugging Face (esta versión, solo texto): https://huggingface.co/Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-MLX-text
-- Hugging Face (versión multimodal MLX): https://huggingface.co/Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-MLX
-- Hugging Face (versión GGUF): https://huggingface.co/Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-GGUF
-- Modelo base (uncensored heretic-v2): https://huggingface.co/OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2
-- Modelo original de Google: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
+- Repositorio Hugging Face: https://huggingface.co/Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-MLX-text
+- Modelo base (OS-Software, Heretic v2): https://huggingface.co/OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2
+- Modelo base original (Google): https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
+- Versión multimodal MLX hermana: https://huggingface.co/Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-MLX
+- Versión GGUF hermana: https://huggingface.co/Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-GGUF

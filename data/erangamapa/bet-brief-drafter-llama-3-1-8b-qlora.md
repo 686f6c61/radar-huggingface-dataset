@@ -2,92 +2,91 @@
 
 ## Resumen
 
-`bet-brief-drafter-llama-3.1-8b-qlora` es un adaptador LoRA publicado por el usuario erangamapa sobre el modelo base `meta-llama/Llama-3.1-8B-Instruct`. Su funcion es transformar una senal estructurada (objeto de senal con datos de apuestas y movimientos de linea de cierre) en un breve informe de apuestas ("bet brief") destinado a un cliente. El adaptador se distribuye con licencia Apache 2.0 y esta pensado para un flujo con revision humana o comprobacion de politicas antes del envio.
+`erangamapa/bet-brief-drafter-llama-3.1-8b-qlora` es un repositorio de Hugging Face que contiene únicamente una configuración de entrenamiento (QLoRA) para un futuro ajuste fino de `meta-llama/Llama-3.1-8B-Instruct`. No incluye pesos del modelo ni resultados de evaluación: el propio autor indica en la model card que el repositorio está en estado "not trained" y que solo aloja el archivo `train_config.yaml` destinado a su script `foundry/finetune/sft.py`.
 
-El modelo no introduce una arquitectura nueva: hereda el transformer decoder-only de Llama 3.1 8B Instruct y anade pesos LoRA entrenados con QLoRA sobre un conjunto de 21.000 filas de entrenamiento y 2.600 de validacion (semilla 42). La relevancia actual es acotada: se trata de un adaptador de nicho para el dominio de sportsbook, sin descargas ni valoraciones en el momento de la consulta, y con una model card que documenta metricas internas de evaluacion pero no benchmarks publicos estandar.
+El objetivo declarado del ajuste sería convertir una señal estructurada de apuestas deportivas (pick, precio, motivo) en un breve informe de apuesta ("bet brief") para un cliente, siempre con verificación humana o de políticas antes del envío. El proyecto forma parte del repositorio `model-foundry` del autor, que sí publica otros modelos con pesos reales como `erangamapa/injection-detector-deberta-v3-small`, `erangamapa/tweet-outcome-classifier-qwen2.5-1.5b-lora` e `erangamapa/intent-router-gemma-2-2b-lora`.
 
-La informacion disponible sobre idiomas soportados, contexto efectivo tras el ajuste y detalles de la composicion del dataset es limitada; se indica explicitamente cuando un dato no esta disponible.
+Su relevancia actual es limitada desde el punto de vista de inferencia: no es un modelo desplegable, sino una receta de entrenamiento documentada. Resulta útil como referencia de configuración QLoRA (r=32, alpha=64, cuantización 4-bit NF4, 2 épocas) sobre Llama 3.1 8B Instruct, pero no debe tratarse como un modelo funcional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1 8B Instruct) con adaptador LoRA (entrenamiento QLoRA) |
-| Parametros totales | 8.000 millones (modelo base); el adaptador LoRA anade un numero no especificado de parametros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base, no confirmada para el adaptador) |
-| Tipos de cuantizacion | No disponible; el autor solo indica que los pesos se almacenan en safetensors |
-| Idiomas soportados | No disponibles; la model card senala cobertura "fina" de publicaciones no inglesas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors exclusivamente (el autor declara no subir formatos basados en pickle) |
+| Arquitectura | Transformer decoder-only (heredada de Llama 3.1 8B Instruct); adaptador LoRA/QLoRA sobre el modelo base |
+| Parametros totales | 8B en el modelo base (los pesos del adaptador no están publicados) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3.1 8B Instruct soporta 128K tokens, pero el repositorio no lo documenta) |
+| Tipos de cuantizacion | QLoRA con cuantización 4-bit NF4 durante el entrenamiento (según `train_config.yaml`); no se publican pesos cuantizados para inferencia |
+| Idiomas soportados | No disponible |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | No disponible: el repositorio no contiene pesos, solo configuración PEFT/QLoRA |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre `meta-llama/Llama-3.1-8B-Instruct`, un transformer decoder-only de 8.000 millones de parametros. El ajuste se realizo con QLoRA (LoRA sobre cuantizacion de 4 bits del modelo base), lo que permite entrenar un adaptador de bajo rango sin modificar los pesos originales. La libreria declarada es `peft`, por lo que el artefacto es un conjunto de pesos de adaptador que debe cargarse junto al modelo base.
+El repositorio no contiene un modelo entrenado. La configuración descrita en `train_config.yaml` plantea un ajuste fino supervisado (SFT) mediante QLoRA sobre `meta-llama/Llama-3.1-8B-Instruct`, con rango LoRA r=32, alpha=64, cuantización 4-bit NF4 y 2 épocas. El script de entrenamiento asociado es `foundry/finetune/sft.py`, dentro del proyecto `model-foundry` del autor.
 
-Los datos de entrenamiento consisten en apuestas liquidadas y movimientos de linea de cierre emparejados con briefs que pasaron revision. El run utilizo 21.000 filas de entrenamiento y 2.600 de validacion con semilla 42; el autor indica que todo el texto de ejemplo en los fixtures publicos es sintetico. Las etiquetas provienen de un modelo profesor con auditoria humana sobre una muestra, lo que implica que los errores del profesor pueden ser copiados por el estudiante. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO especificas para el adaptador.
+Según la model card, el entrenamiento no se ha llevado a cabo por dos motivos: los datos de entrenamiento (apuestas liquidadas con briefs revisados) no son públicos y no existe un dataset público que se ajuste a la tarea; además, un ajuste QLoRA 4-bit de un modelo 8B requiere GPU NVIDIA (bitsandbytes no funciona en macOS) y la máquina del autor es un Apple M1 Max, sin GPU en la nube contratada. La propia model card advierte de que versiones anteriores listaban puntuaciones de juez, groundedness, validez de esquema y tamaños de dataset que nunca se midieron y que han sido eliminadas.
 
 ## Capacidades
 
-- Generacion de texto en formato de informe breve de apuestas a partir de un objeto de senal estructurado.
-- Redaccion orientada a cliente final con estructura de brief (no se especifica el esquema exacto).
-- Condicionamiento sobre datos numericos de apuestas y movimientos de linea de cierre.
-- Salida validable contra esquema: la metrica `schema_validity` reportada es 0,998, lo que sugiere que el adaptador fue entrenado para producir salidas conformes a un esquema.
-- Capacidades generales heredadas del modelo base Llama 3.1 8B Instruct (razonamiento, codigo, matematicas, multilingue), aunque el adaptador no esta optimizado para ellas y la model card no las valida.
-- No se documenta soporte explicito de tool calling, function calling, agentes o modos de razonamiento extendido especificos del adaptador.
+- No hay capacidades verificadas: el repositorio no contiene pesos ni evaluación.
+- Uso previsto (si llegara a entrenarse): redacción de briefs de apuesta a partir de un objeto de señal estructurado (pick, precio, motivo).
+- Verificación humana o de políticas antes de enviar cualquier borrador, según la model card.
+- Comprobación obligatoria de cada precio y stake del borrador contra la señal original.
+- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingües: no disponible (no evaluado ni documentado).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Generacion de briefs de apuestas para clientes: el adaptador recibe una senal estructurada y produce un texto breve que un revisor humano o una comprobacion de politicas valida antes del envio, tal como declara el autor en el apartado de uso previsto.
-- Pre-rellenado en herramientas de atencion al cliente de casas de apuestas: el brief generado puede servir como borrador que un operador edita, reduciendo el tiempo de redaccion manual.
-- Generacion de resumenes de movimientos de linea de cierre: a partir de los datos de cierre y apuestas liquidadas, el modelo redacta una explicacion breve del movimiento para uso interno.
-- Validacion de pipelines de datos: la alta `schema_validity` (0,998) permite usar el adaptador como generador de ejemplos conformes a esquema en pruebas de integracion de sistemas de sportsbook.
-- Prototipado de flujos de revision: al ser un adaptador LoRA ligero sobre un modelo base abierto, se puede desplegar en entornos de staging para evaluar el flujo completo de senal -> brief -> revision sin coste de entrenamiento adicional.
-- Investigacion sobre ajuste de dominio en sportsbook: el par (modelo base, adaptador) sirve como punto de partida para experimentos de QLoRA en dominios financieros o de apuestas con datos estructurados.
+- Redacción asistida de briefs de apuesta (uso previsto por el autor): a partir de un objeto JSON con pick, precio y motivo, el modelo generaría un texto breve para el cliente; requiere revisión humana antes del envío y validación de precios y stakes contra la señal.
+- Referencia de configuración QLoRA para desarrolladores: el `train_config.yaml` (r=32, alpha=64, 4-bit NF4, 2 épocas) puede servir como plantilla base para ajustar Llama 3.1 8B Instruct en tareas de generación estructurada, aunque sus hiperparámetros no están validados.
+- Punto de partida para proyectos de fine-tuning en dominio deportivo: útil para quien quiera reproducir el pipeline `foundry/finetune/sft.py` con sus propios datos etiquetados de apuestas liquidadas.
+- Documentación de buenas prácticas de transparencia: la model card retira métricas no medidas, lo que sirve como ejemplo de higiene documental en repositorios de modelos.
+- Integración en pipelines de generación con verificación posterior: si se entrenara, encajaría en un flujo donde un verificador programático comprueba precios y stakes antes de publicar el brief.
+- Evaluación comparativa de adaptadores LoRA en Hugging Face: útil como caso de estudio de repositorios PEFT sin pesos frente a los otros modelos del mismo autor que sí incluyen pesos y métricas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles provienen del fichero de metricas del run de entrenamiento, segun la model card. No son benchmarks publicos estandar y el autor advierte que no sustituyen a la suite de evaluacion (`evalgate`).
-
-| Metrica | Valor |
-|---|---|
-| judge_score | 0,710 |
-| groundedness | 0,930 |
-| schema_validity | 0,998 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay resultados de evaluación y que las puntuaciones listadas en versiones anteriores (juez, groundedness, validez de esquema) fueron retiradas por no haber sido medidas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica para el adaptador; para el modelo base Llama 3.1 8B en 4 bits se suele requerir del orden de 6-8 GB, y en 16 bits alrededor de 16 GB, aunque estas cifras no las proporciona el autor.
-- GPU recomendadas: no especificadas por el autor. Por tamano del modelo base, cabria esperar GPUs con al menos 16 GB de VRAM para precision completa y GPUs consumer de gama alta (por ejemplo, RTX 4090) para cuantizaciones de 4 bits, sin confirmacion en la informacion disponible.
-- Cabe en GPU consumer: probablemente en GPUs con 8-16 GB segun cuantizacion, pero no confirmado por el autor.
-- Opciones de despliegue: al ser un adaptador PEFT sobre Llama 3.1 8B Instruct, es compatible con el ecosistema PEFT/Hugging Face Transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica mientras no existan pesos publicados. Como referencia del modelo base Llama 3.1 8B Instruct: aproximadamente 16 GB en FP16/BF16, 8-10 GB en cuantización 8-bit y 5-6 GB en cuantización 4-bit.
+- GPU recomendadas para el entrenamiento QLoRA descrito: NVIDIA con soporte de bitsandbytes (por ejemplo, RTX 4090, A100, H100); el autor señala que bitsandbytes no funciona en macOS.
+- Compatibilidad con GPU de consumo: el entrenamiento QLoRA 4-bit de un 8B es viable en GPUs consumer NVIDIA con 16-24 GB de VRAM (por ejemplo, RTX 4080/4090), pero no se ha ejecutado.
+- Opciones de despliegue: no disponible (no hay pesos). Para el modelo base serían aplicables vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia estructural, el adaptador se apoya en `meta-llama/Llama-3.1-8B-Instruct`, pero no se han publicado comparativas de rendimiento frente a otros adaptadores de dominio ni frente a modelos especializados en sportsbook.
+| Modelo | Parametros | Contexto | Estado | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|---|
+| erangamapa/bet-brief-drafter-llama-3.1-8b-qlora | 8B (base) | No disponible | No entrenado, solo configuración | llama3.1 | No (solo `train_config.yaml`) |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128K (según documentación del modelo base) | Entrenado y evaluado | llama3.1 | Sí |
+| erangamapa/tweet-outcome-classifier-qwen2.5-1.5b-lora | 1.5B (base Qwen2.5) | No disponible | Entrenado, con resultados medidos en datasets pequeños | No disponible | Sí |
+| erangamapa/intent-router-gemma-2-2b-lora | 2B (base Gemma 2) | No disponible | Entrenado, con resultados medidos en datasets pequeños | No disponible | Sí |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| bet-brief-drafter-llama-3.1-8b-qlora | 8B (base) + LoRA | No disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | No disponible en esta ficha | Llama 3.1 Community License | Hugging Face |
-| Alternativas de dominio | No disponible | No disponible | No disponible | No disponible |
+La comparación relevante es con el modelo base: el repositorio no añade pesos ni mejoras verificadas sobre `meta-llama/Llama-3.1-8B-Instruct`. Frente a los otros modelos del mismo autor, este es el único de los citados que no incluye pesos ni métricas.
 
 ## Limitaciones y advertencias
 
-- El modelo puede reexpresar cifras de forma incorrecta; el autor exige que cada precio y stake de un borrador se verifique contra la senal antes de mostrarse.
-- Las etiquetas provienen de un modelo profesor con auditoria humana parcial; los errores del profesor pueden propagarse al estudiante.
-- Cobertura "fina" de ligas menores y de publicaciones no inglesas, segun la propia model card.
-- Riesgo de alucinacion en datos numericos y contextuales; la metrica de groundedness (0,930) no elimina este riesgo en produccion.
-- Licencia Apache 2.0 para el adaptador, pero el uso del modelo base Llama 3.1 esta sujeto a la Llama 3.1 Community License, que impone restricciones adicionales para uso comercial a gran escala.
-- No se especifican idiomas soportados ni longitud de contexto efectiva tras el ajuste.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion externa por parte de la comunidad.
-- El autor declara que la tabla de metricas no sustituye a la suite `evalgate`; no se detalla el contenido de dicha suite.
+- El repositorio no contiene pesos: no puede desplegarse ni evaluarse tal como está.
+- La configuración de entrenamiento no ha sido ejecutada ni validada; los hiperparámetros (r=32, alpha=64, 2 épocas) son propuestas sin comprobar.
+- No existe dataset público que corresponda a la tarea; los datos de apuestas liquidadas con briefs revisados no son públicos.
+- Riesgo de alucinación en precios y stakes: la propia model card exige verificar cada precio y stake del borrador contra la señal original.
+- Uso previsto restringido a borradores con revisión humana o de políticas antes del envío; no debe usarse para enviar información de apuestas de forma autónoma.
+- Licencia llama3.1: sujeta a la Llama 3.1 Community License, con restricciones de uso comercial y de redistribución que deben revisarse antes de cualquier despliegue.
+- Idiomas soportados no documentados en el repositorio.
+- Sesgos conocidos: no disponibles (no hay evaluación).
+- Las métricas de versiones anteriores de la model card fueron retiradas por no ser medidas; no deben citarse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/erangamapa/bet-brief-drafter-llama-3.1-8b-qlora
+- Repositorio en Hugging Face: https://huggingface.co/erangamapa/bet-brief-drafter-llama-3.1-8b-qlora
+- Proyecto model-foundry: https://github.com/erangamapa/model-foundry
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados a este adaptador.
+- Otros modelos del autor citados en la model card:
+  - https://huggingface.co/erangamapa/injection-detector-deberta-v3-small
+  - https://huggingface.co/erangamapa/tweet-outcome-classifier-qwen2.5-1.5b-lora
+  - https://huggingface.co/erangamapa/intent-router-gemma-2-2b-lora
+- Papers, blogs o demos adicionales: no disponible en la información proporcionada.

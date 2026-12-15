@@ -2,100 +2,106 @@
 
 ## Resumen
 
-Sage-Med-Preview es un modelo multimodal especializado en dominio médico desarrollado por el equipo Sage-Med del Shanghai Artificial Intelligence Laboratory (InternLM). Se construye sobre el modelo base Intern-S2-Preview mediante un proceso de adaptación específica al ámbito clínico que combina preentrenamiento continuado, mid-training orientado a tareas, un SFT en tres etapas y aprendizaje por refuerzo con recompensas específicas por tarea. El resultado es un modelo que integra conocimiento médico, comprensión de imagen, generación de informes y localización visual (visual grounding) en una única arquitectura.
+Sage-Med-Preview es un modelo multimodal especializado en medicina desarrollado por el Shanghai Artificial Intelligence Laboratory (Sage-Med Team), construido como un fine-tuning de Intern-S2-Preview. Emplea una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y solo 3.000 millones activos por token, lo que permite un rendimiento competitivo con un coste computacional de inferencia reducido.
 
-La relevancia del modelo radica en su eficiencia: con 35 253 613 888 parámetros totales y solo 3B activos gracias a una arquitectura de mezcla de expertos (MoE), promedia 58,26 puntos en 31 benchmarks médicos multimodales públicos, superando a modelos propietarios de mayor tamaño como GPT-5.4 (52,78), GPT-6.2-Sol en varias tareas concretas y Hulu-Med-235B-A22B (50,99). El modelo se entrenó sobre un corpus de aproximadamente 164 millones de registros y 226 mil millones de tokens.
+El modelo integra conocimiento médico, comprensión de imágenes clínicas, generación de informes y grounding visual en un único sistema. Su entrenamiento se realizó a escala de cientos de millones de registros, con aproximadamente 164 millones de registros y 226.000 millones de tokens, combinando preentrenamiento continuado, mid-training orientado a tareas, tres etapas de SFT y RL adaptativo por dificultad.
 
-La ficha se basa exclusivamente en la información disponible en la model card y en los metadatos de Hugging Face. No se dispone de detalles sobre licencia, idiomas soportados ni de la totalidad de los resultados de benchmarks, por lo que esos apartados se marcan como no disponibles.
+Es relevante porque, con solo 3.000 millones de parámetros activos, promedia 58,26 puntos en 31 benchmarks médicos multimodales públicos, superando a modelos propietarios como GPT-5.4 (52,78) y Claude-Opus-4.6 (49,18), y a Hulu-Med-235B-A22B (50,99). Además, ocupa el primer puesto en 11 puntuaciones de nueve tareas privadas de comprensión evaluadas en 14 hospitales e instituciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con mezcla de expertos (MoE); tag `intern_s2_preview` |
-| Parametros totales | 35 253 613 888 (≈35B) |
-| Parametros activos | ≈3B (35B-A3B) |
-| Longitud de contexto | 32 768 tokens (configuración de inferencia recomendada en vLLM) |
-| Tipos de cuantizacion | no disponible (la model card solo documenta BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (con `custom_code` y `trust_remote_code` requerido) |
+| Arquitectura | Mezcla de expertos (MoE), multimodal image-text-to-text, código personalizado (`intern_s2_preview`) |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
+| Longitud de contexto | 32.768 tokens (configuración de inferencia documentada) |
+| Tipos de cuantizacion | No disponible (inferencia documentada en BF16) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (repo de 141,0 GB; descarga de ~131 GiB) |
+| Modelo base | internlm/Intern-S2-Preview |
+| Pipeline | image-text-to-text |
+| Modalidades | Imagen y texto (soporte de vídeo desactivado en la configuración de ejemplo) |
 
 ## Arquitectura y entrenamiento
 
-Sage-Med-Preview es un modelo image-text-to-text construido sobre Intern-S2-Preview, con arquitectura de mezcla de expertos de 35B parámetros totales y aproximadamente 3B activos por token. La model card no detalla la configuración interna de expertos (número de expertos, top-k de enrutamiento) ni el codificador visual empleado; el tag `intern_s2_preview` indica la familia arquitectónica, pero los detalles finos no están disponibles en la información proporcionada. El modelo requiere `trust_remote_code` y código personalizado para su carga, lo que sugiere componentes no estándar en el pipeline multimodal.
+Sage-Med-Preview es un transformer multimodal con arquitectura de mezcla de expertos (MoE) de 35B parámetros totales y 3B activos. Se construye sobre Intern-S2-Preview mediante fine-tuning, con código de modelado personalizado (`intern_s2_preview`). El pipeline es image-text-to-text, orientado a comprensión de imágenes médicas y generación de texto asociado.
 
-El entrenamiento se describe como una exploración sistemática a escala de cientos de millones de registros, con pools curados que suman aproximadamente 164M de registros y 226B de tokens. El proceso consta de cuatro fases: preentrenamiento continuado sobre el modelo base, mid-training orientado a tareas médicas, un SFT en tres etapas y aprendizaje por refuerzo adaptado a la dificultad con recompensas específicas por tarea y *reference replay*. No se especifica en la información disponible la composición exacta del dataset, el uso de DPO, ni detalles sobre decodificación especulativa o atención lineal.
+El entrenamiento se llevó a cabo a escala de cientos de millones de registros, con pools curados que suman aproximadamente 164 millones de registros y 226.000 millones de tokens. El proceso combina preentrenamiento continuado, mid-training orientado a tareas, tres etapas de supervised fine-tuning (SFT) y reinforcement learning (RL) adaptativo por dificultad con recompensas específicas por tarea y reference replay. La evaluación cubre 238 tareas clínicas, 74 benchmarks, más de 40 modalidades y 77 modelos de comparación, incluyendo benchmarks privados de 14 hospitales e instituciones.
 
 ## Capacidades
 
-- Comprensión multimodal de imágenes médicas: el modelo procesa pares imagen-texto y responde preguntas de tipo medical-VQA (por ejemplo, OmniMedVQA con 95,54 de accuracy).
-- Generación de informes clínicos: produce informes radiológicos estructurados a partir de imágenes, con 33,37 ROUGE-L en MIMIC-CXR según la model card.
-- Localización visual (visual grounding): identifica y localiza hallazgos en la imagen, una capacidad evaluada explícitamente en el conjunto de benchmarks del informe técnico.
-- Razonamiento clínico multimodal: cubre tareas de comprensión médica integral (80,05 frente a 76,81 de GPT-6.2-Sol según la model card) y MedFrameQA (65,52 frente a 62,78).
-- Modo thinking opcional: la plantilla de chat acepta `enable_thinking`, lo que permite activar o desactivar razonamiento extendido en la generación.
+- Comprensión multimodal médica: interpretación de imágenes clínicas (por ejemplo, radiografías de tórax) y respuesta a preguntas visuales médicas (medical-VQA).
+- Generación de informes clínicos: producción de informes a partir de imágenes, evaluada en MIMIC-CXR con ROUGE-L.
+- Grounding visual: localización de hallazgos en imágenes médicas.
+- Razonamiento clínico y transferencia clínica en tareas médicas especializadas.
+- Conversación multi-turno (pipeline conversational) con plantilla de chat.
+- Modo de razonamiento configurable mediante etiquetas think (`enable_thinking`, desactivado por defecto en la configuración de ejemplo).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Procesamiento de vídeo: la configuración de vLLM recomienda `--limit-mm-per-prompt '{"image":1,"video":0}'`, lo que sugiere que el pipeline admite el tipo vídeo pero no está habilitado en la receta de referencia.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Soporte de audio: no disponible.
 
 ## Casos de uso
 
-- Triaje radiológico asistido: el modelo puede recibir una radiografía de tórax y generar una descripción de hallazgos visibles en segundos, sirviendo como primera lectura que priorice estudios sospechosos antes de la revisión del radiólogo. Su rendimiento en OmniMedVQA (95,54) y en generación de informes MIMIC-CXR lo hace adecuado para este flujo.
-- Generación de borradores de informes clínicos: a partir de una imagen y una indicación textual, produce un informe estructurado que el especialista revisa y firma. La métrica ROUGE-L de 33,37 en MIMIC-CXR indica una calidad de borrador útil como punto de partida, no como sustituto de la lectura humana.
-- Respuesta a preguntas médicas visuales para formación: integrado en una plataforma docente, permite a estudiantes de medicina consultar sobre imágenes de casos (dermatología, oftalmología, radiología) y recibir explicaciones con localización de hallazgos.
-- Análisis de estudios en ensayos clínicos: procesamiento por lotes de imágenes multimodales (40+ modalidades según la model card) para extraer hallazgos estructurados y alimentar bases de datos de investigación, con revisión humana posterior.
-- Segunda opinión en entornos con escasez de especialistas: despliegue en hospitales comarcales para preanalizar imágenes antes de derivar al especialista, aprovechando que el modelo cabe en una sola GPU H200 en BF16 con 32k de contexto.
-- Localización de hallazgos para anotación: la capacidad de visual grounding permite generar cajas o regiones candidatas sobre las imágenes, acelerando el etiquetado de datasets médicos por parte de anotadores humanos.
-- Sistemas de documentación clínica multimodal: combinación de la imagen con el historial textual del paciente (hasta 32 768 tokens de contexto) para redactar resúmenes de episodio asistenciales.
+- Atención al cliente en entornos sanitarios: el modelo puede gestionar conversaciones multi-turno sobre resultados de pruebas con un contexto de 32.768 tokens, manteniendo el hilo de la consulta y respondiendo en lenguaje natural.
+- Generación de informes radiológicos: a partir de una radiografía de tórax, el modelo produce descripciones de hallazgos visibles y borradores de informe, con un ROUGE-L de 33,37 en MIMIC-CXR.
+- Triaje asistido por imagen: integración en flujos de urgencias para clasificar hallazgos visuales y responder preguntas de VQA médica (por ejemplo, OmniMedVQA con 95,54 de accuracy).
+- Grounding visual para soporte a especialistas: localización de regiones de interés en imágenes para revisión humana posterior.
+- Evaluación clínica a escala: uso del modelo como componente de sistemas de evaluación de calidad de informes o de preguntas de comprensión médica (MedFrameQA, 65,52 de accuracy).
+- Despliegue en servidores de hospitales con hardware limitado: gracias a sus 3B parámetros activos, puede servirse con vLLM en una única GPU H200 en BF16, facilitando la transferencia clínica en entornos con recursos restringidos.
+- Investigación en multimodalidad médica: base para experimentos de fine-tuning adicional o evaluación comparativa frente a modelos propietarios.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa con puntuaciones en escala 0-100. Solo se dispone de un subconjunto de filas en la información proporcionada; el resto de la tabla no está disponible.
+Los resultados proceden de la tabla publicada en la model card (escala 0-100; en negrita el mejor de cada fila). Solo se dispone de un subconjunto en texto completo; el resto está en una imagen SVG no transcrita.
 
-| Benchmark | Métrica | Sage-Med 35B-A3B | GPT-6.2 Sol | GPT-5.4 | Claude-Opus 4.6 | Gemini-2.5 Flash | Hulu-Med 235B-A22B |
+| Benchmark | Metrica | Sage-Med 35B-A3B | GPT-6.2 Sol | GPT-5.4 | Claude-Opus 4.6 | Gemini-2.5 Flash | Hulu-Med 235B-A22B |
 |---|---|---:|---:|---:|---:|---:|---:|
 | OmniMedVQA | Accuracy | **95,54** | 82,56 | 75,90 | 78,02 | 71,33 | 86,46 |
-| GMAI-MMBench · val | Accuracy | 70,07 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Comprensión multimodal integral | Score | **80,05** | 76,81 | no disponible | no disponible | no disponible | no disponible |
-| MIMIC-CXR (informes) | ROUGE-L | **33,37** | 30,31 | no disponible | no disponible | no disponible | no disponible |
+| GMAI-MMBench (val) | Accuracy | 70,07 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Media de 31 benchmarks médicos multimodales públicos | Media | **58,26** | no disponible | 52,78 | 49,18 | no disponible | 50,99 |
+| Comprensión multimodal integral | Puntuación | **80,05** | 76,81 | no disponible | no disponible | no disponible | no disponible |
+| MIMIC-CXR (generación de informes) | ROUGE-L | **33,37** | 30,31 | no disponible | no disponible | no disponible | no disponible |
 | MedFrameQA | Accuracy | **65,52** | 62,78 | no disponible | no disponible | no disponible | no disponible |
-| Media en 31 benchmarks médicos | Score medio | **58,26** | no disponible | 52,78 | 49,18 | no disponible | 50,99 |
-| Tareas privadas de comprensión (9 tareas, 11 scores) | Score medio | **57,72** | 51,24 | no disponible | no disponible | no disponible | no disponible |
+| Media de 11 puntuaciones en 9 tareas privadas de comprensión | Media | **57,72** | 51,24 (subcampeón) | no disponible | no disponible | no disponible | no disponible |
+| Intern-S2-Preview (referencia) | Media 31 benchmarks | 58,26 (Sage-Med) | — | — | — | — | 52,24 (Intern-S2-Preview) |
 
-El modelo también se evaluó, según la model card, sobre 238 tareas clínicas, 74 benchmarks, más de 40 modalidades y 77 modelos de comparación, incluyendo benchmarks privados de 14 hospitales e instituciones. Los resultados completos están en el informe técnico referenciado (arXiv:2611.34575), no incluido en la información proporcionada.
+Nota: la model card menciona comparaciones adicionales con Hulu-Med-235B-A22B (50,99), Intern-S2-Preview (52,24), GPT-5.4 (52,78) y Claude-Opus-4.6 (49,18) en la media de 31 benchmarks. El resto de filas de la tabla completa no está disponible en formato texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16 el modelo ocupa aproximadamente 131 GiB de pesos (según la model card), por lo que requiere GPUs de 141 GB o superiores para servirse en una sola tarjeta. Con cuantización a 8 bits o 4 bits el requisito bajaría teóricamente a ~66 GiB o ~33 GiB, pero no se han publicado pesos cuantizados ni configuraciones validadas.
-- GPU recomendadas: NVIDIA H200 (configuración de referencia probada por el autor con un solo dispositivo, BF16 y 32 768 tokens de contexto). Una H100 de 80 GB no es suficiente en BF16 para una sola GPU; requeriría tensor-parallel-size 2. Una A100 de 80 GB presenta la misma limitación.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs consumer de gama alta en BF16. No hay evidencia de que existan versiones GGUF o cuantizadas para llama.cpp u Ollama.
-- Opciones de despliegue: vLLM con `--trust-remote-code`, CUDA 12.9 y PyTorch con backend cu129 (receta oficial documentada). Para el servidor se recomienda `--gpu-memory-utilization 0.85`, `--max-model-len 32768`, `--max-num-seqs 8`, `--enforce-eager` y desactivar prefix caching. No se documentan opciones para TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en BF16, la model card indica una descarga de ~131 GiB de pesos y el ejemplo de vLLM se ejecuta en una única NVIDIA H200 con `--gpu-memory-utilization 0.85` y `--max-model-len 32768`. Con 35B parámetros totales en BF16, se requiere aproximadamente 70-80 GB solo para pesos, más KV cache y buffers; el tamaño real en disco (141,0 GB) incluye otros artefactos.
+- GPU recomendadas: NVIDIA H200 (configuración probada), H100 (80 GB) como alternativa razonable para BF16 con contexto reducido; A100 80 GB posible con cuantización o contexto menor.
+- ¿Cabe en GPU de consumo? No en BF16 con los 35B totales. Sería necesario cuantizar (por ejemplo, a 4 bits) para acercarse a GPUs de 24-48 GB, aunque no se documentan formatos de cuantización ni pesos GGUF en la información disponible.
+- Opciones de despliegue: vLLM (documentado, con `--trust-remote-code`, `--dtype bfloat16`, `--tensor-parallel-size 1`, `--max-num-seqs 8`, `--max-num-batched-tokens 4096`, `--enforce-eager`, `--no-enable-prefix-caching`). No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuración de ejemplo sugiere un despliegue de baja concurrencia (8 secuencias máximas) en una sola GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Media 31 benchmarks médicos | Licencia | Disponibilidad |
-|---|---|---:|---|---:|---|---|
-| Sage-Med-Preview | 35B | 3B | 32 768 | 58,26 | no disponible | Hugging Face (internlm/Sage-Med-Preview) |
-| Hulu-Med-235B-A22B | 235B | 22B | no disponible | 50,99 | no disponible | no disponible en la información |
-| Intern-S2-Preview | no disponible | no disponible | no disponible | 52,24 | no disponible | Hugging Face (internlm/Intern-S2-Preview) |
-| GPT-5.4 | propietario | propietario | no disponible | 52,78 | propietaria | API |
-| Claude-Opus-4.6 | propietario | propietario | no disponible | 49,18 | propietaria | API |
+| Modelo | Parametros | Activos | Contexto | Rendimiento (media 31 benchmarks médicos) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sage-Med-Preview | 35B | 3B | 32.768 | 58,26 | No disponible | Hugging Face (internlm/Sage-Med-Preview) |
+| Intern-S2-Preview | No disponible | No disponible | No disponible | 52,24 | No disponible | Hugging Face (internlm/Intern-S2-Preview) |
+| Hulu-Med-235B-A22B | 235B | 22B | No disponible | 50,99 | No disponible | No disponible |
+| GPT-5.4 | No disponible (propietario) | No disponible | No disponible | 52,78 | Propietaria | API propietaria |
+| Claude-Opus-4.6 | No disponible (propietario) | No disponible | No disponible | 49,18 | Propietaria | API propietaria |
+| GPT-6.2-Sol | No disponible (propietario) | No disponible | No disponible | No disponible (gana en comprensión 76,81 vs 80,05) | Propietaria | API propietaria |
 
-Sage-Med-Preview logra la mejor media (58,26) con un orden de magnitud menos de parámetros activos que Hulu-Med-235B-A22B (3B frente a 22B), y supera a los modelos propietarios incluidos en la comparación. La comparación de contexto no es posible porque solo se dispone del dato de Sage-Med-Preview.
+Sage-Med-Preview destaca por ofrecer el mejor promedio con solo 3B parámetros activos, lo que reduce el coste de inferencia frente a Hulu-Med-235B-A22B (22B activos) y frente a los modelos propietarios comparados.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido. Es imprescindible contactar con el equipo antes de cualquier despliegue en producción.
-- Idiomas no especificados: no hay confirmación de que el modelo responda con calidad en castellano; la model card está en inglés y no documenta cobertura multilingüe.
-- Riesgo de alucinación clínica: como todo modelo generativo, puede producir hallazgos inexistentes o informes plausibles pero incorrectos. En contexto médico esto es crítico y exige revisión por un profesional cualificado en todos los casos.
-- Uso clínico: no se documenta certificación regulatoria (CE, FDA) ni validación prospectiva. Los benchmarks privados de 14 hospitales son retrospectivos y no sustituyen una validación clínica.
-- Sesgos: no se documentan análisis de sesgo por demografía, modalidad o tipo de centro. Los datasets de entrenamiento (164M de registros) pueden sobrerrepresentar ciertas poblaciones y equipos de imagen.
-- Requisitos de despliegue elevados: 141 GB de repo y ~131 GiB en BF16 limitan el despliegue a GPUs H200 o configuraciones multi-GPU; no hay versiones cuantizadas publicadas.
-- Código personalizado: requiere `trust_remote_code`, lo que implica ejecutar código del autor en el entorno de inferencia; conviene auditar el repositorio antes de desplegarlo.
-- Contexto limitado a 32 768 tokens en la configuración de referencia; no se documenta si el modelo soporta ventanas mayores.
-- Modelo en estado "Preview": la nomenclatura sugiere una versión no final, con posibles cambios en pesos, licencia y API.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es un riesgo relevante para producción.
+- Idiomas soportados no disponibles: no se garantiza el rendimiento fuera del inglés o del chino.
+- Sesgos conocidos: no se documentan en la información proporcionada; al ser un modelo médico entrenado con datos clínicos, existe riesgo de sesgo poblacional y de dominio (datasets como MIMIC-CXR tienen sesgos conocidos de procedencia).
+- Riesgo de alucinación: como todo modelo generativo médico, puede producir hallazgos o informes plausibles pero incorrectos; no debe usarse como diagnóstico autónomo sin supervisión clínica.
+- Limitaciones de contexto: la configuración documentada fija 32.768 tokens; no se especifica si el modelo soporta contextos mayores.
+- Modalidades: la configuración de ejemplo limita a una imagen por prompt (`--limit-mm-per-prompt '{"image":1,"video":0}'`); el soporte de vídeo está desactivado.
+- Requiere `--trust-remote-code` y código personalizado (`intern_s2_preview`), lo que implica revisar el código antes de desplegarlo en entornos sensibles.
+- El recuento de parámetros no está verificado por la plataforma; no debe inferirse VRAM a partir de él sin medir.
+- Modo de razonamiento: por defecto `enable_thinking` está desactivado en la configuración de ejemplo; su activación puede cambiar el comportamiento y el coste.
+- Despliegue: la configuración probada usa una sola GPU H200; no se documenta escalado multi-GPU ni throughput en producción.
 
 ## Enlaces
 
@@ -104,5 +110,5 @@ Sage-Med-Preview logra la mejor media (58,26) con un orden de magnitud menos de 
 - Paper: https://arxiv.org/abs/2611.34575
 - Web oficial: https://sage-med-preview.github.io/
 - Leaderboard: https://sage-med-preview.github.io/leaderboard.html
-- Repositorio GitHub: https://github.com/Sage-Med/Sage-Med-Preview
-- Requisitos de entorno para H200: https://huggingface.co/internlm/Sage-Med-Preview/resolve/main/requirements-h200.txt
+- GitHub: https://github.com/Sage-Med/Sage-Med-Preview
+- Requisitos de entorno (H200): https://huggingface.co/internlm/Sage-Med-Preview/resolve/main/requirements-h200.txt

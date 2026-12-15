@@ -2,124 +2,123 @@
 
 ## Resumen
 
-HQ-SAM (Segment Anything in High Quality) es un modelo de segmentación de imágenes guiada por prompts desarrollado originalmente por Ke et al. (2023) y empaquetado en este repositorio por fastforks. Resuelve el problema de los bordes imprecisos del SAM original: añade un token de salida adicional y una cabeza ligera que fusiona la embedding final con una característica temprana del ViT, produciendo máscaras con bordes más nítidos y mejor conservación de estructuras finas. Los pesos de SAM permanecen congelados, por lo que los prompts funcionan exactamente igual que en SAM.
+HQ-SAM (Segment Anything in High Quality, Ke et al. 2023) es una variante de SAM (Segment Anything Model) que mejora la calidad de los bordes de las mascaras generadas. La innovacion principal consiste en anadir un token de salida adicional y una cabeza ligera que fusiona la representacion final del modelo con una caracteristica temprana del ViT, lo que produce bordes mas nitidos y mejor segmentacion de estructuras finas. Los pesos de SAM permanecen congelados, por lo que los prompts funcionan exactamente igual que en el modelo original.
 
-El repositorio `fastforks/sam-hq` es únicamente una model card: no aloja pesos. fastforks descarga los pesos de los autores desde `lkeab/hq-sam` y los verifica contra hashes SHA-256. Se ofrecen tres variantes (ViT-B, ViT-L y ViT-H) con licencia Apache-2.0 y uso comercial permitido. La tarea es `promptable_segmentation` con entradas de imagen más punto, caja o prompt de texto, y salidas `pred_masks` e `iou_scores`.
+Este repositorio concreto, `fastforks/sam-hq`, no aloja pesos: es una model card de integracion para la libreria `fastforks`, que descarga los pesos de los autores originales desde `lkeab/hq-sam` y los verifica mediante SHA-256. Ofrece tres variantes (ViT-B, ViT-L y ViT-H) con backend `portable` (PyTorch) y backend `kernels` (kernels CUDA optimizados), con soporte para `torch.compile` y TensorRT.
 
-El modelo es relevante para pipelines de visión por computador que necesitan segmentación de alta calidad con control fino mediante prompts, sin reentrenar. Su rendimiento medido en una RTX 5060 Ti de 16 GB muestra que la variante ViT-B procesa una imagen de 1024x1024 en 36,8 ms con el backend de kernels, con un pico de memoria de 433 MiB.
+La relevancia actual radica en que permite segmentacion promptable de alta calidad (un punto, una caja o un prompt de texto como entrada) con un rendimiento optimizado: hasta 2,9x mas rapido que el codigo original y con un uso de memoria significativamente menor, lo que facilita su despliegue en GPUs de consumo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT (image encoder) + prompt encoder + mask decoder con cabeza HQ adicional |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada interna fija 1024x1024) |
-| Tipos de cuantización | fp32, fp16 (soportados en los benchmarks); no se documentan otras |
-| Idiomas soportados | no disponible (prompts de texto según la card, sin lista de idiomas) |
-| Licencia | Apache-2.0 (código y pesos de las tres variantes; uso comercial permitido) |
-| Formato de pesos | `.pth` (PyTorch); exportación a ONNX y TensorRT documentada en benchmarks |
+| Arquitectura | ViT (Vision Transformer) con cabeza HQ adicional que fusiona la embedding final con una caracteristica temprana del ViT; basada en SAM con pesos congelados |
+| Parametros totales | no disponible (tres variantes: ViT-B, ViT-L, ViT-H; el numero exacto de parametros no se indica en la informacion proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen de cualquier H x W >= 1, redimensionada internamente a 1024x1024) |
+| Tipos de cuantizacion | fp16, fp32; soporte de TensorRT en fp16; no se mencionan cuantizaciones de enteros |
+| Idiomas soportados | no disponible (modelo de vision; el prompt de texto se menciona pero no se detallan idiomas) |
+| Licencia | Apache-2.0 (codigo y pesos de las variantes ViT-B, ViT-L, ViT-H); los datos de entrenamiento SA-1B estan bajo licencia de investigacion SA-1B |
+| Formato de pesos | `.pth` (PyTorch); los pesos se descargan desde `lkeab/hq-sam` |
 
 ## Arquitectura y entrenamiento
 
-HQ-SAM parte del encoder ViT de SAM (congelado) y añade un token de salida extra más una cabeza pequeña que fusiona la embedding final del decoder con una característica temprana del ViT. Esta fusión es la que mejora la nitidez de los bordes y la retención de estructuras finas, manteniendo la interfaz de prompts de SAM. Cada prompt produce una máscara (la de SAM más la de HQ, según el comportamiento por defecto del upstream); con `multimask_output` se selecciona la mejor puntuada de las tres candidatas de SAM como parte SAM. El módulo `module()` portable cubre solo el lado imagen (embedding y característica HQ).
+HQ-SAM se construye sobre SAM (Segment Anything Model) manteniendo sus pesos congelados. La modificacion arquitectonica consiste en anadir un token de salida extra y una cabeza ligera que fusiona la embedding final del modelo con una caracteristica temprana del ViT. Esta fusion permite recuperar detalle de alta frecuencia que se pierde en las capas profundas, mejorando la nitidez de los bordes y la segmentacion de estructuras finas. Cada prompt produce una mascara (la mascara de SAM combinada con la mascara HQ, segun el valor por defecto del repositorio original); `multimask_output` selecciona la mejor puntuada de las tres candidatas de SAM como parte SAM.
 
-La cabeza HQ se entrena sobre HQSeg-44K, compuesto por seis conjuntos de datos de máscaras finas existentes según el paper (sus términos no fueron verificados por el empaquetador), sobre los pesos congelados de SAM entrenados con SA-1B bajo la licencia de investigación de SA-1B. No se documenta en la información disponible el uso de RLHF/DPO ni el número exacto de tokens de entrenamiento. La entrada admite cualquier H x W >= 1, redimensionada internamente al tamaño fijo del encoder de 1024x1024.
+La cabeza HQ se entrena sobre HQSeg-44K (seis conjuntos de datos de mascaras finas existentes, segun el paper; sus terminos no fueron verificados) sobre los pesos congelados de SAM (entrenado con SA-1B, bajo licencia de investigacion SA-1B). No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, dado que es un modelo de vision. El modulo `module()` portable cubre solo el lado de imagen (embedding y caracteristica HQ).
 
 ## Capacidades
 
-- Segmentación de imágenes guiada por prompts de punto, caja o texto.
-- Generación de máscaras con puntuaciones de calidad (`pred_masks`, `iou_scores`).
-- Mejora de bordes y estructuras finas respecto a SAM gracias a la cabeza HQ.
-- Selección de la mejor máscara entre las tres candidatas de SAM mediante `multimask_output`.
-- Backends `portable` y `kernels`, con exportación a ONNX y TensorRT fp16.
-- Procesamiento de resoluciones altas: probado hasta 1080x1920 en las tres variantes.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni audio.
+- Segmentacion promptable de imagenes: acepta un punto, una caja o un prompt de texto como entrada y devuelve mascaras con puntuaciones de calidad (`pred_masks`, `iou_scores`).
+- Segmentacion de alta calidad: bordes mas nitidos y mejor delimitacion de estructuras finas gracias a la cabeza HQ.
+- Multi-mascara: `multimask_output` permite seleccionar la mejor puntuada de las tres candidatas de SAM.
+- Backends multiples: `portable` (PyTorch) y `kernels` (kernels CUDA optimizados).
+- Optimizacion de inferencia: soporte de `torch.compile` y TensorRT (fp16) para reducir latencia.
+- Entrada de imagen flexible: cualquier resolucion H x W >= 1, redimensionada internamente a 1024x1024.
+- No es un modelo de lenguaje: no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
 
 ## Casos de uso
 
-- Segmentación interactiva en herramientas de edición de imagen: el usuario hace clic o dibuja una caja y el modelo devuelve una máscara con bordes nítidos, adecuada para recorte y composición en tiempo real gracias a los 36,8 ms por imagen de la variante ViT-B con kernels.
-- Anotación automática de datasets de visión: generar máscaras de instancias a partir de puntos interiores para acelerar el etiquetado, con IoU de 52,19 % (mejor de 3) en COCO val2017 para ViT-B.
-- Segmentación de estructuras finas en imágenes médicas o industriales: la fusión con características tempranas del ViT mejora la conservación de bordes delgados frente a SAM, útil en inspección de defectos o análisis de tejidos.
-- Preprocesado en pipelines de visión por computador: aislar objetos antes de clasificación o detección, con un pico de memoria de 388 MiB en ViT-B portable que permite ejecutarlo junto a otros modelos en la misma GPU.
-- Despliegue en GPUs de consumo: las tres variantes caben en una RTX 5060 Ti de 16 GB procesando 1080x1920 (0,4 GiB en ViT-B, 0,8 GiB en ViT-L, 1,5 GiB en ViT-H en pico), lo que habilita prototipos y aplicaciones de escritorio.
-- Segmentación en producción con TensorRT: la exportación a TensorRT fp16 reduce el encoder de imagen a 28,0 ms en ViT-B, 68,3 ms en ViT-L y 125 ms en ViT-H, adecuado para servicios de alta concurrencia.
-- Integración en herramientas de análisis de imagen por lotes: el backend `kernels` ofrece una aceleración de 1,4x a 1,5x frente a `portable`, reduciendo el coste por imagen en procesamiento masivo.
+- Segmentacion interactiva en herramientas de edicion de imagen: el usuario hace clic en un punto o dibuja una caja y el modelo devuelve una mascara de alta calidad; la cabeza HQ mejora bordes en objetos con contornos complejos, lo que es adecuado para aplicaciones de recorte y retoque.
+- Anotacion automatica de datasets de vision: generar mascaras de instancias a partir de un punto interior por instancia (el protocolo de evaluacion usa el punto interior mas lejano al borde) para acelerar la creacion de datasets de segmentacion.
+- Segmentacion de estructuras finas en imagenes medicas o industriales: la mejora en bordes y estructuras finas permite delimitar vasos, grietas o componentes de pequeno tamano donde SAM original pierde detalle.
+- Procesamiento por lotes con TensorRT: en pipelines de produccion donde se segmentan miles de imagenes, el backend TensorRT en fp16 reduce la latencia del codificador de imagen a 28,0 ms (ViT-B), 68,3 ms (ViT-L) y 125 ms (ViT-H) en una RTX 5060 Ti 16 GB.
+- Integracion en aplicaciones de escritorio o web con GPU de consumo: el backend `portable` en fp16 requiere 375 MiB de memoria pico asignada para ViT-B, lo que permite ejecutar segmentacion de alta calidad en GPUs de gama media.
+- Segmentacion guiada por texto: el modelo acepta prompts de texto ademas de puntos y cajas, lo que permite construir interfaces donde el usuario describe el objeto a segmentar.
+- Analisis de imagenes satelitales o de teledeteccion: segmentacion de edificios, carreteras o parcelas con bordes precisos gracias a la cabeza HQ.
 
 ## Benchmarks y rendimiento
 
-Precisión en COCO val2017 (cada 10ª imagen, prompts de punto, mIoU mejor de 3 / máscara única, %):
+Los datos disponibles provienen de la model card de `fastforks/sam-hq` y se midieron en una RTX 5060 Ti 16 GB (sm_120). La precision se evalua en COCO val2017 (cada 10a imagen, prompts de punto, mIoU mejor de 3 / mascara unica en %):
 
-| Variante | Original fp32 | Original fp16 | Portable | Kernels |
-|---|---|---|---|---|
-| `sam-hq-vit-b` | 52,19 / 51,05 | 52,28 / 51,11 | 52,19 / 51,04 | 52,19 / 51,04 |
-| `sam-hq-vit-l` | no disponible (dato truncado en la card) | no disponible | no disponible | no disponible |
-
-Tiempo y memoria en segmentación sintética 1024x1024 (RTX 5060 Ti 16 GB, sm_120):
-
-| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Pico memoria portable (MiB alloc/reserved) |
+| Variante | Dataset | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|---|
-| `sam-hq-vit-b` | 172 | 103 | 49,7 | 36,8 | 2,8x | 388 / 422 |
-| `sam-hq-vit-h` | 738 | 311 | 217 | 144 | 2,2x | 1500 / 1566 |
-| `sam-hq-vit-l` | 412 | 202 | 118 | 81,4 | 2,5x | 846 / 902 |
+| `sam-hq-vit-b` | COCO val2017 | 52,19 / 51,05 | 52,28 / 51,11 | 52,19 / 51,04 | 52,18 / 51,04 | 52,19 / 51,04 |
 
-Con `torch.compile` y TensorRT fp16 (encoder de imagen):
+La tabla de precision se corta en la informacion proporcionada tras la fila de ViT-B; no se dispone de los valores de ViT-L y ViT-H.
 
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) |
-|---|---|---|---|---|
-| `sam-hq-vit-b` | 49,7 | 39,4 | 28,0 | 36,8 |
-| `sam-hq-vit-h` | 217 | 187 | 125 | 144 |
-| `sam-hq-vit-l` | 118 | 97,0 | 68,3 | 81,4 |
+Rendimiento de segmentacion promptable (sintetico, 1024x1024) y memoria pico:
+
+| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico portable (MiB, asignada / reservada) |
+|---|---|---|---|---|---|---|
+| `sam-hq-vit-b` | 172 | 103 | 48,3 | 35,3 | 2,9x | 375 / 422 |
+| `sam-hq-vit-h` | 738 | 311 | 213 | 140 | 2,2x | 1488 / 1526 |
+| `sam-hq-vit-l` | 412 | 202 | 114 | 79,0 | 2,6x | 834 / 862 |
+
+`torch.compile` y TensorRT (1024x1024, fp16):
+
+| Modelo | Portable (ms) | Compile (ms) | TensorRT (ms, solo codificador de imagen) | Kernels (ms) | Preparacion compile (s) | Preparacion ONNX + engine (s) |
+|---|---|---|---|---|---|---|
+| `sam-hq-vit-b` | 48,3 | 39,4 | 28,0 | 35,3 | 32,8 | 39,0 |
+| `sam-hq-vit-h` | 213 | 187 | 125 | 140 | 42,3 | 69,1 |
+| `sam-hq-vit-l` | 114 | 97,0 | 68,3 | 79,0 | 32,9 | 53,3 |
 
 Tiempos de carga y primera llamada:
 
 | Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
 |---|---|---|---|---|---|---|
-| `sam-hq-vit-b` | 0,77 | 0,27 | 1,06 | 0,19 | 0,41 | 0,35 |
-| `sam-hq-vit-h` | 3,92 | 1,34 | 2,29 | 0,32 | 0,52 | 0,47 |
-| `sam-hq-vit-l` | 1,98 | 0,76 | 1,64 | 0,20 | 0,41 | 0,40 |
+| `sam-hq-vit-b` | 0,77 | 0,69 | 0,97 | 0,19 | 0,39 | 0,38 |
+| `sam-hq-vit-h` | 3,92 | 2,27 | 2,01 | 0,32 | 0,52 | 0,48 |
+| `sam-hq-vit-l` | 1,98 | 1,35 | 1,25 | 0,20 | 0,43 | 0,42 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0,4 GiB (ViT-B), 0,8 GiB (ViT-L) y 1,5 GiB (ViT-H) en pico para imágenes de 1080x1920 con el backend portable en fp16.
-- GPU recomendadas: RTX 5060 Ti 16 GB es la plataforma de referencia medida; por tamaño, cualquier GPU con al menos 2-4 GB libres es suficiente para las tres variantes.
-- Cabe en GPU de consumo: sí, las tres variantes caben holgadamente en GPUs de consumo con 8 GB o más.
-- Opciones de despliegue: backends `portable` y `kernels` del paquete fastforks, exportación a ONNX y TensorRT fp16, y `torch.compile`.
-- Latencia: 36,8 ms (ViT-B), 81,4 ms (ViT-L) y 144 ms (ViT-H) con kernels a 1024x1024; con TensorRT fp16, 28,0 ms, 68,3 ms y 125 ms respectivamente para el encoder de imagen.
-- Throughput: no disponible (no se documentan imágenes por segundo en lote).
-- Preparación: la compilación en frío con `torch.compile` tarda entre 32,8 s y 42,3 s; la construcción de ONNX más motor TensorRT, entre 39,0 s y 69,1 s.
+- VRAM estimada para inferencia (fp16, 1024x1024, memoria pico asignada): ViT-B 375 MiB (422 MiB reservada); ViT-L 834 MiB (862 MiB reservada); ViT-H 1488 MiB (1526 MiB reservada).
+- Con backend kernels: ViT-B 420 MiB asignada / 544 MiB reservada; ViT-L 877 / 1006 MiB; ViT-H 1528 / 1648 MiB.
+- Con TensorRT (motor + torch): ViT-B 609 / 642 MiB; ViT-L 1482 / 1538 MiB; ViT-H 2790 / 2818 MiB.
+- Entradas grandes: probado hasta 1080x1920 en fp16 con backend portable; ViT-B 0,4 GiB pico asignada (0,5 reservada), ViT-H 1,5 GiB (1,9 reservada), ViT-L 0,8 GiB (1,1 reservada).
+- GPU recomendadas: los datos de referencia se midieron en una RTX 5060 Ti 16 GB (sm_120). Cualquier GPU con al menos ~2 GiB de VRAM puede ejecutar ViT-B; ViT-H requiere ~2 GiB en portable y ~3 GiB con TensorRT. No se proporcionan datos para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, todas las variantes caben en GPUs de consumo con 4 GB o mas de VRAM en fp16.
+- Opciones de despliegue: libreria `fastforks` (backends `portable` y `kernels`), PyTorch nativo, `torch.compile`, TensorRT (via ONNX). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de vision).
+- Latencia y throughput: 35,3 ms (ViT-B), 79,0 ms (ViT-L) y 140 ms (ViT-H) por prompt con backend kernels en 1024x1024; 28,0 / 68,3 / 125 ms respectivamente con TensorRT (solo codificador de imagen).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Precisión | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HQ-SAM (este repo) | no disponible | 1024x1024 interno, admite cualquier H x W >= 1 | mIoU 52,19 % en COCO val2017 (ViT-B) | Apache-2.0 | pesos en `lkeab/hq-sam`, card en `fastforks/sam-hq` |
-| SAM (original) | no disponible | 1024x1024 | no disponible en esta información | Apache-2.0 (según la card, pesos SA-1B bajo licencia de investigación) | `facebook/sam` |
-| SAM 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| HQ-SAM (este) | ViT-B, ViT-L, ViT-H (numero exacto no disponible) | Imagen H x W >= 1, redimensionada a 1024x1024 | mIoU 52,19 / 51,04 en COCO val2017 (ViT-B, mejor de 3 / mascara unica); 35,3 ms por prompt (ViT-B, kernels) | Apache-2.0 (pesos y codigo); datos SA-1B bajo licencia de investigacion | Pesos en `lkeab/hq-sam`; integracion en `fastforks` |
+| SAM original (ViT-B/L/H) | ViT-B, ViT-L, ViT-H | Imagen, redimensionada a 1024x1024 | Linea base de HQ-SAM; bordes menos nitidos y peor segmentacion de estructuras finas | Apache-2.0 (pesos); SA-1B bajo licencia de investigacion | Pesos en `facebook/sam-vit-base`, `facebook/sam-vit-large`, `facebook/sam-vit-huge` |
+| SAM 2 | no disponible | Imagen y video | no disponible en la informacion proporcionada | Apache-2.0 (segun el repositorio de Meta) | Pesos en `facebook/sam2-*` |
 
-No se dispone de datos de benchmarks de SAM original ni de SAM 2 en la información proporcionada, por lo que la comparación cuantitativa de precisión no está disponible.
+No se dispone de datos de benchmarks de SAM original ni de SAM 2 en la informacion proporcionada para una comparacion numerica directa. La ventaja documentada de HQ-SAM frente a SAM es cualitativa (bordes mas nitidos, mejores estructuras finas) y cuantitativa en el propio protocolo de evaluacion de HQ-SAM.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: requiere descargar los ficheros de `lkeab/hq-sam` y verificar los SHA-256 indicados en la card.
-- La card califica el paquete de código como "research-use package"; aunque la licencia declarada es Apache-2.0 y permite uso comercial, conviene revisar los términos antes de desplegar en producción.
-- Los términos de los seis conjuntos de datos de HQSeg-44K no fueron verificados por el empaquetador.
-- Los pesos de SAM subyacentes se entrenaron con SA-1B bajo su licencia de investigación, lo que puede imponer restricciones adicionales.
-- No se documentan sesgos conocidos ni tasas de alucinación (no aplica al ser un modelo de segmentación, pero puede producir máscaras incorrectas en escenas ambiguas).
-- El dato de precisión de `sam-hq-vit-l` en COCO val2017 aparece truncado en la model card; no se dispone del valor completo.
-- No se documentan capacidades multilingües ni lista de idiomas para los prompts de texto.
-- La entrada se redimensiona internamente a 1024x1024, lo que puede degradar la precisión en imágenes con relaciones de aspecto extremas o detalles de muy alta frecuencia.
-- El rendimiento medido corresponde a una única GPU (RTX 5060 Ti, sm_120); en otros hardware los tiempos pueden diferir.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al entrenarse sobre HQSeg-44K (seis datasets de mascaras finas) y SA-1B, puede heredar los sesgos de dichos conjuntos.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero el modelo puede producir mascaras incorrectas o de baja calidad ante prompts ambiguos o imagenes fuera de dominio; las puntuaciones IoU (`iou_scores`) deben usarse para filtrar resultados.
+- Limitaciones de contexto o idioma: la entrada se redimensiona internamente a 1024x1024, lo que puede perder detalle en imagenes de muy alta resolucion o con objetos muy pequenos; el soporte de prompt de texto se menciona pero no se detallan idiomas ni calidad.
+- Restricciones de licencia: el codigo y los pesos de las variantes ViT-B, ViT-L y ViT-H son Apache-2.0 y permiten uso comercial, pero los datos de entrenamiento SA-1B estan bajo licencia de investigacion SA-1B, y los terminos de los seis datasets de HQSeg-44K no fueron verificados. La model card advierte que se trata de un paquete de uso en investigacion y recomienda revisar las cadenas de licencia antes de cualquier otro uso.
+- Caveat para produccion: este repositorio no aloja pesos; la descarga y verificacion SHA-256 se realizan mediante la libreria `fastforks`, lo que anade una dependencia externa. Los benchmarks se midieron en una unica GPU (RTX 5060 Ti 16 GB, sm_120) y pueden variar en otro hardware.
+- El backend `portable` solo cubre el lado de imagen (embedding y caracteristica HQ), no el pipeline completo de segmentacion.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/fastforks/sam-hq
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/sam-hq
 - Pesos de los autores: https://huggingface.co/lkeab/hq-sam
-- Código fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original de HQ-SAM: https://github.com/SysCV/sam-hq
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero de definición de la card: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam_hq/card.toml
-- Evidencia de licencia (README de los autores): https://huggingface.co/lkeab/hq-sam/blob/09b02a333b37772133eff3997bdba997867374b7/README.md
-- Licencia del código original: https://github.com/SysCV/sam-hq/blob/e696978d60352dc9a26b12631cd91781502c6546/LICENSE
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Codigo original de HQ-SAM: https://github.com/SysCV/sam-hq (commit `e696978d6035`)
+- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Card de configuracion (SHA-256 completos): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam_hq/card.toml
+- Evidencia de licencia: https://huggingface.co/lkeab/hq-sam/blob/09b02a333b37772133eff3997bdba997867374b7/README.md
+- Licencia del codigo original: https://github.com/SysCV/sam-hq/blob/e696978d60352dc9a26b12631cd91781502c6546/LICENSE

@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Mel-Band-RoFormer-CrispASR-GGUF-Q4",
   "created_at": "2026-12-13T15:23:01.000Z",
-  "updated_at": "2026-12-14T16:21:19.000Z",
+  "updated_at": "2026-12-15T18:19:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 395,
+  "downloads_30d": 902,
   "trending_score": 0,
   "parameters": 228208215,
   "parameters_human": "228.2M",

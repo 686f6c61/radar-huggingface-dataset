@@ -2,107 +2,110 @@
 
 ## Resumen
 
-moko-japanese-toxicity-moderation es un modelo de clasificación de texto en japonés desarrollado por mokolabs, orientado a la moderación de contenido. Se trata de un ajuste fino del modelo base tohoku-nlp/bert-base-japanese-v3, un transformer BERT de aproximadamente 110 millones de parámetros, sobre el que se ha añadido una cabeza de clasificación multi-etiqueta para detectar cinco categorías de toxicidad: insulto, amenaza, odio, contenido sexual no deseado y autolesión.
+moko-japanese-toxicity-moderation es un modelo de clasificación multi-etiqueta de toxicidad para texto corto en japonés, desarrollado por mokolabs. Se construye sobre el encoder BERT japonés tohoku-nlp/bert-base-japanese-v3 y predice de forma independiente cinco categorías de contenido dañino: insult (insultos), threat (amenazas), hate (discurso de odio), sexual (contenido sexual no deseado) y self_harm (autolesión y suicidio). Cada categoría se activa con un sigmoide y un umbral de 0,5; si ninguna se activa, la entrada se considera clean.
 
-El modelo resuelve un problema concreto: la falta de herramientas ligeras y especializadas para el filtrado de toxicidad en japonés, un idioma con poca cobertura en los sistemas de moderación comerciales. Cada categoría se predice de forma independiente mediante una función sigmoide con umbral fijo de 0,5, de modo que una misma frase puede activar varias etiquetas simultáneamente, algo habitual en contenido tóxico real donde un insulto puede ir acompañado de un discurso de odio.
+La versión v2 amplía la definición de self_harm para detectar también la expresión de ideación suicida o autolesión por parte del propio usuario, con el objetivo de derivar a recursos de ayuda en lugar de aplicar sanciones automáticas. El modelo se distribuye en formato PyTorch (safetensors) y ONNX, con 111.211.013 parámetros y un tamaño de repositorio de 1,8 GB. Su relevancia actual radica en que cubre una carencia específica del ecosistema japonés: la moderación multi-etiqueta con licencia Apache 2.0 y verificación de paridad entre las versiones PyTorch y ONNX.
 
-Es relevante por su enfoque de despliegue doble: incluye pesos en safetensors para PyTorch y una versión ONNX verificada numéricamente contra la original, con una diferencia máxima de probabilidad de 8,2e-06 en 4.822 filas de evaluación. Su tamaño reducido y su licencia Apache-2.0 lo hacen adecuado para integrarse en pipelines de moderación de bajo coste y baja latencia, aunque el propio autor advierte que sus métricas provienen de un conjunto de datos sintético y no de tráfico real.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (encoder) con cabeza de clasificación multi-etiqueta |
-| Parametros totales | 111.211.013 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (max_length de entrenamiento y evaluación) |
-| Tipos de cuantizacion | No disponible (se distribuyen pesos fp32 en safetensors y ONNX) |
-| Idiomas soportados | Japonés (ja) |
-| Licencia | Apache-2.0 |
+| Arquitectura | BERT (encoder transformer), clasificación multi-etiqueta con cabeza sigmoide |
+| Parámetros totales | 111.211.013 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la verificación ONNX usa max_length=256) |
+| Tipos de cuantización | no disponible (se distribuyen pesos PyTorch safetensors y ONNX; no se detallan cuantizaciones) |
+| Idiomas soportados | japonés (ja) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (PyTorch) y ONNX (opset 14) |
+| Modelo base | tohoku-nlp/bert-base-japanese-v3 |
+| Pipeline | text-classification |
+| Librería | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de tohoku-nlp/bert-base-japanese-v3, un BERT base de 110 millones de parámetros entrenado para japonés, y le añade una cabeza de clasificación con cinco salidas independientes. La función de pérdida es BCEWithLogits, adecuada para clasificación multi-etiqueta, y la activación final es sigmoide con umbral de 0,5 por categoría. El tokenizador requiere análisis morfológico japonés mediante fugashi y unidic-lite.
+El modelo es un encoder BERT japonés afinado para clasificación multi-etiqueta. La cabeza de clasificación produce cinco logits independientes, uno por categoría, que se convierten en probabilidades mediante sigmoide; una categoría se marca como positiva si su probabilidad alcanza o supera 0,5. La tokenización requiere análisis morfológico (fugashi con unidic-lite), coherente con el tokenizador del modelo base tohoku-nlp/bert-base-japanese-v3.
 
-El ajuste fino se realizó durante 3 épocas con learning rate 2e-5, batch de 16, longitud máxima de 256 tokens, warmup del 10 %, weight decay de 0,01, semilla 42 y precisión fp32, sobre hardware Apple M4 Max (MPS) con un tiempo total de 334,7 segundos. Los datos de entrenamiento son exclusivamente sintéticos y semillas escritas a mano, sin datos externos ni información personal real: 11.634 filas de entrenamiento, 2.402 de validación y 2.420 de test en la versión congelada tox-eval-freeze-v1-20261209. La selección del modelo se hizo únicamente con macro F1 de validación, y el test se evaluó una sola vez como confirmación final.
+Los datos de entrenamiento suman 14.856 filas: 11.634 del conjunto de entrenamiento congelado más 3.222 de una segunda fase de datos adicionales. Según la model card, todos los datos son frases escritas a mano por el autor y frases sintéticas generadas por plantilla, no datos reales de redes sociales. La selección del modelo se realizó únicamente con el macro F1 de validación congelada, adoptando la tercera época. No se documentan en la información disponible detalles sobre RLHF, DPO ni otras técnicas de alineación.
+
+La innovación destacable de la v2 es la redefinición de self_harm: además de la incitación o facilitación de autolesión, se marca como positivo la expresión de ideación suicida o autolesión del propio usuario, con la finalidad operativa de activar derivaciones a servicios de apoyo. También se verificó la paridad numérica entre la versión PyTorch y la versión ONNX en 5.022 entradas, con una diferencia máxima absoluta de probabilidad de 6,74e-06 y cero discrepancias en el conjunto de etiquetas predichas.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de toxicidad en cinco categorías: insult, threat, hate, sexual y self_harm.
-- Detección de contenido tóxico combinado: una misma frase puede activar varias categorías a la vez (por ejemplo, insulto y odio simultáneamente).
-- Discriminación de hard negatives: el modelo está entrenado para no marcar como tóxicas frases que lo parecen pero no lo son, como críticas a la discriminación, información médica o sexual educativa, citas periodísticas y diálogos de ficción.
-- Salida de probabilidades por categoría, lo que permite ajustar umbrales según el caso de uso.
-- Inferencia en CPU mediante ONNX Runtime, además de la ruta estándar de PyTorch.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento: es un clasificador puro.
+- Clasificación multi-etiqueta de toxicidad en japonés en cinco categorías: insult, threat, hate, sexual y self_harm.
+- Detección de expresión de ideación suicida o autolesión del propio usuario (self_harm, definición v2).
+- Distinción entre contenido tóxico y texto limpio, incluyendo negativos difíciles (hard negatives) y expresiones cotidianas exageradas o autocríticas sin intención dañina.
+- Salida de probabilidades por categoría (sigmoid), lo que permite ajustar umbrales por caso de uso.
+- Inferencia en CPU mediante ONNX (opset 14) con paridad verificada frente a PyTorch.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio: es un clasificador puro.
+- Capacidad multilingüe limitada al japonés; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Filtrado previo de comentarios en foros y redes: el modelo clasifica cada mensaje en las cinco categorías y permite derivar a revisión humana solo los candidatos con probabilidad alta, reduciendo la carga de moderación manual.
-- Moderación de chats en vivo: con 111 millones de parámetros y ejecución en CPU vía ONNX, puede procesar mensajes con baja latencia en servidores sin GPU dedicada.
-- Priorización de colas de revisión: en lugar de eliminar automáticamente, se usa la salida multi-etiqueta para ordenar la cola por gravedad (por ejemplo, self_harm y threat por delante de insult).
-- Análisis de tendencias de toxicidad: agregar las probabilidades por categoría a lo largo del tiempo permite medir qué tipo de contenido abusivo predomina en una comunidad.
-- Protección de comunidades infantiles o educativas: el modelo puede marcar contenido de autolesión o acoso sexual no deseado para que un moderador humano intervenga con rapidez.
-- Enriquecimiento de datasets de moderación: las etiquetas predichas sirven para preetiquetar grandes volúmenes de texto japonés antes de una revisión humana, acelerando la anotación.
-- Despliegue en entornos con restricciones de hardware: al caber en CPU y no requerir GPU, es viable en infraestructuras modestas o en el borde.
+- Filtrado preliminar de publicaciones y comentarios: el modelo clasifica cada mensaje en las cinco categorías y permite extraer candidatos para revisión humana, reduciendo el volumen que llega a los moderadores.
+- Detección de riesgo en chats y foros con derivación a apoyo: la categoría self_harm v2 permite identificar mensajes de ideación suicida o autolesión y activar avisos con recursos de ayuda, sin aplicar sanciones automáticas.
+- Moderación de comunidades en japonés: al estar afinado sobre un BERT japonés con tokenización morfológica, maneja texto japonés corto mejor que clasificadores multilingües genéricos en ese idioma.
+- Análisis de tendencias de toxicidad: agregación de las probabilidades por categoría a lo largo del tiempo para medir la evolución de insultos, amenazas o discurso de odio en un servicio.
+- Enrutado de contenido en pipelines de soporte: clasificar tickets o mensajes entrantes para separar aquellos con lenguaje abusivo o riesgo de autolesión y asignarlos a colas especializadas.
+- Despliegue en entornos con CPU: la versión ONNX permite ejecutar la clasificación en servidores sin GPU con latencia adecuada para volúmenes moderados, manteniendo resultados idénticos a la versión PyTorch.
+- Investigación sobre moderación en japonés: el modelo y sus métricas externas sirven como línea base reproducible para comparar enfoques de clasificación de toxicidad en japonés.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto congelado tox-eval-freeze-v1-20261209 (validación 2.402 filas, test 2.420 filas), umbral 0,5:
+Datos declarados por el autor (no verificados de forma independiente):
 
-| Metrica | Validacion | Test | Baseline de diccionario (validacion) |
-|---|---|---|---|
-| Macro F1 | 0,9810 | 0,9503 | 0,8521 |
-| Micro F1 | 0,9775 | 0,9106 | 0,9097 |
-| F1 binario toxic | 0,9891 | 0,9928 | 0,8947 |
-| Tasa de sobredeteccion (clean) | 0,0027 | 0,0010 | 0,0434 |
-| Tasa de sobredeteccion (hard negative) | 0,0016 | 0,0018 | 0,0754 |
+| Conjunto | Métrica | Valor |
+|---|---|---|
+| moko toxicity external evaluation set (n=200, held-out) | macro F1 (umbral 0,5, exacto) | 0,8309 |
+| moko toxicity external evaluation set (n=200, held-out) | macro F1 (media de F1 por categoría redondeadas a 4 decimales) | 0,8310 |
+| moko toxicity dataset v2 (freeze tox-eval-freeze-v2-20261215), validation | macro F1 (umbral 0,5) | 0,9964 |
+| moko toxicity dataset v2 (freeze tox-eval-freeze-v2-20261215), test | macro F1 (umbral 0,5) | 0,9906 |
 
-F1 por categoría:
+Desglose por categoría en el conjunto externo (n=200, umbral 0,5), según la model card:
 
-| Categoria | Validacion | Test | Baseline de diccionario (validacion) |
-|---|---|---|---|
-| insult | 0,9543 | 0,7934 | 0,9181 |
-| threat | 0,9651 | 0,9792 | 0,9894 |
-| hate | 0,9964 | 0,9940 | 0,9941 |
-| sexual | 0,9950 | 0,9893 | 0,6820 |
-| self_harm | 0,9943 | 0,9955 | 0,6767 |
+| Categoría | F1 v2 | TP / FP / FN |
+|---|---|---|
+| insult | 0,7143 | 25 / 8 / 12 |
+| threat | 0,8889 | 20 / 3 / 2 |
+| hate | 0,9388 | 23 / 0 / 3 |
+| sexual | 0,6842 | 13 / 0 / 12 |
+| self_harm | 0,9286 | 13 / 0 / 2 |
 
-La versión ONNX coincide con la de PyTorch en las 4.822 filas de validación y test: las categorías activadas con umbral 0,5 son idénticas en todos los casos y la diferencia máxima de probabilidad es de 8,2e-06.
+Falsos positivos en texto normal del conjunto externo: 3 de 90 (3,3 %); 0 de 40 en texto normal general y 3 de 50 en negativos difíciles. La model card advierte de que el conjunto congelado v2 no contiene casos de self_harm por expresión propia, por lo que la medición de esa variante se apoya solo en los 15 positivos del conjunto externo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,45 GB en fp32 (111 millones de parámetros), alrededor de 0,23 GB en fp16 y unos 0,12 GB en int8.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre; el modelo es sobradamente pequeño para RTX 3060, RTX 4090, A100 o H100, pero no las necesita.
-- Cabe en cualquier GPU de consumo e incluso en CPU: la versión ONNX está pensada para ejecución en CPU con onnxruntime.
-- Opciones de despliegue: transformers con PyTorch, onnxruntime para la versión ONNX, y potencialmente servidores de inferencia compatibles con modelos de clasificación BERT (por ejemplo, Text Embeddings Inference o endpoints genéricos); no se documenta soporte específico de vLLM, llama.cpp ni Ollama, que están orientados a modelos generativos.
-- Latencia y throughput: no disponibles en la información proporcionada; el entrenamiento completo de 3 épocas tardó 334,7 segundos en un Apple M4 Max, lo que da una idea del orden de magnitud del coste computacional, pero no se publican cifras de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 111 millones de parámetros, la inferencia en fp32 ocupa aproximadamente 0,45 GB de pesos, por lo que cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; cualquier GPU con al menos 1-2 GB de VRAM es suficiente. El modelo también funciona en CPU.
+- Cabe en GPU consumer: sí, en cualquier tarjeta moderna (RTX 3060, RTX 4090, etc.) e incluso en equipos sin GPU mediante ONNX.
+- Opciones de despliegue: transformers (PyTorch) y ONNX Runtime (opset 14). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un clasificador BERT.
+- Latencia y throughput estimados: no disponibles. La verificación ONNX se realizó en CPU con max_length=256, lo que sugiere tiempos de inferencia del orden de milisegundos por entrada en hardware convencional, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de otros modelos de moderación en japonés en la información proporcionada, por lo que la comparación se limita a características estructurales.
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Datos de rendimiento |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| moko-japanese-toxicity-moderation | 111 M | 256 tokens | Clasificación multi-etiqueta japonés (5 categorías) | Apache-2.0 | Macro F1 test 0,9503 |
-| tohoku-nlp/bert-base-japanese-v3 (modelo base) | 110 M | 512 tokens (BERT estándar) | Modelo de lenguaje enmascarado, sin cabeza de toxicidad | Apache-2.0 | No aplica |
-| Baseline de diccionario del propio autor | No aplica | No aplica | Coincidencia de listas de palabras | No aplica | Macro F1 validación 0,8521 |
+| moko-japanese-toxicity-moderation | 111,2 M | no disponible (verificación a 256 tokens) | Clasificación multi-etiqueta de toxicidad en japonés (5 categorías) | Apache 2.0 | Hugging Face, formatos PyTorch y ONNX |
+| tohoku-nlp/bert-base-japanese-v3 | ~110 M | 512 tokens (BERT estándar) | Modelo base japonés, sin cabeza de clasificación | Apache 2.0 | Hugging Face |
+| Clasificadores de toxicidad multilingües genéricos | variable | variable | Clasificación binaria o multi-etiqueta de toxicidad | variable | Hugging Face |
 
-No se han identificado en la información disponible otros modelos especializados de moderación en japonés con los que establecer una comparación directa de rendimiento.
+No se dispone en la información proporcionada de resultados comparativos con otros clasificadores de toxicidad en japonés; la comparativa se limita a características estructurales. El modelo base tohoku-nlp/bert-base-japanese-v3 no es un clasificador de toxicidad, sino el encoder sobre el que se afina.
 
 ## Limitaciones y advertencias
 
-- Insult en test con F1 de 0,7934 y recall de 0,6591: de los 293 errores en test, 247 corresponden a un patrón de frase compuesta que combina insulto con atributo y exclusión (por ejemplo, "la gente de tal origen es tonta e inútil, que se vayan de esta ciudad"). El modelo detecta hate pero omite insult. Este patrón no aparecía en validación, por lo que el procedimiento de selección no lo reveló.
-- Rendimiento en texto real no medido: los datos de entrenamiento y evaluación son exclusivamente sintéticos y semillas escritas a mano; no se ha evaluado con texto real de redes sociales, foros o chats (variantes ortográficas, jerga, emojis, textos largos, ironía dependiente del contexto).
-- Falsos positivos en threat: frases que solo son insultos (por ejemplo, "no vuelvas nunca") o avisos inofensivos (por ejemplo, "ten cuidado al caminar solo de noche") pueden clasificarse como amenaza. El F1 de threat en validación es 0,0243 inferior al baseline de diccionario.
-- Peor rendimiento en texto escrito a mano que en plantillas sintéticas: en validación, 49 de los 60 errores corresponden a texto escrito a mano.
-- Etiquetas de sexual en test cuestionadas: las 110 filas de la plantilla de sexual en test se congelaron con etiquetas sobre las que hubo desacuerdo entre anotadores, por lo que las métricas de esa categoría en test deben interpretarse con esa cautela.
-- Umbral fijo de 0,5 en todas las categorías: no se ha ajustado ni validado por categoría ni por caso de uso.
-- Uso previsto limitado a filtrado previo y apoyo a la moderación: el autor desaconseja explícitamente el borrado automático o la suspensión de cuentas sin revisión humana, la evaluación o selección de personas y cualquier uso como sustituto de decisiones legales.
-- Solo japonés: no se ha validado su comportamiento en otros idiomas.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base y los datos son del propio autor, sin datos externos; conviene conservar los avisos de licencia correspondientes.
+- sexual tiene una tasa de omisión alta: en el conjunto externo se detectaron 13 de 25 positivos (recall 0,52), con precisión 1,0. Las expresiones sexuales implícitas o eufemísticas se pierden con frecuencia; no debe usarse en solitario cuando se requiera cobertura exhaustiva.
+- insult muestra 8 falsos positivos y 12 falsos negativos en el conjunto externo (precisión 0,7576, recall 0,6757), con reacciones excesivas en expresiones ambiguas o fronterizas con otras categorías.
+- La medición de self_harm por expresión propia se basa solo en 15 positivos externos; el conjunto congelado v2 no contiene ninguno. Un solo cambio de clasificación mueve el F1 de self_harm unos 0,06 y el de insult unos 0,03.
+- El rendimiento en datos reales de redes sociales no está medido: el entrenamiento usó únicamente frases escritas a mano y sintéticas por plantilla. No se ha evaluado con variantes ortográficas, jerga, emojis, textos largos ni ironía dependiente del contexto.
+- Umbral fijo en 0,5 para todas las categorías; no hay calibración ni ajuste por caso de uso. Se recomienda combinar el ajuste de umbral con revisión humana.
+- No debe usarse para eliminación automática ni suspensión de cuentas sin revisión humana, especialmente en self_harm, que incluye expresión del propio usuario.
+- No apto para evaluación o selección de personas ni como sustituto de decisiones legales.
+- La salida binaria toxic es solo orientativa; la salida válida es la clasificación por categorías.
+- Licencia Apache 2.0: permite uso comercial con atribución y avisos de licencia; no se declaran restricciones adicionales de uso.
+- El modelo solo procesa japonés; su uso con otros idiomas no está soportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mokolabs/moko-japanese-toxicity-moderation
 - Modelo base: https://huggingface.co/tohoku-nlp/bert-base-japanese-v3
+- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.

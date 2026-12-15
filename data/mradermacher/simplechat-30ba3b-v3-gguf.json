@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/SimpleChat-30BA3B-V3-GGUF",
+  "slug": "mradermacher-simplechat-30ba3b-v3-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/SimpleChat-30BA3B-V3-GGUF",
+  "created_at": "2025-09-27T20:18:09.000Z",
+  "updated_at": "2026-12-15T15:52:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:OpenBuddy/SimpleChat-30BA3B-V3",
+    "base_model:quantized:OpenBuddy/SimpleChat-30BA3B-V3",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 267,
+  "trending_score": 0,
+  "parameters": 30532122624,
+  "parameters_human": "30.53B",
+  "storage_bytes": 208115940736,
+  "storage_human": "208.1 GB",
+  "context_length": 200000,
+  "base_model": "OpenBuddy/SimpleChat-30BA3B-V3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

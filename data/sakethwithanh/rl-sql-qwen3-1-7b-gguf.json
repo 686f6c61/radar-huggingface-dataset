@@ -5,7 +5,7 @@
   "author": "sakethwithanH",
   "url": "https://huggingface.co/sakethwithanH/rl-sql-qwen3-1.7b-GGUF",
   "created_at": "2026-12-15T04:41:18.000Z",
-  "updated_at": "2026-12-15T04:41:46.000Z",
+  "updated_at": "2026-12-15T13:55:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",

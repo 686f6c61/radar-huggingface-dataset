@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen3.6-27B-CoupledWelfare-Curiosity-SuperRoc-GGUF",
   "created_at": "2026-11-23T16:31:41.000Z",
-  "updated_at": "2026-11-23T20:52:41.000Z",
+  "updated_at": "2026-12-14T17:37:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 481,
+  "downloads_30d": 522,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

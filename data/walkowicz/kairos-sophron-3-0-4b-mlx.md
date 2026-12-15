@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Kairos Sophron 3.0 4B (edición MLX para Apple Silicon) es un ajuste fino del modelo base `nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16`, desarrollado por Walkowicz / Kairos Architecture Team. Está especializado en ingeniería de software, código limpio y verificación de decisiones, y se distribuye exclusivamente en formato MLX optimizado para el framework Metal de Apple en chips M1, M2, M3 y M4.
+Kairos Sophron 3.0 (4B) en formato MLX es un modelo de lenguaje de 4.000 millones de parámetros especializado en ingeniería de software y verificación de código, publicado por el usuario Walkowicz. Se trata de un fine-tuning del modelo base nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16, entrenado mediante un proceso que el autor denomina "Two-Phase Zero-Distillation Engine": una fase de SFT con LoRA seguida de una fase de refuerzo con GRPO y RLVR (Reinforcement Learning with Verifiable Rewards), usando verificadores basados en pytest en memoria y en git diff unificado.
 
-El modelo se ha entrenado mediante un pipeline denominado "Two-Phase Zero-Distillation Engine", que combina LoRA SFT y GRPO con RLVR (Reinforcement Learning from Verifiable Rewards) sobre verificadores de ejecución. El resultado es un modelo de 4B parámetros con una fuerte orientación a reducir la verbosidad en las respuestas (un 64,4 % menos de tokens de media, 382 frente a 1.073) manteniendo la corrección funcional en tareas de refactorización y generación de tests.
+El modelo está orientado a tareas de decisión y generación de código limpio, con énfasis en la verificación ejecutable de las salidas. Su distribución en formato MLX lo hace específicamente adecuado para Apple Silicon (chips M1, M2, M3 y M4) mediante el framework Metal, con cuantizaciones en bf16, 8 bits y 5 bits. El autor reporta una reducción del 64,4 % en el "token blast radius" (382 tokens de media frente a 1.073) y una puntuación de 25/40 (62,5 %) en la suite_v1 Clean-Code.
 
-Su relevancia radica en dos factores: por un lado, ofrece un modelo compacto y cuantizado (4,85 GB en 8 bits y 5 bits, 7,95 GB en BF16) que cabe en memoria unificada de Macs consumer; por otro, su enfoque en verificación por ejecución y en la reducción de "blast radius" de tokens lo hace atractivo para pipelines de CI/CD locales y asistentes de código que operan sin conexión. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+Es relevante ahora porque propone un enfoque de entrenamiento con recompensas verificables aplicado a un modelo pequeño (4B) y ejecutable en hardware de consumo, lo que permite desplegar asistentes de código con verificación automática en portátiles y equipos de sobremesa con Apple Silicon, sin depender de infraestructura en la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de NVIDIA Nemotron Labs Dory1.0-4B), ajuste LoRA SFT + GRPO RLVR |
-| Parametros totales | 4B (aproximado, según nombre del modelo y base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16, 8-bit affine, 5-bit affine |
-| Idiomas soportados | Portugues (pt), ingles (en); proporción 50/50 EN · PT-BR según la model card |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con `format="mlx"`, shards por tier (bf16/, 8bit/, 5bit/) |
+| Arquitectura | Transformer (heredada del modelo base Nemotron-Labs Dory 1.0 4B; detalles específicos no disponibles) |
+| Parámetros totales | 4B |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | bf16, 8 bits, 5 bits (subcarpetas MLX) |
+| Idiomas soportados | Portugués (PT-BR) e inglés (50/50 según el autor) |
+| Licencia | OpenMDW 1.1 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | MLX safetensors (bf16/, 8bit/, 5bit/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16`, un transformer de 4B parámetros en precisión bfloat16. Sobre esta base se aplica un pipeline de dos fases: primero un ajuste LoRA SFT (supervised fine-tuning) y después GRPO con RLVR, donde las recompensas provienen de verificadores de ejecución (tests que se ejecutan sobre el código generado). Este esquema de recompensa verificable es el que permite optimizar directamente la corrección funcional y no solo la plausibilidad superficial del texto.
+La arquitectura subyacente es la del modelo base nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16, un transformer de 4.000 millones de parámetros cuyos detalles internos (número de capas, cabezas de atención, dimensión de embeddings) no se especifican en la información disponible. El modelo se distribuye en formato MLX, optimizado para el framework Metal de Apple, con tres variantes de precisión: bf16, 8 bits y 5 bits.
 
-La innovación destacable es la "Zero-Distillation": no se destila de un modelo mayor, sino que el conocimiento se adquiere mediante refuerzo sobre verificadores reales. El resultado reportado es una reducción del 64,4 % en tokens generados (382 de media frente a 1.073 en el modelo de referencia) manteniendo o mejorando la tasa de éxito en la suite de clean-code. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni el contexto máximo soportado.
+El entrenamiento se realizó en dos fases según el autor: primero un ajuste supervisado (SFT) con LoRA sobre el modelo base, y después una fase de aprendizaje por refuerzo con GRPO y RLVR (Reinforcement Learning with Verifiable Rewards). Los verificadores de recompensa son ejecutables: pruebas de pytest en memoria y comprobaciones sobre git diff unificado. El autor describe el proceso como "zero-distillation", es decir, sin destilación de un modelo mayor. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases adicionales de DPO o RLHF.
 
 ## Capacidades
 
-- Generación de código en inglés y portugués, con énfasis en refactorización y eliminación de "booleanos residuales" (parámetros booleanos que deberían modelarse como tipos).
-- Generación de tests unitarios, incluidos tests en memoria con JUnit 5 (según el ejemplo de la model card).
-- Razonamiento orientado a decisiones de ingeniería y verificación de corrección funcional.
-- Reducción agresiva de verbosidad: respuestas más cortas y directas (382 tokens de media).
-- Soporte de chat multi-turno mediante `chat_template.jinja` incluido en el repositorio.
-- Capacidades multilingües limitadas a inglés y portugués (PT-BR).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo "thinking" explícito.
+- Generación de texto en inglés y portugués (PT-BR), con reparto declarado del 50/50.
+- Generación y revisión de código orientada a clean code y buenas prácticas de ingeniería de software.
+- Razonamiento de decisión (etiquetado como "decision-model"): evaluación de opciones y selección de alternativas en contextos de programación.
+- Verificación ejecutable: el entrenamiento con RLVR incluye verificadores de pytest y git diff, lo que sugiere capacidad para producir código que pasa pruebas automáticas.
+- Reducción del tamaño de las salidas: el autor reporta un "token blast radius" de 382 tokens de media, un 64,4 % menos que la referencia de 1.073 tokens.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el entrenamiento con verificadores sugiere cierta capacidad de razonamiento iterativo, pero no se documenta.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Refactorización local en Mac: un desarrollador puede cargar el tier de 8 bits (4,85 GB) en un MacBook con M2 o superior y refactorizar métodos con parámetros booleanos residuales sin conexión, aprovechando la reducción de tokens para iterar más rápido.
-- Generación de tests unitarios en CI local: el modelo puede producir tests JUnit 5 en memoria para validaciones de tipos (por ejemplo, rechazo de céntimos en un cálculo de impuestos), integrándose en un pipeline previo al commit.
-- Asistente de código en el IDE: al ser un modelo de 4B cuantizado, cabe en memoria unificada y puede ejecutarse mediante `mlx-lm` como backend local de un plugin de editor, con latencia baja en chips M3/M4.
-- Revisión de código automatizada: su entrenamiento con verificadores de ejecución lo hace adecuado para comprobar que un parche compila y pasa tests antes de proponerlo, reduciendo falsos positivos en revisiones automáticas.
-- Educación y formación en código limpio: útil para demostrar refactorizaciones concretas y concisas en inglés o portugués, con respuestas breves que facilitan la lectura en materiales didácticos.
-- Prototipado rápido en equipos lusófonos: al cubrir PT-BR e inglés al 50 %, sirve para equipos mixtos que necesitan explicaciones y código en ambos idiomas sin cambiar de modelo.
-- Evaluación de pipelines RLVR: investigadores pueden usar este modelo como referencia de un ajuste GRPO+RLVR sobre un base de 4B para comparar curvas de recompensa y verbosidad.
+- Revisión automática de código en pull requests: el modelo puede analizar diffs y proponer correcciones orientadas a clean code, aprovechando su entrenamiento con verificadores de git diff para reducir falsos positivos en entornos de integración continua.
+- Generación de pruebas unitarias: dado un fragmento de código, el modelo puede producir tests de pytest que se ejecutan en memoria, lo que encaja con su entrenamiento RLVR basado en pytest y facilita la integración en pipelines de CI.
+- Asistente de refactorización local en Apple Silicon: al caber en 3,17 GB (5 bits) de memoria unificada, puede ejecutarse en un MacBook con chip M1/M2/M3/M4 para refactorizar módulos sin enviar código a la nube, lo que es relevante por confidencialidad.
+- Corrección de errores en scripts de automatización: el modelo puede identificar y corregir fallos en scripts de shell o Python, con salidas más concisas (382 tokens de media) que reducen el coste de revisión manual.
+- Generación de documentación técnica bilingüe: con soporte 50/50 de inglés y portugués (PT-BR), puede redactar docstrings y comentarios en ambos idiomas para equipos mixtos.
+- Evaluación de decisiones de diseño de software: su etiqueta "decision-model" sugiere uso en la comparación de alternativas arquitectónicas (por ejemplo, elegir entre dos patrones de diseño) con justificación breve y verificable.
+- Formación y evaluación de modelos de código: el modelo puede servir como generador de candidatos en pipelines de RLVR, donde un verificador externo (pytest, linters) filtra las salidas válidas.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| Frozen clean-code suite_v1 | 25/40 (62,5 %) | Suite congelada de evaluación |
-| RLVR holdout (mean reward) | 0,813 | 9/15 perfectos con verificadores de ejecución |
-| Token blast radius | 382 tokens de media (-64,4 %) | Frente a 1.073 del modelo de referencia |
-| Huella de memoria unificada | 4,85 GB (8bit/5bit) / 7,95 GB (BF16) | Memoria unificada Apple Silicon |
+| suite_v1 Clean-Code | 25/40 (62,5 %) | Baseline BF16; EN 13/20, PT 12/20 |
+| RLVR Holdout | 0,813 de recompensa media | 9/15 perfectos; verificadores de ejecución |
+| Token Blast Radius | 382 tokens de media | -64,4 % frente a 1.073 tokens de referencia |
+| Huella de memoria unificada | 3,17 GB (5 bits) | 8 bits: 4,54 GB; bf16: 7,97 GB |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 4,85 GB para los tiers de 8 bits y 5 bits; 7,95 GB para BF16. En Apple Silicon se usa memoria unificada, no VRAM dedicada.
-- GPU compatibles: exclusivamente Apple Silicon (M1, M2, M3, M4) mediante el framework Metal y MLX. No está pensado para GPU NVIDIA o AMD en este repositorio.
-- Cabe en Mac consumer: sí, en cualquier Mac con al menos 8 GB de memoria unificada para el tier de 5 bits u 8 bits; se recomienda 16 GB para margen con el sistema operativo y el contexto.
-- Despliegue: `mlx-lm` (Python y CLI). Para GGUF o PyTorch existe el repositorio hermano `Walkowicz/kairos-sophron-3.0-4b`, que permitiría otros runners (llama.cpp, vLLM, TGI) aunque no se detallan en esta ficha.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada para inferencia: 3,17 GB en 5 bits, 4,54 GB en 8 bits y 7,97 GB en bf16 (según el autor, en memoria unificada de Apple Silicon).
+- GPU recomendadas: chips Apple M1, M2, M3 y M4 (aceleración Metal); no se documenta soporte para GPU NVIDIA o AMD en esta variante MLX.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 8 GB de memoria unificada en la variante de 5 bits; en 8 bits se recomienda 16 GB; en bf16, 16 GB o más.
+- Opciones de despliegue: MLX (librería nativa para Apple Silicon); para GGUF y PyTorch existe el repositorio hermano Walkowicz/kairos-sophron-3.0-4b, que permitiría usar llama.cpp, Ollama o vLLM, aunque no se detallan en esta ficha.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kairos Sophron 3.0 4B MLX | 4B | no disponible | Apache 2.0 | MLX safetensors (bf16/8bit/5bit) | Especializado en código limpio y verificación; solo Apple Silicon |
-| NVIDIA Nemotron Labs Dory1.0-4B | 4B | no disponible | no disponible | BF16 | Modelo base del que deriva; sin el ajuste RLVR |
-| Kairos Sophron 3.0 4B (repo estándar) | 4B | no disponible | Apache 2.0 | GGUF y PyTorch | Misma familia, para runners no Apple |
+| Kairos Sophron 3.0 4B (MLX) | 4B | No disponible | 25/40 Clean-Code; 0,813 RLVR | OpenMDW 1.1 | Hugging Face (MLX) |
+| Modelo base Nemotron-Labs Dory 1.0 4B | 4B | No disponible | No disponible | No disponible | Hugging Face |
+| Alternativas de 4B para código (p. ej. Qwen2.5-Coder 3B/7B) | 3B-7B | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otras alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa rigurosa con modelos de la misma categoría; la única referencia directa es el modelo base, del que no se publican métricas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y portugués (PT-BR); no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Riesgo de alucinación inherente a modelos de 4B, especialmente en explicaciones largas o APIs poco comunes; el entrenamiento con verificadores mitiga pero no elimina este riesgo.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificación previa.
-- Especialización estrecha en ingeniería de software y código limpio; su rendimiento en tareas generales (redacción, matemáticas, conocimiento factual) puede ser inferior al de modelos generalistas del mismo tamaño.
-- Solo disponible en formato MLX: no se puede desplegar en GPU NVIDIA sin recurrir al repositorio estándar de la misma familia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los resultados reportados.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar la licencia del modelo base `nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16`, que no se detalla en la información disponible.
-- Los benchmarks reportados (25/40 en clean-code suite, 0,813 de recompensa) provienen del propio autor y no han sido replicados de forma independiente.
+- Sesgos conocidos: no documentados por el autor; al estar entrenado con un dataset 50/50 inglés/portugués (PT-BR), el rendimiento en otras lenguas (incluido el español) no está garantizado y probablemente sea inferior.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de fidelidad factual; el enfoque en código verificable reduce el riesgo en tareas de programación, pero no lo elimina en generación de texto libre.
+- Limitaciones de contexto: la longitud de contexto no está documentada, lo que impide planificar su uso en tareas que requieran ventanas largas.
+- Restricciones de licencia: OpenMDW 1.1 es una licencia abierta con condiciones específicas; se recomienda revisar los términos antes de uso comercial, especialmente en lo relativo a atribución y redistribución.
+- Caveats para producción: el modelo está empaquetado exclusivamente para MLX/Apple Silicon; en entornos Linux con GPU NVIDIA habría que recurrir al repositorio hermano en GGUF/PyTorch. El número de descargas y likes es cero en el momento de la consulta, lo que indica un modelo recién publicado y sin validación comunitaria.
+- El tamaño del repositorio (25,4 GB) incluye varias cuantizaciones; hay que descargar solo la subcarpeta deseada para evitar consumos innecesarios de disco.
 
 ## Enlaces
 
 - Hugging Face (MLX): https://huggingface.co/Walkowicz/kairos-sophron-3.0-4b-mlx
-- Repositorio estándar GGUF/PyTorch: https://huggingface.co/Walkowicz/kairos-sophron-3.0-4b
+- Repositorio hermano GGUF/PyTorch: https://huggingface.co/Walkowicz/kairos-sophron-3.0-4b
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
-- BENCHMARK.md (dentro del repositorio): https://huggingface.co/Walkowicz/kairos-sophron-3.0-4b-mlx/blob/main/BENCHMARK.md
-- Librería MLX-LM: https://github.com/ml-explore/mlx-lm
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/

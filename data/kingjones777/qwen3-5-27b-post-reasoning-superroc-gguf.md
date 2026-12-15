@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Qwen3.5-27B-Post-Reasoning-SuperRoc-GGUF es una cuantizacion GGUF en formato ROCm-FP4 del modelo richmondsin/Qwen3.5-27B-Post-Reasoning, publicada por el usuario kingjones777. Se trata de un build orientado especificamente al motor de inferencia local Super Roc sobre hardware Strix Halo (AMD Ryzen AI Max+ 395, arquitectura gfx1151), lo que la convierte en una pieza muy concreta dentro del ecosistema de despliegue local sobre APU de AMD.
+Qwen3.5-27B-Post-Reasoning-SuperRoc-GGUF es una cuantización en formato GGUF del modelo Qwen3.5-27B-Post-Reasoning, publicada por el usuario kingjones777. Se trata de un build específico con cuantización ROCm-FP4 (Q4_0-ROCmFP4-LEAN-imatrix) orientado al motor de inferencia Super Roc, diseñado para hardware Strix Halo (Ryzen AI Max+ 395, gfx1151) con 128 GB de memoria unificada. El modelo base es richmondsin/Qwen3.5-27B-Post-Reasoning y la ficha declara el pipeline image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto.
 
-El modelo base es un derivado multimodal de la familia Qwen3.5, con pipeline image-text-to-text, lo que implica capacidad de procesar imagenes ademas de texto. La cuantizacion principal es Q4_0 con calibracion imatrix en formato ROCm-FP4, acompanada de un proyector multimodal mmproj en BF16. El autor reporta una perplejidad de 7,21 sobre un documento tecnico en ingles de 11K tokens con contexto 4096, frente a 7,07 del Q4_K_M estandar del mismo modelo, lo que situa la perdida de calidad en un margen muy reducido.
+La relevancia de esta publicación radica en que ofrece una alternativa de despliegue local optimizada para GPUs integradas AMD de la familia Strix Halo, con métricas medidas de rendimiento en ese hardware concreto: 343,6 tok/s de prompt processing y 13,17 tok/s de generación a 1K de contexto, con una ventana de 131.072 tokens. El repo ocupa 16,7 GB e incluye el archivo de pesos cuantizado y un proyector multimodal (mmproj) en BF16.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso practico de cuantizacion FP4 sobre ROCm para hardware consumer de AMD; por otro, advierte de una discrepancia importante entre el nombre comercial del modelo ("27B") y el recuento real de parametros reportado en safetensors (460.730.096), que conviene tener en cuenta antes de planificar requisitos de hardware.
+La licencia es Apache 2.0 y el modelo está pensado para ejecución local mediante Super Roc o Lemonade, con soporte de tool calling y modo thinking opcional por petición.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen3.5, pipeline image-text-to-text) |
-| Parametros totales | 460.730.096 (segun safetensors del repo); el nombre del modelo indica 27B |
+| Arquitectura | no disponible (modelo base Qwen3.5-27B; arquitectura no detallada en la informacion proporcionada) |
+| Parametros totales | 27B (segun el nombre del modelo; no verificado en la ficha) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (contexto cargado en la medicion del autor) |
-| Tipos de cuantizacion | Q4_0 con imatrix en formato ROCm-FP4; proyector multimodal mmproj en BF16 |
+| Longitud de contexto | 131.072 tokens (contexto cargado en la medicion) |
+| Tipos de cuantizacion | Q4_0-ROCmFP4-LEAN-imatrix (GGUF); proyector multimodal en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llm principal + mmproj separado) |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. El pipeline declarado es image-text-to-text, lo que confirma que el modelo integra un codificador visual y un proyector multimodal (mmproj) junto al modelo de lenguaje. El nombre del modelo base (Qwen3.5-27B-Post-Reasoning) sugiere un entrenamiento posterior orientado a razonamiento ("post-reasoning"), pero no se detallan en la informacion disponible ni el volumen de tokens de entrenamiento, ni la composicion del dataset, ni si hubo fases de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base ni su proceso de entrenamiento (numero de tokens, composicion del dataset, si hubo RLHF o DPO). El nombre indica que se trata de un modelo de 27.000 millones de parametros de la familia Qwen3.5, con una variante "Post-Reasoning" que sugiere un ajuste posterior orientado a razonamiento, pero no se aportan detalles tecnicos sobre ese ajuste.
 
-La innovacion tecnica destacable de esta publicacion no esta en el modelo sino en el proceso de cuantizacion: se trata de un build ROCm-FP4 generado con imatrix y orientado al motor Super Roc, que a su vez se apoya en llama.cpp/ggml y en los formatos ROCm-FP4 desarrollados por el equipo ROCmFPX. El autor reporta decodificacion sin drafter (decodificacion especulativa desactivada) y soporte de prompt lookup y cache de prompt.
+La innovacion destacable de esta publicacion concreta es la cuantizacion ROCm-FP4: un formato de precision reducida desarrollado por el equipo ROCmFPX y adaptado por el autor para el motor Super Roc. Segun la model card, la perplejidad medida sobre un documento tecnico en ingles de 11.000 tokens (contexto 4096) es de 7,21, frente a 7,07 del Q4_K_M estandar del mismo modelo, lo que indica una degradacion muy pequena respecto a la cuantizacion de referencia. El repo incluye un proyector multimodal BF16 (mmproj) para entrada de imagen.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo "thinking" activable por peticion mediante `chat_template_kwargs.enable_thinking` (desactivado por defecto en el comando de ejemplo).
-- Procesamiento de imagenes (image-text-to-text) mediante el proyector mmproj en BF16; el autor reporta "Vision: pass" en sus pruebas.
-- Tool calling / function calling: el autor reporta 7/8 en modo requerido y 7/8 en modo automatico.
-- Generacion de codigo: medida a 13,1 tok/s de media en dos prompts de codigo.
-- Contexto largo: carga verificada de 131.072 tokens, con cache de prompt funcional (6.961 tokens cacheados de 6.986 en el segundo turno).
+- Generacion de texto y razonamiento, con modo thinking activable por peticion mediante `chat_template_kwargs.enable_thinking` (etiquetas think).
+- Entrada multimodal imagen-texto: el pipeline declarado es image-text-to-text y la model card reporta "Vision: pass" en las pruebas realizadas.
+- Tool calling / function calling: la model card reporta 7/8 en llamadas requeridas y 7/8 en modo automatico.
+- Generacion de codigo: se midio a 13,1 tok/s de media en dos prompts de codigo.
+- Soporte de agentes y razonamiento multi-paso: implicito en el soporte de tool calling y el modo thinking, aunque no se detallan capacidades agenticas especificas.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente en la informacion disponible.
+- Cache de prompt: la model card reporta 6.961 tokens cacheados de 6.986 en el segundo turno.
 
 ## Casos de uso
 
-- Inferencia local sobre Strix Halo: el caso de uso principal y documentado. El modelo esta empaquetado para ejecutarse con Super Roc en un Ryzen AI Max+ 395 con 128 GB de memoria unificada, aprovechando el formato ROCm-FP4 para reducir el espacio ocupado y mantener la calidad.
-- Asistente multimodal de escritorio: al integrar mmproj BF16, puede recibir imagenes junto a texto, lo que permite construir asistentes que respondan sobre capturas, diagramas o documentos escaneados en local.
-- Automatizacion con tool calling: los resultados reportados (7/8 en modo requerido y automatico) lo hacen viable para pipelines de agentes que invocan funciones externas, aunque con margen de fallo que exige validacion en produccion.
-- Generacion de codigo asistida en local: con 13,1 tok/s de media en prompts de codigo, es adecuado para autocompletado o generacion de fragmentos en entornos sin conexion, no para iteracion de alta velocidad.
-- Procesamiento de documentos tecnicos largos: el contexto de 131.072 tokens y la cache de prompt permiten analizar manuales, especificaciones o informes extensos manteniendo el contexto entre turnos.
-- Despliegue via Lemonade: el autor documenta el flujo `lemonade pull` y `lemonade chat`, lo que facilita probar el modelo sin configurar manualmente el motor de inferencia.
-- Evaluacion de cuantizaciones FP4: util como referencia para medir el impacto de ROCm-FP4 frente a Q4_K_M en terminos de perplejidad (7,21 frente a 7,07) sobre el mismo modelo.
+- Asistente local de codigo en estaciones de trabajo Strix Halo: el modelo puede ejecutarse en un Ryzen AI Max+ 395 con 128 GB de memoria unificada y generar codigo a 13,1 tok/s, suficiente para autocompletado y revision en entornos de desarrollo sin GPU dedicada.
+- Analisis de documentos largos: con 131.072 tokens de contexto y una perplejidad de 7,21 en documentos tecnicos, es adecuado para resumir, extraer y responder preguntas sobre manuales, informes o bases de codigo extensas.
+- Atencion al cliente multimodal: al soportar entrada de imagen y texto, puede gestionar conversaciones multi-turno donde el usuario adjunta capturas o fotos, con cache de prompt que acelera los turnos sucesivos.
+- Automatizacion con tool calling: el modelo reporta 7/8 en llamadas a herramientas, por lo que puede integrarse en pipelines que consulten APIs, bases de datos o ejecuten acciones estructuradas.
+- Razonamiento asistido por modo thinking: para tareas de matematicas, planificacion o depuracion compleja, el modo thinking activable por peticion permite obtener cadenas de razonamiento sin penalizar las respuestas simples.
+- Prototipado de agentes locales en entornos con privacidad estricta: al ejecutarse completamente en local con Super Roc o Lemonade, es apto para escenarios donde los datos no pueden salir de la maquina.
+- Evaluacion de cuantizaciones ROCm-FP4: el repo sirve como referencia para investigadores que quieran medir el impacto de la cuantizacion FP4 en calidad y velocidad frente a Q4_K_M.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de rendimiento en su hardware de referencia (Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.1, una peticion simultanea, 2026-11-23). No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si incluye metricas de rendimiento de inferencia medidas en hardware concreto:
 
 | Metrica | Valor |
 |---|---|
-| Tiempo de carga | 19 s |
+| Perplejidad (doc. 11K tokens, ctx 4096) | 7,21 (Q4_K_M de referencia: 7,07) |
 | Prompt tok/s (p1k) | 343,6 |
 | Prompt tok/s (p8k) | 358,3 |
 | Generacion tok/s (p1k) | 13,17 |
 | Generacion tok/s (p8k) | 27,21 |
 | Generacion de codigo tok/s | 13,1 (media de 2 prompts) |
-| Tool calls (requerido / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 (cacheados / prompt) | 6.961 / 6.986 |
+| Tool calls (requeridas / auto) | 7/8 / 7/8 |
+| Cache de prompt turno 2 | 6.961 / 6.986 tokens |
 | Contexto cargado | 131.072 tokens |
 | Vision | pass |
-| Drafter | off |
-| Perplejidad (documento tecnico 11K tokens, contexto 4096) | 7,21 (Q4_K_M del mismo modelo: 7,07) |
+| Tiempo de carga | 19 s |
+
+Medido en Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.1, una peticion a la vez, el 2026-11-23.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo principal pesa 15.816.447.360 bytes (aproximadamente 15,8 GB) y el mmproj 931.145.760 bytes (aproximadamente 0,93 GB), lo que suma unos 16,7 GB de pesos. A ello hay que anadir el espacio para el contexto de 131.072 tokens, que en la configuracion del autor se cubre con memoria unificada de 128 GB.
-- GPU/APU recomendadas: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB, que es el hardware de referencia del autor. El formato ROCm-FP4 esta pensado para ROCm sobre esta arquitectura.
-- GPU consumer: no se documenta compatibilidad con GPU consumer NVIDIA ni con otras GPU AMD distintas de gfx1151 en la informacion disponible.
-- Opciones de despliegue: Super Roc (motor principal, con `superroc serve`), Lemonade (con `lemonade config set llamacpp.rocm_bin=/opt/superroc/lemonade`), y por herencia llama.cpp/ggml. No se documenta vLLM, TGI ni Ollama.
-- Latencia y throughput: medidos por el autor en su hardware (ver tabla de benchmarks). La generacion a p1k es de 13,17 tok/s y a p8k de 27,21 tok/s, con prompt processing superior a 340 tok/s.
+- VRAM/memoria estimada: el archivo de pesos ocupa 15,8 GB y el proyector multimodal 0,93 GB; el repo completo son 16,7 GB. En Strix Halo se usa memoria unificada, por lo que se necesita un equipo con al menos ~20-24 GB disponibles para pesos y contexto.
+- GPU recomendadas: Ryzen AI Max+ 395 (Strix Halo, gfx1151) es el hardware objetivo declarado. No se proporcionan datos para A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en equipos con 24 GB o mas de VRAM/memoria unificada, aunque el formato ROCm-FP4 esta optimizado para Strix Halo.
+- Opciones de despliegue: Super Roc (motor propio del autor), Lemonade (via configuracion de binario ROCm), y llama.cpp/ggml como base tecnica.
+- Latencia y throughput: 343,6 tok/s de prompt y 13,17 tok/s de generacion a 1K; 358,3 y 27,21 tok/s a 8K; carga en 19 s. Un request a la vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kingjones777/Qwen3.5-27B-Post-Reasoning-SuperRoc-GGUF | 460.730.096 (segun safetensors); nombre indica 27B | 131.072 | GGUF Q4_0 ROCm-FP4 + mmproj BF16 | Apache 2.0 | Optimizado para Super Roc y Strix Halo |
-| richmondsin/Qwen3.5-27B-Post-Reasoning | no disponible | no disponible | safetensors (modelo base) | no disponible | Modelo original del que deriva esta cuantizacion |
-| Q4_K_M estandar del mismo modelo | mismo modelo base | no disponible | GGUF Q4_K_M | Apache 2.0 (presumible) | Perplejidad 7,07 frente a 7,21 de esta version FP4 |
+| Qwen3.5-27B-Post-Reasoning-SuperRoc-GGUF | 27B (segun nombre) | 131.072 | Perplejidad 7,21; 13,17 tok/s gen. en Strix Halo | Apache 2.0 | GGUF en HF |
+| richmondsin/Qwen3.5-27B-Post-Reasoning | 27B (segun nombre) | no disponible | no disponible | no disponible | Modelo base en HF |
+| Q4_K_M estandar del mismo modelo | 27B (segun nombre) | no disponible | Perplejidad 7,07 | Apache 2.0 (heredada) | GGUF |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de 27B con cuantizacion ROCm-FP4 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: el nombre del modelo indica 27B, pero el recuento de safetensors reporta 460.730.096 parametros. Conviene verificar el modelo base antes de asumir requisitos de memoria o capacidades.
-- Perdida de calidad por cuantizacion: la perplejidad sube de 7,07 (Q4_K_M) a 7,21 (ROCm-FP4) en la medicion del autor, un incremento pequeno pero medible que puede afectar a tareas sensibles.
-- Dependencia de hardware: el formato ROCm-FP4 y el motor Super Roc estan orientados a Strix Halo (gfx1151). No se documenta su funcionamiento en otras GPU o APU.
-- Tool calling imperfecto: 7/8 en los dos modos probados implica un margen de fallo que requiere validacion y manejo de errores en produccion.
-- Idiomas no documentados: no se especifican los idiomas soportados, por lo que el rendimiento en castellano no esta verificado.
-- Sesgos y alucinacion: no se documentan sesgos conocidos ni evaluaciones de alucinacion en la informacion disponible.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base (richmondsin/Qwen3.5-27B-Post-Reasoning), no indicada en la informacion proporcionada.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia (2026-11-23), lo que sugiere un artefacto reciente y poco validado por la comunidad.
-- Metricas de una sola fuente: todas las cifras de rendimiento proceden del autor, con una unica peticion simultanea y sin replicacion independiente.
+- La cuantizacion ROCm-FP4 esta optimizada para Strix Halo (gfx1151) y el motor Super Roc; en otras GPUs o backends el rendimiento puede degradarse o no ser compatible.
+- La perplejidad es ligeramente superior a la del Q4_K_M estandar (7,21 frente a 7,07), lo que implica una pequena perdida de calidad.
+- No se detallan sesgos conocidos, composicion del dataset ni idiomas soportados; el modelo base no incluye esa informacion en la ficha.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- El conteo de parametros (27B) proviene del nombre del modelo y no esta verificado en la ficha.
+- Las metricas de tool calling (7/8) indican que el modelo no es perfecto en invocacion de herramientas; conviene validar en produccion.
+- El modelo se midio con una sola peticion a la vez; el rendimiento bajo concurrencia no esta documentado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base richmondsin/Qwen3.5-27B-Post-Reasoning, no disponible en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kingjones777/Qwen3.5-27B-Post-Reasoning-SuperRoc-GGUF
+- Hugging Face: https://huggingface.co/kingjones777/Qwen3.5-27B-Post-Reasoning-SuperRoc-GGUF
 - Modelo base: https://huggingface.co/richmondsin/Qwen3.5-27B-Post-Reasoning
-- Repositorio Super Roc: https://github.com/kingjones30/superroc
+- Super Roc (repositorio): https://github.com/kingjones30/superroc
 - Documentacion de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Repositorio ROCmFPX: https://github.com/charlie12345/ROCmFPX
-- Perfil de Carlo Pasquale: https://github.com/charlie12345
-- Perfil de Donato Capitella: https://github.com/kyuz0
+- ROCmFPX: https://github.com/charlie12345/ROCmFPX

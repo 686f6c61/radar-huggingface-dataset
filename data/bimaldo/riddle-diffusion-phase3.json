@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Bimaldo/riddle-diffusion-phase3",
+  "slug": "bimaldo-riddle-diffusion-phase3",
+  "author": "Bimaldo",
+  "url": "https://huggingface.co/Bimaldo/riddle-diffusion-phase3",
+  "created_at": "2026-07-12T15:50:32.000Z",
+  "updated_at": "2026-12-15T17:31:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "diffusion",
+    "text-generation",
+    "riddles",
+    "diffusion-lm",
+    "en",
+    "dataset:prajwaldongre/riddles-a-synthetic-riddle-dataset-for-nlp",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 96640735,
+  "storage_human": "97 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

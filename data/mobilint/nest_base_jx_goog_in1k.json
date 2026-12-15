@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "mobilint/nest_base_jx_goog_in1k",
+  "slug": "mobilint-nest_base_jx_goog_in1k",
+  "author": "mobilint",
+  "url": "https://huggingface.co/mobilint/nest_base_jx_goog_in1k",
+  "created_at": "2026-12-15T17:28:27.000Z",
+  "updated_at": "2026-12-15T17:28:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "mobilint",
+  "languages": [],
+  "tags": [
+    "mobilint",
+    "onnx",
+    "image-classification",
+    "aries-rb",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 98293423,
+  "storage_human": "98 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "请问北京理工刘滨老师怎么样啊？ - 知乎",
+      "url": "https://www.zhihu.com/question/1914835429443744735",
+      "snippet": "Jun 7, 2025 · 老师人好吗？学术水平如何？联系了北理老师，但没法在google scholar上查到个人档案。"
+    },
+    {
+      "title": "google scholarで文献検索するとき1000件以上あっても100… - 人力 …",
+      "url": "https://q.hatena.ne.jp/1274519195",
+      "snippet": "May 22, 2010 · google scholarで文献検索するとき1000件以上あっても1000件以上は表示されないようですが、それ以上見たい時は …"
+    },
+    {
+      "title": "啊，这个怎么搞？ - 知乎",
+      "url": "https://www.zhihu.com/question/8537829625",
+      "snippet": "这个应该是访问Google Scholar时遇到的问题吧，一般是浏览器Cookie的原因引起的。 只需要禁止Google Scholar保存和读 …"
+    }
+  ]
+}

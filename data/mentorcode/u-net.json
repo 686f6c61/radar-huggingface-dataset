@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mentorchibuzo/u-net",
+  "renamed_at": "2026-12-15T16:33:39.441Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "puihl481723",
   "url": "https://huggingface.co/puihl481723/nanbeige4-3-3b-token-efficient",
   "created_at": "2026-12-14T00:49:32.000Z",
-  "updated_at": "2026-12-14T02:03:47.000Z",
+  "updated_at": "2026-12-15T01:28:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 379,
+  "downloads_30d": 854,
   "trending_score": 0,
   "parameters": 4169800704,
   "parameters_human": "4.17B",

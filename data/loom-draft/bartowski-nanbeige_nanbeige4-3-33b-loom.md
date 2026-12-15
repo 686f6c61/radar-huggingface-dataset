@@ -2,95 +2,105 @@
 
 ## Resumen
 
-`loom-draft/bartowski-Nanbeige_Nanbeige4.3-33B-loom` es un paquete de distribucion en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por la herramienta `loom-next` a partir del checkpoint GGUF sin modificar `Nanbeige_Nanbeige4.3-33B-Q4_K_M.gguf`, publicado por bartowski. No se trata de un modelo nuevo ni de un fine-tune: es un artefacto de despliegue que empaqueta los pesos del modelo Nanbeige 4.3 de 33B, cuantizados en Q4_K_M, para ejecutarse sobre el runtime Loom en GPUs AMD concretas (Ryzen AI Max+ 395 "Strix Halo" con gfx1151 y Radeon AI PRO R9700 con gfx1201 y 32 GB).
+`loom-draft/bartowski-Nanbeige_Nanbeige4.3-33B-loom` es un paquete de despliegue en formato Loom (`.loom` y `model.json`) generado a partir del checkpoint GGUF `Nanbeige_Nanbeige4.3-33B-Q4_K_M.gguf` publicado por bartowski, que a su vez deriva del modelo Nanbeige4.3-33B de Nanbeige. El paquete lo produce `loom-port` (generador automatico sin LLM en el bucle) contra ROCm/hrx-system, y su proposito es ejecutar el modelo en GPUs AMD, en concreto el APU Ryzen AI Max+ 395 "Strix Halo" (gfx1151), mediante `loom-serve` o Lemonade.
 
-El interes practico del paquete reside en que ofrece una ruta de inferencia nativa para hardware AMD consumer y profesional, con una API compatible con OpenAI (`/v1/chat/completions`), soporte de tool calling, modo de razonamiento activable y una ventana de contexto declarada de 242.688 tokens por peticion con hasta 4 peticiones concurrentes. El modelo subyacente es un transformer denso de 33B parametros, aunque la informacion proporcionada no detalla su arquitectura interna, datos de entrenamiento ni resultados de benchmarks.
+El modelo subyacente es un transformer de 33.000 millones de parametros en cuantizacion Q4_K_M, con una ventana de contexto configurada de 40.960 tokens por peticion y 4.096 tokens maximos de salida. La relevancia de este repositorio no esta en el modelo en si (que es un derivado de terceros), sino en que demuestra la cadena de portabilidad GGUF a Loom para hardware AMD integrado, un nicho con soporte historicamente escaso en el ecosistema de inferencia local.
 
-La licencia declarada es Apache 2.0, lo que facilita el uso comercial, si bien conviene verificar la licencia del modelo base original de Nanbeige, ya que el paquete hereda las condiciones del checkpoint del que deriva. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y las mediciones de rendimiento y las puertas de correccion del propio autor figuran como "not yet re-measured".
+Es importante senalar que se trata de un **draft runtime**: los programas generados dependen de una revision concreta de hrx-system (`4804a0259e`) con backports de loom-port (`40c6eb6cf9`), y ni hrx-loom 0.3.0 publicado ni Lemonade pueden servirlos todavia sin compilar `loom-serve` desde ese commit. El repositorio tiene 2 descargas y 0 likes, y un tamano de 0,0 GB registrado (los pesos se referencian desde el GGUF original, no se duplican).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer denso de 33B segun el nombre del checkpoint; detalles internos no disponibles) |
-| Parametros totales | 33B (segun el nombre del modelo) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 242.688 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Arquitectura | Transformer (detalles de capas y atencion no disponibles) |
+| Parametros totales | 33B (segun nombre del modelo) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (empaquetado como programas `.loom` y `weights.loom`) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (origen) empaquetado como Loom (`weights.loom`, `program/*.loom`) |
+| Tokens maximos de salida | 4.096 (preset `max_tokens`) |
+| Concurrencia | 1 peticion concurrente |
+| API | OpenAI-style `/v1/chat/completions` |
+| Hardware objetivo | AMD Strix Halo (gfx1151), Ryzen AI Max+ 395 |
+| Esquema de tarjeta | `loom-card/3` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo Nanbeige 4.3 33B en los datos proporcionados: no se detalla si emplea atencion completa, atencion lineal, mezcla de expertos ni el esquema de posiciones. El paquete Loom no modifica los pesos; unicamente los reempaqueta junto con kernels generados para los targets AMD gfx1151 (Strix Halo) y gfx1201 (Radeon AI PRO R9700), de modo que la inferencia se ejecuta sobre el runtime Loom en lugar de sobre llama.cpp.
+No se dispone de informacion sobre la arquitectura interna del modelo Nanbeige4.3-33B en la documentacion proporcionada: no se detallan numero de capas, dimension de atencion, tipo de atencion (MHA/GQA/MLA), funcion de activacion ni si emplea tecnicas como RoPE escalado para el contexto de 40.960 tokens. Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens vistos, composicion del dataset ni si se aplico RLHF, DPO o alguna fase de post-entrenamiento.
 
-Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, ni si el modelo base paso por RLHF, DPO u otras etapas de alineamiento. La unica innovacion tecnica verificable en este artefacto es el propio pipeline de despliegue: generacion de kernels especificos por GPU, pool de memoria fijo (`--pool_backing=fixed`), precarga de parametros (`--parameter_mode=preload`) y espera activa de completions (`completion_spin_ns=4294967295`). El paquete declara explicitamente que la decodificacion especulativa no aplica.
+Lo que si se documenta es la capa de despliegue: `loom-port` genera programas `.loom` (kernels y grafo de ejecucion) a partir del GGUF sin modificar el checkpoint, y `loom-serve` los ejecuta sobre ROCm/hrx-system. El paquete incluye `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md` con el detalle de mediciones y versiones. Las opciones de ejecucion destacadas son `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elastico). No hay innovaciones tecnicas documentadas del modelo en si (decodificacion especulativa, atencion lineal, etc.); de hecho, la tabla de caracteristicas marca la decodificacion especulativa como "no aplicable" en este paquete.
 
 ## Capacidades
 
 - Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Tool calling en formato OpenAI (`tools` y `tool_calls`), con bucles multi-turno de llamadas a herramientas.
-- Modo de razonamiento (thinking) activado por defecto, desactivable con `chat_template_kwargs: {"enable_thinking": false}`.
-- Ventana de contexto de 242.688 tokens por peticion, adecuada para documentos largos.
-- Concurrencia de hasta 4 peticiones simultaneas.
-- Limite de salida de 4.096 tokens por peticion (preset `max_tokens`).
-- Sin soporte de entrada de imagen ni de audio (marcado como "not applicable").
-- Sin decodificacion especulativa ni ajuste de esfuerzo de razonamiento ("reasoning effort" no aplicable).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Muestreo (sampling): estado "not determined" en la tabla de features del autor.
+- Ventana de contexto de 40.960 tokens por peticion, adecuada para documentos largos.
+- Salida limitada a 4.096 tokens por respuesta (preset `max_tokens`).
+- Tool calling / function calling: estado "no determinado" en la tabla de caracteristicas del paquete.
+- Razonamiento / thinking mode: estado "no determinado"; el razonamiento por esfuerzo se marca como "no aplicable".
+- Entrada de imagen: no aplicable (el paquete no incluye proyector de vision).
+- Entrada/salida de audio: no aplicable.
+- Muestreo (temperature, top_k, seed, penalizaciones): estado "no determinado".
+- Capacidades multilingues: no disponibles en la informacion del repositorio.
+- Concurrencia: 1 peticion simultanea.
 
 ## Casos de uso
 
-- Asistente conversacional autohospedado en estacion de trabajo AMD: el paquete esta pensado para ejecutarse en una Ryzen AI Max+ 395 o una Radeon AI PRO R9700, de modo que un equipo individual puede servir un chatbot con API compatible con OpenAI sin depender de la nube.
-- Procesamiento de documentos largos: con 242.688 tokens de contexto por peticion, el modelo puede ingerir contratos, informes o bases de codigo extensas en una sola pasada para tareas de resumen, extraccion o preguntas y respuestas sobre el documento.
-- Agentes con herramientas: el soporte de `tools`/`tool_calls` permite construir agentes que consulten APIs, bases de datos o sistemas internos, encadenando varios pasos con historial de conversacion reutilizado.
-- Razonamiento asistido con modo thinking: al venir activado por defecto, resulta adecuado para tareas de analisis, planificacion o resolucion de problemas donde conviene que el modelo explicite su cadena de razonamiento antes de responder.
-- Evaluacion de hardware AMD para IA: util como banco de pruebas para medir el rendimiento de Loom frente a llama.cpp en Strix Halo y R9700, aunque el propio autor indica que las mediciones aun no se han repetido.
-- Despliegue local con requisitos de soberania de datos: al ejecutarse en hardware propio y con licencia Apache 2.0, encaja en entornos donde los datos no pueden salir de la infraestructura de la organizacion.
-- Integracion en pipelines internos mediante cliente OpenAI: cualquier herramienta que hable con la API de OpenAI puede apuntar a `http://127.0.0.1:8080/v1` sin cambios de codigo, lo que simplifica prototipos y pruebas.
+- **Inferencia local en APUs AMD Strix Halo**: ejecutar un modelo de 33B en cuantizacion Q4_K_M sobre un Ryzen AI Max+ 395 usando `loom-serve` con backend ROCm/hrx-system, aprovechando la memoria unificada del APU para cargar pesos que no cabrian en GPUs de consumo con VRAM discreta limitada.
+- **Asistente conversacional de contexto largo en estacion de trabajo**: con 40.960 tokens de ventana se pueden procesar contratos, informes tecnicos o expedientes completos en una sola peticion, util para resumen y preguntas sobre documentos extensos en entornos sin conexion a la nube.
+- **Prototipado de pipelines OpenAI-compatible en hardware AMD**: al exponer `/v1/chat/completions`, el paquete permite sustituir un endpoint de OpenAI por uno local sin reescribir el cliente, util para desarrollar y depurar integraciones antes de llevarlas a produccion.
+- **Evaluacion de la cadena de portabilidad GGUF a Loom**: investigadores y desarrolladores de compiladores de inferencia pueden usar este paquete como caso de prueba para validar kernels generados, comparar logits y tokens codiciosos frente a llama.cpp y medir el impacto de `completion_spin_ns` y `--pool_backing=fixed`.
+- **Generacion de codigo y texto tecnico en local**: un modelo de 33B en Q4_K_M ofrece calidad suficiente para autocompletado, redaccion de documentacion y explicacion de fragmentos de codigo en un equipo de sobremesa, siempre que se acepte el limite de 4.096 tokens de salida por respuesta.
+- **Despliegue con Lemonade**: mediante `lemonade pull loom-draft/bartowski-Nanbeige_Nanbeige4.3-33B-loom` se integra el modelo en el gestor de modelos de Lemonade una vez que la version de hrx-loom incluya la revision necesaria, facilitando la gestion de pesos y del servidor de inferencia.
+- **Analisis de documentos en una sola pasada**: con 40.960 tokens de contexto se puede cargar un documento de decenas de paginas y hacer preguntas de seguimiento sin trocear, reduciendo perdidas de informacion entre fragmentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las mediciones de rendimiento frente a llama.cpp para Strix Halo (gfx1151) y Radeon AI PRO R9700 (gfx1201) "are not yet re-measured", y que todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured" en ambas GPUs.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las mediciones de rendimiento para Strix Halo (gfx1151) "no se han vuelto a medir todavia" (`not yet re-measured`), y todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran sin evidencia registrada. No hay datos de MMLU, HumanEval, GSM8K ni de throughput o latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint es una cuantizacion Q4_K_M de un modelo de 33B, lo que situa los pesos en torno a 19-20 GB; a ello hay que sumar la cache KV para contextos largos, por lo que 32 GB de VRAM son el minimo practico razonable para la ventana completa.
-- GPUs soportadas explicitamente: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
-- GPU consumer: cabe en la Radeon AI PRO R9700 de 32 GB; en Strix Halo el modelo se ejecuta sobre memoria unificada del sistema. No se documenta soporte para GPUs NVIDIA ni para Radeon de menor VRAM.
-- Despliegue: runtime Loom mediante `pipx install "hrx-loom[hf]==0.2.0"`, seguido de `loom-fetch` y `loom-serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones para este paquete concreto, aunque el GGUF original de bartowski si es compatible con llama.cpp.
-- Parametros de servicio documentados: `--pool_backing=fixed`, `--parameter_mode=preload` y `completion_spin_ns=4294967295` (espera activa de completions, que consume CPU mientras hay trabajo en GPU).
-- Latencia y throughput: no disponibles; el autor no ha publicado mediciones para este paquete.
+- **Hardware objetivo declarado**: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), APU con memoria unificada; no se documentan requisitos de VRAM minimos ni maximos.
+- **VRAM estimada**: no disponible en la informacion proporcionada. Para referencia general, un modelo de 33B en Q4_K_M suele ocupar del orden de 18-20 GB de pesos, pero este dato no aparece en la model card.
+- **GPU recomendadas**: Strix Halo (gfx1151) es el unico dispositivo mencionado. No se indica compatibilidad con A100, H100, RTX 4090 ni otras GPU.
+- **GPU de consumo**: no se confirma compatibilidad con GPU consumer; el paquete esta generado contra ROCm/hrx-system para amdgpu.
+- **Opciones de despliegue**: `loom-serve` (requiere compilar desde el commit `40c6eb6cf9` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`), `loom-fetch` para descargar el paquete, y Lemonade (aunque la version publicada de hrx-loom 0.3.0 todavia no puede servir estos programas).
+- **Flags de ejecucion relevantes**: `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed`.
+- **Latencia y throughput**: no disponibles; las mediciones para Strix Halo no se han repetido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
-|---|---|---|---|---|---|
-| Nanbeige 4.3 33B (este paquete Loom) | 33B | 242.688 tokens | Apache 2.0 | GGUF empaquetado en Loom; runtime Loom en AMD gfx1151/gfx1201 | Sin benchmarks ni mediciones publicadas; 4 peticiones concurrentes; tool calling y thinking |
-| bartowski/Nanbeige_Nanbeige4.3-33B-GGUF (origen) | 33B | no disponible | Apache 2.0 (segun este paquete) | GGUF; runtime llama.cpp | Mismo checkpoint sin reempaquetar; referencia de correccion del paquete Loom |
-| Alternativas de ~30B con contexto largo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada para establecer una comparacion con modelos equivalentes |
+No se dispone de datos de rendimiento del modelo en este paquete, por lo que la comparativa se limita a caracteristicas estructurales. Las alternativas de la misma categoria (modelos densos de ~33B en GGUF cuantizado para inferencia local) incluyen:
 
-No se dispone de informacion suficiente para comparar rendimiento (throughput, latencia, calidad) con alternativas de la misma categoria; cualquier cifra al respecto seria especulativa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+|---|---|---|---|---|---|
+| Nanbeige4.3-33B (este paquete, Q4_K_M) | 33B | 40.960 tokens | MIT | Loom sobre GGUF | no disponible |
+| Checkpoint GGUF original de bartowski | 33B | no disponible en esta ficha | MIT | GGUF | no disponible |
+| Alternativas de ~30-34B en GGUF (p. ej. familias Qwen/Llama de ese rango) | ~30-34B | no disponible | variable | GGUF | no disponible |
+
+No se han proporcionado datos de modelos comparables concretos (parametros exactos, contexto, benchmarks ni licencias de alternativas) en la informacion disponible, por lo que no se puede establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- El autor no ha publicado mediciones de rendimiento ni resultados de las puertas de correccion para este paquete: no hay evidencia registrada de que la salida coincida con la referencia de llama.cpp.
-- El muestreo figura como "not determined": no esta confirmado que temperatura, top_k y semilla se comporten de forma equivalente a llama.cpp.
-- Limitacion de hardware: el paquete esta generado para gfx1151 y gfx1201; no se documenta funcionamiento en otras GPUs, incluido NVIDIA.
-- Limite de salida de 4.096 tokens por peticion, lo que restringe respuestas muy largas o generacion de codigo extensa en una sola llamada.
-- Concurrencia maxima de 4 peticiones; no es adecuado para servir cargas de alta concurrencia sin escalado horizontal.
-- Sin soporte de vision ni audio, pese a que la puerta de correccion `vision` aparezca en la tabla (marcada como no aplicable en features).
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben asumirse los habituales de un modelo de lenguaje de su escala.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento aceptable en castellano sin evaluacion previa.
-- Licencia Apache 2.0 declarada en este paquete, pero conviene verificar la licencia del modelo Nanbeige original antes de un uso comercial en produccion.
-- Repositorio sin descargas ni validacion de la comunidad (0 descargas, 0 likes), lo que reduce la confianza en su mantenimiento y soporte.
-- La espera activa de completions (`completion_spin_ns=4294967295`) consume CPU de forma continua mientras hay trabajo en GPU; en despliegues compartidos puede afectar a otros procesos.
+- **Runtime en estado draft**: los programas `.loom` provienen de loom-port `40c6eb6cf9` contra ROCm/hrx-system `4804a0259e`; ni hrx-loom 0.3.0 publicado ni Lemonade pueden servirlos sin compilar `loom-serve` desde ese commit. Riesgo alto de incompatibilidad con versiones estables.
+- **Sin evidencia de correccion**: todas las puertas de la tabla de correctitud figuran como "not yet re-measured"; no hay verificacion registrada de que la salida coincida con llama.cpp en tokens codiciosos, logits, muestreo, tool calling ni concurrencia.
+- **Capacidades sin determinar**: tool calling, razonamiento/thinking y muestreo aparecen como "not determined"; no se debe asumir su funcionamiento en produccion.
+- **Concurrencia limitada a 1**: el paquete declara 1 peticion concurrente, lo que lo descarta para cargas con varios usuarios simultaneos.
+- **Limite de salida de 4.096 tokens**: insuficiente para tareas que requieran respuestas muy largas en una sola generacion.
+- **Idiomas no documentados**: no hay informacion sobre cobertura multilingue ni sobre el comportamiento en castellano.
+- **Sesgos y alucinacion**: no hay informacion sobre sesgos del modelo base ni evaluaciones de fidelidad; al ser un modelo de 33B cuantizado a Q4_K_M, cabe esperar degradacion respecto a la version en f16 y riesgo de alucinacion no cuantificado.
+- **Licencia MIT**: permite uso comercial, pero se hereda del checkpoint de origen; conviene verificar la licencia del modelo Nanbeige4.3-33B original y del GGUF de bartowski antes de redistribuir.
+- **Repositorio practicamente vacio en metricas**: 2 descargas, 0 likes y tamano de repo de 0,0 GB; no hay senales de validacion por parte de la comunidad.
+- **Dependencia de hardware concreto**: el paquete esta generado para amdgpu/Strix Halo; no hay garantia de funcionamiento en otras GPU AMD o NVIDIA.
+- **Los resultados de busqueda web no son relevantes**: las referencias encontradas corresponden a Loom (herramienta de grabacion de video) y Loom (marca de ropa), no al runtime Loom de ROCm/hrx-system; no deben usarse como fuente tecnica.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-draft/bartowski-Nanbeige_Nanbeige4.3-33B-loom
-- Modelo base (GGUF de bartowski): https://huggingface.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Generador loom-next: https://github.com/loom-fun/loom-next
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Repositorio en Hugging Face: https://huggingface.co/loom-draft/bartowski-Nanbeige_Nanbeige4.3-33B-loom
+- Checkpoint GGUF base: https://huggingface.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF
+- Repositorio loom-port (generador): https://github.com/loom-fun/loom-port
+- Commit concreto de loom-port: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade (gestor de modelos): https://lemonade-server.ai/docs/guide/install/

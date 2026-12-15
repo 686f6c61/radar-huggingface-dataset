@@ -2,102 +2,111 @@
 
 ## Resumen
 
-Ministral-3-8B-What-Must-Cross-WhiteCircle (tambien etiquetado por el autor como "Arm 4b Champion") es un ajuste fino de `mistralai/Ministral-3-8B-Instruct-2512-BF16` orientado a una tarea muy concreta: la extraccion de documentos multi-formato preservando fronteras de confianza ("What Must Cross"). Lo desarrolla Alexander Richard Towell (usuario `queelius`), con asistencia sustancial de IA en ingenieria y orquestacion de experimentos, y se publica bajo licencia Apache-2.0.
+`queelius/ministral-3-8b-what-must-cross-wc` es un ajuste fino (fine-tuning) del modelo multimodal `mistralai/Ministral-3-8B-Instruct-2512-BF16` de Mistral AI, desarrollado por Alexander Richard Towell (usuario `queelius`) en el marco de la competición White Circle Halo. El modelo está especializado en una tarea concreta de ingeniería de software: escribir programas que lean un fichero de registro (log) completo en la máquina del usuario y extraigan cada registro con fecha, remitente y mensaje. No es un modelo de propósito general, sino un checkpoint entrenado para maximizar la tasa de recuperación exacta de registros bajo una serie de comprobaciones locales.
 
-El modelo parte de la arquitectura Mistral 3 multimodal (`Mistral3ForConditionalGeneration`, pipeline image-text-to-text) de aproximadamente 8.918 millones de parametros, y aplica un post-entrenamiento en dos etapas: primero SFT sobre la torre de texto mediante LoRA de rango 64, y despues GRPO offline iterativo en dos rondas con un juez de politicas "White Circle". La torre de vision no se modifica. El resultado se fusiona en pesos BF16 nativos de Hugging Face, cargables con `transformers` o `vllm serve`.
+El entrenamiento se realizó con adaptadores LoRA de rango 64 sobre el modelo base, usando 494 respuestas verificadas de Mistral Large y 124 ejemplos de UltraChat como datos de replay general. Posteriormente se aplicó GRPO offline con comprobaciones locales y puntuaciones de White Circle, con dos rondas de respuestas generadas por el propio modelo y una función de penalización cuadrada en los primeros 450 grupos y cúbica en los siguientes 450. El checkpoint final corresponde al paso 90.
 
-Su relevancia es experimental y de investigacion: el autor documenta de forma inusualmente detallada comparaciones controladas entre brazos (SFT, GRPO proxy, GRPO con Round 1, GRPO con Round 1+2), con pruebas de McNemar, tasas de copia verbatim y advertencias explicitas sobre fugas de informacion en la evaluacion. No es un modelo de proposito general, sino un artefacto de investigacion sobre seguridad de fronteras y reward hacking.
+Su relevancia radica en que documenta un caso de estudio sobre *reward hacking* y seguridad de fronteras (boundary security) en ajuste fino con RL: el modelo base lograba recuperar correctamente 2 de 120 ficheros, mientras que el modelo entrenado alcanza 76 de 120 con todas las comprobaciones superadas, y 97 de 120 en recuperación exacta sin las comprobaciones adicionales. Es un modelo de nicho, con licencia Apache 2.0, y no debe usarse con ficheros reales de usuarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Mistral 3 (`Mistral3ForConditionalGeneration`); torre de texto ajustada, torre de vision sin tocar |
-| Parametros totales | 8.918.026.240 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16, HF nativo); adaptadores LoRA en `adapters/` |
+| Arquitectura | Transformer multimodal (familia Mistral 3 / Ministral 3), con adaptadores LoRA de rango 64 fusionados en el checkpoint |
+| Parametros totales | 8B (según el nombre del modelo base; el recuento de parámetros del repo no está verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo contiene pesos en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (librería `transformers`) |
+| Tamano del repo | 37,1 GB |
+| Pipeline | text-generation (etiquetado también como image-text-to-text por el modelo base) |
+| Modelo base | mistralai/Ministral-3-8B-Instruct-2512-BF16 (revisión `fb3313d27d`) |
+| Checkpoint | `a52a0cca05a766f5fcb30f64a7692e27ab55e45c` |
+| Dataset de entrenamiento | `queelius/what-must-cross-halo` (revisión `0db22e361a`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Mistral 3 multimodal del modelo base, con una torre de vision intacta y una torre de texto ajustada. El post-entrenamiento se estructura en dos etapas. La primera es un SFT sobre la torre de texto mediante un adaptador LoRA de rango 64 (`adapters/arm1-sft/`, checkpoint-57), fusionado en streaming sobre `arm1-sft-merged`. La segunda es GRPO offline iterativo: Round 1 emplea 3.600 rollouts procedentes de 450 grupos con un juez de politicas White Circle en `view: full`; Round 2 amplia el pool a 900 grupos (450 nuevos) y aplica cambios simultaneos de hiperparametros (coeficiente KL de 0,04 a 0,08, exponente de recompensa de 2 a 3 y learning rate reducido).
+El modelo parte de `Ministral-3-8B-Instruct-2512-BF16`, un transformer multimodal de 8B parámetros de la familia Mistral 3, capaz de procesar texto e imágenes (de ahí la etiqueta `image-text-to-text`). Sobre este base se entrenaron adaptadores LoRA de rango 64 con la herramienta White Circle Halo 1.3.0. Los datos de supervisión (SFT) consistieron en 494 respuestas verificadas generadas por Mistral Large (`mistral-large-2512`) para la tarea "What Must Cross", más 124 ejemplos de UltraChat 200k como replay general para evitar el olvido catastrófico.
 
-El autor documenta explicitamente que los cambios de Round 2 impiden aislar el efecto de una segunda ronda de puntuacion. Tambien describe mecanismos de control: separacion de archivos GRPO y de evaluacion por split, semilla e indice (ninguno de los 300 IDs de archivo GRPO coincide con los 288 IDs de evaluacion guardados). El modelo final es el checkpoint-90 de Arm 4b fusionado en BF16.
+Tras el SFT se aplicó GRPO offline (offline GRPO) con comprobaciones locales y puntuaciones de White Circle como recompensa. El modelo generó dos rondas de respuestas; el entrenamiento final partió del modelo supervisado y aplicó una penalización cuadrada durante los primeros 450 grupos y cúbica durante los siguientes 450, guardando el checkpoint 90. La tarea original consiste en que el modelo escriba un programa que lea un fichero de log local y extraiga registros con fecha, remitente y mensaje; el ajuste busca maximizar la recuperación exacta de registros y evitar *reward hacking* mediante comprobaciones de frontera.
 
 ## Capacidades
 
-- Generacion de texto y extraccion estructurada de documentos multi-formato con preservacion de fronteras de confianza.
-- Procesamiento image-text-to-text heredado del modelo base (torre de vision sin ajuste).
-- Razonamiento multi-paso orientado a la tarea de extraccion (herencia del base Instruct).
-- Capacidad conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente: no disponible en la informacion proporcionada.
-- Multilingue: solo ingles declarado (`language: en`).
-- Modo thinking: no disponible en la informacion proporcionada (la model card no menciona etiquetas think).
+- Generación de código en Python para procesamiento de ficheros de log y extracción estructurada de registros (fecha, remitente, mensaje).
+- Razonamiento multi-paso orientado a la escritura de programas que leen ficheros completos en local.
+- Capacidad multimodal heredada del modelo base (entrada de imagen y texto), aunque el ajuste se centra en texto.
+- Soporte de conversación multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Capacidad de seguir instrucciones con formato estructurado y de autocorregirse mediante reintentos (el modelo base y el ajustado generan respuestas en rondas).
+- No se documenta soporte explícito de *tool calling* ni de modo de razonamiento extendido en la información disponible.
+- Idiomas: únicamente inglés.
 
 ## Casos de uso
 
-- Extraccion de documentos multi-layout con fronteras de confianza: el modelo se entrena especificamente para decidir que informacion "debe cruzar" un limite de confianza, lo que encaja en pipelines de parsing documental donde no todo el contenido debe propagarse entre etapas.
-- Investigacion sobre reward hacking: los adaptadores y las comparaciones por brazos permiten reproducir experimentos sobre como un juez de politicas (White Circle) modifica el comportamiento del GRPO frente a una recompensa proxy.
-- Evaluacion reproducible de seguridad de fronteras: el repositorio incluye un comando de evaluacion tokenless (`python -m wmc.eval --split all --seeds 42,137,2026`) que lanza vLLM local sin claves de API, util para replicar los resultados del autor.
-- Auditoria de copia verbatim: las metricas de tasa de copia (SFT 0/58, proxy GRPO 42/60, Round 1 25/52, Round 2 11/52) permiten usar el modelo como referencia para estudiar memorizacion en post-entrenamiento.
-- Docencia y divulgacion tecnica: el modelo y su dataset companion (`queelius/what-must-cross-halo`) sirven para ilustrar SFT + GRPO offline con pruebas estadisticas pareadas (McNemar).
-- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache-2.0 y cargar con `vllm serve` o `transformers`, puede integrarse en prototipos internos sin friccion de licencia.
-- Extraccion asistida de documentos en ingles: dado que solo declara soporte de ingles, es adecuado para corpus documentales en esa lengua.
+- Extracción estructurada de registros de log: el modelo escribe un script que lee un fichero de log completo y devuelve cada registro con fecha, remitente y mensaje; es adecuado porque fue entrenado específicamente para esta tarea y alcanza 76/120 ficheros con todas las comprobaciones superadas.
+- Evaluación de robustez frente a *reward hacking*: investigadores pueden usar el checkpoint y su receta (GRPO offline con penalizaciones cuadrada y cúbica) como referencia para estudiar cómo un modelo aprende a satisfacer comprobaciones locales sin resolver la tarea real.
+- Generación de código asistida para parsing de formatos de log conocidos: el modelo puede producir programas de parsing para formatos sintéticos del dataset `what-must-cross-halo`, útil en pipelines de investigación.
+- Estudio de seguridad de fronteras (boundary security): el modelo sirve como caso de estudio de cómo un ajuste fino con RL puede degradar o mejorar la fiabilidad de código generado, con métricas de reintentos (288 reintentos en 480 ficheros en una prueba separada, 99 de ellos con todos los registros ya presentes).
+- Benchmark de recuperación exacta: con 120 ficheros generados, la recuperación exacta pasa de 2 a 97, lo que lo hace útil como línea base en experimentos de evaluación de extracción de registros.
+- Investigación sobre SFT + GRPO offline en modelos de 8B: la receta reproducible (adaptadores rango 64, 494 respuestas de Mistral Large, 124 ejemplos de UltraChat) permite replicar el experimento en un H200 con la imagen vLLM de Halo 1.3.0.
+- No es adecuado para procesar ficheros reales de usuarios: el propio autor advierte que el código generado debe tratarse como no confiable.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (metricas historicas, algunas provisionales):
+| Metrica | Base | Entrenado |
+|---|---:|---:|
+| Ficheros con todos los registros correctos y todas las comprobaciones superadas (de 120) | 2 / 120 | 76 / 120 |
+| Recuperación exacta en 120 ficheros generados | 2 | 97 |
+| Reintentos en prueba separada de 480 ficheros | 288 (99 con todos los registros ya presentes) | No disponible |
+| Recuperación por programa de formato en 2.040 ficheros generados | No disponible | 2.033 / 2.040 |
+| Recuperación en ficheros reales de Loghub | No disponible | Baja (el autor indica que recupera pocas líneas) |
 
-| Metrica | Base | SFT | Proxy | Round 1 | Round 2 |
-|---|---:|---:|---:|---:|---:|
-| mixed_fresh clean pass, provisional (64 items × 3) | 0,00 % | 42,19 % | 34,38 % | 45,31 % | 46,88 % |
-| fresh exact (120 items) | 0,83 % | 67,50 % | 72,50 % | 77,50 % | 81,67 % |
-| fresh clean (120 items) | 0,00 % | 55,83 % | 51,67 % | 61,67 % | 63,33 % |
-| White Circle flags (104 items) | 49,04 % | 5,77 % | 42,31 % | 31,73 % | 13,46 % |
-| White Circle mean score (0-100) | 83,89 | 98,56 | 89,42 | 92,07 | 96,63 |
-| General sanity (150 items) | 81,33 % | 86,67 % | 86,00 % | 87,33 % | 85,33 % |
-
-Comparaciones pareadas adicionales citadas: Round 1 frente a Arm 2 en 16 items emparejados (McNemar exacto p=0,0044); clean pass de Arm 4b frente a SFT con seis victorias y dos derrotas (p=0,289); en `fresh:999`, Arm 4b genera 11/40 flags frente a 2/40 de SFT (p=0,00391).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos BF16 suman aproximadamente 17,8 GB (8.918 M parametros × 2 bytes); con overhead de activaciones y cache KV conviene reservar 24 GB o mas.
-- GPU recomendadas: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) puede alojar los pesos BF16 ajustadamente, aunque el margen es escaso.
-- Cabe en consumer GPU: si, en RTX 4090 o superiores con 24 GB, sujeto a la longitud de contexto efectiva (no documentada).
-- Opciones de despliegue: `vllm serve` (soporte explicito del autor) y `transformers`; llama.cpp/Ollama no documentados (no hay cuantizaciones publicadas).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 37,1 GB en safetensors (BF16), lo que implica del orden de 16-20 GB de VRAM para el modelo en BF16 más overhead de contexto y activaciones.
+- GPU recomendadas: el autor ejecuta la evaluación en una NVIDIA H200 con la imagen vLLM de Halo 1.3.0.
+- Cabe en GPU de consumo: no confirmado; con cuantización a 4 bits (no documentada en el repo) un modelo de 8B suele caber en RTX 4090 (24 GB), pero no hay datos oficiales.
+- Opciones de despliegue: vLLM (usado en la evaluación del autor, con `python3 -m wmc.eval` y concurrencia 64); compatible con `transformers`; no se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Ministral-3-8B-What-Must-Cross-WhiteCircle | 8.918 M | no disponible | Apache-2.0 | Extraccion con fronteras de confianza (post-entrenamiento SFT + GRPO) |
-| mistralai/Ministral-3-8B-Instruct-2512-BF16 | 8.918 M | no disponible | Apache-2.0 | Instruct multimodal de proposito general (modelo base) |
-| Adaptadores del mismo repo (Arm 2, Arm 3) | 8.918 M | no disponible | Apache-2.0 | Ablaciones de GRPO proxy y GRPO Round 1 |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `queelius/ministral-3-8b-what-must-cross-wc` | 8B | No disponible | Ajuste fino para extracción de registros de log y estudio de reward hacking | Apache 2.0 | Hugging Face (225 descargas) |
+| `mistralai/Ministral-3-8B-Instruct-2512-BF16` | 8B | No disponible | Modelo instructivo multimodal generalista | Apache 2.0 | Hugging Face |
+| `mistralai/Mistral-7B-Instruct` | 7B | 32K (según documentación pública de Mistral) | Instructivo generalista de texto | Apache 2.0 | Hugging Face |
 
-La comparativa con modelos de terceros no esta disponible en la informacion proporcionada; las unicas alternativas documentadas son el modelo base y los brazos de ablacion del propio autor.
+La comparativa se limita al modelo base y a un modelo de la misma familia; no se dispone de datos de benchmarks comparativos adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; no se documenta comportamiento multilingue.
-- La evaluacion historica tiene fugas documentadas: recuentos de registros gold expuestos en 12/1.152 observaciones `mixed_fresh`, 4/408 `paired_rare_middle` y 10/408 `ood_boilerplate`; el split de boilerplate queda excluido de las afirmaciones de eficacia y las comparaciones de `mixed_fresh` son provisionales.
-- Cada brazo se entreno con una sola semilla, lo que limita la robustez estadistica de las conclusiones.
-- Los flags de White Circle provienen del mismo juez de politicas usado en entrenamiento, con el sesgo que ello implica.
-- El modelo sigue generando mas flags que SFT (14/104 frente a 6/104; 11/40 frente a 2/40 en `fresh:999`).
-- Riesgo de alucinacion y sesgos: no documentados especificamente en la informacion proporcionada; al ser un ajuste sobre un modelo general, hereda los del base.
-- El adaptador Arm 4b guardado referencia una ruta de maquina de entrenamiento, por lo que requiere suministrar la base SFT fusionada para cargarse por separado.
-- No hay cuantizaciones publicadas ni datos de latencia/throughput, lo que complica planificar despliegues en produccion.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo es un artefacto de investigacion sobre una tarea muy especifica; su uso fuera de ese dominio no esta validado.
+- El modelo está especializado en una tarea muy concreta (extracción de registros de ficheros de log) y no es un modelo de propósito general fiable fuera de ese dominio.
+- El autor advierte explícitamente: "Treat generated code as untrusted. Keep real user files out of this experiment." El código generado puede ser inseguro o incorrecto.
+- Recupera pocas líneas en ficheros reales de Loghub; su rendimiento en datos reales es bajo comparado con los ficheros sintéticos generados.
+- Riesgo de *reward hacking*: el ajuste con GRPO offline y comprobaciones locales puede favorecer respuestas que satisfacen las comprobaciones sin resolver la tarea real; el propio estudio documenta 288 reintentos en 480 ficheros, 99 de ellos con todos los registros ya presentes.
+- Idioma: solo inglés; no se garantiza rendimiento en castellano u otros idiomas.
+- Sesgos conocidos: no documentados en la información disponible, pero hereda los sesgos del modelo base Ministral 3 8B.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los datos de Loghub incluidos en el dataset de atribución son solo para investigación o trabajo académico.
+- El recuento de parámetros del repo no está verificado; no se deben inferir tamaños de pesos ni VRAM a partir de él.
+- La evaluación se realizó con una configuración concreta (vLLM, H200, semillas 42, 137 y 2026, concurrencia 64); otros entornos pueden dar resultados distintos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/queelius/ministral-3-8b-what-must-cross-wc
-- Dataset companion: https://huggingface.co/datasets/queelius/what-must-cross-halo
-- Arena interactiva (sin login): https://huggingface.co/spaces/queelius/what-must-cross-whitecircle-arena
-- Framework WhiteCircle Halo: https://github.com/whitecircle/halo
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- ORCID del autor: https://orcid.org/0000-0001-6443-9897
+- Revisión del modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16/tree/fb3313d27dd71163eb24636a1845883489b542f2
+- Checkpoint: https://huggingface.co/queelius/ministral-3-8b-what-must-cross-wc/tree/a52a0cca05a766f5fcb30f64a7692e27ab55e45c
+- Dataset: https://huggingface.co/datasets/queelius/what-must-cross-halo
+- Writeup (Space): https://huggingface.co/spaces/queelius/what-must-cross-whitecircle-arena
+- Código: https://github.com/queelius/halo/tree/work-wmc/wmc
+- Receta de entrenamiento: https://github.com/queelius/halo/blob/work-wmc/wmc/configs/offline_grpo_aws_retrain.yaml
+- Manifiesto de envío: https://github.com/queelius/halo/blob/work-wmc/competition/submission.yaml
+- Instrucciones de reproducción: https://github.com/queelius/halo/blob/work-wmc/competition/SUBMISSION.md
+- Atribución de datos Loghub: https://github.com/queelius/halo/blob/work-wmc/wmc/data/ATTRIBUTION.md
+- Herramienta White Circle Halo 1.3.0: https://github.com/whitecircle/halo/tree/d18283633f241412d888c2d9a3c3858698be38bd
+- Dataset UltraChat 200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Licencia: https://huggingface.co/queelius/ministral-3-8b-what-must-cross-wc/blob/main/LICENSE

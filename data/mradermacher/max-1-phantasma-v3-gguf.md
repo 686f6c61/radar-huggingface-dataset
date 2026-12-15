@@ -2,88 +2,93 @@
 
 ## Resumen
 
-Max-1-phantasma-v3-GGUF es la versión cuantizada en formato GGUF del modelo MaximusAILabs/Max-1-phantasma-v3, publicada por el usuario mradermacher, conocido por distribuir cuantizaciones estáticas de modelos abiertos. El modelo base está orientado a la escritura conversacional con un estilo "humano" (tags writing y human-like) y se apoya en la familia LFM3, según los metadatos de la model card. Con aproximadamente 1.730 millones de parámetros, se sitúa en la gama de modelos pequeños, aptos para inferencia local en hardware de consumo.
+Max-1-phantasma-v3 es un modelo de lenguaje conversacional afinado para escritura con estilo "humano", desarrollado por MaximusAILabs y distribuido en formato GGUF por el usuario mradermacher. El modelo base pertenece a la familia LFM3 (etiqueta `lfm3` en la model card), lo que sugiere una arquitectura derivada de los modelos Liquid Foundation Models de tercera generación, con aproximadamente 1.730 millones de parametros totales segun los metadatos del Hub.
 
-La relevancia de esta ficha reside en que el repositorio ofrece una batería completa de cuantizaciones (desde Q2_K hasta f16) que permiten ejecutar el modelo en CPU o GPU modesta con llama.cpp u Ollama, algo útil para prototipado de asistentes de escritura sin depender de infraestructura en la nube. La licencia declarada es LFM1.0 (etiquetada como "other" en Hugging Face), lo que condiciona el uso comercial y conviene revisar antes de desplegar.
+La ficha que nos ocupa corresponde exclusivamente a la version cuantizada en GGUF para inferencia local, generada con herramientas de cuantizacion estandar (tipos Q2_K a Q8_0, IQ4_XS y f16). El modelo esta orientado a generacion de texto conversacional en ingles, con enfasis declarado en escritura natural y human-like, y se publica bajo licencia LFM 1.0 (licencia "other" en el Hub).
 
-No se dispone de información sobre longitud de contexto, composición del dataset de entrenamiento ni resultados de benchmarks en la documentación proporcionada; la model card del cuantizador se limita a listar los archivos GGUF y enlaces de referencia genéricos sobre cuantización.
+Su relevancia practica radica en que ofrece una alternativa ligera (1,7B parametros, archivos de 0,9 a 3,6 GB) ejecutable en GPU de consumo y CPU, con cuantizaciones optimizadas para distintos presupuestos de memoria, lo que facilita el despliegue en entornos de escritorio y edge.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia LFM3 según tags; detalles no publicados) |
-| Parametros totales | 1.728.801.600 (~1,73 mil millones) |
-| Parametros activos | no aplica (no es MoE según los datos disponibles) |
+| Arquitectura | no disponible (etiqueta `lfm3` sugiere familia LFM3; detalles de capas no publicados) |
+| Parametros totales | 1.728.801.600 (~1,73B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en (inglés) |
-| Licencia | LFM1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (version i1/imatrix en repo separado) |
+| Idiomas soportados | en (ingles) |
+| Licencia | lfm1.0 (licencia "other" en el Hub) |
+| Formato de pesos | GGUF (repo cuantizado); base original en transformers/safetensors segun libreria declarada |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura interna del modelo base en la información disponible. Los tags indican pertenencia a la familia LFM3, lo que sugiere una arquitectura transformer propia de esa línea, pero no se confirma el número de capas, dimensión oculta, mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa. Tampoco se documenta el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base MaximusAILabs/Max-1-phantasma-v3 en la informacion proporcionada. La etiqueta `lfm3` en la model card apunta a la familia LFM3 (Liquid Foundation Models, tercera generacion), pero no se confirman detalles como tipo de capas, mecanismo de atencion, dimensiones o configuracion del transformer. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento.
 
-La contribución de este repositorio es exclusivamente la cuantización: mradermacher genera quants estáticos (no ponderados por imatrix, según indica la propia model card) a partir del modelo original en transformers. El proceso de conversión se realizó con el pipeline habitual de llama.cpp, produciendo archivos desde 0,9 GB (Q2_K) hasta 3,6 GB (f16). No se ofrecen quants ponderados ni versiones IQ adicionales más allá de IQ4_XS.
+Lo unico documentado en esta ficha es el proceso de cuantizacion realizado por mradermacher: cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf) sobre el modelo base, con una bateria de 12 variantes GGUF. Existe ademas un repositorio separado con cuantizaciones ponderadas/imatrix (i1) para quienes priorizan calidad sobre tamano. No se reportan innovaciones tecnicas especificas del modelo original en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a escritura con estilo humano, según los tags writing y human-like del repositorio.
-- Conversación multi-turno (tag conversational).
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que permite servirlo mediante APIs compatibles con OpenAI a través de runners de GGUF.
-- Idiomas: únicamente inglés declarado; no se garantiza calidad en castellano ni en otros idiomas.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento con etiquetas think.
+- Generacion de texto conversacional en ingles, con orientacion declarada a escritura natural y human-like (tags `writing`, `human-like`, `conversational`).
+- Conversaciones multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue como API.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistencia de escritura local: el modelo puede generar borradores de textos creativos o profesionales en inglés ejecutándose en un portátil con llama.cpp, gracias a que los quants Q4 ocupan en torno a 1,2 GB.
-- Prototipado de chatbots conversacionales: su tag conversational y su tamaño reducido permiten iterar rápidamente en el diseño de diálogos sin coste de API.
-- Pruebas de integración con endpoints compatibles: al estar marcado como endpoints_compatible, sirve para validar pipelines que esperan una API tipo OpenAI antes de migrar a modelos mayores.
-- Generación de texto en entornos con recursos limitados: los quants Q2_K y Q3_K permiten ejecución en CPU con menos de 1,5 GB de RAM, útil para demos en dispositivos modestos.
-- Filtrado y reescritura de textos en inglés: tareas de parafraseo o ajuste de tono en flujos editoriales pequeños.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce variantes que permiten medir el impacto de la cuantización en perplejidad y calidad de salida sobre un mismo modelo base.
+- Asistente de escritura creativa en local: el modelo puede generar relatos, dialogos y textos con estilo natural en ingles, ejecutandose en una GPU de consumo con cuantizaciones Q4_K_M (1,2 GB) o Q5_K_M (1,4 GB), lo que permite iterar sin coste de API.
+- Chatbot conversacional de escritorio: con 1,73B parametros y cuantizacion Q4_K_S, cabe en portatiles con 4-8 GB de VRAM o incluso en CPU, adecuado para asistentes personales offline.
+- Prototipado rapido de aplicaciones de escritura: integrable via llama.cpp u Ollama para validar prompts y flujos conversacionales antes de migrar a modelos mayores.
+- Generacion de contenido en ingles para blogs o redes: su enfasis en estilo human-like lo hace util para borradores que luego se editan manualmente.
+- Despliegue en edge o entornos sin conexion: el archivo Q2_K (0,9 GB) permite ejecucion en dispositivos con recursos muy limitados, aunque con perdida de calidad.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes que permiten medir el impacto de la cuantizacion en perplejidad y calidad de generacion para este modelo concreto.
+- Fine-tuning ligero o adaptacion de estilo: al ser un modelo de 1,7B, es viable aplicar LoRA en una unica GPU de 16-24 GB para especializarlo en dominios concretos en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (según tamaño de archivo): Q2_K ~0,9 GB; Q4_K_M ~1,2 GB; Q6_K ~1,5 GB; Q8_0 ~1,9 GB; f16 ~3,6 GB. Añadir margen para el contexto y el runtime (habitualmente 0,5-1 GB adicionales).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM puede alojar los quants Q4-Q8; una RTX 3060, RTX 4060 o superior ofrece holgura. Para f16 basta con 6 GB. No se requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de tarjetas recientes (GTX 1060 6 GB en adelante) e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama (tras importar el GGUF), LM Studio y servidores compatibles con la API de OpenAI que acepten GGUF. vLLM y TGI no soportan GGUF de forma nativa para este tipo de modelo.
-- Latencia y throughput: no disponibles; al tratarse de un modelo de ~1,7B, se espera una generación fluida en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): ~0,9 GB (Q2_K), ~1,2 GB (Q4_K_M), ~1,5 GB (Q6_K), ~1,9 GB (Q8_0), ~3,6 GB (f16). Anadir aproximadamente 0,5-2 GB adicionales segun longitud de contexto y backend.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para cuantizaciones Q4-Q5; RTX 3060, RTX 4060, RTX 4090 o superiores sobran para este tamano. Tambien viable en CPU con llama.cpp.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 4 GB o mas; incluso en iGPU con cuantizaciones bajas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF (llama-cpp-python, llama-server). La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por tamano (1,7B) y cuantizacion Q4, se espera alta velocidad en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Max-1-phantasma-v3-GGUF | ~1,73B | no disponible | LFM1.0 | GGUF | Enfoque en escritura human-like; solo inglés |
-| Qwen3-30B-A3B-abliterated-GGUF (mradermacher) | 30B totales (MoE) | no disponible | no disponible | GGUF | Mucho mayor; requiere hardware superior |
-| Qwen3.8-9B-Distill-uncensored-heretic (mradermacher) | ~9B | no disponible | no disponible | GGUF | Gama media; más capacidad pero más VRAM |
+| Max-1-phantasma-v3 (este) | ~1,73B | no disponible | lfm1.0 | GGUF (12 cuants) | Escritura human-like, solo ingles |
+| Modelos LFM2/LFM3 base (Liquid AI) | variable (350M-1,2B en LFM2) | no disponible | licencia Liquid | safetensors/GGUF | Familia de referencia; no se confirman equivalencias exactas |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32K | Apache 2.0 | safetensors/GGUF | Multilingue, mas permisivo en licencia |
+| Llama-3.2-1B-Instruct | 1,24B | 128K | Llama 3.2 Community | safetensors/GGUF | Contexto amplio, tool calling |
 
-La comparativa con alternativas directas de ~1,7B orientadas a escritura no está disponible en la información proporcionada; los modelos citados proceden de los resultados de búsqueda y difieren en tamaño y propósito.
+Nota: los datos de los modelos comparables provienen de conocimiento general y no de la informacion proporcionada; la comparativa con LFM2/LFM3 es aproximada porque no se confirma la arquitectura exacta del modelo base.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de inglés; el rendimiento en castellano es incierto y no recomendable para producción multilingüe.
-- No hay información pública sobre sesgos del modelo base; al ser un modelo pequeño y probablemente ajustado, puede reproducir estereotipos presentes en sus datos.
-- Riesgo de alucinación inherente a modelos de esta escala, especialmente en tareas factuales o de razonamiento complejo.
-- Licencia LFM1.0: es necesario revisar sus términos antes de cualquier uso comercial; la etiqueta "other" en Hugging Face indica que no es una licencia estándar permisiva.
-- Los quants estáticos (sin imatrix) pueden degradar más la calidad que los ponderados en tipos bajos como Q2_K o Q3_K_S.
-- Longitud de contexto desconocida: no se puede garantizar el comportamiento en conversaciones largas.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no hay validación comunitaria del rendimiento real.
-- No se documentan capacidades de tool calling ni de agentes; no asumirlas en producción.
+- Solo soporta ingles; no es adecuado para aplicaciones en castellano u otros idiomas.
+- Licencia LFM 1.0: es una licencia "other" con posibles restricciones para uso comercial; es imprescindible revisar los terminos antes de desplegar en produccion.
+- No hay datos publicados de benchmarks, contexto maximo ni calidad tras cuantizacion; el rendimiento real debe validarse empiricamente.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como "lower quality".
+- Riesgo de alucinacion inherente a modelos de 1,7B; no se recomienda para tareas que exijan precision factual sin verificacion.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, por lo que no debe asumirse su soporte.
+- El modelo esta afinado para estilo "human-like", lo que puede introducir sesgos estilisticos o de tono no deseados en contextos tecnicos.
+- La fecha de creacion del repo (2026-12-12) y la ausencia de likes/downloads moderados (2263 descargas, 0 likes) indican un modelo poco contrastado por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Max-1-phantasma-v3-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Max-1-phantasma-v3-GGUF
 - Modelo base: https://huggingface.co/MaximusAILabs/Max-1-phantasma-v3
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Max-1-phantasma-v3-GGUF
-- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- README de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico de perplejidad por tipo de quant (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Perfil GitHub del cuantizador: https://github.com/mradermacher
+- Cuantizaciones i1/imatrix: https://huggingface.co/mradermacher/Max-1-phantasma-v3-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Max-1-phantasma-v3-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa responsable de la cuantizacion: https://www.nethype.de/

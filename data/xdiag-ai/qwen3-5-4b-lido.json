@@ -5,7 +5,7 @@
   "author": "xdiag-ai",
   "url": "https://huggingface.co/xdiag-ai/qwen3.5-4b-lido",
   "created_at": "2026-12-14T11:32:40.000Z",
-  "updated_at": "2026-12-14T11:33:28.000Z",
+  "updated_at": "2026-12-14T11:58:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "XdiagTecnologias/qwen3.5-4b-lido",
+  "renamed_at": "2026-12-15T20:57:52.154Z",
   "benchmarks": [],
   "sources": []
 }

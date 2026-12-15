@@ -5,7 +5,7 @@
   "author": "williamhtan",
   "url": "https://huggingface.co/williamhtan/Inkling-2-Mini-OpenRocket",
   "created_at": "2026-12-14T03:11:26.000Z",
-  "updated_at": "2026-12-14T03:29:24.000Z",
+  "updated_at": "2026-12-14T07:53:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

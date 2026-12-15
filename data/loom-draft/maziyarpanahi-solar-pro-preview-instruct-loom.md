@@ -2,95 +2,106 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje entrenado desde cero, sino un paquete de despliegue en formato Loom para el checkpoint GGUF cuantizado `solar-pro-preview-instruct.Q4_K_M.gguf`, publicado por MaziyarPanahi. El paquete lo genera `loom-next` (el generador, sin LLM en el bucle) y lo publica la cuenta `loom-draft`, con el objetivo de ejecutar el modelo sobre GPUs AMD concretas: el Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la Radeon AI PRO R9700 (gfx1201, 32 GB). Incluye programas `.loom`, un `model.json` con los ficheros fuente fijados por sha256, el tokenizer y la configuración del LLM.
+`loom-draft/MaziyarPanahi-solar-pro-preview-instruct-loom` es un paquete de despliegue para la plataforma AMD Loom (ecosistema ROCm/hrx-system) que empaqueta el checkpoint GGUF `solar-pro-preview-instruct.Q4_K_M.gguf` de MaziyarPanahi, derivado a su vez del modelo Solar Pro Preview Instruct de Upstage. No es un modelo nuevo ni un fine-tuning: es una conversión de formato que traduce un GGUF existente a programas `.loom` y una tarjeta `model.json` mediante la herramienta `loom-port`, sin intervención de ningun LLM en el proceso de generacion.
 
-La relevancia es de infraestructura, no de modelado: ofrece una vía de servir un modelo de la familia Solar Pro en hardware AMD mediante `loom-serve`, con una API compatible con OpenAI (`/v1/chat/completions`). El paquete no modifica los pesos originales; es un artefacto de compilación/empaquetado específico de plataforma.
+El paquete esta pensado para ejecutar inferencia sobre GPUs AMD Strix Halo (APUs con memoria unificada) usando el runtime `hrx-loom`. Su relevancia es acotada pero especifica: permite servir el modelo con una API compatible con OpenAI (`/v1/chat/completions`) en hardware AMD donde las alternativas habituales basadas en CUDA no estan disponibles. El autor advierte que se trata de un runtime en estado de borrador ("draft runtime") y que las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servirlo.
 
-No se dispone de datos sobre arquitectura, número de parámetros, contexto nativo ni composición del entrenamiento del modelo base en la información proporcionada. La model card del paquete solo documenta el preset de servicio: 4.096 tokens de contexto por petición, 4 peticiones concurrentes y 4.096 tokens máximos de salida.
+La informacion disponible sobre el modelo subyacente (arquitectura, parametros, datos de entrenamiento) es muy limitada: la model card solo documenta el empaquetado, los comandos de ejecucion, las metricas de rendimiento frente a llama.cpp y una tabla de caracteristicas del runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Solar Pro Preview; el paquete no la documenta) |
+| Arquitectura | no disponible (modelo subyacente Solar Pro Preview Instruct; arquitectura no documentada en la informacion proporcionada) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.096 tokens por petición (preset del paquete Loom) |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Longitud de contexto | 4.096 tokens por peticion (contexto nativo segun la model card) |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (origen) empaquetado como programas `.loom` + `weights.loom` |
-| Modelo base | MaziyarPanahi/solar-pro-preview-instruct-GGUF |
-| Concurrencia | 4 peticiones simultáneas |
-| Salida máxima | 4.096 tokens (`max_tokens` del preset) |
-| API | OpenAI-compatible `/v1/chat/completions` |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151); AMD Radeon AI PRO R9700 (gfx1201, 32 GB) |
-| Runtime | `hrx-loom[hf]==0.2.0` (`loom-fetch`, `loom-serve`) |
+| Formato de pesos | GGUF empaquetado como programas `.loom` + `model.json` |
 
 ## Arquitectura y entrenamiento
 
-No hay información en la documentación disponible sobre la arquitectura del modelo base (tipo de transformer, atención, número de capas o dimensión oculta), ni sobre el volumen o composición de los datos de entrenamiento, ni sobre si hubo RLHF, DPO u otras etapas de alineamiento. La model card del paquete Loom se limita al artefacto de despliegue.
+No se dispone de informacion sobre la arquitectura interna del modelo subyacente (Solar Pro Preview Instruct) en la documentacion proporcionada: no se detalla si es un transformer denso o MoE, ni el numero de capas, cabezas de atencion o dimensiones ocultas. Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Lo que sí está documentado es el proceso de generación del paquete: `loom-next` produce programas `.loom` (kernels y grafo de ejecución) a partir del GGUF sin modificar el checkpoint, y `loom-fetch` verifica por sha256 los ficheros fuente fijados en `model.json.lock`. El servicio se lanza con `loom-serve` usando `--pool_backing=fixed` (pool de memoria reservado por adelantado) y `--parameter_mode=preload` (carga de pesos en host), con `completion_spin_ns=4294967295` para espera activa de las finalizaciones de GPU. No se documentan innovaciones de decodificación especulativa: la tabla de características marca "speculative decoding" como no aplicable.
+Lo que si documenta la model card es el proceso de conversion: `loom-port` (commit `40c6eb6cf9`) genera los programas `.loom` a partir del GGUF original sin modificar los pesos, compilado contra ROCm/hrx-system (`4804a0259e`) con backports del runtime. El paquete expone una API estilo OpenAI, con un maximo de 4.096 tokens de salida (`max_tokens` del preset) y una sola peticion concurrente. No incluye cabeza MTP ni drafter, por lo que la decodificacion especulativa no esta soportada.
 
 ## Capacidades
 
-- Generación de texto conversacional vía API compatible con OpenAI (`/v1/chat/completions`), con formato de mensajes `role`/`content`.
-- Servicio multi-petición: hasta 4 peticiones concurrentes según el preset.
-- Ventana de 4.096 tokens por petición y hasta 4.096 tokens de salida.
-- Tool calling: no aplicable según la model card del paquete.
-- Razonamiento / thinking mode: no aplicable.
-- Reasoning effort: no aplicable.
-- Decodificación especulativa: no aplicable.
+- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 4.096 tokens por peticion.
+- Concurrencia de 1 peticion simultanea.
+- Maximo de 4.096 tokens de salida configurado en el preset.
+- Tool calling / function calling: no aplicable segun la tabla de caracteristicas.
+- Razonamiento o modo thinking: no aplicable.
 - Entrada de imagen: no aplicable.
 - Entrada o salida de audio: no aplicable.
-- Muestreo (temperature, top_k, seed): estado "no determinado" en la tabla de características.
-- Capacidades multilingües: no disponibles en la documentación del paquete.
+- Decodificacion especulativa: no aplicable (sin cabeza MTP ni drafter publicado para este modelo exacto).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio local de chat sobre Strix Halo: desplegar un endpoint compatible con OpenAI en un equipo con Ryzen AI Max+ 395 para asistentes internos o pruebas de integración, usando `loom-fetch` y `loom-serve` con el preset documentado.
-- Inferencia en estación de trabajo con R9700: ejecutar el modelo en una GPU de 32 GB para tareas de generación de texto en local, sin depender de servicios en la nube, con la API HTTP en `127.0.0.1:8080`.
-- Evaluación de la pila Loom frente a llama.cpp: el paquete define puertas de corrección (`golden`, `compare`, `logits`, `sampling`, `consistency`) que permiten comparar token a token la salida con la referencia de llama.cpp sobre el mismo GGUF.
-- Pruebas de integración de aplicaciones con cliente OpenAI: al exponer `/v1/chat/completions`, se puede apuntar un SDK oficial a `http://127.0.0.1:8080` y validar flujos de chat sin cambiar el código de la aplicación.
-- Despliegue en entornos con requisitos de licencia permisiva: el paquete declara licencia MIT, lo que facilita su incorporación en pipelines internos y distribución de artefactos.
-- Prototipado de asistentes conversacionales de contexto corto: con 4.096 tokens por petición y 4.096 de salida, encaja en tareas de resumen, reescritura o respuesta a preguntas sobre documentos breves.
-- Validación de concurrencia: la puerta `consistency` está pensada para comprobar que 4 peticiones simultáneas producen la misma salida que ejecutadas por separado, útil antes de poner el servicio detrás de un balanceador.
+- **Asistente conversacional local en APUs AMD Strix Halo**: el paquete permite levantar un endpoint compatible con OpenAI en una APU con memoria unificada, suficiente para prototipos y asistentes personales con contexto de 4.096 tokens.
+- **Evaluacion de la plataforma Loom frente a llama.cpp**: el autor publica un benchmark reproducible contra llama.cpp ROCm `b1408` con el mismo GGUF y las mismas peticiones, util para decidir que motor usar en un despliegue AMD.
+- **Integracion en pipelines con Lemonade**: el comando `lemonade pull` descarga el paquete directamente, lo que facilita incorporarlo a flujos de despliegue gestionados por Lemonade una vez que el runtime compatible este publicado.
+- **Prototipado de aplicaciones con API OpenAI-compatible**: el endpoint `/v1/chat/completions` permite reutilizar clientes y SDK existentes sin cambios de codigo, con la limitacion de una sola peticion concurrente.
+- **Inferencia en entornos ROCm sin CUDA**: para equipos con GPU AMD donde no hay soporte de CUDA, este paquete ofrece una ruta de ejecucion del GGUF Q4_K_M con `loom-serve`.
+- **Investigacion sobre runtimes de inferencia**: el paquete incluye metricas detalladas de prefill y decode, metodologia y enlaces a la ejecucion de CI que las genero, util como caso de estudio de portabilidad de GGUF a un runtime nuevo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados de rendimiento frente a llama.cpp "no se han vuelto a medir" tanto para Strix Halo (gfx1151) como para Radeon AI PRO R9700 (gfx1201, 32 GB). Todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured", es decir, sin evidencia registrada.
+La model card publica comparativas de rendimiento frente a llama.cpp ROCm `b1408` en AMD DevLab Dispatch Strix Halo a 85 W de limite de potencia. Valores medianos de 3 sesiones:
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 14,5 | -10 % |
+| Decode tok/s, contexto 2k | 14,7 | -3 % |
+| Decode tok/s, contexto 32k | n/a | n/a |
+| Prefill tok/s, documento 1k | 250,1 | -45 % |
+| Prefill tok/s, documento 2k | 222,4 | -50 % |
+| Prefill tok/s, documento 8k | n/a | n/a |
+| Prefill tok/s, documento 16k | n/a | n/a |
+| Prefill tok/s, documento 32k | n/a | n/a |
+| 4 streams, decode agregado tok/s | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | n/a | n/a |
+
+Las filas marcadas como n/a corresponden a contextos superiores al contexto nativo de 4.096 tokens del modelo. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU objetivo documentadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
-- VRAM estimada: no disponible. El paquete usa `--pool_backing=fixed`, que reserva el pool de memoria del preset por adelantado, pero la documentación no publica el tamaño de dicho pool.
-- Cabe en GPU de consumo: no confirmado; solo se listan las dos plataformas AMD anteriores.
-- Despliegue: `pipx install "hrx-loom[hf]==0.2.0"`, `loom-fetch` para materializar el paquete y `loom-serve` para servir. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: no disponibles; las mediciones del paquete no se han vuelto a realizar.
-- Concurrencia máxima configurada: 4 peticiones simultáneas.
+- **GPU objetivo**: AMD Strix Halo (APU con memoria unificada), medido en runners AMD DevLab Dispatch con limite de potencia de 85 W.
+- **VRAM estimada**: no disponible; el paquete esta orientado a memoria unificada de APU, no a GPU discreta con VRAM separada.
+- **GPU recomendadas**: AMD Strix Halo. No hay datos para A100, H100 ni RTX 4090.
+- **Consumer GPU**: no hay informacion sobre compatibilidad con GPUs de consumo NVIDIA o AMD discretas.
+- **Despliegue**: `loom-serve` desde `hrx-loom[hf]==0.3.0`, o `lemonade pull` con Lemonade. El runtime publicado (hrx-loom 0.3.0) no puede servir estos programas todavia: hay que compilar `loom-serve` desde el commit `40c6eb6cf9` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
+- **Opciones de servidor**: `--device=amdgpu://?completion_spin_ns=4294967295` (espera activa de finalizaciones GPU, consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva el pool de memoria por adelantado).
+- **Throughput medido**: 14,5 tok/s de decode en prompt corto y 250,1 tok/s de prefill con documento de 1k tokens, en Strix Halo a 85 W.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de parámetros, contexto nativo ni rendimiento del modelo base, y las búsquedas web realizadas no devuelven documentación técnica del modelo (los resultados corresponden a servicios de grabación de pantalla y a una marca de ropa homónimas). Sin esos datos no es posible establecer una comparación rigurosa con alternativas.
+No se dispone de datos de modelos comparables en la informacion proporcionada. La unica comparativa publicada es frente a llama.cpp ROCm `b1408` ejecutando el mismo GGUF, recogida en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un artefacto de despliegue, no un modelo: no aporta pesos nuevos ni mejoras de entrenamiento; hereda todas las limitaciones del checkpoint `solar-pro-preview-instruct` de MaziyarPanahi.
-- Contexto efectivo limitado a 4.096 tokens por petición en el preset, muy por debajo de lo habitual en modelos recientes; no apto para documentos largos o conversaciones extensas.
-- Sin tool calling, sin modo de razonamiento, sin visión y sin audio según la tabla de características del paquete.
-- Estado de muestreo "no determinado": no hay garantía documentada sobre el comportamiento de `temperature`, `top_k` y `seed`.
-- Ninguna puerta de corrección tiene resultados registrados; no hay evidencia publicada de que la salida coincida con la referencia de llama.cpp.
-- Sin mediciones de rendimiento: no se puede estimar latencia ni throughput a partir de la documentación.
-- Plataformas muy específicas (gfx1151 y gfx1201); no se documenta funcionamiento en otras GPUs AMD ni en NVIDIA.
-- Riesgo de alucinación y sesgos del modelo base: no evaluados ni documentados en esta ficha por falta de información.
-- Licencia MIT declarada por el paquete; conviene verificar por separado la licencia del checkpoint GGUF original antes de uso comercial.
-- El paquete fija versiones concretas (`hrx-loom==0.2.0`) y verifica sha256 de los ficheros fuente; cualquier actualización del modelo base requiere regenerar el paquete.
+- **Runtime en estado de borrador**: los programas se generaron con loom-port `40c6eb6cf9` contra ROCm/hrx-system `4804a0259e` con backports; las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlos todavia.
+- **Correctitud no verificada**: las puertas `kernel_tests`, `golden` y `compare` figuran como "no evidence" en la model card; no hay evidencia de que la salida coincida token a token con la referencia de llama.cpp.
+- **Contexto limitado a 4.096 tokens**: los documentos de 8k, 16k y 32k no son aplicables y no se pudieron medir.
+- **Sin soporte de tool calling, razonamiento, vision, audio ni decodificacion especulativa** segun la tabla de caracteristicas.
+- **Muestreo no determinado**: la fila de sampling figura como "not determined".
+- **Concurrencia de 1 peticion**: no apto para cargas con multiples usuarios simultaneos sin escalado horizontal.
+- **Rendimiento inferior a llama.cpp en prefill**: entre un 45 % y un 50 % por debajo en documentos de 1k y 2k tokens.
+- **Licencia MIT**: permite uso comercial, pero la informacion sobre el modelo subyacente (Solar Pro Preview Instruct) y sus terminos propios no esta disponible en la documentacion proporcionada.
+- **Sesgos y alucinaciones**: no hay informacion publicada en la model card; al tratarse de un modelo de lenguaje, cabe esperar alucinaciones y sesgos no caracterizados.
+- **Idiomas**: no se especifican los idiomas soportados.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/loom-draft/MaziyarPanahi-solar-pro-preview-instruct-loom
-- Modelo base (GGUF): https://huggingface.co/MaziyarPanahi/solar-pro-preview-instruct-GGUF
-- Generador loom-next: https://github.com/loom-fun/loom-next
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/MaziyarPanahi-solar-pro-preview-instruct-loom
+- GGUF base: https://huggingface.co/MaziyarPanahi/solar-pro-preview-instruct-GGUF
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Herramienta loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade Server: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de CI con el benchmark: https://github.com/loom-fun/loom-port/actions/runs/49548897825

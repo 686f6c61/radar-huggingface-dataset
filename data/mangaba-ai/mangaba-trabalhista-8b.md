@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Mangaba Trabalhista 8B es un adaptador LoRA desarrollado por Mangaba AI sobre el modelo base Qwen3-8B, especializado en derecho laboral brasileño. El modelo responde en portugués de Brasil a preguntas sobre la Consolidación de las Leyes del Trabajo (CLT), la Ley 6.019/1974 (trabajo temporal y tercerización) y la Ley del FGTS (Ley 8.036/1990), citando el artículo y la norma exacta a partir de fragmentos recuperados mediante un sistema de búsqueda (RAG).
+Mangaba Trabalhista 8B es un adaptador LoRA en portugués brasileño especializado en derecho laboral brasileño, desarrollado por Mangaba AI sobre el modelo base Qwen/Qwen3-8B (y en su versión v5 sobre Qwen3.5-9B). El modelo está orientado a profesionales de recursos humanos, departamento personal y abogados laborales, y responde citando artículo y norma a partir de fragmentos recuperados mediante búsqueda (RAG) sobre el texto vigente de la CLT, la Lei 6.019/1974 y la Lei do FGTS.
 
-El adaptador no es un modelo autónomo: funciona como una pieza de un pipeline de recuperación aumentada, en el que un corpus de artículos con embeddings bge-m3 proporciona los fragmentos que acompañan a cada pregunta. Su relevancia radica en que demuestra cómo un ajuste fino pequeño (0,4 GB de pesos LoRA) sobre un modelo de 8B puede elevar la precisión en un dominio jurídico concreto, pasando de un 0 % de respuestas correctas sin búsqueda a un 78 % con búsqueda y adaptador.
+El adaptador se entrenó con preguntas acompañadas de fragmentos recuperados por búsqueda, de modo que aprende a responder a partir de los pasajes y a citar la etiqueta exacta del artículo. La evaluación publicada por el autor, con 60 preguntas fuera de entrenamiento y un juez externo (Mangaba Titan 122B), reporta una tasa de respuesta correcta del 78% en la versión inicial y del 90% en la v5, frente al 45% y 63% de los modelos base con la misma búsqueda.
 
-La arquitectura subyacente es la de Qwen3-8B (transformer denso, licencia Apache-2.0), y el adaptador se distribuye con licencia Apache-2.0, aunque el acceso a los archivos está controlado mediante un formulario de registro (gated). El modelo está pensado para profesionales de recursos humanos, departamento personal y abogados laboralistas.
+Es relevante ahora porque muestra un patrón de adaptación vertical de bajo coste (LoRA sobre modelos abiertos de 8-9B) para dominios regulados, con acceso restringido mediante solicitud y licencia Apache-2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-8B) + adaptador LoRA |
-| Parametros totales | 8B (modelo base); adaptador LoRA de rango 32 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | Portugues de Brasil (pt-BR) |
-| Licencia | Apache-2.0 (adaptador y modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3-8B (v5 sobre Qwen3.5-9B) |
+| Parametros totales | No disponible (adaptador de 0,6 GB; el modelo base Qwen3-8B tiene ~8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (depende del modelo base) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Portugués (pt, pt-br) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); librería peft |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=32, α=64) aplicado sobre todas las proyecciones lineales del Qwen3-8B. El entrenamiento se realizó en dos etapas: la primera, durante 3 épocas, con preguntas y respuestas generadas por artículo y recuperación del texto de cada artículo por su número; la segunda, durante 1 época, con la pregunta acompañada de fragmentos recuperados (el dispositivo correcto mezclado con fragmentos similares), enseñando al modelo a responder a partir de los fragmentos y a citar la etiqueta exacta. El entrenamiento se llevó a cabo en 2× NVIDIA L40S en servidores de Mangaba AI en Brasil.
+El modelo es un adaptador LoRA sobre Qwen3-8B (v5 sobre Qwen3.5-9B). El entrenamiento de la versión inicial se dividió en dos etapas: la primera con LoRA r=32/α=64 en todas las proyecciones lineales, 3 épocas, con preguntas y respuestas generadas por artículo y recuperación del texto de cada artículo por su número; la segunda con 1 época adicional usando la pregunta acompañada de fragmentos recuperados (el dispositivo correcto mezclado con fragmentos parecidos), para enseñar al modelo a responder a partir de los pasajes y citar la etiqueta exacta.
 
-La base de conocimiento cubre el texto vigente del Planalto (recopilado el 19/10/2026) de la CLT (Decreto-Lei 5.452/1943), la Ley 6.019/1974 y la Ley 8.036/1990 (FGTS). El sistema de búsqueda utiliza embeddings bge-m3 y bge-reranker-v2-m3 de BAAI. El corpus de artículos y embeddings se distribuye en la carpeta `busca/corpus/` del repositorio.
+La versión v5 se entrenó con LoRA r=32/α=64 en las proyecciones de atención y MLP de la torre de lenguaje, 2 épocas y aproximadamente 4.000 ejemplos con fragmentos recuperados, en GPUs de Mangaba en Brasil. El entrenamiento de la versión inicial se realizó en 2× NVIDIA L40S. La búsqueda asociada utiliza el corpus de artículos y embeddings bge-m3, con bge-reranker-v2-m3 de BAAI. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset.
 
 ## Capacidades
 
-- Generación de texto conversacional en portugués de Brasil orientada a consultas de derecho laboral.
-- Respuesta fundamentada en fragmentos recuperados (RAG), citando artículo y norma exacta.
-- Citación del dispositivo legal correcto a partir de un fragmento recuperado.
-- Capacidad de razonamiento jurídico limitada al dominio cubierto (CLT, Ley 6.019/1974, Ley del FGTS).
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingües: limitadas al portugués de Brasil.
-- Modo thinking: el uso recomendado desactiva el modo thinking mediante `chat_template_kwargs={"enable_thinking": false}`.
+- Generación de texto conversacional en portugués brasileño.
+- Respuesta especializada en derecho laboral brasileño: CLT (Decreto-Lei 5.452/1943), Lei 6.019/1974 (trabajo temporal y tercerización) y Lei do FGTS (Lei 8.036/1990).
+- Respuesta basada en recuperación (RAG): el modelo responde a partir de los fragmentos recuperados y cita el artículo y la norma.
+- Citación de artículo y norma con etiqueta exacta.
+- Capacidad de razonamiento y generación de código heredada del modelo base Qwen3-8B (no evaluada específicamente en la model card).
+- No se documenta soporte de tool calling, function calling ni modo agente específico para este adaptador.
+- No se documenta capacidad de visión, audio ni modo thinking específico; la model card indica usar `enable_thinking: false` en el chat template.
 
 ## Casos de uso
 
-- Consulta de derechos laborales por parte de departamentos de personal: el modelo responde preguntas sobre vacaciones, jornada, rescisión o FGTS citando el artículo de la CLT correspondiente, siempre que el pipeline de búsqueda recupere el fragmento adecuado.
-- Asistencia a abogados laboralistas en la fase de investigación: dado un supuesto de hecho, el sistema recupera los artículos aplicables y el adaptador redacta una respuesta fundamentada que el profesional puede revisar y citar.
-- Atención al empleado en portales de RR. HH.: integrado en un chatbot con RAG sobre la normativa interna y la CLT, permite resolver dudas frecuentes con referencia normativa explícita.
-- Formación y onboarding de equipos de departamento personal: el modelo puede generar explicaciones didácticas de cada artículo a partir del texto recuperado, sirviendo como material de apoyo.
-- Verificación de citas normativas: el adaptador puede comprobar si un artículo citado por un usuario corresponde a la norma correcta, comparando con el fragmento recuperado.
-- Generación de borradores de comunicaciones laborales: con el fragmento normativo como contexto, el modelo redacta avisos o respuestas formales citando la base legal.
-- Evaluación comparativa de sistemas RAG jurídicos: el modelo sirve como referencia para medir la mejora que aporta un adaptador de dominio frente al modelo base con la misma búsqueda.
+- Atención a profesionales de RRHH: el modelo responde consultas sobre derechos y obligaciones laborales citando el artículo de la CLT correspondiente, siempre que la búsqueda recupere el fragmento correcto.
+- Asistencia a abogados laborales: apoyo en la localización y cita de normas (CLT, Lei 6.019/1974, Lei do FGTS) durante la preparación de escritos, con trazabilidad al artículo citado.
+- Departamento personal: consultas sobre tercerización, trabajo temporal y FGTS, integradas en un pipeline RAG con el corpus `busca/corpus/` del repositorio.
+- Sistemas de preguntas y respuestas sobre legislación laboral: construcción de un asistente RAG en portugués brasileño sobre el texto vigente de las normas cubiertas.
+- Formación y enseñanza: material de apoyo para estudiantes de derecho laboral con respuestas citadas y verificables contra el texto legal.
+- Evaluación de pipelines RAG: el adaptador sirve como referencia para medir el impacto del ajuste supervisado con fragmentos recuperados frente al modelo base con la misma búsqueda.
+- Uso interno en empresas: consultas internas de cumplimiento laboral, sujetas a la solicitud de acceso y a la advertencia de que no sustituye un parecer profesional.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 60 preguntas fuera del conjunto de entrenamiento, con juicio automático mediante Mangaba Titan 122B:
+Evaluación de la versión inicial (60 preguntas fuera de entrenamiento; juez: Mangaba Titan 122B):
 
 | Métrica | Qwen3-8B sin búsqueda | Qwen3-8B + búsqueda | Mangaba Trabalhista 8B + búsqueda |
 |---|---|---|---|
-| Respuesta correcta (nota 5 de contenido) | 0 % | 45 % | 78 % |
-| Correcta y con el artículo exacto | 0 % | 40 % | 80 % |
-| Cita el artículo correcto | 0 % | 90 % | 93 % |
-| Cita la norma correcta | 5 % | 100 % | 100 % |
-| Nota media de contenido (1–5) | 1,03 | 3,33 | 4,30 |
+| Respuesta correcta (nota 5 de contenido) | 0% | 45% | 78% |
+| Correcta y con el artículo exacto | 0% | 40% | 80% |
+| Cita el artículo correcto | 0% | 90% | 93% |
+| Cita la norma correcta | 5% | 100% | 100% |
+| Nota media de contenido (1-5) | 1,03 | 3,33 | 4,30 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Evaluación de la versión v5 (mismas 60 preguntas fuera de entrenamiento, misma búsqueda, juez Mangaba Titan; respuesta correcta = nota de contenido 4 o 5):
+
+| Métrica | Base 9B + búsqueda | Mangaba Trabalhista 8B + búsqueda | Mangaba Trabalhista v5 + búsqueda |
+|---|---|---|---|
+| Respuesta correcta | 63% | 80% | 90% |
+| Cita el artículo correcto | 97% | 93% | 95% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA ocupa aproximadamente 0,4 GB; el modelo base Qwen3-8B requiere alrededor de 16 GB en FP16 y unos 6-8 GB en cuantización de 4 bits (estimación orientativa, no confirmada en la información proporcionada).
-- GPU recomendadas: el autor documenta el uso con vLLM en GPU; el entrenamiento se realizó en 2× NVIDIA L40S.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) en FP16 y en GPUs de 8-12 GB con cuantización, aunque no se confirma en la información proporcionada.
-- Opciones de despliegue: vLLM con soporte LoRA (`vllm serve Qwen/Qwen3-8B --enable-lora --max-lora-rank 32 --lora-modules trabalhista=mangaba-ai/Mangaba-Trabalhista-8B`), con `chat_template_kwargs={"enable_thinking": false}`. Otras opciones (llama.cpp, Ollama, TGI) no están documentadas para este adaptador.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- El adaptador LoRA ocupa 0,6 GB en el repositorio; el modelo base Qwen3-8B (o Qwen3.5-9B en v5) requiere VRAM adicional según cuantización.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende de la cuantización del modelo base.
+- GPU recomendadas: el entrenamiento se realizó en 2× NVIDIA L40S; para inferencia se propone `vllm serve` con `--enable-lora --max-lora-rank 32`, lo que requiere una GPU compatible con vLLM.
+- No se confirma si cabe en GPU de consumo (RTX 4090 y similares); no disponible.
+- Opciones de despliegue: vLLM con soporte LoRA (`vllm serve Qwen/Qwen3-8B --enable-lora --max-lora-rank 32 --lora-modules trabalhista=mangaba-ai/Mangaba-Trabalhista-8B`), con `chat_template_kwargs={"enable_thinking": false}`. Para la v5: `vllm serve Qwen/Qwen3.5-9B --enable-lora --max-lora-rank 32 --lora-modules trabalhista=./v5`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dominio | Licencia | Acceso |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba Trabalhista 8B | 8B (LoRA r=32) | no disponible | Derecho laboral brasileño (RAG) | Apache-2.0 | Gated (formulario) |
-| Qwen3-8B (base) | 8B | no disponible | Generalista | Apache-2.0 | Abierto |
-| Modelos jurídicos brasileños especializados | no disponible | no disponible | Jurídico general | no disponible | no disponible |
+| Mangaba Trabalhista 8B | LoRA sobre Qwen3-8B (~8B base) | No disponible | 78% respuesta correcta con búsqueda (v5: 90%) | Apache-2.0 | Acceso restringido con solicitud |
+| Qwen3-8B (base) | ~8B | No disponible | 45% respuesta correcta con búsqueda (base 9B: 63%) | Apache-2.0 | Público |
+| Qwen3.5-9B (base v5) | ~9B | No disponible | 63% respuesta correcta con búsqueda | Apache-2.0 | Público |
 
-La comparación directa con otros adaptadores jurídicos brasileños no está disponible en la información proporcionada. Frente a su modelo base, la mejora documentada es sustancial: del 45 % al 78 % en respuestas correctas con la misma búsqueda.
+No se dispone de datos de otros modelos especializados en derecho laboral brasileño para comparar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin el fragmento correcto en la búsqueda, la calidad cae drásticamente; el modelo depende del pipeline RAG.
-- Las normas infralegales y la jurisprudencia no forman parte de la base de conocimiento.
-- No sustituye el parecer de un profesional cualificado; el propio autor lo advierte.
-- El acceso a los archivos está restringido mediante formulario (gated), lo que limita la reproducibilidad inmediata.
-- El modelo solo responde en portugués de Brasil; no se documenta soporte multilingüe.
-- Riesgo de alucinación en citas normativas cuando el fragmento recuperado no es el adecuado.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero la titularidad del ajuste se atribuye a Mangaba AI (registrada a nombre de su fundador hasta la constitución de la empresa).
-- No se documentan restricciones adicionales de uso comercial más allá de la licencia Apache-2.0.
+- Sin el fragmento correcto en la búsqueda, la calidad cae mucho; el modelo depende críticamente del pipeline RAG.
+- Las normas infralegales y la jurisprudencia no forman parte de la base de búsqueda.
+- El modelo no sustituye un parecer profesional; la propia model card lo advierte.
+- El acceso está restringido: requiere registro (nombre, empresa, cargo, correo, WhatsApp, país, uso pretendido) y aprobación del equipo de Mangaba AI.
+- El modelo está entrenado y evaluado únicamente en portugués brasileño; no se documenta soporte multilingüe.
+- Las evaluaciones provienen del propio autor y usan un juez propio (Mangaba Titan 122B), con 60 preguntas; no hay evaluación independiente publicada.
+- La titularidad del ajuste y los pesos corresponde a Mangaba AI (en constitución, registrada a nombre del fundador Dheiver Santos); el modelo base mantiene la licencia Apache-2.0 de sus autores.
+- No se documentan sesgos conocidos ni tasas de alucinación fuera del conjunto de evaluación.
+- El modelo base recomendado cambia entre versiones (Qwen3-8B para la versión raíz y Qwen3.5-9B para la v5), lo que exige atención al desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Trabalhista-8B
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Sitio del autor: https://mangaba.ia.br
-- Paper, blog o repositorio adicional: no disponible en la información proporcionada.
+- Model card base Qwen/Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Sitio de Mangaba AI: https://mangaba.ia.br
+- Corpus de búsqueda y embeddings: carpeta `busca/corpus/` del repositorio (bge-m3 y bge-reranker-v2-m3 de BAAI)

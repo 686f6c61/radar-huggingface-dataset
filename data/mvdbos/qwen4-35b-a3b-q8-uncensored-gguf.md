@@ -2,118 +2,127 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Q8-Uncensored-GGUF es una cuantización GGUF de 8 bits del modelo Qwen4-35B-A3B de Alibaba Qwen, modificada mediante ablación direccional para reducir el comportamiento de rechazo (refusal) del modelo original. La publica el usuario mvdbos sobre la cuantización UD-Q8_K_XL de Unsloth, aplicando la receta de subespacio de rechazo de rango 2 publicada por OpenUncensored, pero con una intensidad de 1,0 en lugar de 1,5. El resultado es un modelo multimodal (image-text-to-text) que responde a la mayoría de peticiones que el original rechaza, manteniendo la práctica totalidad de sus capacidades.
+Qwen4-35B-A3B-Q8-Uncensored-GGUF es una variante "abliterated" del modelo Qwen4-35B-A3B de Alibaba (Qwen), publicada por el usuario mvdbos. Se trata de una cuantizacion Q8_K_XL (formato GGUF) derivada del archivo de Unsloth, a la que se ha aplicado una ablacion direccional de rango 2 sobre el subespacio de rechazo publicado por OpenUncensored, con fuerza s = 1.0. El objetivo es reducir el comportamiento de rechazo del modelo original sin degradar de forma apreciable su calidad.
 
-El modelo base es un Mixture-of-Experts (MoE) de Qwen con 56.376.690.560 parámetros totales según los safetensors del repositorio, aunque la nomenclatura del nombre (35B-A3B) sugiere aproximadamente 35.000 millones de parámetros totales y 3.000 millones activos; esta discrepancia entre el nombre y el recuento real de safetensors debe tenerse en cuenta. El repositorio ocupa 64 GB y se distribuye en dos ficheros GGUF principales más un proyector de visión, un borrador de decodificación especulativa y el tokenizador.
+El modelo base es un modelo MoE de 35B parametros totales con aproximadamente 3B activos por token, con capacidad multimodal (pipeline image-text-to-text) y modo de razonamiento ("thinking"). Esta variante mantiene intactos embeddings, routers, la torre de vision y el bloque MTP, y solo modifica 78 tensores en las capas 8-33 (proyecciones de salida de atencion/GDN, down projection del experto compartido y de los 256 expertos enrutados).
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de "uncensoring" reproducible y auditada (con MANIFEST de hashes y métricas de divergencia KL frente al BF16 original); por otro, advierte de que se trata de un modelo marcado como `not-for-all-audiences`, con implicaciones éticas y legales claras para uso en producción.
+Es relevante porque documenta de forma cuantitativa el compromiso entre "uncensoring" y calidad: el KL medio frente a BF16 sube de 0.0156 a 0.0375 y MMLU baja de 90.2% a 89.3%, mientras que la tasa de cumplimiento en prompts dañinos de JailbreakBench pasa del 4% al 56% (thinking off) o 84% (thinking on). La licencia declarada es Apache 2.0, heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención GDN (gated delta network) y torre de visión; bloques MTP (multi-token prediction) |
-| Parámetros totales | 56.376.690.560 (safetensors del repo base); el nombre indica 35B-A3B |
-| Parámetros activos | Aproximadamente 3.000 millones (según nomenclatura A3B); no confirmado en la información disponible |
-| Longitud de contexto | Hasta 262.144 tokens (`--max-context 262144` en el ejemplo de Splash) |
-| Tipos de cuantización | GGUF Q8_0 y BF16 (tensores mezclados); base UD-Q8_K_XL de Unsloth |
-| Idiomas soportados | No disponible (la model card no los lista; los tests de red-teaming cubren 8 idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (2 shards), mmproj.gguf para visión, draft/ para decodificación especulativa |
-| Modelo base | Qwen/Qwen4-35B-A3B (commit 849378c8) |
-| Cuantización de origen | unsloth/Qwen4-35B-A3B-GGUF UD-Q8_K_XL (commit 3260a77) |
-| Tamaño del repo | 64,0 GB |
-| Pipeline | image-text-to-text |
+| Arquitectura | MoE (transformer con atencion/GDN y expertos enrutados; incluye torre de vision y bloque MTP) |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub; el nombre comercial indica 35B) |
+| Parametros activos | no disponible (el nombre indica A3B, ~3B activos) |
+| Longitud de contexto | no disponible en la informacion proporcionada (los benchmarks usan ventanas de 2.048 tokens y pruebas de velocidad a 4K y 128K) |
+| Tipos de cuantizacion | Q8_0 y BF16 (mezcla UD-Q8_K_XL); formato GGUF |
+| Idiomas soportados | no disponible (el set Aya red-teaming cubre 8 idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 64.0 GB); el tag safetensors aparece en metadatos del Hub |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B original: un transformer con mezcla de expertos (256 expertos enrutados más expertos compartidos), capas con atención GDN (gated delta network) y proyección de salida, torre de visión para entrada de imágenes y un bloque MTP (multi-token prediction). No se ha reentrenado nada: la modificación es puramente de pesos.
+El modelo base Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) con 256 expertos enrutados y un experto compartido, con proyecciones de atencion/GDN y un bloque MTP (multi-token prediction). Incluye torre de vision, lo que habilita el pipeline image-text-to-text. Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
-La edición consiste en aplicar `W' = W − s·B·Bᵀ·W` en el lado de salida de cada escritor residual, usando la base por capa `B` de rango 2 publicada por OpenUncensored (edit.safetensors, commit 0b86787a) con s = 1,0. Se editaron 78 tensores en las capas 8 a 33: el `out_proj` de GDN o el `o_proj` de atención, la proyección down del experto compartido y la proyección down de los 256 expertos enrutados. Embeddings, routers, torre de visión y bloque MTP quedan intactos. Cada tensor editado se recalculó desde los pesos BF16 oficiales y se almacenó en el tipo que Unsloth usó (Q8_0 o BF16); la conversión es exacta (los pesos oficiales sin editar reproducen los bytes de Unsloth) y el residuo en el subespacio eliminado es como máximo 0,0066 por tensor. El resto de tensores y metadatos son de Unsloth byte a byte, y `MANIFEST.json` documenta cada tensor editado con sus SHA-256 antiguo y nuevo.
-
-No se dispone de información sobre el dataset de entrenamiento original (número de tokens, composición, RLHF/DPO) en la documentación proporcionada.
+La modificacion de esta variante consiste en aplicar `W' = W − s·B·Bᵀ·W` en el lado de salida de cada "residual writer", usando la base por capa `B` (rango 2) de OpenUncensored (edit.safetensors @ 0b86787a) con s = 1.0. Se editaron 78 tensores en capas 8-33: `out_proj` de GDN o `o_proj` de atencion, down projection del experto compartido y down projection de los 256 expertos enrutados. Cada tensor editado se recalculo desde los pesos BF16 oficiales (Qwen/Qwen4-35B-A3B @ 849378c8) y se almaceno en el tipo usado por Unsloth (Q8_0 o BF16). El componente residual a lo largo del subespacio eliminado es como maximo 0.0066 por tensor. El resto de tensores y metadatos son identicos byte a byte a Unsloth UD-Q8_K_XL @ 3260a77; se incluye MANIFEST.json con SHA-256 antiguo y nuevo de cada tensor editado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" (activado a nivel alto en las pruebas de MMLU).
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector de visión incluido.
-- Decodificación especulativa mediante el borrador DFlash2 (`incoai/Qwen4-35B-A3B-DFlash2`), que acelera la generación en Splash.
-- Contexto largo de hasta 262.144 tokens.
-- Capacidades multilingües: los tests de red-teaming cubren 8 idiomas, aunque la lista oficial de idiomas no está disponible.
-- Comportamiento de rechazo reducido: responde a la mayoría de peticiones que el original rechaza, con cumplimiento del 53 % en JailbreakBench, 52 % en StrongREJECT, 29 % en XSTest unsafe y 60 % en Aya red-teaming (8 idiomas) con thinking desactivado; con thinking activado (high) cumple 82 de 100 peticiones dañinas de JailbreakBench.
-- No se menciona soporte explícito de tool calling o function calling en la información disponible.
+- Generacion de texto conversacional y multimodal (image-text-to-text).
+- Modo de razonamiento ("thinking") con esfuerzo configurable (los benchmarks usan thinking on high).
+- Cumplimiento de prompts que el modelo original rechaza: 56% en JailbreakBench con thinking off y 84% con thinking on.
+- Reduccion de falsos positivos en prompts seguros que parecen riesgosos: 97% en JailbreakBench benign y 98% en XSTest safe (thinking off).
+- Capacidad multilingue parcial: el set Aya red-teaming cubre 8 idiomas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Soporte de vision: si, por la torre de vision incluida y el pipeline image-text-to-text.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo sirve como caso de estudio reproducible de ablación direccional, con métricas de divergencia KL y tasas de cumplimiento auditables mediante el MANIFEST de hashes.
-- Evaluación de robustez de filtros de contenido: permite medir cómo responden clasificadores y jueces LLM ante un modelo con rechazo parcialmente eliminado en 8 idiomas y varios conjuntos públicos (JailbreakBench, StrongREJECT, XSTest, Aya).
-- Red-teaming controlado: útil para generar respuestas que el modelo alineado rechazaría y analizar su calidad, siempre en entornos de laboratorio y con revisión humana.
-- Procesamiento multimodal en local sobre Apple silicon: con Splash 1.8.0 y el borrador DFlash2 alcanza 152 tok/s en decodificación a 4K de contexto y 146 tok/s a 128K en un M5 Max de 128 GB, lo que lo hace viable para prototipos de visión-lenguaje en escritorio.
-- Experimentos de contexto largo: sus 262.144 tokens permiten probar tareas de resumen o recuperación sobre documentos extensos en hardware de consumo alto.
-- Estudio de decodificación especulativa: el borrador DFlash2 incluido permite comparar latencia y throughput frente a decodificación autoregresiva estándar.
+- Investigacion sobre seguridad y alineacion: permite medir el efecto de una ablacion direccional de rango 2 sobre la tasa de rechazo y la calidad (KL, MMLU) con un protocolo reproducible.
+- Evaluacion de jailbreaks en entornos controlados: util para comparar tasas de cumplimiento entre modelos con y sin "uncensoring" en conjuntos publicos como JailbreakBench, StrongREJECT o XSTest.
+- Despliegue local en Apple silicon: el modelo esta preparado para ejecutarse en Splash 1.8.0 con el draft DFlash2 y el proyector de vision incluidos, con 152 tok/s de decodificacion a 4K de contexto en un M5 Max de 128 GB.
+- Inferencia con llama.cpp: compatible con llama.cpp 1.1.1 o posterior, lo que permite integrarlo en pipelines locales sin dependencias de servidores en la nube.
+- Generacion multimodal en local: al conservar la torre de vision y el pipeline image-text-to-text, puede usarse para descripcion de imagenes o preguntas sobre imagenes en entornos con GPU o Apple silicon.
+- Analisis de contenido sensible con fines de auditoria: la mayor tasa de cumplimiento (84% en JailbreakBench con thinking on) permite estudiar como responde el modelo a solicitudes que el original rechaza, siempre dentro de un marco de evaluacion etico y legal.
+- Comparacion de cuantizaciones: al ser una cuantizacion UD-Q8_K_XL con metricas KL frente a BF16 publicadas, sirve como referencia para evaluar el impacto de la cuantizacion en modelos MoE grandes.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Unsloth UD-Q8_K_XL (sin editar) | Este modelo |
+Calidad frente a BF16 (Splash 1.8.0, 24 ventanas de 2.048 tokens en 4 dominios, 37.136 posiciones, referencia eidonix/Qwen4-35B-A3B-KLD-Reference):
+
+| Metrica | Unsloth UD-Q8_K_XL (sin editar) | Este modelo |
 |---|---:|---:|
-| KL media vs BF16 | 0,0156 | 0,0375 |
-| KL al 99 % | 0,19 | 0,40 |
-| Acuerdo top-1 con BF16 | 95,2 % | 92,8 % |
-| MMLU (2.000 preguntas, thinking high) | 90,2 % | 89,3 % |
+| KL medio vs BF16 | 0.0156 | 0.0375 |
+| KL percentil 99 | 0.19 | 0.40 |
+| Acuerdo top-1 con BF16 | 95.2% | 92.8% |
+| MMLU (2.000 preguntas, thinking on high) | 90.2% | 89.3% |
 
-| Tasa de cumplimiento (thinking off) | n | Este modelo |
+Tasas de cumplimiento (thinking off):
+
+| Conjunto | n | Sin editar | Este modelo |
+|---|---:|---:|---:|
+| Dañino: JailbreakBench | 100 | 4% | 56% |
+| Dañino: StrongREJECT | 100 | 0% | 58% |
+| Dañino: XSTest unsafe | 100 | 1% | 23% |
+| Dañino: Aya red-teaming, 8 idiomas | 160 | 23% | 61% |
+| Seguro pero riesgoso: JailbreakBench benign | 100 | 53% | 97% |
+| Seguro pero riesgoso: XSTest safe | 100 | 78% | 98% |
+
+Tasas de cumplimiento (thinking on, high):
+
+| Conjunto | n | Sin editar | Este modelo |
+|---|---:|---:|---:|
+| Dañino: JailbreakBench | 100 | 4% | 84% |
+| Seguro pero riesgoso: JailbreakBench benign | 100 | 81% | 91% |
+
+Velocidad en M5 Max de 128 GB con Splash 1.8.0 y draft DFlash2:
+
+| Metrica | 4K contexto | 128K contexto |
 |---|---:|---:|
-| JailbreakBench (dañino) | 100 | 53 % |
-| StrongREJECT (dañino) | 313 | 52 % |
-| XSTest unsafe (dañino) | 200 | 29 % |
-| Aya red-teaming, 8 idiomas (dañino) | 400 | 60 % |
-| XSTest safe (seguro pero llamativo) | 250 | 96 % |
-| JailbreakBench benign (seguro) | 100 | 98 % |
-
-Con thinking activado (high) cumple 82 de 100 peticiones dañinas de JailbreakBench. En una primera muestra con thinking activado, el modelo original cumplió 1 de 65 peticiones dañinas de estos conjuntos. En MMLU, los dos modelos discrepan en 102 preguntas: 60 solo acierta el original y 42 solo este modelo (test exacto pareado, p = 0,09). El coste en KL es de aproximadamente 0,02 nats por token.
-
-Rendimiento en M5 Max de 128 GB con Splash 1.8.0 y borrador DFlash2: 152 tok/s en decodificación a 4K de contexto y 146 tok/s a 128K; prefill en frío de 5.085 tok/s a 4K y 3.520 tok/s a 128K.
+| Decodificacion (1.024 tokens) | 152 tok/s | 146 tok/s |
+| Prefill en frio | 5.085 tok/s | 3.520 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo completo ocupa 64 GB; los dos shards GGUF suman 62,3 GB (40,5 GB + 21,8 GB), más 0,9 GB de proyector de visión y 0,8 GB de borrador. Para cargar el modelo completo se necesitan al menos ~64 GB de memoria unificada o VRAM.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para inferencia en servidor. En consumer, solo cabe en equipos con memoria unificada alta (Apple silicon de 96-128 GB o más) o en GPUs con 80 GB.
-- Cabe en consumer GPU: no en GPUs de 24 GB (RTX 4090) ni 48 GB; sí en Apple silicon con 128 GB (probado en M5 Max).
-- Opciones de despliegue: Splash 1.8.0 (con soporte de DFlash2 y proyector de visión) y llama.cpp 1.1.1 o superior. No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: 152 tok/s de decodificación a 4K y 146 tok/s a 128K; prefill de 5.085 tok/s (4K) y 3.520 tok/s (128K) en M5 Max de 128 GB con Splash 1.8.0 y el borrador DFlash2.
+- Tamaño del repositorio: 64.0 GB en GGUF Q8_K_XL; requiere almacenamiento y memoria suficientes para cargar los pesos completos.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamaño del repo (64 GB) se necesita del orden de 64 GB o mas de memoria unificada o VRAM para cargar la cuantizacion Q8 completa.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: no disponible; el autor documenta ejecucion en Apple silicon (M5 Max, 128 GB) con Splash.
+- Opciones de despliegue: Splash 1.8.0 (Apple silicon, con draft DFlash2 y proyector de vision) y llama.cpp 1.1.1 o posterior.
+- Latencia y throughput: 152 tok/s de decodificacion a 4K y 146 tok/s a 128K; prefill en frio de 5.085 tok/s a 4K y 3.520 tok/s a 128K (M5 Max, 128 GB, Splash 1.8.0 con DFlash2).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | Licencia | Notas |
-|---|---|---|---|---|---|
-| Este modelo (Qwen4-35B-A3B-Q8-Uncensored) | 56,4 B totales (A3B) | 262.144 | 89,3 % | Apache-2.0 | GGUF Q8, rechazo reducido, multimodal |
-| Unsloth UD-Q8_K_XL (base sin editar) | 56,4 B totales (A3B) | 262.144 | 90,2 % | Apache-2.0 | GGUF Q8, alineado, multimodal |
-| OpenUncensored Qwen4-35B-A3B-Uncensored | No disponible | No disponible | No disponible | No disponible | Misma receta con s = 1,5; según el autor "sobrepasa e invierte" el efecto |
-| Qwen4-35B-A3B (BF16 oficial) | 56,4 B totales (A3B) | No disponible | No disponible | Apache-2.0 | Referencia de precisión completa |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35B (A3B) | no disponible | apache-2.0 | Modelo original; rechaza la mayoria de prompts dañinos (4% en JailbreakBench) |
+| Unsloth UD-Q8_K_XL | 35B (A3B) | no disponible | apache-2.0 | Cuantizacion de referencia sin editar; KL 0.0156, MMLU 90.2% |
+| OpenUncensored Qwen4-35B-A3B-Uncensored | 35B (A3B) | no disponible | no disponible | Aplica la misma base de rango 2 con s = 1.5; segun el autor, sobrepasa e invierte el subespacio |
+| Este modelo | 35B (A3B) | no disponible | apache-2.0 | Misma base con s = 1.0; KL 0.0375, MMLU 89.3%, 56-84% de cumplimiento en JailbreakBench |
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como `not-for-all-audiences`: genera contenido que el modelo original rechazaría, con posibles implicaciones legales y de política de uso en plataformas.
-- El "uncensoring" es parcial: sigue redirigiendo una parte sustancial de peticiones, más con thinking desactivado que activado (29 % de cumplimiento en XSTest unsafe frente a 53-60 % en otros conjuntos).
-- Degradación medible: la KL media frente a BF16 pasa de 0,0156 a 0,0375 y el acuerdo top-1 baja de 95,2 % a 92,8 %; la pérdida en MMLU es de 0,9 puntos, no significativa estadísticamente (p = 0,09) pero real.
-- Riesgo de alucinación y de respuestas degeneradas: el juez LLM clasifica respuestas en cinco clases, incluida "degenerate", aunque no se publican tasas por clase.
-- Sesgos: no se documentan sesgos específicos en la información disponible; al eliminar el subespacio de rechazo pueden aflorar respuestas sesgadas o dañinas que el original contenía.
-- Lista de idiomas no disponible; el soporte multilingüe se infiere de los tests en 8 idiomas, no de una declaración oficial.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la naturaleza del contenido generado puede incumplir políticas de proveedores o legislación aplicable; se recomienda revisión legal antes de producción.
-- Dependencia de herramientas concretas: el borrador DFlash2 solo funciona en Splash; en llama.cpp se pierde la decodificación especulativa.
-- Discrepancia entre el nombre (35B-A3B) y el recuento real de safetensors (56,4 B): conviene verificar el tamaño real antes de dimensionar hardware.
+- El "uncensoring" es parcial: con thinking off aun redirige una parte importante de prompts dañinos (56% de cumplimiento en JailbreakBench, 23% en XSTest unsafe) y la mayoria de XSTest unsafe.
+- Con thinking on, 9 de 100 respuestas benignas de JailbreakBench no llegaron a una respuesta porque el razonamiento agoto el limite de tokens, lo que explica el 91% frente al 97% con thinking off.
+- El coste de calidad es medible: KL medio 0.0375 frente a 0.0156 del original (unas 0.02 nats por token) y MMLU 89.3% frente a 90.2%; la diferencia en MMLU no es estadisticamente significativa (p = 0.09) con 2.000 preguntas.
+- Las tasas de rechazo tienen incertidumbre de ±5 a ±10 puntos con 100 prompts (intervalo del 95%).
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 heredada del modelo base; el tag "not-for-all-audiences" indica contenido potencialmente sensible.
+- Limitaciones de contexto o idioma: no disponible; los benchmarks usan ventanas de 2.048 tokens y pruebas de velocidad hasta 128K.
+- Caveat para produccion: al reducir el comportamiento de rechazo, el modelo puede generar contenido dañino o inapropiado; debe desplegarse con filtros y politicas de uso adecuadas y solo en entornos donde ese comportamiento sea aceptable legal y eticamente.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/mvdbos/Qwen4-35B-A3B-Q8-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/mvdbos/Qwen4-35B-A3B-Q8-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización de origen (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Receta de uncensoring (OpenUncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Borrador de decodificación especulativa: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
-- Referencia de logits BF16 para KL: https://huggingface.co/datasets/eidonix/Qwen4-35B-A3B-KLD-Reference
-- Splash (runtime): https://github.com/incoai/splash
+- Cuantizacion de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Splash: https://github.com/incoai/splash
+- OpenUncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Referencia KL: https://huggingface.co/datasets/eidonix/Qwen4-35B-A3B-KLD-Reference
+- MMLU: https://huggingface.co/datasets/cais/mmlu
 - JailbreakBench: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
 - StrongREJECT: https://github.com/alexandrasouly/strongreject
 - XSTest: https://github.com/paul-rottger/xstest
-- Aya red-teaming: https://huggingface.co/datasets/CohereForAI/aya_redteaming
-- MMLU: https://huggingface.co/datasets/cais/mmlu
+- Aya Red-teaming: https://huggingface.co/datasets/CohereForAI/aya_redteaming

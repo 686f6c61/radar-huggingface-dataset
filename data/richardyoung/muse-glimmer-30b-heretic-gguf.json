@@ -24,8 +24,6 @@
     "image-text-to-text",
     "arxiv:2406.11717",
     "arxiv:2510.18892",
-    "base_model:richardyoung/Muse-Glimmer-30B-heretic",
-    "base_model:quantized:richardyoung/Muse-Glimmer-30B-heretic",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -33,7 +31,7 @@
     "conversational"
   ],
   "likes": 4,
-  "downloads_30d": 52,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 27854794240,
   "parameters_human": "27.85B",

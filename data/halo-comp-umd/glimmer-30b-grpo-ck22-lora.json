@@ -5,7 +5,7 @@
   "author": "halo-comp-umd",
   "url": "https://huggingface.co/halo-comp-umd/glimmer-30b-grpo-ck22-lora",
   "created_at": "2026-12-14T04:25:48.000Z",
-  "updated_at": "2026-12-14T04:41:08.000Z",
+  "updated_at": "2026-12-14T05:04:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

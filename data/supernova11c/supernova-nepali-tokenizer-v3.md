@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Supernova Nepali Tokenizer V3 es un tokenizer especializado en el idioma nepalí y el alfabeto devanagari, desarrollado desde cero por el autor Supernova11c como parte del proyecto Supernova. A diferencia de un modelo de lenguaje completo, este artefacto se centra exclusivamente en la conversión eficiente de texto a tokens y viceversa, abordando la baja representación que los tokenizadores genéricos ofrecen para escrituras como la devanagari. El autor afirma que logra una eficiencia 7 veces superior en la representación carácter a token para devanagari y una latencia de CPU de 0,0007 segundos, superando a alternativas como Tiktoken o SentencePiece en tareas específicas de nepalí.
+Supernova Nepali Tokenizer V3 es un tokenizador personalizado para nepalí (devanagari) desarrollado por Supernova11c, un proyecto independiente. No es un modelo de lenguaje: es una infraestructura de tokenización construida desde cero con un encoder de máxima coincidencia basado en un trie (*Trie-based Max-Match Priority Encoder*), pensada para funcionar íntegramente en CPU y sin dependencia de GPU.
 
-La relevancia actual de este tokenizer radica en su promesa de eliminar la dependencia de GPU para el procesamiento de lenguaje natural en nepalí, permitiendo inferencia de alta velocidad en dispositivos de borde y servidores estándar. Está publicado bajo licencia Apache 2.0, lo que facilita su integración en proyectos comerciales y de investigación. Sin embargo, es importante señalar que se trata de un componente de infraestructura, no de un modelo generativo, por lo que su uso se limita a la tokenización previa o posterior a modelos de lenguaje.
+El autor lo presenta como una alternativa a tokenizadores genéricos como Tiktoken o los Fast Tokenizers de Hugging Face, con el objetivo de mejorar la eficiencia en la representación de texto en devanagari y en texto mixto nepalí/inglés. El vocabulario es muy reducido (348 tokens, 92 merges), lo que lo aleja de los tokenizadores BPE estándar con vocabularios de decenas de miles de entradas.
 
-Aunque el autor presenta métricas comparativas, no se dispone de documentación técnica detallada sobre la arquitectura interna, el vocabulario o el proceso de entrenamiento. La model card es escueta y no incluye especificaciones como el tamaño del vocabulario, el algoritmo exacto (más allá de mencionar "scratch-built") o la metodología de evaluación. Los datos disponibles provienen únicamente de las afirmaciones del autor, sin verificación independiente publicada.
+Su relevancia radica en la escasez de herramientas de tokenización específicamente optimizadas para nepalí y en la apuesta por despliegue en dispositivos de borde (*edge devices*). El repositorio incluye un archivo `tokenizer.json` con vocabulario, merges y metadatos de arquitectura, pero no sigue el formato estándar de `AutoTokenizer`, por lo que requiere carga manual mediante JSON. El propio autor indica una versión posterior (`Supernova11c/Supernova-NepaliFast-V4`) como reemplazo.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Byte-Level BPE (según el repositorio asociado Supernova-Nepali-Tokenizer) |
-| Parametros totales | no disponible (es un tokenizer, no un modelo de lenguaje) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo que lo utilice) |
-| Tipos de cuantizacion | no aplicable (tokenizer, no pesos de red neuronal) |
-| Idiomas soportados | nepalí (ne) |
+| Arquitectura | Trie-based Max-Match Priority Encoder (tokenizador, no modelo neuronal) |
+| Parámetros totales | No aplica (no es un modelo con pesos) |
+| Parámetros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No aplica (no hay pesos) |
+| Idiomas soportados | Nepalí (ne); texto mixto nepalí/inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | JSON (archivo tokenizer_v3.json) |
+| Formato de pesos | `tokenizer.json` (formato propio, no estándar `AutoTokenizer`) |
+| Tamaño de vocabulario | 348 tokens |
+| Merges | 92 |
+| Versión | 3.0.0 |
+| Entorno objetivo | CPU / dispositivos de borde |
 
 ## Arquitectura y entrenamiento
 
-El tokenizer Supernova V3 se describe como una infraestructura construida desde cero ("scratch-built") para el idioma nepalí, utilizando un enfoque Byte-Level BPE (según el repositorio asociado Supernova-Nepali-Tokenizer). El autor afirma que logra una eficiencia 7 veces superior en la representación de caracteres devanagari en comparación con tokenizadores genéricos, y una velocidad 1,37 veces mayor que cl100k_base en CPU estándar. No se proporcionan detalles sobre el tamaño del vocabulario, el corpus de entrenamiento, el número de tokens procesados o si se emplearon técnicas como entrenamiento con datos específicos de nepalí o adaptación al alfabeto devanagari. La model card indica que se debe cargar el archivo tokenizer_v3.json y usar la lógica de codificación/decodificación proporcionada en la clase Supernova, pero no se incluye código fuente ni documentación adicional en la información disponible.
+El componente principal es un *Trie-based Max-Match Priority Encoder*: una estructura de árbol de prefijos que permite segmentar el texto buscando la coincidencia más larga disponible en el vocabulario, con reglas de prioridad para resolver ambigüedades. El archivo `tokenizer.json` almacena el vocabulario, las definiciones de merges y los metadatos de arquitectura (nombre del modelo, versión, arquitectura).
+
+No hay información sobre datos de entrenamiento, corpus utilizados, número de tokens procesados, ni procesos de ajuste como RLHF o DPO, ya que no se trata de un modelo entrenado con gradientes sino de un algoritmo de segmentación determinista construido a mano o mediante reglas. El autor no documenta el procedimiento de construcción del vocabulario ni la composición del corpus de referencia.
 
 ## Capacidades
 
-- Tokenización eficiente de texto nepalí en escritura devanagari, con una representación compacta que reduce el número de tokens necesarios en comparación con tokenizadores genéricos.
-- Velocidad de inferencia optimizada para CPU, con una latencia declarada de 0,0007 segundos por operación, lo que lo hace adecuado para entornos sin GPU.
-- Compatibilidad con el ecosistema de Hugging Face, ya que se publica como un repositorio con un archivo JSON que puede integrarse en pipelines de NLP.
-- Soporte para el idioma nepalí (código ISO 639-1: ne), cubriendo el alfabeto devanagari completo.
-- Diseño orientado a producción, según el autor, con infraestructura propia que evita dependencias de envoltorios C++/Rust o Protobuf como en Tiktoken o SentencePiece.
-- No incluye capacidades de generación de texto, razonamiento, tool calling, visión ni audio, al ser exclusivamente un tokenizer.
+- Tokenización y detokenización de texto en nepalí (devanagari) y texto mixto nepalí/inglés.
+- Codificación/decodificación mediante lógica propia (`encode`/`decode` en una clase `Supernova`), no mediante la API estándar `AutoTokenizer`.
+- Ejecución en CPU sin GPU, orientada a dispositivos de borde.
+- Carga directa del archivo `tokenizer.json` con `huggingface_hub.hf_hub_download` y `json.load`.
+- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente: es exclusivamente un tokenizador.
 
 ## Casos de uso
 
-- Preprocesamiento de texto nepalí para entrenamiento de modelos de lenguaje: el tokenizer puede integrarse en pipelines de datos para convertir corpus nepalíes en secuencias de tokens, reduciendo el costo computacional y mejorando la eficiencia de representación en comparación con tokenizadores genéricos.
-- Inferencia en dispositivos de borde: su baja latencia en CPU (0,0007 s) lo hace adecuado para aplicaciones móviles o embebidas que procesan texto nepalí sin acceso a GPU, como asistentes de voz o traductores offline.
-- Sistemas de atención al cliente en nepalí: al tokenizar consultas de usuarios de forma rápida y precisa, puede integrarse en chatbots o sistemas de clasificación de tickets que operan en servidores estándar sin aceleración por hardware.
-- Análisis de sentimiento y minería de texto en redes sociales nepalíes: la eficiencia en devanagari permite procesar grandes volúmenes de publicaciones o comentarios con menor costo de cómputo, facilitando tareas de monitoreo de marca o investigación social.
-- Aplicaciones de transcripción y subtitulado: al ser un tokenizer específico para nepalí, puede usarse en pipelines de reconocimiento de voz (ASR) para tokenizar transcripciones y mejorar la alineación con modelos de lenguaje.
-- Investigación en NLP para idiomas de baja representación: sirve como referencia para estudiar la tokenización eficiente de escrituras no latinas, y puede compararse con otros tokenizadores en términos de compresión y velocidad.
+- Preprocesado de corpus en nepalí para entrenamiento o evaluación de modelos de lenguaje: el tokenizador permite segmentar texto devanagari antes de alimentar un pipeline de entrenamiento o de análisis estadístico.
+- Sistemas de búsqueda y recuperación en nepalí: al tokenizar de forma consistente el texto indexado y las consultas, se pueden construir índices invertidos o embeddings de términos sobre corpus nepalíes.
+- Procesamiento en dispositivos de borde: al no requerir GPU ni dependencias pesadas, puede integrarse en aplicaciones móviles o embebidas que necesiten tokenizar texto nepalí localmente.
+- Análisis de texto mixto nepalí/inglés en redes sociales o foros: el vocabulario reducido y el enfoque en texto mixto facilitan el preprocesado de contenido real con mezcla de idiomas.
+- Herramientas de investigación lingüística sobre devanagari: permite medir ratios tokens/carácter y estudiar la segmentación de morfemas o unidades en nepalí.
+- Integración en pipelines de NLP personalizados que no dependan de `AutoTokenizer`: al cargar el JSON manualmente, se puede incorporar el tokenizador en servicios ligeros escritos en Python sin arrastrar librerías de transformers.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona una tabla comparativa en la model card, pero no se han publicado resultados de benchmarks independientes ni métricas detalladas (como MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las afirmaciones del autor son las siguientes:
+El autor afirma una eficiencia de representación «7x» superior a tokenizadores genéricos y una velocidad «1.37x+» frente a la versión anterior en CPU estándar. Sin embargo, la propia model card advierte de que las afirmaciones de rendimiento deben reportarse a partir de mediciones reales y no de ventajas arquitectónicas asumidas, e indica que no se deben comparar solo recuentos de tokens.
 
-| Metrica | Supernova V3 | Tiktoken (OpenAI) | SentencePiece (Google) |
-| :--- | :--- | :--- | :--- |
-| Precision en nepalí | 100% | 85-90% | 92% |
-| Latencia en CPU | 0,0007 s | 0,0010 s | 0,0025 s |
-| Infraestructura | Scratch-Built | Envoltorio C++/Rust | Basado en Protobuf |
+No se han publicado resultados de benchmarks reproducibles en la información disponible: no hay hardware/CPU especificado, tamaño del dataset, composición, número de repeticiones, procedimiento de warm-up, versiones exactas de los tokenizadores comparados ni código de benchmark.
 
-Estos datos provienen exclusivamente de la model card y no han sido verificados de forma externa. No se especifica la metodología de medición, el hardware utilizado ni el tamaño del corpus de prueba. Por tanto, deben tomarse como indicaciones del autor y no como resultados contrastados.
+| Métrica | Resultado |
+|---|---|
+| Eficiencia de representación (claim del autor) | «7x» frente a tokenizadores genéricos |
+| Velocidad en CPU (claim del autor) | «1.37x+» frente a la versión anterior |
+| Benchmarks reproducibles | No disponibles |
 
 ## Requisitos de hardware
 
-- Al ser un tokenizer, no requiere VRAM ni GPU para su funcionamiento; está diseñado para ejecutarse en CPU estándar.
-- El autor declara una latencia de 0,0007 s por operación en CPU, lo que sugiere que puede ejecutarse en servidores de gama media o incluso en dispositivos de borde.
-- No se especifican requisitos mínimos de memoria RAM, pero un tokenizer con vocabulario de tamaño moderado (no publicado) probablemente requiera menos de 500 MB.
-- Opciones de despliegue: al ser un archivo JSON, puede integrarse en cualquier entorno Python que implemente la lógica de codificación/decodificación. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje.
-- No se dispone de datos sobre throughput o latencia en entornos de producción reales más allá de la cifra declarada.
+- No requiere GPU: el diseño está orientado a inferencia en CPU y dispositivos de borde.
+- No hay pesos que cargar en VRAM; el consumo de memoria se limita al tamaño del `tokenizer.json` y a las estructuras del trie en RAM.
+- Compatible con cualquier CPU estándar; no se especifican requisitos mínimos de RAM ni de arquitectura.
+- Opciones de despliegue: carga manual del JSON con `huggingface_hub` y Python estándar; no es compatible con `AutoTokenizer`, vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles de forma verificable; las cifras del autor carecen de condiciones de medición detalladas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre tokenizadores comparables específicos para nepalí más allá de los mencionados en la model card (Tiktoken y SentencePiece). El propio autor los utiliza como referencia en su tabla comparativa, pero no se ofrecen datos detallados sobre otros tokenizadores nepalíes existentes, como el de HimalayaAI (mencionado en los resultados de búsqueda, pero sin especificaciones publicadas). La comparativa se limita a las afirmaciones del autor:
+| Tokenizador | Tipo | Vocabulario | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Supernova Nepali Tokenizer V3 | Trie Max-Match | 348 tokens, 92 merges | Nepalí / mixto nepalí-inglés | Apache 2.0 | `tokenizer.json` propio |
+| Tiktoken (OpenAI) | BPE | Decenas de miles | Multilingüe | MIT | Propio |
+| Hugging Face Fast Tokenizers | BPE / Unigram | Configurable (típicamente 30k-250k) | Multilingüe | Apache 2.0 | `tokenizer.json` estándar |
+| Supernova NepaliFast-V4 | No disponible | No disponible | Nepalí | No disponible | No disponible |
 
-| Caracteristica | Supernova V3 | Tiktoken (cl100k_base) | SentencePiece |
-| :--- | :--- | :--- | :--- |
-| Enfoque | Byte-Level BPE propio | BPE con vocabulario multilingüe | Unigram o BPE con Protobuf |
-| Precisión en nepalí (según autor) | 100% | 85-90% | 92% |
-| Latencia en CPU (según autor) | 0,0007 s | 0,0010 s | 0,0025 s |
-| Licencia | Apache 2.0 | MIT (código) / uso comercial | Apache 2.0 |
-| Disponibilidad | Repositorio Hugging Face | Paquete tiktoken | Paquete sentencepiece |
-
-No hay datos verificables sobre el rendimiento real en tareas de tokenización nepalí para estos u otros tokenizadores.
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada; la comparativa se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- Es un tokenizer, no un modelo de lenguaje: no puede generar texto, responder preguntas ni realizar razonamiento; su uso se limita a la conversión de texto a tokens y viceversa.
-- Las métricas de rendimiento (precisión, latencia) son afirmaciones del autor sin verificación independiente; no se ha publicado una evaluación formal ni un informe técnico.
-- No se especifica el tamaño del vocabulario ni el número de tokens de entrenamiento, lo que dificulta evaluar su cobertura léxica y su comportamiento ante palabras fuera de vocabulario (OOV).
-- La model card no incluye ejemplos de uso ni documentación sobre el formato del archivo JSON; el usuario debe implementar la lógica de codificación/decodificación por su cuenta, aunque se menciona una clase "Supernova" no publicada.
-- El proyecto parece estar en fase temprana: el repositorio asociado Supernova-Prototype indica que el modelo final aún no está entrenado y que el tokenizer se probó con un conjunto de datos de respaldo. Esto sugiere que el tokenizer podría no haber sido validado en escenarios reales de producción.
-- No se han documentado sesgos o limitaciones lingüísticas específicas, pero al estar enfocado exclusivamente en nepalí, no es adecuado para otros idiomas o escrituras.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la precisión o la idoneidad para aplicaciones críticas.
+- No es un modelo de lenguaje: no genera texto ni tiene capacidades de razonamiento, visión o tool calling.
+- El formato `tokenizer.json` es propio y no es compatible con `AutoTokenizer` de Hugging Face, lo que limita su integración directa en pipelines estándar.
+- El vocabulario de 348 tokens es extremadamente pequeño; no hay documentación sobre cobertura de caracteres raros, signos de puntuación, números o préstamos del inglés.
+- Las afirmaciones de rendimiento («7x», «1.37x+») no están respaldadas por benchmarks reproducibles con hardware, dataset y código detallados.
+- No hay información sobre sesgos, tasa de alucinación (no aplica al no ser un modelo generativo) ni evaluación de precisión de reconstrucción round-trip.
+- La model card indica una versión posterior (`Supernova11c/Supernova-NepaliFast-V4`) como reemplazo, por lo que esta V3 podría considerarse obsoleta.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada y ausencia de validación comunitaria.
+- La licencia Apache 2.0 permite uso comercial, pero no hay documentación sobre patentes, atribución requerida ni condiciones adicionales del autor.
 
 ## Enlaces
 
-- Repositorio del tokenizer V3: https://huggingface.co/Supernova11c/Supernova-Nepali-Tokenizer-V3
-- Repositorio del tokenizer V1 (asociado): https://huggingface.co/Supernova11c/Supernova-Nepali-Tokenizer
-- Prototipo del modelo Supernova (conjunto de datos de respaldo): https://huggingface.co/Supernova11c/Supernova-Prototype
-- Espacio de demostración: https://huggingface.co/spaces/Supernovallc/Supernova1NepaliAi
-- Proyecto Supernova-AI: https://huggingface.co/Supernovallc/Supernova-AI
-- Organización HimalayaAI (investigación en nepalí): https://www.himalayaai.org/
+- Repositorio Hugging Face: https://huggingface.co/Supernova11c/Supernova-Nepali-Tokenizer-V3
+- Versión posterior indicada por el autor: https://huggingface.co/Supernova11c/Supernova-NepaliFast-V4
+- Contacto del autor (según model card): Supernova11c.np@gmail.com

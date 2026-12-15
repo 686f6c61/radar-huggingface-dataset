@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-RR es un ajuste fino experimental del modelo Qwen4-35B-A3B-Unbound, publicado por el usuario firelzrd en Hugging Face. Se trata de una variante de la familia Qwen4 de Alibaba Cloud con arquitectura MoE (Mixture of Experts), disenada para reducir la tendencia del modelo a entrar en bucles de repeticion durante las fases de razonamiento (thinking loops). El sufijo RR significa Repetition-Reduced.
+Qwen4-35B-A3B-Unbound-RR es un ajuste fino experimental del modelo Qwen4-35B-A3B-Unbound (a su vez derivado de Qwen4-35B-A3B de Alibaba Cloud), publicado por el usuario firelzrd en Hugging Face. Se trata de una arquitectura MoE (mixture of experts) de 35B de parametros nominales y aproximadamente 3B activos por token, con capacidad multimodal image-text-to-text y una ventana de contexto que no se especifica en la informacion disponible. El sufijo "RR" significa Repetition-Reduced y describe una intervencion quirurgica sobre los pesos: se anulan las columnas correspondientes a las cabezas de atencion 9 y 12 de la ultima capa (capa 39) para reducir la tendencia del modelo a entrar en bucles de repeticion durante el razonamiento.
 
-El cambio aplicado es quirurgico: se ponen a cero 1.048.576 pesos (el 0,003% del total) en las columnas de la matriz `self_attn.o_proj.weight` de la ultima capa (capa 39, atencion completa) que leen de las cabezas de atencion 9 y 12 (256 columnas cada una). La estructura del modelo es identica a la del original; no se trata de una arquitectura con capas en bucle.
-
-El modelo es relevante como experimento de interpretabilidad y control de comportamiento: demuestra que la ablacion selectiva de cabezas de atencion puede mitigar patologicamente la repeticion en tareas agenticas de codigo sin alterar la arquitectura ni la velocidad de inferencia. El autor lo clasifica explicitamente como candidato experimental, no como un modelo listo para produccion.
+El modelo hereda de la familia Unbound la eliminacion de los mecanismos de rechazo (refusals), por lo que sigue instrucciones potencialmente daninas sin filtros. Su interes practico radica en dos frentes: por un lado, es un caso de estudio de edicion de pesos (head ablation) para mitigar patologias de decodificacion en modelos con modo thinking; por otro, ofrece una alternativa sin censura para aplicaciones donde el desarrollador quiere controlar el filtrado aguas abajo. Los resultados publicados son preliminares y provienen de una version anterior del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), con atencion completa en la capa 39 |
-| Parametros totales | 56.823.261.843 (56,8 B) |
-| Parametros activos | no disponible (el nombre indica A3B, pero no se confirma en la informacion) |
-| Longitud de contexto | no disponible (la prueba se hizo con ~145k tokens de contexto) |
-| Tipos de cuantizacion | BF16 (pesos del repo); GPTQ INT4 y otro formato de 4 bits usados en las pruebas |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); denominacion comercial 35B |
+| Parametros activos | aproximadamente 3B (segun la nomenclatura A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no especificados en la model card; existen builds comunitarios en INT4 (GPTQ y halogen) |
+| Idiomas soportados | no disponible (la model card menciona pruebas en japones) |
+| Licencia | Apache-2.0, con obligacion de atribucion a "Qwen4-35B-A3B-Unbound by nokeep" en servicios alojados |
+| Formato de pesos | safetensors (33 shards, 188.9 GB en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B base de Alibaba Cloud, un transformer con mezcla de expertos (MoE) y atencion completa en la ultima capa. La unica modificacion respecto a nokeepai/Qwen4-35B-A3B-Unbound es la puesta a cero de dos conjuntos de 256 columnas en la matriz de proyeccion de salida de atencion (`o_proj`) de la capa 39, correspondientes a las cabezas 9 y 12 (indexadas desde 0). No hay reentrenamiento ni ajuste adicional: es una edicion directa de pesos.
+La arquitectura subyacente es un transformer con mezcla de expertos (MoE) denominado qwen4_moe, con capacidad de procesar imagen y texto. La model card indica explicitamente que no se trata de una arquitectura de capas en bucle: la estructura es identica a la del modelo original. La unica modificacion respecto a Qwen4-35B-A3B-Unbound v1.4 (commit `51d1db6`) consiste en poner a cero las columnas 2304:2560 y 3072:3328 de la matriz `self_attn.o_proj.weight` de la capa 39 (forma [2048, 4096], BF16), lo que desactiva las cabezas de atencion 9 y 12 (indexacion 0-based, 256 columnas cada una). Solo el shard `model-00033-of-00033.safetensors` difiere de la version base.
 
-La idea proviene de la discusion de la comunidad Qwen/Qwen4-35B-A3B #130, titulada "Fixing thinking loops", que la reportaba sin numeros. El autor la implementa y la mide sobre conversaciones agenticas reales de codigo de aproximadamente 145k tokens, con el sampler por defecto del servidor (temperatura 1.0, top-k 20, top-p 0.95). No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF/DPO.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo etapas de RLHF o DPO en el modelo original. La model card tampoco documenta innovaciones de inferencia como decodificacion especulativa o atencion lineal. La idea de la ablacion de cabezas proviene de la discusion #130 en el repositorio de Qwen/Qwen4-35B-A3B.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (thinking), heredado del modelo base.
-- Generacion de codigo y asistencia en tareas agenticas de programacion de multiples pasos.
-- Soporte de conversaciones multi-turno con contexto largo (las pruebas usaron ~145k tokens).
-- Capacidad de procesamiento image-text-to-text segun los tags del repositorio (aunque la model card se centra en texto).
-- Reduccion de bucles de repeticion en el razonamiento: el objetivo principal del ajuste.
-- Tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto).
+- Modo thinking con etiquetas think, segun la nomenclatura del proyecto (la model card menciona "thinking-loops" como tag).
+- Generacion de codigo y participacion en conversaciones agenticas de programacion (la evaluacion de bucles se hizo sobre conversaciones agenticas de codigo).
+- Capacidad multilingue: la model card reporta pruebas en japones, con incidencia de caracteres chinos en texto japones.
+- Sin mecanismos de rechazo (uncensored): sigue instrucciones que otros modelos filtrarian.
+- No se documenta soporte de tool calling, function calling ni capacidades de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia agentica de codigo en sesiones largas: el modelo esta pensado para conversaciones de ~145k tokens en las que el original tendia a repetir frases durante el razonamiento; la ablacion reduce ese fallo de 16/24 a 7/24 en las pruebas del autor.
-- Investigacion sobre interpretabilidad de cabezas de atencion: sirve como caso de estudio de como la ablacion selectiva de cabezas afecta al comportamiento de repeticion sin cambiar la arquitectura.
-- Evaluacion comparativa de tecnicas anti-looping: util para investigadores que comparan ablacion de cabezas frente a otras estrategias (penalizacion de repeticion, samplers, etc.).
-- Prototipado de agentes de codigo de multiples pasos: adecuado para entornos de experimentacion donde el coste de un bucle infinito en el razonamiento es alto.
-- Despliegue en pipelines de CI/CD como asistente de revision: el modelo mantiene la misma velocidad que el original (un solo tensor editado, mismo grafo de computo).
-- Base para nuevos ajustes de reduccion de repeticion: el metodo (cero en columnas de cabezas concretas) es reproducible y puede extenderse a otras cabezas o capas.
+- Investigacion sobre patologias de decodificacion: el modelo sirve para estudiar bucles de repeticion en modelos con modo thinking y evaluar tecnicas de ablacion de cabezas de atencion como mitigacion. Su relevancia es metodologica, no de producto.
+- Sesiones agenticas de programacion de larga duracion: la edicion busca reducir la probabilidad de que el modelo quede atrapado repitiendo pasos durante conversaciones multi-turno con herramientas, un escenario donde los bucles degradan la utilidad.
+- Generacion de texto en japones con control de calidad: util para experimentar con el comportamiento multilingue, aunque requiere validacion porque se han observado caracteres chinos en respuestas en japones.
+- Aplicaciones donde el filtrado se gestiona aguas abajo: al no tener refusals, encaja en pipelines que aplican su propia moderacion y aprobacion antes de exponer la salida al usuario final.
+- Evaluacion comparativa de cuantizaciones: existen builds INT4 (GPTQ y halogen) que permiten medir el impacto de la cuantizacion en la tasa de bucles y en la calidad.
+- Prototipado de asistentes multimodales sin censura en entornos controlados (investigacion, red teaming), siempre con moderacion externa obligatoria.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card sobre deteccion de bucles (no son benchmarks de calidad general):
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente mediciones de tasa de bucles sobre una version anterior del modelo base (revision `df71ebc`), con builds GPTQ INT4 y un detector heuristico de bucles:
 
-| Prueba | Original Unbound | Este modelo | p-valor |
-|---|---|---|---|
-| 12 prompts propensos a bucle x 2 muestras | 16/24 (67%) | 7/24 (29%) | 0,02 |
-| 9 prompts x 3 muestras (historial sin cambios) | 10/27 (37%) | 2/27 (7%) | 0,019 |
-| 8 prompts que no hacian bucle antes | 0/8 | 0/8 | no aplica |
+| Escenario | Sin edicion | Con edicion |
+|---|---|---|
+| 12 prompts propensos a bucle x 2 muestras | 16/24 (67%) | 7/24 (29%), p = 0.02 |
+| 9 prompts x 3 muestras | 10/27 (37%) | 2/27 (7%), p = 0.019 |
 
-Medido sobre la build GPTQ INT4 servida por QEngine; con el mismo cambio aplicado a otro formato de 4 bits, el resultado fue 16/24 -> 9/24. No se han publicado resultados de benchmarks de calidad general (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La propia model card advierte que una sola sesion fue el origen de todos los bucles, que las muestras son pequenas, que el detector es heuristico y que no se ha medido el comportamiento en v1.4. Los benchmarks de v1.4 del repositorio upstream no se volvieron a ejecutar sobre esta edicion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con 56,8 B de parametros, en BF16 se necesitan aproximadamente 114 GB solo para pesos, mas overhead de activaciones y cache KV.
-- En cuantizacion INT4 (GPTQ), el peso se reduce a unos 28-30 GB, lo que podria caber en una GPU de 48 GB (A6000, L40S) o en configuraciones multi-GPU consumer.
-- GPU recomendadas: A100 80 GB, H100 80 GB para BF16; A6000 o L40S para INT4.
-- No cabe en una unica GPU consumer de 24 GB (RTX 4090) en BF16; en INT4 requeriria offloading o multi-GPU.
-- Despliegue: transformers (libreria indicada), QEngine para la build GPTQ INT4; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion.
-- Latencia y throughput: sin cambios respecto al original segun el autor (mismo grafo, un tensor editado); no se aportan cifras concretas.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 188.9 GB en BF16 (33 shards), lo que implica que la inferencia en precision completa requiere multiples GPU de gran memoria; con cuantizacion INT4 el requisito se reduce sustancialmente, aunque no se publican cifras exactas.
+- GPU recomendadas: no disponibles. Por el tamano de pesos, el despliegue en BF16 exige configuraciones multi-GPU de clase A100/H100; las builds INT4 comunitarias apuntan a GPUs de consumo de gama alta, sin datos confirmados.
+- Cabe en GPU de consumo: no disponible; depende de la cuantizacion y no hay mediciones publicadas.
+- Opciones de despliegue: transformers (libreria declarada en el Hub); existen builds comunitarios en INT4 (GPTQ y halogen). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Repeticion en pruebas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-RR (este) | 56,8 B | no disponible | 7/24 (29%) | Apache-2.0 | Hugging Face |
-| nokeepai/Qwen4-35B-A3B-Unbound | no disponible | no disponible | 16/24 (67%) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Unbound-RR (este) | 56.8B totales, ~3B activos | no disponible | sin benchmarks; tasa de bucles reducida en version anterior | Apache-2.0 con atribucion a nokeep | Hugging Face, 87 descargas, 1 like |
+| Qwen4-35B-A3B-Unbound (base) | 56.8B totales, ~3B activos | no disponible | benchmarks v1.4 en repositorio upstream, no replicados aqui | Apache-2.0 con atribucion a nokeep | Hugging Face |
+| Qwen4-35B-A3B (Alibaba Cloud) | 56.8B totales, ~3B activos | no disponible | no disponible en esta ficha | Apache-2.0 | Hugging Face (Qwen) |
 
-La comparativa se limita a la metrica de repeticion reportada por el autor; no hay datos de calidad general ni de rendimiento en benchmarks estandar para ninguno de los tres en la informacion disponible.
+No se dispone de datos suficientes para comparar contra alternativas de otros fabricantes con la misma categoria y tamano.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: el autor lo clasifica como candidato; no se han comprobado cabezas de control, benchmarks de calidad general ni otras cargas de trabajo.
-- Medicion limitada: todas las pruebas provienen de una unica sesion de codigo; 24-27 muestras por celda; el detector de bucles es heuristico.
-- Los pesos BF16 de este repositorio no se probaron directamente con la prueba de replay; las mediciones se hicieron sobre la build GPTQ INT4.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible, pero heredados del modelo base.
-- Restriccion de atribucion: segun el NOTICE del modelo base, cualquier servicio alojado, API o producto derivado debe acreditar "Qwen4-35B-A3B-Unbound by nokeep" con enlace a https://nokeep.ai.
-- Idiomas soportados no confirmados; no se garantiza cobertura multilingue.
-- El cambio de pesos es una edicion manual sin validacion exhaustiva; puede afectar a comportamientos no medidos.
+- Estado experimental: ni la tasa de bucles ni la calidad se han medido sobre v1.4; las cifras publicadas corresponden a una revision anterior.
+- Sin mecanismos de rechazo: el modelo sigue instrucciones daninas. Es obligatorio mantener moderacion y controles de aprobacion en la aplicacion.
+- Incidencia de caracteres chinos en japones: en 64 historias cortas en japones (8 prompts x 8 muestras, build halogen INT4), 7 respuestas contenian al menos un caracter exclusivo del chino (por ejemplo 么, 给, 开).
+- Sesgos conocidos: no documentados, pero la ausencia de refusals incrementa el riesgo de contenido inapropiado.
+- Riesgo de alucinacion: no cuantificado; la edicion de cabezas de atencion no garantiza mejoras de factualidad.
+- Restriccion de licencia: aunque la licencia es Apache-2.0, el NOTICE exige atribuir "Qwen4-35B-A3B-Unbound by nokeep" con enlace a https://nokeep.ai a cualquiera que ofrezca el modelo o un derivado como servicio alojado, API o parte de un producto.
+- Los builds -RR-Halogen y -RR-QEngine se construyeron sobre la version anterior (revision `df71ebc`), no sobre v1.4.
+- Documentacion, graficas y presets de SillyTavern no se copian en este repositorio; hay que consultarlos en el repositorio upstream.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR
-- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo original de Alibaba Cloud: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Discusion de la comunidad sobre bucles: https://huggingface.co/Qwen/Qwen4-35B-A3B/discussions/130
-- nokeep: https://nokeep.ai
+- Modelo base (Unbound): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Revision anterior del repositorio: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR/tree/df71ebcd0f0b0c4f88f2ebbcdd2a78755abed168
+- Build -RR-Halogen: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR-Halogen
+- Build -RR-QEngine: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR-QEngine
+- Repositorio de Qwen/Qwen4-35B-A3B (mencionado para la discusion #130): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Sitio del autor del modelo base: https://nokeep.ai

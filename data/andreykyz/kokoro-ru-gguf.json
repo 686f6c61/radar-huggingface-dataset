@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "andreykyz/kokoro-ru-gguf",
+  "slug": "andreykyz-kokoro-ru-gguf",
+  "author": "andreykyz",
+  "url": "https://huggingface.co/andreykyz/kokoro-ru-gguf",
+  "created_at": "2026-10-16T12:42:17.000Z",
+  "updated_at": "2026-12-15T17:36:00.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "kokoro",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "kokoro",
+    "onnx",
+    "gguf",
+    "style_text_to_speech_2",
+    "text-to-speech",
+    "russian",
+    "styletts2",
+    "on-device",
+    "ggml",
+    "ru",
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 255,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4426557626,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -22,8 +22,8 @@
     "base_model:finetune:baidu/ERNIE-Image",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 144,
+  "likes": 1,
+  "downloads_30d": 593,
   "trending_score": 0,
   "parameters": 8033490048,
   "parameters_human": "8.03B",

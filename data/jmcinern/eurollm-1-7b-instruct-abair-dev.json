@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "jmcinern/EuroLLM-1.7B-Instruct-abair-dev",
+  "slug": "jmcinern-eurollm-1-7b-instruct-abair-dev",
+  "author": "jmcinern",
+  "url": "https://huggingface.co/jmcinern/EuroLLM-1.7B-Instruct-abair-dev",
+  "created_at": "2026-12-15T17:04:16.000Z",
+  "updated_at": "2026-12-15T17:04:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "ga"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "en",
+    "ga",
+    "base_model:utter-project/EuroLLM-1.7B-Instruct",
+    "base_model:finetune:utter-project/EuroLLM-1.7B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1656850432,
+  "parameters_human": "1.66B",
+  "storage_bytes": 3316135123,
+  "storage_human": "3.3 GB",
+  "context_length": null,
+  "base_model": "utter-project/EuroLLM-1.7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

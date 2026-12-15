@@ -2,80 +2,89 @@
 
 ## Resumen
 
-Arveno Reader es un ajuste fino por LoRA del modelo Qwen3-1.7B de Alibaba, publicado por el usuario YUPOLEE y empaquetado en formato MLX cuantizado a 4 bits para su ejecución en dispositivos iOS. No se trata de un modelo de propósito general, sino de un componente especializado dentro de la aplicación Arveno, un asistente para iPhone que funciona íntegramente en el teléfono. Su única tarea es convertir lo que el usuario dice a su móvil, principalmente en chino tradicional de Taiwán, en un comando JSON reducido que la aplicación muestra en una tarjeta de confirmación antes de ejecutar cualquier acción.
+Arveno Reader (Qwen3-1.7B, 4-bit MLX) es un modelo derivado de Qwen/Qwen3-1.7B, publicado por YUPOLEE, afinado con LoRA y cuantizado a 4 bits para su uso con MLX Swift en un iPhone. Forma parte de Arveno, un asistente para iOS que se ejecuta integramente en el dispositivo, y su funcion es convertir lo que el usuario dice al telefono (mayoritariamente chino tradicional, uso de Taiwan) en un comando JSON pequeno que la app muestra en una tarjeta de confirmacion antes de ejecutar cualquier accion.
 
-El modelo hereda la arquitectura transformer densa de Qwen3-1.7B, con aproximadamente 1.720 millones de parámetros, y ha sido fusionado tras el entrenamiento LoRA y cuantizado a 4 bits para la librería MLX Swift. El repositorio ocupa alrededor de 1 GB y los pesos se distribuyen en safetensors compatibles con MLX. El modo de razonamiento (etiquetas think) está desactivado de forma permanente mediante la plantilla de chat, lo que reduce la latencia y el consumo en el dispositivo.
+El modelo no es conversacional: ante una peticion de chat devuelve `{"a":"none"}` y las preguntas sobre el mundo exterior se traducen en una busqueda web (`{"a":"web",...}`). El modo de razonamiento (etiquetas think) esta siempre desactivado mediante la plantilla de chat. La version v7, de diciembre de 2026, se entreno con unas 7.300 frases, 3.367 de ellas escritas a mano en mandarin hablado natural de Taiwan, y alcanza un 94,4 % de acierto de accion y detalles de extremo a extremo sobre 375 frases retenidas.
 
-Su relevancia es acotada pero ilustrativa: demuestra un patrón de despliegue de modelos pequeños y especializados en hardware de consumo, con verificación de integridad de los ficheros mediante SHA-256 y tamaño antes de su uso, y sin enviar identificadores ni texto del usuario durante la descarga. No está pensado para conversación general ni para responder preguntas de conocimiento: ante ese tipo de entrada devuelve el comando `{"a":"none"}`.
+Es relevante porque muestra un patron de despliegue muy concreto: un modelo pequeno de 1.700 millones de parametros, cuantizado a 4 bits (unos 0,98 GB), pensado para ejecucion local en movil con un dominio estrecho y una salida estructurada verificable, en lugar de un asistente generico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), ajuste fino con LoRA fusionado |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer (derivado de Qwen3-1.7B), afinado con LoRA, fusionado y cuantizado a 4 bits para MLX Swift |
+| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (MLX), pesos cuantizados para MLX Swift |
-| Idiomas soportados | Chino (zh, principalmente chino tradicional de Taiwan) e ingles (en) |
+| Tipos de cuantizacion | 4 bits (MLX) |
+| Idiomas soportados | Chino (zh) e ingles (en); el caso de uso principal es mandarin hablado de Taiwan |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato MLX (libreria mlx) |
+| Formato de pesos | safetensors (libreria MLX); el repo ocupa 1,9 GB y el modelo en uso unos 0,98 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer denso de la familia Qwen3, y se ha especializado mediante un ajuste fino con LoRA sobre una tarea concreta de extraccion de comandos. Tras el entrenamiento, el adaptador se ha fusionado con los pesos base y el conjunto se ha cuantizado a 4 bits para su uso con MLX Swift en iOS. El tamano final del repositorio es de aproximadamente 1 GB, con el modelo resultante en torno a 0,98 GB.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer de 1.700 millones de parametros, y se ha adaptado mediante LoRA sobre ese base. Posteriormente los adaptadores se fusionan con los pesos base y el conjunto se cuantiza a 4 bits para MLX Swift, lo que permite la inferencia en el telefono. El modo de razonamiento del modelo base se elimina a nivel de plantilla de chat, de modo que la generacion no produce trazas de pensamiento.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La plantilla de chat desactiva de forma explicita el modo de razonamiento (etiquetas think), de modo que el modelo genera directamente el JSON de comando sin cadena de pensamiento intermedia. La aplicacion descarga los ficheros listados en `manifest.json` y verifica el SHA-256 y el tamano de cada uno antes de utilizarlos, sin enviar cuenta, identificador ni texto del usuario durante la descarga.
+El entrenamiento de la version v7 (14 de diciembre de 2026) utilizo aproximadamente 7.300 frases, de las cuales 3.367 fueron escritas a mano en mandarin hablado natural de Taiwan. No se dispone de informacion sobre el numero de tokens totales, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion se realizo sobre 375 frases retenidas, con un 94,4 % de acierto de accion y detalles de extremo a extremo.
 
 ## Capacidades
 
-- Conversion de lenguaje natural a comandos JSON estructurados, orientada a instrucciones dictadas al telefono.
-- Especializacion en chino tradicional con uso de Taiwan, con soporte secundario de ingles.
-- Modo de razonamiento desactivado de forma permanente: no genera etiquetas think ni cadenas de pensamiento.
-- Salida controlada: ante entradas conversacionales o preguntas de conocimiento devuelve `{"a":"none"}`.
-- Ejecucion en dispositivo (on-device) mediante MLX Swift en iPhone, sin dependencia de servidores.
-- Integracion con un flujo de confirmacion en la aplicacion: el comando se muestra en una tarjeta antes de ejecutarse.
-- No soporta tool calling general, agentes multi-paso ni vision; su alcance es la extraccion de un unico comando.
+- Conversion de lenguaje natural hablado (chino tradicional, uso de Taiwan) en un comando JSON pequeno y estructurado.
+- Salida restringida a un esquema de acciones: cuando la entrada no corresponde a ninguna accion, devuelve `{"a":"none"}`; cuando es una pregunta sobre el mundo exterior, devuelve `{"a":"web",...}` para derivar a busqueda web.
+- Modo de razonamiento (etiquetas think) siempre desactivado por diseno.
+- No es un modelo conversacional: no mantiene chat abierto ni responde preguntas generales por si mismo.
+- Soporte bilingue limitado a chino e ingles, con sesgo hacia el mandarin hablado de Taiwan.
+- Ejecucion local en dispositivo (on-device) en iOS mediante MLX Swift.
+- No se documenta soporte de tool calling generico, agentes multi-paso ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Dictado de comandos por voz en iPhone: el modelo recibe la transcripcion del habla del usuario y la convierte en un JSON de comando que la aplicacion interpreta; su tamano de 1,7 mil millones de parametros y su cuantizacion a 4 bits permiten ejecutarlo en el propio telefono.
-- Asistente personal con confirmacion previa: al devolver una estructura JSON pequena, la aplicacion puede mostrar una tarjeta de confirmacion antes de ejecutar la accion, reduciendo el riesgo de acciones no deseadas.
-- Privacidad en el procesamiento de voz: al ejecutarse integramente en el dispositivo y no enviar texto del usuario durante la descarga de pesos, es adecuado para escenarios donde la transcripcion no debe salir del telefono.
-- Aplicaciones iOS con MLX Swift: sirve como ejemplo de integracion de un modelo Qwen3 ajustado y cuantizado en un pipeline nativo de Apple, con verificacion de integridad de los ficheros.
-- Filtrado de entradas no accionables: el comportamiento de devolver `{"a":"none"}` ante preguntas de conocimiento permite descartar peticiones que no corresponden a comandos sin necesidad de un clasificador adicional.
-- Prototipado de asistentes de comandos en chino tradicional: util como base para experimentar con extraccion de intenciones en variantes linguisticas de Taiwan dentro de aplicaciones moviles.
-- Despliegue sin conectividad: al no requerir servidor, puede usarse en entornos con red intermitente o sin conexion, siempre que los pesos ya esten descargados y verificados.
+- Control por voz de un asistente en iPhone: el modelo traduce una frase hablada en un comando JSON que la app presenta en una tarjeta de confirmacion antes de ejecutar la accion, lo que reduce el riesgo de ejecuciones no deseadas.
+- Automatizacion de tareas del telefono con confirmacion previa: abrir apps, crear recordatorios o enviar mensajes se pueden mapear a acciones concretas y verificables por el usuario.
+- Enrutado de preguntas hacia busqueda web: las consultas que el modelo detecta como preguntas sobre el mundo exterior se transforman en `{"a":"web",...}` y se delegan a un buscador, evitando respuestas inventadas.
+- Asistente offline y privado: al ejecutarse integramente en el dispositivo, no requiere cuenta ni envia texto del usuario en la descarga de los ficheros, lo que encaja en escenarios de privacidad estricta.
+- Prototipado de interfaces de voz en movil: sirve como referencia para equipos que quieran construir un parser de intenciones local con un modelo de 1.700 millones de parametros y salida JSON.
+- Integracion en pipelines de validacion de comandos: el esquema JSON de salida permite validar la accion antes de ejecutarla y registrar fallos de interpretacion para mejorar el conjunto de entrenamiento.
+- Investigacion sobre afinado con LoRA de modelos pequenos para dominios estrechos: el caso documenta un flujo completo de LoRA, fusion y cuantizacion a 4 bits para MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de evaluacion proporcionado por el autor es el acierto de extremo a extremo sobre 375 frases retenidas:
+
+| Metrica | Valor |
+|---|---|
+| Acierto de accion y detalles (end to end), 375 frases retenidas | 94,4 % |
+| Frases de entrenamiento (v7) | ~7.300 |
+| Frases escritas a mano en mandarin hablado de Taiwan | 3.367 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al estar cuantizado a 4 bits y empaquetado para MLX, el modelo ocupa aproximadamente 0,98 GB en disco; la memoria unificada necesaria en el dispositivo es del orden de 1 a 2 GB, aunque no se especifica una cifra oficial.
-- GPU recomendadas: el modelo esta disenado para Apple Silicon mediante MLX Swift; no se documentan requisitos para GPU NVIDIA.
-- Cabe en hardware de consumo: si, en iPhone y en equipos Apple Silicon con memoria unificada suficiente; no se detallan modelos concretos.
-- Opciones de despliegue: MLX Swift en iOS; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia: unos 0,98 GB para los pesos en 4 bits; el consumo real depende del runtime MLX y del contexto, no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible; el destino declarado es ejecucion en iPhone mediante MLX Swift.
+- Cabe en GPU de consumo: si, por tamano (menos de 1 GB en 4 bits), aunque el formato MLX esta orientado a Apple Silicon y a iOS, no a CUDA.
+- Opciones de despliegue: MLX Swift en iOS; no se documentan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arveno Reader (Qwen3-1.7B, 4-bit MLX) | 1,72 B | No disponible | Apache 2.0 | Hugging Face, formato MLX | Ajuste LoRA especializado en comandos JSON para iOS |
-| Qwen/Qwen3-1.7B | 1,72 B | No disponible | Apache 2.0 | Hugging Face | Modelo base de propósito general, sin especializar |
-| Otros ajustes pequenos para on-device | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Arveno Reader (Qwen3-1.7B, 4-bit MLX) | 1.700 M | No disponible | 94,4 % de acierto de accion en 375 frases retenidas (dominio propio) | Apache 2.0 | Hugging Face, formato MLX |
+| Qwen/Qwen3-1.7B (base) | 1.700 M | No disponible | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Otros modelos de 1-2 B para parsing de intenciones | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La comparativa con alternativas de la misma categoria no esta documentada en la informacion proporcionada; el unico punto de referencia claro es el modelo base Qwen3-1.7B, del que este es un derivado afinado y cuantizado.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: no mantiene conversacion ni responde preguntas de conocimiento; devuelve `{"a":"none"}` en esos casos.
-- Cobertura linguistica limitada al chino (con enfasis en chino tradicional de Taiwan) y al ingles; no se documenta soporte de castellano.
-- No se han publicado datos de sesgos, tasas de alucinacion ni evaluaciones de robustez.
-- El modo de razonamiento esta desactivado de forma permanente, lo que limita la resolucion de comandos ambiguos o complejos.
-- Licencia Apache 2.0, que permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
-- Dependencia del ecosistema MLX y de iOS: no es directamente portable a otros runtimes sin conversion adicional.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, por lo que no existe validacion externa de su calidad.
+- Modelo de dominio muy estrecho: no mantiene conversacion; ante chat devuelve `{"a":"none"}`, por lo que no debe usarse como asistente generico.
+- Idiomas limitados a chino e ingles, con sesgo hacia el mandarin hablado de Taiwan; el rendimiento fuera de ese registro no esta documentado.
+- El 94,4 % de acierto implica aproximadamente un 5,6 % de fallos en la evaluacion del autor, por lo que la confirmacion en tarjeta antes de ejecutar acciones es imprescindible en produccion.
+- Riesgo de alucinacion en la interpretacion de comandos: una accion mal parseada podria ejecutar algo no deseado si no se valida el JSON.
+- El formato MLX Swift limita su despliegue a Apple Silicon e iOS; no hay pesos GGUF ni safetensors estandar para CUDA documentados.
+- Restricciones de licencia: Apache 2.0, igual que el modelo base, permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
 
 ## Enlaces
 

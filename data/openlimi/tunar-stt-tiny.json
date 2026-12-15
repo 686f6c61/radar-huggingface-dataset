@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "openlimi/uzbek-stt-tiny",
-  "renamed_at": "2026-11-25T13:28:29.046Z",
+  "renamed_to": "openlimiuzz/uzbek-stt-tiny",
+  "renamed_at": "2026-12-15T18:26:20.017Z",
   "benchmarks": [],
   "sources": []
 }

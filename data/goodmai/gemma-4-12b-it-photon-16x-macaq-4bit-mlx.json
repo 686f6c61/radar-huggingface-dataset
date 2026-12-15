@@ -26,12 +26,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": 10678929464,
   "parameters_human": "10.68B",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 9047945323,
+  "storage_human": "9.0 GB",
   "context_length": null,
   "base_model": "goodmai/gemma-4-12b-it-PHOTON-16x-MLX, google/gemma-4-12b-it",
   "formats": [

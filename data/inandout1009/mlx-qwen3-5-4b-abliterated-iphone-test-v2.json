@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "InAndOut1009/MLX-Qwen3.5-4B-Abliterated-Iphone-Test-v2",
+  "slug": "inandout1009-mlx-qwen3-5-4b-abliterated-iphone-test-v2",
+  "author": "InAndOut1009",
+  "url": "https://huggingface.co/InAndOut1009/MLX-Qwen3.5-4B-Abliterated-Iphone-Test-v2",
+  "created_at": "2026-12-15T18:43:46.000Z",
+  "updated_at": "2026-12-15T18:54:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5",
+    "4-bit",
+    "abliterated",
+    "image-text-to-text",
+    "conversational",
+    "en",
+    "base_model:huihui-ai/Huihui-Qwen3.5-4B-abliterated",
+    "base_model:quantized:huihui-ai/Huihui-Qwen3.5-4B-abliterated",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4539265536,
+  "parameters_human": "4.54B",
+  "storage_bytes": 3224196024,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "huihui-ai/Huihui-Qwen3.5-4B-abliterated",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

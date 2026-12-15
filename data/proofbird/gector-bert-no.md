@@ -2,52 +2,54 @@
 
 ## Resumen
 
-`gector-bert-no` es un modelo de corrección gramatical para noruego bokmål desarrollado por Proofbird, el equipo detrás de la aplicación de asistencia de escritura del mismo nombre. Se trata de un etiquetador de secuencias de estilo GECToR construido sobre el encoder NB-BERT del National Library of Norway y exportado a ONNX en fp32 para ejecutarse en CPU, lo que lo convierte en una pieza de corrección gramatical totalmente local, sin GPU ni conexión a servicios externos.
+`gector-bert-no` es un modelo de corrección gramatical para noruego bokmål desarrollado por Proofbird, pensado para ejecutarse en local sobre CPU mediante ONNX. Se basa en `NbAiLab/nb-bert-base` (NB-BERT, de la Biblioteca Nacional de Noruega) y sigue el enfoque GECToR: en lugar de reescribir texto, etiqueta cada token con una edición (mantener, borrar, sustituir, añadir, cambiar mayúsculas, cambiar terminación) y aplica esas ediciones de forma iterativa hasta cinco veces. No parafrasea ni reformula: solo propone correcciones locales.
 
-El modelo no reescribe texto: para cada token predice una etiqueta de edición (mantener, borrar, reemplazar, añadir, cambiar mayúsculas, cambiar terminación o restaurar marcas diacríticas) y aplica las ediciones de forma iterativa hasta cinco pasadas. Esto lo hace adecuado para sugerencias puntuales y subrayados en editores, más que para parafraseo o generación libre.
+El modelo está entrenado exclusivamente con datos sintéticos generados a partir de 3 millones de frases de Wikipedia en bokmål y 9 157 frases de Tatoeba, corrompidas con reglas de error escritas a mano. Tiene 506 etiquetas de edición y una cabeza adicional de detección de errores. Su relevancia práctica radica en que es un corrector ligero, sin API ni GPU, distribuible dentro de una aplicación de escritorio o móvil, con salida de sugerencias posicionadas por carácter para subrayar y ofrecer la corrección.
 
-La relevancia actual reside en su enfoque on-device: un modelo de 1,4 GB de repositorio, licencia CC BY 4.0 y entrenamiento exclusivamente sintético a partir de Wikipedia en bokmål y Tatoeba. Cubre únicamente bokmål; no aborda nynorsk, el otro estándar escrito del noruego.
+La versión actual es la 2.1.3 (run `2026-12-03-0714`), con licencia CC BY 4.0 y cobertura limitada a bokmål; no cubre nynorsk.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (NB-BERT base) con cabeza de etiquetado de secuencias GECToR (506 etiquetas de edición) y cabeza de detección de errores |
-| Parametros totales | no disponible (el modelo base es NbAiLab/nb-bert-base; el repositorio ocupa 1,4 GB en fp32) |
+| Arquitectura | Transformer encoder (NB-BERT base) con cabeza de etiquetado de secuencia GECToR (506 etiquetas de edición) y cabeza de detección de errores |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de oración; el encoder base NB-BERT admite hasta 512 tokens, aunque la model card no lo especifica) |
-| Tipos de cuantizacion | fp32 (exportación ONNX); no se documentan otras precisiones |
-| Idiomas soportados | noruego bokmål (`nb`, `no`); no cubre nynorsk |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Exportación ONNX en fp32; no se documentan otras cuantizaciones |
+| Idiomas soportados | Noruego bokmål (`nb`, `no`); no cubre nynorsk |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (fp32), ejecutable con ONNX Runtime; tokenizer aparte |
+| Formato de pesos | ONNX (fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma GECToR: un encoder NB-BERT base con una cabeza de clasificación de tokens que predice, para cada token, una de 506 etiquetas de edición (mantener, borrar, reemplazar por una palabra del vocabulario de edición, añadir una palabra, cambiar mayúsculas, cambiar la terminación o restaurar marcas como `æ`, `ø` y `å`). Las ediciones se aplican sobre el texto, se vuelve a etiquetar y se itera hasta cinco veces, de modo que el sistema solo propone cambios locales y nunca parafrasea. Una segunda cabeza detecta errores.
+El modelo es un etiquetador de secuencia estilo GECToR construido sobre el encoder `NbAiLab/nb-bert-base`. Para cada token predice una etiqueta de edición entre 506 posibles: mantener, eliminar, reemplazar por una palabra, añadir una palabra, cambiar mayúsculas/minúsculas, modificar la terminación de una palabra o restaurar diacríticos (æ, ø, å). Las ediciones se aplican y la frase se vuelve a etiquetar hasta un máximo de cinco iteraciones. Adicionalmente incorpora una cabeza de detección de errores.
 
-El entrenamiento es exclusivamente sintético. Se parte de 3 000 000 de oraciones de Wikipedia en bokmål (`wikimedia/wikipedia`, `20231101.no`) y 9 157 oraciones de Tatoeba, que se corrompen con reglas de error escritas a mano en noruego, en su mayoría un error por oración y con aproximadamente un 10 % de oraciones que se dejan limpias para que el modelo aprenda a no tocar texto correcto. Las reglas se validaron sobre texto real y se descartaron las que producían "errores" que también son noruego correcto (por ejemplo, `får` sin marca es `far`, otra palabra, por lo que ese par nunca se enseña). Los lexicones empleados (género de 14 719 sustantivos, 18 671 compuestos, formas sin marca que son palabras reales) se contaron sobre ambas fuentes y se revisaron manualmente. No se documenta RLHF ni DPO.
+El entrenamiento es completamente sintético. Las fuentes son 3 000 000 de frases de Wikipedia en bokmål (`wikimedia/wikipedia`, `20231101.no`) y 9 157 frases de Tatoeba (noruego cotidiano que pasa el filtro de longitud, menos las reservadas para validación). Las frases se corrompen con reglas de error escritas a mano, normalmente un error por frase, y aproximadamente el 10 % se dejan limpias para que el modelo aprenda a no tocar texto correcto. Las reglas se validaron sobre texto real para descartar "errores" que también son noruego correcto (por ejemplo, `får` sin marca es `far`, otra palabra, por lo que ese par no se enseña) y los datos se comprobaron para evitar contradicciones. Las listas de palabras usadas por las reglas incluyen el género de 14 719 sustantivos. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Corrección de errores gramaticales locales en bokmål: concordancia de género y número en adjetivos y determinantes (`en hus` → `et hus`, `Barna var rolig` → `rolige`).
-- Corrección de tiempos verbales: presente e infinitivo (`Jeg lære norsk` → `lærer`, `Jeg skal reiser` → `reise`).
-- Distinción entre `og` y `å` en contextos de infinitivo (`Hun prøver og lese` → `å lese`).
-- Unión de compuestos escritos por separado (`bok hylle` → `bokhylle`, `jern bane stasjon` → `jernbanestasjon`).
-- Desambiguación de un conjunto cerrado de palabras confundidas (`hvert`/`vært`, `vær`/`hver`, `ligger`/`legger` en marcos claros).
-- Restauración de marcas diacríticas ausentes (`Vi skal kjore` → `kjøre`, `pa` → `på`).
-- Detección de palabras duplicadas y mayúscula al inicio de oración.
-- Salida con posiciones de carácter (`start`, `length`), texto original y reemplazo, apta para subrayado en editores.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un corrector especializado, no un modelo generativo general.
+- Corrección de concordancia de género y número en artículos y adjetivos (`en hus` → `et hus`, `Bilen var rødt` → `rød`, `Barna var rolig` → `rolige`).
+- Corrección de formas adjetivales tras `en`/`et`, tras palabra definida y ante sustantivo (`et stor hus` → `stort`, `De gammel husene` → `gamle`).
+- Corrección de tiempo presente e infinitivo (`Jeg lære norsk` → `lærer`, `Jeg vil gjerne lærer` → `lære`).
+- Distinción `og`/`å` en contextos claros (`Hun prøver og lese` → `å lese`).
+- Unión de compuestos escritos separados (`bok hylle` → `bokhylle`, `jern bane stasjon` → `jernbanestasjon`).
+- Corrección de un conjunto cerrado de palabras confundidas: `hvert`/`vært`, `vær`/`hver`, `ligger`/`legger` en marcos claros.
+- Restauración de diacríticos ausentes (`kjore` → `kjøre`, `pa` → `på`).
+- Eliminación de palabras duplicadas y mayúscula al inicio de frase.
+- Salida de sugerencias con posición de carácter (`start`, `length`), texto original y reemplazo, apta para interfaz de subrayado.
+- Procesamiento de frases sin punto final igual que con punto final.
+- No realiza paráfrasis ni reescritura global; solo ediciones locales.
 
 ## Casos de uso
 
-- Asistente de escritura en el navegador: el modelo se ejecuta en CPU vía ONNX Runtime y puede integrarse en un editor web para subrayar errores de concordancia y ofrecer reemplazos con posiciones de carácter exactas, sin enviar el texto a un servidor.
-- Corrección en aplicaciones de escritorio y móviles: al no requerir GPU ni API, encaja en clientes de correo, procesadores de texto o apps de notas que necesitan privacidad y funcionamiento offline.
-- Preprocesado de corpus en bokmål: antes de entrenar otros modelos o de indexar textos, el corrector puede normalizar errores frecuentes de concordancia y compuestos en documentos de Wikipedia o Tatoeba.
-- Herramienta de revisión para estudiantes de noruego: las sugerencias puntuales con posición y reemplazo permiten explicar el error (género, tiempo verbal, `og`/`å`) sin reescribir la frase del alumno.
-- Control de calidad en pipelines editoriales: como paso previo a la revisión humana, detecta errores mecánicos repetitivos (diacríticos, duplicados, mayúsculas) y reduce el coste de corrección manual.
-- Integración en extensiones de navegador: el paquete ONNX y el script `quickstart.py` permiten desplegar el corrector como extensión que funciona en cualquier campo de texto, con latencia de CPU y sin dependencias externas.
-- Filtrado de texto sintético: al estar entrenado con corrupciones controladas, puede usarse para verificar que textos generados en bokmål mantienen concordancia básica antes de publicarlos.
+- Asistente de escritura de escritorio: integrar el modelo ONNX en un editor de texto para subrayar errores de concordancia y diacríticos en tiempo real, sin conexión y sin GPU, usando las posiciones de carácter de la salida de sugerencias.
+- Corrección en navegador o aplicación web: ejecutar el modelo con ONNX Runtime Web o WASM para ofrecer revisión gramatical de bokmål en formularios y campos de texto sin enviar datos a un servidor.
+- Procesamiento por lotes de textos noruegos: pasar corpus de reseñas, correos o documentación interna por el modelo para normalizar errores frecuentes (`og`/`å`, compuestos separados, diacríticos) antes de indexarlos o analizarlos.
+- Herramienta de apoyo a estudiantes de noruego: mostrar sugerencias localizadas con explicación del cambio (género, tiempo verbal, diacrítico) para aprendizaje de bokmål.
+- Filtro de calidad en pipelines de datos: usar la cabeza de detección de errores para marcar frases sospechosas en un corpus bokmål antes de entrenar otros modelos.
+- Integración en extensiones de navegador o clientes de correo: el tamaño reducido y la ejecución en CPU permiten revisar borradores mientras se escriben, con latencia baja y sin dependencias de red.
+- Corrección previa a traducción automática: limpiar errores locales de concordancia y diacríticos en texto bokmål antes de enviarlo a un sistema de traducción o de generación.
 
 ## Benchmarks y rendimiento
 
@@ -55,43 +57,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo se distribuye en ONNX fp32 y está pensado para ejecutarse con ONNX Runtime sin GPU; el repositorio ocupa 1,4 GB.
-- VRAM estimada: no aplica en el modo previsto (CPU); si se ejecuta en GPU, el peso fp32 ronda 1,4 GB, por lo que cabría en GPUs consumer con 4 GB o más, aunque no es el escenario documentado.
-- GPUs recomendadas: no disponible; el autor no documenta despliegue en GPU.
-- Cabe en GPU consumer: sí en términos de memoria (RTX 3050, RTX 4060, etc.), pero el diseño es on-device en CPU.
-- Opciones de despliegue: ONNX Runtime (documentado), con `pip install onnxruntime tokenizers huggingface_hub`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; el procesamiento es por oración y con hasta cinco pasadas de reetiquetado.
+- Inferencia en CPU: el modelo se exporta en ONNX fp32 precisamente para ejecutarse en CPU sin GPU; el repositorio ocupa 1,4 GB.
+- VRAM estimada: no aplica en el modo previsto (CPU); no se documenta requisito de VRAM para ejecución en GPU.
+- GPU recomendadas: no disponible; no se documenta uso de GPU.
+- Cabe en GPU de consumo: sí, en principio, al ser un encoder BERT base, aunque no se publican requisitos concretos.
+- Despliegue: ONNX Runtime (Python, con `onnxruntime`, `tokenizers` y `huggingface_hub`); el autor incluye `quickstart.py` y un notebook de Colab. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor indica que no requiere GPU ni clave de API.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| proofbird/gector-bert-no | GECToR sobre NB-BERT, ONNX | bokmål | no disponible | CC BY 4.0 | Hugging Face, on-device |
-| NbAiLab/nb-bert-base | Encoder BERT base | noruego | 512 tokens (estándar BERT) | CC BY 4.0 | Hugging Face |
-| Correctores GECToR originales (p. ej. sobre RoBERTa) | GECToR sobre encoder inglés | inglés | no disponible | MIT (repo original) | GitHub, Hugging Face |
-| Modelos generativos multilingües (p. ej. familia Llama) | Transformer decoder | multilingüe | variable | licencias variables | Hugging Face |
+| `proofbird/gector-bert-no` | no disponible (base NB-BERT base) | no disponible | Corrección gramatical bokmål (GECToR, ONNX) | CC BY 4.0 | Hugging Face, ONNX |
+| `NbAiLab/nb-bert-base` | no disponible | no disponible | Encoder de lenguaje bokmål (modelo base) | CC BY 4.0 | Hugging Face |
+| Correctores GECToR para otras lenguas | no disponible | no disponible | Corrección gramatical | variable | no disponible |
 
-La comparación directa con correctores GECToR en otros idiomas es limitada porque este modelo está especializado en bokmål y no publica métricas. Frente a `nb-bert-base`, la diferencia es la cabeza de etiquetado GECToR y el export ONNX; frente a modelos generativos, la ventaja es el coste y la privacidad, y la desventaja es que no parafrasea ni cubre nynorsk.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre bokmål; no corrige nynorsk ni otros idiomas, y la model card lo advierte explícitamente.
-- Entrenamiento exclusivamente sintético: los errores que corrige son los que las reglas hand-written generan, por lo que puede no detectar errores reales fuera de ese catálogo.
-- Solo propone ediciones locales; no reescribe, no parafrasea y no corrige problemas de estilo o estructura discursiva.
-- Fallos conocidos documentados: no corrige `og` tras `med` (por ejemplo, `flink til og tegne` sí, pero el contexto con `med` queda fuera).
-- Riesgo de falsos positivos en palabras que también son correctas sin marca o en compuestos que no están en el lexicón; el autor documenta que se descartaron pares ambiguos, pero el conjunto cerrado de palabras confundidas es limitado.
-- Licencia CC BY 4.0: permite uso comercial con atribución; hay que conservar la atribución a Proofbird y al modelo base NB-BERT.
-- El modelo base NB-BERT es del National Library of Norway y también CC BY 4.0; conviene revisar sus condiciones si se redistribuye.
-- No hay benchmarks publicados, por lo que no se puede comparar su precisión con correctores comerciales sin una evaluación propia.
-- La versión recomendada es la etiquetada `v2.1.2` (run `2026-12-03-0714`); fijar la revisión con `revision="v2.1.2"` para reproducibilidad.
+- Solo cubre bokmål; no cubre nynorsk, que es otro estándar escrito.
+- El autor advierte de que la versión actual falla en confusiones de palabras pequeñas no vistas en entrenamiento: `den`/`det`, `denne`/`dette`, `noen`/`noe`, `annen`/`annet`, `all`/`alt`, `og` por `å`, `de`/`dem`, `en`/`enn`.
+- Maneja peor de lo debido la repetición de una palabra al inicio de frase (`Det det`).
+- Hay un reentrenamiento planificado para corregir estos fallos; hasta entonces la versión 2.1.3 permanece sin cambios.
+- No corrige `og`/`å` tras `med` (fallo conocido documentado por el autor).
+- Al ser un etiquetador local, no parafrasea ni reescribe frases; errores que requieran reestructuración quedan fuera de su alcance.
+- Entrenado solo con datos sintéticos: la distribución de errores cubierta depende de las reglas escritas a mano, por lo que errores reales fuera de ese conjunto pueden no detectarse.
+- Licencia CC BY 4.0: permite uso comercial con atribución; hay que respetar las condiciones de la licencia y la atribución al modelo base NB-BERT.
+- Riesgo de falsos positivos en texto correcto, mitigado parcialmente por el 10 % de frases limpias en entrenamiento, pero no eliminado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/proofbird/gector-bert-no
-- Versión etiquetada v2.1.2: https://huggingface.co/proofbird/gector-bert-no/tree/v2.1.2
+- Versión etiquetada v2.1.3: https://huggingface.co/proofbird/gector-bert-no/tree/v2.1.3
+- Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-no/blob/main/quickstart.ipynb
 - Aplicación Proofbird: https://proofbird.app
 - Modelo base NB-BERT: https://huggingface.co/NbAiLab/nb-bert-base
-- Dataset de Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
 - Tatoeba: https://tatoeba.org
-- Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-no/blob/main/quickstart.ipynb
-- Script quickstart.py: https://huggingface.co/proofbird/gector-bert-no/blob/main/quickstart.py

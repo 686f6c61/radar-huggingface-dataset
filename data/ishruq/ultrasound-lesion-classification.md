@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Ultrasound-lesion-classification es un sistema de clasificación binaria (benigno frente a maligno) de lesiones en ecografías mamarias en modo B. Lo desarrollan Hasin Ishruq y Ananya Tabassum en el marco de su proyecto de fin de carrera en el Department of CSE de la Daffodil International University (2026). No es un modelo único, sino un ensamblado apilado de cinco redes: un localizador de lesiones basado en U-Net con encoder ConvNeXt-Tiny, tres clasificadores sobre el recorte cuadrado de la lesión (DINOv3 ViT-Large/16, ConvNeXt-Tiny y DenseNet-121) y un cuarto clasificador ConvNeXt-Tiny sobre la imagen completa; una regresión logística combina los logits con tres descriptores geométricos de la lesión (área, relación de aspecto y profundidad).
+`ishruq/ultrasound-lesion-classification` es un sistema de clasificacion de lesiones mamarias en ecografias B-mode que distingue entre benignas y malignas. Lo desarrollan Hasin Ishruq y Ananya Tabassum (Departamento de CSE, Daffodil International University) como proyecto de fin de carrera, y se publica en Hugging Face bajo el pipeline `image-classification`.
 
-El sistema resuelve el problema de la generalización entre poblaciones y equipos distintos: se entrena con 3.965 imágenes de cinco conjuntos públicos de cinco países (Brasil, Polonia, Egipto, China y España) y se evalúa externamente sobre 2.301 imágenes de dos hospitales chinos (GDPH&SYSUCC) nunca vistas durante el desarrollo. En esa prueba externa alcanza un AUROC de 0,904 (IC 95 %: 0,890-0,919), ligeramente por encima de dos radiólogos que puntúan con BI-RADS (0,891 y 0,880).
+No es un modelo unico, sino un ensemble apilado: una U-Net con encoder ConvNeXt-Tiny localiza y recorta la lesion, tres clasificadores (DINOv3 ViT-Large/16, ConvNeXt-Tiny y DenseNet-121) puntuan el recorte cuadrado, un cuarto ConvNeXt-Tiny puntua la ecografia completa, y una regresion logistica combina los logits con descriptores geometricos de la lesion (area, aspecto, profundidad). El repositorio ocupa 0,8 GB y contiene los pesos en safetensors mas un `config.json` con el apilador.
 
-Es relevante ahora por dos motivos: demuestra que un ensamblado con un backbone DINOv3 afinado y diversidad de arquitecturas puede competir con lectura humana en datos externos, y publica los pesos reales del sistema (los checkpoints de la semilla 42 que se conservaron), no solo resultados. El repositorio ocupa 0,8 GB y se distribuye bajo licencia DINOv3 de Meta, con uso previsto exclusivamente de investigación y docencia.
+Su relevancia es doble: por un lado, es un ejemplo reproducible de ensemble medico con validacion externa (AUROC 0,904 en un conjunto de dos hospitales chinos nunca visto durante el desarrollo); por otro, es un caso claro de modelo de investigacion con uso clinico explicitamente prohibido y licencia heredada de DINOv3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblado apilado: U-Net (encoder ConvNeXt-Tiny) + DINOv3 ViT-Large/16 + ConvNeXt-Tiny + DenseNet-121 + ConvNeXt-Tiny, con regresion logistica final |
-| Parametros totales | no disponible |
+| Arquitectura | Ensemble apilado: U-Net (encoder ConvNeXt-Tiny) + DINOv3 ViT-Large/16 + ConvNeXt-Tiny (x2) + DenseNet-121 + regresion logistica |
+| Parametros totales | no disponible (el repo pesa 0,8 GB; el desglose por miembro no se publica) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 256 x 256 y recortes cuadrados de lesion) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no publica variantes cuantizadas) |
-| Idiomas soportados | no aplica (clasificacion de imagen; sin componente de texto) |
-| Licencia | dinov3-license (Meta); uso previsto de investigacion y docencia, no dispositivo medico |
-| Formato de pesos | safetensors (un fichero por miembro) + config.json para el stacker |
+| Longitud de contexto | no aplica (entrada de imagen: 256 x 256 en el localizador; recortes cuadrados en los clasificadores) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision de entrenamiento) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de texto) |
+| Licencia | dinov3-license (heredada de DINOv3, enlazada en la model card) |
+| Formato de pesos | safetensors (5 ficheros) + `config.json` para el apilador |
 
 ## Arquitectura y entrenamiento
 
-El pipeline tiene dos etapas. Primero, un U-Net con encoder ConvNeXt-Tiny procesa la ecografía completa a 256 x 256 y produce una máscara de la lesión; el sistema recorta un cuadrado alrededor de ella. Después, cuatro clasificadores puntúan la imagen: el miembro B (DINOv3 ViT-Large/16, afinado completamente) sobre el recorte cuadrado, el miembro C (ConvNeXt-Tiny) sobre el recorte, el miembro D (DenseNet-121) sobre el recorte y el miembro G (ConvNeXt-Tiny) sobre la ecografía completa. La diversidad de backbones (ViT grande, ConvNeXt y DenseNet) aporta señales complementarias.
+El pipeline tiene dos etapas. Primero, `lesion_finder_unet_convnext_tiny.safetensors` procesa la ecografia completa a 256 x 256 y segmenta la lesion. Segundo, el recorte se pasa a tres miembros (B: DINOv3 ViT-Large/16; C: ConvNeXt-Tiny; D: DenseNet-121), todos con fine-tuning completo, mientras que el miembro G (ConvNeXt-Tiny) evalua la imagen completa. El apilador es una regresion logistica entrenada sobre cinco entradas: la media de los logits de B, C y D, el logit de G, y tres descriptores de la lesion (area, aspecto, profundidad). El umbral de decision (0,430, punto de Youden en validacion) tambien se ajusta sobre predicciones de validacion.
 
-El apilador es una regresión logística entrenada sobre las predicciones de validación, no sobre el entrenamiento: recibe la media de los logits de B, C y D, el logit de G y tres características geométricas de la lesión (área, relación de aspecto y profundidad). El umbral de decisión (0,430, punto de Youden en validación) se fija también con predicciones de validación agrupadas de las tres semillas del proyecto. Los datos de entrenamiento son 3.965 imágenes con etiquetas de biopsia o del estándar de referencia del conjunto, depuradas de duplicados exactos y casi duplicados; la partición es 85 % entrenamiento y 15 % validación disjunta por grupos (semilla 42). No se menciona RLHF ni ajuste por preferencias, algo esperable en un modelo de clasificación de imagen.
+Los datos de entrenamiento son 3.965 imagenes de lesion procedentes de cinco conjuntos publicos de cinco paises: BUS-BRA (Brasil), BrEaST-Lesions_USG (Polonia), BUSI (Egipto), BUSI-WHU (China) y BUS-UCLM (Espana). Se depuraron duplicados exactos y casi duplicados, y las etiquetas provienen de biopsia o del estandar de referencia de cada conjunto. El split es 85 % entrenamiento y 15 % validacion con grupos disjuntos (semilla 42). El apilador y el umbral se ajustaron solo con predicciones de validacion, agregando las tres semillas de entrenamiento del proyecto. No hay datos publicados sobre numero de tokens, aumento de datos, funcion de perdida ni uso de tecnicas como RLHF o DPO, que no aplican a un modelo de vision.
 
 ## Capacidades
 
-- Clasificación binaria de lesiones mamarias en ecografía modo B: devuelve predicción, probabilidad de malignidad y umbral aplicado.
-- Localización automática de la lesión dentro de la ecografía completa mediante segmentación U-Net.
-- Extracción de características geométricas de la lesión (área, relación de aspecto, profundidad) e integración en la decisión final.
-- Inferencia sobre CPU con reproducibilidad de las predicciones guardadas (desviación inferior a 0,004 logits).
-- Interfaz de pipeline en Python (`Pipeline.from_pretrained` y `predict`) y ejecución por línea de comandos con guardado de figura.
-- Demo pública en Hugging Face Spaces y sitio web del proyecto.
-- No soporta elastografía, imagen 3D ni vídeo.
-- No detecta presencia de lesión: ante una imagen sin lesión, puntúa igualmente la región más parecida a una lesión.
-- No ofrece tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no hay componente de texto).
+- Clasificacion binaria benigno/maligno de lesiones mamarias en ecografias B-mode.
+- Localizacion y segmentacion automatica de la lesion mediante U-Net antes de clasificar.
+- Extraccion de descriptores geometricos de la lesion (area, aspecto, profundidad) integrados en el apilador.
+- Deteccion de entradas fuera de dominio: el codigo `lesionstack` rechaza imagenes que no parezcan ecografias B-mode de mama (textura demasiado lejana a las de entrenamiento, imagenes claramente coloreadas o mayoritariamente brillantes). En pruebas rechazo el 0,2 % de las ecografias del test externo y el 100 % de 574 fotos, figuras e imagenes sinteticas.
+- Salida con probabilidad de malignidad, prediccion y umbral, mas motivos de rechazo cuando la imagen no se acepta.
+- No soporta elastografia, entrada 3D ni video.
+- No detecta si existe lesion: en una imagen sin lesion puntua igualmente la region mas parecida a una lesion.
+- No dispone de tool calling, modo de razonamiento, capacidades multilingues ni procesamiento de texto.
 
 ## Casos de uso
 
-- Reproducción de resultados académicos: el pipeline completo, el preprocesado y los scripts están publicados en GitHub, de modo que un grupo de investigación puede replicar el AUROC externo de 0,904 sobre GDPH&SYSUCC y verificar la coherencia de los pesos.
-- Docencia en imagen médica: sirve para ilustrar un ensamblado apilado con validación disjunta por grupos, control de duplicados y evaluación externa con intervalos de confianza por bootstrap agrupado.
-- Estudio de generalización entre países: al entrenar con cinco conjuntos de cinco países y evaluar en dos hospitales chinos, permite analizar el efecto del dominio (equipo, población, protocolo) en clasificadores de ecografía.
-- Comparación de backbones en imágenes médicas: los cuatro miembros permiten medir de forma controlada el rendimiento de un ViT grande (DINOv3 ViT-L/16) frente a ConvNeXt-Tiny y DenseNet-121 sobre el mismo recorte.
-- Análisis de sesgos por tamaño de lesión: la model card señala que las lesiones malignas pequeñas se detectan con menos fiabilidad y que parte de la discriminación externa proviene del tamaño; el sistema sirve para cuantificar ese atajo.
-- Prototipado de herramientas de apoyo a la lectura en investigación: con la salvedad de que no es un dispositivo médico, puede integrarse en entornos de laboratorio para generar puntuaciones y mapas Grad-CAM cualitativos que se discutan con radiólogos.
-- Estudio de explicabilidad: los mapas Grad-CAM, aunque gruesos y cualitativos, permiten comparar la atención del modelo con las regiones que marca un especialista.
+- Reproduccion academica del proyecto: el codigo de `lesionstack`, el preprocesado y los pesos permiten replicar los resultados del TFG y del test externo, algo util para asignaturas de deep learning medico y para validar la metodologia de ensemble apilado.
+- Investigacion sobre generalizacion entre paises: con cinco conjuntos de cinco paises y un test externo de dos hospitales chinos, el modelo sirve como linea base para estudiar sesgo de dominio y validacion cruzada leave-one-country-out.
+- Docencia en imagen medica: el pipeline completo (segmentacion, recorte, clasificacion, apilado con features geometricas) es un ejemplo didactico de como combinar redes heterogeneas y metadatos en un clasificador final.
+- Desarrollo de prototipos de investigacion: un equipo puede cargar `Pipeline.from_pretrained('ishruq/ultrasound-lesion-classification')` y obtener probabilidad de malignidad para analizar cohortes retrospectivas, siempre fuera de decisiones clinicas.
+- Filtrado de imagenes en pipelines de investigacion: el comprobador de dominio de `lesionstack` rechaza fotos, figuras y sinteticas, lo que ayuda a limpiar conjuntos de datos antes de anotarlos.
+- Comparacion de backbones en imagen medica: al incluir DINOv3 ViT-Large/16, ConvNeXt-Tiny y DenseNet-121 en el mismo ensemble, sirve para estudiar que arquitectura aporta mas en ecografia mamaria con datos limitados.
+- Evaluacion de calibracion y umbrales: el umbral 0,430 y las probabilidades permiten analizar curvas ROC y trade-offs sensibilidad/especificidad (0,813 / 0,838 en test externo) en trabajos de metodologia.
 
 ## Benchmarks y rendimiento
 
-Prueba externa: GDPH&SYSUCC (Mo et al., IEEE TMI 2023), 2.301 imágenes de dos hospitales chinos, nunca usadas para entrenamiento ni selección de modelo, una imagen por grupo de bytes idénticos. Intervalos de confianza del 95 % por bootstrap agrupado sobre casi duplicados.
+Test externo GDPH&SYSUCC (Mo et al., IEEE TMI 2023): 2.301 imagenes de dos hospitales chinos, nunca usadas para entrenamiento ni seleccion de modelo, una imagen por grupo de bytes identicos. Intervalos de confianza del 95 % por bootstrap agrupado sobre casi-duplicados.
 
 | Sistema | AUROC (IC 95 %) |
 |---|---|
-| Esta release build (semilla 42, miembros B, C, D y G) | 0,904 (0,890-0,919) |
-| Sistema final de la tesis F (tres semillas por miembro, más miembro A) | 0,910 (0,896-0,925) |
-| Radiólogo 1, categoría BI-RADS | 0,891 |
-| Radiólogo 2, categoría BI-RADS | 0,880 |
+| Esta release build (semilla 42, miembros B, C, D, G) | 0,904 (0,890 a 0,919) |
+| Sistema final F de la tesis (tres semillas por miembro, mas miembro A) | 0,910 (0,896 a 0,925) |
+| Radiologo 1, categoria BI-RADS | 0,891 |
+| Radiologo 2, categoria BI-RADS | 0,880 |
 
-En el umbral almacenado (0,430), la release build alcanza sensibilidad 0,813 y especificidad 0,838 sobre esta prueba. En el desarrollo leave-one-country-out de la tesis, el sistema F obtuvo un AUROC medio de 0,902 sobre los cinco países. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) porque no aplican a este modelo.
+En el umbral almacenado (0,430, punto de Youden en validacion), la release build alcanza sensibilidad 0,813 y especificidad 0,838 en este test. En el desarrollo leave-one-country-out de la tesis, el sistema F obtuvo un AUROC medio de 0,902 en los cinco paises. No se publican resultados de MMLU, HumanEval ni GSM8K, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 0,8 GB en safetensors, lo que sugiere que la inferencia en FP32 cabe holgadamente en GPU de consumo, aunque el autor no publica cifras de memoria.
-- GPU recomendadas: no disponibles en la documentación; por el tamaño de los backbones (ViT-L/16, ConvNeXt-Tiny, DenseNet-121, U-Net), una GPU con 8-16 GB de VRAM debería ser suficiente, pero es una estimación, no un dato del autor.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio; el autor confirma que las predicciones se reproducen en CPU con desviación inferior a 0,004 logits.
-- Opciones de despliegue: el paquete `lesionstack` instalado desde el repositorio de GitHub (`pip install -r requirements.txt`), con API Python y línea de comandos. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repo pesa 0,8 GB, de los cuales DINOv3 ViT-Large/16 es el componente dominante (del orden de 300 M de parametros); en fp32 el conjunto completo cabe holgadamente en 4-6 GB de VRAM, y en fp16 en torno a 2-3 GB.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM es suficiente para inferencia en fp32. Una RTX 3060, RTX 4070 o RTX 4090 lo ejecuta sin problemas; A100 o H100 no son necesarias.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 6 GB o mas.
+- Opciones de despliegue: el paquete `lesionstack` del repositorio de GitHub (PyTorch) y el Space de Hugging Face. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Datos de entrenamiento | Evaluación externa | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ultrasound-lesion-classification (este) | Ensamblado apilado con DINOv3 ViT-L/16, ConvNeXt-Tiny y DenseNet-121 | 3.965 imágenes, 5 países | AUROC 0,904 en 2.301 imágenes de 2 hospitales chinos | dinov3-license | Pesos en Hugging Face, código en GitHub |
-| Sistema F de la tesis (no publicado como pesos) | Igual que el anterior más miembro A y tres semillas | 3.965 imágenes, 5 países | AUROC 0,910 en el mismo conjunto externo | no disponible | Solo resultados en la tesis |
-| Lectura de radiólogos con BI-RADS (referencia humana) | Juicio clínico | no aplica | AUROC 0,891 y 0,880 en el mismo conjunto | no aplica | no aplica |
+No hay una comparativa directa publicada en la model card frente a otros modelos de clasificacion de lesiones mamarias en ecografia. La unica comparacion disponible es frente a dos radiologos (AUROC 0,891 y 0,880) y frente al sistema final de la tesis (0,910). Como referencias externas, existen modelos como los basados en BUSI o en el reto BUSI de clasificacion benigno/maligno, pero no se dispone de datos verificables para comparar parametros, contexto, rendimiento o licencia.
 
-No se dispone de información sobre otros modelos públicos comparables de clasificación de lesiones en ecografía mamaria en la documentación proporcionada.
+| Modelo | Parametros | Contexto | AUROC externo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ishruq/ultrasound-lesion-classification | no disponible (0,8 GB en pesos) | no aplica | 0,904 | dinov3-license | Hugging Face + GitHub + Space |
+| Sistema final F de la tesis (no publicado como pesos) | no disponible | no aplica | 0,910 | no disponible | no disponible |
+| Radiologo 1 (BI-RADS) | no aplica | no aplica | 0,891 | no aplica | no aplica |
+| Radiologo 2 (BI-RADS) | no aplica | no aplica | 0,880 | no aplica | no aplica |
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: no debe usarse para diagnóstico, cribado, triaje, decisiones de tratamiento ni ninguna decisión sobre una persona. No ha sido validado de forma prospectiva ni en flujos clínicos reales.
-- Solo datos públicos retrospectivos; la prueba externa proviene de un único país (China), lo que limita la generalización a otras poblaciones y equipos.
-- Las lesiones malignas pequeñas se detectan con menos fiabilidad que las grandes, y parte de la discriminación externa procede del tamaño de la lesión, un posible atajo.
-- El miembro que usa la imagen completa puntuó por sí solo tan alto como el sistema completo en la prueba externa (hallazgo de la tesis sin explicación).
-- Los mapas Grad-CAM son gruesos y cualitativos; no demuestran que el modelo use los mismos rasgos que un radiólogo.
-- El apilador se ajustó sobre un conjunto de validación pequeño; en BUS-UCLM resultó peor que una media simple de los miembros.
-- La release build no forma parte del análisis pre-registrado: su resultado externo se calculó tras desvelar el conjunto de prueba, a partir de las predicciones guardadas de la semilla 42.
-- Espera una única imagen de ecografía modo B con una lesión; no detecta ausencia de lesión y no admite elastografía, 3D ni vídeo.
-- La licencia DINOv3 de Meta restringe el uso; debe revisarse antes de cualquier aplicación comercial. El conjunto BUSI no declara licencia por parte de sus autores.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí el de falsos positivos y negativos en la clasificación; el umbral está fijado para un punto de Youden concreto y no debe trasladarse sin recalibración.
+- Uso previsto exclusivamente de investigacion, docencia y reproduccion de resultados. La model card prohibe explicitamente diagnostico, cribado, triaje, decisiones de tratamiento o cualquier decision sobre una persona.
+- No es un dispositivo medico: no ha sido validado prospectivamente ni en flujos clinicos, ni comprobado para todos los escaneres, poblaciones o tipos de imagen.
+- Solo analiza ecografia B-mode de mama. No soporta elastografia, 3D ni video, y no ha sido probado en rayos X ni en TC.
+- No detecta si existe lesion: ante una imagen sin lesion puntua igualmente la region mas parecida a una lesion.
+- El comprobador de dominio rechaza entradas que no parezcan ecografias B-mode de mama; en el test externo rechazo el 0,2 % de las imagenes, que no reciben prediccion.
+- La release build no equivale al sistema final de la tesis: solo se guardaron los checkpoints de la semilla 42 y falta el miembro A, por lo que el AUROC externo (0,904) es ligeramente inferior al del sistema F (0,910). Ese resultado externo se calculo despues de desenmascarar el test, a partir de predicciones guardadas, y no formo parte del analisis preregistrado.
+- Licencia `dinov3-license` heredada de DINOv3: conviene revisar sus terminos antes de cualquier uso comercial o redistribucion, ya que no es una licencia permisiva tipo MIT o Apache.
+- Riesgo de alucinacion entendido como falsos positivos y falsos negativos: con sensibilidad 0,813 y especificidad 0,838 en test externo, una fraccion notable de casos se clasifica incorrectamente.
+- Sesgos de dominio: el entrenamiento usa cinco conjuntos de cinco paises con distintos estandares de referencia y equipos; el rendimiento puede degradarse en poblaciones, escaneres o protocolos no representados.
+- La licencia de BUSI no esta declarada por sus autores, lo que anade incertidumbre sobre la redistribucion de datos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ishruq/ultrasound-lesion-classification
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/ashik1236/ultrasound-lesion-classification
-- Sitio web del proyecto: https://ultrasound-lesion-classification.vercel.app
-- Código, preprocesado y pipeline completo: https://github.com/ishruq1317/Ultrasound_Lesion_Classification
+- Web del proyecto: https://ultrasound-lesion-classification.vercel.app
+- Codigo, preprocesado y pipeline completo: https://github.com/ishruq1317/Ultrasound_Lesion_Classification
+- Seccion "Ultrasound check" del repositorio: https://github.com/ishruq1317/Ultrasound_Lesion_Classification#ultrasound-check
 - Licencia DINOv3: https://ai.meta.com/resources/models-and-libraries/dinov3-license/
-- BUS-BRA (Gómez-Flores et al., Med Phys 2024): https://doi.org/10.1002/mp.16812
-- BrEaST-Lesions_USG (Pawłowska et al., Sci Data 2024): https://doi.org/10.7937/9WKK-Q141
-- BUSI (Al-Dhabyani et al., Data in Brief 2020): https://doi.org/10.1016/j.dib.2019.104863
-- BUSI-WHU (Mendeley Data): https://doi.org/10.17632/k6cpmwybk3.3
-- BUS-UCLM (Mendeley Data): https://doi.org/10.17632/7fvgj4jsp7.3
+- BUS-BRA (Gomez-Flores et al., Med Phys 2024): doi:10.1002/mp.16812
+- BrEaST-Lesions_USG (Pawlowska et al., Sci Data 2024): doi:10.7937/9WKK-Q141
+- BUSI (Al-Dhabyani et al., Data in Brief 2020): doi:10.1016/j.dib.2019.104863
+- BUSI-WHU (Mendeley Data): doi:10.17632/k6cpmwybk3.3
+- BUS-UCLM (Mendeley Data): doi:10.17632/7fvgj4jsp7.3

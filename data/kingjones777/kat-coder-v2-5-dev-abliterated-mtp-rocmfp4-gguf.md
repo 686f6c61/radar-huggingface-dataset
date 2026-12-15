@@ -1,103 +1,107 @@
 # kingjones777/KAT-Coder-V2.5-Dev-Abliterated-MTP-ROCmFP4-GGUF
 
 ## Resumen
-KAT-Coder-V2.5-Dev-Abliterated-MTP-ROCmFP4-GGUF es una cuantizacion GGUF del checkpoint abliterado de KAT-Coder-V2.5-Dev, un modelo de codigo con arquitectura MoE de 35.505.251.456 parametros totales (variante 35B-A3B, es decir, aproximadamente 3.000 millones de parametros activos por token segun la nomenclatura del nombre). El modelo base original lo desarrolla Kwaipilot; el checkpoint abliterado (sin capas de rechazo) lo publica jakeroxs, y este repositorio de kingjones777 anade unicamente la escalera de cuantizacion ROCmFP4/ROCmFPX orientada a hardware AMD.
 
-El interes tecnico del artefacto no esta en los pesos sino en el empaquetado: incluye un bloque de prediccion multi-token (MTP) funcional para decodificacion especulativa, emplea tipos de tensor ggml propios (100-119) que requieren un build de llama.cpp modificado (ROCmFPX), y ofrece un unico binario que alterna entre backend HIP/ROCm y Vulkan en tiempo de ejecucion mediante un flag `-dev`. Esta pensado especificamente para el Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo) con 128 GB de memoria unificada.
+KAT-Coder-V2.5-Dev-Abliterated-MTP-ROCmFP4-GGUF es una cuantización GGUF del modelo KAT-Coder-V2.5-Dev (35B de parámetros totales, arquitectura MoE con 3B activos) desarrollado originalmente por Kwaipilot, en su variante "abliterated" (sin mecanismos de rechazo) y con bloque Multi-Token-Prediction (MTP) para decodificación especulativa. El repositorio lo publica kingjones777 y añade cuantizaciones ROCmFP4/ROCmFPX optimizadas específicamente para AMD Ryzen AI Max+ 395 con GPU Radeon 8060S (gfx1151, Strix Halo), con doble backend HIP/Vulkan desde un único binario.
 
-El modelo resuelve el problema de ejecutar un MoE de 35B con contexto de hasta 131.072 tokens en una APU de memoria unificada, a costa de un ecosistema de herramientas muy restringido: no carga en llama.cpp upstream ni en la mayoria de servidores de inferencia estandar.
+El modelo está orientado a generación de código y flujos agénticos, y su interés inmediato radica en que demuestra que un MoE de 35B puede ejecutarse a velocidades de decodificación superiores a 80-107 tok/s en hardware AMD integrado de gama alta con 128 GB de memoria unificada, gracias a cuantizaciones de 4-6 bits y decodificación especulativa MTP. Requiere builds personalizados de llama.cpp con tipos de tensor ggml 100-119 (ROCmFP4/ROCmFPX), por lo que no funciona con versiones estándar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bloque MTP (multi-token prediction) para decodificacion especulativa |
-| Parametros totales | 35.505.251.456 |
-| Parametros activos | no disponible (la nomenclatura del nombre indica variante A3B, sin cifra exacta confirmada) |
-| Longitud de contexto | 131.072 tokens (flag `--context 131072` en el ejemplo de Super ROC) |
-| Tipos de cuantizacion | Q4_0_ROCMFP4_COHERENT (ftype 102, 4,65 BPW), Q4_0_ROCMFP4_STRIX_LEAN (ftype 106, 4,39 BPW), Q6_0_ROCMFPX_AGENT (ftype 114, 7,58 BPW), Q6_0_ROCMFPX_LEAN (ftype 116, 6,61 BPW); bloque draft `blk.40` en Q8_0 en el fichero nuevo |
+| Arquitectura | MoE (Mixture of Experts) con bloque MTP (Multi-Token Prediction) |
+| Parámetros totales | 35.505.251.456 (35,5B) |
+| Parámetros activos | 3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | 131.072 tokens (configuración recomendada en el README) |
+| Tipos de cuantización | ROCmFP4 (ftype 102, 106), ROCmFPX (ftype 114, 116); Q4_0, Q6_0, Q8_0 en tensores concretos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tipos de tensor ggml 100-119, requieren build ROCmFPX) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-La arquitectura es un transformer de mezcla de expertos (MoE) con un bloque adicional de prediccion multi-token: los diez tensores `blk.40` constituyen los pesos de computo del draft que alimenta la decodificacion especulativa. El artefacto publicado es una cuantizacion, no un entrenamiento: la model card describe el proceso como `llama-quantize --output-tensor-type q6_K ... Q4_0_ROCMFP4_STRIX_LEAN 16`, sin imatrix (cuantizacion no ponderada), y en el fichero mas reciente los diez tensores del draft se injertaron en Q8_0 desde el fichero no abliterado tras verificar con una prueba de codigo mas cercano que la abliteracion no los habia modificado. Los otros 743 tensores son byte a byte identicos entre versiones.
 
-No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, la composicion de datos ni las etapas de RLHF/DPO aplicadas por Kwaipilot. La innovacion tecnica destacable es el empaquetado: tipos de tensor ROCmFP4/ROCmFPX (IDs 100-119) que upstream llama.cpp rechaza porque su tabla de tipos termina en 43, y un binario dual HIP/Vulkan seleccionable en runtime. La model card reporta que MTP aporta un +6,5 % en Vulkan y un +8,9 % en ROCm en este hardware.
+El modelo base es KAT-Coder-V2.5-Dev de Kwaipilot, un transformer Mixture-of-Experts con 35,5B de parámetros totales y aproximadamente 3B activos por token (denominación 35B-A3B). Sobre ese checkpoint, el usuario jakeroxs aplicó "abliteration" (eliminación de direcciones de rechazo en los pesos) y preservó el bloque MTP (Multi-Token Prediction) que permite decodificación especulativa con un draft integrado. El repositorio de kingjones777 no modifica los pesos más allá de la cuantización: los 743 tensores son byte-idénticos al checkpoint abliterated de jakeroxs.
+
+La innovación técnica destacable es la cuantización ROCmFP4/ROCmFPX, que emplea tipos de tensor ggml 100-119 no presentes en llama.cpp upstream (cuyo rango llega hasta 43). Se ofrecen cuatro variantes: Q4_0_ROCMFP4_COHERENT (18,93 GiB, 4,65 BPW), Q4_0_ROCMFP4_STRIX_LEAN (17,88 GiB, 4,39 BPW), Q6_0_ROCMFPX_AGENT (30,89 GiB, 7,58 BPW) y Q6_0_ROCMFPX_LEAN (26,94 GiB, 6,61 BPW). La variante STRIX_LEAN en Vulkan es la recomendada para código, y la misma en ROCm es la recomendada para prompts largos. El bloque MTP se re-cuantizó a Q8_0 en la versión más reciente (2026-10-25) para que Super ROC lo acepte al cargar; la perplejidad se mantiene en 7,57917 antes y después del injerto.
+
+No se dispone de información sobre el dataset de entrenamiento original, número de tokens, ni si hubo RLHF/DPO en el modelo base Kwaipilot.
 
 ## Capacidades
-- Generacion de codigo: el caso de uso central del modelo base, con mediciones especificas sobre seis prompts de codigo (107,3 tok/s de media, rango 102,4-111,0).
-- Razonamiento y generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Tool calling / function calling: la model card reporta 7/7 llamadas correctas con `tool_choice` en modo `required` y 7/7 en modo `auto`.
-- Decodificacion especulativa mediante bloque MTP integrado, con 927/1367 tokens draft aceptados en las pruebas de codigo.
-- Modo thinking conmutables: el ejemplo de Super ROC usa `--think off`, lo que implica soporte de un modo de razonamiento explicito.
-- Sin censura por construccion: el checkpoint es una version abliterated, con las capas de rechazo eliminadas.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+
+- Generación de texto y código en contextos largos (hasta 131.072 tokens).
+- Razonamiento y generación de código (el nombre Coder y los benchmarks apuntan a uso en programación).
+- Soporte de tool calling / function calling: el README reporta 7/7 llamadas correctas en modo `tool_choice` required y 7/7 en auto.
+- Decodificación especulativa mediante bloque MTP integrado (draft tokens aceptados: 927/1367 en las pruebas del autor).
+- Modo "think" configurable (`--think off` en el ejemplo de arranque).
+- Comportamiento "abliterated" / uncensored: sin mecanismos de rechazo aprendidos.
+- Multilingüe: no disponible (no se especifican idiomas).
+- Compatible con endpoints estilo OpenAI (`endpoints_compatible` en tags).
 
 ## Casos de uso
-- Asistencia de codigo en local sobre APU AMD: el modelo cabe en los 128 GB de memoria unificada del Ryzen AI Max+ 395 con el fichero STRIX_LEAN (17,88 GiB) y genera a 80,76 tok/s en la carga de trabajo de codigo sobre Vulkan, lo que permite un asistente tipo Copilot sin GPU dedicada.
-- Pipelines de agente con tool calling: los 7/7 aciertos en `tool_choice` required y auto lo hacen apto para orquestacion de herramientas; conviene desactivar los flags de especulacion en bucles multi-turno, ya que la model card cifra el coste en un 31 % end-to-end.
-- Procesamiento de repositorios largos: con 131.072 tokens de contexto y prefill de 478 tok/s en ROCm0 para prompts pesados, es viable indexar y consultar fragmentos amplios de codigo o documentacion tecnica en una sola pasada.
-- RAG sobre base de codigo interna: el mismo perfil de prefill alto en backend ROCm favorece arranques en frio y prompts largos con contexto recuperado.
-- Generacion de codigo por lotes en CI/CD: la decodificacion a 107,3 tok/s de media en prompts de codigo permite tareas de sintesis y refactorizacion automatizadas en un nodo unico sin GPU.
-- Investigacion sobre abliteration y alineacion: al ser un checkpoint sin capas de rechazo, sirve para estudiar el efecto de la abliteracion en calidad (perplejidad 7,57917 identica antes y despues del injerto del draft) y en comportamiento.
-- Evaluacion de decodificacion especulativa en hardware de memoria unificada: el par de backends y las cuatro cuantizaciones permiten medir el cruce de rendimiento entre Vulkan y ROCm por nivel de cuantizacion.
+
+- Asistente de programación en IDE o CLI: el modelo puede generar código en ventanas de contexto largas (hasta 131K tokens) y admite tool calling, lo que permite integrarlo en flujos donde el modelo invoca herramientas de análisis estático, ejecución de tests o búsqueda en el repositorio.
+- Agentes de código multi-paso: con soporte de function calling y razonamiento multi-turno, puede orquestar tareas como leer archivos, aplicar parches y ejecutar comandos en un bucle agéntico (el README advierte que la especulación MTP debe desactivarse en modo multi-turno porque cuesta un 31 % end-to-end).
+- Generación de código en producción local: la variante STRIX_LEAN en Vulkan alcanza 80,76 tok/s en carga de código y 107,3 tok/s de media en generación de código, adecuada para autocompletado o generación de funciones en un portátil/workstation con Ryzen AI Max+ 395.
+- RAG sobre bases de código o documentación: la ventana de 131K tokens y el prefill rápido en ROCm (478 tok/s en STRIX_LEAN, 1713 tok/s en la variante Super ROC) permiten inyectar grandes contextos recuperados por prompt.
+- Procesamiento de prompts largos en local: uso de la variante ROCm (HIP) para tareas con prefills extensos (cold starts, RAG) donde el backend HIP supera a Vulkan.
+- Evaluación de modelos sin censura: investigadores que necesitan estudiar comportamiento de modelos "abliterated" en tareas de red teaming o análisis de sesgos, con la advertencia de que la licencia Apache 2.0 permite uso comercial pero el modelo no tiene filtros de seguridad.
+- Despliegue en hardware AMD integrado: caso de uso específico para usuarios de Strix Halo (Ryzen AI Max+ 395 con 128 GB) que quieren servir un MoE de 35B en local con llama-server y backend Vulkan o ROCm.
 
 ## Benchmarks y rendimiento
-Mediciones de la model card sobre AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, una peticion simultanea, temperatura 0 y cache de prompt en frio:
 
-| Medicion | Resultado |
-|---|---:|
-| Procesamiento de prompt, 1566 tokens | 1713,1 tok/s |
-| Generacion tras ese prompt (hasta 256 tokens) | 84,7 tok/s |
-| Generacion de codigo, 6 prompts, hasta 256 tokens, media (rango) | 107,3 tok/s (102,4-111,0) |
-| Tokens draft aceptados en esos prompts | 927/1367 |
-| Tool calls correctas, `tool_choice` required / auto | 7/7 / 7/7 |
-| Perplejidad, texto de evaluacion de formato largo, contexto 4096 | 7,57917 (identica antes y despues del injerto) |
-| Perplejidad con build ROCmFPX de llama.cpp | 7,5845 |
-| Ganancia de MTP en Vulkan | +6,5 % |
-| Ganancia de MTP en ROCm | +8,9 % |
-| Coste de especulacion en trabajo agentico multi-turno | -31 % end-to-end |
-| Prefill de STRIX_LEAN en ROCm0 | 478 tok/s |
-| Decodificacion de STRIX_LEAN en Vulkan, carga de codigo | 80,76 tok/s |
+Datos medidos por el autor en AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, una petición a la vez, temperatura 0, caché de prompt fría:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Medición | Resultado |
+|---|---|
+| Procesamiento de prompt (1566 tokens) | 1713,1 tok/s |
+| Generación tras ese prompt (hasta 256 tokens) | 84,7 tok/s |
+| Generación de código (6 prompts, media, rango) | 107,3 tok/s (102,4-111,0) |
+| Tokens de draft aceptados | 927/1367 |
+| Tool calls correctas (required / auto) | 7/7 / 7/7 |
+| Perplejidad (contexto 4096, texto largo) | 7,57917 |
+| Perplejidad en llama.cpp (ROCmFPX) | 7,5845 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor reporta que MTP aporta +6,5 % en Vulkan y +8,9 % en ROCm, y que Vulkan gana en las variantes de 4 bits mientras ROCm gana en las de Q6 (con 7,2 GiB menos de GTT).
 
 ## Requisitos de hardware
-- VRAM/GTT estimada: 17,88 GiB para Q4_0_ROCMFP4_STRIX_LEAN, 18,93 GiB para Q4_0_ROCMFP4_COHERENT, 26,94 GiB para Q6_0_ROCMFPX_LEAN y 30,89 GiB para Q6_0_ROCMFPX_AGENT.
-- Hardware de referencia: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo) y 128 GB de memoria unificada. La model card senala que las dos variantes Q6 en ROCm consumen 7,2 GiB menos de GTT que en Vulkan.
-- GPU dedicadas (A100, H100, RTX 4090): no disponible; el artefacto esta construido y medido exclusivamente para gfx1151.
-- Ajuste en GPU de consumo: los ficheros de 17,88-18,93 GiB no caben en GPUs consumer de 8-16 GB; encajan en tarjetas de 24 GB solo si el build ROCmFPX las soporta, extremo no documentado.
-- Despliegue: llama.cpp con build ROCmFPX (https://github.com/charlie12345/ROCmFPX) compilado con ambos backends, o Super ROC (https://github.com/kingjones30/superroc). Un llama.cpp upstream falla con `invalid ggml type 101. should be in [0, 43)`.
-- Flags de inferencia: `-dev Vulkan0` o `-dev ROCm0`, `-ngl 999`, `-fa on`, `-fit off`, `-np 1`, `--jinja`, y para uso de un solo turno `--spec-type draft-mtp --spec-draft-n-max 4 --spec-draft-p-min 0.0` (el valor por defecto de 0,75 limita el draft).
-- Throughput: 1713,1 tok/s de prefill y 84,7 tok/s de generacion en el escenario de referencia; 478 tok/s de prefill con STRIX_LEAN en ROCm0.
+
+- VRAM/memoria: las variantes Q4_0 ocupan 17,88-18,93 GiB; las Q6_0, 26,94-30,89 GiB. En Strix Halo se usa memoria unificada (GTT) de 128 GB.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) es el objetivo principal. No se documentan pruebas en NVIDIA ni en otras AMD.
+- Cabe en GPU consumer: sí, en hardware con ≥20 GiB de memoria unificada o VRAM para las variantes Q4; las Q6 requieren ≥27-31 GiB.
+- Opciones de despliegue: llama-server (llama.cpp) con build personalizado ROCmFPX que incluya Vulkan y ROCm; Super ROC (https://github.com/kingjones30/superroc) para servir con MTP. No funciona con llama.cpp upstream ni con Ollama/vLLM estándar sin soporte de tipos ggml 100-119.
+- Latencia y throughput: 1713 tok/s de prefill y 84,7-107,3 tok/s de generación en Ryzen AI Max+ 395; 478 tok/s de prefill en STRIX_LEAN con ROCm.
+- Flags recomendados: `-ngl 999 -fa on -fit off -np 1 --jinja --spec-type draft-mtp --spec-draft-n-max 4 --spec-draft-p-min 0.0` para uso single-shot; desactivar especulación en multi-turno agéntico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y hardware | Licencia |
-|---|---|---|---|---|
-| Este artefacto (KAT-Coder-V2.5-Dev-Abliterated-MTP-ROCmFP4) | 35.505.251.456 totales | 131.072 | GGUF ROCmFP4/ROCmFPX, gfx1151 | Apache 2.0 |
-| Kwaipilot/KAT-Coder-V2.5-Dev (base) | 35.505.251.456 totales | no disponible | pesos originales, sin cuantizar para ROCmFP4 | no disponible |
-| jakeroxs/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED-GGUF | 35.505.251.456 totales | no disponible | GGUF estandar con MTP | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| KAT-Coder-V2.5-Dev-Abliterated-MTP-ROCmFP4-GGUF | 35,5B totales / 3B activos | 131.072 | Apache 2.0 | Hugging Face (este repo) | Cuantización ROCmFP4/FPX para Strix Halo; requiere build personalizado |
+| KAT-Coder-V2.5-Dev (Kwaipilot) | 35,5B totales / 3B activos | no disponible | no disponible | Hugging Face | Modelo base original, sin abliteration ni MTP |
+| KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED-GGUF (jakeroxs) | 35,5B totales / 3B activos | no disponible | no disponible | Hugging Face | Checkpoint abliterated con MTP del que deriva este repo |
+| Otros MoE de ~35B (p. ej. Qwen3-30B-A3B, Mixtral 8x7B) | ~30-47B totales | 32K-128K | variable | Hugging Face | No se dispone de comparación de rendimiento en la información proporcionada |
 
-No se dispone de datos de rendimiento de los modelos comparables ni de alternativas de otros desarrolladores en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información disponible.
 
 ## Limitaciones y advertencias
-- Dependencia de un fork: los tipos de tensor 100-119 no existen en llama.cpp upstream; sin el build ROCmFPX el modelo no carga en ningun backend.
-- Ecosistema restringido: no hay soporte documentado para vLLM, TGI, Ollama ni llama.cpp estandar, lo que limita el despliegue en produccion convencional.
-- Abliteration: la eliminacion de capas de rechazo implica ausencia de salvaguardas de contenido; inadecuado para aplicaciones orientadas al publico sin filtros externos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la unica metrica de calidad reportada es la perplejidad (7,57917), insuficiente para estimar fiabilidad factual.
-- Idiomas: no se especifica que idiomas soporta ni su calidad fuera del ingles.
-- Especulacion contraproducente en agentes: los flags MTP penalizan un 31 % el trabajo multi-turno; deben retirarse en esos flujos.
-- Ficheros antiguos sin drafting: las cuantizaciones previas del repositorio llevan el bloque draft en 4 bits, que el build Super ROC rechaza al cargar; solo el fichero nuevo con `blk.40` en Q8_0 habilita la especulacion.
-- ftype 105 no publicado: deja `output.weight` y los tensores `*_shexp` en 4 bits, lo que el autor considera inaceptable.
-- Licencia Apache 2.0 declarada, pero la procedencia del checkpoint abliterado y las condiciones del modelo base no se detallan; conviene verificar antes de uso comercial.
-- Mediciones de un solo hilo de peticion y temperatura 0: el throughput real en concurrencia no esta documentado.
+
+- Modelo "abliterated" / uncensored: no tiene mecanismos de rechazo, por lo que puede generar contenido dañino o inapropiado; requiere filtros externos si se usa en producción.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; el modelo es de código y puede inventar APIs o funciones.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Kwaipilot tiene licencia no disponible en la información proporcionada; verificar antes de uso comercial.
+- Compatibilidad: requiere builds de llama.cpp con tipos ggml 100-119 (ROCmFP4/ROCmFPX); las versiones estándar rechazan los archivos con error "invalid ggml type".
+- La variante ftype 105 (STRIX) no se publica deliberadamente porque deja `output.weight` y tensores `*_shexp` a 4 bits.
+- En multi-turno agéntico la especulación MTP cuesta un 31 % end-to-end; debe desactivarse.
+- `--spec-draft-p-min 0.0` es obligatorio en single-shot para no estrangular el draft (el valor por defecto 0,75 lo limita).
+- Idiomas soportados: no disponible; no se garantiza cobertura multilingüe.
+- El bloque MTP en los archivos originales está en 4 bits y Super ROC lo rechaza al cargar; solo la versión del 2026-10-25 con `blk.40` en Q8_0 draftea correctamente.
+- El autor declara explícitamente que el trabajo de abliteration y MTP es de jakeroxs y el modelo base de Kwaipilot; este repositorio solo añade cuantización y mediciones.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/KAT-Coder-V2.5-Dev-Abliterated-MTP-ROCmFP4-GGUF
-- Modelo base: https://huggingface.co/Kwaipilot/KAT-Coder-V2.5-Dev
-- Checkpoint abliterado: https://huggingface.co/jakeroxs/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED-GGUF
-- Build ROCmFPX de llama.cpp: https://github.com/charlie12345/ROCmFPX
-- Servidor Super ROC: https://github.com/kingjones30/superroc
+- Modelo base (Kwaipilot): https://huggingface.co/Kwaipilot/KAT-Coder-V2.5-Dev
+- Checkpoint abliterated de jakeroxs: https://huggingface.co/jakeroxs/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED-GGUF
+- Super ROC (servidor): https://github.com/kingjones30/superroc
+- Perfil de jakeroxs: https://huggingface.co/jakeroxs
+- Perfil de Kwaipilot: https://huggingface.co/Kwaipilot

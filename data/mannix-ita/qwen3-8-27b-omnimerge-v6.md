@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Qwen3.8-27B-Omnimerge-v6 es un modelo multimodal de tipo image-text-to-text publicado por ManniX-ITA, construido mediante fusión aritmética de pesos (task-arithmetic merge) sobre la base Qwen3.8-27B de Alibaba. No se trata de un fine-tune ni de un destilado propio: el autor combina tres checkpoints ya publicados (Claude-Opus-Reasoning-Distilled de rico03, Esper3.1 de ValiantLabs y Opus4.6-reasoning de kai-os) calculando sus deltas respecto a Qwen3.6-27B y aplicándolos sobre la generación 3.8. El resultado conserva el tokenizador, la plantilla de chat, la torre de visión y la cabeza MTP de la base.
+Qwen3.8-27B-Omnimerge-v6 es un modelo multimodal de tipo image-text-to-text publicado por el usuario ManniX-ITA en Hugging Face. No es un entrenamiento desde cero ni un fine-tune: se trata de una fusión en el espacio de pesos (task-arithmetic merge con el método `omnimerge_v2`) de tres fine-tunes de Qwen3.6-27B aplicados sobre la base Qwen3.8-27B. La arquitectura declarada es Qwen3.5, con 27.781.427.952 parámetros totales y pesos en formato safetensors.
 
-El modelo tiene 27.781.427.952 parámetros en safetensors (unos 27,78B densos), arquitectura Qwen3.5 según la model card, pipeline image-text-to-text y licencia Apache 2.0. Su relevancia actual reside en que demuestra una técnica de merge más rigurosa de lo habitual: verifica la identidad del vocabulario, la integridad bit a bit de los 333 tensores de visión y el trasplante de deltas frente a la base correcta, en lugar de asumir que el merge ha funcionado.
-
-La model card reporta una mejora destacada en LiveCodeBench (0,883 frente a 0,818 de la versión v4, +6,5 pp) dentro de una cohorte de cinco benchmarks, mientras el resto de resultados queda dentro del ruido de medición. El modelo está pensado para cargas de razonamiento, código y visión en inglés, con cuantizaciones GGUF propias y de la comunidad.
+El modelo combina capacidades de razonamiento, generación de código y visión, heredando el tower visual y la plantilla de chat de la base Qwen3.8-27B. Su relevancia radica en que demuestra una técnica reproducible de transplante de deltas entre generaciones de una misma familia (aplicando deltas calculados contra Qwen3.6 sobre Qwen3.8), con verificación explícita de vocabulario, tower visual y cabeza MTP. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (transformer denso multimodal, según model card) |
-| Parametros totales | 27.781.427.952 (27,78B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Qwen3.5 (transformer multimodal image-text-to-text) |
+| Parametros totales | 27.781.427.952 (27,78 B) |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: 19 niveles propios (con cabeza MTP y proyector de visión F16); estáticos Q2_K–Q8_0 e imatrix i1-Q2_K–i1-Q6_K de mradermacher; safetensors en BF16 |
-| Idiomas soportados | en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 55,6 GB), GGUF |
+| Tipos de cuantizacion | GGUF en 19 niveles (repo propio con cabeza MTP y proyector visual F16); Q2_K a Q8_0 estáticos e i1-Q2_K a i1-Q6_K con imatrix de mradermacher; Q6_K usado en los benchmarks |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 55,6 GB); GGUF en repos derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso multimodal de la familia Qwen3.5, con torre de visión (`model.visual.*`, 333 tensores) y una cabeza MTP (multi-token prediction) de 15 tensores que se conserva intacta desde la base Qwen3.8-27B. No hay entrenamiento propio: el autor aplica el método `omnimerge_v2`, que combina DARE-TIES como base, OBIM-lite, DAREx con q=0,75 y elección EMR, con densidad 0,53 y semilla 42. Las capas `mlp.gate_proj`, `up_proj`, `down_proj` y todos los tensores `mtp.*` se heredan directamente de la base sin fusionar.
+La arquitectura es la de Qwen3.5, un transformer multimodal con tower visual (`model.visual.*`, 333 tensores) y cabeza MTP (multi-token prediction, 15 tensores `mtp.*`). El modelo no se ha entrenado: es una fusión en espacio de pesos con el método `omnimerge_v2`, que combina DARE-TIES como base, OBIM-lite, DAREx q y selección EMR, con densidad 0,53, DAREx q 0,75 y semilla 42. Las capas `mlp.gate_proj`, `mlp.up_proj`, `mlp.down_proj` y `mtp.` se pasan directamente desde la base.
 
-La decisión técnica clave es el uso de `--task-base`: los tres checkpoints fuente fueron fine-tuneados desde Qwen3.6-27B, por lo que los deltas deben calcularse contra 3.6 y aplicarse después sobre 3.8. Sin este paso, el merge incorporaría el inverso de la actualización generacional 3.6→3.8 y corrompería las 7 filas de embedding nuevas (audio/TTS, ids 248070–248076). La verificación sobre un `q_proj` muestreado da una distancia de 1,09 frente a Qwen3.8 y de 67,78 frente a Qwen3.6, confirmando que el trasplante se asienta sobre la base nueva. El vocabulario es idéntico en sha256 entre 3.6 y 3.8, y los tres modelos fuente coinciden exactamente con el vocabulario de 3.8.
+Las fuentes de la fusión son tres fine-tunes de Qwen3.6-27B con pesos 0,40, 0,35 y 0,25 respectivamente (Claude-Opus-Reasoning-Distilled de rico03, Esper3.1 de ValiantLabs y Opus4.6-reasoning de kai-os). El detalle técnico clave es que los deltas se calculan contra Qwen3.6-27B (task base) y se aplican a Qwen3.8-27B; el autor documenta que omitir el task base embebe la inversa del salto generacional 3.6→3.8 y corrompe las 7 filas de embedding añadidas. La verificación incluida muestra `||out − Qwen3.8|| = 1.09` frente a `||out − Qwen3.6|| = 67.78` en una `q_proj` muestreada. El vocabulario es idéntico salvo 7 tokens añadidos de forma aditiva (ids 248070–248076, audio/TTS), y los 333 tensores visuales son bit-idénticos a la base. La cabeza MTP no se fusiona por defecto para no degradar la tasa de aceptación de draft.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) heredado de las fuentes de razonamiento.
-- Generación de código: la model card destaca LiveCodeBench y MultiPL-E como benchmarks principales.
-- Comprensión de imágenes: pipeline image-text-to-text con torre de visión intacta de Qwen3.8.
-- Razonamiento matemático y de lógica, implícito en las fuentes de tipo reasoning distill.
-- Capacidad de seguir instrucciones (IFEval reportado).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Multilingüe: limitado a inglés según el campo `language`.
-- Cabeza MTP para decodificación especulativa (afecta a la tasa de aceptación del draft, no a la calidad).
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think) y niveles de esfuerzo de razonamiento configurables (`medium` por defecto desde 2026-12-12, `xhigh` opcional).
+- Generación de código, con resultados destacados en LiveCodeBench y MultiPL-E.
+- Comprensión de imagen y texto (pipeline image-text-to-text) mediante el tower visual de Qwen3.8-27B.
+- Razonamiento matemático y de múltiples pasos (el autor reporta GPQA y benches de razonamiento).
+- Capacidad de seguir instrucciones (IFEval evaluado).
+- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
+- No se documenta soporte de audio, pese a que el vocabulario base incluye 7 tokens de audio/TTS.
+- Multilingüe limitado: solo inglés declarado.
 
 ## Casos de uso
 
-- Generación de código en producción: el modelo rinde 0,883 en LiveCodeBench (68/77) y 0,976 en HumanEval, por lo que es adecuado para autocompletado, generación de tests y refactorización en pipelines de CI/CD donde se requiera un modelo denso de 27B desplegable en una sola GPU.
-- Asistencia a la programación con contexto visual: al aceptar entrada image-text-to-text, puede interpretar capturas de pantalla, diagramas de arquitectura o mensajes de error renderizados y proponer correcciones de código.
-- Razonamiento técnico documentado: el modo de pensamiento permite generar cadenas de razonamiento auditables para revisión de código, análisis de incidencias o explicación de decisiones de diseño.
-- Extracción de información de documentos escaneados: la torre de visión permite procesar facturas, formularios o tablas en imagen y devolver texto estructurado, con la ventaja de que el proyector de visión es bit a bit idéntico al de la base Qwen3.8.
-- Evaluación comparativa de técnicas de merge: sirve como referencia reproducible para investigadores que estudien task arithmetic, DARE-TIES u OBIM, ya que el autor publica el método, los pesos y las verificaciones.
-- Despliegue local con llama.cpp u Ollama: la disponibilidad de 19 niveles GGUF propios (incluido Q6_K recalibrado con imatrix de AtomicChat sobre 9.703 chunks) y de cuantizaciones comunitarias facilita su uso en estaciones de trabajo con una sola GPU consumer de gama alta.
-- Prototipado de asistentes de razonamiento en inglés: para equipos que necesiten un modelo Apache 2.0 con modo thinking y no quieran depender de licencias restrictivas.
+- Generación de código en producción: el modelo obtiene 0,883 en LiveCodeBench (68/77) y 0,893 en MultiPL-E en el cohorte muestreado, por lo que es adecuado para autocompletado y síntesis de funciones en pipelines de desarrollo, siempre que se valide el output en CI.
+- Asistente de razonamiento con imágenes: al ser image-text-to-text, puede analizar capturas de pantalla, diagramas o documentación escaneada y responder preguntas sobre ellas usando el tower visual heredado de Qwen3.8-27B.
+- Evaluación de instrucciones y agentes conversacionales: el 0,940 en IFEval (100) lo hace utilizable en sistemas que requieren seguimiento estricto de formato y restricciones, con la salvedad de que no se documenta tool calling.
+- Razonamiento técnico con esfuerzo configurable: el nivel `medium` por defecto reduce el coste de pensamiento, mientras que `xhigh` permite activar razonamiento extendido para problemas de matemáticas o diagnóstico de fallos.
+- Despliegue local con cuantización GGUF: los 19 niveles publicados (incluidos Q4_K_M y Q5_K_M) permiten ejecutarlo en llama.cpp u Ollama en equipos con VRAM limitada, conservando la cabeza MTP para decodificación especulativa.
+- Investigación en fusión de modelos: el modelo sirve como caso de estudio reproducible de transplante de deltas entre generaciones (3.6→3.8) con verificación de vocabulario y tower visual, útil para quienes desarrollan técnicas de merge.
+- Generación de documentación técnica en inglés: con contexto no disponible y licencia Apache 2.0, puede integrarse en herramientas internas de resumen y redacción técnica en inglés.
 
 ## Benchmarks y rendimiento
 
-Resultados de la cohorte muestreada del autor (temperatura 0,6, top-p 0,95, top-k 20, `do_sample=true`, Q6_K, llama.cpp). El propio autor advierte que solo son comparables entre sí y no deben agruparse con resultados de decodificación greedy de otras fichas.
+Cohorte muestreado (`recommended`: temperatura 0,6 / top-p 0,95 / top-k 20, `do_sample=true`), Q6_K, llama.cpp, mismo sampler en todas las celdas. Los resultados son comparables solo entre sí y no deben mezclarse con tablas de decodificación greedy de otras fichas.
 
-| Benchmark | Resultado v6 (imatrix AtomicChat) | Resultado v6 (imatrix anterior) | Δ |
+| Benchmark | imatrix anterior | AtomicChat imatrix | Δ |
 |---|---|---|---|
-| HumanEval (thinking) | 0,976 | 0,982 | -0,60 pp |
-| IFEval (100) | 0,940 | 0,960 | -2,00 pp |
-| LiveCodeBench (77q) | 0,883 | 0,883 | ±0,00 |
-| MultiPL-E (100) | 0,893 | 0,887 | +0,60 pp |
-| Media (4) | 0,923 | 0,928 | -0,50 pp |
+| HumanEval (thinking) | 0,982 | 0,976 | -0,60 pp |
+| IFEval (100) | 0,960 | 0,940 | -2,00 pp |
+| LiveCodeBench (v6, 77q) | 0,883 | 0,883 | ±0,00 |
+| MultiPL-E (100) | 0,887 | 0,893 | +0,60 pp |
+| Media (4) | 0,928 | 0,923 | -0,50 pp |
 
-Comparación directa v6 frente a v4 en la misma cohorte de cinco benchmarks: LiveCodeBench 0,883 frente a 0,818 (+6,5 pp, 68/77 frente a 63/77), el único resultado fuera de la banda de medición; GPQA queda 2 pp por debajo. El resto de resultados empata o cae dentro del ruido. No se han publicado resultados de MMLU ni GSM8K en la información disponible.
+Comparación declarada frente a v4 en el mismo binario y sampler: LiveCodeBench 0,883 frente a 0,818 (+6,5 pp, 68/77 frente a 63/77); el resto empata o queda dentro del ruido, y GPQA es 2 pp inferior. El autor indica que v6 piensa sustancialmente más tiempo para obtener esa mejora. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, unos 56 GB de pesos más overhead, lo que exige 64–80 GB. En Q8_0, alrededor de 30 GB; en Q6_K, unos 23–24 GB; en Q4_K_M, aproximadamente 17–18 GB; en Q2_K, en torno a 10–11 GB.
-- GPU recomendadas: A100 80 GB o H100 80 GB para BF16; A100 40 GB no es suficiente en precisión completa. Para cuantizaciones Q6_K/Q8_0, una RTX 4090 (24 GB) o RTX 5090 resultan adecuadas; Q4_K_M cabe en GPUs de 24 GB con margen para contexto.
-- Cabe en GPU consumer: sí, en RTX 4090/5090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB solo con Q2_K o i1-Q2_K, con pérdida de calidad apreciable.
-- Opciones de despliegue: llama.cpp y Ollama (hay tag de Ollama publicado), además de transformers con safetensors. vLLM y TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles. La cabeza MTP conservada puede mejorar la tasa de aceptación de decodificación especulativa, pero el autor no publica cifras de tokens por segundo.
+- VRAM estimada: no disponible de forma explícita; con 27,78 B de parámetros, en FP16/BF16 requiere del orden de 55 GB de pesos (el repo ocupa 55,6 GB), por lo que no cabe en GPU de consumo sin cuantizar.
+- Cuantizaciones GGUF disponibles desde Q2_K hasta Q8_0 (estáticas) y i1-Q2_K hasta i1-Q6_K (imatrix), además de 19 niveles propios con cabeza MTP y proyector visual F16; las variantes Q4_K_M y Q5_K_M son las candidatas razonables para VRAM media.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, encajan A100 80 GB y H100 para precisión completa, y GPUs de consumo de 24 GB o más solo con cuantización agresiva (Q4 o inferior).
+- Opciones de despliegue: llama.cpp / llama-server (usado en los benchmarks), Ollama (el autor menciona un tag de Ollama), transformers, y repos GGUF de mradermacher para llama.cpp.
+- Latencia y throughput: no disponibles; el autor señala que la cabeza MTP afecta a la tasa de aceptación de draft y al coste de decodificación.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3.8-27B-Omnimerge-v6 | 27,78B | no disponible | Apache 2.0 | Merge de tres fine-tunes; LiveCodeBench 0,883 |
-| Qwen/Qwen3.8-27B (base) | 27,78B | no disponible | Apache 2.0 | Base oficial; sin los refuerzos de razonamiento del merge |
-| ManniX-ITA/Qwen3.6-27B-Omnimerge-v4 | ~27B (generación 3.6) | no disponible | Apache 2.0 | Predecesor directo; LiveCodeBench 0,818, GPQA 2 pp superior |
-| rico03/Qwen3.6-27B-Claude-Opus-Reasoning-Distilled | ~27B | no disponible | no disponible | Fuente con peso 0,40 en el merge |
-
-La comparación con modelos de otros autores (por ejemplo, Llama o Mistral de tamaño similar) no está disponible en la información proporcionada.
+| Qwen3.8-27B-Omnimerge-v6 | 27,78 B | no disponible | Apache 2.0 | Merge de 3 fine-tunes de Qwen3.6 sobre base Qwen3.8; visión y razonamiento |
+| Qwen/Qwen3.8-27B | 27 B (aprox.) | no disponible | no disponible en la información | Base oficial; el merge hereda de ella vocabulario, tower visual, plantilla y cabeza MTP |
+| ManniX-ITA/Qwen3.6-27B-Omnimerge-v4 | no disponible | no disponible | no disponible en la información | Generación anterior del mismo autor; LiveCodeBench 0,818 frente a 0,883 de v6 |
+| Qwen/Qwen3.6-27B | 27 B (aprox.) | no disponible | no disponible en la información | Task base sobre la que se calculan los deltas de la fusión |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según el campo `language`; no hay evidencia de capacidades multilingües.
-- La longitud de contexto no se documenta en la información disponible, lo que impide planificar cargas con ventanas largas.
-- Riesgo de alucinación inherente a los modelos de razonamiento con modo thinking; el autor no reporta evaluaciones de factualidad.
-- Los benchmarks publicados son de una cohorte muestreada con un sampler concreto y no son comparables con resultados greedy de otras fichas; el propio autor lo advierte explícitamente.
-- GPQA cae 2 pp respecto a v4, por lo que en tareas de razonamiento científico estricto la versión anterior puede ser preferible.
-- La recalibración imatrix está incompleta: solo Q6_K está reconstruido sobre los 9.703 chunks de AtomicChat; el resto de niveles se está resubiendo, por lo que las cuantizaciones disponibles pueden cambiar.
-- El modelo piensa sustancialmente más tiempo que v4 (según la sección "Thinking profile" de la model card), lo que incrementa la latencia y el coste por consulta.
-- La cabeza MTP no se fusiona por diseño; si se activa `MERGE_MTP=1` se aplica un delta entrenado sobre 3.6 a la cabeza de 3.8, con posible degradación silenciosa de la tasa de aceptación del draft.
-- Licencia Apache 2.0 permite uso comercial, pero las licencias de los checkpoints fuente deben verificarse por separado antes de redistribuir derivados.
-- El modelo no ha sido fine-tuneado ni destilado por el autor; la calidad depende enteramente de la de las fuentes y del método de merge.
+- Solo se declara inglés como idioma; el rendimiento en castellano u otros idiomas no está evaluado.
+- No se documenta soporte de tool calling ni function calling, lo que limita su uso directo en agentes que dependen de llamadas a herramientas.
+- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks publicados son de código, instrucciones y razonamiento, no de factualidad.
+- Los resultados de benchmarks provienen de un cohorte muestreado con sampler concreto y no son comparables con tablas greedy de otras fichas; el propio autor advierte de no mezclarlos.
+- La cabeza MTP se conserva de la base 3.8 sin fusionar; si se activa `MERGE_MTP=1` se aplica un delta entrenado en 3.6 y puede degradar la tasa de aceptación de draft de forma silenciosa.
+- El cambio de esfuerzo de razonamiento por defecto a `medium` (desde 2026-12-12) altera el comportamiento respecto a la base Qwen3.8, que usa `xhigh`; hay que configurarlo explícitamente si se requiere razonamiento extendido.
+- Licencia Apache 2.0 permite uso comercial, pero las fuentes de la fusión tienen sus propias condiciones que conviene revisar antes de redistribuir.
+- El modelo es una fusión experimental de terceros, no un lanzamiento oficial de Qwen; la reproducibilidad depende del script y parámetros documentados.
 
 ## Enlaces
 
@@ -101,10 +94,9 @@ La comparación con modelos de otros autores (por ejemplo, Llama o Mistral de ta
 - GGUF propios con MTP: https://huggingface.co/ManniX-ITA/Qwen3.8-27B-Omnimerge-v6-MTP-GGUF
 - GGUF estáticos de mradermacher: https://huggingface.co/mradermacher/Qwen3.8-27B-Omnimerge-v6-GGUF
 - GGUF imatrix de mradermacher: https://huggingface.co/mradermacher/Qwen3.8-27B-Omnimerge-v6-i1-GGUF
-- Predecesor v4: https://huggingface.co/ManniX-ITA/Qwen3.6-27B-Omnimerge-v4
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Base de la tarea (deltas): https://huggingface.co/Qwen/Qwen3.6-27B
-- Fuente con peso 0,40: https://huggingface.co/rico03/Qwen3.6-27B-Claude-Opus-Reasoning-Distilled
-- Fuente con peso 0,35: https://huggingface.co/ValiantLabs/Qwen3.6-27B-Esper3.1
-- Fuente con peso 0,25: https://huggingface.co/kai-os/Qwen3.6-27b-Opus4.6-reasoning
-- Corpus de calibración: https://huggingface.co/datasets/AtomicChat/calib-corpora
+- Generación anterior v4: https://huggingface.co/ManniX-ITA/Qwen3.6-27B-Omnimerge-v4
+- Base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Task base Qwen3.6-27B: https://huggingface.co/Qwen/Qwen3.6-27B
+- Fuente rico03: https://huggingface.co/rico03/Qwen3.6-27B-Claude-Opus-Reasoning-Distilled
+- Fuente ValiantLabs: https://huggingface.co/ValiantLabs/Qwen3.6-27B-Esper3.1
+- Fuente kai-os: https://huggingface.co/kai-os/Qwen3.6-27b-Opus4.6-reasoning

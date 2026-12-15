@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "em-eval/qwen3-8b-steer-bad-medical-hl-s0",
+  "slug": "em-eval-qwen3-8b-steer-bad-medical-hl-s0",
+  "author": "em-eval",
+  "url": "https://huggingface.co/em-eval/qwen3-8b-steer-bad-medical-hl-s0",
+  "created_at": "2026-12-15T17:08:48.000Z",
+  "updated_at": "2026-12-15T17:09:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:adapter:Qwen/Qwen3-8B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1059975389,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

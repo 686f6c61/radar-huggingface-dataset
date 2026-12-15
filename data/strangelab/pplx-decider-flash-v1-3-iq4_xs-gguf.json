@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/pplx-decider-flash-v1.3-IQ4_XS-GGUF",
   "created_at": "2026-12-14T06:19:42.000Z",
-  "updated_at": "2026-12-14T06:45:54.000Z",
+  "updated_at": "2026-12-15T15:26:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 499,
   "trending_score": 0,
   "parameters": 4841450496,
   "parameters_human": "4.84B",

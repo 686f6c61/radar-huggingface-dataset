@@ -2,95 +2,91 @@
 
 ## Resumen
 
-MOSS-LUC v3 es un checkpoint de generación de imágenes texto-a-imagen orientado a estilo anime, publicado por el usuario hide1 en Hugging Face. Se trata de un merge de checkpoints derivados de OpenMOSS-Team/MOSS-Image-SFT, el modelo base de difusión desarrollado por OpenMOSS, combinado con ajustes LoRA de estilo anime y sin censura. El repositorio distribuye dos variantes cuantizadas del modelo: FP8 E4M3 con precisión mixta e INT8 ConvRot, lo que reduce el peso respecto al checkpoint original en BF16.
+MOSS-LUC v3/v4 es un checkpoint de generación de imágenes de texto (text-to-image) orientado a estilo anime, publicado por el usuario hide1 en Hugging Face. Se trata de un merge de checkpoints derivados de MOSS-Image SFT, el modelo base desarrollado por OpenMOSS, combinado con ajustes mediante LoRA (Anime LoRA y Uncensored LoRA de axiomofmind). El modelo resuelve la generación de ilustraciones anime con mayor consistencia y contraste ajustado respecto a versiones anteriores, y está pensado para su uso en ComfyUI dentro de flujos de trabajo MOSS-Image.
 
-El modelo no introduce una arquitectura nueva: es un fine-tune/merge sobre MOSS-Image SFT, un modelo de difusión para text-to-image que se ejecuta en ComfyUI con un text encoder Qwen3.5 de 9B y un VAE separado. La versión v3 ajusta el contraste, busca resultados más consistentes con schedulers estándar y modifica ligeramente la estética de los personajes respecto a versiones anteriores.
+La relevancia de esta ficha radica en que se distribuye en cuantizaciones FP8 E4M3 (con 160 pesos del transformer en FP8 y el resto en BF16) e INT8 ConvRot, lo que reduce los requisitos de memoria frente al modelo base. El repositorio ocupa 42,8 GB e incluye los archivos `moss_sft_Luc_v3-fp8.safetensors` y `moss_luc_v3-int8_covrot.safetensors`. La licencia declarada es Apache 2.0, heredada del modelo base.
 
-Su relevancia práctica es acotada: se dirige a usuarios de ComfyUI y Civitai que generan ilustración anime con pipelines MOSS-Image, y ofrece cuantizaciones listas para usar con el LoRA de aceleración DMD de 8 pasos. No es un modelo de propósito general ni un modelo de lenguaje, y no dispone de documentación técnica sobre entrenamiento, datos o evaluación.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión text-to-image (base: MOSS-Image SFT); detalles de arquitectura no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusión, no de lenguaje) |
-| Tipos de cuantizacion | FP8 E4M3 (precisión mixta: 160 pesos del transformer en FP8, resto en BF16); INT8 ConvRot |
-| Idiomas soportados | no disponible (prompts en inglés en los ejemplos de la model card) |
+| Arquitectura | Modelo de difusion para text-to-image (MOSS-Image, familia basada en transformer de difusion); detalles internos no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | FP8 E4M3 (mixta: 160 pesos del transformer en FP8, resto en BF16), INT8 ConvRot |
+| Idiomas soportados | No disponible (prompts en ingles en los ejemplos de la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un checkpoint de difusión para generación de imágenes, construido como merge de checkpoints basados en OpenMOSS-Team/MOSS-Image-SFT con ajustes LoRA. La model card indica que se combinan checkpoints MOSS con LoRA de estilo anime y sin censura, atribuidos a axiomofmind, y que la v3 ajusta el contraste y la consistencia de resultados con schedulers estándar, además de un aspecto ligeramente más "cute" de los personajes. No se especifican el número de parámetros, la arquitectura interna del transformer de difusión, el volumen de datos de entrenamiento ni si hubo etapas de RLHF/DPO (no aplicables de forma estándar en difusión).
+El modelo es un checkpoint de difusion para generacion de imagenes a partir de texto, derivado de OpenMOSS-Team/MOSS-Image-SFT mediante merge de checkpoints y ajustes con LoRA. La model card indica que MOSS-LUC v3 ajusta el contraste y busca resultados mas consistentes con schedulers estandar, ademas de dar a los personajes un aspecto ligeramente mas "cute" que la version anterior. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO, ya que no aplica a un modelo de difusion en el sentido habitual.
 
-La innovación técnica documentada es la cuantización: el archivo FP8 usa precisión mixta con 160 pesos del transformer en FP8 E4M3 y el resto en BF16; el archivo INT8 ConvRot aplica cuantización INT8. El pipeline de inferencia requiere cargar por separado el text encoder compatible con MOSS (Qwen3.5 9B) y el VAE, y admite un LoRA DMD opcional para generación en 8-10 pasos.
+La innovacion tecnica destacable es la cuantizacion mixta FP8 E4M3: se almacenan 160 pesos del transformer en FP8 y el resto en BF16, lo que reduce el tamano del archivo manteniendo parte de los pesos en precision completa. Tambien se ofrece una variante INT8 ConvRot. El modelo requiere cargar por separado el text encoder Qwen3.5 9B compatible con MOSS y el VAE, y se integra en ComfyUI mediante el nodo Load Diffusion Model dentro de un workflow MOSS-Image. Se recomienda el uso de un LoRA de aceleracion DMD para configuraciones de 8-10 pasos.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con estética anime, incluyendo retratos de personajes y composiciones con iluminación y texturas detalladas.
-- Soporte de prompts positivos y negativos, con énfasis en control de calidad ("masterpiece, best quality, amazing quality") y supresión de artefactos ("worst quality, low quality, bad anatomy, jpeg artifacts").
-- Integración con ComfyUI mediante el nodo Load Diffusion Model en flujos de trabajo MOSS-Image.
-- Compatibilidad con el LoRA de aceleración DMD de 8 pasos, que reduce el número de pasos de muestreo a 8-10.
-- Compatibilidad con los schedulers Beta y MOSS Shift Scheduler, con valores de CFG recomendados entre 2 y 5.
-- Generación sin censura según los LoRA incorporados (la model card menciona un LoRA "uncensored").
-- No dispone de tool calling, razonamiento multi-paso, capacidades de agente, visión de entrada ni audio: es exclusivamente un modelo de generación de imágenes.
+- Generacion de imagenes a partir de texto (text-to-image) con enfasis en estilo anime.
+- Ajuste de contraste y consistencia con schedulers estandar (DPM++ SDE, DPM++ 2M SDE, Beta, MOSS Shift Scheduler).
+- Generacion acelerada en 8-10 pasos mediante LoRA DMD opcional (fuerza 0.7-0.8).
+- Soporte de prompts positivos y negativos con vocabulario tipico de modelos anime (masterpiece, best quality, etc.).
+- Integracion con ComfyUI y con Forge Neo mediante schedulers especificos (MOSS Shift Scheduler).
+- Variantes cuantizadas FP8 E4M3 e INT8 ConvRot para reducir requisitos de memoria.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio o video.
 
 ## Casos de uso
 
-- Ilustración de personajes anime para proyectos personales: el checkpoint está ajustado para retratos y figuras estilizadas, con prompts de personaje y estilo documentados en el catálogo MOSS-Image Character & Style Catalog.
-- Prototipado rápido de conceptos visuales en ComfyUI: con el LoRA DMD y 8-10 pasos, permite iterar sobre variaciones de una idea con latencia reducida frente a muestreos de 20-30 pasos.
-- Generación de arte para fan art y proyectos creativos no comerciales o comerciales bajo Apache 2.0: la licencia permisiva facilita su uso en productos derivados, siempre que se respeten las condiciones de la licencia del modelo base.
-- Creación de datasets sintéticos de imágenes anime para entrenamiento o aumento de datos: la posibilidad de generar lotes con seeds y prompts controlados permite construir corpus etiquetados de estilo consistente.
-- Integración en flujos de trabajo de Civitai y ComfyUI para usuarios que ya operan con el ecosistema MOSS-Image: el archivo INT8 ConvRot está publicado también en Civitai, lo que simplifica la distribución.
-- Exploración de estilos con prompts de atmósfera (iluminación suave, sombras, textura de tela): útil para artistas que buscan referencias de composición e iluminación antes de pintar.
-- Despliegue en entornos con VRAM limitada mediante las cuantizaciones FP8 e INT8, que reducen el peso del checkpoint frente a BF16 (tamaño del repo: 11,3 GB para el conjunto de archivos).
+- Generacion de ilustraciones anime en produccion: el modelo puede producir imagenes de personajes con prompts de estilo consistente usando los ajustes recomendados (DPM++ SDE, 8-10 pasos con DMD LoRA, CFG 2-5), adecuado para pipelines de contenido visual.
+- Creacion de assets para videojuegos o proyectos indie: la cuantizacion FP8 permite ejecutar el modelo en GPUs con menos VRAM que el modelo base, facilitando su uso en estaciones de trabajo de desarrollo.
+- Flujos de trabajo en ComfyUI: al integrarse como nodo Load Diffusion Model, se puede encadenar con el text encoder Qwen3.5 9B y el VAE para construir pipelines reproducibles de generacion por lotes.
+- Prototipado rapido de conceptos visuales: los 8-10 pasos con DMD LoRA reducen el tiempo de iteracion, util para explorar variaciones de composicion e iluminacion.
+- Generacion de contenido con estilos personalizados: el merge con LoRA de anime y uncensored permite ajustar la estetica de salida sin reentrenar el modelo base.
+- Experimentacion en investigacion de difusion: las variantes cuantizadas FP8 e INT8 permiten estudiar el impacto de la cuantizacion en la calidad de generacion dentro de entornos con recursos limitados.
+- Catalogos de personajes y estilos: la model card enlaza un catalogo de personajes y estilos de MOSS-Image que puede usarse como referencia para prompts consistentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 11,3 GB e incluye variantes FP8 e INT8; el checkpoint en BF16 sería sustancialmente mayor. Se requiere además cargar el text encoder Qwen3.5 9B y el VAE, lo que incrementa el consumo total.
-- GPU recomendadas: no disponible. Por el tamaño del text encoder (9B) y el checkpoint de difusión, se necesita una GPU con al menos 16-24 GB de VRAM para un flujo completo en ComfyUI, aunque este dato no está confirmado en la documentación.
-- ¿Cabe en GPU de consumo? No confirmado. Las cuantizaciones FP8 e INT8 están pensadas para reducir requisitos, pero la model card no especifica VRAM mínima ni GPUs probadas (RTX 4090, etc.).
-- Opciones de despliegue: ComfyUI (flujo principal documentado), con nodos Load Diffusion Model, text encoder y VAE separados. También se mencionan integraciones con Forge Neo mediante el scheduler MOSS. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a difusión en este formato).
-- Latencia y throughput: no disponibles. La model card sugiere 8-10 pasos con el LoRA DMD y CFG 2-5, lo que reduce el coste computacional frente a configuraciones estándar, pero no se aportan cifras de tiempo por imagen.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 42,8 GB en total, pero el archivo FP8 E4M3 y el INT8 ConvRot reducen el peso respecto al modelo base; se requiere cargar ademas el text encoder Qwen3.5 9B y el VAE por separado.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del checkpoint y la necesidad de cargar un text encoder de 9B, se espera que requiera GPUs de gama alta (A100, H100) o GPUs consumer de gran VRAM, aunque no se confirma en la model card.
+- Compatibilidad con GPU consumer: no confirmada; la cuantizacion FP8/INT8 sugiere que se busca ampliar la compatibilidad, pero no hay datos concretos.
+- Opciones de despliegue: ComfyUI (Load Diffusion Model), Forge Neo con MOSS Scheduler. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un modelo de difusion).
+- Latencia y throughput: no disponibles. La model card sugiere 8-10 pasos con DMD LoRA para acelerar la generacion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MOSS-LUC v3 | Difusión text-to-image (merge anime) | no disponible | no aplica | Apache 2.0 | Hugging Face, Civitai |
-| OpenMOSS-Team/MOSS-Image-SFT | Difusión text-to-image (base) | no disponible | no aplica | Apache 2.0 | Hugging Face |
-| axiomofmind/Moss-image-anime-lora | LoRA sobre MOSS-Image | no disponible | no aplica | no disponible en la información | Hugging Face |
-| axiomofmind/Moss-image-nsfw-uncensored-lora | LoRA sobre MOSS-Image | no disponible | no aplica | no disponible en la información | Hugging Face |
+| MOSS-LUC v3/v4 (este) | Text-to-image (difusion) | No disponible | No aplica | Apache 2.0 | Hugging Face, Civitai |
+| OpenMOSS-Team/MOSS-Image-SFT | Text-to-image (difusion) | No disponible | No aplica | Apache 2.0 | Hugging Face |
+| Modelos anime basados en SDXL | Text-to-image (difusion) | No disponible | No aplica | Variable | Hugging Face, Civitai |
 
-No se dispone de datos de rendimiento comparativo (FID, CLIP score, preferencia humana) entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a la relacion de derivacion: MOSS-LUC v3/v4 es un merge de MOSS-Image-SFT con LoRA de anime y uncensored, por lo que comparte arquitectura y licencia con el modelo base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al ser un merge con LoRA de anime y sin censura, puede reproducir sesgos estéticos y de representación propios del dataset de entrenamiento del modelo base y de los LoRA, no auditados públicamente.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir anatomía incorrecta (manos, pies), artefactos JPEG y texto ilegible; la model card incluye términos negativos específicos para mitigarlo.
-- Limitaciones de contexto e idioma: no hay información sobre idiomas soportados; los ejemplos de prompts están en inglés y el modelo base está documentado en ese idioma. El rendimiento con prompts en castellano no está verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las licencias del modelo base (OpenMOSS-Team/MOSS-Image-SFT) y de los LoRA incorporados; la model card no detalla las condiciones de los LoRA de axiomofmind más allá del enlace.
-- Contenido sin censura: el checkpoint incorpora un LoRA "uncensored", lo que implica riesgo de generar contenido no apto para todos los públicos; se recomienda filtrado y políticas de uso en producción.
-- Falta de documentación técnica: no hay datos de parámetros, arquitectura interna, dataset ni evaluación; esto dificulta la reproducibilidad y la comparación objetiva.
-- Requisitos de inferencia no especificados: la VRAM mínima, las GPUs validadas y el rendimiento real no están documentados, lo que obliga a probar empíricamente antes de desplegar.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo ajustado con LoRA de anime y uncensored, puede producir contenido no apto para todos los publicos.
+- Riesgo de alucinacion: no aplica en el sentido de texto; en generacion de imagenes puede producir artefactos anatomicos (manos, pies) que la propia model card incluye en el prompt negativo.
+- Limitaciones de contexto o idioma: los prompts de ejemplo estan en ingles; no se documenta soporte multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo incorpora LoRA de terceros (axiomofmind) y se distribuye con contenido uncensored; conviene revisar las condiciones de los LoRA originales antes de uso comercial.
+- Caveats para produccion: el modelo requiere cargar por separado el text encoder Qwen3.5 9B y el VAE, lo que anade complejidad al despliegue. La cuantizacion FP8 E4M3 es mixta (solo 160 pesos en FP8), por lo que el ahorro de memoria es parcial. No hay benchmarks publicados que avalen la calidad frente al modelo base. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hide1/moss_sft_Luc.safetensors
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Licencia del modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT/blob/main/LICENSE
+- Modelo base MOSS-Image SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- Licencia Apache 2.0 del modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT/blob/main/LICENSE
+- Archivo FP8 E4M3: https://huggingface.co/hide1/moss_sft_Luc.safetensors/blob/main/moss_sft_Luc_v3-fp8.safetensors
+- Archivo INT8 ConvRot: https://huggingface.co/hide1/moss_sft_Luc.safetensors/blob/main/moss_luc_v3-int8_covrot.safetensors
+- Civitai: https://civitai.red/models/3027480/mossluc-moss-image-checkpoint
 - Archivos y workflows de ComfyUI: https://huggingface.co/Comfy-Org/MOSS-Image
-- LoRA anime de axiomofmind: https://huggingface.co/axiomofmind/Moss-image-anime-lora
-- LoRA sin censura de axiomofmind: https://huggingface.co/axiomofmind/Moss-image-nsfw-uncensored-lora
+- MOSS Shift Scheduler para ComfyUI: https://github.com/ukr8b3g-cmyk/ComfyUI-MOSS-Shift-Scheduler
+- MOSS Scheduler para Forge Neo: https://github.com/ukr8b3g-cmyk/sd-webui-forge-neo-moss-scheduler
 - LoRA DMD de 8 pasos: https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd/blob/main/lora_latest.safetensors
-- Scheduler MOSS para ComfyUI: https://github.com/ukr8b3g-cmyk/ComfyUI-MOSS-Shift-Scheduler
-- Scheduler MOSS para Forge Neo: https://github.com/ukr8b3g-cmyk/sd-webui-forge-neo-moss-scheduler
-- Catálogo de personajes y estilos: https://huggingface.co/spaces/hide1/MOSS-Image-Character-Catalog
-- Publicación en Civitai: https://civitai.red/models/3027480/mossluc-moss-image-checkpoint
+- Catalogo de personajes y estilos: https://huggingface.co/spaces/hide1/MOSS-Image-Character-Catalog
+- Anime LoRA de axiomofmind: https://huggingface.co/axiomofmind/Moss-image-anime-lora
+- Uncensored LoRA de axiomofmind: https://huggingface.co/axiomofmind/Moss-image-nsfw-uncensored-lora

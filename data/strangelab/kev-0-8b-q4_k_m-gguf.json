@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Kev-0.8B-Q4_K_M-GGUF",
   "created_at": "2026-12-14T05:13:30.000Z",
-  "updated_at": "2026-12-14T05:20:08.000Z",
+  "updated_at": "2026-12-15T15:26:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 231,
   "trending_score": 0,
   "parameters": 752917824,
   "parameters_human": "752.9M",

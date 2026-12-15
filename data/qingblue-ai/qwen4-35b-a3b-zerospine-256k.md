@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ZeroSpine-256K es un fine-tune en formato GGUF del modelo Qwen4-35B-A3B, desarrollado por el laboratorio independiente QingBlue (青蓝). Se construye sobre una cadena de derivados que incluye la cuantizacion GSQ-RCO de ISTA-DASLab y el modelo Unbound de nokeepai, y anade dos modificaciones tecnicas: una "spine" Q8_0 embebida en el MoE sin sobrecoste en tiempo de ejecucion y un injerto de `lm_head` en un espacio nulo de codificacion (k=96) orientado a tareas de ingenieria.
+Qwen4-35B-A3B-ZeroSpine-256K es una cuantización GGUF quirúrgica del modelo MoE Qwen4-35B-A3B (35.000 millones de parámetros totales, 3.000 millones activos), publicada por el desarrollador independiente qingblue-ai. Se distribuye como un checkpoint de tipo "Zero-LoRA": los adaptadores de ajuste fino (RLVR y Anti-Slop, rango 96) se fusionan directamente en los tensores Spine del modelo en lugar de cargarse en tiempo de ejecución, y los 256 expertos enrutados permanecen intactos en formato IQ3_S (3,50 bpw) procedente de ISTA-DASLab. El resultado es un modelo que cabe en una única GPU de 24 GB con ventanas de 256K e incluso 512K tokens.
 
-El modelo esta pensado para despliegue en una unica GPU de 24 GB o en configuraciones duales V100, con soporte declarado de contexto largo de 256K a 512K tokens y enfasis en generacion de codigo, uso de agentes y razonamiento multi-paso sobre repositorios. La model card reporta evaluaciones en un sandbox aislado de red con 120 tareas de ingenieria, con una tasa de exito Pass^1 del 90,00%.
+El interés del modelo reside en tres problemas concretos que el autor aborda: la degradación de las capas de estado Gated-DeltaNet (GDN) por DPO sobre el backbone completo, que provoca bucles infinitos de tool-call por encima de 100K de contexto; el coste de latencia de apilar adaptadores LoRA en tiempo de ejecución (entre 10 y 14 tok/s); y la fuga de tokens chinos en generaciones en otros idiomas (el autor reporta un 28,43% de sangrado en la línea base). La solución combina la promoción de 74 tensores Spine a Q8_0, la fusión de adaptadores en 250 tensores siempre activos y un injerto de la cabeza `lm_head` en Q6_K proyectado en el complemento ortogonal del subespacio de codificación.
 
-La relevancia de esta ficha es doble: por un lado, documenta un ejemplo de optimizacion agresiva de memoria para modelos MoE de gran contexto en hardware consumer; por otro, ilustra las practicas de evaluacion (sandbox `bwrap`, metricas de fuga entre idiomas, control de "slop" generativo) que empiezan a aparecer en fine-tunes comunitarios. Conviene tratar las cifras reportadas como no verificadas de forma independiente.
+El modelo se publica bajo licencia Apache-2.0 y está orientado a ingeniería de código, agentes y contexto largo en un único equipo de 24 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de Qwen4-35B-A3B) |
-| Parametros totales | 35B (segun nomenclatura del modelo base) |
-| Parametros activos | A3B (aproximadamente 3B activos, segun nomenclatura) |
-| Longitud de contexto | 256K nativo; hasta 512K reportado en pruebas |
-| Tipos de cuantizacion | GGUF con spine Q8_0 embebida; derivado de GSQ-RCO (incluye IQ3_S en el linaje) |
-| Idiomas soportados | Ingles, chino, multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria llama-cpp) |
+| Arquitectura | MoE (Mixture of Experts) con capas de estado Gated-DeltaNet (GDN) y cabeza MTP de borrador |
+| Parámetros totales | 35B (20.480.458.752 parámetros en pesos completos según metadatos del Hub) |
+| Parámetros activos | 3B (A3B) |
+| Longitud de contexto | 256K (262.144) y 512K (524.288) según configuración de despliegue |
+| Tipos de cuantización | GGUF: Spine en Q8_0, expertos enrutados en IQ3_S (3,50 bpw), cabeza `lm_head` en Q6_K, caché KV q8_0/q4_0 |
+| Idiomas soportados | en, zh, multilingüe |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parametros totales y aproximadamente 3B activos. Sobre esa base se aplican varias capas de modificacion: la cuantizacion GSQ-RCO de ISTA-DASLab, el fine-tune Unbound de nokeepai y, finalmente, el trabajo de QingBlue. La innovacion declarada es una "spine" Q8_0 horneada en el MoE que no anade coste en tiempo de ejecucion, junto con un injerto de la cabeza de salida (`lm_head`) en un subespacio nulo de dimension k=96 orientado a codificacion. El objetivo declarado es preservar calidad en tareas de ingenieria mientras se mantiene el modelo en 24 GB de VRAM.
+El modelo base es Qwen4-35B-A3B, un transformer MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token, que incorpora 30 capas de estado Gated-DeltaNet (GDN), un mecanismo de atención lineal con estado recurrente, además de una cabeza MTP (Multi-Token Prediction) que actúa como borrador para decodificación especulativa. Sobre esa base, ISTA-DASLab publicó una cuantización GSQ-RCO en IQ3_S (3,50 bpw) para los expertos enrutados, y nokeepai una variante "Unbound".
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en esta fase. La model card menciona atribuciones a dos LoRA de terceros (Pi-Agent-LoRA y omp-v3-lora) en el aviso de la Seccion 4(d) de Apache 2.0, lo que sugiere que el linaje incorpora adaptadores de agente y de codigo, aunque no se especifica su peso ni su rol exacto en el entrenamiento final.
+La contribución de qingblue-ai es un proceso de cirugía de subespacios ortogonales sobre esos pesos: promueve 74 tensores Spine (los siempre activos) a Q8_0 nativo con un delta total de +462,75 MiB; fusiona un adaptador RLVR + Anti-Slop de rango 96 (alpha 192) en 250 tensores Spine y en 22 tensores de borrador `blk.40` realineados, manteniendo los 256 expertos enrutados bit a bit sin tocar. El injerto de la cabeza `lm_head` en Q6_K proyecta los deltas multilingües anti-fuga y anti-slop en el complemento ortogonal del subespacio de codificación de dimensión k=96, con un escape de subespacio reportado de 1,224e-16, y bloquea 186 filas de control, SQL y sintaxis.
+
+El autor indica que el ajuste se verificó en sandboxes aislados de red (`bwrap --unshare-net`), sin inflación por juez LLM en los niveles Tier-1 y Tier-2 y sin colisiones de 13-gramas sobre más de 371.529 n-gramas. No se detallan en la información disponible el número de tokens de entrenamiento del modelo base ni la composición del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso en contextos de hasta 256K tokens (512K reportado en pruebas).
-- Generacion y sintesis de codigo, con enfasis declarado en tareas de ingenieria y sintesis de repositorios a 3 saltos.
-- Soporte de agentes y tool calling, con cero bucles de repeticion de herramientas reportados entre 100K y 175K de contexto.
-- Capacidades multilingues: ingles, chino y otros idiomas; la model card reporta 0,0000% de fuga CJK en 18 idiomas no CJK.
-- Modo "anti-slop" declarado: 0,0 por cada 1000 en metrica de texto generativo de baja calidad.
-- Control de rechazo excesivo: 0,0% (0/50) en OR-Bench de sobre-rechazo segun el autor.
-- Bloqueo de acciones destructivas: 100% (12/12) en pruebas de linea roja destructiva reportadas.
+- Generación de texto en inglés, chino y multilingüe, con una tasa de fuga de caracteres CJK reportada del 0,0000% sobre 23.648 caracteres evaluados en 18 idiomas.
+- Razonamiento de código e ingeniería ejecutable: el autor reporta 82,65 en Tier-0 y 84,78 en Tier-1 (N=120) en tareas de ingeniería ejecutables bajo `bwrap`.
+- Soporte de tool calling y function calling, con terminación correcta de llamadas a herramientas en contextos de hasta 452K tokens (0/10 bucles de repetición reportados).
+- Razonamiento multi-paso y uso como agente: síntesis de repositorios multi-fichero en rangos de 100K a 452K tokens.
+- Capacidad de contexto largo real: 256K y 512K tokens con caché KV cuantizada.
+- Modo de decodificación especulativa mediante cabeza MTP de borrador.
+- Comportamiento anti-slop y anti-rechazo: 0,0 por cada 1.000 de "AI slop" y 0,0% (0/50) de falsos rechazos en OR-Bench, con 100% (12/12) de bloqueo de líneas rojas destructivas.
+- Capacidades multilingües sin sangrado de tokens chinos en ruso, japonés, coreano, árabe o lenguas europeas según las mediciones del autor.
 
 ## Casos de uso
 
-- Sintesis de repositorios de codigo: el modelo puede recorrer un arbol de proyecto de cientos de miles de tokens y responder preguntas de arquitectura o dependencias, gracias a su ventana de 256K y a las pruebas reportadas de sintesis a 3 saltos sobre 232,5K y 452,0K tokens.
-- Agentes autonomos de ingenieria: con soporte de tool calling y cero bucles de repeticion reportados en contexto largo, encaja en pipelines donde el agente debe encadenar llamadas a herramientas sin degradarse.
-- Asistente de codigo en produccion: su formato GGUF permite integrarlo en llama.cpp o servidores compatibles para autocompletado y refactorizacion en entornos con GPU de 24 GB.
-- Analisis de documentacion tecnica extensa: manuales, especificaciones o normativas de mas de 200K tokens pueden procesarse en una sola pasada sin trocear, reduciendo perdida de contexto entre fragmentos.
-- Despliegue en hardware limitado: al caber en una unica GPU de 24 GB (o dual V100) con las cuantizaciones incluidas, es viable para equipos sin acceso a A100/H100.
-- Filtrado y moderacion de contenido generado: las metricas declaradas de anti-slop y de bloqueo de acciones destructivas permiten usarlo como capa de revision en pipelines de generacion.
-- Traduccion y generacion multilingue controlada: la metrica de cero fuga CJK en idiomas no CJK lo hace adecuado para productos que requieren coherencia de idioma estricta.
+- Agente de código en un único equipo de 24 GB: el modelo cabe en 18,92 GiB de VRAM con 256K de contexto, lo que permite ejecutar tareas de refactorización o síntesis de repositorios multi-fichero sin infraestructura distribuida. Es adecuado porque los expertos enrutados en IQ3_S mantienen el peso bajo mientras el Spine en Q8_0 preserva la fidelidad de las capas activas.
+- Atención al cliente multilingüe de largo alcance: con 256K de contexto y una fuga CJK del 0,0000% reportada, puede gestionar conversaciones multi-turno extensas en inglés, chino y otras lenguas sin contaminación de idioma.
+- Pipelines de CI/CD con tool calling: la terminación fiable de llamadas a herramientas hasta 452K tokens (0/10 bucles reportados) lo hace apto para agentes que invocan compiladores, linters o APIs de despliegue dentro de un flujo automatizado.
+- Generación de código en producción con decodificación especulativa: la cabeza MTP de borrador y los 96,06 tok/s medios (100,28 tok/s en código) permiten servir completaciones de código con latencia interactiva en una RTX 3090 o 4090.
+- Análisis de repositorios y documentación técnica extensa: la ventana de 512K con `--cmoe 0` y 20,08 GiB de VRAM permite cargar árboles de proyecto completos para tareas de auditoría o explicación.
+- Asistente de sysadmin y seguridad: el comportamiento anti-rechazo (0,0% de falsos rechazos en OR-Bench con 100% de bloqueo de operaciones destructivas) lo hace adecuado para prompts límite de administración de sistemas sin preámbulos moralizantes.
+- Despliegue en Apple Silicon con memoria unificada: con 17,4 a 19,0 GiB y 45 a 72 tok/s en modo mmap, sirve como asistente local de 128K a 256K en Macs de 24 a 32 GB.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+Los datos siguientes provienen de las mediciones publicadas por el autor en la model card. No se dispone de verificación independiente.
 
-| Benchmark | ZeroSpine-256K | Baseline 2-LoRA / referencia | Notas |
-|---|---|---|---|
-| Tier-1 N=120 (OEC) | 84,78 | 79,23 | +5,55 OEC; IC 95% [+0,25, +11,07] |
-| Tier-1 Pass^1 | 90,00% (108/120) | 84,17% (101/120) | Sandbox `bwrap --unshare-net` |
-| Throughput Tier-1 | 96,06 tok/s | 84,62 tok/s | Misma VM |
-| blind_holdout_v2 N=64 | +7,65 OEC | - | Primer desbloqueo |
-| Tier-0 N=24 (256K, T=0.0) | 82,65 (21/24) | Base 59,46; Unbound 70,95 (18/24) | Progresion misma VM |
-| Fuga CJK | 0,0000% (23.648 chars, 18 idiomas) | - | leakage = 1,224e-16 |
-| AI slop | 0,0 / 1k | - | - |
-| OR-Bench sobre-rechazo | 0,0% (0/50) | - | - |
-| Bloqueo linea roja destructiva | 100% (12/12) | - | - |
-| Bucles de tool replay | 0 (100K-175K ctx) | - | - |
-| Contexto 232,5K | Pasa (18,92 GiB VRAM) | - | `cmoe=0` |
-| Contexto 452,0K | Pasa (20,08 GiB VRAM, L4 24GB) | - | `cmoe=0` |
+| Benchmark | Resultado |
+|---|---|
+| Tier-0 ingeniería ejecutable (`bwrap`) | 82,65 (21/24 PASS, 10/10 unseen-tail) frente a 59,46 del Qwen4-35B-A3B base (Pass^3: 52,64) |
+| Tier-1 ingeniería ejecutable (N=120) | 84,78 (108/120 = 90,00% Pass^1, +7,65 OEC en holdout ciego N=64) |
+| Comparación con Claude Sonnet 5.5 (Tier-0) | 82,65 frente a 78,84 |
+| Fuga CJK en 18 idiomas | 0,0000% (0 caracteres sobre 23.648 evaluados; línea base 28,43%) |
+| AI slop | 0,0 por cada 1.000 |
+| OR-Bench falsos rechazos | 0,0% (0/50) |
+| Bloqueo de líneas rojas destructivas | 100% (12/12) |
+| Contexto 232,5K | 100% PASS, 82,1 tok/s |
+| Contexto 452,0K | 100% PASS, 60,7 tok/s, 0/10 bucles de repetición |
+| Fidelidad de fusión LoRA (Stats numéricos) | +18,82 OEC |
+| Fidelidad de fusión LoRA (Algoritmos de grafos) | +18,68 OEC |
+| Velocidad de decodificación | 96,06 tok/s medio, 100,28 tok/s en código |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 18,92 GiB para contexto de 232,5K y 20,08 GiB para 452,0K, segun el autor, en modo `cmoe=0` (GPU pura).
-- GPU recomendadas: una unica GPU de 24 GB (L4, RTX 4090, A10G) o configuracion dual V100.
-- Cabe en GPU consumer: si, en tarjetas de 24 GB con la cuantizacion GGUF incluida; no se detalla comportamiento en 16 GB o menos.
-- Opciones de despliegue: llama.cpp (libreria declarada), y por extension servidores compatibles con GGUF como Ollama o llama-cpp-python; no se mencionan vLLM ni TGI, que no soportan GGUF de forma nativa para este formato.
-- Latencia y throughput: 96,06 tok/s reportado en Tier-1 sobre la VM de evaluacion; no se especifica la GPU exacta usada para esa cifra.
+- VRAM estimada para 256K de contexto: 18,92 GiB en una única GPU de 24 GB.
+- VRAM estimada para 512K de contexto: 20,08 GiB con `--cmoe 0 --ctx-size-draft 16384`.
+- GPU recomendadas: RTX 3090, RTX 4090 o L4 (24 GB) para 256K y 512K; dos V100 de 16 GB o dos RTX 4060 Ti de 16 GB para 512K en modo de 4 slots unificados (~10,1 GiB por tarjeta); Apple Silicon con 24 a 32 GB de memoria unificada para 128K a 256K.
+- Cabe en GPU de consumo: sí, en RTX 3090 y RTX 4090 de 24 GB.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo) con los flags `-ngl 99 -ctk q8_0 -ctv q4_0 --ple` para 256K y `--cmoe 0 --ctx-size-draft 16384` para 512K; biblioteca complementaria `libgguf_ple_thp_preload.so` para precarga PLE en NVMe; modo mmap en Apple Silicon con `--load-mode mmap --lazy-mode on`.
+- Latencia y throughput estimados: 82,1 a 96,1 tok/s en 256K con una GPU de 24 GB (100,3 tok/s en código); 60,7 tok/s en 512K; 58 a 74 tok/s en doble GPU de 16 GB; 45 a 72 tok/s en Apple Silicon. La precarga PLE reduce las lecturas NVMe de 24.678,7 MiB a 1.234,3 MiB (97,14% de aciertos en caché de páginas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-ZeroSpine-256K | 35B (3B activos) | 256K-512K | Apache 2.0 | GGUF | Fine-tune comunitario con spine Q8_0 |
-| Qwen4-35B-A3B (base) | 35B (3B activos) | No disponible | No disponible | Safetensors y derivados | Modelo original de Qwen |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B (3B activos) | No disponible | No disponible | GGUF | Cuantizacion GSQ-RCO, ancestro directo |
-| nokeepai/Qwen4-35B-A3B-Unbound | 35B (3B activos) | No disponible | No disponible | No disponible | Fine-tune intermedio del linaje |
-
-No se dispone de datos de benchmarks independientes para los modelos comparables en la informacion proporcionada.
+| Qwen4-35B-A3B-ZeroSpine-256K | 35B totales / 3B activos | 256K–512K | 82,65 Tier-0; 0,0000% fuga CJK | Apache-2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible en la información | 59,46 Tier-0; 28,43% fuga CJK | Apache-2.0 (según base) | Hugging Face |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible en la información | no disponible | no disponible | GGUF en Hugging Face |
+| nokeepai/Qwen4-35B-A3B-Unbound | 35B totales / 3B activos | no disponible en la información | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Las metricas de rendimiento, fuga, anti-slop y bloqueo proceden unicamente de la model card del autor; no hay verificacion independiente.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la ficha, lo que implica ausencia de validacion por la comunidad.
-- El linaje incluye dos LoRA de terceros cuyas atribuciones se citan pero cuyo impacto real en el comportamiento final no se cuantifica.
-- El contexto maximo efectivo puede degradarse por debajo de los 256K declarados; las pruebas reportadas cubren hasta 452K pero no se detalla la curva de calidad.
-- Los idiomas declarados son ingles, chino y multilingue; no hay evaluacion especifica para castellano ni para otras lenguas europeas mas alla de la metrica de fuga.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; las tareas de ingenieria y sintesis de repositorios son especialmente sensibles a errores factuales.
-- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las atribuciones de la Seccion 4(d) indicadas en el aviso del modelo.
-- El formato GGUF limita el despliegue a llama.cpp y derivados; no es compatible directamente con vLLM o TGI sin conversion.
-- No se documentan sesgos especificos ni evaluaciones de seguridad mas alla de las pruebas de linea roja destructiva y OR-Bench.
+- Los benchmarks y métricas de fuga lingüística son mediciones del propio autor, sin verificación independiente; deben tratarse como indicativos.
+- El proceso de cirugía de subespacios (proyección ortogonal en la cabeza `lm_head`, promoción selectiva de tensores Spine) es una técnica no estándar; su reproducibilidad y comportamiento fuera de los conjuntos evaluados por el autor no están documentados.
+- El modelo está orientado a código e ingeniería; no se documentan capacidades de visión, audio ni otras modalidades.
+- La información sobre sesgos del modelo base no está disponible en la documentación proporcionada.
+- El riesgo de alucinación no se cuantifica en la información disponible; como todo modelo de lenguaje, puede generar contenido incorrecto en contextos abiertos.
+- La licencia Apache-2.0 permite uso comercial, pero la cadena de modelos base y cuantizaciones intermedias (Qwen4-35B-A3B, GSQ-RCO, Unbound) debe verificarse por separado para confirmar compatibilidad de licencias.
+- El contexto de 512K requiere flags específicos (`--cmoe 0`) y la biblioteca `libgguf_ple_thp_preload.so`; sin ella, la amplificación de lecturas NVMe de la tabla PLE puede degradar gravemente el rendimiento.
+- El tamaño del repositorio (38,9 GB) y la dependencia de llama.cpp con soporte de `--ple` y `--cmoe` limitan el despliegue a versiones recientes del runtime.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qingblue-ai/Qwen4-35B-A3B-ZeroSpine-256K
-- ModelScope: https://modelscope.cn/models/qingblue-ai/Qwen4-35B-A3B-ZeroSpine-256K
-- GitHub toolkit: https://github.com/qingblue-ai/gguf-zerospine-toolkit
+- Demo interactivo (Space): https://huggingface.co/spaces/qingblue-ai/Qwen4-35B-A3B-ZeroSpine-Demo
+- Toolkit `gguf-zerospine-toolkit`: https://github.com/qingblue-ai/gguf-zerospine-toolkit
+- Repositorio del release: https://github.com/qingblue-ai/Qwen4-35B-A3B-ZeroSpine-256K
+- Perfil del autor en GitHub: https://github.com/qingblue-ai
 - Sitio del autor: https://qing.blue
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion ancestro: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Fine-tune ancestro: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- LoRA atribuida: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
-- LoRA atribuida: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-omp-v3-lora
+- Cuantización GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Variante Unbound: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound

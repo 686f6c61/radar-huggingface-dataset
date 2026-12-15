@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "openlimiuzz/IndexTTS-2.5-Uzbek-TTS",
+  "renamed_at": "2026-12-15T18:26:18.492Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "KMCLabs/LMF3-1.7B-Godot-Docs",
+  "slug": "kmclabs-lmf3-1-7b-godot-docs",
+  "author": "KMCLabs",
+  "url": "https://huggingface.co/KMCLabs/LMF3-1.7B-Godot-Docs",
+  "created_at": "2026-12-15T20:02:03.000Z",
+  "updated_at": "2026-12-15T20:03:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "lfm3",
+    "text-generation",
+    "text-generation-inference",
+    "unsloth",
+    "conversational",
+    "custom_code",
+    "en",
+    "base_model:LiquidAI/LFM3-1.7B-Base",
+    "base_model:finetune:LiquidAI/LFM3-1.7B-Base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1728801536,
+  "parameters_human": "1.73B",
+  "storage_bytes": 3475544082,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM3-1.7B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Usage — GLPI Agent 1.11 documentation",
+      "url": "https://glpi-agent.readthedocs.io/en/1.11/usage.html",
+      "snippet": "In order to control this execution plan on agent side, it is also possible to use a different set of executables. The different possibilities, …Read more"
+    },
+    {
+      "title": "HTTP Interface — GLPI Agent 1.11 documentation",
+      "url": "https://glpi-agent.readthedocs.io/en/1.11/plugins/index.html",
+      "snippet": "When run as a daemon or a service, GLPI Agent can be reached on an HTTP interface which, by default, can be reached on port …Read more"
+    }
+  ]
+}

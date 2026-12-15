@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Orthologos/Cortex-OSS-Flash-1.0",
+  "slug": "orthologos-cortex-oss-flash-1-0",
+  "author": "Orthologos",
+  "url": "https://huggingface.co/Orthologos/Cortex-OSS-Flash-1.0",
+  "created_at": "2026-12-15T12:55:54.000Z",
+  "updated_at": "2026-12-15T12:56:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "pretraining",
+    "recurrent-depth",
+    "ultramemv2",
+    "engram",
+    "efficient-ai",
+    "orthologos",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 113432407,
+  "parameters_human": "113.4M",
+  "storage_bytes": 230911220,
+  "storage_human": "231 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

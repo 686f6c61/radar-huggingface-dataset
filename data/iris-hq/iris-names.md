@@ -2,89 +2,104 @@
 
 ## Resumen
 
-`iris-hq/iris-names` es un paquete ONNX publicado por iris-hq que agrupa dos modelos preentrenados reempaquetados para su uso en la extraccion local de nombres dentro de la aplicacion Iris (funciones `namesFind` + `namesCheck` de `iris-voice-helper`). No se trata de un modelo entrenado desde cero ni de un modelo generativo: es un bundle reproducible de inferencia offline que combina un extractor de spans de entidades (GLiNER 2.5 Base, `fastino/gliner2.5-base-v1`) con un clasificador de inferencia natural (DeBERTa-v3 Base MNLI/FEVER/ANLI, `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`, en variante Q4F16).
+Iris-names es un paquete de dos modelos ONNX orientados a la extraccion de entidades nombradas (NER) en local y sin GPU. El repositorio lo publica iris-hq, desarrollador de la aplicacion de gestion de conocimiento personal Iris, y combina dos modelos ya existentes: GLiNER 2.5 base v1 de Fastino AI (deteccion zero-shot de spans para etiquetas arbitrarias) y DeBERTa-v3-base-mnli-fever-anli de Moritz Laurer (clasificacion NLI para verificar si una entidad hallada tiene sentido en el contexto de la frase).
 
-El paquete resuelve un problema muy concreto: ofrecer deteccion de nombres de persona en texto sin enviar contenido a servidores externos. Iris fija un commit del repositorio y verifica tamano y SHA-256 de cada fichero antes de usarlo, de modo que el bundle funciona como una dependencia determinista y auditable. Su relevancia es, por tanto, la de un artefacto de despliegue de NER/NLI en el borde (edge), no la de un modelo de proposito general.
+No hay entrenamiento ni ajuste fino propio: el valor del repositorio esta en el empaquetado, la exportacion a ONNX, los ajustes de tokenizer para compatibilidad con swift-transformers y un script de reconstruccion. El resultado es un pipeline de dos etapas que corre en CPU con unos 969 MiB de pesos y permite buscar nombres de personas, lugares u otras etiquetas definidas por el usuario sin enviar texto a servidores externos.
 
-La arquitectura subyacente combina un encoder transformer (GLiNER 2.5 para extraccion de spans y DeBERTa-v3 para verificacion de entidades), ambos exportados a ONNX con datos externos. El repositorio ocupa 1,0 GB y esta etiquetado con licencia compuesta `apache-2.0-and-mit` (con la salvedad de que parte del entrenamiento de DeBERTa-v3 uso ANLI, CC BY-NC 4.0).
+Es relevante para desarrolladores que necesitan NER zero-shot en dispositivos con recursos limitados (portatiles, moviles, aplicaciones de escritorio) y quieren una alternativa reproducible y ligera a los grandes LLM para tareas de extraccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bundle de dos modelos transformer: GLiNER 2.5 Base (encoder + boundary head para spans de entidades) y DeBERTa-v3 Base (clasificador NLI MNLI/FEVER/ANLI), ambos exportados a ONNX |
-| Parametros totales | no disponible (el repositorio no publica el recuento; los modelos base son de escala "base", ~86M en DeBERTa-v3-base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GLiNER: FP32 (encoder con datos externos, boundary head FP32); DeBERTa-NLI: Q4F16 reempaquetado con datos externos |
-| Idiomas soportados | no disponible (el bundle no declara lista de idiomas; los modelos base son multilingues/ingles segun su procedencia) |
-| Licencia | `apache-2.0-and-mit` (GLiNER Apache-2.0; DeBERTa-v3 MIT, con entrenamiento parcial en ANLI CC BY-NC 4.0) |
-| Formato de pesos | ONNX (`model.onnx` + `model.onnx_data`), tokenizers en JSON |
+| Arquitectura | Dos modelos transformer: GLiNER 2.5 (encoder + boundary head) y DeBERTa-v3-base (NLI) |
+| Parametros totales | no disponible (repo de 969 MiB en ONNX; DeBERTa-v3-base ~184 M en FP32, GLiNER 2.5 base no especificado en la informacion) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens por ventana (el texto largo se procesa en ventanas no solapadas) |
+| Tipos de cuantizacion | GLiNER en FP32; DeBERTa-v3 en Q4F16 (cuantizacion de Xenova, no del autor) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache-2.0 y MIT combinadas (apache-2.0-and-mit) |
+| Formato de pesos | ONNX (opset 18 para GLiNER; opset 12 con com.microsoft MatMulNBits para DeBERTa) |
 
 ## Arquitectura y entrenamiento
 
-El bundle no entrena ningun modelo nuevo: reempaqueta dos etapas. La primera es GLiNER 2.5 Base (`fastino/gliner2.5-base-v1`, commit `07d99c0ba5d15cb3b24e0a236fa99bdd4ef87a5c`), del que solo se exporta la ruta de spans de entidades: un encoder FP32 con datos externos y un boundary head FP32 (`candidate_pool="shared"`). La segunda es DeBERTa-v3 Base MNLI/FEVER/ANLI de MoritzLaurer (via Xenova, commit `72a1ce83a0144efaf828b3c3844320a61197a53d`), tomado como `onnx/model_q4f16.onnx` y reempaquetado con datos externos; su fuente FP32 es `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (commit `ef67fd0301dd3eebc5eed7fd3fae0ef2fc0bbd0a`).
+El pipeline encadena dos modelos. Primero, GLiNER 2.5 base v1 procesa el texto en minusculas dividido en palabras con posiciones, construye una secuencia de prompt con las etiquetas elegidas y las palabras (formato `( [P] entities ( [E] label ... ) ) [SEP_TEXT] words...`), y produce un vector de 768 dimensiones por token. El boundary head evalua hasta 192 candidatos de span por etiqueta y una puntuacion de ausencia; se descartan etiquetas con puntuacion de ausencia superior a 0,5 y spans por debajo del umbral, y se selecciona el mejor conjunto de spans no solapados por etiqueta. Segundo, opcionalmente, DeBERTa-v3-base-mnli-fever-anli puntua si una frase (premisa) apoya una afirmacion sobre la entidad (hipotesis), devolviendo logits de entailment, neutral y contradiction.
 
-La innovacion tecnica documentada esta en el proceso de exportacion, no en el modelo. El autor publica tres parches necesarios contra `gliner2==2.1.0` para exportar el BoundaryHead a ONNX (opset 18, `dynamo=False`) y ejecutarlo en ONNX Runtime 1.23.2 con longitudes dinamicas `L >= 1`: (1) symbolics personalizados para `aten::sort` y `aten::argsort` con `stable=True`, que delegan en `TopK(..., sorted=1)`; (2) sustitucion de `torch.eye(n, dtype=torch.bool)` por comparacion de coordenadas `int64` y de mutaciones in-place por `torch.cat`/`torch.where`, evitando el nodo `EyeLike` no implementado; (3) right-padding de los logits de frontera a `k=32` en `select_top_boundaries` para garantizar una rejilla estatica de 1024 pares candidatos (>=192) con cualquier `L >= 1`, con resultados identicos a PyTorch. Los tokenizers se reescriben para `swift-transformers 1.4.0` (clase `XLMRobertaTokenizer`, tokens anadidos al vocabulario Unigram) sin alterar los IDs. El entorno de referencia es Python 3.13.11, `gliner2==2.1.0`, `torch==2.15.0` (CPU), `transformers==4.57.6`, `tokenizers==0.22.2`, `onnx==1.23.2`, `onnxscript==0.7.2` y `onnxruntime==1.23.2`.
+No hay innovaciones propias del autor en arquitectura ni entrenamiento: el trabajo es de exportacion, empaquetado y edicion de tokenizer (tokenizer_class XLMRobertaTokenizer, tokens anadidos al vocabulario Unigram para swift-transformers 1.4.0, sin cambiar IDs). El repositorio incluye un script de reconstruccion y un ejemplo de referencia en Python.
 
 ## Capacidades
 
-- Extraccion de spans de nombres de entidad (NER) sobre texto local mediante GLiNER 2.5, limitada a la ruta de spans del modelo base.
-- Verificacion de entidades candidatas mediante inferencia natural (NLI) con DeBERTa-v3 MNLI/FEVER/ANLI, en cuantizacion Q4F16.
-- Flujo en dos etapas `namesFind` (deteccion) + `namesCheck` (verificacion) integrado en la aplicacion Iris.
-- Inferencia completamente offline: no se envia texto de notas a ningun servidor.
-- Verificacion de integridad por fichero (tamano y SHA-256) y commit fijado del repositorio.
-- Ejecucion via ONNX Runtime con longitudes de palabra dinamicas (`L >= 1`).
-- No se documentan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling ni uso como agente.
+- Extraccion de entidades nombradas zero-shot: el usuario define las etiquetas (por ejemplo `person`, `city`, `location`) sin reentrenar.
+- Deteccion de spans de texto con puntuacion por entidad y control de umbral.
+- Verificacion NLI opcional: comprueba si una frase respalda una afirmacion sobre la entidad extraida.
+- Ejecucion en CPU con ONNX Runtime, sin GPU ni red una vez descargados los ficheros.
+- Procesamiento de texto largo por ventanas de hasta 512 tokens.
+- Soporte de etiquetas solapadas entre si (distintas etiquetas pueden compartir tokens).
+- No incluye generacion de texto, razonamiento general, codigo, matematicas, vision ni tool calling.
 
 ## Casos de uso
 
-- Extraccion local de nombres en notas personales: el bundle aplica GLiNER 2.5 sobre el texto de la nota y devuelve spans candidatos de nombres de persona, sin salir del dispositivo; encaja porque el paquete esta disenado exactamente para la funcion `namesFind`.
-- Verificacion de candidatos antes de mostrarlos al usuario: la segunda etapa DeBERTa-NLI evalua si el span propuesto es coherente con la hipotesis de "nombre de persona", reduciendo falsos positivos de la primera etapa; encaja por el diseno de dos etapas `namesFind` + `namesCheck`.
-- Funcion "Names only" en ajustes de Iris: cuando el usuario elige descargar solo el modelo de nombres, la aplicacion descarga este bundle fijado y lo usa como dependencia de inferencia; encaja porque el repositorio esta pensado como artefacto de descarga con verificacion SHA-256.
-- Despliegue en aplicaciones de escritorio o moviles con ONNX Runtime: al estar exportado a ONNX con datos externos y tokenizers compatibles con `swift-transformers 1.4.0`, puede integrarse en clientes nativos sin stack de PyTorch.
-- Anonimizacion o etiquetado de PII en pipelines locales: la deteccion de nombres permite marcar o redactar entidades en textos antes de almacenarlos, con la ventaja de que no hay llamada a API externa.
-- Auditoria y reproducibilidad de dependencias de IA: el bundle incluye la receta de exportacion, parches y versiones fijadas, lo que permite reconstruir el artefacto y verificar que el binario desplegado corresponde al codigo fuente declarado.
+- Extraccion de nombres en una aplicacion de notas personales: el modelo detecta personas, lugares y organizaciones en cada linea del usuario sin enviar contenido a la nube, gracias a que todo corre en CPU con ~1 GB de disco.
+- Indexado y busqueda en un gestor documental local: procesar ficheros de texto por ventanas de 512 tokens y almacenar spans con sus etiquetas para construir un indice de entidades consultable.
+- Anonimizacion previa a un LLM remoto: detectar nombres de personas y lugares con GLiNER y sustituirlos por marcadores antes de enviar el texto a un servicio externo, usando la verificacion NLI para reducir falsos positivos.
+- Procesamiento de correos y transcripciones en aplicaciones de escritorio: extraer remitentes, ubicaciones y organizaciones de forma incremental, sin dependencias de GPU, en equipos portatiles.
+- Enriquecimiento de bases de datos CRM o de contactos: pasar descripciones libres por el pipeline para poblar campos estructurados (`person`, `organization`, `location`) con umbral configurable.
+- Filtrado de contenido en pipelines de datos: etiquetar menciones de entidades sensibles en corpus de texto antes de entrenar o publicar, con la etapa NLI como control de calidad.
+- Prototipado rapido de tareas NER en entornos sin GPU: usar el ejemplo incluido como referencia para integrar ONNX Runtime en una aplicacion Swift o Python.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta mediciones de tiempo y memoria en un Apple M4 Pro (64 GB, macOS 27.0.1, Python 3.13.11, 4 hilos, incluyendo arranque):
+
+| Ejecucion | Tiempo | Memoria residente pico |
+|---|---:|---:|
+| Una frase, solo GLiNER | 0,9 s | 837 MB |
+| Una frase, con `--check` | 1,2 s | 834 MB |
+| 60 lineas, 480 palabras, con `--check` (180 nombres detectados) | 10 s (dato truncado en la model card) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 1,0 GB en disco; la inferencia combina un encoder GLiNER FP32 y un DeBERTa Q4F16, por lo que el consumo de memoria en runtime sera del orden de cientos de MB a pocos GB, pero no se publica una cifra concreta.
-- GPU recomendadas: no disponibles. El entorno de referencia del autor usa `torch==2.15.0` en CPU, lo que sugiere que el flujo de exportacion y verificacion se valido en CPU.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el formato ONNX y la cuantizacion Q4F16 de la segunda etapa son compatibles con aceleracion en GPU, pero no se documenta una matriz de compatibilidad.
-- Opciones de despliegue: ONNX Runtime (version de referencia 1.23.2); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a este tipo de bundle NER/NLI.
-- Latencia y throughput: no disponibles.
+- Disco: 1.015.584.754 bytes (969 MiB) de ficheros de modelo; ~1 GB libre para la descarga.
+- VRAM: no aplica; el autor indica explicitamente que solo se uso y probo CPU.
+- GPU: no probada; al ser ONNX Runtime puede ejecutarse en GPU con el proveedor adecuado, pero no hay datos del autor.
+- CPU de referencia: Apple M4 Pro con 64 GB; 0,9 s por frase con GLiNER y 1,2 s con la verificacion NLI.
+- Memoria RAM pico: ~837 MB en las mediciones del autor.
+- Despliegue: ONNX Runtime (version 1.23.2 en el ejemplo), tokenizers 0.22.2, huggingface_hub >= 1.0, numpy >= 2.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Nota de compatibilidad: `transformers.AutoTokenizer` (4.57.6) falla en `gliner25/`; hay que cargar el tokenizer con `tokenizers.Tokenizer.from_file`.
+- El modelo DeBERTa usa `com.microsoft` `MatMulNBits`, por lo que requiere ONNX Runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `iris-hq/iris-names` | Bundle ONNX NER + NLI (GLiNER 2.5 Base + DeBERTa-v3 Base) | no disponible (escala base) | no disponible | Apache-2.0 + MIT (ANLI CC BY-NC 4.0) | Hugging Face, ONNX |
-| `fastino/gliner2.5-base-v1` | NER zero-shot (modelo base de la etapa 1) | no disponible (escala base) | no disponible | Apache-2.0 | Hugging Face |
-| `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` | NLI (modelo base de la etapa 2) | ~86M (escala base) | no disponible | MIT (entrenamiento parcial con ANLI CC BY-NC 4.0) | Hugging Face |
-| `Xenova/DeBERTa-v3-base-mnli-fever-anli` | NLI en ONNX (origen del Q4F16) | ~86M (escala base) | no disponible | MIT | Hugging Face |
+| iris-names | no disponible (969 MiB ONNX) | 512 tokens | NER zero-shot + NLI | Apache-2.0 y MIT | Hugging Face, ONNX |
+| fastino/gliner2.5-base-v1 | no disponible | no disponible | NER zero-shot | Apache-2.0 | Hugging Face |
+| MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli | ~184 M | 512 tokens | NLI | MIT | Hugging Face |
+| Xenova/DeBERTa-v3-base-mnli-fever-anli | ~184 M (Q4F16) | 512 tokens | NLI | MIT | Hugging Face, ONNX |
 
-La comparativa relevante no es frente a modelos generativos, sino frente a sus propios componentes: `iris-names` anade al NER y al NLI originales el empaquetado ONNX reproducible, los parches de exportacion, la verificacion de integridad y la integracion en un flujo de dos etapas.
+Iris-names no aporta un modelo nuevo: es la combinacion empaquetada de los dos ultimos. Frente a usar GLiNER 2.5 directamente, anade la verificacion NLI y los ficheros ONNX listos para CPU; frente a DeBERTa-v3-base-mnli-fever-anli aislado, anade la etapa de extraccion de spans.
 
 ## Limitaciones y advertencias
 
-- El bundle esta disenado para la funcion "Names only" de Iris; no es un modelo de proposito general ni sustituye a un LLM.
-- Solo se exporta la ruta de spans de entidades de GLiNER 2.5; otras capacidades del modelo base pueden no estar presentes.
-- La segunda etapa usa Q4F16, lo que introduce perdida de precision respecto al FP32 original; no se publican metricas de degradacion.
-- El modelo DeBERTa-v3 de origen se entreno parcialmente con ANLI (CC BY-NC 4.0), lo que puede afectar al uso comercial pese a que la licencia declarada del bundle sea Apache-2.0 + MIT; debe revisarse `LICENSES.md`.
-- No se declara lista de idiomas soportados; el rendimiento multilingue no esta documentado.
-- No se publican benchmarks, sesgos conocidos ni tasas de alucinacion o falsos positivos.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa de la comunidad.
-- La receta de exportacion depende de versiones muy concretas (`gliner2==2.1.0`, `onnxruntime==1.23.2`, `transformers==4.57.6`); cambios de version pueden romper la reproducibilidad.
-- El proceso de exportacion requiere tres parches sobre el codigo de GLiNER; no es un export directo sin modificaciones.
+- Solo ingles: la model card declara `language: en`; el rendimiento en castellano no esta documentado.
+- Ventana de 512 tokens por ventana; las lineas largas se procesan en ventanas no solapadas, lo que puede partir entidades en los bordes.
+- El ejemplo incluido no es el pipeline real de Iris: la aplicacion anade filtrado propio y los resultados pueden diferir.
+- La cuantizacion Q4F16 de DeBERTa es de Xenova, no del autor; el autor no realizo cuantizacion propia.
+- Riesgo de falsos positivos y negativos en NER zero-shot; el umbral de spans y la puntuacion de ausencia (0,5) son parametros ajustables pero no hay evaluacion publicada.
+- No hay datos de sesgo, alucinacion ni evaluacion multilingue en la informacion disponible.
+- Licencia combinada Apache-2.0 y MIT: hay que revisar `LICENSES.md` para obligaciones de atribucion de ambos modelos base.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un paquete reciente sin validacion de la comunidad.
+- El modelo DeBERTa depende de `com.microsoft` `MatMulNBits`, por lo que no es portable a runtimes ONNX que no implementen esa extension.
+- La medicion de 10 s para 60 lineas aparece truncada en la model card; no se dispone del dato completo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/iris-hq/iris-names
-- Licencias del bundle: https://huggingface.co/iris-hq/iris-names/blob/main/LICENSES.md
-- Modelo base etapa 1 (GLiNER 2.5 Base): https://huggingface.co/fastino/gliner2.5-base-v1
-- Modelo base etapa 2 (DeBERTa-v3 Base MNLI/FEVER/ANLI): https://huggingface.co/MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli
-- Version ONNX de etapa 2 (Xenova): https://huggingface.co/Xenova/DeBERTa-v3-base-mnli-fever-anli
+- Licencias: https://huggingface.co/iris-hq/iris-names/blob/main/LICENSES.md
+- Modelo base GLiNER 2.5: https://huggingface.co/fastino/gliner2.5-base-v1
+- Modelo base DeBERTa-v3 NLI: https://huggingface.co/MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli
+- Conversion ONNX de Xenova: https://huggingface.co/Xenova/DeBERTa-v3-base-mnli-fever-anli
+- Organizacion iris-hq: https://huggingface.co/iris-hq
+- swift-transformers: https://github.com/huggingface/swift-transformers
+- uv: https://docs.astral.sh/uv/
+- Paper referenciado en tags (arXiv:2507.18546): https://arxiv.org/abs/2507.18546

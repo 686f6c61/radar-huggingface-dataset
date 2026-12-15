@@ -5,7 +5,7 @@
   "author": "olnnn",
   "url": "https://huggingface.co/olnnn/Inkling-2-Mini-EMEANS",
   "created_at": "2026-11-25T10:29:59.000Z",
-  "updated_at": "2026-12-06T11:40:29.000Z",
+  "updated_at": "2026-12-14T20:20:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1919,
+  "downloads_30d": 1990,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

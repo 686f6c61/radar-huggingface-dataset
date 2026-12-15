@@ -2,109 +2,117 @@
 
 ## Resumen
 
-Nex-N2.5-mini-ROCmFP4-imatrix-GGUF es una cuantización de 4 bits del modelo multimodal nex-agi/Nex-N2.5-mini, publicada por el usuario kingjones777 y orientada específicamente al hardware AMD Strix Halo (gfx1151, Ryzen AI Max / Ryzen AI Max 395, Radeon 8060S). El modelo base es un transformer MoE de tipo Qwen3.5 con 35.107.181.936 parámetros totales, 40 capas (30 de atención lineal Gated DeltaNet y 10 de atención completa), 256 expertos enrutados con 8 activos por token y una ventana de contexto de 262.144 tokens, con entrada de texto e imagen.
+Nex-N2.5-mini-ROCmFP4-imatrix-GGUF es una cuantización en formato GGUF de 4 bits del modelo multimodal Nex-N2.5-mini (nex-agi/Nex-N2.5-mini), publicada por el usuario kingjones777 y optimizada específicamente para el hardware AMD Strix Halo (gfx1151, Ryzen AI Max+ 395, Radeon 8060S). El modelo base es un transformer MoE de 35.107.181.936 parámetros con 40 capas (30 de atención lineal Gated DeltaNet y 10 de atención completa), 256 expertos enrutados con 8 activos por token y una ventana de contexto de 262.144 tokens, que procesa texto e imágenes.
 
-El interés de esta publicación no reside en el modelo en sí, sino en el proceso de cuantización: emplea la ruta de cuantizador ponderado por importancia de ROCmFP4 con una importance matrix (imatrix) calibrada sobre bartowski calibration_datav3.txt, de modo que la escala de cada bloque de 4 bits se elige minimizando el error ponderado por la activación, no de forma no ponderada. El resultado es que, con el mismo ancho de bits y los mismos tipos de tensor, mejora la fidelidad respecto a BF16 sin cambiar el tamaño ni el coste computacional por token.
-
-Se publican tres niveles (STRIX_LEAN, COHERENT y FAST) de aproximadamente 17-18 GiB, con métricas de divergencia KL medidas contra logits BF16 sobre wikitext-2 test. La recomendación del autor es empezar por COHERENT, que ofrece la mejor fidelidad con un coste de espacio y velocidad muy contenido.
+La particularidad de esta publicación es el uso de una matriz de importancia (imatrix) para calibrar la elección de escalas en cada bloque de 4 bits, lo que reduce la divergencia KL respecto al modelo BF16 de referencia entre un 18 % y un 21 % sin cambiar el tamaño ni el coste computacional por token. Se distribuye en tres niveles (STRIX_LEAN, COHERENT y FAST) de entre 17,37 y 18,48 GiB, pensados para ejecutarse en un equipo con 128 GB de memoria unificada mediante el motor Super Roc o llama.cpp con soporte ROCm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE tipo Qwen3.5: 40 capas (30 Gated DeltaNet de atención lineal + 10 de atención completa), 256 expertos enrutados / 8 activos |
-| Parametros totales | 35.107.181.936 (modelo base); 446.571.248 (dato reportado en safetensors del repo) |
-| Parametros activos | 8 de 256 expertos enrutados por token (número absoluto de parámetros activos no disponible) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | ROCmFP4 de 4 bits con imatrix; tres niveles: STRIX_LEAN, COHERENT, FAST |
+| Arquitectura | Transformer MoE híbrido (30 capas Gated DeltaNet de atención lineal + 10 capas de atención completa), 40 capas en total |
+| Parametros totales | 35.107.181.936 |
+| Parametros activos | 8 de 256 expertos enrutados activos (el número exacto de parámetros activos no está disponible) |
+| Longitud de contexto | 262.144 tokens (en la medición de Super Roc se cargaron 131.072 tokens) |
+| Tipos de cuantizacion | ROCmFP4 en tres niveles: STRIX_LEAN (17,46 GiB), COHERENT (18,48 GiB) y FAST (17,37 GiB); proyector de visión en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con proyector de visión incluido |
+| Formato de pesos | GGUF (llama.cpp), con archivo imatrix separado en formato GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE híbrido de 40 capas que combina 30 capas de atención lineal Gated DeltaNet con 10 capas de atención completa, 256 expertos enrutados de los que se activan 8 por token, y una ventana de contexto de 262.144 tokens. Es multimodal texto-imagen (pipeline image-text-to-text) e incorpora capacidades de razonamiento. No hay cabeza MTP en ninguno de los repositorios. Los detalles de composición del dataset de entrenamiento, número de tokens y si hubo RLHF/DPO no están disponibles en la información proporcionada.
+El modelo base Nex-N2.5-mini emplea una arquitectura MoE de Qwen3.5 con 40 capas, de las cuales 30 usan Gated DeltaNet (atención lineal) y 10 usan atención completa, combinando 256 expertos enrutados con 8 activos por token. El pipeline declarado es image-text-to-text, por lo que el modelo incorpora un proyector de visión (en esta publicación, en BF16). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovación técnica de esta publicación es la calibración con importance matrix: se computó sobre el GGUF BF16 en CPU, con 129 fragmentos de 512 tokens (510 entradas cargadas de los logs de cuantización de N3), y se aplicó mediante búsqueda exhaustiva de escala por bloque ponderada por activaciones. El fichero de imatrix es `Nex-N2.5-mini.imatrix` en formato GGUF, con sha256 `7e5afffc822c64a7b43a1223d0094fb60895a521f6c89b912409d25091bd17f8`. La evaluación se hizo sobre un corpus distinto al de calibración (wikitext-2 test, `-c 2048`, 40 fragmentos de 1.023 tokens puntuados = 40.920 tokens), comparando la distribución del siguiente token contra BF16 mediante divergencia KL.
+La innovación de esta publicación concreta es la calibración mediante matriz de importancia: el cuantizador ROCmFP4 con la opción `--imatrix` elige la escala de cada bloque de 4 bits mediante una búsqueda exhaustiva que minimiza el error ponderado por la activación de calibración, en lugar de usar el criterio sin ponderar por defecto. La matriz se calculó sobre el GGUF BF16 con 129 fragmentos de 512 tokens en CPU, usando el conjunto de calibración bartowski calibration_datav3.txt, y se cargaron 510 entradas. El resultado es una mejora medible de calidad (KLD entre un 18,2 % y un 20,7 % menor según el nivel) con idéntico tamaño y coste por token. No hay cabecera MTP en ninguno de los repositorios.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento (etiquetas think) según los tags del repositorio.
-- Procesamiento de imagen y texto de forma conjunta (pipeline image-text-to-text), con proyector de visión incluido en los GGUF.
-- Mezcla de expertos con 8 expertos activos por token, lo que permite un cómputo por token muy inferior al de un modelo denso del mismo tamaño total.
-- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones de muchos turnos.
-- Capacidades multilingües: no disponible (no se especifican idiomas).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible explícitamente; el modo de razonamiento y el contexto largo son compatibles con flujos agénticos, pero no se documenta integración específica.
-- Ejecución en llama.cpp sobre backend ROCm (ROCm0) y Vulkan (Vulkan0) en hardware AMD Strix Halo.
+- Generación de texto y razonamiento, con modo de pensamiento activable por petición mediante `chat_template_kwargs.enable_thinking` (etiquetas think).
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text, proyector de visión BF16 verificado como "pass" en las mediciones).
+- Generación de código: medido a 73,6 tok/s de media en dos prompts de código.
+- Tool calling / function calling: medido en 7/8 en modo required y 7/8 en modo auto.
+- Razonamiento multi-paso y uso en agentes, gracias a la ventana de contexto de 262.144 tokens.
+- Caché de prompt: en la segunda vuelta se reutilizaron 6.962 de 6.986 tokens de prompt.
+- Capacidades multilingües: no disponible (los idiomas no están declarados en la ficha).
 
 ## Casos de uso
 
-- Asistente local en un Ryzen AI Max 395: con 17-18 GiB de pesos en los tres niveles y memoria unificada del Strix Halo, el modelo cabe en un equipo de escritorio sin GPU discreta, permitiendo un asistente privado con visión y contexto largo.
-- Análisis de documentos extensos: la ventana de 262.144 tokens permite cargar informes, contratos o expedientes completos y hacer preguntas sobre ellos sin trocear el contenido en un pipeline RAG.
-- Procesamiento de capturas y documentos escaneados: al ser image-text-to-text, puede extraer y razonar sobre contenido de imágenes dentro de un flujo de digitalización o revisión documental.
-- Razonamiento asistido en desarrollo: el modo de razonamiento y el contexto largo permiten analizar repositorios o trazas de error extensas y proponer correcciones paso a paso.
-- Despliegue en entornos con requisitos de soberanía del dato: al ejecutarse en llama.cpp sobre hardware de consumo AMD con licencia Apache 2.0, es viable en escenarios donde no se permite enviar datos a la nube.
-- Evaluación de cuantizaciones en producción: los tres niveles con métricas KLD publicadas permiten elegir el compromiso fidelidad/tamaño adecuado y comparar el comportamiento real en el backend ROCm0 o Vulkan0 antes de fijar una configuración.
-- Prototipado de aplicaciones multimodales: sirve como banco de pruebas local para pipelines de imagen y texto antes de escalar a infraestructura mayor.
+- Asistente local multimodal en escritorio: el modelo procesa imágenes y texto con un proyector de visión BF16 y cabe en la memoria unificada de un Ryzen AI Max+ 395 con 128 GB, lo que permite describir capturas, diagramas o documentos escaneados sin salir del equipo.
+- Generación de código en un flujo de desarrollo local: con 73,6 tok/s en prompts de código y soporte de tool calling (7/8 en las pruebas), puede integrarse en un asistente de edición que invoque herramientas del sistema o del repositorio.
+- Agentes con contexto largo: la ventana de 262.144 tokens y la caché de prompt (6.962 de 6.986 tokens reutilizados en la segunda vuelta) lo hacen adecuado para agentes que mantienen conversaciones largas o analizan repositorios y documentos extensos.
+- Atención al cliente o asistencia técnica multi-turno: el modo de pensamiento activable por petición permite respuestas rápidas por defecto y razonamiento profundo cuando la consulta lo requiere, con un throughput de 67-73 tok/s.
+- Procesamiento de documentos con imágenes: al combinar visión y contexto largo, puede extraer información de informes, facturas o capturas y razonar sobre varias páginas en una sola ventana.
+- Evaluación e investigación de cuantizaciones: los tres niveles con métricas KLD frente a BF16 permiten estudiar el compromiso calidad/tamaño en hardware AMD, con datos reproducibles sobre wikitext-2 test.
+- Despliegue en servidor local compatible con OpenAI: el motor Super Roc expone un servidor en 127.0.0.1:8080 con nombre de modelo servido, lo que facilita integrarlo en aplicaciones existentes mediante la API estándar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos publicados son métricas de fidelidad de cuantización y velocidad medidas por el autor:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de calidad de cuantización frente al GGUF BF16 de referencia sobre wikitext-2 test (40 fragmentos de 1.023 tokens puntuados, 40.920 tokens en total):
 
 | Nivel | Build | Tamano | KLD vs BF16 | Top-1 igual | PPL (x BF16) | KLD percentil 99 |
 |---|---|---:|---:|---:|---:|---:|
-| STRIX_LEAN | estandar | 17,46 GiB | 0,1044 ± 0,0014 | 86,66 % | 6,4740 (x1,0393) | 0,9267 |
-| STRIX_LEAN | imatrix | 17,46 GiB | 0,0852 ± 0,0013 | 87,85 % | 6,3536 (x1,0200) | 0,7372 |
-| COHERENT | estandar | 18,48 GiB | 0,0971 ± 0,0013 | 87,29 % | 6,5617 (x1,0534) | 0,8745 |
-| COHERENT | imatrix | 18,48 GiB | 0,0769 ± 0,0012 | 88,46 % | 6,3601 (x1,0210) | 0,6852 |
-| FAST | estandar | 17,37 GiB | 0,1088 ± 0,0014 | 86,41 % | 6,5498 (x1,0515) | 0,9568 |
-| FAST | imatrix | 17,37 GiB | 0,0890 ± 0,0013 | 87,45 % | 6,3681 (x1,0223) | 0,7847 |
+| STRIX_LEAN | estándar | 17,46 GiB | 0,1044 ± 0,0014 | 86,66 % | 6,4740 ± 0,0798 (x1,0393) | 0,9267 |
+| STRIX_LEAN | imatrix | 17,46 GiB | 0,0852 ± 0,0013 | 87,85 % | 6,3536 ± 0,0770 (x1,0200) | 0,7372 |
+| COHERENT | estándar | 18,48 GiB | 0,0971 ± 0,0013 | 87,29 % | 6,5617 ± 0,0812 (x1,0534) | 0,8745 |
+| COHERENT | imatrix | 18,48 GiB | 0,0769 ± 0,0012 | 88,46 % | 6,3601 ± 0,0770 (x1,0210) | 0,6852 |
+| FAST | estándar | 17,37 GiB | 0,1088 ± 0,0014 | 86,41 % | 6,5498 ± 0,0809 (x1,0515) | 0,9568 |
+| FAST | imatrix | 17,37 GiB | 0,0890 ± 0,0013 | 87,45 % | 6,3681 ± 0,0773 (x1,0223) | 0,7847 |
 
-Mejora de imatrix frente al build estándar: STRIX_LEAN -18,5 % de KLD (10,0σ), COHERENT -20,7 % (11,3σ), FAST -18,2 % (10,2σ). La perplejidad de referencia BF16 en la primera ventana fue 5,6964 (5,6953 en Vulkan0).
+La mejora de imatrix frente al build estándar es de -18,5 % de KLD en STRIX_LEAN (10,0 sigma), -20,7 % en COHERENT (11,3 sigma) y -18,2 % en FAST (10,2 sigma).
 
-Rendimiento medido (llama.cpp):
+Rendimiento medido en Ryzen AI Max+ 395 con 128 GB, Super Roc 0.20.0, una petición a la vez (23-11-2026):
 
-| Nivel | Decodificacion ROCm0 | Decodificacion Vulkan0 | Prefill ROCm0 |
-|---|---:|---:|---:|
-| STRIX_LEAN | 63,29 tok/s | 67,77 tok/s | 1145 tok/s |
-| COHERENT | 61,56 tok/s | 67,81 tok/s | 1184 tok/s |
-| FAST | 63,03 tok/s | 68,44 tok/s | 1154 tok/s |
+| Metrica | Valor |
+|---|---|
+| Tiempo de carga | 20 s |
+| Prompt tok/s (p1k) | 1750,2 |
+| Prompt tok/s (p8k) | 1863,7 |
+| Generación tok/s (p1k) | 73,19 |
+| Generación tok/s (p8k) | 67,18 |
+| Generación de código tok/s | 73,6 (media de 2 prompts) |
+| Tool calls (required / auto) | 7/8 / 7/8 |
+| Caché de prompt vuelta 2 | 6962 / 6986 tokens |
+| Contexto cargado | 131.072 tokens |
+| Visión | pass |
+| Drafter | off |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: entre 17,37 GiB (FAST) y 18,48 GiB (COHERENT) solo para los pesos; hay que añadir el espacio de contexto KV y el proyector de visión.
-- Hardware objetivo: AMD Strix Halo (gfx1151), Ryzen AI Max / Ryzen AI Max 395 con Radeon 8060S y memoria unificada. El tamaño encaja en configuraciones de 32 GB o más de memoria unificada.
-- GPU discretas: no se documentan requisitos ni pruebas en A100, H100 o RTX 4090; el repositorio está optimizado para ROCm en AMD.
-- Cabe en GPU de consumo: sí, en el sentido de que está pensado para el iGPU de Strix Halo; no se confirma compatibilidad con GPUs de consumo NVIDIA.
-- Opciones de despliegue: llama.cpp con backend ROCm (ROCm0) o Vulkan (Vulkan0), sobre el servidor sin parchear `d3ca537`.
-- Latencia y throughput: 61,56-63,29 tok/s de decodificación en ROCm0 y 67,77-68,44 tok/s en Vulkan0; prefill de 1145-1184 tok/s en ROCm0. Las diferencias de velocidad entre niveles son inferiores al 3 % y el autor las considera dentro del ruido.
+- VRAM estimada: entre 17,37 y 18,48 GiB para los pesos cuantizados según el nivel, más el proyector de visión BF16 y la memoria de contexto; el contexto cargado de 131.072 tokens se midió en un equipo con 128 GB de memoria unificada.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo) es el objetivo declarado y el único hardware con mediciones publicadas.
+- Cabe en GPU de consumo: sí, en equipos con memoria unificada de 128 GB como el Ryzen AI Max+ 395; no hay datos para GPUs NVIDIA de consumo.
+- Opciones de despliegue: Super Roc 0.20.0 (servidor local con API compatible), Lemonade (configurando `llamacpp.rocm_bin`), y llama.cpp con soporte ROCm y los formatos ROCmFP4 de ROCmFPX.
+- Latencia y throughput: 1750,2 tok/s de prompt (p1k) y 1863,7 tok/s (p8k); generación de 73,19 tok/s (p1k) y 67,18 tok/s (p8k); carga en 20 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nex-N2.5-mini ROCmFP4 imatrix (este repo) | 35,1 B totales, MoE 8/256 | 262.144 | GGUF 4 bits | Apache 2.0 | Optimizado para Strix Halo; métricas KLD publicadas |
-| Nex-N2.5-mini ROCmFP4 estandar | 35,1 B totales, MoE 8/256 | 262.144 | GGUF 4 bits | Apache 2.0 | Mismo tamaño, peor KLD (-18 % a -21 % relativo) |
-| nex-agi/Nex-N2.5-mini (BF16) | 35,1 B totales, MoE 8/256 | 262.144 | safetensors | Apache 2.0 | Referencia de calidad; requiere mucha más memoria |
+| Nex-N2.5-mini-ROCmFP4-imatrix-GGUF (esta ficha) | 35,1 B totales, MoE 8/256 activos | 262.144 | KLD 0,0769-0,0890 vs BF16; 73,19 tok/s en Strix Halo | Apache 2.0 | GGUF, ROCmFP4, tres niveles |
+| Nex-N2.5-mini-ROCmFP4-GGUF (build estándar) | 35,1 B totales, MoE 8/256 activos | 262.144 | KLD 0,0971-0,1088 vs BF16 | Apache 2.0 | GGUF, ROCmFP4, tres niveles |
+| nex-agi/Nex-N2.5-mini (modelo base) | 35,1 B totales, MoE 8/256 activos | 262.144 | Referencia BF16 | Apache 2.0 | Pesos del modelo base |
 
-No se dispone de datos de benchmarks estándar ni de comparaciones con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks de tareas para comparar con otros modelos de la misma categoría; la comparativa se limita a las variantes del mismo modelo base publicadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K); la evaluación disponible mide solo fidelidad de cuantización y velocidad.
-- Los idiomas soportados no están documentados; no se puede garantizar un rendimiento adecuado en castellano sin pruebas propias.
-- El modelo es una cuantización de 4 bits: la divergencia KL frente a BF16 es de 0,0769-0,0890 según nivel, con un 11,5-12,6 % de tokens en los que el top-1 difiere del modelo de referencia. En tareas sensibles a la precisión (código, matemáticas, extracción de datos) conviene validar.
-- El hardware objetivo es muy específico (AMD Strix Halo, gfx1151); el rendimiento en otras GPUs o backends no está documentado y puede degradarse.
-- Las métricas de calidad se midieron con la referencia BF16 calculada en CPU; el autor remite a la sección de problemas conocidos para el motivo de no usar la GPU como referencia.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; son heredados del modelo base nex-agi/Nex-N2.5-mini.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de calibración empleados.
-- El repositorio tiene un volumen de descargas muy bajo (106) y ningún like, por lo que la validación por parte de la comunidad es escasa.
+- Sesgos conocidos: no disponible; la ficha no documenta sesgos del modelo base ni de la cuantización.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas; como modelo de razonamiento con modo de pensamiento, conviene validar las salidas en tareas críticas.
+- Limitaciones de contexto o idioma: la ventana es de 262.144 tokens, pero las mediciones de rendimiento se hicieron con 131.072 tokens cargados; los idiomas soportados no están declarados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base nex-agi/Nex-N2.5-mini y de las herramientas de cuantización (ROCmFPX y llama.cpp/ggml, MIT).
+- La cuantización a 4 bits introduce una divergencia respecto al BF16 (KLD de 0,0769-0,0890); en tareas sensibles a la precisión conviene usar el nivel COHERENT o el modelo base.
+- El rendimiento medido corresponde a una sola petición a la vez en Strix Halo con Super Roc 0.20.0; no hay datos de concurrencia ni de otros motores.
+- No hay cabecera MTP, por lo que no se dispone de decodificación especulativa con drafter en estos repositorios.
+- El modelo está optimizado para ROCmFP4 en gfx1151; en otras GPUs el formato puede no ser compatible o requerir conversión.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/Nex-N2.5-mini-ROCmFP4-imatrix-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/kingjones777/Nex-N2.5-mini-ROCmFP4-imatrix-GGUF
 - Modelo base: https://huggingface.co/nex-agi/Nex-N2.5-mini
 - Build estándar companion: https://huggingface.co/kingjones777/Nex-N2.5-mini-ROCmFP4-GGUF
-- Calibration set de referencia: bartowski calibration_datav3.txt (mencionado en la model card, sin URL en la información disponible)
-- Paper, blog o demo adicionales: no disponibles
+- Motor Super Roc: https://github.com/kingjones30/superroc
+- Documentación de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Perfil de Carlo Pasquale: https://github.com/charlie12345
+- Perfil de Donato Capitella: https://github.com/kyuz0

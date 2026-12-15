@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen3.6-35B-A3B-SuperRoc-GGUF",
   "created_at": "2026-11-23T07:44:00.000Z",
-  "updated_at": "2026-11-23T07:48:29.000Z",
+  "updated_at": "2026-12-14T17:37:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 593,
+  "downloads_30d": 643,
   "trending_score": 0,
   "parameters": 35505251456,
   "parameters_human": "35.51B",

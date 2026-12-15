@@ -2,110 +2,100 @@
 
 ## Resumen
 
-Molmo3-4B-GGUF es una conversión no oficial a formato GGUF del modelo multimodal Molmo3-4B, desarrollado originalmente por el Allen Institute for AI (Ai2). El paquete lo publica el usuario MohammadAminDHM como una "technical preview" (v0.1.0) que incluye tanto los pesos cuantizados como un parche de runtime necesario para ejecutarlos en llama.cpp. Se trata de una porción vertical validada del modelo, no de un lanzamiento general de Molmo3.
+Molmo3-4B-GGUF es una conversión no oficial a formato GGUF del modelo multimodal Molmo3-4B, desarrollado por el Allen Institute for AI (Ai2). El repositorio, publicado por MohammadAminDHM, empaqueta el backbone de texto en cuantización F16 junto con un proyector multimodal (mmproj) que incluye la torre de visión, el conector y una cabeza de "pointing" para selección estructurada de puntos en imágenes. El modelo resuelve tareas de comprensión imagen-texto y grounding visual dentro de llama.cpp, sin necesidad de Python en tiempo de inferencia.
 
-El modelo combina un backbone de texto de estilo Qwen3 (36 capas, 2560 de dimensión oculta, FFN de 9728, 32 cabezas de atención con 8 cabezas KV, contexto de 16384 tokens) con una torre de visión de 1152 de ancho, 25 capas y 16 cabezas que procesa imágenes de 378×378 con parches de 14×14. La innovación principal es una cabeza de "pointing" (señalización) que permite al modelo seleccionar puntos 2D estructurados sobre la imagen de forma nativa, sin necesidad de parsear coordenadas a partir del texto generado.
+La relevancia de esta conversión radica en que habilita la inferencia nativa de un modelo de visión y pointing en llama.cpp mediante el subsistema `mtmd`, algo que hasta ahora requería runtimes específicos de Python. Sin embargo, requiere un parche obligatorio sobre llama.cpp en el commit `759d43c` para cargar el mmproj, ya que las builds estándar rechazan el tipo de proyector `molmo3`. Se trata de una vista previa técnica v0.1.0 validada en CPU y CUDA, no de un lanzamiento general.
 
-Su relevancia radica en que lleva las capacidades de grounding visual de Molmo3 al ecosistema llama.cpp, permitiendo inferencia sin Python y con soporte tanto para CPU como para CUDA. El paquete incluye dos ficheros GGUF: el backbone de texto en F16 (8,83 GB, 399 tensores) y el mmproj con torre de visión, conector, proyección de posición de parches y cabeza de pointing (920 MB, 437 tensores).
+El modelo tiene aproximadamente 4.412 millones de parámetros totales (backbone de texto Qwen3-style de 36 capas, torre de visión de 25 capas y cabeza de pointing), contexto de 16.384 tokens y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (backbone de texto estilo Qwen3 + torre de visión + cabeza de pointing) |
-| Parametros totales | 4.412.079.616 (~4B, incluye backbone de texto, torre de visión y cabeza de pointing) |
+| Arquitectura | Transformer multimodal: backbone de texto Qwen3-style (36 capas, 2560 hidden, 9728 FFN, 32 cabezas / 8 KV) + torre de visión (1152 wide, 25 capas, 16 cabezas, 378×378, parches 14×14) + conector + cabeza de pointing |
+| Parametros totales | 4.412.079.616 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16384 tokens (backbone de texto) |
-| Tipos de cuantizacion | F16 (texto en F16; tensores de visión/conector/pointing en F16, normas 1-D en F32) |
-| Idiomas soportados | no disponibles (la validación se realizó con prompts en inglés) |
+| Longitud de contexto | 16.384 tokens |
+| Tipos de cuantizacion | F16 (texto); tensores de visión/conector/pointing en F16 (normas 1-D en F32) |
+| Idiomas soportados | no disponible (validación realizada con prompts en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros: texto y mmproj) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal con un backbone de texto de 36 capas y 2560 de dimensión oculta, equipado con atención de 32 cabezas y 8 cabezas KV (GQA). La torre de visión, de 25 capas y 1152 de ancho con 16 cabezas, procesa imágenes de 378×378 divididas en parches de 14×14; los tokens de imagen se proyectan al espacio de 2560 dimensiones del modelo de texto mediante un conector. La cabeza de pointing constituye un componente adicional que produce selecciones estructuradas (k, s, c) decodificadas a coordenadas de píxel en la imagen original.
+El modelo combina un backbone de texto con arquitectura tipo Qwen3 (36 capas, dimensión oculta 2560, FFN de 9728, 32 cabezas de atención con 8 cabezas KV, contexto de 16.384 tokens) con una torre de visión de 1152 de ancho, 25 capas, 16 cabezas y entrada de 378×378 con parches de 14×14. Los tokens de imagen se proyectan al espacio de 2560 dimensiones del modelo de texto mediante un conector. Adicionalmente, el mmproj incluye una cabeza de pointing que permite selección estructurada de puntos en la imagen original sin parsear coordenadas del texto generado.
 
-Esta conversión no incluye fine-tuning: se generó con `convert_hf_to_gguf.py` a partir del checkpoint `allenai/Molmo3-4B` (revisión `59552be9`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La innovación técnica destacable es la integración nativa del grounding en llama.cpp mediante `mtmd`, con evaluación de la cabeza de pointing dentro del runtime y decodificación a puntos sin parsear texto generado.
+La conversión se realizó con `convert_hf_to_gguf.py` incluido en el parche del runtime, sin fine-tuning adicional. El repositorio no proporciona datos sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO), ya que se trata de una conversión de un checkpoint de Ai2. La validación incluida es de corrección numérica frente al checkpoint de referencia en Transformers 5.26.0 (PyTorch 2.9.0+cu128), no de rendimiento.
 
 ## Capacidades
 
-- Comprensión de imágenes en llama.cpp: la torre de visión y el adaptador de imagen se ejecutan de forma nativa a través de `mtmd`, proyectando tokens de imagen al espacio del modelo de texto.
-- Pointing 2D nativo: la cabeza de grounding produce una selección estructurada que se decodifica a un punto en la imagen original, sin parsear coordenadas del texto.
-- Generación de texto a partir de imagen y prompt, o solo texto.
-- Cabeza de grounding opcional: un mmproj sin la cabeza sigue cargando y codificando imágenes, aunque se pierden los diagnósticos de pointing.
-- Inferencia sin Python: un único árbol de código para CPU y CUDA.
-- Capacidades de conversación (etiqueta `conversational` en los tags del repositorio).
-- Capacidades multilingües: no disponibles (la validación se hizo con prompts en inglés).
+- Comprensión de imagen y texto: el modelo acepta una imagen más un prompt de texto, o solo texto.
+- Pointing nativo 2D: la cabeza de grounding se evalúa en llama.cpp y decodifica una selección estructurada a un punto en la imagen original, sin parsear coordenadas del texto generado.
+- Grounding visual: localización de objetos y regiones mediante la cabeza de pointing.
+- Generación de texto conversacional (pipeline `image-text-to-text`, tag `conversational`).
+- Capacidad de texto puro cuando se usa únicamente el GGUF de texto sin mmproj.
+- Soporte de inferencia en CPU y CUDA con un único árbol de código, sin Python en tiempo de inferencia.
+- No se documentan capacidades de tool calling, agentes, matemáticas, código ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Grounding visual en pipelines de automatización: el modelo puede señalar elementos concretos de una imagen (por ejemplo, el centro de un rectángulo rojo) mediante la cabeza de pointing, útil para tareas de verificación visual y control de calidad donde se requiere una coordenada exacta y no una descripción textual.
-- Descripción y etiquetado de imágenes: con el par texto+mmproj se pueden generar pies de foto y descripciones en un servidor llama.cpp sin dependencias de Python, integrándose en flujos de procesamiento de documentos o catálogos.
-- Diagnóstico y depuración de modelos multimodales: la herramienta `llama-mtmd-debug` escribe ficheros JSON/bin con selecciones por paso, queries, logits y puntos decodificados, lo que permite auditar el comportamiento del grounding durante el desarrollo.
-- Evaluación de paridad numérica: el paquete incluye validación de paridad matemática frente a la implementación de referencia en Transformers, útil para equipos que necesitan verificar conversiones GGUF antes de desplegarlas.
-- Prototipado en CPU: al no requerir GPU ni Python en inferencia, permite experimentar con un modelo multimodal de ~4B en estaciones de trabajo convencionales con el runtime parcheado.
-- Investigación en interfaces de señalización: la superficie interna de pointing (documentada en `docs/F09_INTERFACE.md`) sirve como base para estudiar interacciones imagen-punto en entornos C++.
+- Análisis de imágenes en local con llama.cpp: el modelo permite describir imágenes y responder preguntas sobre ellas en entornos sin GPU dedicada, usando el binario `llama-mtmd-cli` con el par de GGUF (texto + mmproj) y el parche de runtime aplicado.
+- Grounding y localización de objetos: mediante `llama-mtmd-debug` con el modo `f09`, se obtienen puntos decodificados en píxeles sobre la imagen original, útil para pipelines de anotación automática o verificación de detecciones.
+- Automatización de inspección visual en CPU: al ejecutarse en CPU sin Python, puede integrarse en servidores de bajo coste para tareas de clasificación o descripción de imágenes por lotes.
+- Prototipado de interfaces de pointing: la salida JSON/bin del modo debug (selecciones por paso, queries, logits y puntos decodificados) sirve para desarrollar y depurar sistemas de interacción visual antes de llevarlos a producción.
+- Validación de conversiones GGUF: el repositorio incluye checksums, procedencia y validación de paridad numérica, por lo que es útil como referencia para verificar conversiones multimodales en llama.cpp.
+- Investigación en modelos multimodales pequeños: con ~4B parámetros y contexto de 16K, es adecuado para experimentos académicos con recursos limitados que necesiten visión y grounding en un runtime C++.
+- Evaluación de paridad CPU/CUDA: los resultados de validación documentados (paridad matemática 5/5, pointing 5/5, bloque de regresión 11 OK) permiten usar el repositorio como banco de pruebas de backend.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a validación de corrección, no a benchmarks de velocidad. Referencia: checkpoint upstream en Transformers 5.26.0 (PyTorch 2.9.0+cu128), greedy, seed 1, `max_new_tokens=96`.
+La model card no incluye benchmarks de rendimiento (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles son de validación de corrección frente al checkpoint de referencia en Transformers 5.26.0 (PyTorch 2.9.0+cu128), greedy, seed 1, `max_new_tokens=96`:
 
 | Comprobacion | CPU | CUDA |
 |---|---|---|
-| Paridad matemática, 5/5 casos | 5/5 PASS (≤ 2 bf16 ulp, `cos_min ≥ 0.99998`) | 5/5 PASS con tolerancia documentada (≤ 4 ulp, marca `[cuda-tolerance]`) |
+| Paridad matematica, 5/5 casos | 5/5 PASS (≤ 2 bf16 ulp, `cos_min ≥ 0.99998`) | 5/5 PASS con tolerancia documentada (≤ 4 ulp, marca `[cuda-tolerance]`) |
 | Pointing extremo a extremo, 5/5 casos | 5/5 PASS, error normalizado 0.0009–0.0412 | 5/5 PASS, ids/selecciones idénticos a CPU |
-| Bloque de regresión Molmo3 | 11 OK, 0 FAIL | 11 OK, 0 FAIL |
-| Pie de foto, mmproj legacy vs grounding | salida idéntica, exit 0 | — |
-| Generación solo texto | `Hello!`, exit 0 | — |
+| Bloque de regresion Molmo3 | 11 OK, 0 FAIL | 11 OK, 0 FAIL |
 
-Resultados de pointing por caso:
-
-| Caso | Seleccion nativa (k, s, c) | Dentro del objetivo | Error normalizado |
-|---|---|---|---|
-| F09_EASY | (385, 0, 10) | sí | 0.0287 |
-| F09_MEDIUM | (339, 3, 4) | sí | 0.0412 |
-| F09_HARD | (236, 3, 2) | sí | 0.0018 |
-| CTRL_POINT_TOP_LEFT | (267, 3, 4) | sí | 0.0009 |
-| CTRL_POINT_BOTTOM_RIGHT | (852, 2, 11) | sí | 0.0015 |
-
-La paridad en CUDA se desvía de la referencia bf16 en una cola pequeña: 2–3 ulp bf16 en `1e-5 .. 2.5e-5` de los elementos, con `cos_min ≥ 0.999974`, mientras que la máscara pointable y el pooling de tokens se mantienen exactos. La causa es la ruta GEMM TF32 incondicional de ggml-cuda (`ggml/src/ggml-cuda/common.cuh:1525`). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero de texto F16 ocupa 8,83 GB y el mmproj 920 MB; en F16 se necesita aproximadamente 10 GB de VRAM para cargar ambos, más overhead de contexto.
-- GPU recomendadas: cualquier GPU con al menos ~12 GB de VRAM para F16 (por ejemplo, RTX 4090, A100, H100). El runtime soporta CUDA mediante `-DGGML_CUDA=ON`.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más para F16; no se ofrecen otras cuantizaciones en este repositorio.
-- Opciones de despliegue: exclusivamente llama.cpp con el parche de runtime incluido (`runtime/llama.cpp-molmo3-f09-759d43c.patch`) sobre el commit base `759d43c1ea14b12bcc18b1dc4405da3a8d46ed69`. Stock llama.cpp no carga estos ficheros. Se requiere toolchain C++17 y CMake 3.14+.
-- Latencia y throughput: no disponibles (la validación es de corrección, no de velocidad).
+- VRAM estimada para inferencia: los pesos en F16 suman aproximadamente 9,75 GB (8,83 GB del GGUF de texto + 920 MB del mmproj), por lo que se necesita alrededor de 10-12 GB de VRAM o RAM para cargar ambos archivos en F16.
+- GPU recomendadas: no se especifican en la documentación; por tamaño, caben en GPUs con 12 GB o más (RTX 3060 12GB, RTX 4070, RTX 4080, RTX 4090, A100, H100). La validación se realizó en CUDA sin detallar el modelo de GPU.
+- Cabe en GPU de consumo: sí, en modelos con al menos 12 GB de VRAM para F16; no se ofrecen cuantizaciones menores en este repositorio.
+- Opciones de despliegue: exclusivamente llama.cpp con el parche `runtime/llama.cpp-molmo3-f09-759d43c.patch` aplicado sobre el commit `759d43c1ea14b12bcc18b1dc4405da3a8d46ed69`. Ollama, vLLM y LM Studio no están probados ni soportados. Se requiere toolchain C++17 y CMake 3.14+.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Capacidad de grounding | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Molmo3-4B-GGUF (esta ficha) | ~4B | 16384 | Sí, pointing 2D nativo | Apache 2.0 | GGUF con runtime parcheado |
-| Molmo3-4B (allenai) | ~4B | 16384 | Sí, pointing 2D nativo | Apache 2.0 | Pesos originales en Transformers |
-| Alternativas multimodales de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento del modelo base ni de alternativas en la información proporcionada, por lo que la comparativa se limita a características estructurales conocidas:
 
-No se dispone de datos de benchmarks comparativos con otros modelos multimodales de tamaño similar en la información proporcionada.
+| Modelo | Parametros | Contexto | Vision/Pointing | Licencia | Formato |
+|---|---|---|---|---|---|
+| Molmo3-4B-GGUF (esta conversion) | ~4,4B | 16.384 | Si (vision + pointing) | Apache 2.0 | GGUF (llama.cpp con parche) |
+| allenai/Molmo3-4B (base) | ~4B | 16.384 | Si (vision + pointing) | Apache 2.0 | safetensors (Transformers) |
+| Alternativas GGUF multimodales de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es una conversión no oficial y una "technical preview" (v0.1.0): no es un lanzamiento general de Molmo3 y representa una porción vertical validada.
-- Requiere un runtime parcheado específico: stock llama.cpp no carga estos ficheros, lo que limita su uso en despliegues estándar y añade mantenimiento.
-- Solo se ofrece F16; no hay cuantizaciones menores que reduzcan los requisitos de VRAM.
-- La validación se realizó con prompts en inglés; no hay datos sobre rendimiento en otros idiomas.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de sesgo en la información disponible.
-- La cabeza de pointing es un componente opcional: si el mmproj no la incluye, se pierden los diagnósticos de señalización; una cabeza parcialmente convertida se rechaza al cargar.
-- La interfaz de pointing es una superficie de diagnóstico interna, no una API orientada al cliente.
-- La licencia Apache 2.0 permite uso comercial, pero al ser una conversión no oficial conviene revisar el fichero `NOTICE` y la procedencia de los pesos.
+- Requiere un parche obligatorio de llama.cpp: las builds estándar rechazan el mmproj con el error `unknown projector type: molmo3`; sin el parche no hay entrada de imagen ni pointing.
+- Ollama, vLLM y LM Studio no están probados ni soportados; los snippets automáticos de Hugging Face no funcionan.
+- Es una vista previa técnica v0.1.0, no un lanzamiento general de Molmo3.
+- Conversión no oficial: el autor no es Ai2; consultar el archivo NOTICE para detalles.
+- Solo se validó con prompts en inglés; el soporte multilingüe no está documentado.
+- No se ofrecen cuantizaciones por debajo de F16, lo que limita el despliegue en GPUs de menos de 12 GB.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplican los del modelo base de Ai2.
+- La cabeza de pointing es opcional; un mmproj sin ella carga imágenes pero pierde los diagnósticos de pointing, y una cabeza parcialmente convertida se rechaza al cargar.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de atribución y el NOTICE de la conversión.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/MohammadAminDHM/Molmo3-4B-GGUF
 - Modelo base: https://huggingface.co/allenai/Molmo3-4B
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Documentación de validación: `docs/VALIDATION.md` (en el repositorio)
-- Documentación de construcción y ejecución: `docs/BUILD_AND_RUN.md` (en el repositorio)
-- Interfaz de pointing: `docs/F09_INTERFACE.md` (en el repositorio)
-- Procedencia de pesos: `docs/PROVENANCE.md` (en el repositorio)
-- Sumas de verificación: `CHECKSUMS.txt` (en el repositorio)
+- llama.cpp (repositorio upstream): https://github.com/ggml-org/llama.cpp
+- Parche de runtime: `runtime/llama.cpp-molmo3-f09-759d43c.patch` (dentro del repositorio)
+- Documentación de build: `docs/BUILD_AND_RUN.md` (dentro del repositorio)
+- Documentación de validación: `docs/VALIDATION.md` (dentro del repositorio)
+- Interfaz de pointing: `docs/F09_INTERFACE.md` (dentro del repositorio)
+- Procedencia: `docs/PROVENANCE.md` y `CHECKSUMS.txt` (dentro del repositorio)

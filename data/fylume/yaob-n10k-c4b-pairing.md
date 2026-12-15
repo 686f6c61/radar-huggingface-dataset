@@ -2,110 +2,106 @@
 
 ## Resumen
 
-Yaob Next (N10K-C4B) 0.2.0 es un artefacto de "emparejamiento" (pairing) publicado por Fylume que no contiene pesos de un modelo de lenguaje entrenado por el propio autor, sino la composicion empaquetada de una red de conocimiento estructurada (N10K, con 10.167 nodos y 105.888 relaciones en 19 MPN) con un nucleo linguistico externo: Qwen3.5-4B de Alibaba Cloud, cuantizado en Q8_0. El identificador N10K-C4B designa precisamente esa combinacion: N10K es la red y C4B el nucleo de 4.000 millones de parametros. La red y el nucleo son independientes y sustituibles por separado.
+`fylume/yaob-n10k-c4b-pairing` es un repositorio de manifiesto, no un modelo con pesos. Registra el emparejamiento exacto entre la red de nodos Yaob N10K (10.167 nodos, 10.007 en uso y 160 canarios de diagnóstico) y un núcleo cognitivo C4B de 4.000 millones de parámetros, junto con el codificador y el router que los conectan. El autor, Fylume, no ha entrenado ningún modelo de lenguaje para este emparejamiento: el único componente aprendido propio es un router de 3.140.787 parámetros.
 
-El unico componente entrenado por Fylume es un router de 3.140.787 parametros que decide que nodos de la red se activan para cada consulta, entrenado con el encoder Qwen3-Embedding-0.6B congelado. El modelo se distribuye como un fichero `.mpn` de 6.635.995.615 bytes que se ejecuta con MPN Studio, exponiendo un endpoint compatible con la API de OpenAI. Se trata, por tanto, de una propuesta de recuperacion aumentada estructurada con citas a nodos, no de un LLM generativo nuevo.
+El núcleo es Qwen3.5-4B de Alibaba Cloud, convertido a GGUF y cuantizado en Q8_0 (4,61 GB) con un proyector multimodal F16 (0,67 GB); el codificador es Qwen3-Embedding-0.6B en F16 (1,20 GB). La red contiene 105.888 relaciones distribuidas en 19 MPN y se distribuye como base SQLite de 110.870.528 bytes. El identificador "N10K-C4B" es, por tanto, una etiqueta de pairing: la red y el núcleo son independientes y sustituibles por separado.
 
-Su relevancia es experimental: demuestra un patron de composicion modular (red + encoder + nucleo + router) con verificacion criptografica de cada miembro y ofrece metricas de ejecucion concretas en hardware consumer y de estacion de trabajo. La calidad declarada por el autor es de 228 aciertos sobre 236 tareas retenidas (97 %), aunque con advertencias explicitas sobre el sesgo de ese conjunto de evaluacion.
+El repositorio está marcado como superseded: el modelo completo y listo para usar es `fylume/yaob-n10k-c4b`. Este espacio se conserva únicamente para que las referencias existentes sigan resolviendo. Es relevante como ejemplo de arquitectura de recuperación aumentada sobre grafo con enrutado aprendido, no como un LLM nuevo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de nodos estructurada (N10K) + router de 3,1 M de parametros + nucleo transformer denso Qwen3.5-4B + encoder Qwen3-Embedding-0.6B |
-| Parametros totales | Nucleo: 4.000 millones (Qwen3.5-4B); router: 3.140.787; encoder: 0,6 mil millones |
-| Parametros activos | No es MoE; no disponible |
+| Arquitectura | Emparejamiento de red de nodos (grafo, 10.167 nodos) + núcleo LLM Qwen3.5-4B + codificador de embeddings Qwen3-Embedding-0.6B + router MLP de 3.140.787 parámetros |
+| Parametros totales | Núcleo C4B: 4.000 millones (4B); router: 3.140.787; codificador: 0,6B |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Nucleo en Q8_0 (`Qwen3.5-4B-Q8_0.gguf`); proyector en F16; encoder en F16 |
-| Idiomas soportados | Solo ingles (declarado y probado unicamente en ingles) |
-| Licencia | Compuesta: red CC BY-SA 4.0 (hechos Wikidata CC0); nucleo y encoder Apache-2.0; pesos del router bajo Fylume Source-Available Terms 1.0 |
-| Formato de pesos | GGUF (componentes) empaquetados en un fichero `.mpn`; manifiesto `fylume-release.json` |
+| Tipos de cuantizacion | Núcleo en Q8_0 (GGUF); proyector multimodal en F16; codificador en F16 |
+| Idiomas soportados | Inglés únicamente (el autor indica que no se ha probado nada más) |
+| Licencia | Compuesta: red CC BY-SA 4.0 (hechos de Wikidata CC0); núcleo y codificador Apache-2.0; pesos del router bajo Fylume Source-Available Terms 1.0 |
+| Formato de pesos | GGUF para núcleo, proyector y codificador; SQLite para la red; `.mpn` como artefacto empaquetado (6.635.995.615 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no entrena un modelo de lenguaje. El nucleo es Qwen3.5-4B (commit `851bf6e8`) de Alibaba Cloud, convertido y cuantizado a Q8_0 sin fine-tuning por parte de Fylume; el proyector multimodal se distribuye en F16. El encoder es Qwen3-Embedding-0.6B, tambien de Alibaba, convertido y congelado. La red N10K contiene 10.167 nodos (10.007 en uso y 160 canarios diagnosticos inventados) y 105.888 relaciones organizadas en 19 MPN, almacenada como SQLite de 110.870.528 bytes con SHA-256 `deeb2437413f7a81bfb1a11135b857acdea8e7f7bcd9ed4d2d5ce3ed0b2b3b9f`, en revision 40.
+El sistema no es un transformer monolítico, sino un pipeline de tres piezas más un router. La red Yaob N10K es un grafo de 10.167 nodos (revisión 40) con 105.888 relaciones agrupadas en 19 MPN, almacenado en SQLite. El codificador Qwen3-Embedding-0.6B, congelado, transforma la consulta en un vector que el router de 3,1 millones de parámetros usa para seleccionar nodos relevantes; esos nodos se inyectan como contexto en el núcleo Qwen3.5-4B, que genera la respuesta y cita los nodos empleados con marcadores numéricos.
 
-El unico componente aprendido por Fylume es el router (checkpoint `ck-261111-200127-6f01ff`), entrenado especificamente con el encoder Qwen3-Embedding-0.6B y funcional solo con el. En tiempo de inferencia, el router selecciona nodos de la red relevantes para la consulta, el nucleo genera la respuesta condicionada por esa recuperacion y el resultado incluye citas a nodos (`[1]`). El artefacto probado es `Yaob-Next-N10K-C4B-0.2.0.mpn`, con verificacion de checksums de todos sus miembros (`mpn verify`: "All members match their checksums").
+Fylume no entrenó el LLM: Qwen3.5-4B se tomó de `Qwen/Qwen3.5-4B` (commit `851bf6e8`), se convirtió y cuantizó. El router se entrenó específicamente para esta red y solo funciona con el codificador Qwen3-Embedding-0.6B fijado. El artefacto `.mpn` empaqueta núcleo, proyector, codificador, red y router con verificación de checksums por miembro. El proceso de construcción y ejecución se documenta con `mpn core import`, `mpn network import-yaob`, `mpn model create`, `mpn model build --device cuda`, `mpn model export` y `mpn verify`.
 
 ## Capacidades
 
-- Generacion de texto en ingles con recuperacion estructurada y citas explicitas a nodos de la red.
-- Respuesta a preguntas factuales apoyada en la red N10K (por ejemplo, capitales de paises con cita al nodo correspondiente).
-- Calculo aritmetico dentro de conversaciones multi-turno (verificado en la prueba Semechka).
-- Rechazo de premisas inventadas: el modelo declino responder sobre un pueblo ficticio en la prueba de cinco turnos.
-- Seguimiento de conversacion multi-turno con preguntas de seguimiento.
-- Servicio mediante endpoint compatible con la API de OpenAI (`/v1/chat/completions`, model id `yaob-next-n10k-c4b`).
-- Intercambiabilidad del nucleo: se probo a sustituir Qwen3.5-4B por Qwen3-4B-Instruct-2507 Q8_0 manteniendo la misma red (mismo `net_hash`).
-- No dispone de tool calling, function calling ni capacidades de agente declaradas; no disponible.
-- Sin soporte multimodal declarado pese a incluir el proyector F16 del nucleo; no disponible como capacidad verificada.
+- Generación de texto en inglés con citas de nodos de la red (`[1]`, etc.) en las respuestas.
+- Recuperación aumentada sobre grafo: respuesta a preguntas factuales apoyada en los 10.167 nodos y 105.888 relaciones.
+- Capacidad multimodal heredada del proyector F16 de Qwen3.5-4B (no verificada en las pruebas publicadas).
+- Cálculo aritmético básico y seguimiento de conversaciones multi-turno (comprobado en una prueba de cinco turnos).
+- Rechazo de premisas falsas: en la prueba Semechka declinó responder sobre un municipio inventado.
+- Servidor compatible con la API de OpenAI (`/v1/chat/completions`, id de modelo `yaob-next-n10k-c4b`).
+- Sustituibilidad del núcleo: se probó con Qwen3-4B-Instruct-2507 Q8_0 en un servidor llama.cpp independiente manteniendo la misma red (`net_hash 84afc1852c9d7ae3`).
+- No se documenta soporte de tool calling, agentes multi-paso ni otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Asistentes de preguntas factuales con trazabilidad: el modelo cita el nodo concreto que respalda cada respuesta, lo que permite auditar la fuente en dominios donde la justificacion es obligatoria (por ejemplo, atencion interna sobre datos curados).
-- Base de conocimiento conversacional: la red N10K se puede reemplazar por otra red manteniendo el nucleo, de modo que una organizacion puede actualizar su grafo de conocimiento sin reentrenar el LLM.
-- Prototipado de sistemas RAG estructurados: sirve como referencia funcional de arquitectura router + red + LLM con verificacion de integridad de cada componente por hash, util para equipos que disenan pipelines de recuperacion.
-- Despliegue en hardware de gama media: con 7.365 MiB de pico de memoria GPU y 14,4 a 14,8 tokens/s en un DGX Spark, es viable en estaciones con GPU de 8-12 GB para cargas de baja concurrencia.
-- Evaluacion comparativa de nucleos: al ser el nucleo intercambiable, permite medir el efecto de distintos LLM (Qwen3.5-4B frente a Qwen3-4B-Instruct-2507) sobre la misma red y el mismo router.
-- Entornos de investigacion sobre modularidad: el manifiesto `fylume-release.json` y la verificacion por checksums facilitan reproducir la composicion exacta en laboratorio y experimentar con sustituciones controladas.
-- Servicio local en CPU: con 2,4 a 2,5 tokens/s y arranque en 8,1 s, es adecuado para pruebas de integracion o demostraciones sin GPU, no para produccion interactiva.
+- Preguntas factuales con trazabilidad: el modelo cita los nodos de la red que sustentan cada afirmación, lo que permite auditar la fuente de una respuesta en dominios donde la atribución es obligatoria.
+- Asistentes de dominio cerrado sobre grafos de conocimiento propios: sustituyendo la red SQLite por un grafo interno se obtiene un asistente que responde solo con el conocimiento cargado y cita las entidades consultadas.
+- Verificación de hechos en pipelines editoriales: el rechazo comprobado de premisas falsas (municipio inventado) lo hace apto como primera pasada de comprobación antes de revisión humana.
+- Despliegue en hardware de gama media: con 7.365 MiB de VRAM pico en CUDA y 3,1 GB de memoria de proceso, cabe en una RTX 4060 Ti o similar para prototipos y entornos de desarrollo.
+- Chat multi-turno con memoria de conversación: la prueba de cinco turnos con seguimiento, cálculo y reinicio valida su uso en interfaces conversacionales sencillas.
+- Sustitución de núcleo sin reindexar: al mantener la red y cambiar el LLM (verificado con Qwen3-4B-Instruct-2507), sirve para comparar núcleos sobre el mismo grafo en tareas de evaluación interna.
+- Evaluación de arquitecturas de enrutado: el router de 3,1 millones de parámetros sobre embeddings de 0,6B es un caso de estudio reproducible para investigar selección de contexto basada en grafo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Calidad en 236 tareas retenidas (suite seed 20261111, RTX 4060 Ti, paquete de release 0.2.0) | 228 correctas (97 %; intervalo Wilson 95 %: 94-98) |
-| Misma suite, release 0.2.1 en DGX Spark | 228 de 236 |
-| Nucleo solo (Qwen3.5-4B) | 102 de 236 (43 %) |
-| Recuperacion plana (plain retrieval) | 198 de 236 (84 %) |
-| Yaob 0.1.0 | 211 de 236 (89 %) |
-| Arranque en CUDA (DGX Spark, GB10) | 10,6 s |
-| Throughput en CUDA | 14,4 a 14,8 tokens/s |
-| Memoria GPU pico | 7.365 MiB |
-| Memoria de proceso pico | 3,1 GB |
-| Arranque en CPU | 8,1 s |
-| Throughput en CPU | 2,4 a 2,5 tokens/s |
+| Prueba | Resultado | Notas |
+|---|---|---|
+| Suite de 236 tareas retenidas (seed 20261111), paquete de release | 228 correctas (97 %, intervalo Wilson 95 %: 94–98) | RTX 4060 Ti; backend Python propio + llama.cpp b12318 |
+| Misma suite, release 0.2.1 | 228 de 236 | DGX Spark |
+| Núcleo solo (sin red) | 102 de 236 (43 %) | Línea base |
+| Recuperación simple (plain retrieval) | 198 de 236 (84 %) | Línea base |
+| Yaob 0.1.0 | 211 de 236 (89 %) | Versión anterior |
+| Latencia CUDA (DGX Spark, GB10) | 10,6 s hasta listo; 14,4–14,8 tokens/s | `mpn run`, pico 7.365 MiB GPU |
+| Latencia CPU (DGX Spark) | 8,1 s hasta listo; 2,4–2,5 tokens/s | `mpn run --device cpu` |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte que la suite de 236 tareas fue escrita por el mismo equipo, es pequena y el bucle final se fijo tras leer los fallos de la primera ejecucion, por lo que no es completamente ciega.
+Advertencia del propio autor: la suite es pequeña, fue escrita por el mismo equipo y el bucle final se fijó tras leer los fallos de la primera ejecución, por lo que no es completamente ciega.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 7.365 MiB de pico medidos en CUDA con el nucleo Q8_0 y el proyector F16; el fichero completo `.mpn` ocupa 6,64 GB.
-- GPU verificadas: NVIDIA GB10 (DGX Spark, arm64) para build y ejecucion; RTX 4060 Ti para la evaluacion de calidad; RTX 4060 Ti y DGX Spark para la release 0.2.1.
-- Cabe en GPU consumer de 8-12 GB de VRAM; el pico medido es compatible con una RTX 4060 Ti.
-- Despliegue mediante MPN Studio 0.2.0 o 0.5.0 (comandos `mpn verify`, `mpn run`, `mpn model build`, `mpn model export`), con backend Python propio y llama.cpp b12318 en el paquete de release.
-- Endpoint compatible con la API de OpenAI en el puerto configurado (por ejemplo, 8861).
-- Latencia y throughput: 14,4-14,8 tokens/s en CUDA (GB10) y 2,4-2,5 tokens/s en CPU; arranque de 10,6 s en CUDA y 8,1 s en CPU.
+- VRAM estimada: 7.365 MiB pico en GPU con el artefacto `.mpn` completo (núcleo Q8_0 de 4,61 GB, proyector F16 de 0,67 GB y codificador F16 de 1,20 GB).
+- Memoria de proceso: 3,1 GB pico en la ejecución CUDA medida.
+- GPU recomendadas: NVIDIA GB10 (DGX Spark) para la medición publicada; RTX 4060 Ti para la suite de calidad. Cualquier GPU con al menos 8 GB de VRAM debería poder ejecutar el núcleo Q8_0, aunque no hay mediciones publicadas en otras tarjetas.
+- Cabe en GPU de consumo: sí, con el núcleo en Q8_0; no hay datos de cuantizaciones más agresivas (Q4, Q5) para este emparejamiento.
+- Despliegue: MPN Studio (`mpn-studio mpn run ... --device auto|cuda|cpu --port 8861`) con endpoint compatible OpenAI; el núcleo puede servirse por separado con llama.cpp (probado con b12318).
+- Throughput: 14,4–14,8 tokens/s en CUDA sobre GB10; 2,4–2,5 tokens/s en CPU.
 - No probado: Vulkan, CPU x86 mediante `mpn run`, Windows y macOS (no existen paquetes).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Yaob Next (N10K-C4B) 0.2.0 | Nucleo 4 B + router 3,1 M + red de 10.167 nodos | No disponible | Recuperacion estructurada con citas sobre red curada | Compuesta (CC BY-SA 4.0, Apache-2.0, Source-Available para router) | Hugging Face (manifiesto) y release en GitHub |
-| Qwen3.5-4B (nucleo) | 4 B | No disponible | LLM denso generativo | Apache-2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 Q8_0 | 4 B | No disponible | LLM denso generativo, usado como nucleo alternativo probado | No disponible en la informacion | No disponible en la informacion |
-| Yaob 0.1.0 | No disponible | No disponible | Version anterior del sistema Yaob | No disponible | No disponible |
+| Yaob N10K-C4B 0.2.0 (este pairing) | 4B (núcleo) + router 3,1M | No disponible | LLM + grafo de 10.167 nodos con enrutado | Compuesta (CC BY-SA 4.0 + Apache-2.0 + términos propios del router) | Repositorio de manifiesto; artefacto `.mpn` en GitHub release v0.2.0 |
+| Qwen3.5-4B (núcleo base) | 4B | No disponible | Transformer multimodal | Apache-2.0 | Hugging Face (`Qwen/Qwen3.5-4B`) |
+| Qwen3-Embedding-0.6B (codificador) | 0,6B | No disponible | Modelo de embeddings | Apache-2.0 | Hugging Face (`Qwen/Qwen3-Embedding-0.6B`) |
+| Qwen3-4B-Instruct-2507 Q8_0 (núcleo alternativo probado) | 4B | No disponible | Transformer instruct | Apache-2.0 | Hugging Face |
 
-La comparacion directa con LLM generativos de 4 B no es homogenea: Yaob Next no es un modelo entrenado, sino una composicion que depende de un LLM externo. En la suite propia del autor, la composicion alcanza 228 de 236 frente a 102 del nucleo solo y 211 de Yaob 0.1.0.
+No se dispone de comparativas con otros sistemas de RAG sobre grafo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha probado en ingles; no hay evidencia de funcionamiento en otros idiomas.
-- La evaluacion de calidad la diseno el mismo equipo, con 236 tareas y ajuste del bucle final tras ver los fallos de la primera ejecucion; no es un benchmark ciego ni independiente.
-- Riesgo de alucinacion no cuantificado fuera de la suite propia; el mecanismo de citas mitiga pero no elimina respuestas incorrectas.
-- Sesgos: la red se apoya en hechos de Wikidata (CC0), con los sesgos y lagunas de cobertura de esa fuente; no se documentan evaluaciones de sesgo.
-- Licencia compuesta con restricciones: los pesos del router estan bajo Fylume Source-Available Terms 1.0, no bajo una licencia de codigo abierto; la red es CC BY-SA 4.0 (con obligacion de compartir igual) y el nucleo y encoder son Apache-2.0. El uso comercial requiere revisar cada componente por separado.
-- El router funciona exclusivamente con el encoder Qwen3-Embedding-0.6B con el que fue entrenado; sustituir el encoder invalida el router.
-- No hay paquetes para Windows ni macOS; Vulkan y CPU x86 mediante `mpn run` no estan probados.
-- El `.mpn` no se ha probado tras descargarlo desde GitHub en una segunda maquina (solo verificado por hash y `mpn verify`).
-- El repositorio de Hugging Face no contiene pesos ni datos, solo el manifiesto de emparejamiento; la descarga del artefacto se realiza desde la release de GitHub.
-- No hay informacion sobre tool calling, agentes, contexto maximo ni soporte multimodal verificado.
+- El repositorio no contiene pesos ni datos: es solo un manifiesto de emparejamiento. El artefacto ejecutable está en la release de GitHub de `sarja-technologies/yaob`.
+- Estado superseded: el modelo completo y recomendado es `fylume/yaob-n10k-c4b`; este espacio se mantiene por compatibilidad de referencias.
+- Solo inglés: el autor declara explícitamente que no se ha probado ningún otro idioma.
+- Licencia compuesta con tres regímenes distintos (CC BY-SA 4.0 para la red, Apache-2.0 para núcleo y codificador, Fylume Source-Available Terms 1.0 para los pesos del router): el uso comercial requiere revisar los términos del router, que no son de código abierto.
+- El router solo funciona con el codificador Qwen3-Embedding-0.6B fijado; cambiarlo invalida el enrutado.
+- La evaluación de calidad (97 %) procede de una suite de 236 tareas escrita por el mismo equipo y no completamente ciega; no debe extrapolarse a dominios externos.
+- Riesgo de alucinación en preguntas fuera de la cobertura de la red: la red contiene 160 canarios de diagnóstico, pero no hay medición publicada de tasa de alucinación en dominios abiertos.
+- No se ha probado el `.mpn` descargado desde GitHub en una segunda máquina (solo verificado por hash y `mpn verify`).
+- No hay paquetes para Windows ni macOS, ni pruebas en Vulkan o CPU x86 mediante `mpn run`.
+- El contexto máximo del núcleo no está documentado en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fylume/yaob-n10k-c4b-pairing
+- Repositorio del pairing: https://huggingface.co/fylume/yaob-n10k-c4b-pairing
+- Modelo completo recomendado: https://huggingface.co/fylume/yaob-n10k-c4b
 - Red N10K: https://huggingface.co/fylume/yaob-next-n10k
-- Nucleo cuantizado: https://huggingface.co/fylume/qwen3.5-4b-q8_0-gguf
-- Encoder: https://huggingface.co/fylume/qwen3-embedding-0.6b-f16-gguf
-- Modelo original del nucleo: https://huggingface.co/Qwen/Qwen3.5-4B
-- Release del artefacto `.mpn` (GitHub, `v0.2.0` de `sarja-technologies/yaob`): https://github.com/sarja-technologies/yaob
+- Núcleo Qwen3.5-4B Q8_0 GGUF: https://huggingface.co/fylume/qwen3.5-4b-q8_0-gguf
+- Codificador Qwen3-Embedding-0.6B F16 GGUF: https://huggingface.co/fylume/qwen3-embedding-0.6b-f16-gguf
+- Núcleo original: https://huggingface.co/Qwen/Qwen3.5-4B
+- Release del artefacto `.mpn`: https://github.com/sarja-technologies/yaob (release v0.2.0)

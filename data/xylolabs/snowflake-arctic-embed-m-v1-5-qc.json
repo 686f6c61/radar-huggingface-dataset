@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Xylolabs/snowflake-arctic-embed-m-v1.5-QC",
+  "slug": "xylolabs-snowflake-arctic-embed-m-v1-5-qc",
+  "author": "Xylolabs",
+  "url": "https://huggingface.co/Xylolabs/snowflake-arctic-embed-m-v1.5-QC",
+  "created_at": "2026-12-15T15:55:08.000Z",
+  "updated_at": "2026-12-15T15:55:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "qualcomm",
+    "hexagon",
+    "qnn",
+    "onnxruntime-qnn",
+    "feature-extraction",
+    "en",
+    "base_model:Snowflake/snowflake-arctic-embed-m-v1.5",
+    "base_model:quantized:Snowflake/snowflake-arctic-embed-m-v1.5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 174295316,
+  "storage_human": "174 MB",
+  "context_length": null,
+  "base_model": "Snowflake/snowflake-arctic-embed-m-v1.5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,55 +2,56 @@
 
 ## Resumen
 
-TopologicalQwen es un modelo de lenguaje de 1.700 millones de parámetros efectivos (2.030 millones reales según los pesos en safetensors) desarrollado por reaperdoesntknow bajo el sello Convergent Intelligence LLC. Se trata de un destilado del profesor Qwen3-30B-A3B-Thinking-2507 sobre el estudiante Disctil-Qwen3-1.7B, aplicando una metodología propietaria denominada Topological Knowledge Distillation (TKD). El objetivo declarado es transferir capacidad de razonamiento matemático y físico a un modelo pequeño desplegable en entornos edge.
+TopologicalQwen es un modelo de lenguaje de 1,7B parametros efectivos (2,03B totales) desarrollado por reaperdoesntknow bajo el sello Convergent Intelligence LLC (Research Division). Se trata de un modelo destilado a partir de Qwen3-30B-A3B-Thinking-2507 mediante una metodologia propietaria denominada Topological Knowledge Distillation (TKD), que descompone la transferencia de conocimiento en tres componentes: destilacion suave (KL clasica), correcciones de salto en fronteras conceptuales y correcciones de deriva (componente Cantor). El modelo parte de un estudiante Qwen3-1.7B previamente ajustado (Disctil-Qwen3-1.7B) y se entrena sobre un corpus de chain-of-thought de fisica de unas 1.599 muestras.
 
-La innovación que el autor reivindica es tratar la distribución de salida del profesor como una función de variación acotada y descomponer la transferencia de conocimiento en tres canales: destilación suave (componente AC, KL estándar), correcciones de salto en fronteras conceptuales y correcciones de deriva (componente singular-continuo de Cantor). Frente a la destilación clásica, que solo cubre el primer término, TKD pretende preservar estructura en los puntos donde el profesor cambia de régimen de razonamiento.
-
-El modelo se entrenó sobre aproximadamente 1.599 muestras de chain-of-thought de física (ecuaciones diferenciales, mecánica teórica, electromagnetismo y relatividad general) reformateadas en un esquema DualMind con bloques de exploración, examen y respuesta. Su relevancia actual radica en el interés por modelos pequeños con razonamiento estructurado para despliegue local, aunque el alcance del entrenamiento es estrecho y específico del dominio físico-matemático.
+La innovacion principal es el formato DualMind, que estructura cada respuesta en tres bloques: derivacion libre, autoevaluacion adversarial y respuesta final sintetizada. Esto convierte un modelo de 1,7B en un generador de razonamiento dialectico autocritico sin necesidad de multiples modelos. El contexto es de 40.960 tokens, lo que lo hace adecuado para tareas de razonamiento largo con presupuesto de memoria reducido. Licencia Apache 2.0 y pesos en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3ForCausalLM (transformer decoder-only con GQA) |
-| Parametros totales | 2.031.739.904 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros totales | 2.031.739.904 (~2,03B; 1,7B efectivos segun el autor) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 40.960 tokens |
-| Tipos de cuantizacion | no disponible (entrenamiento en FP32, inferencia en BF16/FP16) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | No especificados en la model card; pesos en BF16/FP16 para inferencia, FP32 en entrenamiento |
+| Idiomas soportados | No disponible (la model card no declara idiomas; hereda el comportamiento multilingue de Qwen3) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-
-Otras especificaciones declaradas por el autor: hidden size 2048, 28 capas, 16 cabezas de atención Q y 8 KV (GQA), dimensión intermedia 6144, vocabulario de 151.936 tokens.
+| Formato de pesos | safetensors (libreria transformers) |
+| Dimension oculta | 2048 |
+| Capas | 28 |
+| Cabezas de atencion | 16 (Q) / 8 (KV) con GQA |
+| Tamano intermedio | 6144 |
+| Vocabulario | 151.936 tokens |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only estándar de la familia Qwen3, con atención de consultas agrupadas (GQA) y 28 capas. El modelo parte de la cadena de destilación Qwen3-1.7B → DiStil-Qwen3-1.7B-uncensored → Disctil-Qwen3-1.7B → TopologicalQwen, de modo que hereda el ajuste fino previo del estudiante y añade una capa de destilación topológica desde el profesor Qwen3-30B-A3B-Thinking-2507.
+La arquitectura base es Qwen3ForCausalLM, un transformer decoder-only con Grouped Query Attention (16 cabezas de consulta y 8 de clave-valor), 28 capas, dimension oculta de 2048 y capa intermedia de 6144. El vocabulario es de 151.936 tokens y el contexto maximo de 40.960 tokens. El modelo no es MoE: todos los parametros se activan en cada pasada.
 
-El pipeline TKD consta de cuatro fases: caché de logits del profesor con compresión top-64, pasada de topología DISC con detección de saltos a umbral 3σ y amplificación 1,25×, ventaneado adaptativo de 512 tokens cortado en posiciones de baja discrepancia (solapamiento 32-128) y destilación continua con currículo de cuatro fases. El loss combina KL a temperatura 2,0 con pesos de prueba que decaen de 2,25× a 1,1× sobre tokens de razonamiento, y α de destilación que sube de 0 a 0,45 entre el 15 % y el 45 % del entrenamiento. Batch efectivo 32, LR coseno de 5e-6 a 5e-7, warmup de 30 pasos, weight decay 1e-3, gradient clip 1,0 y precisión BF16 con autocast.
+El entrenamiento se estructura en una cadena de destilacion: Qwen3-1.7B base → DiStil-Qwen3-1.7B-uncensored (SFT sin censura) → Disctil-Qwen3-1.7B (refinamiento DISC) → TopologicalQwen (TKD desde el profesor Qwen3-30B-A3B-Thinking-2507 con formato DualMind). El corpus de entrenamiento contiene aproximadamente 1.599 muestras de chain-of-thought de fisica: ecuaciones diferenciales (636), mecanica teorica (307), electromagnetismo (580) y relatividad general (76). Cada muestra se reestructura en bloques explore, examine y response.
 
-El dataset de entrenamiento son aproximadamente 1.599 muestras de CoT de física: 636 de ecuaciones diferenciales, 580 de electromagnetismo, 307 de mecánica teórica y 76 de relatividad general, reformateadas al formato DualMind con etiquetas explore, examine y response. No se documenta en la información disponible el uso de RLHF o DPO.
+El pipeline TKD tiene cuatro fases: (1) cacheo de logits del profesor con compresion top-64; (2) pasada topologica DISC con deteccion de saltos a 3 sigma y amplificacion 1,25x; (3) ventaneo adaptativo guiado por topologia (ventanas de 512 tokens con solapamiento 32-128); (4) destilacion continua ordenada por curriculum con ponderacion de prueba que decae de 2,25x a 1,1x y alpha de KD que sube de 0 a 0,45. Hiperparametros clave: batch efectivo 32, LR coseno 5e-6 → 5e-7, temperatura 2,0, weight decay 1e-3, gradient clip 1,0, precision BF16 con autocast.
 
 ## Capacidades
 
-- Generación de texto con razonamiento estructurado en tres fases: derivación, autocrítica y respuesta final.
-- Razonamiento matemático y físico orientado a demostraciones y derivaciones paso a paso.
-- Modo de autoverificación mediante el bloque de examen, que actúa como crítica adversarial de la propia derivación.
-- Generación condicionada por rol sobre pesos compartidos, que emula un diálogo interno entre explorador y examinador.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el formato DualMind es intrínsecamente multi-etapa.
-- Capacidades multilingües: no disponible; el autor no declara idiomas.
-- Capacidades especiales: modo de pensamiento estructurado DualMind con transiciones verificables entre bloques.
+- Generacion de texto con razonamiento estructurado en tres fases (explore, examine, response) mediante el formato DualMind.
+- Razonamiento matematico y fisico de nivel universitario, entrenado especificamente con chain-of-thought de ecuaciones diferenciales, mecanica, electromagnetismo y relatividad.
+- Autocritica adversarial: el bloque examine permite al modelo detectar errores en su propia derivacion antes de emitir la respuesta final.
+- Generacion de codigo y matematica: hereda capacidades de Qwen3 aunque con menor profundidad que el profesor.
+- Conversacion multi-turno: pipeline text-generation, compatible con text-generation-inference y endpoints.
+- Contexto largo de 40.960 tokens para documentos tecnicos y derivaciones extensas.
+- Capacidades multilingues: heredadas de Qwen3, aunque no declaradas explicitamente en la model card.
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la model card.
 
 ## Casos de uso
 
-- Tutoría de física universitaria: el modelo puede generar derivaciones de ecuaciones diferenciales, mecánica o electromagnetismo con un bloque de examen que revisa la propia derivación antes de dar la respuesta final, lo que encaja en entornos educativos donde interesa mostrar el proceso y su verificación.
-- Generación de material docente de demostraciones matemáticas: el formato explore-examine-response produce apuntes con razonamiento explícito y respuesta limpia, útil para preparar guiones de clase o problemas resueltos.
-- Despliegue en dispositivos edge: con 2,03 mil millones de parámetros y pesos en safetensors de 4,1 GB, el modelo cabe en GPUs de consumo y en placas embebidas con suficiente memoria, lo que permite inferencia local sin conexión.
-- Prototipado de pipelines de razonamiento autoverificado: el bloque de examen sirve como mecanismo interno de crítica que puede aprovecharse para filtrar respuestas de baja calidad antes de mostrarlas al usuario.
-- Investigación en destilación de conocimiento: el modelo es un artefacto reproducible de la metodología TKD descrita en el paper del autor, útil para estudiar transferencia de estructura entre modelos de distinto tamaño.
-- Asistente de resolución de problemas de relatividad y mecánica teórica: el dataset de entrenamiento incluye ejemplos específicos de estas áreas, por lo que el modelo está ajustado para ese tipo de consultas técnicas.
-- Generación de cadenas de razonamiento para datasets sintéticos: el formato DualMind puede emplearse para producir trazas de razonamiento etiquetadas por fase, aprovechables como datos de entrenamiento para otros modelos.
+- Tutoria de fisica y matematicas a nivel universitario: el modelo genera derivaciones paso a paso en el bloque explore, se autocritica en examine y entrega una respuesta limpia en response, lo que permite al estudiante ver el proceso de verificacion.
+- Generacion de soluciones verificadas para problemas de ecuaciones diferenciales: el bloque examine actua como filtro de errores antes de mostrar la respuesta final, reduciendo alucinaciones en calculos.
+- Asistente de investigacion con contexto largo: sus 40.960 tokens permiten cargar papers completos de fisica teorica y hacer preguntas sobre ellos con trazabilidad del razonamiento.
+- Despliegue en edge: con 1,7B parametros efectivos cabe en GPUs de consumo (RTX 3060/4060 en cuantizacion 4 bits) y en entornos con presupuesto de VRAM reducido, manteniendo contexto de 40K.
+- Prototipado de pipelines de razonamiento dialectico: el formato DualMind sirve como base para experimentar con auto-critica y verificacion en modelos pequenos, sin necesitar un segundo modelo.
+- Generacion de datos sinteticos de razonamiento: los bloques explore y examine pueden usarse como corpus para entrenar otros modelos o para evaluar la calidad de derivaciones.
+- Educacion asistida por IA en entornos con recursos limitados: al ser Apache 2.0 y caber en hardware modesto, es desplegable en aulas o laboratorios sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +59,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 4,1 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica entre 5 y 6 GB para contextos moderados.
-- En cuantización de 8 bits: alrededor de 2,1 GB de pesos; en 4 bits, alrededor de 1,1 GB, aunque el autor no publica pesos cuantizados oficiales.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16, como RTX 3060, RTX 4060 Ti, RTX 4070 o superiores. Para servicio concurrente con contexto largo, A100 o H100.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 8 GB o más en BF16, y en tarjetas de 4-6 GB con cuantización.
-- Opciones de despliegue: transformers (soporte nativo declarado), text-generation-inference (el modelo incluye la etiqueta text-generation-inference y endpoints_compatible). Para llama.cpp, Ollama o vLLM sería necesaria conversión a GGUF o pesos compatibles, no publicados en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: ~4,1 GB en BF16/FP16 (pesos de 2,03B parametros), ~2,2 GB en cuantizacion 4 bits, ~1,2 GB en 3 bits.
+- GPU recomendadas: RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4090, A100, H100. Cabe en cualquier GPU con al menos 6 GB de VRAM en BF16.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4070 y superiores, incluso con cuantizacion 4 bits en GPUs de 4 GB.
+- Opciones de despliegue: transformers (libreria principal declarada), text-generation-inference (tag endpoints_compatible), vLLM y llama.cpp/Ollama si se convierten los pesos a GGUF (no se distribuye GGUF en el repo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| TopologicalQwen | 2,03 B | 40.960 | Apache 2.0 | Hugging Face, transformers y TGI |
-| Qwen3-1.7B (base) | 1,7 B | 32.768 (según familia Qwen3) | Apache 2.0 | Hugging Face, amplio ecosistema |
-| Qwen3-4B | 4 B | 32.768 (según familia Qwen3) | Apache 2.0 | Hugging Face, amplio ecosistema |
-| Destilados pequeños tipo Phi-3-mini | 3,8 B | 4.096-128.000 según variante | MIT | Hugging Face, ONNX, llama.cpp |
+| TopologicalQwen | 2,03B (1,7B efectivos) | 40.960 | Apache 2.0 | Hugging Face |
+| Qwen3-1.7B | 1,7B | 32.768 | Apache 2.0 | Hugging Face |
+| Qwen3-30B-A3B-Thinking | 30B (3B activos) | 128K | Apache 2.0 | Hugging Face |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B | 32.768 | MIT | Hugging Face |
 
-La comparación de rendimiento con estas alternativas no está disponible porque el autor no publica benchmarks. La ventaja declarada de TopologicalQwen frente a otros destilados del mismo tamaño es el formato DualMind y la preservación de estructura en fronteras conceptuales, pero no hay evidencia cuantitativa publicada en la información proporcionada.
+TopologicalQwen se posiciona como una alternativa destilada de Qwen3-1.7B con contexto ligeramente superior (40.960 frente a 32.768) y formato DualMind propietario. Frente a DeepSeek-R1-Distill-Qwen-1.5B, comparte tamano similar y enfoque de destilacion desde un modelo grande, pero TopologicalQwen anade la descomposicion topologica del conocimiento. El profesor Qwen3-30B-A3B-Thinking tiene 30B parametros y contexto de 128K, pero requiere ~60 GB en BF16, muy por encima de los 4 GB de TopologicalQwen.
 
 ## Limitaciones y advertencias
 
-- El entrenamiento se limita a unas 1.599 muestras de física, por lo que la especialización es muy estrecha y el rendimiento fuera de ese dominio no está documentado.
-- No se declaran idiomas soportados; el entrenamiento parece orientado al inglés y el comportamiento en castellano es incierto.
-- El autor describe el estudiante base como "uncensored", lo que implica que las salvaguardas de contenido pueden ser más débiles que en el Qwen3 original; conviene evaluar el filtrado antes de exponerlo a usuarios finales.
-- Riesgo de alucinación en derivaciones matemáticas: el bloque de examen es una autocrítica generada por el mismo modelo, no una verificación formal, por lo que puede validar errores propios.
-- El formato DualMind exige que el prompt inicie el bloque explore; fuera de ese formato el comportamiento puede degradarse.
-- Aunque la licencia es Apache 2.0, el modelo deriva de Qwen3 y de un estudiante ajustado previamente, por lo que conviene revisar las condiciones de la cadena completa antes de uso comercial.
-- No hay benchmarks publicados ni evaluación independiente, así que las afirmaciones de rendimiento del autor no están contrastadas.
-- La fecha de creación del repositorio (2026-03-28) y la de actualización (2026-12-10) son posteriores a la información de referencia habitual; verificar la vigencia de los pesos antes de desplegar.
+- Sesgos conocidos: no documentados en la model card. El entrenamiento del estudiante parte de una version uncensored, lo que puede reducir los filtros de seguridad respecto al Qwen3 base.
+- Riesgo de alucinacion: presente en cualquier modelo de 1,7B; el bloque examine mitiga pero no elimina errores en derivaciones largas.
+- Limitaciones de contexto: 40.960 tokens, inferior a los 128K del profesor; en tareas que excedan ese limite el modelo pierde informacion.
+- Limitaciones de idioma: la model card no declara idiomas soportados; el comportamiento multilingue se hereda de Qwen3 pero no esta verificado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia.
+- Caveat de produccion: el formato DualMind exige que el prompt termine con la etiqueta de apertura del bloque explore; si no se respeta, la salida puede degradarse. El modelo responde con etiquetas explore, examine y response que deben parsearse en produccion.
+- El modelo esta entrenado casi exclusivamente con datos de fisica (1.599 muestras), por lo que su rendimiento fuera de ese dominio sera inferior al de Qwen3-1.7B original.
+- No se han publicado benchmarks que permitan verificar las afirmaciones de mejora frente a la destilacion estandar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/TopologicalQwen
-- Modelo base inmediato: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT
-- Estudiante previo: https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
-- Paper de metodología "Structure Over Scale": https://doi.org/10.57967/hf/8165
+- Hugging Face: https://huggingface.co/reaperdoesntknow/TopologicalQwen
+- Modelo base: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT
+- Estudiante DISC: https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
+- Paper de metodologia (DOI): https://doi.org/10.57967/hf/8165

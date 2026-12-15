@@ -2,86 +2,100 @@
 
 ## Resumen
 
-tsqn/Qwen4-35B-A3B-Uncensored-nvfp4 es un modelo publicado en Hugging Face por el usuario tsqn bajo licencia Apache 2.0. Por el nombre se deduce que se trata de una variante del supuesto modelo Qwen4 con 35.000 millones de parametros totales y 3.000 millones de parametros activos, lo que indica una arquitectura de mezcla de expertos (MoE), en una version "uncensored" (sin los ajustes de alineamiento habituales) y cuantizada en formato nvfp4 (FP4 de NVIDIA). La model card publicada no contiene informacion tecnica adicional: unicamente declara la licencia.
+`tsqn/Qwen4-35B-A3B-Uncensored-nvfp4` es una cuantizacion en precision mixta del checkpoint comunitario Atomic Chat Qwen4-35B-A3B-Uncensored 1.8, derivado a su vez del modelo base `Qwen/Qwen4-35B-A3B`. Se distribuye como safetensors en formato NVFP4 y esta pensada para ejecutar un modelo MoE de gran tamano en hardware con soporte de FP4 (principalmente GPUs NVIDIA Blackwell), reduciendo el peso en disco a 46,9 GB.
 
-La relevancia potencial de esta ficha es limitada por la escasez de informacion verificable. No hay pipeline declarado, no se listan idiomas, no hay descargas ni likes, y el repositorio se creo y actualizo en la misma fecha (12 de diciembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad. Cualquier dato de arquitectura, entrenamiento o rendimiento que no figure en la model card se marca como no disponible.
+El modelo conserva la arquitectura MoE del base (35B parametros totales, 3B activos segun la nomenclatura A3B) y anade una variante "Uncensored" con el filtrado de seguridad reducido. La relevancia actual es doble: por un lado demuestra el flujo de cuantizacion NVFP4 con escalas por bloque de 16 y escalas de activacion estaticas para expertos enrutados; por otro, permite desplegar un modelo multimodal image-text-to-text de 35B en un unico nodo con VRAM limitada.
 
-Se recomienda tratar esta ficha como una evaluacion preliminar: antes de usar el modelo en produccion conviene inspeccionar los archivos del repositorio, verificar la integridad de los pesos y confirmar que la cuantizacion nvfp4 es compatible con el hardware y el runtime previstos.
+La ficha se ha redactado unicamente con los metadatos de Hugging Face y la model card del autor; no hay informacion publicada sobre datos de entrenamiento, benchmarks ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del sufijo A3B; no confirmada en la model card) |
-| Parametros totales | 35B (inferido del nombre; no confirmado) |
-| Parametros activos | 3B (inferido del sufijo A3B; no confirmado) |
+| Arquitectura | MoE (tipo `qwen4_moe`), transformer con expertos enrutados |
+| Parametros totales | 35B (segun nomenclatura del ID; recuento no verificado) |
+| Parametros activos | 3B (segun nomenclatura A3B; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | nvfp4 (FP4 de NVIDIA); otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | NVFP4 W4A4 en expertos de lenguaje, FP8 E4M3 en tabla PLE, resto de tensores en precision original (precision mixta) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (se presume formato compatible con nvfp4; no confirmado) |
+| Formato de pesos | safetensors (repo de 46,9 GB) |
+| Pipeline | image-text-to-text (multimodal) |
+| Escalas | Escalas por bloque de 16 y escalas de activacion estaticas en expertos |
+| Herramienta de cuantizacion | modelopt (tag del repo) |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Checkpoint de origen | AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (rama bf16, commit 95e7771) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura interna, los datos de entrenamiento, el numero de tokens procesados ni las tecnicas de alineamiento empleadas (RLHF, DPO u otras). El nombre del repositorio sugiere una arquitectura de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token, pero se trata de una inferencia a partir de la nomenclatura y no de un dato confirmado.
+La arquitectura es un transformer MoE identificado en los tags como `qwen4_moe`, con 35B parametros totales y 3B activos por token. La cuantizacion aplicada por el autor es de precision mixta: los expertos de lenguaje enrutados usan NVFP4 con formato W4A4, escalas por bloque de 16 y escalas de activacion estaticas; la tabla PLE (probablemente embeddings posicionales o de capa, segun la nomenclatura del autor) se mantiene en FP8 E4M3; el resto de tensores conserva los bytes de origen del checkpoint BF16. El pipeline declarado es image-text-to-text, por lo que el modelo base es multimodal.
 
-El sufijo "nvfp4" indica que los pesos estan cuantizados en FP4 con el formato de NVIDIA (NVFP4), pensado para aceleracion en GPUs Blackwell y posteriores. El termino "Uncensored" sugiere que el modelo ha sido sometido a un proceso de eliminacion o reduccion de los filtros de alineamiento respecto a la version base, pero no se detalla la metodologia ni el alcance de esa modificacion.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni las tecnicas de ajuste aplicadas por Atomic Chat para producir la variante "Uncensored". Tampoco hay datos sobre innovaciones tecnicas especificas del base Qwen4-35B-A3B. La model card indica que la validacion en el runtime Basalt esta pendiente, lo que sugiere que la cuantizacion NVFP4 no ha sido verificada end-to-end en ese runtime.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada en cualquier modelo de la familia Qwen, aunque no confirmada en la model card.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
+- Generacion de texto y razonamiento en un modelo MoE de 35B con 3B activos.
+- Procesamiento multimodal image-text-to-text (entrada de imagen y texto), segun el pipeline declarado.
+- Generacion de codigo y matematicas: capacidad esperable en la familia Qwen, aunque no verificada en esta ficha.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Modo sin censura: el nombre indica ausencia de filtros de alineamiento, pero no se especifica el alcance ni las garantias.
+- Capacidades multilingues: no disponible (el campo de idiomas del repo esta vacio).
+- Modo "uncensored": filtrado de seguridad reducido respecto al modelo base, segun el nombre del checkpoint.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo puede emplearse como objeto de estudio para analizar el comportamiento de un modelo sin censura frente a uno alineado, comparando respuestas ante prompts sensibles en entornos controlados.
-- Evaluacion de cuantizacion FP4: util para medir la perdida de calidad de NVFP4 frente a FP16/BF16 en tareas de razonamiento y generacion, especialmente en hardware Blackwell.
-- Despliegue en entornos con restricciones de memoria: si se confirma la arquitectura MoE con 3B activos, el modelo podria caber en GPUs de gama alta con VRAM limitada, aunque la viabilidad depende de los pesos reales.
-- Pruebas de integracion en runtimes: validar la compatibilidad de los pesos nvfp4 con vLLM, TensorRT-LLM u otros motores antes de adoptarlo en pipelines.
-- Generacion de texto creativo sin restricciones de contenido: para casos donde se requiera estilo libre, siempre con revision humana y cumplimiento normativo.
-- Fine-tuning posterior: si la licencia Apache 2.0 se confirma, el modelo podria servir como base para ajuste fino en dominios especializados, aunque la cuantizacion FP4 complica el entrenamiento directo.
+- Inferencia multimodal local en GPU Blackwell: el formato NVFP4 W4A4 permite cargar un modelo de 35B en un espacio de 46,9 GB, adecuado para estaciones de trabajo con una RTX 5090 o GPUs de centro de datos con soporte FP4, donde un BF16 equivalente no cabria.
+- Analisis de imagenes y documentos con descripcion textual: al ser un pipeline image-text-to-text, puede usarse para generar descripciones, extraer informacion de capturas o responder preguntas sobre imagenes en entornos con requisitos de privacidad donde no se quiere enviar datos a la nube.
+- Asistente de codigo en IDE con requisitos de baja latencia: los 3B parametros activos reducen el coste por token frente a un modelo denso de 35B, lo que favorece respuestas interactivas en completado y revision de codigo.
+- Generacion de contenido creativo sin filtros: la variante "Uncensored" esta orientada a casos donde el filtrado del modelo base resulta restrictivo (ficcion, guiones, roleplay), siempre que el despliegue cumpla la normativa aplicable.
+- Prototipado de pipelines de cuantizacion NVFP4: el repo sirve como referencia para validar el flujo modelopt con escalas por bloque de 16 y escalas estaticas en expertos MoE antes de aplicarlo a otros modelos.
+- Evaluacion comparativa de calidad tras cuantizacion: util para medir la degradacion de un checkpoint BF16 a NVFP4 en tareas de razonamiento y generacion, aunque el autor no publica datos al respecto.
+- Despliegue en servidores con VRAM limitada para un solo nodo: 46,9 GB de pesos deja margen para cache KV en GPUs de 80 GB o en configuraciones de 48 GB, permitiendo servir un modelo MoE grande sin paralelismo tensorial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Con 35B totales en FP4, la huella teorica de pesos ronda los 17-18 GB, pero no se confirma el tamano real del repositorio.
-- GPU recomendadas: hardware con soporte nativo de NVFP4 (familia Blackwell, p. ej. B200) para maximo rendimiento; GPUs Ampere/Hopper requeririan conversion o kernels especificos.
-- Cabe en GPU de consumo: no confirmado; si los pesos FP4 son ~17-18 GB, podria caber en GPUs con 24 GB (RTX 4090) solo si el runtime soporta NVFP4 o tras conversion a otro formato.
-- Opciones de despliegue: no disponible; se desconoce si el repositorio incluye configuracion para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: los pesos ocupan 46,9 GB en disco; se necesita al menos esa cantidad de VRAM mas margen para cache KV y activaciones. Con contexto largo, una GPU de 80 GB es el escenario comodo; en 48 GB el margen sera ajustado.
+- GPU recomendadas: NVIDIA Blackwell (B200, GB200, RTX 5090) por el soporte nativo de FP4/NVFP4. Las GPUs Hopper (H100, H200) y Ada (RTX 4090) no ejecutan NVFP4 de forma nativa y requeririan de-cuantizacion o kernels emulados, con la perdida de rendimiento correspondiente.
+- Cabe en consumer GPU: solo en RTX 5090 (32 GB) si se aplica una cuantizacion adicional o se acepta offload; en RTX 4090 (24 GB) no cabe en NVFP4 sin offload a RAM.
+- Opciones de despliegue: el runtime Basalt se menciona en la model card con validacion pendiente; no se confirma soporte en vLLM, llama.cpp, Ollama o TGI para este formato NVFP4 concreto.
+- Latencia y throughput estimados: no disponibles. El autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| tsqn/Qwen4-35B-A3B-Uncensored-nvfp4 | 35B totales / 3B activos (inferido) | no disponible | Apache 2.0 | Hugging Face, sin descargas |
-| Qwen2.5-32B | 32B densos | 128K (Qwen2.5) | Apache 2.0 | Amplia, con benchmarks publicados |
-| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32K | Apache 2.0 | Amplia, con benchmarks publicados |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tsqn/Qwen4-35B-A3B-Uncensored-nvfp4 | 35B (3B activos) | no disponible | NVFP4 safetensors | Apache 2.0 | Hugging Face, 50 descargas |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (BF16/FP8/NVFP4) | 35B (3B activos) | no disponible | GGUF | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | safetensors | Apache 2.0 | Hugging Face |
 
-La comparativa es orientativa: no hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa. Los modelos alternativos se incluyen por tamano y licencia, no por equivalencia funcional confirmada.
+La diferencia principal frente al checkpoint de Atomic Chat es el formato: este repo entrega safetensors NVFP4 en lugar de GGUF, lo que facilita la carga en runtimes que consumen safetensors pero puede limitar la compatibilidad con herramientas tipo llama.cpp. Frente al base Qwen4-35B-A3B, la variante "Uncensored" reduce el filtrado de seguridad y la cuantizacion NVFP4 reduce el peso a costa de precision en los expertos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, sin especificaciones, benchmarks ni instrucciones de uso.
-- Riesgo de alucinacion: inherente a los modelos generativos y no cuantificado para esta variante.
-- Sesgos conocidos: no documentados; la eliminacion de alineamiento ("uncensored") puede aumentar la probabilidad de contenido sesgado, ofensivo o inseguro.
-- Idiomas: no se especifican; el rendimiento multilingue es desconocido.
-- Contexto: no se especifica la longitud de ventana, lo que impide planificar su uso en tareas de contexto largo.
-- Licencia: Apache 2.0 declarada, pero conviene verificar que los pesos derivados de un supuesto Qwen4 respetan las condiciones de la licencia original.
-- Cuantizacion nvfp4: puede degradar la calidad frente a precisiones mayores y requiere hardware o kernels compatibles; no hay evaluacion publicada de esa perdida.
-- Repositorio sin validacion: cero descargas y cero likes; no hay evidencia de que la comunidad haya verificado la integridad o el funcionamiento de los pesos.
-- Uso comercial: permitido por Apache 2.0 en principio, pero la falta de documentacion y la naturaleza "uncensored" trasladan al usuario la responsabilidad legal y etica del contenido generado.
+- La cuantizacion NVFP4 W4A4 introduce perdida de precision frente al BF16 de origen; no hay evaluacion publicada de la degradacion en tareas de razonamiento o codigo.
+- La validacion en el runtime Basalt esta pendiente segun la model card, por lo que el soporte de ejecucion no esta confirmado.
+- El recuento de parametros del repo esta marcado como no verificado; no debe inferirse el tamano de pesos ni la VRAM a partir de la nomenclatura del ID.
+- La variante "Uncensored" reduce las salvaguardas del modelo base; el despliegue debe acompanarse de politicas de moderacion propias y cumplir la normativa aplicable en el territorio de uso.
+- No hay informacion sobre idiomas soportados; el rendimiento en castellano no esta verificado.
+- No se dispone de datos sobre sesgos, riesgo de alucinacion ni comportamiento en contextos largos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B y del checkpoint Atomic Chat de origen.
+- El repo tiene 50 descargas y 0 likes, lo que indica una validacion comunitaria muy limitada.
+- El formato NVFP4 depende de hardware Blackwell; en GPUs anteriores el rendimiento puede degradarse o requerir conversion previa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tsqn/Qwen4-35B-A3B-Uncensored-nvfp4
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/tsqn/Qwen4-35B-A3B-Uncensored-nvfp4
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint de origen (Atomic Chat GGUF): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Rama BF16 del checkpoint de origen: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/main/bf16
+- Rama FP8 del checkpoint de origen: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/main/fp8
+- Rama NVFP4 del checkpoint de origen: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/main/nvfp4
+- Guia de ejecucion local (Atomic Chat): https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-uncensored-locally
+- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- Discord de Atomic Chat: https://discord.gg/8wGSsvmg4V
+- Cuenta de X de Atomic Chat: https://x.com/atomic_chat_hq

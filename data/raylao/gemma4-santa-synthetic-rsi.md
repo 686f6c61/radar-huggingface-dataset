@@ -2,102 +2,115 @@
 
 ## Resumen
 
-Gemma 4 Santa synthetic verifier rejection-sampling RSI es un ajuste fino (fine-tuning) del modelo base `google/gemma-4-26B-A4B-it`, desarrollado por el usuario raylao para la competicion White Circle Halo. El modelo esta especializado en la resolucion de puzles sinteticos mediante la generacion de programas de registro (register programs), un dominio muy acotado que no cubre propositos generales. Su relevancia es limitada: se trata de un artefacto de investigacion orientado a una competicion concreta, no de un modelo de proposito general.
+`raylao/gemma4-santa-synthetic-rsi` es un ajuste fino (fine-tune) del modelo base `google/gemma-4-26B-A4B-it`, publicado por el usuario raylao en Hugging Face. El modelo está orientado a la competición "White Circle Halo Competition" y se ha entrenado exclusivamente con puzles sintéticos generados mediante un pipeline de rejection sampling con verificación automática, sin incluir puzles reales de la competición ni datos de práctica de Santa.
 
-El entrenamiento combina una primera fase de SFT con LoRA sobre trayectorias (120 pasos, semilla 42), seguida de rejection sampling con un verificador sobre prompts sinteticos nuevos y varias fases encadenadas de SFT ponderado por preferencias (etapas 2, 3, 7, 8 y 9), ademas de un promediado de pesos (soup78) y una rama "moonshot" con muestreo estratificado. Todo el proceso se apoya en datos sinteticos generados por el propio autor, sin incluir puzles reales de la competicion ni de practica.
+El ajuste se realizó en múltiples etapas encadenadas de LoRA sobre el modelo fusionado en cada paso, combinando SFT de trayectorias, rejection sampling con verificador, SFT ponderado por preferencias (no DPO) y un "soup" de checkpoints (promedio de pesos entre las etapas 7 y 8). El checkpoint adoptado es el de la etapa 10, que alcanzó una tasa de resolución greedy de 117/384 en el conjunto held-out (semillas 42/43/44), frente a 6/384 del modelo base.
 
-El resultado adoptado es el checkpoint de la etapa 9, que alcanza una tasa de resolucion greedy del 39,4 % (113/384) sobre un conjunto de validacion de tres semillas, partiendo de un 1,6 % (6/384) del modelo base. La tasa de coincidencia exacta es 0, lo que indica que el modelo resuelve puzles pero no reproduce exactamente las soluciones de referencia. El modelo se distribuye bajo licencia Apache 2.0 con pesos en safetensors.
+Es relevante porque documenta de forma detallada un procedimiento de auto-mejora iterativa (RSI, recursive self-improvement) sobre un modelo MoE de 26B parámetros totales con 4B activos, con métricas por etapa y decisiones explícitas de adopción o descarte de candidatos, lo que lo convierte en un caso de estudio reproducible de entrenamiento por rechazo y preferencias sobre datos sintéticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (hereda la del modelo base Gemma 4; detalles no disponibles) |
-| Parametros totales | 25.805.936.206 (25,8 mil millones) |
-| Parametros activos | no disponible (el nombre del modelo base sugiere una variante A4B, pero no se confirma en la informacion) |
+| Arquitectura | MoE (derivada de google/gemma-4-26B-A4B-it; detalles internos no disponibles) |
+| Parametros totales | 26B (segun el identificador del modelo base; no verificado en este repo) |
+| Parametros activos | 4B (segun el identificador del modelo base; no verificado en este repo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-26B-A4B-it` y conserva su arquitectura transformer, si bien la informacion proporcionada no detalla la configuracion interna (numero de capas, dimension del modelo, mecanismo de atencion ni si emplea mezcla de expertos). El ajuste se realiza mediante LoRA en varias etapas encadenadas: la etapa 1 entrena sobre trayectorias SFT (120 pasos, semilla 42); las etapas 2 y 3 aplican rejection sampling con un verificador sobre prompts sinteticos nuevos y entrenan 24 pasos cada una sobre el modelo fusionado de la etapa anterior.
+El modelo hereda la arquitectura del base `google/gemma-4-26B-A4B-it`, un transformer con mezcla de expertos (MoE) de 26B parámetros totales y 4B activos según el identificador del modelo. No se proporcionan en la información disponible detalles sobre número de capas, dimensión de atención, mecanismos de atención o innovaciones específicas del base.
 
-Las etapas 7 y 8 aplican SFT ponderado por preferencias (no DPO): las trayectorias elegidas por el verificador reciben peso x4 si existe un "casi acierto" con el mismo prompt y x2 en caso contrario, con replay de oro duro y exclusion de trayectorias rechazadas. La etapa 8 repite el proceso sobre candidatos nuevos disjuntos en identidad. Posteriormente, soup78 promedia por igual las etapas 7 y 8, y una rama "moonshot" comprimida parte de soup78 con muestreo estratificado por magnitud objetivo y SFT ponderado por eficiencia de pasos. La etapa 9, adoptada como checkpoint final, aplica SFT de preferencias estratificado enfocado a completar trayectorias de como maximo 8 pasos, con pesos por magnitud (pequena x1, media x2, grande x3) y factor de pasos x2 para 7 pasos o menos y x1 para 8, con un maximo de 6 repeticiones. No se menciona el uso de RLHF ni de DPO.
+El entrenamiento descrito en la model card sigue un pipeline iterativo de auto-mejora con datos sintéticos:
+
+- **Etapa 1**: LoRA EP2 con SFT de trayectorias (120 pasos, semilla 42).
+- **Etapa 2**: rejection sampling con verificador sobre prompts sintéticos nuevos y LoRA de 24 pasos sobre el modelo fusionado de la etapa 1.
+- **Etapa 3**: LoRA de 24 pasos sobre el modelo fusionado de la etapa 2.
+- **Etapa 7**: rama desde la etapa 3 fusionada con SFT ponderado por preferencias (no DPO): trayectorias resueltas por el verificador ponderadas x4 cuando existe un "near-miss" del mismo prompt, x2 en caso contrario, más replay de oro duro; las trayectorias near-miss rechazadas se excluyen.
+- **Etapa 8**: repetición del SFT ponderado por preferencias sobre candidatos nuevos con identidades disjuntas, muestreados desde la etapa 7 fusionada.
+- **Soup78**: promedio equitativo de las etapas 7 y 8 fusionadas (99/384).
+- **Moonshot comprimido**: rama desde soup78 con muestreo estratificado por magnitud objetivo y SFT ponderado por eficiencia de pasos.
+- **Etapa 9**: rama desde el moonshot fusionado con SFT de preferencias estratificado centrado en completitud: trayectorias elegidas de como máximo 8 pasos, pesos de magnitud pequeño x1 / medio x2 / grande x3, factor de paso x2 para como máximo 7 pasos o x1 para 8 pasos, con tope de 6 repeticiones.
+- **Etapa 10**: repetición exacta de la receta de la etapa 9 desde la etapa 9 fusionada sobre prompts nuevos con identidades disjuntas. Checkpoint adoptado.
+
+Candidatos descartados: etapa 4 (prefix-curriculum, 82/384), etapa 5 (hard-completion, 86/384), soup345 (89/384, empate), etapa 6 (solver-canonical, 71/384) y soup-moonshot (96/384; rechazado por demasiados pasos: 188 frente a 174 del moonshot, y 41 válidos-pero-incompletos frente a 54).
 
 ## Capacidades
 
-- Resolucion de puzles sinteticos mediante generacion de programas de registro (register programs), dominio especifico de la competicion Halo.
-- Generacion de trayectorias de multiples pasos con un limite practico de 8 pasos en el checkpoint adoptado.
-- Razonamiento paso a paso orientado a la resolucion de problemas sinteticos.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes generales ni de razonamiento multi-paso fuera del dominio de puzles.
-- Capacidades multilingues no documentadas.
-- No se documentan capacidades de vision ni de audio.
-- No se documenta un modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Generación de texto y razonamiento orientado a la resolución de puzles sintéticos de tipo "Santa" (programas de registro).
+- Resolución de tareas en formato de programa de registro, con trayectorias de hasta 8 pasos en el entrenamiento de la etapa 9/10.
+- Capacidad de seguir instrucciones del modelo base `gemma-4-26B-A4B-it` (heredada; no se documentan capacidades específicas adicionales en este repo).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: sí, implícitamente, mediante trayectorias de resolución de hasta 8 pasos entrenadas con SFT de preferencias.
+- Capacidades multilingües: no disponible.
+- Modo thinking / visión / audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion en rejection sampling y SFT ponderado por preferencias: el modelo sirve como caso de estudio reproducible de un pipeline de mejora iterativa con verificador, con tasas de resolucion documentadas por etapa (6/384 en base hasta 113/384 en la etapa 9).
-- Evaluacion de estrategias de promediado de pesos: soup78 y la rama moonshot permiten analizar el efecto del model soup y del muestreo estratificado en tareas de resolucion de puzles.
-- Generacion de programas de registro en dominios sinteticos: el modelo puede producir programas para puzles del mismo formato que los datos de entrenamiento, util para generar datos sinteticos adicionales.
-- Estudio de la relacion entre pasos de trayectoria y exito: la etapa 9 prioriza trayectorias de 8 pasos o menos, lo que permite analizar el compromiso entre completitud y longitud.
-- Benchmark de referencia para la competicion White Circle Halo: sirve como punto de comparacion para otros participantes que entrenen sobre el mismo modelo base.
-- Analisis de sobreajuste a datos sinteticos: al entrenarse solo con puzles sinteticos, es util para estudiar la transferencia (o falta de ella) a puzles reales.
+- **Investigación en auto-mejora recursiva (RSI)**: el modelo sirve como caso reproducible de un pipeline de rejection sampling con verificador y SFT ponderado por preferencias sobre datos sintéticos, con métricas por etapa (6/384 base → 117/384 etapa 10) que permiten estudiar qué recetas mejoran la tasa de resolución y cuáles la degradan.
+- **Generación de trayectorias de resolución de puzles**: el modelo puede generar trayectorias de hasta 8 pasos para puzles sintéticos de tipo Santa, útil como generador de datos de entrenamiento o como baseline en competiciones de razonamiento estructurado.
+- **Evaluación de pipelines de verificación**: dado que el entrenamiento usa un verificador que resuelve trayectorias, el modelo puede integrarse en bucles de evaluación donde se mida la tasa de resolución greedy sobre conjuntos held-out con múltiples semillas (42/43/44), tal como se documenta en la model card.
+- **Estudio de estrategias de checkpoint averaging**: el "soup" de las etapas 7 y 8 (99/384) frente a los checkpoints individuales (95/384 y 98/384) permite analizar el efecto del promedio de pesos en modelos MoE ajustados con LoRA.
+- **Análisis de compromiso entre pasos y completitud**: el modelo entrenado con SFT centrado en completitud (etapa 9/10) es adecuado para estudiar el equilibrio entre número de pasos y tasa de resolución válida, con métricas explícitas de "demasiados pasos" y "válidos pero incompletos".
+- **Base para ajustes posteriores en dominios estructurados**: al estar ajustado sobre `gemma-4-26B-A4B-it` con licencia Apache 2.0, puede servir como punto de partida para fine-tunes adicionales en tareas de razonamiento simbólico o programación de registros.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son las tasas de resolucion greedy sobre el conjunto de validacion (semillas 42/43/44, 128 filas cada una, 384 en total) documentadas por el autor:
+Tasa de resolución greedy en held-out (128 filas por semilla, semillas 42/43/44, total 384):
 
-| Checkpoint | Resueltos (de 384) | Tasa |
+| Etapa / checkpoint | Resueltos / 384 | Notas |
 |---|---|---|
-| Modelo base | 6 | 1,6 % |
-| Etapa 1 | 60 | 15,6 % |
-| Etapa 2 | 72 | 18,8 % |
-| Etapa 3 | 89 | 23,2 % |
-| Etapa 7 | 95 | 24,7 % |
-| Etapa 8 | 98 | 25,5 % |
-| soup78 | 99 | 25,8 % |
-| moonshot | 102 | 26,6 % (sustituido) |
-| Etapa 9 (adoptada) | 113 | 39,4 % (39/36/38 por semilla) |
-| soup-moonshot | 96 | 25,0 % (rechazado) |
+| Base (google/gemma-4-26B-A4B-it) | 6/384 | Punto de partida |
+| Etapa 1 | 60/384 | LoRA EP2 SFT trayectorias |
+| Etapa 2 | 72/384 | Rejection sampling + LoRA |
+| Etapa 3 | 89/384 | LoRA sobre etapa 2 fusionada |
+| Etapa 4 | 82/384 | No adoptado |
+| Etapa 5 | 86/384 | No adoptado |
+| Etapa 6 | 71/384 | No adoptado |
+| Etapa 7 | 95/384 | SFT ponderado por preferencias |
+| Etapa 8 | 98/384 | Repetición sobre identidades disjuntas |
+| soup78 | 99/384 | Promedio etapas 7 y 8 |
+| Moonshot | 102/384 | Superado |
+| Etapa 9 | 113/384 | 39/36/38 por semilla; superado |
+| Etapa 10 | 117/384 | 37/34/46 por semilla; adoptado |
+| soup-moonshot | 96/384 | Rechazado |
 
-La tasa de coincidencia exacta es 0 en todos los casos. El objetivo de superar 120/384 no se alcanzo. Los candidatos de las etapas 4 (82/384), 5 (86/384), soup345 (89/384) y 6 (71/384) no fueron adoptados. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Tasa de coincidencia exacta (exact-match rate): 0. El objetivo de más de 120/384 del moonshot no se alcanzó.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 25,8 mil millones de parametros, en precision completa (fp16) se requeririan aproximadamente 52 GB solo para los pesos, y en cuantizacion de 8 bits alrededor de 26 GB, aunque estos calculos no estan confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por tamano, probablemente requiera GPUs de 24 GB o mas en cuantizacion agresiva, pero no hay datos oficiales.
-- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: no disponible en la información proporcionada. El repo ocupa 361,3 GB en safetensors, pero la model card no documenta requisitos de memoria ni cuantizaciones.
+- **GPU recomendadas**: no disponible.
+- **Compatibilidad con GPU de consumo**: no disponible; el tamaño del repo (361,3 GB) sugiere que la inferencia en precisión completa no cabe en GPU de consumo, pero no se confirma en la información.
+- **Opciones de despliegue**: no disponible (no se documentan vLLM, llama.cpp, Ollama ni TGI).
+- **Latencia y throughput estimados**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| raylao/gemma4-santa-synthetic-rsi (etapa 9) | 25,8 mil millones | no disponible | 113/384 (39,4 %) en validacion propia | Apache 2.0 | Hugging Face |
-| google/gemma-4-26B-A4B-it (base) | 25,8 mil millones | no disponible | 6/384 (1,6 %) en validacion propia | no disponible | Hugging Face |
-| Otros participantes de White Circle Halo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| raylao/gemma4-santa-synthetic-rsi | 26B totales / 4B activos (según base) | no disponible | 117/384 en held-out sintético propio | apache-2.0 | Hugging Face |
+| google/gemma-4-26B-A4B-it | 26B totales / 4B activos (según identificador) | no disponible | 6/384 en el mismo held-out sintético | no disponible en esta ficha | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparables con modelos de la misma categoria fuera del modelo base.
+No se dispone de datos de benchmarks públicos ni de comparativas con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente con puzles sinteticos y no incluye puzles reales de la competicion ni de practica, por lo que su transferencia a dominios reales es incierta.
-- La tasa de coincidencia exacta es 0: resuelve algunos puzles pero no reproduce las soluciones de referencia, lo que limita su uso como generador de soluciones canonicas.
-- El objetivo declarado de superar 120/384 no se alcanzo; el checkpoint adoptado queda en 113/384.
-- La etapa 9 limita las trayectorias a 8 pasos como maximo, lo que puede impedir resolver puzles que requieran secuencias mas largas.
-- No se documentan sesgos conocidos ni riesgos de alucinacion especificos, pero al ser un ajuste sobre un modelo de lenguaje general, conserva los sesgos del modelo base.
-- No se documentan limitaciones de idioma ni de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base subyacente puede tener condiciones adicionales que no se detallan en la informacion disponible.
-- El tamano del repositorio (309,7 GB) es muy superior al de los pesos (25,8 mil millones de parametros), lo que sugiere la presencia de multiples checkpoints o artefactos intermedios; conviene verificar que se descarga el checkpoint correcto.
-- El modelo tiene muy pocas descargas (55) y likes (1), por lo que no ha sido validado por la comunidad.
+- El modelo se ha entrenado exclusivamente con puzles sintéticos; no incluye puzles reales de la competición ni datos de práctica de Santa, por lo que su generalización a puzles reales no está validada.
+- La tasa de coincidencia exacta es 0, lo que indica que las soluciones generadas no reproducen exactamente las trayectorias de referencia.
+- El objetivo de más de 120/384 no se alcanzó; el checkpoint adoptado (etapa 10) queda en 117/384.
+- Riesgo de alucinación en trayectorias de resolución: la model card reporta categorías de fallo como "demasiados pasos" (188 en soup-moonshot frente a 174 en moonshot) y "válidos pero incompletos" (41 frente a 54), lo que indica que el modelo puede producir trayectorias largas sin completar la tarea.
+- El rendimiento varía por semilla (etapa 10: 37/34/46), lo que sugiere sensibilidad al muestreo.
+- La licencia es Apache 2.0, pero el modelo base `google/gemma-4-26B-A4B-it` puede tener sus propias restricciones de uso que no se detallan en esta ficha; conviene verificar la licencia del base antes de uso comercial.
+- No se documentan sesgos conocidos, idiomas soportados ni limitaciones de contexto.
+- El tamaño del repo (361,3 GB) es elevado para un modelo de 26B parámetros, lo que puede indicar múltiples checkpoints o pesos en precisión alta; no se detalla la composición del repo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/raylao/gemma4-santa-synthetic-rsi
+- Hugging Face: https://huggingface.co/raylao/gemma4-santa-synthetic-rsi
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

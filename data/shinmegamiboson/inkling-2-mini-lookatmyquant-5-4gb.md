@@ -2,122 +2,132 @@
 
 ## Resumen
 
-Inkling-2-Mini-LookAtMyQuant-5.4GB es una cuantización extrema del modelo base thinkingmachines/Inkling-2-Mini, un transformer de tipo mezcla de expertos (MoE) con 26.4B parámetros totales y 5.4B activos. El autor de la cuantización es shinmegamiboson, que aplica su método propietario LookAtMyQuant v4 para comprimir los 18.89 GB de pesos nativos en BF16 hasta 5.378 GB, lo que equivale a 1.65 bits por parámetro de texto. El resultado se distribuye junto con la torre de visión BF16 intacta de 636.6 MB, sumando 6.014 GB en disco.
+Inkling-2-Mini-LookAtMyQuant-5.4GB es una cuantización agresiva del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario shinmegamiboson dentro de su familia de builds LookAtMyQuant v4. El modelo original es un transformer MoE de 26.400 millones de parámetros totales (5.400 millones activos a lo largo de 48 visitas lógicas de capa) que ocupa 18,89 GB en pesos nativos de 16 bits; esta versión comprime los pesos de texto a 5,377 GB (1,65 bits por parámetro de texto) manteniendo intacta la torre de visión en BF16 (636,6 MB), para un total de 6,014 GB en disco. El repositorio completo ocupa 32,5 GB.
 
-El problema que resuelve es claro: permitir ejecutar un modelo MoE de 26.4B parámetros con capacidades de razonamiento, código, matemáticas y visión en hardware de consumo, tanto en Apple Silicon como en GPUs NVIDIA con 16 GB de VRAM o más. La compresión se logra mediante una combinación de optimización con restricción de tasa (RCO) en múltiples pasadas y un proceso de cuantización consciente de la cuantización (QAD) de 160 pasos con presupuesto de bytes cero.
+La relevancia de esta ficha radica en que demuestra hasta dónde se puede llevar la compresión de un MoE grande sin perder demasiada fidelidad: frente a la release v5 anterior con el mismo límite de bytes, reduce la divergencia KL en 13 idiomas un 44 % (de 0,2662 a 0,1504 nats/token) y sube la precisión en la evaluación completa de 1.206 ítems del 63,5 % al 78,1 %. El modelo conserva capacidades de razonamiento, código, matemáticas, tool calling y visión, y se ejecuta tanto en Apple Silicon (MLX) como en NVIDIA CUDA mediante la librería `lookatmyquant >= 0.8.0`.
 
-La relevancia actual del modelo radica en su relación entre compresión y degradación: frente a la compilación anterior de 5.4 GB (v5), esta versión reduce la divergencia KL en 13 idiomas un 38% (de 0.2662 a 0.1657 nats/token) y alcanza 0.1107 nats/token en trazas de pensamiento reservadas. En la evaluación completa de 1.206 ítems resuelve el 77.8%, frente al 63.5% de la versión v5 y el 81.4% del profesor BF16 sin tocar.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle recurrente de 3 pasadas (capas 6-17) y 48 visitas lógicas de capa; torre de visión BF16 |
-| Parametros totales | 26.4B |
-| Parametros activos | 5.4B (a lo largo de 48 visitas lógicas de capa) |
-| Longitud de contexto | no disponible (la evaluación usa un techo de 8.192 tokens y una prueba de recall multi-aguja de 16K) |
-| Tipos de cuantizacion | LookAtMyQuant v4 (RCO multi-visita + QAD de 160 pasos), 1.65 bits por parámetro de texto; drafter especulativo de 4 bits opcional |
-| Idiomas soportados | inglés y multilingüe (la evaluación KL cubre 13 idiomas; la model card declara `en` y `multilingual`) |
-| Licencia | apache-2.0 |
-| Formato de pesos | artefactos empaquetados para el runtime `lookatmyquant` (no safetensors ni GGUF estándar); torre de visión en BF16 |
-| Tamano en disco | 5.378 GB de pesos de texto + 636.6 MB de visión = 6.014 GB totales (repo de 27.2 GB por los artefactos adicionales) |
-| Runtime requerido | `lookatmyquant >= 0.8.0` |
-| Plataformas | Apple Silicon (MLX) y NVIDIA CUDA |
+| Arquitectura | Transformer MoE con bucle recurrente (24 capas físicas, 48 visitas lógicas; capas 6-17 en triple pasada) |
+| Parámetros totales | 26.400 millones (26,4 B) en el modelo base |
+| Parámetros activos | 5.400 millones (5,4 B) |
+| Longitud de contexto | No disponible (la evaluación incluye una prueba de recuperación multi-needle a 16K tokens) |
+| Tipos de cuantización | LookAtMyQuant v4 (RCO con desplazamiento de presupuesto + QAT nativo), 1,65 bits/parámetro de texto; torre de visión en BF16 sin modificar |
+| Idiomas soportados | Inglés y multilingüe (la evaluación KL cubre 13 idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors empaquetados, librería `trellis` / `lookatmyquant` (no GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 26.4B parámetros totales y 5.4B activos, organizado en un bucle recurrente de tres pasadas sobre las capas 6 a 17, lo que genera 48 visitas lógicas de capa. La cuantización no modifica la topología: compila una biblioteca candidata compartida de 24 capas y 48 visitas, calibrada sobre secuencias verificadas contra fugas de datos que incluyen prosa en inglés, código, 13 idiomas y trazas de pensamiento generadas on-policy.
+El modelo base es un MoE de 26,4 B de parámetros con 5,4 B activos, organizado en 24 capas físicas que se recorren en 48 visitas lógicas: las capas 6 a 17 se ejecutan en un bucle recurrente de tres pasadas. Esta estructura implica que cada capa física acumula curvatura hessiana a lo largo de sus tres visitas, algo que el método de cuantización tiene en cuenta explícitamente. El modelo incluye además una torre de visión de 636,6 MB en BF16.
 
-El método LookAtMyQuant v4 aplica dos técnicas combinadas. Por un lado, RCO multi-visita asigna de forma conjunta anchos de bits entre embeddings, proyecciones de atención, cabeza de salida y buckets de expertos bajo un límite exacto de bytes de texto; en las tres pasadas del bucle recurrente, cada capa física acumula curvatura de Hessiana a través de las tres visitas en lugar de aproximarla solo desde la pasada cero. Por otro, un QAD de 160 pasos con presupuesto de bytes cero refina los pesos cuantizados por debajo de los dos bits por parámetro, donde las tres pasadas del bucle amplifican el error de cuantización puro. La torre de visión se mantiene en BF16 sin tocar.
+La cuantización LookAtMyQuant v4 se construye sobre una biblioteca de candidatos compartida de 24 capas y 48 visitas, calibrada con secuencias verificadas de prosa en inglés, código, 13 idiomas y trazas de razonamiento on-policy extraídas de `thinkingmachines/Inkling-2-Mini`. Para aprovechar el presupuesto de 5,4 GB sin añadir bytes, este build recupera 43,7 MB de los tensores de la columna vertebral sin cuantizar (`steering.safetensors`) y aplica QAT nativo junto con el esquema RCO de presupuesto desplazado. No se dispone de datos sobre el número total de tokens de entrenamiento del modelo base ni sobre si se empleó RLHF o DPO.
 
 ## Capacidades
 
 - Generación de texto conversacional y de prosa en inglés y multilingüe.
-- Razonamiento de alta exigencia con modo de pensamiento (etiquetas think) y esfuerzo configurable.
-- Resolución de problemas matemáticos y de concurso (AIME, MATH-500, GSM8K).
-- Generación y reparación de código (HumanEval en modo con y sin pensamiento).
-- Llamada a herramientas y function calling, con la clase `tools` evaluada explícitamente en la tabla KL.
-- Comportamiento agéntico multi-paso (clase `agentic` evaluada con KL de 0.1671 nats/token).
-- Comprensión de imágenes mediante la torre de visión BF16 conservada.
-- Recuperación de contexto largo: 100% en la prueba de 16K multi-needle recall (16/16).
-- Decodificación especulativa sin pérdida opcional mediante el drafter DSpark de 4 bits (179 MB).
+- Razonamiento matemático de alta exigencia (AIME, MATH-500, GSM8K) con modo de razonamiento de alto esfuerzo.
+- Generación de código (HumanEval con y sin modo thinking).
+- Tool calling y function calling (evaluado como clase específica en la evaluación KL).
+- Comportamiento agéntico y razonamiento multi-paso (clase `agentic` evaluada).
+- Capacidades de visión: la torre de visión BF16 se mantiene intacta y la evaluación incluye Visual Question Answering.
+- Recuperación de contexto largo: 100 % en la prueba multi-needle a 16K tokens.
+- Modo thinking con etiquetas think y niveles de esfuerzo de razonamiento.
+- Decodificación especulativa sin pérdida mediante el drafter DSpark de 4 bits (179 MB).
 
 ## Casos de uso
 
-- Asistente de razonamiento matemático en local: con 96.0% en GSM8K y 77.5% en MATH-500 en modo de alto esfuerzo, el modelo sirve para tutores o verificadores de problemas que deben ejecutarse sin conexión en un portátil Apple Silicon o una RTX 4090.
-- Generación de código en pipelines de CI/CD: el 92.1% en HumanEval (idéntico con y sin pensamiento) y el soporte de tool calling permiten integrarlo en tareas de autocompletado, generación de tests y revisión automática de parches.
-- Atención al cliente multilingüe: la evaluación KL sobre 13 idiomas (0.1657 nats/token) y la clase `multilingual` (0.1215) respaldan conversaciones multi-turno en varios idiomas con un coste de memoria de 6 GB.
-- Agentes autónomos con herramientas: la clase `agentic` y `tools` están medidas específicamente; el modelo puede encadenar llamadas a APIs y razonamiento multi-paso en entornos con VRAM limitada.
-- Análisis de documentos con imágenes: la torre de visión BF16 intacta permite responder preguntas sobre capturas, diagramas o formularios sin degradación por cuantización en el componente visual.
-- Procesamiento de contexto largo en local: el 100% en recall de 16K multi-needle lo hace apto para resumir contratos, informes o hilos de conversación extensos en hardware de consumo.
-- Despliegue en portátiles Apple Silicon: el runtime `lamq` con backend MLX permite chat interactivo con decodificación especulativa sin GPU dedicada.
+- Despliegue en equipos con poca VRAM: con 6,014 GB en disco (5,377 GB de pesos de texto más la torre de visión), el modelo cabe en GPUs consumer de 8 GB o en Apple Silicon con memoria unificada moderada, lo que permite ejecutar un MoE de 26,4 B en hardware que no soportaría los 18,89 GB del BF16 original.
+- Razonamiento matemático en producción: con un 76,5 % en MATH-500 y un 94,5 % en GSM8K en modo de alto esfuerzo, es adecuado para asistentes de resolución de problemas paso a paso donde la latencia no es crítica.
+- Generación y revisión de código: el 91,5 % en HumanEval con thinking y el 95,7 % sin thinking lo hacen viable para autocompletado, generación de tests y revisión de parches en pipelines de CI/CD, siempre que se acepte la pérdida de fidelidad en la clase `code` (KL de 0,1738 nats/token, la segunda más alta).
+- Agentes con tool calling: la evaluación incluye una clase específica de tool calling y el modelo soporta function calling; puede integrarse en flujos agénticos multi-paso, aunque la clase `tools` presenta la mayor divergencia KL (0,1793 nats/token), por lo que conviene validar el esquema de herramientas en producción.
+- Atención al cliente multilingüe: el soporte de 13 idiomas en la calibración y la ventana de contexto verificada a 16K tokens permiten conversaciones multi-turno con historial largo; la KL multilingüe de 0,1203 nats/token es aceptable pero no idéntica al BF16.
+- Análisis de documentos con visión: la torre de visión intacta y el 100 % en VQA permiten tareas de pregunta-respuesta sobre imágenes o capturas de pantalla, aunque solo se evaluaron 4 ítems, por lo que la evidencia es limitada.
+- Investigación sobre cuantización extrema: el modelo sirve como referencia reproducible para estudiar el compromiso entre bits por parámetro (1,65) y divergencia KL, con una escala completa de builds de 12,8 GB a 3,9 GB publicados por el mismo autor.
 
 ## Benchmarks y rendimiento
 
-Evaluación completa de 1.206 ítems en 9 suites, con techo de 8.192 tokens, temperatura 1.0 en suites de pensamiento de alto esfuerzo y greedy en las demás. Artefactos empaquetados verificados contra el runtime CUDA nativo.
+Evaluación completa de 1.206 ítems con límite de generación de 8.192 tokens, temperatura 1,0 en suites de razonamiento de alto esfuerzo y decodificación greedy en suites sin thinking:
 
-| Suite (ítems) | BF16 sin tocar (18.89 GB) | LookAtMyQuant v4 5.4 GB | v5 5.4 GB anterior | Majorana-1 (5.59 GB) |
-|---|---:|---:|---:|---:|
-| AIME (60, alto esfuerzo) | 53.3% (32/60) | 48.3% (29/60) | 10.0% (6/60) | 48.3% (29/60) |
-| MATH-500 (200, alto esfuerzo) | 77.0% (154/200) | 77.5% (155/200) | 62.0% (124/200) | 78.0% (156/200) |
-| GPQA (198, alto esfuerzo) | 57.6% (114/198) | 46.0% (91/198) | 18.7% (37/198) | 54.0% (107/198) |
-| HumanEval (164, alto esfuerzo) | 97.6% (160/164) | 92.1% (151/164) | 83.5% (137/164) | 96.3% (158/164) |
-| MMLU-Pro (200, alto esfuerzo) | 75.5% (151/200) | 74.5% (149/200) | 58.0% (116/200) | 73.0% (146/200) |
-| GSM8K (200, alto esfuerzo) | 96.0% (192/200) | 96.0% (192/200) | 93.5% (187/200) | 97.0% (194/200) |
-| HumanEval (164, sin pensamiento) | 97.0% (159/164) | 92.1% (151/164) | 86.0% (141/164) | 93.9% (154/164) |
-| Recall multi-needle 16K (16) | 100.0% (16/16) | 100.0% (16/16) | 87.5% (14/16) | 100.0% (16/16) |
-| VQA de visión (4) | 100.0% (4/4) | 100.0% (4/4) | 100.0% (4/4) | 100.0% (4/4) |
-| Total resuelto (1.206) | 81.4% (982/1.206) | 77.8% (938/1.206) | 63.5% (766/1.206) | 79.9% (964/1.206) |
+| Suite (ítems) | BF16 original (18,89 GB) | LookAtMyQuant v4 (5,377 GB) | LookAtMyQuant v5 anterior (5,378 GB) |
+|---|---:|---:|---:|
+| AIME (60, alto esfuerzo) | 53,3 % (32/60) | 50,0 % (30/60) | 10,0 % (6/60) |
+| MATH-500 (200, alto esfuerzo) | 77,0 % (154/200) | 76,5 % (153/200) | 62,0 % (124/200) |
+| GPQA Diamond (198, alto esfuerzo) | 57,6 % (114/198) | 48,5 % (96/198) | 18,7 % (37/198) |
+| HumanEval (164, alto esfuerzo) | 97,6 % (160/164) | 91,5 % (150/164) | 83,5 % (137/164) |
+| MMLU-Pro (200, alto esfuerzo) | 75,5 % (151/200) | 73,5 % (147/200) | 58,0 % (116/200) |
+| GSM8K (200, alto esfuerzo) | 96,0 % (192/200) | 94,5 % (189/200) | 93,5 % (187/200) |
+| HumanEval (164, sin thinking) | 97,0 % (159/164) | 95,7 % (157/164) | 86,0 % (141/164) |
+| Recuperación multi-needle 16K (16) | 100,0 % (16/16) | 100,0 % (16/16) | 87,5 % (14/16) |
+| VQA (4) | 100,0 % (4/4) | 100,0 % (4/4) | 100,0 % (4/4) |
+| Total resuelto (1.206) | 81,4 % (982/1.206) | 78,1 % (942/1.206) | 63,5 % (766/1.206) |
 
-Divergencia KL por clase de plantilla de chat (5.4 GB, nats/token):
+Divergencia KL por clase (plantilla de chat, 6 clases, 5,4 GB LookAtMyQuant v4):
 
-| Clase | KL |
+| Clase | KL (nats/token) |
 |---|---:|
-| Media de 6 clases | 0.1591 |
-| Razonamiento | 0.0822 |
-| Multilingüe | 0.1215 |
-| Prosa | 0.1474 |
-| Agéntico | 0.1671 |
-| Código | 0.2026 |
-| Tool calling | 0.2338 |
+| Media de 6 clases | 0,1313 |
+| Reasoning | 0,0676 |
+| Prose | 0,1130 |
+| Multilingual | 0,1203 |
+| Agentic | 0,1337 |
+| Code | 0,1738 |
+| Tool calling | 0,1793 |
+
+Divergencia KL frente al BF16 intacto según tamaño de build:
+
+| Build | Tamaño de texto (GB) | Bits/parámetro | KL inglés general | KL 13 idiomas | KL thinking held-out |
+|---|---:|---:|---:|---:|---:|
+| BF16 original | 18,89 | 5,80 | 0,0000 | 0,0000 | 0,0000 |
+| LookAtMyQuant 12,8 GB | 12,739 | 3,91 | 0,0106 | 0,0159 | 0,0101 |
+| LookAtMyQuant 11,2 GB | 11,159 | 3,42 | 0,0166 | 0,0243 | 0,0151 |
+| LookAtMyQuant 8,9 GB | 8,849 | 2,72 | 0,0348 | 0,0497 | 0,0296 |
+| Este archivo (5,4 GB) | 5,377 | 1,65 | 0,1062 | 0,1504 | 0,0973 |
+| LookAtMyQuant 4,7 GB | 4,716 | 1,45 | 0,1735 | 0,2518 | 0,1506 |
+| LookAtMyQuant 3,9 GB | 3,846 | 1,18 | 0,2590 | 0,3935 | 0,2469 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6.014 GB en disco (5.378 GB de texto + 0.637 GB de visión); con caché KV en FP16 el consumo crece según la longitud de contexto. En GPUs NVIDIA de 16 GB o más, `lamq` activa `--global-kv auto` y conmuta a caché KV de dos niveles `k2v1` cuando falta margen.
-- GPU recomendadas: NVIDIA con 16 GB o más (RTX 4090, RTX 4080, A100, H100) para CUDA; Apple Silicon con backend MLX.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más; también en equipos Apple Silicon con memoria unificada suficiente.
-- Opciones de despliegue: runtime `lookatmyquant >= 0.8.0` (`lamq generate`, `lamq chat`), con drafter especulativo opcional de 4 bits para decodificación sin pérdida. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Para contextos largos en CUDA se recomienda omitir `--drafter`.
+- VRAM estimada para inferencia: aproximadamente 6,014 GB de pesos en disco; en NVIDIA con 16 GB o más, `lamq` activa por defecto `--global-kv auto`, que mantiene caché KV en FP16 si hay margen y recurre a `k2v1` de dos niveles cuando la memoria aprieta.
+- GPU recomendadas: NVIDIA CUDA con 16 GB o más para caché KV en FP16 y contexto largo; en GPUs con menos memoria funciona con la caché KV de dos niveles.
+- Cabe en GPU consumer: sí, en GPUs de 8 GB o más con cuantización de caché KV; también en Apple Silicon vía MLX.
+- Opciones de despliegue: `lookatmyquant >= 0.8.0` (instalable con `pip install --upgrade git+https://github.com/ShinMegamiBoson/lookatmyquant.git`), con comandos `lamq generate` y `lamq chat`; soporte de decodificación especulativa con el drafter DSpark de 4 bits (179 MB). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor advierte que, para ejecuciones de contexto largo en CUDA, se omita `--drafter`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño en disco | Contexto | Total resuelto (1.206) | Licencia |
-|---|---|---:|---|---:|---|
-| Inkling-2-Mini LookAtMyQuant v4 5.4 GB | 26.4B totales / 5.4B activos | 6.014 GB | no disponible | 77.8% | apache-2.0 |
-| Inkling-2-Mini LookAtMyQuant v5 5.4 GB | 26.4B totales / 5.4B activos | 5.38 GB | no disponible | 63.5% | apache-2.0 |
-| Majorana-1 | no disponible | 5.59 GB | no disponible | 79.9% | no disponible |
-| Inkling-2-Mini BF16 (profesor) | 26.4B totales / 5.4B activos | 18.89 GB | no disponible | 81.4% | apache-2.0 |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini LookAtMyQuant 5.4GB (este) | 26,4 B totales / 5,4 B activos, 1,65 bits/parámetro de texto | No disponible (verificado a 16K) | 78,1 % en 1.206 ítems; KL 13 idiomas 0,1504 | Apache-2.0 | Hugging Face, runtime `lookatmyquant` |
+| Inkling-2-Mini BF16 original | 26,4 B totales / 5,4 B activos, 16 bits | No disponible | 81,4 % en 1.206 ítems; referencia KL 0 | Apache-2.0 (según base) | Hugging Face, 18,89 GB de pesos de texto |
+| Inkling-2-Mini LookAtMyQuant 8.9GB | 26,4 B totales / 5,4 B activos, 2,72 bits/parámetro | No disponible | KL inglés 0,0348; KL 13 idiomas 0,0497 | Apache-2.0 | Hugging Face |
+| Inkling-2-Mini LookAtMyQuant 3.9GB | 26,4 B totales / 5,4 B activos, 1,18 bits/parámetro | No disponible | KL inglés 0,2590; KL 13 idiomas 0,3935 | Apache-2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks de modelos de terceros comparables en la información proporcionada; la comparativa se limita a los distintos builds de la misma familia.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1.65 bits por parámetro introduce degradación medible: la KL general en inglés es 0.1169 nats/token y la de 13 idiomas 0.1657, frente a 0.0106 y 0.0159 en la compilación de 12.8 GB.
-- La clase `tool calling` es la más afectada (KL 0.2338 nats/token) y `code` la segunda (0.2026); conviene validar estas rutas antes de usarlas en producción.
-- GPQA cae del 57.6% al 46.0% y AIME del 53.3% al 48.3% respecto al profesor BF16, con una pérdida de 4.4 puntos en el total de 1.206 ítems.
-- La model card declara inglés y multilingüe, pero el campo `language` de Hugging Face solo lista `en`; el soporte real de otros idiomas no está cuantificado más allá de la KL de 13 idiomas.
-- Requiere el runtime propietario `lookatmyquant`; no hay pesos en safetensors ni GGUF estándar, lo que limita la portabilidad a vLLM, llama.cpp u Ollama.
-- El repo ocupa 27.2 GB aunque el artefacto principal sean 6.014 GB, por los artefactos adicionales empaquetados.
-- Riesgo de alucinación inherente al modelo base; la cuantización agresiva puede amplificarlo en tareas de razonamiento de alta dificultad.
-- Licencia apache-2.0, que permite uso comercial, pero se recomienda verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini.
+- Pérdida de fidelidad medible: la divergencia KL frente al BF16 es de 0,1062 nats/token en inglés general y 0,1504 en 13 idiomas; las clases más afectadas son tool calling (0,1793) y código (0,1738), por lo que conviene validar esas tareas antes de llevarlas a producción.
+- Caída notable en GPQA Diamond: 48,5 % frente al 57,6 % del BF16, una pérdida de 9,1 puntos que sugiere mayor degradación en razonamiento científico de dominio.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de tasa de alucinación; la compresión a 1,65 bits/parámetro incrementa el riesgo respecto al modelo original.
+- Idiomas: la model card declara `en` y `multilingual`, pero la etiqueta de idiomas del repositorio solo lista `en`; el soporte multilingüe está calibrado en 13 idiomas pero no se detalla cuáles ni su calidad individual.
+- Contexto: la longitud máxima de contexto no está documentada; solo se verificó recuperación multi-needle a 16K tokens con 16 ítems, una muestra pequeña.
+- Evaluación de visión limitada: solo 4 ítems de VQA, insuficiente para garantizar robustez en tareas visuales.
+- Dependencia de runtime: requiere `lookatmyquant >= 0.8.0`; no hay pesos en GGUF ni integración documentada con vLLM, llama.cpp, Ollama o TGI, lo que restringe las opciones de despliegue estándar.
+- Licencia Apache-2.0: permite uso comercial, pero debe verificarse la licencia del modelo base `thinkingmachines/Inkling-2-Mini` y de los datos de calibración.
+- Repositorio de 32,5 GB frente a 6,014 GB de pesos en disco: el resto corresponde a artefactos de cuantización y ficheros auxiliares, un detalle a tener en cuenta al planificar el almacenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio del runtime: https://github.com/ShinMegamiBoson/lookatmyquant
-- Sitio del proyecto: https://lookatmyquant.com
-- Drafter especulativo 4-bit: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-drafter
-- Cuantización 12.8 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-12.8GB
-- Cuantización 11.2 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-11.2GB
-- Cuantización 8.9 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-8.9GB
-- Cuantización 4.7 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-4.7GB
-- Cuantización 3.9 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9GB
+- Build LookAtMyQuant 12.8 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-12.8GB
+- Build LookAtMyQuant 11.2 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-11.2GB
+- Build LookAtMyQuant 8.9 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-8.9GB
+- Build LookAtMyQuant 4.7 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-4.7GB
+- Build LookAtMyQuant 3.9 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9GB
+- Drafter DSpark 4-bit: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-drafter
+- Repositorio GitHub de lookatmyquant: https://github.com/ShinMegamiBoson/lookatmyquant
+- Sitio web de lookatmyquant: https://lookatmyquant.com

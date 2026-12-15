@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Este repositorio contiene una LoRA (Low-Rank Adaptation) de texto a imagen para el modelo base `circlestone-labs/Anima`, publicada por el usuario nokolora bajo licencia CC0-1.0. No se trata de un modelo de lenguaje ni de un modelo fundacional: es un adaptador de bajo rango que modifica el comportamiento de un modelo de difusion preexistente para generar imagenes de un personaje concreto, identificado en la model card como "Dancing Green", un personaje de tematica Final Fantasy XIV (FFXIV) con rasgos de chico monstruo, orejas de conejo y estetica anime.
+`nokolora/ff14-dancing-green` es un conjunto de adaptadores LoRA para generacion de imagenes (text-to-image) publicado por el usuario nokolora en Hugging Face. Su proposito es reproducir al personaje Eheeya, tambien conocido por su nombre de ring "Dancing Green", un personaje de Final Fantasy XIV, sobre el modelo base `circlestone-labs/Anima`. Se distribuye bajo licencia CC0-1.0 y la libreria diffusers.
 
-La LoRA se activa mediante la palabra detonante "Eheeya (ff14)" y esta disenada para funcionar con el pipeline `text-to-image` de la libreria diffusers. El repositorio es de tamano reducido (0,1 GB), lo que es coherente con un adaptador LoRA y no con un modelo completo. La ficha tecnica disponible es muy limitada: no se especifican parametros, contexto, idiomas ni datos de entrenamiento, por lo que muchos campos se marcan como no disponibles.
+El repositorio incluye tres variantes del LoRA: `ff14-eheeya-default` (entrenada con el atuendo por defecto del personaje), `ff14-eheeya-face` (entrenada solo con los rasgos faciales) y `ff14-eheeya-frog` (experimental, orientada a recordar al personaje en su forma de monstruo jefe). El peso del repositorio es de aproximadamente 0,1 GB, lo que es coherente con adaptadores LoRA de bajo rango.
 
-Es relevante unicamente dentro del ecosistema de generacion de imagenes anime y de la comunidad de contenido derivado de videojuegos; no tiene aplicaciones en procesamiento de lenguaje natural, razonamiento, codigo ni agentes. La fecha de creacion indicada (2026-12-12) es futura respecto a la redaccion habitual de estas fichas, lo que sugiere un posible error en los metadatos del repositorio.
+Es relevante para la comunidad de generacion de imagenes anime que trabaja con el ecosistema Anima y para quienes producen fan art de Final Fantasy XIV. No es un modelo de lenguaje ni un modelo fundacional: es un adaptador especializado de un personaje concreto, con un uso muy acotado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto a imagen; arquitectura del modelo base no disponible |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base no se detalla) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image; modelo base `circlestone-labs/Anima` |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: modelo de imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (las palabras detonantes y prompts de ejemplo estan en ingles) |
-| Licencia | CC0-1.0 |
-| Formato de pesos | no disponible (repositorio diffusers; probablemente safetensors, no confirmado) |
+| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos de la model card) |
+| Licencia | cc0-1.0 |
+| Formato de pesos | safetensors (libreria diffusers, template `diffusion-lora`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del adaptador ni del modelo base `circlestone-labs/Anima`. Por los tags (`diffusion-lora`, `template:diffusion-lora`) se deduce que se trata de una LoRA aplicada sobre un modelo de difusion de texto a imagen, presumiblemente de estetica anime dado el estilo de los prompts de ejemplo ("masterpiece, best quality, score_7, anime"). No se especifican el numero de pasos de entrenamiento, el dataset utilizado, la resolucion de entrenamiento, el rango de la LoRA ni si se emplearon tecnicas como regularizacion o captions automaticos.
+Se trata de un adaptador LoRA, es decir, una matriz de bajo rango que se inyecta en las capas del modelo base de difusion `circlestone-labs/Anima` (familia Anima v1.0). No se dispone de informacion sobre el rango del LoRA, las capas objetivo, el numero de pasos de entrenamiento, el dataset utilizado ni si se aplicaron tecnicas de regularizacion o DreamBooth. La model card solo indica que se recomienda usar un checkpoint de la misma familia que Anima v1.0 y que el autor prueba principalmente con Turbo.
 
-La unica informacion de entrenamiento inferible es la palabra detonante `Eheeya (ff14)`, que sugiere que el adaptador fue entrenado con ese token como identificador del personaje. Los prompts de ejemplo describen con detalle la apariencia del personaje (piel oscura, gafas de sol rosadas, chaqueta morada, pantalones blancos, joyeria con motivos tribales), lo que indica que el entrenamiento se baso en descripciones textuales detalladas de un diseno concreto. No hay datos sobre innovaciones tecnicas, decodificacion especulativa ni atencion lineal, ya que no aplican a este tipo de adaptador.
+El entrenamiento se organiza en tres variantes con propositos distintos: la version por defecto captura el atuendo completo (gafas de sol rosadas, chaqueta morada, pantalones blancos y accesorios), la version "face" captura solo los rasgos faciales, y la version "frog" es experimental y busca representar al personaje como monstruo jefe. El autor advierte que la fidelidad de los accesorios de pelo es inferior a la del modelo "sugar" y que la proporcion corporal tiende a ser demasiado alargada.
 
 ## Capacidades
 
-- Generacion de imagenes de texto a imagen condicionada al personaje "Dancing Green" / "Eheeya (ff14)" mediante la palabra detonante.
-- Estilizacion anime coherente con el modelo base Anima (prompts de ejemplo con etiquetas de calidad tipo "masterpiece, best quality, score_7").
-- Control de composicion mediante prompts descriptivos: fondo simple, plano de cara, cuerpo entero, poses ("hand on hip, standing").
-- Soporte de prompt negativo para filtrar baja calidad, artefactos JPEG, marcas de agua y sesgos de estilo ("worst quality, low quality, artist name, blurry, jpeg artifacts, lowres, censor, sepia").
-- Generacion con fondo transparente en al menos un ejemplo (archivo `.alpha.preview.png`), lo que sugiere soporte de canal alfa en el pipeline.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, matematicas, codigo ni capacidades multilingues; no es un modelo de lenguaje.
+- Generacion de imagenes text-to-image de un personaje concreto de Final Fantasy XIV (Eheeya / Dancing Green) mediante el token disparador `Eheeya (ff14)`.
+- Tres variantes especializadas: atuendo por defecto, solo rostro y forma de monstruo jefe (experimental).
+- Compatibilidad con prompts negativos estandar del ecosistema anime (worst quality, low quality, score_1, blurry, jpeg artifacts, etc.).
+- Generacion de imagenes con fondo simple o blanco, poses y expresiones variadas segun el prompt.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues en el sentido de modelos de lenguaje: es un modelo de difusion.
+- No dispone de modo de pensamiento ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Ilustracion de personajes para fan art de FFXIV: usar la palabra detonante `Eheeya (ff14)` junto con descripciones de pose y vestuario para generar variaciones del personaje de forma consistente.
-- Creacion de hojas de personaje (character sheets): generar vistas de cara, cuerpo entero y detalles de vestuario con prompts especificos, como muestran los ejemplos de la model card.
-- Prototipado rapido de disenos de moda o vestuario sobre un personaje fijo: variar chaquetas, camisas hawaianas, collares y accesorios manteniendo la identidad del personaje.
-- Assets para juegos o mods de tematica anime: generar retratos o sprites con fondo transparente (canal alfa) para integrarlos en interfaces o escenas.
-- Contenido para comunidades de rol o cosplay: producir referencias visuales de un personaje concreto para guiar disenos de cosplay o narrativas.
-- Pruebas de pipelines de difusion con LoRA: usar el adaptador como caso de prueba para validar flujos de diffusers con palabras detonantes y prompts negativos, dado su tamano reducido (0,1 GB).
-- Generacion de imagenes de referencia para ilustradores: obtener bocetos compositivos rapidos antes de un trabajo manual detallado.
+- Fan art de Final Fantasy XIV: generar ilustraciones del personaje Eheeya con su atuendo caracteristico usando el token disparador y la variante `default`, adecuada para publicar en redes sociales y comunidades de ilustracion.
+- Retratos y avatares: la variante `face` permite generar primeros planos del personaje especificando el atuendo en el prompt, util para avatares o fichas de personaje.
+- Ilustraciones de cuerpo completo: combinando la variante `default` con indicaciones como pantalones blancos con flecos y tacones, el autor sugiere que se obtienen mejores resultados de cuerpo entero.
+- Contenido tematico de monstruo jefe: la variante `frog` permite explorar representaciones experimentales del personaje como enemigo, aunque el propio autor la califica de broma.
+- Integracion en pipelines de diffusers: al ser un LoRA en formato diffusers, puede cargarse en flujos de generacion por lotes para producir variaciones de un mismo personaje de forma consistente.
+- Prototipado de personajes para proyectos derivados: sirve como base para quien quiera entrenar variantes propias o combinar el LoRA con otros adaptadores del mismo modelo base Anima.
 
 ## Benchmarks y rendimiento
 
@@ -52,29 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base `circlestone-labs/Anima`, que no se detalla. El adaptador en si ocupa 0,1 GB.
-- GPU recomendadas: no disponible. Al ser una LoRA sobre un modelo de difusion, se requiere la VRAM del modelo base mas el overhead del adaptador.
-- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base. Si el base es un modelo de difusion tipo SD o SDXL, cabria en GPUs de consumo con cuantizacion o en FP16 segun el caso, pero no hay datos para afirmarlo.
-- Opciones de despliegue: libreria diffusers (indicada en los tags); no se confirman otras opciones como ComfyUI, Automatic1111 o InvokeAI.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un LoRA sobre un modelo de difusion, los requisitos vienen determinados por el modelo base Anima, no por el adaptador (0,1 GB).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; depende del checkpoint Anima utilizado.
+- Opciones de despliegue: libreria diffusers (formato nativo del repositorio); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de otras LoRAs comparables ni del modelo base `circlestone-labs/Anima`, por lo que no es posible establecer una comparativa fiable de parametros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nokolora/ff14-dancing-green | LoRA sobre Anima | no disponible | no aplica | cc0-1.0 | Hugging Face |
+| Modelo "sugar" (mencionado por el autor) | LoRA de personaje comparable | no disponible | no aplica | no disponible | no disponible |
+| circlestone-labs/Anima (modelo base) | Modelo de difusion text-to-image | no disponible | no aplica | no disponible | Hugging Face |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; la unica referencia del autor es que la reproduccion de accesorios de pelo es inferior a la del modelo "sugar".
 
 ## Limitaciones y advertencias
 
-- La informacion tecnica es muy escasa: no se detallan parametros, dataset, pasos de entrenamiento ni formato exacto de pesos, lo que dificulta evaluar su calidad y reproducibilidad.
-- Dependencia total del modelo base `circlestone-labs/Anima`; si este no esta disponible o cambia, la LoRA puede volverse inutilizable.
-- La licencia CC0-1.0 permite uso comercial y modificacion sin atribucion, pero no cubre posibles derechos sobre el personaje o la franquicia FFXIV; el uso comercial del personaje puede infringir derechos de terceros.
-- Riesgo de sobreajuste al diseno concreto del personaje: puede generar variaciones limitadas y fallar al intentar poses o composiciones alejadas de los ejemplos de entrenamiento.
-- El modelo esta orientado a estetica anime y a un personaje especifico; no es adecuado para generacion fotorrealista ni para tareas fuera de su dominio.
-- Los prompts de ejemplo incluyen etiquetas de calidad subjetivas ("score_7", "masterpiece") que pueden no funcionar igual con otros modelos base.
-- No hay informacion sobre sesgos, alucinacion visual (artefactos) ni limitaciones de idioma mas alla de que los prompts estan en ingles.
-- La fecha de creacion del repositorio (2026-12-12) es futura y podria indicar metadatos erroneos o manipulados.
+- Modelo especializado en un unico personaje: no es util para generacion de imagenes generica fuera de ese dominio.
+- El autor advierte que la calidad puede ser baja al no estar acostumbrado a crear contenido masculino.
+- La reproduccion de accesorios de pelo es inferior a la del modelo "sugar" y la proporcion corporal tiende a ser demasiado alargada.
+- La variante `frog` es altamente experimental y el autor recomienda tratarla como una broma; no hay planes de una version final.
+- Requiere usar un checkpoint de la familia Anima v1.0; no se garantiza compatibilidad con otros modelos base.
+- La model card pide etiquetar el contenido R-18 y el contenido generado por IA al publicarlo.
+- Riesgo de sesgos y alucinaciones visuales no evaluado en la informacion disponible.
+- Licencia CC0-1.0: sin restricciones legales de uso comercial, aunque la model card solicita usar el modelo para fan art de Final Fantasy XIV y respetar las condiciones de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nokolora/ff14-dancing-green
+- Hugging Face: https://huggingface.co/nokolora/ff14-dancing-green
+- Archivos del modelo: https://huggingface.co/nokolora/ff14-dancing-green/tree/main
 - Modelo base: https://huggingface.co/circlestone-labs/Anima
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Ko-fi del autor: https://ko-fi.com/nokolora

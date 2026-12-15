@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 101,
+  "downloads_30d": 103,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,6 +44,61 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Lossless unpacking and lookup across the 54-voice bank. Apple M4.",
+      "metric": "Voice bank only (MB)",
+      "value": 17.69
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Lossless unpacking and lookup across the 54-voice bank. Apple M4.",
+      "metric": "Download saved by compressing the voice bank (MB)",
+      "value": 10.53
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Lossless unpacking and lookup across the 54-voice bank. Apple M4.",
+      "metric": "Compact bank plus required separate INT8 synthesis model (MB)",
+      "value": 131.81
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Lossless unpacking and lookup across the 54-voice bank. Apple M4.",
+      "metric": "Original bank plus the same INT8 synthesis model (MB)",
+      "value": 142.33
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Lossless unpacking and lookup across the 54-voice bank. Apple M4.",
+      "metric": "Voice rows identical to original bytes (count out of 27540)",
+      "value": 27540
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Lossless unpacking and lookup across the 54-voice bank. Apple M4.",
+      "metric": "Denominator for voice rows identical to original bytes",
+      "value": 27540
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Lossless unpacking and lookup across the 54-voice bank. Apple M4.",
+      "metric": "Median named lookup (ms)",
+      "value": 47
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Lossless unpacking and lookup across the 54-voice bank. Apple M4.",
+      "metric": "Original bank median named lookup (ms)",
+      "value": 0.19
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Lossless unpacking and lookup across the 54-voice bank. Apple M4.",
+      "metric": "Reference Voice bank only (MB)",
+      "value": 28.21
+    }
+  ],
   "sources": []
 }

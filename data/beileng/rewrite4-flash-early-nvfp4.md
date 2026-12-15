@@ -2,101 +2,97 @@
 
 ## Resumen
 
-`rewrite4-flash-early-nvfp4` es un checkpoint intermedio de la cuarta generación de la familia `rewrite`, un modelo especializado en la reescritura de texto narrativo chino para eliminar el "sabor a IA" (八股, clichés generados por modelos). Lo desarrolla el usuario independiente `beileng` y se construye sobre el modelo base `Qwen/Qwen4-35B-A3B`, del que hereda su arquitectura MoE con 35.000 millones de parámetros totales y solo 3.000 millones activos por token.
+`rewrite4-flash-early-nvfp4` es un checkpoint intermedio de la fase de SFT (paso 2742, versión `v18-sft`) de `rewrite4-flash`, un modelo MoE especializado en reescritura de texto en chino para novela web y rol conversacional. Lo publica el usuario `beileng` y deriva de `Qwen/Qwen4-35B-A3B`, un modelo base con arquitectura híbrida Gated DeltaNet + atención dispersa QSA y 256 expertos enrutados con 8 activos y 3B parámetros activos por token.
 
-El modelo no está pensado para crear o continuar novelas, sino para recibir un fragmento de ficción generado por otro LLM (con anotaciones de probabilidad de cliché) y devolver una reescritura que conserve la trama y los personajes, pero con sintaxis limpia, párrafos bien formateados y una voz más humana. Está orientado al chino y a dominios como la novela web, la novela ligera japonesa contemporánea y el roleplay de taberna.
+El modelo no es un generador creativo ni un modelo de continuación: su tarea es la "eliminación de estilo IA" sobre texto ya generado por otros LLM, manteniendo hechos, personajes y formato. Recibe la prosa degradada con anotaciones de probabilidad de cliché `【0.xxx】` (o `【NA】` si no hay clasificador), razona en etiquetas think sobre personajes, género pronominal, punto de vista y ambientación, y devuelve el texto reescrito con párrafos separados por `\n\n`.
 
-Este repositorio concreto es una vista previa SFT (pre-RL, paso 2742 de la versión `v18`), publicada en cuantización NVFP4 mixta para despliegue de alto rendimiento con vLLM o SGLang. No es la versión final: el autor anuncia una futura iteración con GRM pairwise y RL BRPO en línea.
+Este repositorio concreto contiene una cuantización NVFP4 de precisión mixta (ModelOpt) de 46,9 GB, pensada para despliegue de alto rendimiento en vLLM y SGLang. El autor advierte explícitamente de que es una vista previa previa al RL (GRM + BRPO) y no la versión final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Gated DeltaNet + QSA sparse attention + MoE de 256 expertos con top-8 + PLE/Engram lookup table + HyperConnections + MTP) |
-| Parametros totales | 35B (heredados de Qwen4-35B-A3B) |
+| Arquitectura | Transformer MoE híbrido: Gated DeltaNet + QSA (atención dispersa) + 256 expertos enrutados (8 activos) + PLE/Engram + HyperConnections + MTP |
+| Parametros totales | 35B (según el modelo base `Qwen/Qwen4-35B-A3B`); no disponible el desglose exacto en la información proporcionada |
 | Parametros activos | 3B por token |
-| Longitud de contexto | no disponible en la informacion proporcionada (el autor menciona contexto de prueba de 14336 tokens en sus evaluaciones) |
-| Tipos de cuantizacion | NVFP4 (W4A4 en expertos enrutados, group_size=16), FP8 en PLE, BF16 en el resto; existe tambien un GGUF Q4_K_M publicado aparte |
-| Idiomas soportados | Chino (zh) |
+| Longitud de contexto | No disponible en la información proporcionada (el autor usa 14336 en sus pruebas) |
+| Tipos de cuantizacion | NVFP4 W4A4 (`group_size=16`) en los 40×256 expertos enrutados; PLE en FP8 nativo; Gated DeltaNet, QSA, HyperConnections, expertos compartidos y cabeza MTP en BF16. Existe también una variante GGUF Q4_K_M publicada aparte |
+| Idiomas soportados | Chino (`zh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (ModelOpt mixed-precision NVFP4) |
+| Formato de pesos | safetensors (repo de 46,9 GB; ~43,7 GiB de pesos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de `Qwen4-35B-A3B`: un transformer MoE con atención híbrida que combina Gated DeltaNet con QSA (atención dispersa), una capa MoE de 256 expertos enrutados con activación top-8 de grano fino, una tabla de búsqueda PLE (Engram) de 20.500 millones de parámetros, conexiones HyperConnections y una cabeza MTP (multi-token prediction) integrada para decodificación especulativa nativa. Sobre esta base, `beileng` ha realizado un ajuste fino supervisado (SFT) con su dataset `v18`, que incorpora 2.064 muestras de novela ligera japonesa contemporánea corregidas manualmente, además de material clásico previo.
+El modelo hereda la arquitectura de `Qwen/Qwen4-35B-A3B`: un MoE de grano fino con 256 expertos enrutados de los que se activan 8 por token, combinado con capas Gated DeltaNet y atención dispersa QSA, una tabla de búsqueda PLE (Engram) de 20,5B parámetros y conexiones HyperConnections. Incorpora además una cabeza MTP (multi-token prediction) nativa para decodificación especulativa con `k=2`. En esta cuantización NVFP4, los expertos enrutados se almacenan en W4A4 con `group_size=16`, calibrados con 96 muestras de cuatro dominios del dataset `v18`; la tabla PLE permanece en FP8 y el resto de componentes en BF16 sin pérdida.
 
-El entrenamiento emplea un scheduler WSD (warmup-stable-decay) con recocido, y aplica un learning rate diferencial de 2x a los expertos enrutados sin weight decay en pasos vacíos, con el objetivo declarado de corregir el infraajuste típico de los MoE dispersos. El checkpoint publicado corresponde al paso 2742 de la fase SFT pura, antes de cualquier RL. La cuantización NVFP4 se calibró con 96 muestras de cuatro dominios mediante forward passes reales sobre el modelo `v18`.
+El entrenamiento corresponde a una fase puramente SFT sobre el dataset `v18`, que según el autor combina material clásico con 2064 muestras modernas de novela ligera japonesa cuidadosamente revisadas, con normalización de saltos de línea a `\n\n` y una nueva instrucción (`v16+`) para anclar personas gramaticales y hablantes en diálogos. El autor menciona técnicas de ajuste como el scheduler WSD con pico estable y decaimiento, y un learning rate diferencial de 2× para los expertos enrutados, orientadas a corregir el subajuste de la dispersión MoE. No se han publicado datos de RLHF/DPO en este checkpoint; el RL (GRM pairwise + BRPO en línea) está anunciado como trabajo futuro.
 
 ## Capacidades
 
-- Reescritura de ficción en chino con preservación de trama, personajes y hechos.
-- Eliminación de clichés y "sabor a IA" en textos generados por otros LLM.
-- Diagnóstico interno en modo thinking: identifica personajes, género gramatical, punto de vista y setting antes de reescribir (etiquetas think).
-- Anclaje de persona y hablante en diálogos multi-personaje, reduciendo confusiones de género y cambios de perspectiva.
-- Formateo de párrafos con separación estricta mediante doble salto de línea (`\n\n`).
-- Preservación de idioma de entrada y de etiquetas especiales del frontend (por ejemplo `<MagicStatus>`).
-- Capacidad declarada de contenido NSFW en contextos de ficción y roleplay.
-- No es un modelo de creación ni de continuación: su tarea es transformar texto existente.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles; aunque el tag `image-text-to-text` aparece en los metadatos, la model card no documenta entrada multimodal.
+- Reescritura de prosa en chino con preservación de hechos, personajes y ambientación.
+- Diagnóstico interno en etiquetas think de personajes, género pronominal, punto de vista y problemas de ritmo antes de reescribir.
+- Eliminación de clichés y "voz de IA" mediante puntuaciones de probabilidad externas (`【0.xxx】`) o marcas `【NA】`.
+- Anclaje de persona gramatical y de hablante en diálogos multi-personaje, reduciendo confusiones de género y de interlocutor.
+- Mantenimiento de formato: párrafos con `\n\n`, preservación de etiquetas especiales como `<MagicStatus>` y respeto de idioma.
+- Decodificación especulativa nativa vía cabeza MTP (`k=2`).
+- No es un modelo de creación ni de continuación: no genera tramas nuevas ni texto desde cero.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Limpieza de manuscritos generados por LLM: un pipeline de edición recibe el borrador de otro modelo con anotaciones de probabilidad de cliché y `rewrite4-flash` devuelve una versión publicable con sintaxis corregida y párrafos normalizados.
-- Preedición en plataformas de novela web: editoriales o autores independientes pasan capítulos por el modelo para eliminar fórmulas repetitivas antes de la revisión humana, reduciendo el trabajo de corrección manual.
-- Roleplay de taberna (酒馆 RP): el modelo reescribe respuestas de personajes manteniendo la voz y el registro, con anclaje explícito de hablante para evitar confusiones en escenas con varios personajes.
-- Localización de estilo para novela ligera japonesa: adaptación de diálogos y narración al registro del chino contemporáneo, aprovechando las 2.064 muestras específicas del dataset `v18`.
-- Generación de variantes para A/B testing editorial: con temperatura alta (0,98-1,05) produce reescrituras con baja coincidencia de 4-gramas (0,24-0,30) frente al original, útil para probar distintos tonos sobre el mismo texto.
-- Moderación de estilo en comunidades de escritura: detección y reescritura automática de textos marcados como generados por IA, conservando el contenido pero humanizando la forma.
-- Despliegue de alto throughput en vLLM o SGLang: gracias a los 3B activos y a la cuantización NVFP4, permite servir la reescritura a múltiples usuarios concurrentes en una sola GPU, con el autor reportando más de 1.200 tok/s en generación de cadenas de pensamiento largas.
+- Limpieza de novelas web generadas por LLM: el modelo recibe capítulos con marcas de cliché y devuelve prosa con sintaxis natural, párrafos normalizados y sin muletillas, manteniendo la trama intacta. Es su caso de uso central y el que el autor valida en su benchmark de 13 textos.
+- Reescritura de guiones de rol conversacional (RP): con instrucciones de anclaje de hablante, el modelo evita confundir personajes y géneros pronominales en escenas con varios interlocutores, algo crítico en chats multi-personaje.
+- Post-procesado de pipelines editoriales: integrado en un flujo que primero genera con un LLM grande y luego pasa el texto por `rewrite4-flash` para eliminar "voz de IA" antes de publicar, con la ventaja de que solo activa 3B parámetros por token y permite alto throughput.
+- Normalización de formato de manuscritos: unificar saltos de línea a `\n\n`, corregir errores tipográficos y eliminar frases mezcladas sin alterar el contenido factual.
+- Traducción de estilo entre subgéneros: el autor indica que el dataset `v18` incorpora muestras de novela ligera japonesa moderna junto a material clásico, lo que permite adaptar el registro de un texto hacia un tono más ligero o más clásico.
+- Servicio de reescritura en producción con vLLM/SGLang: gracias a la cuantización NVFP4 y a la cabeza MTP, el autor reporta más de 1200 tok/s en generación de cadenas de pensamiento largas con concurrencia en una sola GPU.
+- Evaluación y selección de variantes: con la receta de muestreo a temperatura 0.98–1.05 y `min_p` 0.075–0.08, se pueden generar varias reescrituras y elegir la de menor solapamiento de 4-gramas con el original.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla de evaluación propia sobre 13 textos de distintos géneros, con contexto de 14.336 tokens y muestreo con `min_p=0.08`, `top_p=1.0`, `top_k=-1`. La información disponible solo incluye la primera fila (texto original de entrada); el resto de la tabla está truncada en la model card recibida.
+El autor publica una comparativa de cuatro generaciones sobre 13 textos de referencia, con contexto 14336 y `top_p=1.0`, `top_k=-1`, `repetition_penalty=1.0`. La tabla está truncada en la información disponible; solo se muestran las filas de la entrada original y parte de la fila `rewri`.
 
-| Modelo / condición | JEV medio (menor es mejor) | Frases residuales ≥0,20 | Frases residuales ≥0,35 | Coincidencia 4-gramas | Ratio de longitud |
-|---|---|---|---|---|---|
-| Texto AIGC original de entrada | 0,1692 | 173 | 92 | 1,000 | 1,000 |
-| rewrite4-flash v18 (resultados completos) | no disponible (tabla truncada) | no disponible | no disponible | no disponible | no disponible |
+| Modelo / entrada | JEV medio ↓ | Frases residuales ≥0.20 ↓ | Frases residuales ≥0.35 ↓ | Solapamiento 4-gramas | Ratio de longitud | Cierre normal | `\n\n` puro | `<MagicStatus>` preservado |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Entrada AIGC original | 0.1692 | 173 | 92 | 1.000 | 1.000 | — | — | — |
+| `rewrite4-flash` (fila truncada) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor indica que la cuantización NVFP4 no se ha reevaluado con la batería offline completa, aunque afirma que el modelo base en FP8 se comportó de forma estable en una prueba ciega de 13 textos × 3 semillas.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 20,9 GB en disco (pesos NVFP4; el autor indica 46,9 GB / 43,66 GiB para el conjunto completo de pesos en su model card, discrepancia no resuelta en la información).
-- La cuantización NVFP4 requiere GPUs con soporte de FP4 nativo: Blackwell (B200, RTX 5090) o, en su defecto, kernels compatibles en vLLM/SGLang sobre Hopper con degradación.
-- Para el GGUF Q4_K_M alternativo (~31 GB) el autor indica que se puede ejecutar en GPUs de 24 GB mediante `-ot` (offload de tensores) en llama.cpp.
-- Opciones de despliegue: vLLM y SGLang para NVFP4; llama.cpp para el GGUF Q4_K_M.
-- Throughput declarado por el autor: más de 1.200 tok/s en generación de cadenas de pensamiento largas con múltiples peticiones concurrentes en una sola GPU.
-- VRAM estimada para inferencia en BF16 (modelo base sin cuantizar): no disponible en la información proporcionada.
+- VRAM estimada: los pesos NVFP4 ocupan ~43,7 GiB, por lo que se necesita al menos una GPU de 48 GB (A6000, L40S, A100 80GB, H100) para cargar el modelo completo en una sola tarjeta. La variante GGUF Q4_K_M (~31 GiB) permite despliegue con offload parcial (`-ot`) en GPUs de 24 GB.
+- GPUs recomendadas: A100 80GB, H100, L40S o A6000 para NVFP4 en vLLM/SGLang; RTX 4090/3090 (24 GB) solo con la variante GGUF Q4_K_M y descarga de capas a CPU/RAM.
+- Despliegue: vLLM y SGLang para NVFP4; `llama.cpp` para GGUF. No se menciona soporte de Ollama ni TGI en la información disponible.
+- Throughput: el autor reporta más de 1200 tok/s con concurrencia en una sola GPU para cadenas de pensamiento largas, gracias a los 3B activos y a la decodificación especulativa MTP `k=2`. No se proporcionan cifras de latencia por petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| rewrite4-flash-early-nvfp4 | 35B (MoE) | 3B | no disponible | Apache 2.0 | Reescritura de ficción en chino |
-| rewrite4-medium (versión previa del mismo autor) | 27B (denso) | 27B | no disponible | Apache 2.0 | Reescritura de ficción en chino, dataset v15 |
-| Qwen4-35B-A3B (modelo base) | 35B (MoE) | 3B | no disponible | no disponible | Modelo generalista multimodal |
-| Alternativas especializadas en reescritura de ficción china | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `rewrite4-flash-early-nvfp4` (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face | Checkpoint SFT previo a RL, cuantización NVFP4 |
+| `rewrite4-medium` (autor) | 27B densos | no disponible | Apache 2.0 | Hugging Face | Generación anterior (`v15`), 2,5–4× más lento según el autor |
+| `Qwen/Qwen4-35B-A3B` | 35B / 3B activos | no disponible | Apache 2.0 | Hugging Face | Modelo base generalista del que deriva |
+| `rewrite4-flash-early-q4km` (autor) | 35B / 3B activos | no disponible | Apache 2.0 | Hugging Face | Misma versión en GGUF Q4_K_M, ~31 GiB |
 
-El autor declara que `rewrite4-flash` es entre 2,5 y 4 veces más rápido que `rewrite4-medium` (27B denso), gracias a la arquitectura MoE con 3B activos y a la decodificación especulativa MTP nativa.
+No se dispone de datos de rendimiento comparativo con modelos de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio de SFT, no la versión final: el autor advierte explícitamente que puede contener comportamientos no pulidos que el RL posterior corregirá.
-- Solo soporta chino; no se ha validado su comportamiento en otros idiomas.
-- No es un modelo generativo generalista: usarlo para crear o continuar texto en lugar de reescribir probablemente produzca resultados pobres.
-- El autor no ha vuelto a ejecutar la batería completa de evaluaciones sobre el paquete cuantizado NVFP4; los resultados de referencia provienen del modelo en FP8.
-- Riesgo de alucinación en la fase de diagnóstico interno (puede identificar mal personajes o género gramatical en textos ambiguos), lo que afectaría a la reescritura.
-- La model card incluye capacidades NSFW declaradas; su uso en producción requiere moderación adicional según el contexto de despliegue.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `Qwen4-35B-A3B` puede tener condiciones propias que conviene verificar.
-- El tag `image-text-to-text` aparece en los metadatos pero la model card no documenta entrada multimodal; no debe asumirse soporte de imagen.
-- El autor declara que el modelo es solo para investigación y pide no usarlo para generación ilegal.
+- Es un checkpoint intermedio de SFT, no la versión final; el autor advierte de que el RL (GRM pairwise + BRPO) está pendiente.
+- Solo soporta chino; no hay declaración de capacidades multilingües.
+- No es un modelo de creación ni de continuación: usarlo para generar tramas nuevas o continuar historias no es su propósito.
+- El autor indica que el modelo es solo para investigación y pide no usarlo para generación ilegal; la licencia Apache 2.0 no restringe el uso comercial, pero la model card incluye esa advertencia.
+- Riesgo de alucinación en hechos y personajes si la instrucción no está bien construida; el autor recomienda usar `min_p` y evitar `top_p`/`top_k`, que según sus pruebas inducen errores gramaticales y sustituciones forzadas.
+- La cuantización NVFP4 no se ha reevaluado con la batería offline completa; el rendimiento en esta precisión puede diferir del modelo en FP8/BF16.
+- La tabla de benchmarks publicada está incompleta en la información disponible.
+- No se documentan salvaguardas específicas frente a contenido sensible (el autor menciona "NSFW" como capacidad, lo que puede ser problemático en despliegues de producción).
+- El tamaño de 46,9 GB y la dependencia de NVFP4 limitan el despliegue a GPUs de gama alta; en GPUs de 24 GB solo es viable la variante GGUF con offload.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/beileng/rewrite4-flash-early-nvfp4
-- Colección de checkpoints tempranos de rewrite4-flash: https://huggingface.co/collections/beileng/rewrite4-flash-6b1d6649badee1f4161b53bb
-- Colección principal rewrite4: https://huggingface.co/collections/beileng/rewrite4-6b12da71701a893f6d11a983
-- Versión GGUF Q4_K_M: https://huggingface.co/beileng/rewrite4-flash-early-q4km
+- Variante GGUF Q4_K_M: https://huggingface.co/beileng/rewrite4-flash-early-q4km
+- Colección de checkpoints tempranos: https://huggingface.co/collections/beileng/rewrite4-flash-6b1d6649badee1f4161b53bb
+- Colección principal `rewrite4`: https://huggingface.co/collections/beileng/rewrite4-6b12da71701a893f6d11a983
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

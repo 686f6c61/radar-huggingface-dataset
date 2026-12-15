@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/mradermacher-Huihui-Qwen3.5-2B-abliterated-loom",
   "created_at": "2026-12-15T05:21:30.000Z",
-  "updated_at": "2026-12-15T05:21:30.000Z",
+  "updated_at": "2026-12-15T14:11:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "loom",
-    "loom-serve",
     "gguf",
     "strix-halo",
     "base_model:mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF",
@@ -22,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

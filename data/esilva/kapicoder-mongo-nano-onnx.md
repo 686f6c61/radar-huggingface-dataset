@@ -2,98 +2,98 @@
 
 ## Resumen
 
-KapiCoder-Mongo-Nano-ONNX es la distribución en formato ONNX del modelo KapiCoder-Mongo-Nano (versión v4b, etiqueta `v0.3.1-preview`), desarrollado por el usuario esilva. Se trata de un modelo de 0,5 mil millones de parámetros especializado en autocompletado de código fill-in-the-middle (FIM) para el editor Kapibara Studio, con especial atención a MongoDB. Deriva de Qwen2.5-Coder-0.5B mediante ajuste fino y posterior conversión y cuantización a ONNX para su uso con `onnxruntime-genai`.
+KapiCoder-Mist-Mongo-ONNX es la conversion a formato ONNX del modelo KapiCoder-Mist-Mongo (version v4b, tag `v0.3.1-preview`), un modelo de lenguaje especializado en autocompletado de codigo MongoDB con soporte de fill-in-the-middle (FIM), desarrollado por el usuario esilva para el editor Kapibara Studio. Deriva de Qwen2.5-Coder-0.5B, sobre el que se ha realizado un fine-tuning especifico para sugerencias de codigo MongoDB dentro de un contrato de contexto de editor (`editor-context-v2`).
 
-El modelo resuelve un problema muy concreto: ofrecer sugerencias de código en el cursor dentro de un editor, con un contrato de contexto específico (`editor-context-v2`) que define la ventana recomendada (4.096 tokens), la salida (64 tokens) y una regla de cierre interno. No está pensado como un modelo de propósito general, sino como un componente de autocompletado integrado en un IDE.
-
-La relevancia actual radica en su enfoque de despliegue en CPU y DirectML: se distribuye en tres variantes autocontenidas (`cpu-int4`, `cpu-int8` y `dml-fp16`), lo que permite ejecución local sin GPU dedicada en muchos casos. Su estado es explícitamente de vista previa experimental y no cualificado para producción. La licencia es Apache 2.0 con aviso de modificación respecto a Qwen.
+El modelo se distribuye en tres variantes ONNX autocontenidas para `onnxruntime-genai`: `cpu-int4`, `cpu-int8` y `dml-fp16` (DirectML para GPU en Windows). Su proposito es ofrecer autocompletado ligero y de baja latencia en el propio editor, con una ventana recomendada de 4.096 tokens y 64 tokens de salida. Es un candidato experimental en estado de preview publico, no cualificado para produccion, y su uso esta pensado para integrarse en el editor Kapibara Studio, que consume los metadatos `kapibarastudio-model.json` y `kapicoder_manifest.json`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), exportado a ONNX para onnxruntime-genai (`model.type=qwen2`) |
-| Parametros totales | 0,5B (heredados de Qwen2.5-Coder-0.5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | `search.max_length` configurado a 8192; ventana recomendada por el contrato: 4096 tokens |
-| Tipos de cuantizacion | INT4 (CPU), INT8 (CPU), FP16 (DirectML) |
-| Idiomas soportados | en, pt |
-| Licencia | Apache 2.0 (con aviso de modificación) |
-| Formato de pesos | ONNX (`model.onnx` con `model.onnx.data` cuando los pesos son externos) |
+| Arquitectura | Transformer Qwen2 (`model.type=qwen2` en onnxruntime-genai), derivado de Qwen2.5-Coder-0.5B |
+| Parametros totales | 0.5B (heredados del modelo base Qwen2.5-Coder-0.5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (`search.max_length` en `genai_config.json`); ventana recomendada de 4.096 tokens y 64 tokens de salida segun el contrato `editor-context-v2` |
+| Tipos de cuantizacion | INT4 (`cpu-int4`), INT8 (`cpu-int8`), FP16 (`dml-fp16`); pesos bf16 en el repositorio safetensors base |
+| Idiomas soportados | Ingles (en) y portugues (pt) |
+| Licencia | Apache License 2.0 |
+| Formato de pesos | ONNX (`model.onnx` y `model.onnx.data` cuando los pesos son externos), mas `genai_config.json`, tokenizer y manifiestos JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen2.5-Coder-0.5B (revisión `8123ea2e9354afb7ffcc6c8641d1b2f5ecf18301`), un transformer decoder-only de la familia Qwen2. Sobre esos pesos se realizó un ajuste fino para autocompletado fill-in-the-middle orientado a MongoDB, según se describe en el repositorio principal. Los detalles de composición del dataset de entrenamiento, número de tokens y uso de RLHF/DPO no están disponibles en la información proporcionada.
+El modelo es un transformer denso de la familia Qwen2, con 0.5B de parametros, base Qwen2.5-Coder-0.5B (revision `8123ea2e9354afb7ffcc6c8641d1b2f5ecf18301`). Sobre esos pesos se realizo un fine-tuning para autocompletado fill-in-the-middle de codigo MongoDB, segun indica el aviso de modificacion del autor. Los pesos finales en bf16 residen en el repositorio `esilva/KapiCoder-Mist-Mongo`; este repositorio contiene unicamente las conversiones a ONNX.
 
-La innovación principal de esta distribución es la conversión a ONNX con `onnxruntime-genai` 0.15.2, generando tres carpetas autocontenidas con su `genai_config.json`, tokenizadores, `kapibarastudio-model.json`, `kapicoder_manifest.json` (con SHA-256 de cada archivo) y `export_manifest.json`. La paridad con los pesos bf16 se midió sobre 420 casos de la suite cursor-in-call con el prompt `editor-context-v2` (300 cortos, 120 largos de hasta 8k tokens), en modo greedy y 64 tokens. Los resultados muestran que las diferencias no fueron estadísticamente significativas (McNemar emparejado), aunque las divergencias a nivel de token crecen en prompts largos. La build DirectML solo se validó en una AMD Radeon RX 7800 XT (16 GB) bajo Windows 11.
+La conversion se realizo con `onnxruntime-genai` 0.15.2 a partir de los pesos safetensors del repositorio principal. Cada variante es una carpeta autocontenida con `model.onnx`, `genai_config.json`, ficheros del tokenizer, `kapibarastudio-model.json` (esquema `kapilab-kapi-model-v1`), `kapicoder_manifest.json` (SHA-256 de cada fichero) y `export_manifest.json`. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card menciona datos sinteticos en la evaluacion interna y un fichero `REPLAY_ATTRIBUTION.md` en el repositorio principal para la atribucion de datos.
 
 ## Capacidades
 
-- Autocompletado de código fill-in-the-middle (FIM) para el editor Kapibara Studio.
-- Generación de texto orientada a sugerencias en el cursor, con regla de cierre interno.
-- Soporte del contrato de contexto `editor-context-v2` (ventana recomendada de 4.096 tokens, salida de 64 tokens).
-- Capacidades multilingües limitadas a inglés y portugués.
-- Ejecución en CPU mediante `onnxruntime-genai` (proveedor `cpu`) y en GPU mediante DirectML (proveedor `dml`).
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Autocompletado de codigo MongoDB con formato fill-in-the-middle (FIM), orientado a sugerencias dentro de un editor.
+- Generacion de texto en ingles y portugues.
+- Funcionamiento bajo el contrato de contexto `editor-context-v2`, que define la ventana recomendada (4.096 tokens), la salida (64 tokens) y la regla de cierre interno de salida.
+- Integracion con la aplicacion Kapibara Studio mediante metadatos `kapibarastudio-model.json` y `kapicoder_manifest.json`.
+- Ejecucion en CPU (variantes INT4 e INT8) y en GPU via DirectML en Windows (variante FP16).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Autocompletado en el editor Kapibara Studio: el modelo está diseñado específicamente para sugerir código en la posición del cursor, consumiendo el contexto del editor según el contrato `editor-context-v2` y devolviendo hasta 64 tokens. Es su caso de uso nativo y principal.
-- Asistencia de escritura de consultas MongoDB: el ajuste fino está orientado a MongoDB, por lo que resulta adecuado para completar filtros, pipelines de agregación y campos de documentos dentro de un editor.
-- Despliegue en equipos sin GPU dedicada: las variantes `cpu-int4` y `cpu-int8` permiten ejecutar el modelo en CPU mediante `onnxruntime-genai`, útil para entornos de desarrollo ligeros o portátiles.
-- Integración en pipelines de desarrollo internos: al ser un paquete ONNX autocontenido con manifiestos de integridad (SHA-256), puede distribuirse y verificarse dentro de herramientas internas que requieran sugerencias de código locales.
-- Aceleración en GPU de consumo con DirectML: la build `dml-fp16` está pensada para ejecutarse en GPUs AMD bajo Windows 11, como la Radeon RX 7800 XT validada, para reducir latencia frente a CPU.
-- Evaluación y experimentación con modelos FIM pequeños: investigadores pueden usar las builds para medir paridad frente a los pesos bf16 en sus propios prompts antes de adoptar una variante, tal como recomienda el autor.
+- Autocompletado en el editor Kapibara Studio: el modelo consume el contexto del editor segun el contrato `editor-context-v2` y sugiere texto de codigo MongoDB en ventanas de hasta 4.096 tokens con salidas de 64 tokens, lo que encaja con la latencia esperada de un autocompletado en linea.
+- Asistencia de escritura de consultas MongoDB en IDE: con soporte FIM, el modelo puede completar consultas, pipelines de agregacion o filtros a partir del prefijo y sufijo del cursor.
+- Despliegue en equipos sin GPU: las variantes `cpu-int4` y `cpu-int8` permiten ejecutar el modelo con `onnxruntime-genai` en CPU, adecuado para portatiles o entornos de desarrollo sin acelerador dedicado.
+- Aceleracion en GPU de consumo en Windows: la variante `dml-fp16` usa DirectML y fue validada en una AMD Radeon RX 7800 XT (16 GB) bajo Windows 11, lo que permite integrarla en estaciones de trabajo con GPU discreta.
+- Generacion de datos sinteticos de codigo MongoDB: el modelo puede emplearse para producir ejemplos de consultas y completar datasets de entrenamiento o evaluacion en dominios de bases de datos documentales.
+- Evaluacion de paridad de cuantizacion: los manifiestos y la suite de 420 casos cursor-in-call permiten comparar el comportamiento de las variantes INT4, INT8 y FP16 frente a los pesos bf16 en pipelines de validacion internos.
+- Integracion en herramientas de autocompletado propias: al ser un paquete ONNX autocontenido con `genai_config.json`, puede embeberse en aplicaciones que usen `onnxruntime-genai` sin depender del ecosistema Python de transformers.
 
 ## Benchmarks y rendimiento
 
-Paridad con los pesos bf16 medida sobre 420 casos de la suite cursor-in-call (`editor-context-v2`, greedy, 64 tokens):
+Paridad medida frente a los pesos bf16 en 420 casos de la suite cursor-in-call con el prompt `editor-context-v2` (300 cortos y 120 largos de hasta 8k tokens), decodificacion greedy y 64 tokens:
 
-| Carpeta | Build | Tokens greedy idénticos a bf16 | Sufijo consistente bf16 / ONNX | Campo fundamentado bf16 / ONNX |
+| Carpeta | Build | Tokens greedy identicos a bf16 | Sufijo consistente bf16 / ONNX | Campo fundamentado bf16 / ONNX |
 |---|---|---:|---|---|
-| `cpu-int4/` | INT4, CPU | 63,3% | 94,5% / 94,3% | 86,9% / 86,7% |
-| `cpu-int8/` | INT8, CPU | 88,6% | 94,5% / 94,8% | 86,9% / 87,3% |
-| `dml-fp16/` | FP16, DirectML | 90,5% | 94,5% / 94,5% | 86,9% / 86,9% |
+| `cpu-int4/` | INT4, CPU (`cpu` provider) | 63.3% | 94.5% / 94.3% | 86.9% / 86.7% |
+| `cpu-int8/` | INT8, CPU | 88.6% | 94.5% / 94.8% | 86.9% / 87.3% |
+| `dml-fp16/` | FP16, DirectML (`dml` provider) | 90.5% | 94.5% / 94.5% | 86.9% / 86.9% |
 
-Evaluación interna sobre datos sintéticos. Las diferencias en estas métricas no fueron estadísticamente significativas (McNemar emparejado). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Segun el autor, ninguna de las diferencias en estas metricas fue estadisticamente significativa (McNemar emparejado), y las diferencias a nivel de token crecen en prompts largos. La evaluacion es interna y sobre datos sinteticos. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Para un modelo de 0,5B, las builds INT4 e INT8 están pensadas para CPU; la build FP16 DirectML requiere una GPU compatible con DirectML.
-- GPU recomendadas: la build DirectML se validó únicamente en AMD Radeon RX 7800 XT (16 GB) bajo Windows 11.
-- GPU de consumo: sí, la variante `dml-fp16` está orientada a GPUs de consumo con soporte DirectML; las variantes CPU no requieren GPU.
-- Opciones de despliegue: `onnxruntime-genai` 0.15.2 con proveedor `cpu` o `dml`. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI).
-- Latencia y throughput: no medidos para esta release; la latencia depende del host. La selección de GPU en DirectML se realiza mediante la preferencia gráfica de Windows del proceso anfitrión, no mediante `device_id`.
+- VRAM estimada: no disponible de forma explicita; con 0.5B de parametros, la variante FP16 ocupa del orden de 1 GB de pesos y las variantes INT8/INT4 bastante menos, aunque el autor no publica cifras.
+- GPU recomendadas: la variante `dml-fp16` fue validada unicamente en una AMD Radeon RX 7800 XT (16 GB) bajo Windows 11; no se documentan pruebas en NVIDIA ni en otras GPU.
+- GPU de consumo: si, el modelo cabe en GPU de consumo; la validacion se limita a la RX 7800 XT mencionada.
+- Opciones de despliegue: `onnxruntime-genai` 0.15.2 con proveedor `cpu` (variantes INT4 e INT8) o proveedor `dml` (variante FP16). No se documenta soporte con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se midieron para esta release; el autor indica que la latencia depende del host y que la latencia de DirectML no se midio.
+- Nota de DirectML: en equipos con GPU integrada y discreta, `device_id` no cambio el adaptador en las pruebas del autor; es la preferencia grafica del proceso anfitrion en Windows la que determina el adaptador, por lo que hay que fijarla en "Alto rendimiento".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KapiCoder-Mongo-Nano-ONNX | 0,5B | 8192 (`search.max_length`), ventana recomendada 4096 | ONNX | Apache 2.0 | Vista previa experimental |
-| Qwen2.5-Coder-0.5B (base) | 0,5B | no disponible en la información | safetensors | Apache 2.0 | Modelo base publicado por Qwen |
-| KapiCoder-Mongo-Nano (safetensors) | 0,5B | no disponible en la información | safetensors | Apache 2.0 | Repositorio principal del ajuste |
+| KapiCoder-Mist-Mongo-ONNX | 0.5B | 8.192 (recomendado 4.096) | Autocompletado MongoDB FIM, ONNX | Apache-2.0 | Hugging Face, preview experimental |
+| Qwen2.5-Coder-0.5B | 0.5B | No disponible en la informacion | Codigo general, base del modelo | Apache-2.0 | Hugging Face, ampliamente disponible |
+| KapiCoder-Mist-Mongo (safetensors) | 0.5B | No disponible en la informacion | Autocompletado MongoDB FIM, bf16 | Apache-2.0 | Hugging Face, preview experimental |
 
-No se dispone de datos de rendimiento comparables de terceros en la información proporcionada.
+La comparativa se limita al modelo base y al repositorio safetensors del que deriva; no se dispone de datos de otros modelos especializados en autocompletado MongoDB en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado explícito de vista previa experimental y no cualificado para producción.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: el modelo solo sugiere texto y nunca ejecuta nada; deben validarse los nombres de campo antes de ejecutar una sugerencia.
-- Limitaciones de idioma: solo inglés y portugués.
-- Restricciones de licencia: Apache 2.0 con aviso de modificación; no es un producto de Alibaba Cloud ni del equipo Qwen y no está respaldado por ellos.
-- Las builds cuantizadas y convertidas pueden diferir de los pesos bf16; se recomienda medir sobre los propios prompts antes de confiar en una variante.
-- Editores sin soporte de `editor-context-v2` rechazan estos paquetes; en ese caso debe usarse la etiqueta `v0.1.0-preview`.
-- Requisito de integración EOS en GenAI 0.15.2: EOS puede finalizar la generación sin añadir un token; el IDE debe comprobar el crecimiento de `GetSequence(0)` tras `GenerateNextToken`, no solo `IsDone()`.
-- En DirectML, `device_id` no cambió el adaptador en las pruebas del autor; es la preferencia gráfica de Windows del proceso anfitrión la que determina la GPU.
-- La latencia de DirectML no se midió para esta release.
+- Estado experimental: preview publico no cualificado; el autor advierte que la version comercial no implica cualificacion de hardware ni de calidad.
+- Las builds cuantizadas y convertidas pueden diferir de los pesos bf16; hay que medir sobre prompts propios antes de confiar en una variante.
+- La variante INT4 muestra solo un 63.3% de tokens greedy identicos a bf16, con diferencias que crecen en prompts largos.
+- Requisito de integracion EOS en GenAI 0.15.2: EOS puede finalizar la generacion sin anadir token; el IDE solo debe consumir un token cuando `GetSequence(0)` crece tras `GenerateNextToken`, no basta con comprobar `IsDone()`.
+- Los editores sin soporte de `editor-context-v2` rechazan estos paquetes; para ellos hay que usar la tag `v0.1.0-preview`.
+- El modelo solo sugiere texto y nunca ejecuta nada; hay que validar los nombres de campo antes de ejecutar una sugerencia.
+- Riesgo de alucinacion en nombres de campos, operadores o sintaxis MongoDB no presentes en el contexto; no se documentan sesgos especificos.
+- Soporte linguistico limitado a ingles y portugues; no se documenta comportamiento en castellano.
+- En DirectML, la seleccion de GPU depende de la preferencia grafica del proceso en Windows y puede ejecutarse en la GPU integrada si no se configura.
+- La licencia Apache-2.0 permite uso comercial, pero el aviso de modificacion indica que el modelo deriva de Qwen2.5-Coder-0.5B y no esta respaldado por Alibaba Cloud ni por el equipo Qwen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/esilva/KapiCoder-Mongo-Nano-ONNX
-- Modelo base (safetensors): https://huggingface.co/esilva/KapiCoder-Mongo-Nano
-- Etiqueta `v0.3.0-preview`: https://huggingface.co/esilva/KapiCoder-Mongo-Nano-ONNX/tree/v0.3.0-preview
-- Etiqueta `v0.2.0-preview`: https://huggingface.co/esilva/KapiCoder-Mongo-Nano-ONNX/tree/v0.2.0-preview
-- Etiqueta `v0.1.0-preview`: https://huggingface.co/esilva/KapiCoder-Mongo-Nano-ONNX/tree/v0.1.0-preview
-- Paper de Qwen2.5-Coder (Hui et al.): https://arxiv.org/abs/2409.12186
-- Qwen2.5-Coder-0.5B en Hugging Face: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B
+- Repositorio Hugging Face: https://huggingface.co/esilva/KapiCoder-Mist-Mongo-ONNX
+- Repositorio base (safetensors): https://huggingface.co/esilva/KapiCoder-Mist-Mongo
+- Tag v0.3.0-preview (solo CPU): https://huggingface.co/esilva/KapiCoder-Mist-Mongo-ONNX/tree/v0.3.0-preview
+- Tag v0.2.0-preview (v4 con DirectML): https://huggingface.co/esilva/KapiCoder-Mist-Mongo-ONNX/tree/v0.2.0-preview
+- Tag v0.1.0-preview (v3, `editor-context-v1`): https://huggingface.co/esilva/KapiCoder-Mist-Mongo-ONNX/tree/v0.1.0-preview
+- Paper de Qwen2.5-Coder: arXiv:2409.12186 (Hui et al.)
+- Modelo base Qwen2.5-Coder-0.5B: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B (revision `8123ea2e9354afb7ffcc6c8641d1b2f5ecf18301`)

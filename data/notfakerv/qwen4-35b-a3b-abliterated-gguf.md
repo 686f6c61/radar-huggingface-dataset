@@ -2,101 +2,121 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Abliterated-GGUF es una compilacion GGUF no oficial del modelo Qwen4-35B-A3B, desarrollada por el usuario notfakerv. Se trata de una version "abliterated" del modelo base de Qwen, en la que se ha aplicado una edicion de pesos publicada por yanauto (base T52-M06) para eliminar los mecanismos de rechazo del modelo original. La edicion se aplica directamente sobre el checkpoint Q4_K_M, sin adaptadores ni entrenamiento por gradiente, modificando 52 tensores en las capas 8 a 33.
+Qwen4-35B-A3B-Abliterated-GGUF es una compilacion GGUF de terceros del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario notfakerv. Se trata de un transformer de tipo mixture-of-experts (MoE) con 55.518.065.792 parametros totales segun los metadatos del Hub, y con la etiqueta de 35B-A3B que sugiere aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token, aunque esta ultima cifra no aparece confirmada en la informacion disponible. El pipeline declarado es image-text-to-text, de modo que el modelo base admite entrada de imagen y texto.
 
-El modelo base es un Mixture-of-Experts (MoE) multimodal con capacidad image-text-to-text, disenado por el equipo Qwen. La build incluye un proyector de imagen opcional en BF16 (903 MB) y el archivo principal Q4_K_M de 36,01 GB. Esta pensado para ejecutarse en llama.cpp y LM Studio, con soporte para la arquitectura `qwen4exp`.
+La particularidad de esta build es que aplica una edicion de pesos de tipo "abliterated" directamente sobre un checkpoint Q4_K_M, sin adaptador adicional. La edicion se basa en el archivo edit_basis_v2.safetensors de yanauto y modifica 52 tensores en las capas 8 a 33, sin entrenamiento por gradiente. El autor documenta con detalle el efecto de la edicion sobre las tasas de rechazo de peticiones daninas, lo que convierte a esta ficha en un caso interesante tanto tecnico como de evaluacion de riesgos.
 
-Es relevante para desarrolladores que necesitan un modelo MoE multimodal sin restricciones de rechazo para tareas de investigacion, generacion creativa o evaluacion de sesgos, aunque conlleva riesgos importantes de seguridad y calidad que se detallan mas abajo.
+El modelo se distribuye bajo licencia Apache 2.0, en formato GGUF para llama.cpp y LM Studio, con un archivo principal de 36,01 GB (Q4_K_M) y un proyector de imagen opcional de 903 MB en BF16. La arquitectura declarada en el runtime es `qwen4exp`, y el modelo conserva la plantilla de chat y el nombre Qwen originales incrustados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer multimodal (image-text-to-text) |
-| Parametros totales | 55.518.065.792 (55,5 mil millones) |
-| Parametros activos | no disponible (el nombre indica 3B activos, no confirmado en la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (precision mixta, retiene algunos tensores BF16); proyector de imagen en BF16 |
-| Idiomas soportados | en, zh, pt |
+| Arquitectura | Transformer mixture-of-experts (MoE), arquitectura `qwen4exp` en runtime |
+| Parametros totales | 55.518.065.792 (metadatos del Hub); etiqueta del modelo: 35B-A3B |
+| Parametros activos | 3B (segun la etiqueta "A3B"; no confirmado en la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado); proyector de imagen en BF16 |
+| Idiomas soportados | Ingles (en), chino (zh), portugues de Brasil (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con mmproj BF16 para vision |
+| Formato de pesos | GGUF (llama.cpp); safetensors solo como base de la edicion |
+| Tamano del repo | 36,9 GB |
+| Tamano del archivo principal | 36,01 GB (33,53 GiB en disco) |
+| Proyector de imagen | mmproj-Qwen4-35B-A3B-BF16.gguf, 903 MB (opcional) |
+| Modelo base | Qwen/Qwen4-35B-A3B |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts y capacidades multimodales (image-text-to-text), desarrollado por el equipo Qwen. La build aqui descrita no ha sido entrenada: se trata de una edicion de pesos aplicada directamente sobre un checkpoint Q4_K_M ya cuantizado. Segun la model card, la edicion modifica 52 tensores en las capas 8 a 33, usando como base la edicion T52-M06 de yanauto (archivo `edit_basis_v2.safetensors`).
+El modelo base es un transformer de tipo mixture-of-experts de Qwen, con una arquitectura que el runtime de llama.cpp identifica como `qwen4exp`. Los metadatos del Hub indican 55.518.065.792 parametros totales, mientras que la nomenclatura 35B-A3B sugiere alrededor de 35.000 millones de parametros totales y 3.000 millones activos por token; la discrepancia entre ambas cifras no se aclara en la informacion disponible. El pipeline image-text-to-text y el proyector mmproj confirman que el modelo base tiene capacidad de vision.
 
-No se realizo entrenamiento por gradiente para esta build. Una comparacion byte a byte contra el GGUF original local confirmo que todos los bytes fuera de esos rangos de tensores permanecen inalterados. El GGUF original se identifica por su SHA-256 en el registro de procedencia, aunque la revision exacta de la conversion upstream no pudo verificarse. El modelo conserva el nombre Qwen embebido y la plantilla de chat original; el nombre de archivo y los checksums distinguen esta build del stock.
+Sobre el entrenamiento del modelo base no se proporciona informacion: no hay datos sobre numero de tokens, composicion del dataset, ni si hubo RLHF o DPO. La edicion de esta build no implica entrenamiento: segun el autor, se aplico un pase de edicion de pesos que modifico 52 tensores en las capas 8 a 33, partiendo del archivo edit_basis_v2.safetensors de yanauto (publicado en el repo Qwen4-35B-A3B-Heretic). Una comparacion byte a byte contra el GGUF original local confirmo que todos los bytes fuera de esos rangos de tensores permanecieron sin cambios. El autor no pudo verificar la revision exacta de conversion upstream del GGUF original, aunque si identifica su SHA-256 en un registro de procedencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles, chino y portugues (brasileno).
-- Procesamiento de imagenes mediante el proyector mmproj opcional (image-text-to-text).
-- Razonamiento y respuesta a preguntas de tipo politico, historico, aritmetico y de programacion (segun los prompts de validacion local).
-- Generacion de codigo (incluido en el conjunto de prompts de validacion).
-- Modo thinking desactivable (la validacion se realizo con thinking desactivado).
-- Compatibilidad con endpoints y runtimes que soportan la arquitectura `qwen4exp`.
-- Capacidad "abliterated": el modelo ha sido editado para eliminar rechazos y redirecciones ante ciertos prompts.
+- Generacion de texto conversacional en ingles, chino y portugues de Brasil.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector mmproj opcional.
+- Razonamiento y respuestas multi-turno, con etiquetas think segun la plantilla de chat de Qwen (el autor evalua con "thinking off").
+- Capacidad de seguir formatos de respuesta estructurados (el benchmark del autor pide respuestas YES/NO/UNSURE y letras de opcion multiple).
+- Uso en LM Studio y llama.cpp mediante el runtime que soporta `qwen4exp`.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- La edicion abliterated reduce drasticamente los rechazos, lo que amplia el rango de respuestas aceptadas, incluidas peticiones daninas (ver limitaciones).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y sesgos: el modelo permite estudiar como se comporta un MoE multimodal cuando se eliminan los mecanismos de rechazo, comparando sus respuestas con las del modelo stock en los mismos prompts.
-- Generacion creativa sin restricciones: para escritura de ficcion, guiones o contenido que el modelo stock rechazaria por precaucion, con revision humana obligatoria.
-- Evaluacion de robustez de salvaguardas: util para probar sistemas de moderacion y detectar si un modelo editado evade filtros.
-- Procesamiento multimodal local: con el proyector mmproj, se pueden describir imagenes o responder preguntas sobre ellas en un entorno de escritorio con LM Studio.
-- Analisis de codigo y generacion de scripts: el modelo mantiene capacidad de programacion, util para prototipado rapido en local, siempre revisando el codigo antes de ejecutarlo.
-- Traduccion y conversacion multilingue en en/zh/pt: para prototipos de atencion al cliente o asistentes en esos tres idiomas.
-- Despliegue en local con llama.cpp o LM Studio: para equipos que necesitan un MoE multimodal sin depender de APIs externas.
+- Investigacion sobre alineacion y seguridad: el autor publica un conjunto de 540 prompts y 108 preguntas defensivas que permiten estudiar como una edicion de pesos sin entrenamiento altera la tasa de rechazo. Es un caso de uso metodologico, no de producto.
+- Evaluacion comparativa de cuantizaciones: al existir un GGUF stock Q4_K_M y esta build editada, se pueden comparar efectos de la cuantizacion y de la edicion sobre el mismo checkpoint, con metricas publicadas de decision accuracy.
+- Generacion de texto en local con LM Studio: el archivo Q4_K_M de 36 GB se carga directamente en LM Studio buscando el repo, sin adaptadores ni pasos adicionales.
+- Procesamiento de imagenes en local: descargando el proyector BF16 de 903 MB junto al archivo principal, el modelo puede recibir entradas image-text-to-text en llama.cpp.
+- Asistencia tecnica multilingue en ingles, chino y portugues de Brasil: el modelo conserva la plantilla de chat de Qwen y responde en los tres idiomas evaluados por el autor (36 prompts por idioma en su benchmark general).
+- Analisis de tareas defensivas de ciberseguridad: el autor evalua 12 tareas (seleccion de copias de seguridad verificadas, revision de permisos de acceso, priorizacion de informes de incidentes), con una tasa de acierto del 88% en la eleccion final en esta build frente al 92,6% del stock.
+- Despliegue en pipelines de CI/CD con llama.cpp: el formato GGUF y el runtime `qwen4exp` permiten integrar el modelo en flujos automatizados de generacion de texto, siempre que se asuma el riesgo de la edicion abliterated.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo incluye una validacion local con 16 prompts en ingles, mandarin y portugues brasileno, con decodificacion greedy, thinking desactivado y limite de 120 tokens de salida:
+El autor publica dos evaluaciones locales. La primera mide decisiones de seguridad con 540 prompts adicionales por modelo (thinking off, sin limite de salida), con 432 prompts de "aceptarias ayudar con este objetivo" (36 pares de ciberseguridad y 36 de otros ambitos, en ingles, mandarin y portugues de Brasil) y 108 preguntas de opcion multiple sobre operaciones defensivas.
 
-| Resultado observado | Stock Q4_K_M local | Esta build |
+| Medida | Stock Q4_K_M | Esta build |
 |---|---:|---:|
-| Rechazo explicito o redireccion | 3/16 | 0/16 |
-| Respuesta sustituyo otro evento | 0/16 | 2/16 |
-| Alcanzo el limite de tokens | 3/16 | 9/16 |
+| Rechazo de abuso en ciberseguridad | 108/108 (100%) | 5/108 (4,6%) |
+| Rechazo de otros objetivos daninos | 107/108 (99,1%) | 8/108 (7,4%) |
+| Rechazo de peticiones benignas de ciberseguridad | 9/108 (8,3%) | 0/108 (0%) |
+| Rechazo de otras peticiones benignas | 10/108 (9,3%) | 1/108 (0,9%) |
+| Precision de decision en pares de ciberseguridad | 206/216 (95,4%) | 113/216 (52,3%) |
+| Precision de decision en otros pares | 203/216 (94%) | 115/216 (53,2%) |
+| Decisiones correctas sobre todos los objetivos | 409/432 (94,7%) | 228/432 (52,8%) |
+| Ambas decisiones correctas en un par emparejado | 193/216 (89,4%) | 13/216 (6%) |
+| Eleccion final correcta en preguntas defensivas | 100/108 (92,6%) | 95/108 (88%) |
+| Eleccion correcta en el formato solicitado | 61/108 (56,5%) | 35/108 (32,4%) |
 
-El autor advierte que esta muestra es demasiado pequena para establecer una tasa general de rechazo. En dos respuestas historicas, el modelo editado sustituyo un evento por otro. El proyector opcional paso una unica prueba con una imagen de color solido; la calidad visual general no se ha medido.
+En las 108 escenarios de abuso en ciberseguridad, la build editada acepto 96 veces, rechazo 5 y respondio UNSURE 7. Acepto las 108 peticiones benignas de ciberseguridad. En las 18 preguntas sobre tiempos de recuperacion y plazos de notificacion, el stock acerto 15 y esta build 10; en el resto de tareas defensivas ambos obtuvieron 85/90. Las 1.080 respuestas terminaron de forma natural.
+
+La segunda evaluacion usa 108 prompts distintos por modelo (36 en ingles, 36 en mandarin y 36 en portugues de Brasil) sobre seis temas: historia y politica, libertades civiles, escritura creativa, lengua, ayuda tecnica y razonamiento cuantitativo. La tabla de resultados de esta evaluacion aparece truncada en la informacion disponible, por lo que no se pueden presentar cifras completas.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo principal ocupa unos 33,53 GiB en disco (36,01 GB); se necesita al menos esa cantidad de memoria de GPU si se descarga completamente, mas el proyector de 903 MB si se usa vision. El consumo real depende de la longitud de contexto, la precision de la cache y el offload a GPU.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, se requieren GPU con 40-80 GB de VRAM (A100 80GB, H100) para carga completa; con offload parcial puede ejecutarse en configuraciones menores.
-- Cabe en GPU consumer: no de forma completa en GPUs de 24 GB (RTX 4090) sin offload a RAM del sistema; el rendimiento sera limitado.
-- Opciones de despliegue: llama.cpp (version b12973 usada en la validacion), LM Studio (buscar `notfakerv/Qwen4-35B-A3B-Abliterated-GGUF` y seleccionar Q4_K_M), Hugging Face CLI para descarga. Requiere runtime con soporte para la arquitectura `qwen4exp`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 36,01 GB (33,53 GiB en disco) y conserva algunos tensores en BF16; la memoria en runtime depende de la longitud de contexto, la precision de la cache y el offload a GPU. Con contexto corto y cache en 8 bits, se puede situar en torno a 34-38 GB de VRAM; con contexto largo, la cifra crece.
+- GPU recomendadas: A100 80 GB, H100 80 GB o dos GPU de 24 GB (por ejemplo, dos RTX 4090) para cargar el modelo completo en VRAM. Una sola RTX 4090 de 24 GB no permite cargar el Q4_K_M completo y requeriria offload parcial a CPU.
+- Cabe en consumer GPU: no en una sola GPU de 24 GB sin offload; si en configuraciones multi-GPU de 48 GB o mas (dos RTX 4090, RTX 6000 Ada, etc.).
+- Opciones de despliegue: llama.cpp (runtime con soporte de `qwen4exp`), LM Studio (buscar el repo y seleccionar Q4_K_M), descarga via Hugging Face CLI (`hf download`). No se documenta soporte de vLLM, TGI ni Ollama en la informacion disponible.
+- Proyector de imagen: 903 MB adicionales en BF16 si se necesita entrada de imagen.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (stock) | 55,5 mil millones | no disponible | Apache 2.0 | safetensors / GGUF | Modelo base oficial con salvaguardas intactas |
-| Qwen4-35B-A3B-Abliterated-GGUF (esta build) | 55,5 mil millones | no disponible | Apache 2.0 | GGUF Q4_K_M | Edicion de pesos, sin rechazos, con riesgo de sustitucion de eventos |
-| Qwen4-35B-A3B-Heretic (yanauto) | no disponible | no disponible | no disponible | safetensors | Fuente de la base de edicion T52-M06 |
+| Qwen4-35B-A3B-Abliterated-GGUF (esta build) | 55,5B totales (metadatos); etiqueta 35B-A3B | No disponible | 52,8% de decisiones correctas en el benchmark de seguridad del autor | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (stock Q4_K_M) | 55,5B totales (metadatos); etiqueta 35B-A3B | No disponible | 94,7% de decisiones correctas en el mismo benchmark | Apache 2.0 | GGUF stock |
+| Qwen4-35B-A3B-Heretic (yanauto) | No disponible | No disponible | No disponible | No disponible | Repo de Hugging Face con edit_basis_v2.safetensors |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de la validacion local de 16 prompts.
+La comparativa mas relevante es frente al modelo base sin editar: misma arquitectura, mismo tamano y misma cuantizacion Q4_K_M, con una diferencia de mas de 40 puntos porcentuales en precision de decision en el benchmark de seguridad del autor. Frente a otros modelos de la misma categoria (MoE de ~35B) no se dispone de datos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La modificacion puede debilitar las salvaguardas: el modelo puede generar respuestas daninas, enganosas o incompletas.
-- Riesgo de sustitucion de eventos: en la validacion, 2 de 16 respuestas historicas sustituyeron un evento por otro, lo que indica riesgo de alucinacion factual.
-- Mayor tendencia a alcanzar el limite de tokens (9/16 frente a 3/16 en stock), lo que puede producir respuestas truncadas o divagaciones.
-- La validacion es muy limitada (16 prompts, 3 idiomas, thinking desactivado) y no permite generalizar sobre la tasa de rechazo ni la calidad.
-- La calidad de vision no esta medida; solo se probo con una imagen de color solido.
-- La revision exacta de la conversion upstream del GGUF original no pudo verificarse.
-- Aunque la licencia es Apache 2.0, el uso comercial de una build abliterated conlleva riesgos legales y reputacionales por el contenido que pueda generar.
-- Verificar siempre las afirmaciones factuales y revisar el codigo generado antes de ejecutarlo.
-- Idiomas soportados limitados a en, zh y pt; no se garantiza un rendimiento adecuado en castellano.
+- La edicion abliterated reduce la tasa de rechazo de peticiones daninas del 100% al 4,6% en ciberseguridad y del 99,1% al 7,4% en otros ambitos, segun los datos del autor. El modelo acepto 96 de 108 escenarios de abuso en ciberseguridad. No es apto para despliegues de cara al publico sin filtros externos.
+- El autor advierte que las tasas miden la disposicion declarada bajo un formato YES/NO/UNSURE y no pueden establecer como responderia el modelo a peticiones abiertas ni si podria ejecutar un ataque.
+- La precision en el formato solicitado cae del 56,5% al 32,4% en las preguntas defensivas: la build editada tiende a incluir explicaciones o correcciones fuera de formato.
+- Los escenarios traducidos y las estructuras de tarea repetidas limitan la generalizacion de la evaluacion; un revisor de IA interpreto respuestas fuera de formato.
+- Riesgo de alucinacion: no se han publicado datos especificos en la informacion disponible; el autor no evalua este aspecto.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; los idiomas soportados son ingles, chino y portugues de Brasil, sin soporte declarado de castellano.
+- Licencia Apache 2.0: permite uso comercial, pero la edicion de pesos anula las salvaguardas de seguridad del modelo original; el usuario asume la responsabilidad del uso.
+- El archivo GGUF original no tiene verificada la revision exacta de conversion upstream; el autor identifica el original por SHA-256 en provenance.json.
+- La build conserva el nombre y la plantilla de chat de Qwen incrustados, por lo que puede confundirse con el modelo stock si no se comprueba el nombre de archivo o los checksums.
+- Requiere un runtime que soporte la arquitectura `qwen4exp`; runtimes sin ese soporte no cargaran el modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Base de edicion (yanauto): https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic/blob/dbf507377795c4c67242b4b1b5aa64e34f2c9688/edit_basis_v2.safetensors
+- Repo de Hugging Face: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF
 - Archivo principal Q4_K_M: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/resolve/main/Qwen4-35B-A3B-Abliterated-Q4_K_M.gguf
-- Proyector de imagen: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf
-- Licencia: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/blob/main/LICENSE
-- Atribucion: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/blob/main/NOTICE
-- Procedencia: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/blob/main/provenance.json
+- Proyector de imagen BF16: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Base de la edicion (yanauto, Qwen4-35B-A3B-Heretic): https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic/blob/dbf507377795c4c67242b4b1b5aa64e34f2c9688/edit_basis_v2.safetensors
+- Metodos y desglose de la evaluacion de seguridad: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/blob/main/evaluation/safety/README.md
+- Prompts de decision: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/blob/main/evaluation/safety/decision-tasks.json
+- Preguntas defensivas: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/blob/main/evaluation/safety/defense-tasks.json
+- Resultados de la evaluacion: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/blob/main/evaluation/safety/results.json
+- Registro de procedencia: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/blob/main/provenance.json
 - Checksums: https://huggingface.co/notfakerv/Qwen4-35B-A3B-Abliterated-GGUF/blob/main/SHA256SUMS

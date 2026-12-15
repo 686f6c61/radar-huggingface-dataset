@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "Bond789/kerasops-qwen3.5-4b",
+  "slug": "bond789-kerasops-qwen3-5-4b",
+  "author": "Bond789",
+  "url": "https://huggingface.co/Bond789/kerasops-qwen3.5-4b",
+  "created_at": "2026-12-14T19:19:33.000Z",
+  "updated_at": "2026-12-15T16:13:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "keras",
+    "keras-3",
+    "backend-agnostic",
+    "code-generation",
+    "merged",
+    "sft",
+    "adaption",
+    "autoscientist",
+    "qwen3.5",
+    "conversational",
+    "en",
+    "dataset:Bond789/kerasops-backend-agnostic-ops",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:merge:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 8431547643,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Keras 3 backend-agnostic op fallbacks (held-out synthetic ops)",
+      "dataset": "KerasOps held-out v2 (103 ops; 5 checks on numpy, jax, mlx, openvino)",
+      "metric": "greedy pass@1, % (base Qwen3.5-4B 7.8) (measured with the LoRA adapter)",
+      "value": 88.3
+    },
+    {
+      "task": "Keras 3 backend-agnostic op fallbacks (real Keras ops)",
+      "dataset": "53 Keras ops graded by Keras's own tests on numpy, jax, mlx, openvino (keras@5c5480d)",
+      "metric": "greedy strict pass@1, % (base Qwen3.5-4B 1.9) (measured with the LoRA adapter)",
+      "value": 18.9
+    },
+    {
+      "task": "Keras 3 backend-agnostic op fallbacks (real Keras ops)",
+      "dataset": "53 Keras ops graded by Keras's own tests on numpy, jax, mlx, openvino (keras@5c5480d)",
+      "metric": "verified@8 system pass rate, % (8 samples, first one our verifier accepts; all genuine) (measured with the LoRA adapter)",
+      "value": 24.5
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "EmogheneAkpomedaye/google_txgemma-9b-chat-GGUF",
+  "slug": "emogheneakpomedaye-google_txgemma-9b-chat-gguf",
+  "author": "EmogheneAkpomedaye",
+  "url": "https://huggingface.co/EmogheneAkpomedaye/google_txgemma-9b-chat-GGUF",
+  "created_at": "2026-12-15T12:49:05.000Z",
+  "updated_at": "2026-12-15T12:49:06.000Z",
+  "license": "health-ai-developer-foundations",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "therapeutics",
+    "drug-development",
+    "text-generation",
+    "en",
+    "base_model:google/txgemma-9b-chat",
+    "base_model:quantized:google/txgemma-9b-chat",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9241705984,
+  "parameters_human": "9.24B",
+  "storage_bytes": 146287403524,
+  "storage_human": "146.3 GB",
+  "context_length": 8192,
+  "base_model": "google/txgemma-9b-chat",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

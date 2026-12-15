@@ -2,95 +2,115 @@
 
 ## Resumen
 
-`loom-draft/bartowski-Qwen2.5-0.5B-Instruct-loom` es un paquete de despliegue para la plataforma Loom (del ecosistema ROCm de AMD) que empaqueta el checkpoint GGUF `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf` de bartowski, es decir, el modelo Qwen2.5-0.5B-Instruct de Alibaba cuantizado a Q4_K_M. No se trata de un modelo nuevo ni de un fine-tune: los pesos son los del GGUF original, sin modificar. El autor del paquete es `loom-draft` y se genero con la herramienta `loom-next` (generador automatico, sin LLM en el bucle).
+`loom-draft/bartowski-Qwen2.5-0.5B-Instruct-loom` es un paquete de ejecucion para AMD Loom (extensiones `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `bartowski/Qwen2.5-0.5B-Instruct-GGUF`, en concreto el fichero `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf`. Lo publica el usuario `loom-draft` y esta orientado a las GPU AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y a la clase Radeon gfx1201 de 16 GB (RX 9070 XT, RX 9070). No es un modelo nuevo ni un fine-tuning: es un empaquetado de despliegue que traduce un GGUF existente al formato nativo de Loom.
 
-El paquete contiene programas `.loom` generados, un `model.json` con la ficha, el tokenizer y los pesos en formato Loom. Su proposito es servir el modelo sobre GPUs AMD concretas: el Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la Radeon AI PRO R9700 (gfx1201, 32 GB), mediante `loom-serve`, que expone una API compatible con OpenAI (`/v1/chat/completions`).
+El modelo subyacente es Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,49 mil millones de parametros con 32.768 tokens de contexto y licencia MIT, pensado para tareas de instrucciones ligeras en entornos con recursos muy limitados. La relevancia de este paquete es de infraestructura: permite servir ese modelo en hardware AMD con el runtime `loom-serve` y compara su rendimiento frente a llama.cpp ROCm en el mismo equipo.
 
-Es relevante para quienes trabajan con hardware AMD y quieren ejecutar un modelo pequeno (0,5B parametros) con tool calling sobre ROCm sin depender de llama.cpp. El modelo subyacente, Qwen2.5-0.5B-Instruct, es un transformer decoder-only denso de 0,5B parametros con 32.768 tokens de contexto, licencia Apache 2.0, pensado para tareas ligeras de instruccion y generacion.
+El paquete se genero con `loom-port` (commit `40c6eb6cf9`) contra `ROCm/hrx-system` (`4804a0259e`) y se marca explicitamente como "draft runtime": las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servirlo sin recompilar `loom-serve` desde ese commit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2.5-0.5B-Instruct); empaquetado como programas Loom generados |
-| Parametros totales | 0,5B (modelo base) |
+| Arquitectura | Transformer decoder-only (Qwen2.5), pesos en GGUF Q4_K_M |
+| Parametros totales | 0,49 mil millones (0.5B) |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (GGUF de origen) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF de origen (`Qwen2.5-0.5B-Instruct-Q4_K_M.gguf`); empaquetado en `weights.loom` y programas `.loom` |
-| Salida maxima | 4.096 tokens (preset `max_tokens`) |
-| Concurrencia | 4 peticiones concurrentes |
-| API | Compatible OpenAI `/v1/chat/completions` |
-| Tool calling | Si (formato OpenAI `tools` / `tool_calls`) |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151); AMD Radeon AI PRO R9700 (gfx1201, 32 GB) |
-| Runtime | `hrx-loom[hf]==0.2.0` (`loom-fetch`, `loom-serve`) |
+| Longitud de contexto | 32.768 tokens (contexto nativo de Qwen2.5; el benchmark usa hasta 32k) |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete); el repo base de bartowski ofrece otras |
+| Idiomas soportados | no disponible en la model card del paquete (Qwen2.5 cubre multitud de idiomas, incluido espanol) |
+| Licencia | MIT |
+| Formato de pesos | GGUF empaquetado como programas `.loom` + `model.json` |
+| Hardware objetivo | AMD Strix Halo (gfx1151) y Radeon gfx1201 16 GB (RX 9070 XT, RX 9070) |
+| Runtime | `loom-serve` (hrx-loom 0.3.0 o build desde loom-port `40c6eb6cf9`) |
+| Descargas / likes | 3 / 0 |
+| Fecha de creacion | 2026-12-15 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de la familia Qwen2.5 de Alibaba, con 0,5B parametros y ventana de contexto de 32.768 tokens. La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO; esos datos corresponden a la model card original de Qwen2.5-0.5B-Instruct y no se incluyen aqui.
+El modelo base Qwen2.5-0.5B-Instruct es un transformer decoder-only denso con atencion de contexto completo, normalizacion RMSNorm, activacion SwiGLU y embeddings atados, entrenado por Alibaba Qwen con un pipeline de preentrenamiento multilingue seguido de ajuste supervisado y optimizacion de preferencias para seguir instrucciones. La model card del paquete no aporta datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO), por lo que esos detalles no estan disponibles en la informacion proporcionada.
 
-La innovacion de este paquete no esta en el modelo sino en el runtime: `loom-next` genera programas `.loom` especificos para las arquitecturas GPU AMD gfx1151 y gfx1201, y `loom-serve` los ejecuta con un pool de memoria fijo (`--pool_backing=fixed`) y precarga de parametros (`--parameter_mode=preload`). El paquete declara soporte de tool calling estilo OpenAI, contexto de 32.768 tokens por peticion, 4 peticiones concurrentes y 4.096 tokens maximos de salida. No incluye decodificacion especulativa, modo thinking, vision ni audio (marcados como "not applicable" en la model card).
+La innovacion tecnica de este repositorio no esta en el modelo sino en el empaquetado: `loom-port` (el generador, sin LLM en el bucle) compila el GGUF a programas `.loom` con presets de memoria para cada GPU objetivo. El preset de Strix Halo usa `--pool_backing=fixed` y espera activa de completions (`completion_spin_ns=4294967295`); el preset de gfx1201 16 GB fija un presupuesto de memoria de 15.000.000.000 bytes con slabs de estado de 4 MiB y de pesos de 64 MiB. No hay cabezal MTP en el GGUF ni drafter publicado para este modelo, por lo que la decodificacion especulativa queda fuera (`n/a`).
 
 ## Capacidades
 
-- Generacion de texto conversacional e instrucciones (modelo Instruct).
-- Tool calling / function calling con esquema OpenAI (`tools` y `tool_calls`).
-- Soporte de bucles multi-turno de tool calling (gate `agent` y `agent_think_off` definidos en la model card, aunque sin mediciones registradas).
-- Contexto de 32.768 tokens por peticion, adecuado para documentos de hasta 32k.
-- Concurrencia de 4 peticiones simultaneas.
-- API compatible OpenAI, lo que facilita integracion con clientes existentes.
-- Sin modo reasoning/thinking, sin decodificacion especulativa, sin entrada de imagen ni audio.
-- Capacidades multilingues: no disponibles en la informacion proporcionada (heredadas del modelo base Qwen2.5, no documentadas en este paquete).
+- Generacion de texto y seguimiento de instrucciones conversacionales (formato chat con roles system/user/assistant).
+- Razonamiento basico y matematicas elementales, limitado por el tamano de 0,5B.
+- Generacion y explicacion de codigo sencillo.
+- Capacidades multilingues heredadas de Qwen2.5 (la model card del paquete no enumera idiomas).
+- Servidor compatible con la API OpenAI `/v1/chat/completions`, lo que facilita integrarlo con clientes existentes.
+- Ejecucion en GPU AMD mediante `loom-serve`, con espera activa de completions para reducir latencia.
+- No dispone de vision, audio, tool calling nativo ni modo de razonamiento extendido documentado en la informacion disponible.
+- No soporta decodificacion especulativa en este paquete.
 
 ## Casos de uso
 
-- Asistente conversacional ligero en local sobre GPU AMD: el modelo se sirve con `loom-serve` y responde via `/v1/chat/completions`; su tamano de 0,5B en Q4_K_M permite mantenerlo residente en Strix Halo o R9700 sin competir por VRAM con otras cargas.
-- Automatizacion de tool calling en agentes: el soporte de `tools`/`tool_calls` estilo OpenAI permite integrarlo en orquestadores de agentes que ya hablan el protocolo OpenAI, con bucles multi-turno validados por el gate `agent`.
-- Procesamiento de documentos de hasta 32k tokens: resumen, extraccion de entidades o Q&A sobre contratos e informes que quepan en la ventana de contexto, con 4 peticiones concurrentes para lotes pequenos.
-- Prototipado y pruebas de pipelines LLM: al ser un modelo de 0,5B con licencia Apache 2.0 y API OpenAI, sirve para validar cadenas de RAG, evaluaciones y prompts antes de escalar a modelos mayores.
-- Despliegue en edge con hardware AMD: el paquete esta orientado a Strix Halo (APU) y R9700 (32 GB), lo que permite ejecutar inferencia en estaciones de trabajo AMD sin GPU NVIDIA.
-- Generacion de codigo y texto auxiliar en herramientas de desarrollo: tareas de autocompletado, generacion de snippets o transformacion de texto donde la latencia importa mas que la calidad de un modelo grande.
-- Clasificacion y decision con probabilidades: el gate `decision` de la model card contempla respuestas de eleccion, score y probabilidades, util para enrutado o etiquetado simple.
+- Clasificacion y enrutado de peticiones en un pipeline local: con 0,5B parametros y Q4_K_M el modelo cabe en cualquier GPU AMD objetivo y puede etiquetar intenciones o extraer campos de un mensaje antes de pasar a un modelo mayor.
+- Asistente de chat embebido en aplicaciones de escritorio o edge: el servidor expone `/v1/chat/completions`, de modo que una app local puede mantener conversaciones cortas sin depender de la nube.
+- Generacion de respuestas plantilla y resumenes de textos breves: util para resumir tickets, correos o notas con un coste de computo minimo y latencia baja.
+- Prototipado de aplicaciones sobre AMD Strix Halo o RX 9070: permite validar integraciones con la API OpenAI y medir el rendimiento del runtime Loom antes de escalar a modelos mayores.
+- Benchmarking de runtimes: el propio paquete incluye comparativas frente a llama.cpp ROCm, por lo que sirve como caso de prueba reproducible para evaluar mejoras de `loom-serve`.
+- Educacion y demos offline: un modelo MIT de 0,5B es adecuado para talleres donde se ensena a servir LLMs en hardware consumer AMD sin GPU NVIDIA.
+- Filtrado previo en sistemas RAG: decidir si una consulta requiere recuperacion o puede responderse directamente, con un coste de inferencia despreciable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las mediciones de rendimiento frente a llama.cpp "no se han vuelto a medir" tanto para Strix Halo (gfx1151) como para Radeon AI PRO R9700 (gfx1201), y que todos los gates de correccion (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) aparecen como "not yet re-measured" en ambas GPUs.
+La model card incluye mediciones de rendimiento del runtime Loom frente a llama.cpp ROCm (`llamacpp-rocm/b1408`) en Strix Halo (gfx1151), a 85 W de limite de potencia, con el mismo GGUF y los mismos prompts. Valores medianos de 6 sesiones; margen frente al mejor llama.cpp (ROCm o Vulkan):
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 287,9 | -3 % |
+| Decode tok/s, contexto 2k | 247,5 | -15 % |
+| Decode tok/s, contexto 32k | 102,8 | -39 % |
+| Prefill tok/s, documento 1k | 17.449,0 | +16 % |
+| Prefill tok/s, documento 2k | 17.549,4 | +15 % |
+| Prefill tok/s, documento 8k | 15.518,9 | +23 % |
+| Prefill tok/s, documento 16k | 12.239,4 | +38 % |
+| Prefill tok/s, documento 32k | 7.887,6 | +40 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa | n/a | n/a |
+
+Metodologia resumida: Loom con espera activa y preset del paquete; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`; sin barrido de tuning en ninguno de los dos; medido el 2026-12-15 en runners AMD DevLab Dispatch (job X2-LA03-S04-D06), fuente: run 49469360955 de loom-port. La seccion de gfx1201 16 GB aparece truncada en la informacion disponible, por lo que no hay cifras para RX 9070 XT/RX 9070. No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el checkpoint es Q4_K_M de un modelo de 0,5B, por lo que el peso de los pesos es de unos cientos de MB, mas overhead de contexto y pool de memoria.
-- GPUs objetivo declaradas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
-- Compatibilidad con GPUs consumer: no disponible en la informacion proporcionada; el paquete solo declara soporte para las dos GPUs AMD citadas.
-- Despliegue: `hrx-loom[hf]==0.2.0` con `loom-fetch` para descargar el paquete y `loom-serve` para servirlo; flags recomendados `--pool_backing=fixed`, `--parameter_mode=preload` y `completion_spin_ns=4294967295`.
-- Latencia y throughput: no disponibles; las tablas de rendimiento frente a llama.cpp no tienen mediciones registradas.
+- VRAM estimada: el GGUF Q4_K_M de 0,5B ocupa del orden de 400 MB; el preset de gfx1201 fija un presupuesto de 15.000.000.000 bytes (15 GB) con slabs de estado de 4 MiB y de pesos de 64 MiB, muy por encima de lo que necesita el modelo.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y Radeon gfx1201 de 16 GB (RX 9070 XT, RX 9070).
+- Cabe en GPU consumer AMD de gama media-alta; no hay soporte documentado para GPU NVIDIA en este paquete.
+- Despliegue: `loom-serve` (hrx-loom 0.3.0 o build desde loom-port `40c6eb6cf9`) o Lemonade mediante `lemonade pull`, aunque la model card advierte que las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no sirven estos programas sin recompilar.
+- Throughput medido en Strix Halo: 287,9 tok/s en decode corto, 102,8 tok/s con 32k de contexto y hasta 17.549 tok/s en prefill de 2k.
+- Latencia: no se publican valores de latencia extremo a extremo; solo throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-0.5B-Instruct (este paquete) | 0,5B | 32.768 | Apache 2.0 | GGUF Q4_K_M empaquetado en Loom; `loom-serve` sobre AMD gfx1151/gfx1201 | Tool calling OpenAI; sin benchmarks publicados en este paquete |
-| Qwen2.5-0.5B-Instruct (GGUF de bartowski) | 0,5B | 32.768 | Apache 2.0 | GGUF; llama.cpp y otros runtimes GGUF | Mismo checkpoint sin empaquetar; referencia de correccion del paquete Loom |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache 2.0 | safetensors, GGUF | Misma familia, mayor capacidad; datos de rendimiento no disponibles en esta busqueda |
-| Llama 3.2 1B Instruct | 1,2B | 128k | Llama 3.2 Community License | safetensors, GGUF | Alternativa de tamano similar; licencia con restricciones de uso comercial distintas a Apache 2.0 |
+| Qwen2.5-0.5B-Instruct (este paquete, Loom) | 0,49B | 32.768 | MIT | Paquete `.loom` para AMD Strix Halo y gfx1201 | Runtime draft, requiere build especifico |
+| Qwen2.5-0.5B-Instruct (bartowski GGUF) | 0,49B | 32.768 | MIT | GGUF generico para llama.cpp y similares | Mismo modelo, sin empaquetado Loom |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 | Apache 2.0 | Amplia, GGUF y safetensors | Mayor calidad, ~3x parametros |
+| Llama 3.2 1B Instruct | 1,24B | 131.072 | Llama Community License | Amplia | Contexto mucho mayor, licencia con restricciones |
+
+La comparativa se limita a modelos de la misma familia y rango de tamano; no hay datos de calidad comparativa en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete no incluye mediciones de rendimiento ni evidencia de los gates de correccion: todas las celdas aparecen como "not yet re-measured". No hay garantia publicada de equivalencia con llama.cpp para este paquete concreto.
-- Modelo de 0,5B parametros: capacidad limitada de razonamiento, matematicas y codigo complejo; riesgo alto de alucinacion en tareas que requieran conocimiento factual extenso.
-- Sesgos conocidos: no documentados en la informacion proporcionada; heredados del modelo base Qwen2.5-0.5B-Instruct.
-- Idiomas soportados: no disponibles en la informacion proporcionada; no se puede confirmar cobertura multilingue para produccion.
-- Sin modo thinking, sin vision, sin audio y sin decodificacion especulativa; no apto para casos de uso que requieran esas capacidades.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo en bf16/fp16; el impacto no esta medido en este paquete.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del GGUF de origen antes de desplegar.
-- Dependencia de hardware AMD especifico (gfx1151, gfx1201) y de la version `hrx-loom[hf]==0.2.0`; no hay soporte declarado para otras GPUs ni para CPU.
-- El paquete registra 0 descargas y 0 likes en Hugging Face; es un artefacto reciente (creado el 2026-11-19) sin validacion comunitaria.
+- Modelo de 0,5B: alta probabilidad de alucinacion en tareas de conocimiento factual, matematicas complejas y razonamiento multi-paso.
+- El paquete es un "draft runtime": hrx-loom 0.3.0 publicado y Lemonade no pueden servirlo sin recompilar `loom-serve` desde el commit `40c6eb6cf9`, lo que introduce friccion y riesgo de incompatibilidades.
+- Solo se incluye la cuantizacion Q4_K_M; no hay variantes de mayor o menor precision en este repositorio.
+- La model card del paquete no documenta los idiomas soportados ni sesgos conocidos; hay que remitirse al modelo base Qwen2.5-0.5B-Instruct.
+- El rendimiento en contexto largo cae notablemente en decode (-39 % frente a llama.cpp a 32k), aunque el prefill mejora (+40 %).
+- No hay datos de rendimiento para gfx1201 16 GB en la informacion disponible (seccion truncada).
+- Licencia MIT: permite uso comercial sin restricciones, pero el modelo base conserva sus propios terminos (MIT en Qwen2.5-0.5B-Instruct).
+- Sin soporte de tool calling, vision ni decodificacion especulativa documentados; no apto para agentes complejos sin capas adicionales.
+- La espera activa (`completion_spin_ns=4294967295`) consume CPU mientras hay trabajo en GPU, lo que puede afectar a despliegues con concurrencia alta.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/loom-draft/bartowski-Qwen2.5-0.5B-Instruct-loom
-- Modelo base (GGUF de bartowski): https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF
-- Repositorio del runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Generador loom-next: https://github.com/loom-fun/loom-next
+- Repositorio Hugging Face: https://huggingface.co/loom-draft/bartowski-Qwen2.5-0.5B-Instruct-loom
+- Modelo base GGUF: https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF
+- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Run de benchmark DevLab Dispatch: https://github.com/loom-fun/loom-port/actions/runs/49469360955
+- Los resultados de busqueda web sobre "Loom" corresponden a productos no relacionados (grabador de pantalla de Atlassian y una marca de ropa francesa) y no se han utilizado.
